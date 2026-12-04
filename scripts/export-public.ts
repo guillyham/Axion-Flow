@@ -1,9 +1,11 @@
 // Build a history-free public working tree from tracked files; publishing stays an owner action.
 import { execFileSync } from 'node:child_process';
 import { constants } from 'node:fs';
-import { copyFile, lstat, mkdir, readdir, realpath } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { withoutLinksToLeftOut, type DroppedLine } from './public-doc-links.js';
+import { findUnformatted, formatFiles } from './public-format.js';
 import { findLeaks, readPrivateTerms } from './public-leak-check.js';
 
 const PRIVATE_ROOTS = [
@@ -130,7 +132,33 @@ export async function exportPublic(
     await mkdir(dirname(output), { recursive: true });
     await copyFile(resolve(root, file), output, constants.COPYFILE_EXCL);
   }
-  return { target, files };
+  const droppedLines = await dropLinksToLeftOut(target, files, options.dropAiNotes ?? false);
+  return { target, files, droppedLines };
+}
+
+/**
+ * Drops, from the copied Markdown, the lines that link to a file the copy leaves out
+ * (public-doc-links.ts), and formats each file it changed: a dropped table row leaves the table's
+ * columns too wide for Prettier.
+ */
+async function dropLinksToLeftOut(
+  target: string,
+  files: readonly string[],
+  dropAiNotes: boolean,
+): Promise<DroppedLine[]> {
+  const isLeftOut = (path: string) => !isPublicFile(path, dropAiNotes);
+  const dropped: DroppedLine[] = [];
+  const changed: string[] = [];
+  for (const file of files.filter((name) => name.endsWith('.md'))) {
+    const path = resolve(target, file);
+    const result = withoutLinksToLeftOut(file, await readFile(path, 'utf8'), isLeftOut);
+    if (result.dropped.length === 0) continue;
+    await writeFile(path, result.text);
+    dropped.push(...result.dropped);
+    changed.push(file);
+  }
+  await formatFiles(target, changed);
+  return dropped;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -147,6 +175,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       console.log(
         `Copied ${result.files.length} tracked files to ${result.target}. No history copied; no commit or push performed.`,
       );
+      for (const dropped of result.droppedLines) {
+        console.log(
+          `Dropped ${dropped.file}:${dropped.line}, a link to a file left out: ${dropped.text}`,
+        );
+      }
+      // The copy's CI runs `prettier --check .`; a copy that would fail it is not ready.
+      const unformatted = await findUnformatted(result.target, result.files);
+      for (const file of unformatted) console.error(`Not formatted: ${file}`);
+      if (unformatted.length > 0) {
+        console.error(
+          `${unformatted.length} files fail the formatting check. Do not publish this copy.`,
+        );
+        process.exitCode = 1;
+      }
       // The copy is the owner's to review; the leak check only points at what must not go out.
       const leaks = await findLeaks(
         result.target,

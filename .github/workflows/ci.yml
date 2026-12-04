@@ -27,8 +27,19 @@ jobs:
           path: ${{ steps.store.outputs.path }}
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-${{ runner.os }}-
-      - name: Embedded PostgreSQL ICU libraries
-        run: sudo apt-get update && sudo apt-get install -y libicu70
+      # The embedded-postgres Linux binaries need ICU 60 (libicuuc.so.60), which current Ubuntu
+      # images do not have, so the suites run on PostgreSQL 17 from the PostgreSQL apt repository
+      # through RR_TEST_POSTGRES_BIN_DIR (docs/development.md). No cluster is created: the tests
+      # start their own throwaway servers.
+      - name: PostgreSQL 17 for the test suites
+        run: |
+          sudo mkdir -p /etc/postgresql-common/createcluster.d
+          echo 'create_main_cluster = false' | sudo tee /etc/postgresql-common/createcluster.d/no-main-cluster.conf
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-17
+          echo "RR_TEST_POSTGRES_BIN_DIR=/usr/lib/postgresql/17/bin" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm license:check

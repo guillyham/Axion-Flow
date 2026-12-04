@@ -336,8 +336,8 @@ docs/             guides, the database dictionary, design notes and the spec
 
 Contributions are welcome under the MIT license. Please read [CONTRIBUTING.md](CONTRIBUTING.md)
 and the [Code of Conduct](CODE_OF_CONDUCT.md), and report security problems privately as
-[SECURITY.md](SECURITY.md) describes, not in a public issue. The working rules you are most
-likely to run into:
+[SECURITY.md](SECURITY.md) describes, not in a public issue.
+The working rules you are most likely to run into:
 
 - Write the failing test first. Every bug fix comes with a test that reproduces the bug.
 - Before opening a pull request, run the tests for the area you changed, plus `pnpm typecheck`

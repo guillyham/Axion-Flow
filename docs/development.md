@@ -37,6 +37,9 @@ They never touch the development database: do not point test commands at one.
 - To run the same tests on another PostgreSQL release (installations may run any from 17 on),
   set `RR_TEST_POSTGRES_BIN_DIR` to a folder holding that release's `initdb`, `postgres` and
   `pg_ctl`, for example the `native/bin` folder of an `@embedded-postgres/*` package for 18.
+- CI on Linux does the same with PostgreSQL 17 from the PostgreSQL apt repository
+  (`/usr/lib/postgresql/17/bin`): the bundled Linux binaries need ICU 60, which current Ubuntu
+  images lack.
 - `pnpm test:load` runs the load tests (`*.load.*.test.ts`) alone. Run it after `pnpm test`, not
   at the same time: they measure timings.
 - `pnpm --filter @rr/web e2e` (or `pnpm e2e` inside `apps/web`) runs the Playwright browser tests.

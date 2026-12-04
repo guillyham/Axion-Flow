@@ -1,10 +1,14 @@
 // Public copies start empty, preserve a fresh clone's .git, and cannot follow tracked symlinks.
+// Lines that link to a file the copy leaves out go with it, and the copy must pass the
+// formatting check its CI runs (owner, 2026-12-04: a hand edit broke a README table).
 import { mkdir, readFile, writeFile, symlink, readdir } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
+import { check } from 'prettier';
 import { exportPublic, isPublicFile } from './export-public.js';
+import { findUnformatted } from './public-format.js';
 
 const temp = useTempDir('public-export');
 async function source() {
@@ -104,4 +108,74 @@ test('leaves out the Runrun.it similarity audit and its screenshots, keeping oth
   ).toBe(false);
   expect(isPublicFile('docs/design/2026-11-29-runrunit-equipes.png')).toBe(false);
   expect(isPublicFile('docs/design/2026-11-29-prototype-audit.md')).toBe(true);
+});
+
+/** Adds `files` to the `source()` repository, tracked. */
+async function addTracked(root: string, files: Record<string, string>) {
+  for (const [name, text] of Object.entries(files)) {
+    const target = join(root, name);
+    await mkdir(join(target, '..'), { recursive: true });
+    await writeFile(target, text);
+  }
+  execFileSync('git', ['-C', root, 'add', '--all'], { windowsHide: true });
+}
+
+const DOCS_README = [
+  '# Example',
+  '',
+  'Please read the guide first.',
+  'Our full working rules are in [`CLAUDE.md`](CLAUDE.md).',
+  'The rules you are most likely to run into:',
+  '',
+  '| Read this                        | For          |',
+  '| -------------------------------- | ------------ |',
+  '| [Features](docs/features.md)     | each feature |',
+  '| [Design](docs/superpowers/spec.md) | the design and its reasons |',
+  '',
+  '```md',
+  'A code sample keeps its [link](CLAUDE.md).',
+  '```',
+  '',
+].join('\n');
+
+test('without the AI notes, a line that links to them goes too and its table is realigned', async () => {
+  const root = await source();
+  await addTracked(root, { 'README.md': DOCS_README, 'docs/features.md': '# Features\n' });
+
+  const result = await exportPublic(root, join(temp.path, 'public'), { dropAiNotes: true });
+
+  const readme = await readFile(join(result.target, 'README.md'), 'utf8');
+  expect(readme).not.toContain('Our full working rules');
+  expect(readme).not.toContain('docs/superpowers');
+  expect(readme).toContain('The rules you are most likely to run into:');
+  expect(readme).toContain('A code sample keeps its [link](CLAUDE.md).');
+  expect(await check(readme, { filepath: 'README.md' })).toBe(true);
+  expect(result.droppedLines.map((dropped) => [dropped.file, dropped.line])).toEqual([
+    ['README.md', 4],
+    ['README.md', 10],
+  ]);
+});
+
+test('with the AI notes kept, their links stay as written', async () => {
+  const root = await source();
+  await addTracked(root, { 'README.md': DOCS_README });
+
+  const result = await exportPublic(root, join(temp.path, 'public'));
+
+  expect(await readFile(join(result.target, 'README.md'), 'utf8')).toBe(DOCS_README);
+  expect(result.droppedLines).toEqual([]);
+});
+
+test('the formatting check names each copied file Prettier would change', async () => {
+  const root = await source();
+  await addTracked(root, {
+    'safe/tidy.ts': 'export const answer = 42;\n',
+    'safe/untidy.ts': 'export const  answer=42\n',
+  });
+
+  const result = await exportPublic(root, join(temp.path, 'public'));
+
+  const unformatted = await findUnformatted(result.target, result.files);
+  expect(unformatted).toContain('safe/untidy.ts');
+  expect(unformatted).not.toContain('safe/tidy.ts');
 });
