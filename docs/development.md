@@ -1,0 +1,97 @@
+# Development guide
+
+The [README](../README.md#development) has the short version: install, `pnpm dev`, the scripts and
+the rules. This page has the details: the local PostgreSQL, the test databases, where to find
+things in the code, and the route catalogue.
+
+## The local PostgreSQL
+
+`pnpm dev` needs no PostgreSQL install. On its first start it downloads PostgreSQL 17 through the
+`embedded-postgres` package (about 300 MB) and creates `.data/postgres`, listening on loopback
+port **5437** (`RR_DEV_POSTGRES_PORT` changes it, for `pnpm dev` and the other `dev:*`,
+`import:*`, `db:*` and `search:reindex` root scripts). It keeps its generated database password in
+that folder and reuses only an authenticated server whose data folder matches. It then runs the
+migrations and starts the API (`:3000`), the worker and the web app on **http://localhost:5173**.
+Ctrl+C stops it all. The first start takes a minute or two.
+
+- `.env` is optional locally (copy `.env.example`). Leave `DATABASE_URL` out, or `pnpm dev` uses
+  that database instead of its own.
+- `.data/` is git-ignored. Besides the database it holds the local secrets (`session-secret`,
+  `secrets-key`), uploaded files, the importer cache and the search model cache. To start over,
+  back it up and remove `.data/postgres`.
+- A killed run can leave a Node process holding port 3000 or 5173; end it before starting again.
+- The downloaded binaries have `unaccent` and `pg_trgm` but not `vector`, so a local install
+  searches by text only. Point `DATABASE_URL` at a PostgreSQL 17+ server with pgvector to work on
+  meaning search ([history-search.md](history-search.md)).
+
+The root `dev:*`, `import:*` and `db:*` scripts work on the `pnpm dev` database; their
+`pnpm --filter @rr/api …` and `pnpm --filter @rr/db …` versions use whatever `DATABASE_URL` says.
+
+## Tests
+
+`pnpm test` runs the unit and integration tests (Vitest). They start their own throwaway
+PostgreSQL 17 through `embedded-postgres` (root `vitest.config.ts` globalSetup) and give each test
+file a fresh clone of a migrated template database (`createTestDb()` from `@rr/db/testing`).
+They never touch the development database: do not point test commands at one.
+
+- To run the same tests on another PostgreSQL release (installations may run any from 17 on),
+  set `RR_TEST_POSTGRES_BIN_DIR` to a folder holding that release's `initdb`, `postgres` and
+  `pg_ctl`, for example the `native/bin` folder of an `@embedded-postgres/*` package for 18.
+- `pnpm test:load` runs the load tests (`*.load.*.test.ts`) alone. Run it after `pnpm test`, not
+  at the same time: they measure timings.
+- `pnpm --filter @rr/web e2e` (or `pnpm e2e` inside `apps/web`) runs the Playwright browser tests.
+  They start their own throwaway PostgreSQL, API and Vite on port 5174 (`RR_E2E_WEB_PORT` changes
+  it). On Windows they use the installed Edge; elsewhere Playwright's Chromium
+  (`pnpm --filter @rr/web exec playwright install chromium`), or set `RR_E2E_BROWSER_CHANNEL` to
+  an installed browser such as `chrome`.
+- `pnpm smoke` runs the whole system end to end in separate processes, on a throwaway PostgreSQL.
+- Web unit tests reject any HTTP request that is not mocked, including to localhost, so an
+  incomplete fixture cannot reach a running installation.
+- PGlite is used only for the pgvector tests; its single connection cannot prove anything about
+  concurrency, which the native PostgreSQL tests cover.
+- Temporary folders go through `packages/db/src/temp-dirs.ts` (`makeTempDir`, `removeTempDir`,
+  `withTempDir`; `useTempDir` or `tempDirForThisTest` in tests), never `mkdtemp` by hand. They
+  are named `rr-<purpose>-p<pid>-…`, so every test run sweeps those of crashed runs.
+
+Benchmark tests log their measurements but never rewrite their committed reports unless asked:
+set `RR_WRITE_REPORTS=true` to save a fresh report (the database-port benchmark also needs
+`RR_BENCHMARK_ENGINE=postgresql`).
+
+## Where things are
+
+| Looking for                          | Start at                                                                                                      |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Commands and events                  | `apps/api/src/commands/bus.ts` (`executeCommand`), one file per area beside it                                |
+| Who may do what                      | `packages/shared/src/permissions.ts`, `apps/api/src/commands/permissions.ts`                                  |
+| Who may see what (404, not 403)      | `packages/db/src/visibility.ts`, the only place                                                               |
+| Routes and request schemas           | `apps/api/src/routes/`, `packages/shared/src/schemas/`                                                        |
+| Time tracking                        | `apps/api/src/commands/timers.ts`, `apps/web/src/time/`                                                       |
+| Live updates                         | `apps/api/src/realtime/`, `apps/web/src/live/eventKeys.ts`                                                    |
+| Worker handlers                      | `apps/worker/src/handlers.ts`                                                                                 |
+| Webhook deliveries                   | `apps/worker/src/webhooks.ts`                                                                                 |
+| Search and history answers           | `apps/api/src/search/`, `apps/api/src/routes/ask.ts`                                                          |
+| MCP tools                            | `apps/mcp/`                                                                                                   |
+| Importer                             | `apps/api/src/importer/` (synthetic Runrun.it answers in `fixtures/`)                                         |
+| Schema and migrations                | `packages/db/src/schema/`, `packages/db/migrations/` (fresh installs start at `0001_baseline.sql`)            |
+| Report views                         | the `report_*` views in `packages/db/migrations/`; documented in `docs/database.md`                           |
+| Screens                              | `apps/web/src/routes/`, `components/`, one folder per area (`task/`, `eu/`, …)                                |
+| UI text, theme                       | `apps/web/src/i18n/pt-BR.json`, `apps/web/src/styles/tokens.css`                                              |
+| Colour picker and highlight contrast | `apps/web/src/components/ColorPicker.tsx` (react-colorful, MIT), `apps/web/src/richText/AdaptiveHighlight.ts` |
+| Test database                        | `createTestDb()` from `@rr/db/testing`                                                                        |
+| API route catalogue and sweep        | `apps/api/src/test/api-sweep/` (one row per route), run by `routes/api-sweep.test.ts`                         |
+
+## Adding an API route
+
+A new API route needs a row in the route catalogue (`apps/api/src/test/api-sweep/catalogue-*.ts`):
+its request, the test files that cover it, and what each kind of caller gets (the permission
+matrix). `routes/route-coverage.test.ts` fails until it has one. To fill the row's outcomes, run
+the sweep with `API_SWEEP_RECORD=<file>` and check the recorded statuses by hand. Every route also
+appears in the API wiki and the OpenAPI document; `/api/v1.0` stays reserved for the
+Runrun.it-compatible layer.
+
+## Changing the schema
+
+Change `packages/db/src/schema/`, then write the next migration
+(`pnpm --filter @rr/db drizzle-kit generate` drafts it) and apply it with
+`pnpm --filter @rr/db migrate`. Anything people would report on also updates the matching
+`report_*` view in the same migration and its entry in [database.md](database.md).

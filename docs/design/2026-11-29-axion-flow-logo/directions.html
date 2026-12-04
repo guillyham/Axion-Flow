@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Axion Flow — logo directions</title>
+    <!-- Four logo directions for Axion Flow, each shown at 16px (favicon), 24/32px (top bar) and
+         large (login), in the app's dark and light colours (apps/web/src/styles/tokens.css).
+         The wordmark is drawn with strokes, not a font, so no font licence is involved. -->
+    <style>
+      body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5f7; color: #14161b; }
+      h1 { font-size: 20px; margin: 24px 24px 4px; }
+      p.lead { margin: 0 24px 16px; color: #4f5666; font-size: 14px; }
+      .direction { margin: 0 24px 24px; border: 1px solid #c3c9d2; border-radius: 10px; overflow: hidden; background: #fff; }
+      .direction h2 { margin: 0; padding: 12px 16px; font-size: 16px; border-bottom: 1px solid #dde1e7; }
+      .direction h2 small { font-weight: 400; color: #4f5666; margin-left: 8px; }
+      .themes { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+      .bar { overflow: hidden; }
+      .theme { padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+      .theme.dark { background: #14161b; color: #eef0f4; }
+      .theme.light { background: #f4f5f7; color: #14161b; }
+      .label { font-size: 11px; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.5px; }
+      .sizes { display: flex; align-items: end; gap: 18px; }
+      .sizes div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+      .bar { height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+      .dark .bar { background: #0c0e12; }
+      .light .bar { background: #eef0f3; border: 1px solid #dde1e7; }
+      .bar .nav { padding: 8px 12px; border-radius: 6px; font-weight: 600; }
+      .dark .bar .nav { background: #1f232b; }
+      .light .bar .nav { background: #e2e5ea; }
+      .bar .nav.off { background: none; font-weight: 500; opacity: 0.8; }
+      .tab { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 6px 6px 0 0; font-size: 12px; width: max-content; }
+      .dark .tab { background: #232730; }
+      .light .tab { background: #fff; border: 1px solid #c3c9d2; border-bottom: 0; }
+      .login { display: flex; justify-content: center; padding: 18px 0 6px; }
+    </style>
+  </head>
+  <body>
+    <h1>Axion Flow — quatro direções de logo</h1>
+    <p class="lead">Cada uma em 16 px (favicon, aba), 24 e 32 px (barra superior) e grande (login), nas cores do tema escuro e claro do app.</p>
+    <div id="directions"></div>
+    <script>
+      // Colours per theme, from tokens.css.
+      const THEME = {
+        dark: { bg: '#14161b', bar: '#0c0e12', text: '#eef0f4', accent: '#7fb0ff', live: '#3ddc97' },
+        light: { bg: '#f4f5f7', bar: '#eef0f3', text: '#14161b', accent: '#1a4fb8', live: '#0a6340' },
+      };
+
+      // Stroke letters on a 20-unit cap height; each returns [path, width].
+      const LETTERS = {
+        A: (bar) => [`M0 20L8 0L16 20${bar ? 'M3.6 13H12.4' : ''}`, 16],
+        X: () => ['M0 0L15 20M15 0L0 20', 15],
+        I: () => ['M0 0V20', 0],
+        O: () => ['M10 0A10 10 0 1 1 10 20A10 10 0 1 1 10 0Z', 20],
+        N: () => ['M0 20V0L15 20V0', 15],
+        F: () => ['M12 0H0V20M0 9.5H10', 12],
+        L: () => ['M0 0V20H11', 11],
+        W: () => ['M0 0L6 20L12 3L18 20L24 0', 24],
+      };
+
+      function shift(path, dx) {
+        // Moves every x of an absolute path (M, L, H, A end points) by dx.
+        return path.replace(/([MLA])([^MLAHVZ]*)/g, (all, cmd, args) => {
+          const n = args.trim().split(/[\s,]+/).map(Number);
+          if (cmd === 'A') { n[5] += dx; } else { for (let i = 0; i < n.length; i += 2) n[i] += dx; }
+          return cmd + n.join(' ');
+        }).replace(/H([\d.]+)/g, (all, x) => 'H' + (Number(x) + dx));
+      }
+
+      function word(text, x, opts) {
+        let path = '';
+        for (const ch of text) {
+          const [p, w] = LETTERS[ch](opts.aBar);
+          path += shift(p, x);
+          x += w + 6.5;
+        }
+        return [path, x - 6.5];
+      }
+
+      function wordmark(colours, opts) {
+        const [axion, end] = word('AXION', 0, opts);
+        const [flow, end2] = word('FLOW', end + 17, opts);
+        const w = end2 + 4;
+        return { width: w, body: `
+          <g fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(2 2)">
+            <path d="${axion}" stroke="${colours.text}"/>
+            <path d="${flow}" stroke="${colours[opts.flowColour]}"/>
+          </g>`, viewHeight: 24 };
+      }
+
+      const DIRECTIONS = [
+        {
+          name: '1 · Eixo',
+          note: 'um A num ladrilho; a barra do A sai pela direita como uma linha de fluxo',
+          aBar: true, flowColour: 'accent',
+          mark: (c) => `<rect width="24" height="24" rx="6" fill="${c.accent}"/>
+            <g fill="none" stroke="${c.bg}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 18.5L12 5L18 18.5"/><path d="M8.4 13.2H20.5"/></g>`,
+        },
+        {
+          name: '2 · Cruzamento',
+          note: 'um X: uma reta (o eixo) cruzada por uma curva (o fluxo), em duas cores',
+          aBar: true, flowColour: 'accent',
+          mark: (c) => `<g fill="none" stroke-width="2.8" stroke-linecap="round">
+              <path d="M5 19L19 5" stroke="${c.text}"/>
+              <path d="M5 5C12.5 5 11.5 19 19 19" stroke="${c.accent}"/></g>`,
+        },
+        {
+          name: '3 · Camadas',
+          note: 'três faixas, como colunas de trabalho, empilhadas na forma de um A; a do meio é o eixo',
+          aBar: true, flowColour: 'accent',
+          mark: (c) => `<g fill="none" stroke-width="3" stroke-linecap="round">
+              <path d="M10 6H14" stroke="${c.accent}"/>
+              <path d="M7 12H17" stroke="${c.live}"/>
+              <path d="M4 18H20" stroke="${c.accent}"/></g>`,
+        },
+        {
+          name: '4 · Cume',
+          note: 'um A sem barra, como um pico, sobre uma onda de fluxo; o A da palavra também perde a barra',
+          aBar: false, flowColour: 'live',
+          mark: (c) => `<g fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 14L12 4.5L19 14" stroke="${c.text}"/>
+              <path d="M3.5 19.5Q7.75 16 12 19.5T20.5 19.5" stroke="${c.live}"/></g>`,
+        },
+      ];
+
+      const svg = (viewBox, body, size, label) =>
+        `<svg viewBox="${viewBox}" height="${size}" role="img" aria-label="${label}">${body}</svg>`;
+
+      function themePanel(d, name) {
+        const c = THEME[name];
+        const wm = wordmark(c, d);
+        const mark = (size) => svg('0 0 24 24', d.mark(c), size, 'Axion Flow');
+        const words = (h) => svg(`0 0 ${wm.width} 24`, wm.body, h, 'Axion Flow');
+        return `<div class="theme ${name}">
+          <div class="label">${name === 'dark' ? 'escuro' : 'claro'}</div>
+          <div class="sizes">
+            <div>${mark(16)}<span class="label">16</span></div>
+            <div>${mark(24)}<span class="label">24</span></div>
+            <div>${mark(32)}<span class="label">32</span></div>
+            <div>${mark(64)}<span class="label">64</span></div>
+          </div>
+          <div class="tab">${mark(16)} Axion Flow</div>
+          <div class="bar">${mark(24)} ${words(13)}<span class="nav">Quadros</span><span class="nav off">Empresa</span><span class="nav off">Equipes</span><span class="nav off">Eu</span></div>
+          <div class="bar">${mark(24)}<span class="nav">Quadros</span><span class="nav off">Empresa</span><span class="nav off">Equipes</span><span class="nav off">Eu</span></div>
+          <div class="login">${mark(56)}&nbsp;&nbsp;&nbsp;${words(30)}</div>
+        </div>`;
+      }
+
+      document.getElementById('directions').innerHTML = DIRECTIONS.map((d) => `
+        <section class="direction"><h2>${d.name}<small>${d.note}</small></h2>
+          <div class="themes">${themePanel(d, 'dark')}${themePanel(d, 'light')}</div>
+        </section>`).join('');
+    </script>
+  </body>
+</html>

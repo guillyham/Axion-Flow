@@ -1,0 +1,170 @@
+import { users, visibleUserIds } from '@rr/db';
+import {
+  createUserBody,
+  AppError,
+  idParams,
+  pageOf,
+  pageQuery,
+  updateUserBody,
+  userResponse,
+  type UserResponse,
+} from '@rr/shared';
+import { and, eq, inArray } from 'drizzle-orm';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { RouteDeps } from '../app.js';
+import { requireActor } from '../auth/plugin.js';
+import { executeCommand } from '../commands/bus.js';
+import { profileColumns, profileResponseOf } from '../commands/profile-fields.js';
+import { updateUser } from '../commands/user-edit.js';
+import { createUser } from '../commands/users.js';
+import { errorResponse } from '../http/errors.js';
+import { afterCursor, pageResponse, parsePage } from '../http/pagination.js';
+
+type UserRow = Awaited<ReturnType<ReturnType<typeof selectUsers>['execute']>>[number];
+
+function toResponse(user: UserRow): UserResponse {
+  return {
+    id: user.id,
+    username: user.username,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    profileId: user.profileId,
+    isActive: user.isActive,
+    locale: user.locale,
+    ...profileResponseOf(user),
+    createdAt: user.createdAt.toISOString(),
+    updatedAt: user.updatedAt.toISOString(),
+  };
+}
+
+export const userRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, now }) => {
+  // Who is asking comes before what they sent: no login → 401 even with a bad body.
+  app.addHook('preValidation', async (request) => {
+    requireActor(request);
+  });
+
+  // The users the actor can see, by name: the whole company; a guest only itself.
+  app.get(
+    '/users',
+    {
+      schema: {
+        querystring: pageQuery,
+        response: { 200: pageOf(userResponse), 400: errorResponse, 401: errorResponse },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      const { limit, cursor } = parsePage(request.query);
+      const rows = await selectUsers(db)
+        .where(
+          and(
+            inArray(users.id, visibleUserIds(db, actor)),
+            eq(users.isBot, false),
+            afterCursor(users.name, users.id, cursor),
+          ),
+        )
+        .orderBy(users.name, users.id)
+        .limit(limit + 1);
+      const items = rows.map(toResponse);
+      return pageResponse(items, limit, (user) => user.name);
+    },
+  );
+
+  // A teammate's profile uses the same person visibility as the user list.
+  app.get(
+    '/users/:id',
+    {
+      schema: {
+        params: idParams,
+        response: { 200: userResponse, 401: errorResponse, 404: errorResponse },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      const [user] = await selectUsers(db).where(
+        and(
+          eq(users.id, request.params.id),
+          eq(users.isBot, false),
+          inArray(users.id, visibleUserIds(db, actor)),
+        ),
+      );
+      if (!user) throw new AppError('not_found', 404);
+      return toResponse(user);
+    },
+  );
+
+  // For `people.invite` (403 for everybody else). A username taken in any company, or an email
+  // taken in this one → 409.
+  app.post(
+    '/users',
+    {
+      schema: {
+        body: createUserBody,
+        response: {
+          201: userResponse,
+          400: errorResponse,
+          401: errorResponse,
+          403: errorResponse,
+          409: errorResponse,
+        },
+      },
+    },
+    async (request, reply) => {
+      const actor = requireActor(request);
+      const { result } = await executeCommand(db, { actor, now: now() }, createUser, request.body);
+      const [user] = await selectUsers(db).where(eq(users.id, result.id));
+      return reply.code(201).send(toResponse(user!));
+    },
+  );
+
+  // Configurações › Usuários: name, username, email (`people.edit`), teams (`people.edit`),
+  // profile (`people.bind_profiles`), deactivate or reactivate (`people.deactivate`). Somebody
+  // the actor cannot see → 404; nobody deactivates themself, and an active Administrador stays
+  // (422). People are never deleted.
+  app.patch(
+    '/users/:id',
+    {
+      schema: {
+        params: idParams,
+        body: updateUserBody,
+        response: {
+          200: userResponse,
+          400: errorResponse,
+          401: errorResponse,
+          403: errorResponse,
+          404: errorResponse,
+          409: errorResponse,
+          422: errorResponse,
+        },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      await executeCommand(db, { actor, now: now() }, updateUser, {
+        id: request.params.id,
+        changes: request.body,
+      });
+      const [user] = await selectUsers(db).where(eq(users.id, request.params.id));
+      return toResponse(user!);
+    },
+  );
+};
+
+/** The columns `toResponse` needs. */
+function selectUsers(db: RouteDeps['db']) {
+  return db
+    .select({
+      ...profileColumns,
+      username: users.username,
+      email: users.email,
+      name: users.name,
+      role: users.role,
+      profileId: users.profileId,
+      isActive: users.isActive,
+      locale: users.locale,
+      createdAt: users.createdAt,
+      updatedAt: users.updatedAt,
+    })
+    .from(users);
+}

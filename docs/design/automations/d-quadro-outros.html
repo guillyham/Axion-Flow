@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Automações do quadro · Criar em outro quadro (proposta)</title>
+<link rel="stylesheet" href="mock.css">
+<script>
+  // Mock only: #light in the URL opens the light theme; the button switches it.
+  if (location.hash === '#light') document.documentElement.dataset.theme = 'light';
+  function switchTheme() {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+  }
+</script>
+<style>
+  body { background: var(--color-backdrop); }
+  .stage { min-height: 100vh; background: var(--color-bg); position: relative; }
+  .stage::before { content: ''; position: absolute; inset: 0; background: var(--color-backdrop); }
+  .modal { position: relative; z-index: 1; width: 1080px; margin: 28px auto 40px; background: var(--color-panel); border: 1px solid var(--color-popover-edge); border-radius: 12px; box-shadow: var(--shadow-3); }
+  .modal__head { display: flex; align-items: baseline; gap: 10px; padding: 18px 22px 0; }
+  .modal__head h2 { margin: 0; font-size: 18px; }
+  .modal__head .spacer { flex: 1; }
+  .tabs { display: flex; gap: 18px; padding: 12px 22px 0; border-bottom: 1px solid var(--color-divider); }
+  .tabs span { padding: 8px 0; color: var(--color-text-soft); border-bottom: 2px solid transparent; font-weight: 500; }
+  .tabs span.on { color: var(--color-text); font-weight: 700; border-color: var(--color-text); }
+  .body { padding: 18px 22px 22px; }
+
+  .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .bar .spacer { flex: 1; }
+  .seg { display: inline-flex; border: 1px solid var(--color-card-edge); border-radius: var(--radius-md); overflow: hidden; background: var(--color-subtle); }
+  .seg span { padding: 6px 12px; font-size: var(--text-md); color: var(--color-text-soft); display: inline-flex; gap: 6px; align-items: center; }
+  .seg span.on { background: var(--color-pill); color: var(--color-text); font-weight: 600; }
+  .new { font-size: 9.5px; font-weight: 700; color: var(--color-rich-purple); text-transform: uppercase; }
+
+  .split { display: grid; grid-template-columns: 270px 1fr; gap: 16px; align-items: start; }
+  .list { display: grid; gap: 6px; }
+  .item { padding: 10px 12px; display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+  .item h4 { margin: 0; font-size: var(--text-md); }
+  .item p { margin: 0; grid-column: 1 / -1; font-size: var(--text-sm); color: var(--color-text-muted); line-height: 1.4; }
+  .item .runs { grid-column: 1 / -1; font-size: var(--text-xs); color: var(--color-text-muted); }
+  .item--current { border-color: var(--color-focus); box-shadow: 0 0 0 1px var(--color-focus); }
+  .list-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .list-head h3 { margin: 0; font-size: var(--text-heading); }
+
+  .builder { padding: 18px 20px; }
+  .builder__top { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .builder__top input { flex: 1; height: 34px; font: inherit; font-size: 16px; font-weight: 700; color: var(--color-text); background: transparent; border: 0; border-bottom: 1px dashed var(--color-control-edge); padding: 0 2px; }
+  .steps { display: grid; gap: 16px; }
+  .step { display: grid; grid-template-columns: 28px 1fr; gap: 12px; position: relative; }
+  .step:not(:last-child)::before { content: ''; position: absolute; left: 13px; top: 30px; bottom: -16px; width: 2px; background: var(--color-divider); }
+  .step__n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: var(--text-md); background: var(--color-pill); }
+  .step--when .step__n { background: var(--color-info-tint); color: var(--color-info-text); }
+  .step--then .step__n { background: var(--color-live-tint); color: var(--color-live); }
+  .step h4 { margin: 4px 0 10px; font-size: var(--text-heading); display: flex; align-items: baseline; gap: 8px; }
+  .step h4 span { font-weight: 400; font-size: var(--text-sm); color: var(--color-text-muted); }
+  .param { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: var(--text-md); color: var(--color-text-soft); }
+  .select { height: 30px; border-radius: var(--radius-md); border: 1px solid var(--color-input-edge); background: var(--color-field); color: var(--color-text); padding: 0 28px 0 10px; display: inline-flex; align-items: center; font-size: var(--text-md); position: relative; white-space: nowrap; }
+  .select::after { content: '▾'; position: absolute; right: 10px; font-size: 10px; color: var(--color-text-muted); }
+
+  .create { border: 1px solid var(--color-card-edge); border-radius: var(--radius-card); background: var(--color-subtle); }
+  .create__head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--color-divider); }
+  .create__head .spacer { flex: 1; }
+  .create__body { padding: 12px 14px; display: grid; gap: 12px; }
+  .field { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: center; }
+  .field > label { font-size: var(--text-sm); color: var(--color-text-muted); font-weight: 600; }
+  .field--top { align-items: start; }
+  .field--top > label { padding-top: 6px; }
+  .hint { font-size: var(--text-sm); color: var(--color-text-muted); }
+  .resolved { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); padding: 3px 8px; border-radius: var(--radius-round); background: var(--color-info-tint); color: var(--color-info-text); font-weight: 600; }
+
+  .chain { border: 1px solid var(--color-card-edge); border-radius: var(--radius-md); overflow: hidden; background: var(--color-card); }
+  .chain__row { display: grid; grid-template-columns: 24px 1fr 1fr; gap: 10px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--color-divider); font-size: var(--text-md); }
+  .chain__row:first-child { border-top: 0; }
+  .chain__row--head { background: var(--color-subtle); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-muted); font-weight: 700; padding: 6px 10px; }
+  .pos { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: var(--text-xs); font-weight: 700; background: var(--color-pill); }
+  .src { color: var(--color-text-soft); }
+  .from-board { font-size: var(--text-xs); color: var(--color-text-muted); }
+  .radios { display: grid; gap: 6px; }
+  .radio { display: flex; gap: 8px; align-items: flex-start; font-size: var(--text-md); }
+  .radio i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--color-control-edge); margin-top: 2px; flex: none; }
+  .radio.on i { border: 4px solid var(--color-focus); }
+  .radio small { display: block; color: var(--color-text-muted); font-size: var(--text-sm); }
+
+  .note { display: flex; gap: 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-info-tint); color: var(--color-text); font-size: var(--text-md); line-height: 1.5; }
+  .note b { color: var(--color-info-text); }
+  .add { margin-top: 8px; }
+
+  .preview { margin-top: 18px; border-radius: var(--radius-card); background: var(--color-subtle); border: 1px solid var(--color-card-edge); padding: 12px 14px; }
+  .preview h5 { margin: 0 0 6px; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-muted); }
+  .preview p { margin: 0; line-height: 1.6; }
+  .dry { display: flex; gap: 10px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--color-divider); font-size: var(--text-md); flex-wrap: wrap; }
+  .dry ul { margin: 6px 0 0; padding-left: 18px; flex-basis: 100%; color: var(--color-text-soft); }
+  .dry li { margin: 2px 0; }
+  .ok { color: var(--color-live); font-weight: 700; }
+  .foot { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+  .foot .spacer { flex: 1; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="strip">
+    <div class="strip__tab">▦ Especificação <span class="muted">▾</span></div>
+    <div class="strip__spacer"></div>
+    <button class="theme-switch" onclick="switchTheme()">Tema claro / escuro</button>
+  </div>
+
+  <div class="modal" role="dialog" aria-label="Configurações do quadro">
+    <div class="modal__head">
+      <h2>Configurações do quadro</h2><span class="muted">Especificação</span>
+      <span class="spacer"></span><button class="icon-button" aria-label="Fechar">✕</button>
+    </div>
+    <div class="tabs"><span>Geral</span><span>Acesso</span><span class="on">Automações</span></div>
+
+    <div class="body">
+      <div class="bar">
+        <div class="seg">
+          <span>Tarefas seguintes</span>
+          <span>Regras de colunas</span>
+          <span class="on">Criar em outro quadro</span>
+        </div>
+        <span class="spacer"></span>
+        <button class="button">Copiar de outro quadro…</button>
+      </div>
+
+      <div class="split">
+        <aside>
+          <div class="list-head"><h3>Regras deste quadro</h3><button class="button button--sm button--primary">+ Nova</button></div>
+          <div class="list">
+            <div class="card item item--current">
+              <h4>Especificação pronta → Sprint</h4>
+              <button class="switch" role="switch" aria-checked="true"><span class="switch__knob"></span></button>
+              <p>Entrar em Entregue → criar Implementação Web na sprint atual</p>
+              <span class="runs">12 vezes em 30 dias · <span class="warn">2 sem estimativa</span></span>
+            </div>
+            <div class="card item">
+              <h4>Bug confirmado → Sustentação</h4>
+              <button class="switch" role="switch" aria-checked="true"><span class="switch__knob"></span></button>
+              <p>Entrar em Confirmado, tipo Bug → criar Correção no quadro Sustentação</p>
+              <span class="runs">4 vezes</span>
+            </div>
+          </div>
+          <p class="muted small" style="margin-top:14px;line-height:1.5">Cada quadro tem as próprias regras. Uma tarefa criada em outro quadro segue as regras <b>de lá</b>.</p>
+        </aside>
+
+        <section class="card builder">
+          <div class="builder__top">
+            <input value="Especificação pronta → Sprint" aria-label="Nome da regra">
+            <button class="switch" role="switch" aria-checked="true"><span class="switch__knob"></span></button>
+            <span class="small muted">Ligada</span>
+          </div>
+
+          <div class="steps">
+            <div class="step step--when">
+              <div class="step__n">1</div>
+              <div>
+                <h4>Quando <span>o que faz a regra começar</span></h4>
+                <div class="param"><span class="chip chip--when">Uma tarefa entrar na coluna</span><span class="select">Entregue</span><span>deste quadro, movida por qualquer pessoa</span></div>
+              </div>
+            </div>
+
+            <div class="step">
+              <div class="step__n">2</div>
+              <div>
+                <h4>Se <span>opcional: só nas tarefas que…</span></h4>
+                <div class="param">
+                  <span class="chip chip--if">tipo é Especificação<span style="margin-left:4px;opacity:.6;font-weight:400">✕</span></span>
+                  <span class="chip chip--add">+ Projeto</span><span class="chip chip--add">+ Tag</span><span class="chip chip--add">+ Urgente</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="step step--then">
+              <div class="step__n">3</div>
+              <div>
+                <h4>Então <span>na ordem, de cima para baixo</span></h4>
+                <div class="create">
+                  <div class="create__head">
+                    <span class="chip chip--then">Criar tarefa em outro quadro</span>
+                    <span class="spacer"></span>
+                    <button class="icon-button" aria-label="Tirar a ação">✕</button>
+                  </div>
+                  <div class="create__body">
+                    <div class="field field--top">
+                      <label>Em qual quadro</label>
+                      <div class="radios">
+                        <div class="radio on"><i></i><div>A sprint atual dos quadros <span class="select" style="height:26px">Sprint …</span>
+                          <small>O quadro de sprint cujas datas incluem o dia da entrega. Hoje: <span class="resolved">▦ Sprint 161 · 01/12 a 12/12</span></small></div></div>
+                        <div class="radio"><i></i><div>Sempre o quadro <span class="select" style="height:26px">Escolha um quadro</span></div></div>
+                        <div class="radio"><i></i><div>Quem entregar escolhe<small>Ao mover para Entregue, aparece a pergunta, como em “Criar a próxima”.</small></div></div>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label>Tipo e título</label>
+                      <div class="param"><span class="select">Implementação Web</span><span>com o título</span><span class="select">o mesmo da tarefa de origem</span></div>
+                    </div>
+                    <div class="field">
+                      <label>Responsáveis</label>
+                      <div class="param"><span class="select">Ninguém ainda</span><span class="hint">a planning distribui na sprint</span></div>
+                    </div>
+                    <div class="field field--top">
+                      <label>Tarefas e estimativas</label>
+                      <div>
+                        <div class="chain">
+                          <div class="chain__row chain__row--head"><span></span><span>Tarefa criada na sprint</span><span>Estimativa vem de</span></div>
+                          <div class="chain__row"><span class="pos">1</span><span><b>Implementação Web</b> <span class="from-board">criada agora</span></span><span class="src">Planejamento › Implementação Web</span></div>
+                          <div class="chain__row"><span class="pos">2</span><span>Revisar o código <span class="from-board">seguinte, da Sprint 161</span></span><span class="src">Planejamento › Revisar o código</span></div>
+                          <div class="chain__row"><span class="pos">3</span><span>Testar funcionalidade - simples <span class="from-board">seguinte, da Sprint 161</span></span><span class="src">Planejamento › Testar funcionalidade</span></div>
+                        </div>
+                        <p class="hint" style="margin:6px 0 0">As seguintes são as <b>Tarefas seguintes</b> que o quadro de destino tem para Implementação Web. Cada uma recebe a estimativa que a planning anotou na tarefa de origem.</p>
+                      </div>
+                    </div>
+                    <div class="field field--top">
+                      <label>Se faltar estimativa</label>
+                      <div class="radios">
+                        <div class="radio on"><i></i><div>Criar mesmo assim, sem estimativa, e avisar<small>A tarefa leva o aviso “sem estimativa do planejamento”; quem entregou e quem segue a origem recebem notificação.</small></div></div>
+                        <div class="radio"><i></i><div>Não criar e avisar<small>Nada é criado; o aviso pede para completar o Planejamento e mover de novo.</small></div></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="add"><span class="chip chip--add">+ Ação</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="note" style="margin-top:16px">
+            <span>ⓘ</span>
+            <span>A tarefa nova fica <b>ligada à de origem</b> (“Criada a partir de #…”). Na Sprint 161 ela segue as automações <b>de lá</b>: tarefas seguintes, regras de colunas e as automações pessoais de quem participa. As regras de Especificação não vão junto.</span>
+          </div>
+
+          <div class="preview">
+            <h5>Em resumo</h5>
+            <p><span class="kw">Quando</span> uma tarefa do tipo Especificação entrar em Entregue, <span class="kw">então</span> criar uma Implementação Web com o mesmo título na sprint atual (hoje, Sprint 161), ligada à de origem, com as estimativas que a planning anotou no Planejamento da tarefa de origem.</p>
+            <div class="dry">
+              <span class="muted">Testar com a tarefa</span> <span class="select">#64000 Cadastro de lembretes…</span>
+              <button class="button button--sm">Simular</button>
+              <ul>
+                <li><span class="ok">✓</span> As condições batem.</li>
+                <li><span class="ok">✓</span> Criaria “Cadastro de lembretes” na Sprint 161, coluna Backlog, estimativa 2h.</li>
+                <li><span class="ok">✓</span> Seguintes: Revisar o código 1h, Testar funcionalidade - simples <span class="warn">sem estimativa: falta no Planejamento</span>.</li>
+              </ul>
+              <span class="muted small">Simular não cria nada.</span>
+            </div>
+          </div>
+
+          <div class="foot">
+            <button class="button button--quiet" style="color:var(--color-danger-text)">Apagar</button>
+            <span class="spacer"></span>
+            <button class="button">Descartar</button>
+            <button class="button button--primary">Salvar</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

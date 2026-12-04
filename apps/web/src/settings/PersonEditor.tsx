@@ -1,0 +1,195 @@
+// A person, edited in Configurações › Usuários (owner choices U3 and L1, 2026-12-03): a click on
+// their row opens this in place of the list, with "← Usuários" to go back (not a modal over the
+// panel, owner 2026-12-03). One page: name, username, email, profile and time zone side by side,
+// the teams as chips, Jornada as one line (WorkWeekField.tsx), then Férias e folgas and the
+// personal holidays, which save one by one as before. "Adicionar usuário" opens the same form
+// empty (NewPersonEditor.tsx).
+//
+// Name, username, email, teams, the time zone and Jornada need `people.edit`; the profile needs
+// `people.bind_profiles`. One Salvar saves them all; Cancelar, "← Usuários" or Esc go back to the
+// list without saving.
+import type { PermissionProfileResponse, TeamResponse, UserResponse } from '@rr/shared';
+import { useQuery, type QueryFilters } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { api } from '../api.js';
+import { SelectBox } from '../components/SelectBox.js';
+import { ProfileFields } from '../profile/ProfileFields.js';
+import { profileFieldChanges, profileFieldsDraftOf } from '../profile/profileForm.js';
+import { keys, myProfileQuery } from '../queries.js';
+import { HolidaysSection } from './HolidaysSection.js';
+import { PersonCalendarCard } from './PersonCalendar.js';
+import { personChanges, teamIdsOf, teamsToOffer, type PersonDraft } from './people.js';
+import { PersonEditorFrame } from './PersonEditorFrame.js';
+import { Field, PersonCard, PersonTeams } from './PersonFields.js';
+import { TimeOffSection } from './TimeOffSection.js';
+import { useListSave } from './useListSave.js';
+import { useWeekDraft } from './useWeekDraft.js';
+import { WorkWeekField } from './WorkWeekField.js';
+
+/** A person's profile and teams show in Perfis and Equipes too; their week in Usuários. */
+export const PEOPLE_REFRESH: readonly QueryFilters[] = [
+  { queryKey: keys.users },
+  { queryKey: keys.teams },
+  { queryKey: keys.permissionProfiles },
+  { queryKey: keys.workSchedules },
+];
+
+export function PersonEditor({
+  person,
+  teams,
+  profiles,
+  mayEdit,
+  mayBind,
+  mayToggleActive,
+  onBack,
+}: {
+  person: UserResponse;
+  teams: readonly TeamResponse[];
+  profiles: readonly PermissionProfileResponse[];
+  mayEdit: boolean;
+  mayBind: boolean;
+  /** Desativar or Reativar: `people.deactivate`, and never on oneself. */
+  mayToggleActive: boolean;
+  /** Back to the list. */
+  onBack: () => void;
+}) {
+  const { t } = useTranslation();
+  const currentTeamIds = teamIdsOf(teams, person.id);
+  const [draft, setDraft] = useState<PersonDraft>({
+    name: person.name,
+    username: person.username,
+    email: person.email ?? '',
+    profileId: person.profileId,
+    teamIds: currentTeamIds,
+  });
+  const [profileDraft, setProfileDraft] = useState(() => profileFieldsDraftOf(person));
+  // Only for the Fuso field's "the company's" choice, which names the company's zone.
+  const companyTimeZone = useQuery(myProfileQuery).data?.companyTimeZone ?? '';
+  const week = useWeekDraft(person.id);
+  const changes = {
+    ...personChanges(person, currentTeamIds, draft),
+    ...profileFieldChanges(person, profileDraft),
+  };
+  const hasPersonChanges = Object.keys(changes).length > 0;
+
+  const save = useListSave(async () => {
+    if (hasPersonChanges) await api.updateUser(person.id, changes);
+    if (week.changedDays) await api.setWorkSchedule(person.id, { days: week.changedDays });
+  }, PEOPLE_REFRESH);
+  // Saves on its own, at once, and goes back to the list, where the person moves in or out of
+  // the inactive ones.
+  const activate = useListSave(
+    () => api.updateUser(person.id, { isActive: !person.isActive }),
+    PEOPLE_REFRESH,
+  );
+  const set = (fields: Partial<PersonDraft>) => setDraft({ ...draft, ...fields });
+  const canSave =
+    (hasPersonChanges || week.changedDays !== null) &&
+    !week.hasProblems &&
+    draft.name.trim() !== '' &&
+    draft.username.trim() !== '' &&
+    !save.isPending;
+
+  return (
+    <PersonEditorFrame
+      title={t('settings.users.editTitle', { name: person.name })}
+      subtitle={[person.username, person.email].filter(Boolean).join(' · ')}
+      avatarName={person.name}
+      photoUrl={person.photoUrl}
+      canSave={canSave}
+      error={save.error ?? activate.error}
+      onSubmit={() => save.mutate(undefined, { onSuccess: onBack })}
+      extraAction={
+        mayToggleActive && (
+          <button
+            type="button"
+            className={
+              person.isActive
+                ? 'button button--outline person-editor__deactivate'
+                : 'button button--outline'
+            }
+            disabled={activate.isPending}
+            onClick={() => activate.mutate(undefined, { onSuccess: onBack })}
+          >
+            {person.isActive ? t('settings.users.deactivate') : t('settings.users.reactivate')}
+          </button>
+        )
+      }
+      onBack={onBack}
+      afterForm={<HolidaysSection userId={person.id} mayEdit={mayEdit} />}
+      side={
+        <>
+          <PersonCalendarCard person={person} />
+          <TimeOffSection person={person} mayEdit={mayEdit} />
+        </>
+      }
+    >
+      <PersonCard title={t('settings.users.details')}>
+        <div className="person-editor__grid">
+          <Field label={t('settings.users.name')}>
+            <input
+              className="input"
+              aria-label={t('settings.nameOf', { name: person.name })}
+              value={draft.name}
+              disabled={!mayEdit}
+              onChange={(event) => set({ name: event.target.value })}
+            />
+          </Field>
+          <Field label={t('settings.users.username')}>
+            <input
+              className="input"
+              aria-label={t('settings.users.usernameOf', { name: person.name })}
+              value={draft.username}
+              disabled={!mayEdit}
+              onChange={(event) => set({ username: event.target.value })}
+            />
+          </Field>
+          <Field label={t('settings.users.email')}>
+            <input
+              className="input"
+              type="email"
+              aria-label={t('settings.users.emailOf', { name: person.name })}
+              value={draft.email}
+              disabled={!mayEdit}
+              onChange={(event) => set({ email: event.target.value })}
+            />
+          </Field>
+          {profiles.length > 0 && (
+            <Field label={t('settings.users.profile')}>
+              <SelectBox
+                aria-label={t('settings.users.profileOf', { name: person.name })}
+                value={draft.profileId}
+                disabled={!mayBind}
+                onChange={(event) => set({ profileId: event.target.value })}
+              >
+                {profiles.map((profile) => (
+                  <option key={profile.id} value={profile.id}>
+                    {profile.name}
+                  </option>
+                ))}
+              </SelectBox>
+            </Field>
+          )}
+          <div className="person-editor__time-zone">
+            <ProfileFields
+              draft={profileDraft}
+              companyTimeZone={companyTimeZone}
+              disabled={!mayEdit}
+              onChange={(fields) => setProfileDraft({ ...profileDraft, ...fields })}
+            />
+          </div>
+        </div>
+        <PersonTeams
+          teams={teamsToOffer(teams, currentTeamIds)}
+          chosenIds={draft.teamIds}
+          disabled={!mayEdit}
+          onChange={(teamIds) => set({ teamIds })}
+        />
+      </PersonCard>
+      <PersonCard>
+        <WorkWeekField personName={person.name} week={week} disabled={!mayEdit} />
+      </PersonCard>
+    </PersonEditorFrame>
+  );
+}

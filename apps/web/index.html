@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Axion Flow</title>
+    <!-- The Axion Flow mark (src/brand/logoPaths.ts). The SVG follows the browser's light or dark tab
+         strip; the PNGs are for browsers and home screens that take no SVG. The PNG comes first:
+         some tab strips take the first icon and cannot draw an SVG (the Claude app's browser pane
+         showed a globe, 2026-11-29); browsers that can still pick the SVG. public/favicon.ico (the
+         same PNG) is for those that only ask for /favicon.ico. -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <!-- Theme before first paint (src/theme/theme.ts writes rr.theme): light only when saved so. -->
+    <script>
+      try {
+        document.documentElement.dataset.theme =
+          localStorage.getItem('rr.theme') === 'light' ? 'light' : 'dark';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    </script>
+    <!-- IBM Plex Sans / Condensed, as in the Fluxo mockup. Without the network the token stack
+         falls back to the system sans-serif. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

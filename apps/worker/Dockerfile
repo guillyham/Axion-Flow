@@ -1,0 +1,47 @@
+# The worker image: drains the outbox.
+# Build from the repo root: docker build -f apps/worker/Dockerfile .
+# NOT YET VERIFIED: written on a machine without Docker; build and run it at deployment.
+#
+# The code runs as TypeScript through tsx (as in development); there is no compile step yet.
+
+FROM node:24.16.0-bookworm-slim AS deps
+WORKDIR /app
+ENV ONNXRUNTIME_NODE_INSTALL=skip
+RUN corepack enable
+# Every workspace manifest, so the frozen lockfile matches; only the worker and what it uses are installed.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
+COPY vendor vendor
+COPY packages/shared/package.json packages/shared/
+COPY packages/db/package.json packages/db/
+COPY apps/mcp/package.json apps/mcp/
+COPY apps/api/package.json apps/api/
+COPY apps/worker/package.json apps/worker/
+COPY apps/web/package.json apps/web/
+RUN pnpm install --frozen-lockfile --filter "@rr/worker..."
+
+FROM node:24.16.0-bookworm-slim
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=deps --chown=node:node /app ./
+COPY --chown=node:node tsconfig.base.json ./
+COPY --chown=node:node packages/shared/src packages/shared/src
+COPY --chown=node:node packages/shared/tsconfig.json packages/shared/
+COPY --chown=node:node packages/db/src packages/db/src
+COPY --chown=node:node packages/db/migrations packages/db/migrations
+COPY --chown=node:node packages/db/tsconfig.json packages/db/
+# The notifications handler runs the API's commands (the command bus and its events).
+COPY --chown=node:node apps/mcp/src apps/mcp/src
+COPY --chown=node:node apps/mcp/tsconfig.json apps/mcp/
+COPY --chown=node:node apps/api/src apps/api/src
+COPY --chown=node:node apps/api/tsconfig.json apps/api/
+COPY --chown=node:node apps/worker/src apps/worker/src
+COPY --chown=node:node apps/worker/tsconfig.json apps/worker/
+# The uploaded files (RR_FILES_DIR), shared with the api: the worker removes deleted ones.
+RUN mkdir -p /var/lib/rr/files /var/lib/rr/models && chown node:node /var/lib/rr/files /var/lib/rr/models
+USER node
+WORKDIR /app/apps/worker
+# The worker has no HTTP port: this only checks that its process (PID 1) is alive. It exits on a
+# fatal error, and `restart: unless-stopped` starts it again.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD kill -0 1 || exit 1
+# SIGTERM (docker stop) finishes the event in flight and releases the outbox lock.
+CMD ["node", "--import", "tsx", "src/main.ts"]

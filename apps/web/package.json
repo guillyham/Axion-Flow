@@ -1,0 +1,52 @@
+{
+  "name": "@rr/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p e2e/tsconfig.json",
+    "test": "vitest run",
+    "e2e": "node ../../scripts/run-hidden.mjs @playwright/test/cli test"
+  },
+  "dependencies": {
+    "@dnd-kit/core": "6.3.1",
+    "@dnd-kit/sortable": "10.0.0",
+    "@dnd-kit/utilities": "3.2.2",
+    "@floating-ui/dom": "1.8.0",
+    "@rr/shared": "workspace:*",
+    "@tanstack/react-query": "5.108.4",
+    "@tanstack/react-router": "1.170.46",
+    "@tiptap/extension-highlight": "3.34.0",
+    "@tiptap/extension-list": "3.34.0",
+    "@tiptap/extension-text-align": "3.34.0",
+    "@tiptap/extension-text-style": "3.34.0",
+    "@tiptap/extensions": "3.34.0",
+    "@tiptap/markdown": "3.34.0",
+    "@tiptap/pm": "3.34.0",
+    "@tiptap/react": "3.34.0",
+    "@tiptap/starter-kit": "3.34.0",
+    "@tiptap/suggestion": "3.34.0",
+    "i18next": "27.2.9",
+    "react": "19.3.1",
+    "react-colorful": "5.8.2",
+    "react-dom": "19.3.1",
+    "react-i18next": "18.0.3",
+    "react-is": "19.3.1",
+    "recharts": "3.10.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@rr/api": "workspace:*",
+    "@rr/db": "workspace:*",
+    "@rr/worker": "workspace:*",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "happy-dom": "21.0.4",
+    "tsx": "4.23.15",
+    "@vitejs/plugin-react-swc": "4.2.3"
+  },
+  "license": "MIT"
+}

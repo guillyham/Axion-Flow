@@ -1,0 +1,786 @@
+/* Empresa › Projetos, Tarefas and Clientes: the lists (lists/*, projects/*, task-table/*, clients/*)
+   and a project's and a client's page, drawn in the Fluxo look: the board's columns' surfaces,
+   the task screen's tabs and bars.
+   Only tokens (tokens.css), so both themes follow. */
+
+/* ---------- Page frames ---------- */
+
+.projects-page,
+.project-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.projects-page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: var(--space-9) var(--space-9) var(--space-7);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.projects-page__title,
+.project-page__title {
+  margin: 0;
+}
+
+/* ---------- The row over a list: filter, Buscar, count and pages ---------- */
+
+.list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-6) var(--space-8);
+  padding: var(--space-7) var(--space-9);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.list-toolbar__title {
+  margin: 0;
+  align-self: center;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+}
+
+.list-filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.list-filter__label {
+  color: var(--color-text-soft);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.list-filter__select {
+  min-width: 220px;
+}
+
+.list-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 240px;
+  height: 36px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-input-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-column);
+  color: var(--color-text-muted);
+}
+
+.list-search:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.list-search__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-base);
+  outline: none;
+}
+
+.list-search__input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.list-pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 36px;
+  font-size: var(--text-base);
+}
+
+.list-pager__range {
+  margin-right: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.list-pager__arrow:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ---------- Tables ---------- */
+
+/* The frame a wide table scrolls in. It also holds the table's absolutely placed pieces (the
+   visually hidden labels): without a positioned frame they sat against the page, past the window's
+   right edge, and widened the page on a narrow window (window-size sweep, 2026-12-03). */
+.list-table-scroll {
+  position: relative;
+  overflow-x: auto;
+}
+
+.list-table {
+  width: 100%;
+  min-width: 980px;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+}
+
+.list-table thead th {
+  padding: var(--space-6) var(--space-5);
+  border-bottom: 1px solid var(--color-divider);
+  color: var(--color-text-soft);
+  font-weight: var(--weight-semibold);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.list-table thead th:first-child,
+.list-table td:first-child {
+  padding-left: var(--space-9);
+}
+
+.list-table td {
+  padding: var(--space-6) var(--space-5);
+  border-bottom: 1px solid var(--color-divider);
+  vertical-align: middle;
+}
+
+.list-table__row:hover {
+  background: var(--color-hover);
+}
+
+/* A closed project: dimmed, still readable and still a link. */
+.list-table__row[data-closed='true'] {
+  background: var(--color-column);
+  color: var(--color-text-muted);
+}
+
+.list-table__row[data-closed='true'] .list-table__link {
+  opacity: 0.75;
+}
+
+.list-table__link {
+  color: var(--color-link);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+
+.list-table__link:hover {
+  text-decoration: underline;
+}
+
+/* A delivered task in Tarefas: dimmed like a closed project. */
+.list-table__row[data-delivered='true'] {
+  background: var(--color-column);
+  color: var(--color-text-muted);
+}
+
+/* A link inside a cell that reads as plain text (a project's client), underlined on hover. */
+.list-table__plain-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.list-table__plain-link:hover {
+  color: var(--color-link);
+  text-decoration: underline;
+}
+
+/* Numbers line up in their column: hours, counts, IDs. */
+.list-number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- The eye: choose the list's columns ---------- */
+
+.column-chooser {
+  position: relative;
+  align-self: center;
+  margin-left: auto;
+}
+
+.column-chooser__panel {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 260px;
+  max-height: 420px;
+  margin: 0;
+  padding: var(--space-5) var(--space-6);
+  overflow-y: auto;
+  background: var(--color-popover);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover);
+}
+
+.column-chooser__title {
+  float: left;
+  width: 100%;
+  margin-bottom: var(--space-3);
+  padding: 0;
+  color: var(--color-text-soft);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.column-chooser__option {
+  white-space: nowrap;
+}
+
+.list-table__empty {
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.list-table__avatars,
+.list-table__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.list-muted {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sort-button--current {
+  color: var(--color-text);
+}
+
+.sort-button__arrow {
+  display: inline-flex;
+  opacity: 0.35;
+  transition: transform 0.15s;
+}
+
+.sort-button__arrow[data-direction='desc'],
+.sort-button__arrow[data-direction='asc'] {
+  opacity: 1;
+}
+
+.sort-button__arrow[data-direction='asc'] {
+  transform: rotate(180deg);
+}
+
+.projects-table__name {
+  width: 22%;
+}
+
+/* ---------- Atividade and Progresso ---------- */
+
+.activity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity__bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+}
+
+/* Each day a thin bar; a day without time keeps a faint stub, so the week's shape still reads. */
+.activity__day {
+  width: 5px;
+  height: max(3px, calc(var(--height) * 100%));
+  border-radius: 1px;
+  background: var(--color-link);
+}
+
+.activity__day[data-empty='true'] {
+  background: var(--color-chain-line);
+}
+
+.progress {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-5);
+  white-space: nowrap;
+}
+
+.progress__track {
+  width: 80px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--color-chain-line);
+  overflow: hidden;
+}
+
+.progress__fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--color-live);
+}
+
+.progress__fill[data-level='near'] {
+  background: var(--color-warning);
+}
+
+.progress__fill[data-level='over'] {
+  background: var(--color-urgent);
+}
+
+.progress__percent {
+  min-width: 40px;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress__percent[data-level='over'] {
+  color: var(--color-danger-text);
+}
+
+/* ---------- A project's page ---------- */
+
+.project-page__header {
+  padding: var(--space-8) var(--space-9) 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+/* A client's page has no tabs under its title, so it keeps the room below. */
+.client-page__header {
+  padding-bottom: var(--space-7);
+}
+
+.breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+}
+
+.breadcrumb li + li::before {
+  content: '›';
+  margin-right: var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.breadcrumb__link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.breadcrumb__link:hover {
+  color: var(--color-link);
+  text-decoration: underline;
+}
+
+.breadcrumb li[aria-current='page'] {
+  color: var(--color-text);
+}
+
+.project-page__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.project-page__closed {
+  padding: 2px var(--space-4);
+  border-radius: var(--radius-round);
+  background: var(--color-pill);
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.project-tabs {
+  display: flex;
+  gap: var(--space-8);
+  margin-top: var(--space-7);
+}
+
+.project-tabs__tab {
+  margin-bottom: -1px;
+  padding: var(--space-4) 0 var(--space-5);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-base);
+  cursor: pointer;
+}
+
+.project-tabs__tab[aria-selected='true'] {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  border-bottom-color: var(--color-text);
+}
+
+.project-description {
+  padding: var(--space-8) var(--space-9);
+  max-width: 960px;
+}
+
+.project-page__panel > .list-muted {
+  padding: var(--space-8) var(--space-9);
+}
+
+.project-description__tools {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Estatísticas: the dates and people, the two bars, the Burnup, side by side when there is room. */
+.project-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-9);
+  padding: var(--space-8) var(--space-9);
+}
+
+.project-stats__dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-6);
+  margin: 0 0 var(--space-8);
+  padding-bottom: var(--space-8);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.project-stats__date dt,
+.project-stats__heading,
+.share-bar__label {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.project-stats__date dd {
+  margin: 0;
+  color: var(--color-text-soft);
+}
+
+.project-stats__people {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.project-stats__people .project-stats__heading {
+  margin: 0;
+}
+
+.project-stats__avatars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-stats__bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.share-bar__numbers {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.share-bar__track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-chain-line);
+  overflow: hidden;
+}
+
+.share-bar__fill {
+  display: block;
+  height: 100%;
+  background: var(--color-live);
+}
+
+.share-bar__fill[data-level='over'] {
+  background: var(--color-urgent);
+}
+
+.burnup {
+  margin: 0;
+}
+
+.burnup__chart {
+  display: block;
+  width: 100%;
+  height: 96px;
+}
+
+.burnup__total {
+  fill: var(--color-link);
+}
+
+.burnup__delivered {
+  fill: var(--color-live);
+}
+
+.burnup__legend {
+  display: flex;
+  gap: var(--space-7);
+  margin-top: var(--space-4);
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+}
+
+.burnup__key::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--space-3);
+  border-radius: 2px;
+  background: var(--color-link);
+}
+
+.burnup__key--delivered::before {
+  background: var(--color-live);
+}
+
+.project-dialog__dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-6);
+}
+
+/* Todos os clientes: the ⋯ column stays narrow at the row's end. */
+.clients-table__actions {
+  width: 48px;
+}
+
+/* Project settings keep their forms on the left and the controlled access lists on the right. */
+.project-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: var(--space-9);
+  padding: var(--space-8) var(--space-9);
+}
+
+.project-settings__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+  max-width: 720px;
+}
+
+.project-settings__access {
+  min-width: 0;
+}
+
+.project-settings__access:empty {
+  display: none;
+}
+
+@media (max-width: 1000px) {
+  .project-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.project-settings__section + .project-settings__section {
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--color-divider);
+}
+
+.project-settings__heading {
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+.project-settings__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.project-settings__dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-6);
+}
+
+.project-settings__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-5);
+}
+
+.project-settings__actions--start {
+  justify-content: flex-start;
+  margin-top: var(--space-5);
+}
+
+.project-settings__hint {
+  margin: 0;
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.project-settings__saved {
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+}
+
+/* Visibilidade: two choices, each a radio with what it means under its name; then the pickers. */
+.project-visibility__choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.project-visibility__option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+}
+
+.project-visibility__option:has(input:checked) {
+  border-color: var(--color-primary);
+}
+
+.project-visibility__option input {
+  margin-top: 3px;
+  accent-color: var(--color-primary);
+}
+
+.project-visibility__option-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.project-visibility__option-label {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+.project-visibility__pickers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.project-visibility__subheading {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+/* Fechar projeto's question: what closing means, then how many tasks are still open. */
+.close-project-dialog__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Project columns offer compact ranges; their bounds open only when needed. */
+.project-filter-range {
+  border-bottom: 1px solid var(--color-divider);
+  padding-bottom: var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.project-filter-range summary {
+  cursor: pointer;
+  color: var(--color-text-soft);
+}
+
+.project-filter-range__unit {
+  color: var(--color-text-muted);
+}
+
+.project-filter-range__active {
+  color: var(--color-link);
+}
+
+.project-filter-range__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+}
+
+.project-filter-range__bounds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.project-filter-range__bounds label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-text-muted);
+}
+
+.project-filter-range__bounds input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding-inline: var(--space-3);
+  font-size: var(--text-sm);
+}
+/* Project task export actions stay next to the table's immediate controls. */
+.task-export {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.task-table__selection {
+  width: 36px;
+  text-align: center;
+}

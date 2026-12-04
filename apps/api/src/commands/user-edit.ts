@@ -1,0 +1,205 @@
+// Configurações › Usuários: editing a person (name, username, email, Meu perfil's fields,
+// permission profile, teams) and deactivating or reactivating them. People are never deleted: tasks, time and history point
+// at them, so a person who leaves is deactivated instead. A deactivated person cannot log in
+// (auth/passwords.ts, auth/sessions.ts and the API tokens all check `is_active`) and the pickers
+// leave them out, but every task and event keeps their name.
+//
+// Guard rules (user request 2026-11-29): nobody deactivates themself, and the company always
+// keeps at least one active Administrador (the same `last_administrator` rule as Perfis, §23).
+import {
+  assertCanSee,
+  builtInProfileId,
+  duplicateEntryKey,
+  permissionProfiles,
+  teamMembers,
+  users,
+  type Tx,
+} from '@rr/db';
+import { AppError, idInput, updateUserBody, type Actor, type PermissionKey } from '@rr/shared';
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { defineCommand, type CommandContext, type CommandIO } from './bus.js';
+import { changedFields } from './changes.js';
+import { assertAdministratorRemains, bindToProfile } from './permission-profiles.js';
+import { assertCan } from './permissions.js';
+import { pickProfileFields, readProfileFields } from './profile-fields.js';
+import { deleteMembership, insertMembership, lockVisibleTeam } from './teams.js';
+import { takenError } from './users.js';
+
+type Changes = z.output<typeof updateUserBody>;
+type PersonRow = Pick<
+  typeof users.$inferSelect,
+  'id' | 'companyId' | 'username' | 'email' | 'name' | 'profileId' | 'role' | 'isActive'
+>;
+
+/**
+ * The switches the changes need, by the fields sent (spec §23 "Pessoas"): sending a field asks
+ * for its switch even when the value is the same, so the answer never depends on the data.
+ */
+function permissionsNeeded(changes: Changes): PermissionKey[] {
+  const needed: PermissionKey[] = [];
+  const edits = [
+    changes.name,
+    changes.username,
+    changes.email,
+    changes.teamIds,
+    ...Object.values(pickProfileFields(changes)),
+  ];
+  if (edits.some((value) => value !== undefined)) needed.push('people.edit');
+  if (changes.profileId !== undefined) needed.push('people.bind_profiles');
+  if (changes.isActive !== undefined) needed.push('people.deactivate');
+  return needed;
+}
+
+async function lockPerson(tx: Tx, actor: Actor, userId: string): Promise<PersonRow> {
+  const [person] = await tx
+    .select({
+      id: users.id,
+      companyId: users.companyId,
+      username: users.username,
+      email: users.email,
+      name: users.name,
+      profileId: users.profileId,
+      role: users.role,
+      isActive: users.isActive,
+    })
+    .from(users)
+    .where(and(eq(users.id, userId), eq(users.companyId, actor.companyId), eq(users.isBot, false)))
+    .for('update');
+  if (!person) throw new AppError('not_found', 404);
+  return person;
+}
+
+/** Nobody deactivates themself; an active Administrador who leaves it must not be the last. */
+async function assertGuardRules(tx: Tx, actor: Actor, person: PersonRow, changes: Changes) {
+  const isDeactivating = changes.isActive === false && person.isActive;
+  if (isDeactivating && actor.kind === 'user' && actor.userId === person.id) {
+    throw new AppError('cannot_deactivate_self', 422);
+  }
+
+  const administratorId = await builtInProfileId(tx, actor.companyId, 'admin');
+  if (administratorId === null || person.profileId !== administratorId || !person.isActive) return;
+  const isLeavingProfile = changes.profileId !== undefined && changes.profileId !== administratorId;
+  if (isDeactivating || isLeavingProfile) {
+    await assertAdministratorRemains(tx, administratorId, [person.id]);
+  }
+}
+
+/**
+ * Name, username, email, active and Meu perfil's fields: one `user.updated` with what changed,
+ * or nothing.
+ */
+async function writeFields(
+  tx: Tx,
+  ctx: CommandContext,
+  io: CommandIO,
+  person: PersonRow,
+  changes: Changes,
+): Promise<void> {
+  const { name, username, email, isActive } = changes;
+  const current = { ...person, ...(await readProfileFields(tx, person.id)) };
+  const wanted = { name, username, email, isActive, ...pickProfileFields(changes) };
+  const { before, after, changed } = changedFields(current, wanted);
+  if (!changed) return;
+  try {
+    await tx
+      .update(users)
+      .set({ ...after, updatedAt: ctx.now })
+      .where(eq(users.id, person.id));
+  } catch (error) {
+    const takenKey = duplicateEntryKey(error);
+    if (takenKey !== null) throw takenError(takenKey);
+    throw error;
+  }
+  io.emit({
+    type: 'user.updated',
+    entityType: 'user',
+    entityId: person.id,
+    payload: { before, after },
+  });
+}
+
+/** Binds the person to one of the company's profiles, as Vincular pessoas does. */
+async function assignProfile(
+  tx: Tx,
+  ctx: CommandContext,
+  io: CommandIO,
+  person: PersonRow,
+  profileId: string,
+): Promise<void> {
+  const [profile] = await tx
+    .select({ id: permissionProfiles.id, builtInRole: permissionProfiles.builtInRole })
+    .from(permissionProfiles)
+    .where(
+      and(eq(permissionProfiles.id, profileId), eq(permissionProfiles.companyId, person.companyId)),
+    );
+  if (!profile) throw new AppError('not_found', 404);
+  await bindToProfile(tx, ctx, io, profile, [person]);
+}
+
+/**
+ * Puts the person in exactly `teamIds`: the same `team.member_added` and `team.member_removed`
+ * as Equipes writes, one per team that changed. A team the actor cannot see → `not_found`.
+ * Teams are locked in id order, so two edits at once cannot wait on each other.
+ */
+async function setTeams(
+  tx: Tx,
+  ctx: CommandContext,
+  io: CommandIO,
+  person: PersonRow,
+  teamIds: readonly string[],
+): Promise<void> {
+  const wanted = new Set(teamIds);
+  const current = await tx
+    .select({ teamId: teamMembers.teamId, isManager: teamMembers.isManager })
+    .from(teamMembers)
+    .where(eq(teamMembers.userId, person.id));
+  const currentIds = new Set(current.map((membership) => membership.teamId));
+  const touched = [...new Set([...wanted, ...currentIds])].sort();
+
+  for (const teamId of touched) {
+    const isWanted = wanted.has(teamId);
+    const isMember = currentIds.has(teamId);
+    if (isWanted === isMember) continue;
+    const team = await lockVisibleTeam(tx, ctx.actor, teamId);
+    if (isWanted) {
+      await insertMembership(tx, ctx, io, team, {
+        teamId: team.id,
+        userId: person.id,
+        isManager: false,
+      });
+      continue;
+    }
+    const membership = current.find((row) => row.teamId === teamId)!;
+    await deleteMembership(tx, io, team, { userId: person.id, isManager: membership.isManager });
+  }
+}
+
+/**
+ * Changes a person. Input: `{ id, changes }` (`updateUserBody`). A person the actor cannot see,
+ * or a profile or team that is not theirs → `not_found`; a missing switch → 403 naming it; a
+ * username or email taken → `conflict`; deactivating oneself → `cannot_deactivate_self`; leaving
+ * the company with no active Administrador → `last_administrator`. Returns the person's id.
+ */
+export const updateUser = defineCommand({
+  name: 'users.update',
+  input: z.strictObject({ id: idInput, changes: updateUserBody }),
+  async run(tx, ctx, input, io) {
+    const { actor } = ctx;
+    if (actor.kind !== 'system' && actor.kind !== 'user') throw new AppError('forbidden', 403);
+    await assertCanSee('user', tx, actor, input.id);
+    for (const permission of permissionsNeeded(input.changes)) {
+      await assertCan(tx, actor, permission);
+    }
+
+    const person = await lockPerson(tx, actor, input.id);
+    const { changes } = input;
+    await assertGuardRules(tx, actor, person, changes);
+    await writeFields(tx, ctx, io, person, changes);
+    if (changes.profileId !== undefined) {
+      await assignProfile(tx, ctx, io, person, changes.profileId);
+    }
+    if (changes.teamIds !== undefined) await setTeams(tx, ctx, io, person, changes.teamIds);
+    return { id: person.id };
+  },
+});

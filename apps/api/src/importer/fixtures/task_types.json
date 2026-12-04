@@ -1,0 +1,522 @@
+[
+  {
+    "id": 100001,
+    "name": "Tipo de exemplo 01",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "35d411",
+    "is_default": null
+  },
+  {
+    "id": 100002,
+    "name": "Tipo de exemplo 02",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "d411aa",
+    "is_default": null
+  },
+  {
+    "id": 100003,
+    "name": "Tipo de exemplo 03",
+    "is_visible": true,
+    "standard_effort_time": 10800,
+    "color": "fc1c14",
+    "is_default": null
+  },
+  {
+    "id": 100004,
+    "name": "Tipo de exemplo 04",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "F0F4C3",
+    "is_default": false
+  },
+  {
+    "id": 100005,
+    "name": "Tipo de exemplo 05",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "11d481",
+    "is_default": null
+  },
+  {
+    "id": 100006,
+    "name": "Tipo de exemplo 06",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "FFFFFF",
+    "is_default": false
+  },
+  {
+    "id": 100007,
+    "name": "Tipo de exemplo 07",
+    "is_visible": true,
+    "standard_effort_time": 3600,
+    "color": "5f11d4",
+    "is_default": false
+  },
+  {
+    "id": 100008,
+    "name": "Tipo de exemplo 08",
+    "is_visible": true,
+    "standard_effort_time": 28800,
+    "color": "d41189",
+    "is_default": null
+  },
+  {
+    "id": 100009,
+    "name": "Tipo de exemplo 09",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "fc0e0e",
+    "is_default": null
+  },
+  {
+    "id": 100010,
+    "name": "Tipo de exemplo 10",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "fc1b2a",
+    "is_default": null
+  },
+  {
+    "id": 100011,
+    "name": "Tipo de exemplo 11",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "fc1726",
+    "is_default": null
+  },
+  {
+    "id": 100012,
+    "name": "Tipo de exemplo 12",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "d42b11",
+    "is_default": false
+  },
+  {
+    "id": 100013,
+    "name": "Tipo de exemplo 13",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "fc461e",
+    "is_default": false
+  },
+  {
+    "id": 100014,
+    "name": "Tipo de exemplo 14",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "fc3022",
+    "is_default": false
+  },
+  {
+    "id": 100015,
+    "name": "Tipo de exemplo 15",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "fc1119",
+    "is_default": null
+  },
+  {
+    "id": 100016,
+    "name": "Tipo de exemplo 16",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "be11d4",
+    "is_default": null
+  },
+  {
+    "id": 100017,
+    "name": "Tipo de exemplo 17",
+    "is_visible": true,
+    "standard_effort_time": 10800,
+    "color": "115cd4",
+    "is_default": null
+  },
+  {
+    "id": 100018,
+    "name": "Tipo de exemplo 18",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "ab11d4",
+    "is_default": null
+  },
+  {
+    "id": 100019,
+    "name": "Tipo de exemplo 19",
+    "is_visible": false,
+    "standard_effort_time": 0,
+    "color": "a411d4",
+    "is_default": false
+  },
+  {
+    "id": 100020,
+    "name": "Tipo de exemplo 20",
+    "is_visible": true,
+    "standard_effort_time": 61200,
+    "color": "2cd411",
+    "is_default": null
+  },
+  {
+    "id": 100021,
+    "name": "Tipo de exemplo 21",
+    "is_visible": true,
+    "standard_effort_time": 10800,
+    "color": "d48d11",
+    "is_default": null
+  },
+  {
+    "id": 100022,
+    "name": "Tipo de exemplo 22",
+    "is_visible": true,
+    "standard_effort_time": 28800,
+    "color": "11d44c",
+    "is_default": null
+  },
+  {
+    "id": 100023,
+    "name": "Tipo de exemplo 23",
+    "is_visible": true,
+    "standard_effort_time": 14400,
+    "color": "d411b4",
+    "is_default": null
+  },
+  {
+    "id": 100024,
+    "name": "Tipo de exemplo 24",
+    "is_visible": true,
+    "standard_effort_time": 28800,
+    "color": "1c23fc",
+    "is_default": false
+  },
+  {
+    "id": 100025,
+    "name": "Tipo de exemplo 25",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "d45c11",
+    "is_default": false
+  },
+  {
+    "id": 100026,
+    "name": "Tipo de exemplo 26",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "d41145",
+    "is_default": false
+  },
+  {
+    "id": 100027,
+    "name": "Tipo de exemplo 27",
+    "is_visible": false,
+    "standard_effort_time": 172800,
+    "color": "11d432",
+    "is_default": null
+  },
+  {
+    "id": 100028,
+    "name": "Tipo de exemplo 28",
+    "is_visible": true,
+    "standard_effort_time": 14400,
+    "color": "8411d4",
+    "is_default": null
+  },
+  {
+    "id": 100029,
+    "name": "Tipo de exemplo 29",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "59d411",
+    "is_default": false
+  },
+  {
+    "id": 100030,
+    "name": "Tipo de exemplo 30",
+    "is_visible": true,
+    "standard_effort_time": 14400,
+    "color": "11d4a6",
+    "is_default": null
+  },
+  {
+    "id": 100031,
+    "name": "Tipo de exemplo 31",
+    "is_visible": true,
+    "standard_effort_time": 14400,
+    "color": "11d4c4",
+    "is_default": null
+  },
+  {
+    "id": 100032,
+    "name": "Tipo de exemplo 32",
+    "is_visible": true,
+    "standard_effort_time": 97200,
+    "color": "9311d4",
+    "is_default": null
+  },
+  {
+    "id": 100033,
+    "name": "Tipo de exemplo 33",
+    "is_visible": true,
+    "standard_effort_time": 14400,
+    "color": "1b11d4",
+    "is_default": null
+  },
+  {
+    "id": 100034,
+    "name": "Tipo de exemplo 34",
+    "is_visible": true,
+    "standard_effort_time": 10800,
+    "color": "d4cb11",
+    "is_default": null
+  },
+  {
+    "id": 100035,
+    "name": "Tipo de exemplo 35",
+    "is_visible": true,
+    "standard_effort_time": 28800,
+    "color": "c8d411",
+    "is_default": null
+  },
+  {
+    "id": 100036,
+    "name": "Tipo de exemplo 36",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "1bfc4f",
+    "is_default": null
+  },
+  {
+    "id": 100037,
+    "name": "Tipo de exemplo 37",
+    "is_visible": false,
+    "standard_effort_time": 7200,
+    "color": "115fd4",
+    "is_default": false
+  },
+  {
+    "id": 100038,
+    "name": "Tipo de exemplo 38",
+    "is_visible": false,
+    "standard_effort_time": 7200,
+    "color": "11d41e",
+    "is_default": false
+  },
+  {
+    "id": 100039,
+    "name": "Tipo de exemplo 39",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "d49811",
+    "is_default": null
+  },
+  {
+    "id": 100040,
+    "name": "Tipo de exemplo 40",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "11d432",
+    "is_default": false
+  },
+  {
+    "id": 100041,
+    "name": "Tipo de exemplo 41",
+    "is_visible": true,
+    "standard_effort_time": 144000,
+    "color": "66d411",
+    "is_default": null
+  },
+  {
+    "id": 100042,
+    "name": "Tipo de exemplo 42",
+    "is_visible": true,
+    "standard_effort_time": 86400,
+    "color": "3c11d4",
+    "is_default": null
+  },
+  {
+    "id": 100043,
+    "name": "Tipo de exemplo 43",
+    "is_visible": true,
+    "standard_effort_time": 30600,
+    "color": "d47511",
+    "is_default": null
+  },
+  {
+    "id": 100044,
+    "name": "Tipo de exemplo 44",
+    "is_visible": true,
+    "standard_effort_time": 14400,
+    "color": "11d4ae",
+    "is_default": null
+  },
+  {
+    "id": 100045,
+    "name": "Tipo de exemplo 45",
+    "is_visible": false,
+    "standard_effort_time": 0,
+    "color": "00fc43",
+    "is_default": false
+  },
+  {
+    "id": 100046,
+    "name": "Tipo de exemplo 46",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": null,
+    "is_default": false
+  },
+  {
+    "id": 100047,
+    "name": "Tipo de exemplo 47",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "6511d4",
+    "is_default": null
+  },
+  {
+    "id": 100048,
+    "name": "Tipo de exemplo 48",
+    "is_visible": false,
+    "standard_effort_time": 7200,
+    "color": "42d411",
+    "is_default": false
+  },
+  {
+    "id": 100049,
+    "name": "Tipo de exemplo 49",
+    "is_visible": true,
+    "standard_effort_time": 18000,
+    "color": "d4ba11",
+    "is_default": false
+  },
+  {
+    "id": 100050,
+    "name": "Tipo de exemplo 50",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "113bd4",
+    "is_default": false
+  },
+  {
+    "id": 100051,
+    "name": "Tipo de exemplo 51",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "1611d4",
+    "is_default": null
+  },
+  {
+    "id": 100052,
+    "name": "Tipo de exemplo 52",
+    "is_visible": false,
+    "standard_effort_time": 3600,
+    "color": "d4113b",
+    "is_default": false
+  },
+  {
+    "id": 100053,
+    "name": "Tipo de exemplo 53",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "18d411",
+    "is_default": null
+  },
+  {
+    "id": 100054,
+    "name": "Tipo de exemplo 54",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "4dfc02",
+    "is_default": null
+  },
+  {
+    "id": 100055,
+    "name": "Tipo de exemplo 55",
+    "is_visible": true,
+    "standard_effort_time": 3600,
+    "color": "faee66",
+    "is_default": true
+  },
+  {
+    "id": 100056,
+    "name": "Tipo de exemplo 56",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "fc9723",
+    "is_default": null
+  },
+  {
+    "id": 100057,
+    "name": "Tipo de exemplo 57",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "11d47f",
+    "is_default": null
+  },
+  {
+    "id": 100058,
+    "name": "Tipo de exemplo 58",
+    "is_visible": true,
+    "standard_effort_time": 28800,
+    "color": "fcf009",
+    "is_default": null
+  },
+  {
+    "id": 100059,
+    "name": "Tipo de exemplo 59",
+    "is_visible": true,
+    "standard_effort_time": 14400,
+    "color": "f8fc12",
+    "is_default": null
+  },
+  {
+    "id": 100060,
+    "name": "Tipo de exemplo 60",
+    "is_visible": true,
+    "standard_effort_time": 7200,
+    "color": "fcf523",
+    "is_default": null
+  },
+  {
+    "id": 100061,
+    "name": "Tipo de exemplo 61",
+    "is_visible": false,
+    "standard_effort_time": 0,
+    "color": "d48311",
+    "is_default": null
+  },
+  {
+    "id": 100062,
+    "name": "Tipo de exemplo 62",
+    "is_visible": false,
+    "standard_effort_time": 21600,
+    "color": "3261fc",
+    "is_default": null
+  },
+  {
+    "id": 100063,
+    "name": "Tipo de exemplo 63",
+    "is_visible": false,
+    "standard_effort_time": 16200,
+    "color": "d46611",
+    "is_default": false
+  },
+  {
+    "id": 100064,
+    "name": "Tipo de exemplo 64",
+    "is_visible": false,
+    "standard_effort_time": 57600,
+    "color": "11d46c",
+    "is_default": null
+  },
+  {
+    "id": 100065,
+    "name": "Tipo de exemplo 65",
+    "is_visible": false,
+    "standard_effort_time": 7200,
+    "color": "8a11d4",
+    "is_default": false
+  }
+]

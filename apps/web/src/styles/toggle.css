@@ -1,0 +1,59 @@
+/*
+ * Toggle (components/Toggle.tsx): an on/off option drawn as the `.switch` of Configurações › Perfis
+ * (profiles.dc.html, perfis.css). The real checkbox sits under the track, invisible but focusable,
+ * and the track follows its state. In the light theme every switch gets a light track with a
+ * visible edge and a shadowed knob (light-mode surfaces rule, 2026-11-29). Colours from tokens.css.
+ * The base rule has no specificity (:where), so a place's own class sets its text size and colour.
+ */
+:where(.toggle) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 30px;
+  font-size: var(--text-base);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.toggle__input {
+  position: absolute;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.toggle__input:checked + .toggle__track {
+  background: var(--color-live);
+  justify-content: flex-end;
+}
+
+.toggle__input:focus-visible + .toggle__track {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.toggle__input:disabled + .toggle__track {
+  opacity: 0.55;
+}
+
+.toggle:has(.toggle__input:disabled) {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.toggle__text {
+  min-width: 0;
+}
+
+:root[data-theme='light'] .switch[role='switch']:not([aria-checked='true']),
+:root[data-theme='light'] .toggle__input:not(:checked) + .toggle__track {
+  background: var(--color-track);
+  box-shadow: inset 0 0 0 1px var(--color-control-edge);
+}
+
+:root[data-theme='light'] .switch__knob {
+  box-shadow: var(--shadow-1);
+}

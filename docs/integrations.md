@@ -1,0 +1,75 @@
+# Integrations: API, bots and webhooks
+
+Everything the web app does goes through the same native REST API, `/api/v1`. This page covers
+the API reference, personal API credentials, bot accounts and outgoing webhooks. The read-only
+MCP tools for AI coding assistants are in [mcp.md](mcp.md).
+
+## API reference
+
+Open **Empresa › Wiki da API** (`/empresa/api`) for the integration guide and the live endpoint
+reference. Each operation has a copyable cURL call, sample request/response bodies and readable
+field tables. **Exportar coleção** downloads all endpoints grouped by resource as Postman v2.1
+JSON, with `http://[sua url]/api/v1` as the base URL and empty credential variables to configure
+after import. Swagger and the OpenAPI JSON are available from the wiki.
+
+## Personal API credentials
+
+API calls authenticate with an `App-Key` / `User-Token` header pair.
+**Meu perfil › API › Gerar novas credenciais** replaces a person's pair immediately: the
+previous pair stops working, and integrations must use the new one. Regeneration needs a browser
+session, is independent of saving profile fields, and is recorded without secrets in the audit
+log. Credentials are stored encrypted with `RR_SECRETS_KEY`.
+
+## Bot accounts
+
+Open **Configurações › Integrações** to create a named bot. It defaults to the fixed
+**Somente leitura** profile; choosing a different profile requires permission to bind profiles.
+
+- **All bots are read-only**, even with an administrator profile: they never use mutating HTTP
+  methods.
+- They have no browser or password login, and are kept out of people lists, assignment choices
+  and sprint capacity. A bot cannot replace the last human administrator.
+- Grant board membership through **Acesso aos quadros** (the existing board-management
+  permissions still apply). An administrator profile can read all company boards, so select it
+  deliberately.
+- A bot's reads use the same visibility rules as a person with its profile.
+
+Creation shows the bot's `App-Key` / `User-Token` pair once. Store it securely; lists never
+return it. Deactivating a bot revokes its API access immediately. The separate
+`integrations.api_tokens` and `integrations.webhooks` permissions gate administration; webhook
+operators may list bot identities to choose an owner but cannot manage bot credentials.
+
+## Webhooks
+
+A webhook has a URL, an owning bot and selected event types (task, board, project, client,
+comment or attachment events). Its signing secret is shown once and stored encrypted. Configure
+`RR_SECRETS_KEY` on both the API and the worker. The outbox enqueues durable deliveries; the
+worker sends them separately, so a slow receiver cannot block notifications or file cleanup.
+
+### The body
+
+Each JSON body contains `eventId`, `type`, `occurredAt`, `companyId`, `entityType`, `entityId`,
+`actor` and `entity`. The entity is the current public API representation for the owning bot,
+checked again before every attempt; the permanent event's raw payload is never forwarded. For a
+deleted task or child record, a currently visible parent can authorize a minimal
+`entity: null, deleted: true` notice; otherwise it is skipped. Related API objects may include
+ids of linked entities exactly as the API already does; consumers fetch those through the API.
+
+### Verifying and retries
+
+Verify `X-AxionFlow-Signature: sha256=<hex>` using HMAC-SHA256 over the **exact received UTF-8
+body bytes** and a constant-time comparison. Treat `eventId` as a deduplication key: delivery is
+at least once, not exactly once. Only 2xx responses succeed. There are six attempts, at about 0,
+1, 6, 36, 156 and 1,416 minutes, each with a total 10-second deadline. **Entregas** shows
+statuses, lifetime attempts and sanitized last errors. **Reenviar** starts a new six-attempt
+cycle without clearing its history. Visibility lost while queued prevents sending.
+
+### Destination safety
+
+Only HTTPS is accepted, except explicit localhost HTTP in `NODE_ENV=development`. On every
+attempt the worker resolves DNS, rejects the entire answer if any address is private, loopback,
+link-local or otherwise non-public, and pins the connection to a validated address while keeping
+the original hostname for TLS. Redirects are never followed. Local receivers additionally require
+`RR_WEBHOOKS_ALLOW_PRIVATE=true` **on the worker**; leave it false in production. No receiver
+response body or raw network error is saved. Destination URLs may hold credentials in their query
+string: only webhook operators can read them, and reports and history omit them.

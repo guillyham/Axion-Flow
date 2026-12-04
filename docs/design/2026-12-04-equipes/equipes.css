@@ -1,0 +1,55 @@
+/*
+ * Equipes redesign mocks (2026-12-04): the app's top bar and the parts both directions share.
+ * Tokens come from ../automations/mock.css (copied from apps/web/src/styles/tokens.css).
+ * Mocks only: nothing here ships.
+ */
+.topbar { height: 50px; background: var(--color-bar); display: flex; align-items: center; gap: 6px; padding: 0 22px; }
+.topbar__logo { width: 28px; font-weight: 800; font-size: 18px; color: var(--color-text-soft); }
+.topbar__nav { height: 32px; padding: 0 12px; border-radius: var(--radius-md); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: var(--text-md); color: var(--color-text-soft); }
+.topbar__nav--current { background: var(--color-hover); color: var(--color-text); }
+.topbar__search { margin: 0 auto; width: 360px; height: 32px; border-radius: var(--radius-md); background: var(--color-field); border: 1px solid var(--color-divider); color: var(--color-text-muted); display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: var(--text-md); }
+.topbar__avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--color-avatar); display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+.topbar .strip-gap { flex: 1; }
+
+.equipes { padding: 22px 30px 60px; max-width: 1380px; }
+.equipes__head { display: flex; align-items: center; gap: 14px; }
+.equipes__head h1 { margin: 0; font-size: var(--text-title); }
+.equipes__head .spacer { flex: 1; }
+.equipes__head .muted { font-size: var(--text-md); }
+
+
+.team { margin-top: 22px; }
+.team__head { display: flex; align-items: center; gap: 10px; padding: 0 2px 10px; }
+.team__head h2 { margin: 0; font-size: var(--text-heading); }
+.team__head .spacer { flex: 1; }
+.team__fold { width: 24px; height: 24px; border: 0; background: transparent; color: var(--color-text-muted); display: grid; place-items: center; }
+.team__sum { display: flex; gap: 14px; font-size: var(--text-sm); color: var(--color-text-muted); }
+.team__sum b { color: var(--color-text-soft); font-weight: 600; }
+
+/* The person's capacity: hours allocated of the period's, as Capacidade draws it. */
+.capacity { display: grid; gap: 4px; }
+.capacity__bar { height: 6px; border-radius: 3px; background: var(--color-track); overflow: hidden; display: flex; }
+.capacity__used { background: var(--color-live); }
+.capacity__over { background: var(--color-warning); }
+.capacity__text { font-size: var(--text-sm); color: var(--color-text-soft); display: flex; gap: 6px; }
+.capacity__text .muted { margin-left: auto; }
+.capacity--over .capacity__text b { color: var(--color-warning); }
+
+.pill { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: var(--radius-round); font-size: var(--text-xs); font-weight: 700; white-space: nowrap; }
+.pill--late { background: var(--color-danger-tint); color: var(--color-danger-text); }
+.pill--urgent { background: var(--color-urgent); color: var(--color-on-person); }
+.leader { font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-muted); }
+
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-live); box-shadow: 0 0 0 3px var(--color-live-tint); flex: none; }
+.task-number { color: var(--color-text-muted); font-weight: 600; }
+.task-link { color: var(--color-text); font-weight: 600; text-decoration: none; }
+.where { font-size: var(--text-sm); color: var(--color-text-muted); }
+
+.popover-list { width: 380px; padding: 6px; }
+.popover-list h4 { margin: 6px 8px 6px; font-size: var(--text-sm); }
+.popover-list .row { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--radius-md); font-size: var(--text-md); }
+.popover-list .row:hover { background: var(--color-hover); }
+.popover-list .row .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+
+.note { margin-top: 36px; padding: 14px 18px; border: 1px dashed var(--color-card-edge); border-radius: var(--radius-card); background: var(--color-subtle); font-size: var(--text-md); color: var(--color-text-soft); display: grid; gap: 6px; max-width: 980px; }
+.note b { color: var(--color-text); }

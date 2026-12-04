@@ -1,0 +1,453 @@
+/*
+ * Configurações › Perfis de permissão (docs/design/2026-11-27-fluxo/profiles.dc.html; renders
+ * perfis.html, perfis-admin.html, l-perfis.html): the profiles column, the profile's switches and
+ * the unsaved-changes bar, in the Configurações panel's Perfis tab (styles/settings.css widens the
+ * panel for it).
+ * Colours come from tokens.css only.
+ */
+
+.perfis {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* ---------- Profiles column ---------- */
+.perfis__list {
+  width: 290px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--color-divider);
+}
+
+.perfis__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 18px 16px var(--space-6);
+}
+
+.perfis__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: var(--weight-semibold);
+}
+
+.perfis-options {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.perfis-options__empty {
+  margin: 0;
+  padding: var(--space-5) var(--space-6);
+  font-size: var(--text-md);
+  color: var(--color-text-muted);
+}
+
+.perfis-option {
+  width: 100%;
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.perfis-option[aria-selected='true'] {
+  border-color: var(--color-control-edge);
+  background: var(--color-nav-current);
+}
+
+.perfis-option__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.perfis-option__lock {
+  display: inline-flex;
+  color: var(--color-text-muted);
+}
+
+.perfis-option__people {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+}
+
+.perfis-option__summary {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+/* "+ Novo perfil" and "Copiar": under the description, above the profiles. */
+.perfis__list-actions {
+  display: flex;
+  gap: var(--space-4);
+  padding: 0 16px var(--space-6);
+}
+
+.perfis__list-error {
+  margin: 0;
+  padding: 0 16px var(--space-6);
+}
+
+.perfis__list-actions .button {
+  height: 34px;
+  border-color: var(--color-popover-edge);
+}
+
+.perfis__new {
+  flex: 1;
+}
+
+.perfis__copy {
+  color: var(--color-text-soft);
+  font-weight: var(--weight-regular);
+}
+
+/* ---------- The profile ---------- */
+.perfis-editor {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.perfis-editor__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px 56px var(--space-7) var(--space-9);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.perfis-editor__about {
+  flex: 1;
+  min-width: 0;
+}
+
+.perfis-editor__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.perfis-editor__name {
+  margin: 0;
+  font-size: 20px;
+  font-weight: var(--weight-semibold);
+}
+
+.perfis-editor__locked {
+  height: 22px;
+  padding: 0 var(--space-4);
+  border-radius: 11px;
+  background: var(--color-track);
+  color: var(--color-text-soft);
+  font-size: var(--text-xs);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.perfis-editor__description {
+  margin-top: var(--space-2);
+  font-size: var(--text-md);
+  color: var(--color-text-muted);
+}
+
+/* The faces, "N pessoas" and Vincular pessoas, on one line at the header's right. */
+.perfis-editor__people {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.perfis-editor__faces {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+
+.perfis-faces {
+  display: flex;
+}
+
+.perfis-faces__face {
+  width: 28px;
+  height: 28px;
+  margin-left: -6px;
+  box-shadow: 0 0 0 2px var(--color-bg);
+}
+
+.perfis-editor__count {
+  font-size: var(--text-md);
+  color: var(--color-text-soft);
+}
+
+.perfis-editor__bind {
+  height: 30px;
+  padding: 0 var(--space-6);
+  border-color: var(--color-popover-edge);
+  font-size: var(--text-sm);
+}
+
+.perfis-editor__groups {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px var(--space-9) 90px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-7);
+  align-content: start;
+}
+
+.perfis-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-lg);
+  background: var(--color-subtle);
+}
+
+.perfis-group__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-7);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.perfis-group__name {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.perfis-group__count {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.perfis-group__all {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-link);
+  font-size: var(--text-xs);
+}
+
+.perfis-group__all:disabled {
+  color: var(--color-text-muted);
+  opacity: 0.55;
+  cursor: default;
+}
+
+.perfis-group__note {
+  margin: 0;
+  padding: var(--space-5) var(--space-7);
+  border-top: 1px solid var(--color-divider);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.perfis-switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: 9px var(--space-7);
+}
+
+.perfis-switch[data-changed] {
+  background: color-mix(in srgb, var(--color-warning) 6%, transparent);
+}
+
+.perfis-switch__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.perfis-switch__label {
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+}
+
+.perfis-switch[data-on] .perfis-switch__label {
+  color: var(--color-text);
+}
+
+.perfis-switch__changed {
+  margin-left: var(--space-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--color-warning);
+}
+
+.perfis-switch__hint {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+/* An on/off switch (role="switch"): green track when on, knob on the right. */
+.switch {
+  width: 36px;
+  height: 20px;
+  flex: none;
+  padding: 2px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-input-edge);
+  display: flex;
+  justify-content: flex-start;
+}
+
+.switch[aria-checked='true'] {
+  background: var(--color-live);
+  justify-content: flex-end;
+}
+
+.switch:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.switch__knob {
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--color-knob);
+}
+
+.perfis-editor__unsaved {
+  position: absolute;
+  left: var(--space-9);
+  right: var(--space-9);
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-7) var(--space-6) 18px;
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-lg);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-2);
+  font-size: 13.5px;
+}
+
+.perfis-editor__unsaved-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 4px;
+  background: var(--color-warning);
+}
+
+.perfis-editor__impact {
+  color: var(--color-text-muted);
+}
+
+.perfis-editor__unsaved .button--ghost {
+  margin-left: auto;
+  color: var(--color-text-soft);
+}
+
+/* Without "Gerenciar perfis" the switches only read; this says why. */
+.perfis-editor__read-only {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.perfis-editor__error {
+  font-weight: var(--weight-semibold);
+}
+
+/* Vincular pessoas: the people not on the profile yet, each with the profile they have now. */
+.perfis-bind__people {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+}
+
+.perfis-bind__person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.perfis-bind__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.perfis-bind__current {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* ---------- Narrow windows (owner report, 2026-12-03) ----------
+   The profiles column, the profile and its two columns of switches need about 1,100 px; below
+   that the switches ran off the window. There the profiles list goes above the profile, the
+   switches take one column, and the whole tab scrolls as one. */
+@media (max-width: 1100px) {
+  .modal--settings[data-tab='profiles'] .settings__body {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .perfis {
+    flex-direction: column;
+    min-height: auto;
+  }
+
+  .perfis__list {
+    width: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  .perfis-editor__head {
+    padding: 18px var(--space-7) var(--space-7);
+  }
+
+  .perfis-options {
+    max-height: 240px;
+  }
+
+  .perfis-editor__groups {
+    overflow: visible;
+    padding: 16px var(--space-7) var(--space-7);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The unsaved-changes bar stays at the bottom of what the tab shows as it scrolls. */
+  .perfis-editor__unsaved {
+    position: sticky;
+    margin: 0 var(--space-7) 18px;
+  }
+}

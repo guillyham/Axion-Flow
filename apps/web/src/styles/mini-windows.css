@@ -1,0 +1,244 @@
+/*
+ * Mini task windows (docs/superpowers/specs/2026-12-03-mini-task-windows-design.md): small
+ * floating windows over every screen, with the large task window's surface (spec §25). Colours and
+ * sizes come from tokens.css only.
+ * The layer covers the screen but lets clicks through, so the page behind stays usable. It sits
+ * above the page's own menus (≤ 50) and below the assistant (60) and notices (70); dialogs opened
+ * from a window are in the browser's top layer, above everything.
+ * No transform, filter or containment on a window: any of those would make the fixed-position
+ * menus and pickers inside the task screen measure from the window and open in the wrong place.
+ */
+.mini-windows {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+}
+
+/* Over a modal dialog the layer is a popover inside it (task-windows/miniWindowsLayer.ts): undo the
+   browser's popover box, and start from the page's text rather than the dialog's. */
+.mini-windows[popover] {
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: normal;
+  text-align: start;
+}
+.mini-windows[popover]::backdrop {
+  display: none;
+}
+
+.mini-window {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.mini-window--moving {
+  user-select: none;
+}
+
+/* The large window's bar (task.css .task-window__bar), lower, and the handle to move the window. */
+.mini-window__bar {
+  flex: none;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) 0 var(--space-6);
+  border-bottom: 1px solid var(--color-divider);
+  background: var(--color-column);
+  font-size: var(--text-md);
+  color: var(--color-text-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.mini-window--moving .mini-window__bar {
+  cursor: grabbing;
+}
+
+.mini-window__bar:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.mini-window__number {
+  flex: none;
+  color: var(--color-text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-window__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.mini-window__button {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  color: var(--color-text-soft);
+}
+
+.mini-window__button:hover {
+  background: var(--color-hover);
+}
+
+.mini-window__body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.mini-window .task-screen__main {
+  padding: var(--space-8) var(--space-8) 0;
+}
+
+.mini-window .task-details {
+  padding: var(--space-8);
+}
+
+/*
+ * The side panel's collapse button: a small tab straddling the details column's left edge, halfway
+ * down (beside Entrega in a window of the default height); at the window's right edge once the
+ * column is collapsed. Edged and raised like the app's other small controls, in both themes.
+ */
+.mini-window__side-panel-toggle {
+  position: absolute;
+  top: calc(50% - 20px);
+  right: calc(var(--task-details-width) - 11px);
+  z-index: 1;
+  width: 22px;
+  height: 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-soft);
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+}
+
+.mini-window__side-panel-toggle:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.mini-window__side-panel-toggle:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.mini-window--side-panel-collapsed .task-details {
+  display: none;
+}
+
+/* Collapsed: a tab flush with the window's right edge, clear of the description's box. */
+.mini-window--side-panel-collapsed .mini-window__side-panel-toggle {
+  right: 0;
+  border-right: 0;
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+
+/* A narrow window: one scrolling column, the details under the main part. */
+.mini-window--stacked .task-screen {
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.mini-window--stacked .task-screen__main,
+.mini-window--stacked .task-details {
+  overflow: visible;
+}
+
+.mini-window--stacked .task-details {
+  width: auto;
+}
+
+/* Invisible strips along the edges and squares at the corners that resize the window. */
+.mini-window__resize {
+  position: absolute;
+  touch-action: none;
+}
+
+.mini-window__resize--n,
+.mini-window__resize--s {
+  left: 8px;
+  right: 8px;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.mini-window__resize--e,
+.mini-window__resize--w {
+  top: 8px;
+  bottom: 8px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.mini-window__resize--n {
+  top: 0;
+}
+.mini-window__resize--s {
+  bottom: 0;
+}
+.mini-window__resize--e {
+  right: 0;
+}
+.mini-window__resize--w {
+  left: 0;
+}
+
+.mini-window__resize--ne,
+.mini-window__resize--nw,
+.mini-window__resize--se,
+.mini-window__resize--sw {
+  width: 12px;
+  height: 12px;
+}
+
+.mini-window__resize--ne {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+.mini-window__resize--sw {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+.mini-window__resize--nw {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+.mini-window__resize--se {
+  bottom: 0;
+  right: 0;
+  cursor: nwse-resize;
+}

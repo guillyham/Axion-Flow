@@ -1,0 +1,383 @@
+// @vitest-environment happy-dom
+// The new-task form built around the board's automations (docs/design/new-task/new-task.html,
+// approved by the owner 2026-12-04): before a type, Fluxo asks "Qual o trabalho?" and lists the
+// board's types with the path each follows; picking one shows the chain as numbered steps, this
+// task first, each with its person and hours, and the hours Capacidade will count. Requests are
+// mocked; nothing reaches the network.
+import type {
+  BoardAutomationResponse,
+  BoardDetailResponse,
+  BoardListItemResponse,
+  ChainRuleResponse,
+  TaskTypeResponse,
+  TaskWriteResponse,
+  UserResponse,
+} from '@rr/shared';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { api } from '../api.js';
+import '../i18n/index.js';
+import { NewTaskDialog } from './NewTaskDialog.js';
+
+vi.mock('../api.js', () => ({
+  ApiError: class ApiError extends Error {},
+  api: {
+    taskTypes: vi.fn(),
+    chainRules: vi.fn(),
+    boardAutomations: vi.fn(),
+    boards: vi.fn(),
+    board: vi.fn(),
+    boardPeople: vi.fn(),
+    users: vi.fn(),
+    me: vi.fn(),
+    projects: vi.fn(),
+    clients: vi.fn(),
+    tags: vi.fn(),
+    followablePeople: vi.fn(),
+    createTask: vi.fn(),
+    setTaskTags: vi.fn(),
+    addTaskFollower: vi.fn(),
+    uploadAttachment: vi.fn(),
+    updateTask: vi.fn(),
+  },
+}));
+
+const SPRINT = '01JBOARD000000000000SPR161';
+const BACKLOG = '01JSTAGE0000000000BACKLOG0';
+const DOING = '01JSTAGE00000000000DOING00';
+const ana = { id: '01JUSER000000000000000ANA0', name: 'Ana Souza' };
+const rafael = { id: '01JUSER0000000000000RAFAEL', name: 'Rafael Dias' };
+
+function type(id: string, name: string, changes: Partial<TaskTypeResponse> = {}): TaskTypeResponse {
+  return {
+    id,
+    name,
+    shortName: null,
+    color: null,
+    isChainable: true,
+    isHidden: false,
+    standardEffortMinutes: null,
+    workKind: null,
+    ...changes,
+  };
+}
+
+const types = [
+  type('01JTYPE0000000000000000WEB', 'Implementação Web', { standardEffortMinutes: 480 }),
+  type('01JTYPE00000000000000REVIEW', 'Revisar o código', { workKind: 'review' }),
+  type('01JTYPE0000000000000TESTING', 'Testar funcionalidade', { workKind: 'test' }),
+  type('01JTYPE0000000000000MEETING', 'Reunião'),
+  type('01JTYPE00000000000000000SPEC', 'Especificação'),
+];
+const [web, review, testing, , spec] = types as [
+  TaskTypeResponse,
+  TaskTypeResponse,
+  TaskTypeResponse,
+  TaskTypeResponse,
+  TaskTypeResponse,
+];
+
+const rules: ChainRuleResponse[] = [
+  {
+    triggerTypeId: web.id,
+    triggerTypeName: web.name,
+    followups: [
+      { typeId: review.id, typeName: review.name, shortName: 'REVISÃO', maxDurationMinutes: 60 },
+      { typeId: testing.id, typeName: testing.name, shortName: 'TESTE', maxDurationMinutes: null },
+    ],
+  },
+];
+
+const specRule = {
+  id: 'rule-spec',
+  boardId: SPRINT,
+  name: 'Especificação pronta',
+  isEnabled: true,
+  triggerStageId: DOING,
+  taskTypeId: spec.id,
+  targetMode: 'current_sprint',
+  targetNameStem: 'Sprint',
+  targetBoardId: null,
+  createdTypeId: web.id,
+  missingEstimatePolicy: 'create_and_warn',
+  targetToday: { id: 'b162', name: 'Sprint 162', sprintStartsOn: null, sprintEndsOn: null },
+  rows: [{ typeId: web.id, typeName: web.name, role: 'created' }],
+} as unknown as BoardAutomationResponse;
+
+const board = {
+  id: SPRINT,
+  name: 'Sprint 161',
+  isSprint: true,
+  isLocked: false,
+  teamIds: [],
+  stages: [
+    { id: BACKLOG, name: 'Backlog', isFixed: true },
+    { id: DOING, name: 'Em andamento', isFixed: false },
+  ],
+  members: [],
+  allowedBoardActions: ['boards.manage_rules'],
+} as unknown as BoardDetailResponse;
+
+let container: HTMLDivElement;
+let root: Root;
+let client: QueryClient;
+let onCreated: ReturnType<typeof vi.fn<(task: TaskWriteResponse) => void>>;
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  // happy-dom has no top layer: a modal dialog only needs to be open.
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute('open', '');
+  };
+  vi.mocked(api.taskTypes).mockResolvedValue({ items: types } as never);
+  vi.mocked(api.chainRules).mockResolvedValue(rules);
+  vi.mocked(api.boardAutomations).mockResolvedValue([specRule]);
+  vi.mocked(api.boards).mockResolvedValue([
+    { id: SPRINT, name: 'Sprint 161', acceptsNewTasks: true },
+  ] as BoardListItemResponse[]);
+  vi.mocked(api.board).mockResolvedValue(board);
+  vi.mocked(api.boardPeople).mockResolvedValue({ userIds: [ana.id, rafael.id] });
+  vi.mocked(api.users).mockResolvedValue([
+    { ...ana, isActive: true },
+    { ...rafael, isActive: true },
+  ] as UserResponse[]);
+  vi.mocked(api.me).mockResolvedValue({
+    id: rafael.id,
+    name: rafael.name,
+    profile: { permissions: ['tasks.create'] },
+  } as never);
+  vi.mocked(api.projects).mockResolvedValue([]);
+  vi.mocked(api.clients).mockResolvedValue([]);
+  vi.mocked(api.tags).mockResolvedValue([]);
+  vi.mocked(api.followablePeople).mockResolvedValue([ana, rafael] as never);
+  vi.mocked(api.createTask).mockResolvedValue({
+    number: 64001,
+    boardId: SPRINT,
+  } as TaskWriteResponse);
+  vi.mocked(api.addTaskFollower).mockResolvedValue({} as never);
+  onCreated = vi.fn<(task: TaskWriteResponse) => void>();
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  client.clear();
+  container.remove();
+  vi.resetAllMocks();
+});
+
+async function settle() {
+  for (let round = 0; round < 3; round += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+}
+
+async function open(stageId?: string) {
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <NewTaskDialog
+          preset={{ boardId: SPRINT, ...(stageId ? { stageId } : {}) }}
+          onClose={() => {}}
+          onCreated={onCreated}
+        />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+}
+
+const byLabel = <T extends Element = HTMLElement>(label: string) =>
+  container.querySelector<T & HTMLElement>(`[aria-label="${label}"]`)!;
+
+async function click(element: Element) {
+  await act(async () => {
+    (element as HTMLElement).click();
+  });
+  await settle();
+}
+
+async function type_(box: HTMLInputElement, text: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, text);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await settle();
+}
+
+async function press(element: Element, key: string, init: KeyboardEventInit = {}) {
+  await act(async () => {
+    element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...init }));
+  });
+  await settle();
+}
+
+/** The type choices as the list reads them: name, how many steps, the path. */
+const typeChoices = () =>
+  [...container.querySelectorAll('[role="option"]')].map((option) => option.textContent);
+
+/** Each step of the thread: its number, name and when it is created. */
+const steps = () =>
+  [...container.querySelectorAll('.flow-step')].map((step) => ({
+    number: step.querySelector('.flow-step__node')!.textContent,
+    name: step.querySelector('.flow-step__name')!.textContent,
+    when: step.querySelector('.flow-step__when')!.textContent,
+  }));
+
+async function chooseType(name: string) {
+  const search = byLabel<HTMLInputElement>('Buscar tipo');
+  await type_(search, name);
+  await press(search, 'Enter');
+}
+
+test('the header says where the task goes: the board and its column, as two pickers', async () => {
+  await open(DOING);
+
+  expect(container.querySelector('.new-task__where')!.textContent).toBe(
+    'Nova tarefa emSprint 161/Em andamento',
+  );
+  expect(container.querySelector('dialog')!.getAttribute('aria-label')).toBe('Nova tarefa');
+});
+
+test('before a type, Fluxo asks for the work and lists each type with the path it follows', async () => {
+  await open();
+
+  expect(container.querySelector('.flow h3')!.textContent).toBe('Qual o trabalho?');
+  expect(typeChoices()).toEqual([
+    'Implementação Web3 passosImplementação WebRevisar o códigoTestar funcionalidade',
+    'Especificaçãocria em outro quadroEspecificaçãoImplementação Web em Sprint 162',
+    'Revisar o códigosó esta tarefa',
+    'Testar funcionalidadesó esta tarefa',
+    'Reuniãosó esta tarefa',
+  ]);
+});
+
+test('the type is chosen by keyboard: a search narrows the list, ↓ and Enter pick', async () => {
+  await open();
+  const search = byLabel<HTMLInputElement>('Buscar tipo');
+
+  await type_(search, 'r');
+  await press(search, 'ArrowDown');
+  expect(container.querySelector('[role="option"][data-highlighted]')!.textContent).toMatch(
+    /^Testar funcionalidade/,
+  );
+  await press(search, 'Enter');
+
+  expect(container.querySelector('.flow h3')!.textContent).toBe('Fluxo');
+  expect(steps()[0]).toEqual({ number: '1', name: 'Esta tarefa', when: 'nasce agora' });
+});
+
+test('picking a type fills this task’s hours from its standard effort', async () => {
+  await open();
+  await chooseType('Implementação');
+
+  expect(byLabel<HTMLInputElement>('Estimativa').value).toBe('8:00');
+});
+
+test('the chain is opt-in: with the automation on, each step comes with its person and hours', async () => {
+  await open();
+  await chooseType('Implementação');
+  const followsRule = byLabel('Seguir a automação');
+  expect(followsRule.getAttribute('aria-checked')).toBe('false');
+  expect(steps()).toHaveLength(1);
+
+  await click(followsRule);
+
+  expect(steps()).toEqual([
+    { number: '1', name: 'Esta tarefa', when: 'nasce agora' },
+    { number: '2', name: 'Revisar o código', when: 'depois do 1' },
+    { number: '3', name: 'Testar funcionalidade', when: 'depois do 2' },
+  ]);
+  expect(byLabel<HTMLInputElement>('Horas de Revisar o código').value).toBe('1:00');
+  expect(byLabel('Quem faz Revisar o código: ninguém ainda')).not.toBeNull();
+});
+
+test('the summary shows what Capacidade counts: now, the steps before they exist, test apart', async () => {
+  await open();
+  await chooseType('Implementação');
+  await click(byLabel('Seguir a automação'));
+  await type_(byLabel<HTMLInputElement>('Horas de Testar funcionalidade'), '2:00');
+
+  expect(container.querySelector('.flow-total')!.textContent).toBe(
+    'Nesta sprint agora8hNos passos seguintes1hÀ parte (teste)2h',
+  );
+});
+
+test('a step without an estimate is named in a warning', async () => {
+  await open();
+  await chooseType('Implementação');
+  await click(byLabel('Seguir a automação'));
+
+  expect(container.querySelector('.flow-total__warning')!.textContent).toBe(
+    'Falta a estimativa do passo 3.',
+  );
+});
+
+test('a type whose rule creates on another board shows those tasks, made later from Planejamento', async () => {
+  await open();
+  await chooseType('Especificação');
+
+  expect(steps()).toEqual([
+    { number: '1', name: 'Esta tarefa', when: 'nasce agora' },
+    { number: '2', name: 'Implementação Web', when: 'em Sprint 162' },
+  ]);
+  expect(container.querySelector('.flow-step--other-board .flow-step__sub')!.textContent).toBe(
+    'Criada quando esta tarefa chegar em Em andamento. Pessoa e horas ficam no Planejamento da tarefa.',
+  );
+});
+
+test('Criar tarefa waits for a title and a type', async () => {
+  await open();
+  const create = [...container.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Criar tarefa',
+  )!;
+  expect(create.disabled).toBe(true);
+
+  await type_(byLabel<HTMLInputElement>('Título da tarefa'), 'Cadastro de descontos');
+  expect(create.disabled).toBe(true);
+  await chooseType('Reunião');
+  expect(create.disabled).toBe(false);
+});
+
+test('Ctrl+Enter creates the task with each step’s person and hours, then adds its followers', async () => {
+  await open();
+  const title = byLabel<HTMLInputElement>('Título da tarefa');
+  await type_(title, 'Cadastro de descontos');
+  await chooseType('Implementação');
+  await click(byLabel('Seguir a automação'));
+  await click(byLabel('Quem faz Revisar o código: ninguém ainda'));
+  const anaOption = [...container.querySelectorAll('.flow-person__menu label')].find((label) =>
+    label.textContent?.endsWith(ana.name),
+  )!;
+  await click(anaOption.querySelector('input')!);
+  await click(byLabel('Seguidor'));
+  const followAna = [...container.querySelectorAll('.new-task-followers label')].find((label) =>
+    label.textContent?.endsWith(ana.name),
+  )!;
+  await click(followAna.querySelector('input')!);
+
+  await press(title, 'Enter', { ctrlKey: true });
+
+  expect(api.createTask).toHaveBeenCalledWith(
+    expect.objectContaining({
+      boardId: SPRINT,
+      title: 'Cadastro de descontos',
+      typeId: web.id,
+      estimateMinutes: 480,
+      applyChainRule: true,
+      followupDetails: [
+        { typeId: review.id, maxDurationMinutes: 60, plannedAssigneeId: ana.id },
+        { typeId: testing.id, maxDurationMinutes: null },
+      ],
+    }),
+  );
+  expect(api.addTaskFollower).toHaveBeenCalledWith(64001, ana.id);
+  expect(onCreated).toHaveBeenCalled();
+});

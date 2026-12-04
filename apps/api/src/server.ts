@@ -1,0 +1,55 @@
+// The API process: builds the app and listens until it is told to stop.
+//
+//   pnpm --filter @rr/api start
+//
+// Reads the environment (DATABASE_URL, SESSION_SECRET, PUBLIC_URL, PORT, …; see .env.example)
+// plus HOST, the address to listen on (default 0.0.0.0, every interface). The database must
+// already be migrated. SIGTERM or SIGINT closes the app (open WebSockets included) and the pool;
+// a second signal, or 15 s without finishing, exits at once.
+import { pathToFileURL } from 'node:url';
+import { createDb } from '@rr/db';
+import { loadConfig } from '@rr/shared';
+import { buildApp } from './app.js';
+
+const SHUTDOWN_GRACE_MS = 15_000;
+
+async function main(): Promise<void> {
+  const config = loadConfig();
+  const db = createDb(config.databaseUrl);
+  let app;
+  try {
+    app = await buildApp({ db, config });
+  } catch (error) {
+    await db.$client.end();
+    throw error;
+  }
+
+  let stopping = false;
+  const onSignal = (name: string) => {
+    if (stopping) {
+      app.log.warn({ signal: name }, 'second stop signal; exiting now');
+      process.exit(1);
+    }
+    stopping = true;
+    app.log.info({ signal: name }, 'stopping');
+    setTimeout(() => {
+      app.log.error({ graceMs: SHUTDOWN_GRACE_MS }, 'did not stop in time; exiting now');
+      process.exit(1);
+    }, SHUTDOWN_GRACE_MS).unref();
+    void app
+      .close()
+      .then(() => db.$client.end())
+      .then(() => process.exit(0));
+  };
+  process.on('SIGTERM', onSignal);
+  process.on('SIGINT', onSignal);
+
+  await app.listen({ port: config.port, host: process.env.HOST || '0.0.0.0' });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error: unknown) => {
+    console.error(`api failed: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  });
+}

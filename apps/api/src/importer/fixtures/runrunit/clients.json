@@ -1,0 +1,20 @@
+[
+  {
+    "id": 544138,
+    "name": "Geral",
+    "custom_field": "2253",
+    "is_visible": true,
+    "budgeted_hours_month": null,
+    "projects_count": 2,
+    "time_worked": 40549
+  },
+  {
+    "id": 544200,
+    "name": "Cliente Antigo",
+    "custom_field": null,
+    "is_visible": false,
+    "budgeted_hours_month": null,
+    "projects_count": 1,
+    "time_worked": 0
+  }
+]

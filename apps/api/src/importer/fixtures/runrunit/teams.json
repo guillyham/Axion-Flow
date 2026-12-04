@@ -1,0 +1,22 @@
+[
+  {
+    "id": 425199,
+    "name": "Produto",
+    "leader_id": "bruno-lima",
+    "leader_name": "Bruno Lima",
+    "cost_center": null,
+    "user_ids": ["bruno-lima", "carla-dias--2"],
+    "master_user_id": "bruno-lima",
+    "master_user_name": "Bruno Lima"
+  },
+  {
+    "id": 148472,
+    "name": "Suporte",
+    "leader_id": null,
+    "leader_name": null,
+    "cost_center": null,
+    "user_ids": ["ana-souza", "pessoa-fora-do-import"],
+    "master_user_id": null,
+    "master_user_name": null
+  }
+]

@@ -1,0 +1,59 @@
+// Which tabs of Configurações a person gets, by the switches of their profile (spec §23), and
+// E-mail (the SMTP gateway) and Erros (the error registry) for admins only, as the server decides
+// (`canManageEmailSettings`, `canSeeErrorRegistry`). The
+// server decides each change (`assertCan` in apps/api/src/commands/permissions.ts); this mirrors
+// it only to show the tabs and the menu item, so nobody is offered a screen whose every change
+// would be refused.
+import type { PermissionKey } from '@rr/shared';
+import type { Me } from '../api.js';
+import { canAny } from '../permissions/can.js';
+
+export const SETTINGS_TABS = [
+  'types',
+  'projects',
+  'clients',
+  'tags',
+  'teams',
+  'users',
+  'holidays',
+  'profiles',
+  'integrations',
+  'email',
+  'errors',
+] as const;
+export type SettingsTab = (typeof SETTINGS_TABS)[number];
+
+/** Tabs no switch gives: only the admin role (they hold secrets or show the system inside). */
+type AdminOnlyTab = 'email' | 'errors';
+
+function isAdminOnly(tab: SettingsTab): tab is AdminOnlyTab {
+  return tab === 'email' || tab === 'errors';
+}
+
+/** A tab shows for anyone with one of its switches. */
+const TAB_PERMISSIONS: Record<Exclude<SettingsTab, AdminOnlyTab>, readonly PermissionKey[]> = {
+  types: ['lists.task_types'],
+  projects: ['lists.clients_and_projects'],
+  clients: ['lists.clients_and_projects'],
+  tags: ['lists.tags'],
+  teams: ['lists.teams'],
+  // Pessoas: whoever invites, edits, deactivates people or binds their profiles.
+  users: ['people.invite', 'people.edit', 'people.deactivate', 'people.bind_profiles'],
+  holidays: ['people.edit'],
+  // Binding people without changing switches is a job of its own (Pessoas › Vincular perfis).
+  profiles: ['people.manage_profiles', 'people.bind_profiles'],
+  integrations: ['integrations.api_tokens', 'integrations.webhooks'],
+};
+
+/** The tabs this person gets, in the panel's order. */
+export function settingsTabsFor(me: Me): SettingsTab[] {
+  return SETTINGS_TABS.filter((tab) => {
+    if (isAdminOnly(tab)) return me.role === 'admin';
+    return canAny(me, TAB_PERMISSIONS[tab]);
+  });
+}
+
+/** Whether the account menu offers Configurações at all. */
+export function canManageCompanySettings(me: Me): boolean {
+  return settingsTabsFor(me).length > 0;
+}

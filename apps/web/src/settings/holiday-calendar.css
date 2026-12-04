@@ -1,0 +1,258 @@
+/* Calendar, reviewed imports and location search share the app's light/dark theme roles. */
+.holiday-calendar {
+  margin: var(--space-8) 0;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  padding: var(--space-8);
+}
+.holiday-calendar__toolbar,
+.holiday-calendar__navigation,
+.holiday-location {
+  display: flex;
+  align-items: end;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.holiday-calendar__toolbar {
+  justify-content: space-between;
+  margin-bottom: var(--space-8);
+  gap: var(--space-6);
+}
+.holiday-calendar__navigation {
+  align-items: center;
+}
+.holiday-calendar__navigation select {
+  width: auto;
+}
+.holiday-location {
+  flex: 1;
+  min-width: 0;
+}
+.holiday-location select {
+  min-width: 100px;
+}
+.holiday-location__city {
+  position: relative;
+  flex: 1;
+  min-width: 170px;
+  max-width: 340px;
+}
+.holiday-location__results {
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-popover);
+  padding: var(--space-4);
+}
+.holiday-location__results button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: var(--space-6);
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  background: transparent;
+  cursor: pointer;
+}
+.holiday-location__results button:hover,
+.holiday-location__results button:focus-visible {
+  background: var(--color-live-tint);
+}
+.holiday-calendar__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 280px);
+  gap: var(--space-8);
+}
+.holiday-calendar__grid {
+  min-width: 0;
+}
+.holiday-calendar__week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.holiday-calendar__week [role='columnheader'] {
+  color: var(--color-text-muted);
+  text-align: center;
+  font-size: var(--text-sm);
+  padding: var(--space-5);
+}
+.holiday-calendar__week [role='cell'] {
+  min-width: 0;
+  padding: var(--space-1);
+}
+.holiday-calendar__day {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--space-4);
+  width: 100%;
+  height: 76px;
+  padding: var(--space-5);
+  background: transparent;
+  color: var(--color-text);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
+  text-align: left;
+  cursor: pointer;
+}
+.holiday-calendar__day small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.25;
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+.holiday-calendar__day.is-preview {
+  border-style: dashed;
+  color: var(--color-link);
+}
+.holiday-calendar__day.is-saved {
+  border-color: var(--color-live);
+  background: var(--color-live-tint);
+}
+.holiday-calendar__day[aria-pressed='true'] {
+  outline: 2px solid var(--color-link);
+  outline-offset: 1px;
+}
+.holiday-calendar__agenda {
+  border-left: 1px solid var(--color-divider);
+  padding-left: var(--space-8);
+}
+.holiday-calendar__agenda-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 36px;
+}
+.holiday-calendar__agenda h4 {
+  margin: 0;
+}
+.holiday-calendar__event {
+  display: flex;
+  gap: var(--space-5);
+  margin: var(--space-4) 0;
+  padding: var(--space-6);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-divider);
+  font-size: var(--text-sm);
+}
+.holiday-calendar__event.is-saved {
+  flex-direction: column;
+  background: var(--color-live-tint);
+}
+.holiday-calendar__event small,
+.holiday-calendar__year-list small {
+  display: block;
+  color: var(--color-text-muted);
+  margin-top: var(--space-2);
+}
+.holiday-calendar__event.is-saved small {
+  /* Muted text falls under AA on the green tint (4.38:1 in dark). */
+  color: var(--color-text-soft);
+}
+.holiday-calendar__event input {
+  flex-shrink: 0;
+}
+.holiday-calendar__import {
+  border-top: 1px solid var(--color-divider);
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+}
+.holiday-calendar__import summary {
+  cursor: pointer;
+  font-weight: var(--weight-semibold);
+  padding: var(--space-4) 0;
+}
+.holiday-calendar__year-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-6);
+  padding: var(--space-6) 0;
+}
+.holiday-calendar__note {
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  max-width: 88ch;
+}
+.holiday-calendar__apply {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-6);
+}
+@media (max-width: 1000px) {
+  .holiday-calendar__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .holiday-calendar__agenda {
+    border-left: 0;
+    border-top: 1px solid var(--color-divider);
+    padding: var(--space-6) 0 0;
+  }
+}
+@media (max-width: 600px) {
+  .holiday-calendar {
+    padding: var(--space-4);
+  }
+  .holiday-calendar__day {
+    height: 54px;
+    padding: var(--space-3);
+  }
+  .holiday-calendar__day small {
+    display: none;
+  }
+  .holiday-calendar__day.is-preview::after,
+  .holiday-calendar__day.is-saved::after {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .holiday-calendar__navigation {
+    gap: var(--space-2);
+  }
+  .holiday-calendar__navigation .input {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+}
+
+/* A narrow calendar stacks its toolbar. The settings modal around it narrows the same way on
+   every tab (settings.css, "Narrow windows"), so the panel keeps one size across its tabs. */
+@media (max-width: 720px) {
+  .holiday-calendar__toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .holiday-location {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+  }
+  .holiday-location__city {
+    min-width: 0;
+    max-width: none;
+  }
+  .holiday-location .input {
+    width: 100%;
+    min-width: 0;
+  }
+  .holiday-calendar__navigation {
+    flex-wrap: nowrap;
+  }
+  .holiday-calendar__year-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

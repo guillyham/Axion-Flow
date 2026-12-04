@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Automações · Direção A: regras que se leem como frases</title>
+<link rel="stylesheet" href="mock.css">
+<script>
+  // Mock only: #light in the URL opens the light theme; the button switches it.
+  if (location.hash === '#light') document.documentElement.dataset.theme = 'light';
+  function switchTheme() {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+  }
+</script>
+<style>
+  .filters { display: flex; gap: 6px; margin: 22px 0 4px; align-items: center; }
+  .filter { height: 28px; padding: 0 12px; border-radius: var(--radius-round); border: 1px solid var(--color-card-edge); background: transparent; font-size: var(--text-sm); color: var(--color-text-soft); font-weight: 600; }
+  .filter--on { background: var(--color-pill); color: var(--color-text); border-color: transparent; }
+  .filters .spacer { flex: 1; }
+
+  .rules { display: grid; gap: 10px; }
+  .rule { display: grid; grid-template-columns: 36px 1fr auto; gap: 14px; padding: 14px 16px; align-items: start; }
+  .rule .switch { margin-top: 4px; }
+  .rule__sentence { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 6px; line-height: 26px; }
+  .rule__meta { margin-top: 8px; display: flex; gap: 14px; align-items: center; font-size: var(--text-sm); color: var(--color-text-muted); flex-wrap: wrap; }
+  .rule__meta b { color: var(--color-text-soft); font-weight: 600; }
+  .rule__name { font-size: var(--text-sm); font-weight: 700; color: var(--color-text-muted); margin-bottom: 4px; letter-spacing: 0.01em; }
+  .rule--off .rule__sentence, .rule--off .rule__name { opacity: 0.5; }
+  .rule__menu { display: flex; gap: 2px; }
+  .arrow { color: var(--color-text-muted); font-weight: 700; margin: 0 2px; }
+
+  .rule--editing { border-color: var(--color-focus); box-shadow: 0 0 0 1px var(--color-focus), var(--shadow-2); position: relative; }
+  .editor-foot { display: flex; gap: 10px; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--color-divider); }
+  .editor-foot input { flex: 1; max-width: 360px; height: 32px; border-radius: var(--radius-md); border: 1px solid var(--color-input-edge); background: var(--color-field); color: var(--color-text); padding: 0 10px; font: inherit; font-size: var(--text-md); }
+  .editor-foot .spacer { flex: 1; }
+  .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .line__label { width: 70px; font-weight: 700; font-size: var(--text-sm); color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+
+  .trigger-menu { top: 0; left: 64px; width: 560px; padding: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+  .trigger-menu h4 { grid-column: span 1; margin: 6px 8px 2px; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-muted); }
+  .trigger-menu .group { display: grid; gap: 1px; align-content: start; }
+  .opt { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--radius-md); font-size: var(--text-md); }
+  .opt:hover, .opt--current { background: var(--color-hover); }
+  .opt--current { font-weight: 600; }
+  .opt .new { margin-left: auto; font-size: 10px; font-weight: 700; color: var(--color-rich-purple); text-transform: uppercase; letter-spacing: 0.05em; }
+  .trigger-menu input { grid-column: span 2; height: 30px; border-radius: var(--radius-md); border: 1px solid var(--color-input-edge); background: var(--color-field); color: var(--color-text); padding: 0 10px; font: inherit; font-size: var(--text-md); margin-bottom: 4px; }
+
+  .templates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .template { padding: 12px 14px; display: grid; gap: 8px; }
+  .template h4 { margin: 0; font-size: var(--text-md); }
+  .template p { margin: 0; font-size: var(--text-sm); color: var(--color-text-muted); line-height: 1.45; }
+
+  .board-note { display: flex; gap: 12px; align-items: center; padding: 12px 16px; margin-top: 10px; background: var(--color-subtle); border: 1px dashed var(--color-card-edge); border-radius: var(--radius-card); font-size: var(--text-md); color: var(--color-text-soft); }
+  .board-note .spacer { flex: 1; }
+
+  /* The same cards inside Configurações do quadro (modal) */
+  .modal { width: 860px; background: var(--color-panel); border: 1px solid var(--color-popover-edge); border-radius: var(--radius-lg); box-shadow: var(--shadow-3); }
+  .modal__head { display: flex; align-items: baseline; gap: 10px; padding: 16px 20px; border-bottom: 1px solid var(--color-divider); }
+  .modal__head h3 { margin: 0; font-size: 18px; }
+  .modal__head .spacer { flex: 1; }
+  .modal__tabs { display: flex; gap: 4px; padding: 0 20px; border-bottom: 1px solid var(--color-divider); }
+  .modal__body { padding: 16px 20px 20px; }
+  .modal .rule { grid-template-columns: 36px 1fr auto; }
+  .guard { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-danger-text); background: var(--color-danger-tint); padding: 2px 6px; border-radius: var(--radius-sm); }
+  .kind { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-muted); background: var(--color-pill); padding: 2px 6px; border-radius: var(--radius-sm); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.4 2.7-3.5 5-3.5s4.2 1.1 5 3.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8"/><path d="M8 5v3.2l2 1.3"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 16 16"><path d="M3 4.5h10v6H7l-3 2.5v-2.5H3z"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 16 16"><path d="M4 14V2.5h7.5l-1.5 3 1.5 3H4"/></symbol>
+  <symbol id="i-col" viewBox="0 0 16 16"><rect x="2.5" y="3" width="4" height="10" rx="1"/><rect x="9.5" y="3" width="4" height="7" rx="1"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><circle cx="4" cy="8" r=".6"/><circle cx="8" cy="8" r=".6"/><circle cx="12" cy="8" r=".6"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1 1.2H3zM6.5 13.5a1.6 1.6 0 0 0 3 0"/></symbol>
+  <symbol id="i-hour" viewBox="0 0 16 16"><path d="M4.5 2.5h7M4.5 13.5h7M5 2.5c0 3 6 3 6 5.5s-6 2.5-6 5.5M11 2.5c0 1.5-1.5 2.5-3 3"/></symbol>
+</svg>
+
+<div class="strip">
+  <div class="strip__tab">▦ Sprint 161 <span class="muted">▾</span></div>
+  <div class="strip__spacer"></div>
+  <button class="theme-switch" onclick="switchTheme()">Tema claro / escuro</button>
+</div>
+<div class="eu-head">
+  <div class="eu-head__who">
+    <div class="avatar">F</div>
+    <div>
+      <h1>Felipe</h1>
+      <div class="eu-head__now">Contando agora: #64181 [TESTE] 52817 - Melhorias em Lembretes de Agendamento</div>
+    </div>
+  </div>
+  <div class="subtabs">
+    <div class="subtab">Tarefas para mim <span class="count">7</span></div>
+    <div class="subtab">Que criei <span class="count">2</span></div>
+    <div class="subtab">Que sigo <span class="count">0</span></div>
+    <div class="subtab">Tempo</div>
+    <div class="subtab subtab--current">Automações</div>
+  </div>
+</div>
+
+<main class="page">
+  <div class="page-head">
+    <div>
+      <h2>Automações</h2>
+      <p>Regras que agem por você nas tarefas que você vê. Rodam com as suas permissões, na ordem da lista.</p>
+    </div>
+    <button class="button button--primary">+ Nova automação</button>
+  </div>
+
+  <div class="filters">
+    <button class="filter filter--on">Todas · 5</button>
+    <button class="filter">Ligadas · 4</button>
+    <button class="filter">Desligadas · 1</button>
+    <span class="spacer"></span>
+    <span class="muted small">Arraste para mudar a ordem</span>
+  </div>
+
+  <div class="rules">
+    <!-- 1: today's kind of rule, read as a sentence -->
+    <article class="card rule">
+      <button class="switch" role="switch" aria-checked="true"><span class="switch__knob"></span></button>
+      <div>
+        <div class="rule__name">Marcar o que estou fazendo</div>
+        <div class="rule__sentence">
+          <span class="kw">Quando</span>
+          <span class="chip chip--when"><svg class="icon"><use href="#i-play"/></svg>eu der play</span>
+          <span class="word">numa tarefa</span>
+          <span class="chip chip--if">do tipo Implementação Web</span>
+          <span class="arrow">→</span>
+          <span class="chip chip--then"><span class="tag-dot" style="background:var(--color-live)"></span>adicionar a tag Em andamento</span>
+          <span class="word">e</span>
+          <span class="chip chip--then">remover a tag Parado</span>
+        </div>
+        <div class="rule__meta"><span>Rodou <b>34 vezes</b> nos últimos 30 dias</span><span>Última: há 2 h em #64181</span></div>
+      </div>
+      <div class="rule__menu"><button class="icon-button" title="Mais"><svg class="icon"><use href="#i-more"/></svg></button></div>
+    </article>
+
+    <!-- 2: someone else's action triggers it (new) -->
+    <article class="card rule">
+      <button class="switch" role="switch" aria-checked="true"><span class="switch__knob"></span></button>
+      <div>
+        <div class="rule__name">Seguir o que me passam</div>
+        <div class="rule__sentence">
+          <span class="kw">Quando</span>
+          <span class="chip chip--when"><svg class="icon"><use href="#i-user"/></svg>uma tarefa for atribuída a mim</span>
+          <span class="word">por outra pessoa</span>
+          <span class="chip chip--if">no projeto Portal do Cliente</span>
+          <span class="arrow">→</span>
+          <span class="chip chip--then">mover para a coluna de espera</span>
+          <span class="word">e</span>
+          <span class="chip chip--then"><svg class="icon"><use href="#i-bell"/></svg>me avisar</span>
+        </div>
+        <div class="rule__meta"><span>Rodou <b>6 vezes</b></span><span>Última: ontem em #64102</span></div>
+      </div>
+      <div class="rule__menu"><button class="icon-button"><svg class="icon"><use href="#i-more"/></svg></button></div>
+    </article>
+
+    <!-- 3: time-based (new), with a skipped run explained -->
+    <article class="card rule">
+      <button class="switch" role="switch" aria-checked="true"><span class="switch__knob"></span></button>
+      <div>
+        <div class="rule__name">Não deixar o prazo passar</div>
+        <div class="rule__sentence">
+          <span class="kw">Quando</span>
+          <span class="chip chip--when"><svg class="icon"><use href="#i-clock"/></svg>faltar 1 dia útil para o prazo</span>
+          <span class="word">de uma tarefa</span>
+          <span class="chip chip--if">em que sou responsável</span>
+          <span class="chip chip--if">sem a tag Bloqueada</span>
+          <span class="arrow">→</span>
+          <span class="chip chip--then">marcar como urgente</span>
+          <span class="word">e</span>
+          <span class="chip chip--then"><svg class="icon"><use href="#i-bell"/></svg>me avisar</span>
+        </div>
+        <div class="rule__meta"><span>Rodou <b>3 vezes</b></span><span class="warn">1 vez não pôde agir: você não edita mais #63877</span></div>
+      </div>
+      <div class="rule__menu"><button class="icon-button"><svg class="icon"><use href="#i-more"/></svg></button></div>
+    </article>
+
+    <!-- 4: being edited in place: the sentence is the editor -->
+    <article class="card rule rule--editing">
+      <button class="switch" role="switch" aria-checked="true"><span class="switch__knob"></span></button>
+      <div>
+        <div class="line">
+          <span class="line__label">Quando</span>
+          <span class="chip chip--when chip--editable chip--focus"><svg class="icon"><use href="#i-hour"/></svg>meu play passar de</span>
+          <span class="chip chip--when chip--editable">3 h</span>
+          <span class="word">seguidas</span>
+        </div>
+        <div class="line">
+          <span class="line__label">Se</span>
+          <span class="chip chip--if chip--editable">a tarefa não tem estimativa</span>
+          <span class="chip chip--add">+ condição</span>
+        </div>
+        <div class="line">
+          <span class="line__label">Então</span>
+          <span class="muted small">1.</span><span class="chip chip--then chip--editable">pausar o play</span>
+          <span class="muted small">2.</span><span class="chip chip--then chip--editable">comentar</span><span class="chip chip--then chip--editable">“Play pausado depois de 3 h sem estimativa.”</span>
+          <span class="chip chip--add">+ ação</span>
+        </div>
+        <div class="editor-foot">
+          <input value="Play esquecido" aria-label="Nome">
+          <span class="muted small">O nome é opcional: sem ele, a lista mostra a frase.</span>
+          <span class="spacer"></span>
+          <button class="button button--quiet">Cancelar</button>
+          <button class="button button--primary">Salvar</button>
+        </div>
+      </div>
+      <div class="rule__menu"></div>
+
+    </article>
+
+    <!-- 5: switched off -->
+    <article class="card rule rule--off">
+      <button class="switch" role="switch" aria-checked="false"><span class="switch__knob"></span></button>
+      <div>
+        <div class="rule__sentence">
+          <span class="kw">Quando</span>
+          <span class="chip chip--when"><svg class="icon"><use href="#i-flag"/></svg>eu entregar</span>
+          <span class="word">uma tarefa</span>
+          <span class="chip chip--if">no quadro Sprint 161</span>
+          <span class="arrow">→</span>
+          <span class="chip chip--then">remover a tag Em andamento</span>
+        </div>
+        <div class="rule__meta"><span>Desligada desde 28/11</span></div>
+      </div>
+      <div class="rule__menu"><button class="icon-button"><svg class="icon"><use href="#i-more"/></svg></button></div>
+    </article>
+  </div>
+
+  <div class="frame-label" style="margin-top:20px">Clicar num chip abre a escolha no lugar: o seletor de evento, aberto do chip “meu play passar de”</div>
+  <div style="position:relative;height:370px">
+      <!-- the trigger picker, opened from the focused chip (drawn apart so the editor stays visible) -->
+      <div class="popover trigger-menu">
+        <input placeholder="Buscar evento…">
+        <div class="group">
+          <h4>Tempo</h4>
+          <div class="opt"><svg class="icon"><use href="#i-play"/></svg>Eu der play</div>
+          <div class="opt">Eu pausar</div>
+          <div class="opt opt--current"><svg class="icon"><use href="#i-hour"/></svg>Meu play passar de…<span class="new">novo</span></div>
+          <div class="opt">Tempo passar da estimativa<span class="new">novo</span></div>
+          <h4>Prazo</h4>
+          <div class="opt"><svg class="icon"><use href="#i-clock"/></svg>Faltar … para o prazo<span class="new">novo</span></div>
+          <div class="opt">O prazo vencer<span class="new">novo</span></div>
+        </div>
+        <div class="group">
+          <h4>Andamento</h4>
+          <div class="opt">Uma tarefa for criada<span class="new">novo</span></div>
+          <div class="opt"><svg class="icon"><use href="#i-col"/></svg>For movida para a coluna…<span class="new">novo</span></div>
+          <div class="opt">Eu entregar</div>
+          <div class="opt">Eu abortar</div>
+          <div class="opt">For reaberta<span class="new">novo</span></div>
+          <h4>Pessoas</h4>
+          <div class="opt"><svg class="icon"><use href="#i-user"/></svg>For atribuída a mim<span class="new">novo</span></div>
+          <div class="opt"><svg class="icon"><use href="#i-chat"/></svg>Me mencionarem<span class="new">novo</span></div>
+          <div class="opt">Comentarem<span class="new">novo</span></div>
+        </div>
+      </div>
+  </div>
+
+  <div class="board-note">
+    <span>As regras do quadro <b>Sprint 161</b> também agem nas suas tarefas: 3 regras.</span>
+    <span class="spacer"></span>
+    <button class="link">Ver as regras do quadro</button>
+  </div>
+
+  <h3 class="section-title">Comece de um modelo</h3>
+  <div class="templates">
+    <div class="card template">
+      <h4>Lembrar do prazo</h4>
+      <p>Quando faltar 1 dia para o prazo de uma tarefa minha → me avisar.</p>
+      <div><button class="button button--sm">Usar modelo</button></div>
+    </div>
+    <div class="card template">
+      <h4>Seguir o que eu crio</h4>
+      <p>Quando eu criar uma tarefa para outra pessoa → seguir a tarefa.</p>
+      <div><button class="button button--sm">Usar modelo</button></div>
+    </div>
+    <div class="card template">
+      <h4>Menção vira prioridade</h4>
+      <p>Quando me mencionarem numa tarefa minha → marcar como urgente.</p>
+      <div><button class="button button--sm">Usar modelo</button></div>
+    </div>
+  </div>
+
+  <!-- The same cards in the board's settings modal -->
+  <div class="frame-label">O mesmo cartão em Configurações do quadro › Automações</div>
+  <div class="modal">
+    <div class="modal__head">
+      <h3>Automações</h3><span class="muted">Configurações do quadro Sprint 161</span>
+      <span class="spacer"></span><button class="icon-button">✕</button>
+    </div>
+    <div class="modal__tabs">
+      <div class="subtab subtab--current">Regras <span class="count">3</span></div>
+      <div class="subtab">Tarefas seguintes</div>
+      <div class="subtab">Regras de colunas</div>
+    </div>
+    <div class="modal__body">
+      <div class="page-head" style="margin-bottom:12px">
+        <div><p>Valem para todas as tarefas deste quadro, para quem quer que aja. Rodam em nome do quadro.</p></div>
+        <button class="button button--primary button--sm">+ Nova regra</button>
+      </div>
+      <div class="rules">
+        <article class="card rule">
+          <button class="switch" role="switch" aria-checked="true"><span class="switch__knob"></span></button>
+          <div>
+            <div class="rule__sentence">
+              <span class="kw">Quando</span>
+              <span class="chip chip--when"><svg class="icon"><use href="#i-col"/></svg>uma tarefa entrar em Code review</span>
+              <span class="arrow">→</span>
+              <span class="chip chip--then">atribuir a Marina</span>
+              <span class="word">e</span>
+              <span class="chip chip--then">adicionar a tag Revisão</span>
+            </div>
+            <div class="rule__meta"><span>Rodou <b>41 vezes</b></span><span>Última: há 20 min em #64190</span></div>
+          </div>
+          <div class="rule__menu"><button class="icon-button"><svg class="icon"><use href="#i-more"/></svg></button></div>
+        </article>
+        <article class="card rule">
+          <button class="switch" role="switch" aria-checked="true"><span class="switch__knob"></span></button>
+          <div>
+            <div class="rule__sentence">
+              <span class="kw">Quando</span>
+              <span class="chip chip--when"><svg class="icon"><use href="#i-clock"/></svg>uma tarefa ficar parada em Pausado por 2 dias úteis</span>
+              <span class="arrow">→</span>
+              <span class="chip chip--then"><svg class="icon"><use href="#i-bell"/></svg>avisar quem administra o quadro</span>
+            </div>
+            <div class="rule__meta"><span>Rodou <b>5 vezes</b></span></div>
+          </div>
+          <div class="rule__menu"><button class="icon-button"><svg class="icon"><use href="#i-more"/></svg></button></div>
+        </article>
+        <article class="card rule">
+          <button class="switch" role="switch" aria-checked="true"><span class="switch__knob"></span></button>
+          <div>
+            <div class="rule__sentence">
+              <span class="kw">Quando</span>
+              <span class="chip chip--when">uma tarefa for criada</span>
+              <span class="chip chip--if">do tipo Bug</span>
+              <span class="arrow">→</span>
+              <span class="chip chip--then">marcar como urgente</span>
+              <span class="word">e</span>
+              <span class="chip chip--then">prazo em 2 dias úteis</span>
+            </div>
+            <div class="rule__meta"><span>Rodou <b>12 vezes</b></span></div>
+          </div>
+          <div class="rule__menu"><button class="icon-button"><svg class="icon"><use href="#i-more"/></svg></button></div>
+        </article>
+      </div>
+      <p class="muted small" style="margin:14px 0 0">Tarefas seguintes e Regras de colunas continuam nas suas abas; mais tarde viram frases nesta mesma lista (por exemplo “Quando uma tarefa entrar em Entregue <span class="guard">bloqueia</span> se não tiver anexo .pdf”).</p>
+    </div>
+  </div>
+</main>
+</body>
+</html>

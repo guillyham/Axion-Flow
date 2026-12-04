@@ -1,0 +1,957 @@
+/* The board, its columns, cards and Backlog rows, measured from the Fluxo prototype
+   (docs/design/2026-11-27-fluxo/board.dc.html). Colours only from the theme tokens (tokens.css);
+   a task type's own colour comes in as `--stripe` / `--type-color` from the card's style. */
+
+/* Positioned so absolutely placed pieces inside the columns (the visually hidden counts) stay in
+   this scroller: unpositioned, they escaped it and made the whole page scroll sideways. */
+.board {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--space-6);
+  padding: var(--space-7) var(--space-8) 0;
+  overflow-x: auto;
+}
+
+.board-problem {
+  margin: 0;
+  padding: var(--space-4) var(--space-8) 0;
+}
+
+/* ---------- Columns ---------- */
+/* Columns keep the prototype's width and do not stretch: past the screen, the board scrolls
+   sideways. Backlog and an open done column are narrower (board.dc.html). */
+.column {
+  flex: none;
+  width: var(--column-width);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-5) 0;
+  background: var(--color-column);
+  border-top: 1px solid var(--color-raised-highlight);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--ring-raised), var(--shadow-1);
+  min-height: 0;
+}
+
+.column--backlog,
+.column--done {
+  width: var(--backlog-width);
+}
+
+.column__header {
+  padding: 0 var(--space-1);
+}
+
+.column__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 26px;
+}
+
+.column__title {
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+}
+
+.column__count {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.column__icon {
+  display: flex;
+  color: var(--color-text-muted);
+}
+
+.column__actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.column__button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.column__button:hover,
+.column__button[aria-expanded='true'] {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+/* "Buscar em <coluna>" */
+.column__search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 30px;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--color-field);
+  box-shadow: var(--ring-borderless-field);
+  color: var(--color-text-muted);
+  flex: none;
+}
+
+.column__search-count {
+  margin: var(--space-3) var(--space-2) 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.column__search:focus-within {
+  box-shadow: 0 0 0 2px var(--color-focus);
+}
+
+.column__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: var(--space-6);
+}
+
+.column__empty {
+  margin: 0;
+  padding: var(--space-4) var(--space-1);
+  font-size: var(--text-md);
+  color: var(--color-text-muted);
+}
+
+.column__cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* ---------- Column cards ---------- */
+.card {
+  --stripe: var(--color-stripe);
+  position: relative;
+  flex: none;
+  background: var(--color-card);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  box-shadow:
+    inset 3px 0 0 var(--stripe),
+    inset 0 0 0 1px var(--color-card-edge),
+    var(--shadow-1);
+}
+
+/* Hover darkens the edge and lifts the card a step, so it reads in light, not only as a tint.
+   Both tokens leave dark as it was. */
+.card:not(.card--urgent):hover {
+  box-shadow:
+    inset 3px 0 0 var(--stripe),
+    inset 0 0 0 1px var(--color-card-edge-hover),
+    var(--shadow-1-hover);
+}
+
+.card--urgent {
+  background: var(--color-urgent-card);
+  box-shadow:
+    inset 4px 0 0 var(--color-urgent),
+    inset 0 0 0 1.5px var(--color-urgent),
+    0 6px 18px var(--color-urgent-glow);
+}
+
+.card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px var(--space-4) var(--space-5) var(--space-6);
+}
+
+.card__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 24px;
+}
+
+.card__number {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.due-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 20px;
+  margin-left: var(--space-4);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  /* Soft, not muted: muted text on the chip's tint falls under AA (4.36:1 in the dark theme). */
+  color: var(--color-text-soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Past its due day: red, the icon alone, named "Atrasada 2 dias". */
+.due-chip.is-late {
+  padding: 0 var(--space-2);
+  background: color-mix(in srgb, var(--color-urgent) 14%, transparent);
+  color: var(--color-urgent);
+  font-weight: var(--weight-semibold);
+}
+
+.card__actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+
+.card-action,
+.card__actions .card-menu__button {
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.card-action:hover,
+.card__actions .card-menu__button:hover,
+.card__actions .card-menu__button[aria-expanded='true'] {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.card-action--flag[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--color-urgent) 18%, transparent);
+  color: var(--color-urgent);
+}
+
+/* Abrir em janela and the urgent switch: only on hover or keyboard focus, so the number, the
+   due date and the people are what a card shows at rest. Urgency itself is the red border and
+   the flag next to the number (.urgent-mark). */
+.card__hover-actions {
+  display: flex;
+  align-items: center;
+  opacity: 0;
+}
+
+.card:hover .card__hover-actions,
+.card:focus-within .card__hover-actions {
+  opacity: 1;
+}
+
+.card__top .urgent-mark {
+  margin-left: var(--space-3);
+}
+
+.card__project {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding-right: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.card__project .meta-item__text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* As tall as the title needs, up to three lines: a short title leaves no gap under it. */
+.card__title {
+  margin: 0;
+  padding-right: var(--space-2);
+  font-size: var(--text-card-title);
+  line-height: 1.35;
+  font-weight: var(--weight-semibold);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* One row: the type, the tags, the non-zero counts and the time; it wraps rather than cuts. */
+.card__bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding-right: var(--space-2);
+}
+
+.card__bottom:empty {
+  display: none;
+}
+
+/* Keep the click target comfortable even when each label is only a colour strip. */
+.card-labels {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 100%;
+  min-width: 0;
+  min-height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+}
+
+.card-labels.card-labels--collapsed > :is(.type-chip, .tag-chip) {
+  flex: none;
+  width: 18px;
+  min-width: 0;
+  height: 4px;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, currentColor 40%, transparent);
+  font-size: 0;
+  line-height: 0;
+}
+
+.card-labels--collapsed > :is(.type-chip, .tag-chip) > * {
+  display: none;
+}
+
+/* Tags: grey pills with the tag icon; "+1" for the ones that do not fit. */
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  height: 20px;
+  padding: 0 var(--space-4);
+  border-radius: var(--space-5);
+  background: var(--color-pill);
+  color: var(--color-text-soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.tag-chip--more {
+  padding: 0 var(--space-3);
+}
+
+.tag-chip--coloured {
+  background: color-mix(in srgb, var(--tag-color) 14%, transparent);
+  color: color-mix(in srgb, var(--tag-color) 55%, var(--color-text));
+}
+
+.tag-chip__name {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ☑ 1/3 and 💬 4, then the time, at the right of the row. */
+.card-counts {
+  margin-left: auto;
+  flex: none;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-5);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.card-counts__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ⚠ 1 next to the date (blk-dark.html). */
+.alert-badge {
+  margin-left: var(--space-3);
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-urgent-edge);
+  border-radius: 5px;
+  background: var(--color-urgent-tint);
+  color: var(--color-urgent);
+  font-size: 12px;
+  font-weight: var(--weight-bold);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: help;
+}
+
+/* The lines under the chips: "Pausou sozinha: …" and "🔒 Não pode sair daqui: …". */
+.card-note {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.card-note--paused {
+  color: var(--color-warning);
+}
+
+.card-note--blocked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-weight: var(--weight-semibold);
+  color: var(--color-urgent);
+}
+
+/* ---------- A card's time, at the end of its chip row ---------- */
+.card-timer {
+  margin-left: auto;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 20px;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.card-counts + .card-timer {
+  margin-left: 0;
+}
+
+.card-timer__button {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-round);
+  background: transparent;
+  color: var(--color-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.card-timer__button:hover {
+  background: var(--color-hover);
+}
+
+.card-timer__button--running,
+.card-timer__button--running:hover {
+  border-color: var(--color-live);
+  background: var(--color-live);
+  color: var(--color-bg);
+}
+
+.card-timer__dot {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card-timer__dot > span {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-round);
+  background: var(--color-live);
+  box-shadow: 0 0 0 3px var(--color-live-ring);
+}
+
+.card-timer__clock {
+  font-weight: var(--weight-semibold);
+  color: var(--color-live);
+}
+
+.card-timer__worked {
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-soft);
+}
+
+.card-timer.is-over .card-timer__worked {
+  color: var(--color-urgent);
+}
+
+/* ---------- The bar of time worked against the estimate, along a card's bottom edge ----------
+   The prototype fills a 26px strip under the card (board.dc.html); the card keeps its timer in
+   the chip row, so the bar is a thin strip at the same place, the full width of the card. Thin,
+   its fill is full strength rather than the strip's 30% tint, so it still reads at a glance. */
+.card-time-bar {
+  height: 4px;
+  background: var(--color-time-bar);
+  overflow: hidden;
+}
+
+.card-time-bar__fill {
+  display: block;
+  height: 100%;
+  background: var(--color-live);
+}
+
+.card-time-bar[data-over] .card-time-bar__fill {
+  background: var(--color-urgent);
+}
+
+/* The task type: a tinted chip in the type's colour, its text mixed toward the page's text so it
+   stays readable in both themes whatever colour the type has. */
+.type-chip {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 32px;
+  max-width: 100%;
+  height: 20px;
+  line-height: 20px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-hover);
+  color: var(--color-text-soft);
+  font-size: 12px;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.type-chip--coloured {
+  background: color-mix(in srgb, var(--type-color) 12%, transparent);
+  color: color-mix(in srgb, var(--type-color) 55%, var(--color-text));
+}
+
+/* ---------- Assignees ---------- */
+.avatars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex: none;
+}
+
+.avatars__person {
+  border-radius: var(--radius-round);
+  background: var(--color-avatar);
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 2px var(--color-card);
+}
+
+.avatars__person--coloured {
+  color: var(--color-on-person);
+}
+
+.avatars__person + .avatars__person {
+  margin-left: -5px;
+}
+
+.avatars--card {
+  margin-left: var(--space-2);
+}
+
+.avatars--card .avatars__person {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+
+.avatars--row {
+  align-self: center;
+}
+
+.avatars--row .avatars__person {
+  width: 22px;
+  height: 22px;
+  font-size: 9.5px;
+  box-shadow: 0 0 0 2px var(--color-column);
+}
+
+/* ---------- Backlog: compact rows ---------- */
+.backlog-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  --stripe: var(--color-stripe);
+  position: relative;
+  display: flex;
+  gap: var(--space-4);
+  padding: 9px var(--space-2) 9px var(--space-3);
+  border-top: 1px solid var(--color-divider);
+}
+
+.row--urgent {
+  margin: var(--space-1) 0;
+  border-top-color: transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-urgent-tint);
+  box-shadow: inset 0 0 0 1px var(--color-urgent-edge);
+}
+
+.stripe {
+  width: 4px;
+  flex: none;
+  border-radius: 2px;
+  background: var(--stripe);
+}
+
+.row__main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.row__title .task-link {
+  font-weight: inherit;
+}
+
+.row__title {
+  /* Two lines at most (board.dc.html). */
+  font-size: var(--text-md);
+  line-height: 1.3;
+  font-weight: var(--weight-medium);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.number {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The project on one line, then the urgent mark, the type, the tags and the estimate. */
+.row__project {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  margin-top: var(--space-1);
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.row__project .meta-item__text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.row__meta .type-chip,
+.row__meta .tag-chip {
+  height: 18px;
+  line-height: 18px;
+  font-size: 11px;
+}
+
+.row__meta:empty {
+  display: none;
+}
+
+/* The round buttons at a row's right end: ⊕ assign (dashed) and ▶ play. */
+.row-button {
+  flex: none;
+  align-self: center;
+  padding: 0;
+  border-radius: var(--radius-round);
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.row-button--assign {
+  width: 22px;
+  height: 22px;
+  border: 1px dashed var(--color-text-off);
+  color: var(--color-text-muted);
+}
+
+.row-button--play {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--color-control-edge);
+  color: var(--color-text);
+}
+
+.row-button:hover {
+  background: var(--color-hover);
+}
+
+.urgent-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-sm);
+  background: var(--color-urgent);
+  color: var(--color-on-urgent);
+}
+
+/* The row's window button and ⋯ are not in the prototype's row: they float over its right end
+   on hover or keyboard focus. */
+.row__actions {
+  /* No transform here: it would make the ⋯ menu's fixed list follow the row, not the screen. */
+  position: absolute;
+  top: -3px;
+  right: 0;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-md);
+  background: var(--color-column);
+  box-shadow: 0 0 0 1px var(--color-column-edge);
+  opacity: 0;
+}
+
+.row--urgent .row__actions {
+  background: var(--color-urgent-card);
+}
+
+.row:hover .row__actions,
+.row:focus-within .row__actions,
+.row__actions:has([aria-expanded='true']) {
+  opacity: 1;
+}
+
+/* Shared meta pieces (TaskMeta.tsx). */
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.meta-item__text {
+  min-width: 0;
+}
+
+/* ---------- A collapsed done column (done-closed.html) ---------- */
+.collapsed-column {
+  flex: none;
+  width: var(--collapsed-column-width);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5) 0 0;
+  border: 0;
+  border-top: 1px solid var(--color-raised-highlight);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--color-column);
+  box-shadow: var(--ring-raised), var(--shadow-1);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.collapsed-column:hover,
+.collapsed-column--over {
+  background: var(--color-hover);
+  box-shadow: var(--ring-raised-hover), var(--shadow-1);
+}
+
+.collapsed-column__arrow {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-md);
+  color: var(--color-text-soft);
+}
+
+.collapsed-column__count {
+  min-width: 24px;
+  height: 20px;
+  line-height: 20px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-round);
+  background: var(--color-hover);
+  color: var(--color-text-soft);
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.collapsed-column__name {
+  writing-mode: vertical-rl;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.3px;
+}
+
+.collapsed-column__state {
+  writing-mode: vertical-rl;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* The open done column's collapse button has a border, like the strip's arrow. */
+.column__button--collapse {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--color-column-edge);
+  color: var(--color-text-soft);
+}
+
+/* Its aria-expanded says the column is open, not that a menu is: no filled look until hovered. */
+.column__button--collapse[aria-expanded='true']:not(:hover) {
+  background: transparent;
+  color: var(--color-text-soft);
+}
+
+/* ---------- An open done column: small boxes (done-open.html) ---------- */
+.done-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.done-row {
+  --stripe: var(--color-stripe);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--color-bg);
+  box-shadow: inset 3px 0 0 var(--stripe);
+}
+
+.done-row__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 18px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.done-row__number {
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.done-row__time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.done-row__time.is-over {
+  color: var(--color-danger-text);
+}
+
+/* The done column's "neste sprint" and "Ver as 14 no relatório do sprint". */
+.column__note {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.column__report {
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--color-link);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.column__report:hover {
+  text-decoration: underline;
+}
+
+/* The end of a done column still loading its older deliveries (Column.tsx). */
+.column__load-more {
+  width: 100%;
+  height: 32px;
+  margin-top: var(--space-4);
+  padding: 0 var(--space-4);
+  border: 1px dashed var(--color-control-edge);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-soft);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.column__load-more:hover {
+  color: var(--color-link);
+}
+
+.done-row__title {
+  font-size: var(--text-md);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.done-row__title .task-link {
+  color: var(--color-text-soft);
+  font-weight: var(--weight-regular);
+}
+
+.done-row .row__actions {
+  background: var(--color-bg);
+}
+
+.done-row:hover .row__actions,
+.done-row:focus-within .row__actions {
+  opacity: 1;
+}
+
+.done-row--selected {
+  box-shadow:
+    inset 3px 0 0 var(--stripe),
+    inset 0 0 0 2px var(--color-focus);
+}

@@ -1,0 +1,578 @@
+// The permission matrix (spec §23, CLAUDE.md "Suites to grow"): every switch of the catalogue that
+// guards an action, against that action through REST. A person whose profile has every switch but
+// that one gets 403 naming it; with the switch on, the same request goes through. Board switches
+// are also tried as a board admin with no switch at all: on their own board they are allowed.
+//
+// Switches whose feature does not exist yet (time, reports, webhooks...) have no row; the plan
+// (docs/superpowers/plans/2026-11-28-permission-profiles.md) lists them, and a row joins here with
+// the feature.
+import { newId, permissionKeyList, type PermissionKey } from '@rr/shared';
+import type { FastifyInstance } from 'fastify';
+import {
+  buildTestApp,
+  createTestUser,
+  loginAs,
+  seedCompany,
+  type TestApp,
+  type TestUser,
+} from '../test/helpers.js';
+
+let t: TestApp;
+let app: FastifyInstance;
+let admin: TestUser;
+let probe: TestUser;
+let adminCookie: string;
+let probeCookie: string;
+let probeProfileId: string;
+let teamId: string;
+/** A team board: the probe sees it through the team, and is not one of its members. */
+let boardId: string;
+let backlogId: string;
+let workingId: string;
+let deliveredId: string;
+
+type Reply = { status: number; body: any };
+
+async function call(
+  cookie: string,
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
+  path: string,
+  payload?: unknown,
+): Promise<Reply> {
+  const res = await app.inject({
+    method,
+    url: `/api/v1${path}`,
+    headers: { cookie },
+    ...(payload === undefined ? {} : { payload: payload as object }),
+  });
+  return { status: res.statusCode, body: res.body === '' ? null : res.json() };
+}
+
+async function asAdmin(method: 'POST' | 'PATCH' | 'PUT', path: string, payload: unknown) {
+  const res = await call(adminCookie, method, path, payload);
+  expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+  return res.body;
+}
+
+/** Sets the probe's profile to exactly these switches. */
+async function grantProbe(grants: readonly PermissionKey[]): Promise<void> {
+  await asAdmin('PATCH', `/permission-profiles/${probeProfileId}`, { grants: [...grants] });
+}
+
+const allBut = (missing: PermissionKey) => permissionKeyList.filter((key) => key !== missing);
+
+let sequence = 0;
+const unique = (prefix: string) => `${prefix} ${++sequence}`;
+
+/** A task by the admin on the team board, with the probe assigned when `own`. */
+async function adminTask(opts: { own?: boolean; stageId?: string } = {}): Promise<number> {
+  const task = await asAdmin('POST', '/tasks', {
+    boardId,
+    title: unique('Tarefa'),
+    ...(opts.own ? { assigneeIds: [probe.id] } : {}),
+  });
+  if (opts.stageId) await asAdmin('POST', `/tasks/${task.number}/move`, { stageId: opts.stageId });
+  return task.number;
+}
+
+let ruledStageId: string | undefined;
+
+/** A column of the team board that asks for an attachment .sql (Regras de colunas), made once. */
+async function ruledStage(): Promise<string> {
+  if (ruledStageId !== undefined) return ruledStageId;
+  const stage = await asAdmin('POST', `/boards/${boardId}/stages`, { name: 'Com script' });
+  await asAdmin('POST', `/boards/${boardId}/column-rules`, {
+    stageId: stage.id,
+    requirement: { kind: 'attachment_extension', extensions: ['.sql'] },
+    taskTypeIds: null,
+  });
+  ruledStageId = stage.id as string;
+  return ruledStageId;
+}
+
+type Action = { method: 'POST' | 'PATCH' | 'PUT' | 'DELETE'; path: string; payload?: unknown };
+
+/** Each guarded switch, with a request it guards (built fresh for each try). */
+const rows: { permission: PermissionKey; action: () => Promise<Action> }[] = [
+  {
+    permission: 'boards.create',
+    action: async () => ({ method: 'POST', path: '/boards', payload: { name: unique('Quadro') } }),
+  },
+  {
+    permission: 'boards.edit_stages',
+    action: async () => ({
+      method: 'POST',
+      path: `/boards/${boardId}/stages`,
+      payload: { name: unique('Etapa'), before: deliveredId },
+    }),
+  },
+  {
+    // Acesso › Equipes: a tick opens the board to one more team.
+    permission: 'boards.edit_settings',
+    action: async () => {
+      const team = await asAdmin('POST', '/teams', { name: unique('Equipe') });
+      return { method: 'POST', path: `/boards/${boardId}/teams`, payload: { teamId: team.id } };
+    },
+  },
+  {
+    permission: 'boards.manage_members',
+    action: async () => {
+      const person = await createTestUser(t.db, admin, { role: 'member' });
+      return { method: 'POST', path: `/boards/${boardId}/members`, payload: { userId: person.id } };
+    },
+  },
+  {
+    permission: 'boards.manage_rules',
+    action: async () => ({
+      method: 'PUT',
+      path: `/boards/${boardId}/chain-rules`,
+      payload: { rules: [] },
+    }),
+  },
+  {
+    permission: 'tasks.create',
+    action: async () => ({
+      method: 'POST',
+      path: '/tasks',
+      payload: { boardId, title: unique('Nova') },
+    }),
+  },
+  {
+    permission: 'tasks.work_on_own',
+    action: async () => ({
+      method: 'PATCH',
+      path: `/tasks/${await adminTask({ own: true })}`,
+      payload: { title: unique('Minha') },
+    }),
+  },
+  {
+    permission: 'tasks.edit_others',
+    action: async () => ({
+      method: 'PATCH',
+      path: `/tasks/${await adminTask()}`,
+      payload: { title: unique('De outra pessoa') },
+    }),
+  },
+  {
+    permission: 'tasks.delete',
+    action: async () => ({ method: 'DELETE', path: `/tasks/${await adminTask()}` }),
+  },
+  {
+    permission: 'tasks.reopen',
+    action: async () => ({
+      method: 'POST',
+      // Reopening also requires assignment; this row isolates the permission switch.
+      path: `/tasks/${await adminTask({ stageId: deliveredId, own: true })}/move`,
+      payload: { stageId: backlogId },
+    }),
+  },
+  {
+    permission: 'tasks.move_outside_membership',
+    action: async () => ({
+      method: 'POST',
+      path: `/tasks/${await adminTask()}/move`,
+      payload: { stageId: workingId },
+    }),
+  },
+  {
+    // Into a column whose rule the task does not meet, confirmed with the override.
+    permission: 'tasks.move_without_requirements',
+    action: async () => ({
+      method: 'POST',
+      path: `/tasks/${await adminTask()}/move`,
+      payload: { stageId: await ruledStage(), overrideColumnRules: true },
+    }),
+  },
+  {
+    permission: 'people.invite',
+    action: async () => ({
+      method: 'POST',
+      path: '/users',
+      payload: {
+        username: `convite-${newId().toLowerCase()}`,
+        name: 'Convidada',
+        role: 'member',
+      },
+    }),
+  },
+  {
+    permission: 'people.edit',
+    action: async () => {
+      const person = await createTestUser(t.db, admin, { role: 'member' });
+      return { method: 'PATCH', path: `/users/${person.id}`, payload: { name: unique('Nome') } };
+    },
+  },
+  {
+    permission: 'people.deactivate',
+    action: async () => {
+      const person = await createTestUser(t.db, admin, { role: 'member' });
+      return { method: 'PATCH', path: `/users/${person.id}`, payload: { isActive: false } };
+    },
+  },
+  {
+    permission: 'people.bind_profiles',
+    action: async () => {
+      const person = await createTestUser(t.db, admin, { role: 'member' });
+      return {
+        method: 'PUT',
+        path: `/permission-profiles/${probeProfileId}/people`,
+        payload: { userIds: [person.id] },
+      };
+    },
+  },
+  {
+    permission: 'people.manage_profiles',
+    action: async () => ({
+      method: 'POST',
+      path: '/permission-profiles',
+      payload: { name: unique('Perfil') },
+    }),
+  },
+  {
+    permission: 'lists.task_types',
+    action: async () => ({
+      method: 'POST',
+      path: '/task-types',
+      payload: { name: unique('Tipo') },
+    }),
+  },
+  {
+    permission: 'lists.tags',
+    action: async () => ({ method: 'POST', path: '/tags', payload: { name: unique('Tag') } }),
+  },
+  {
+    permission: 'lists.teams',
+    action: async () => ({ method: 'POST', path: '/teams', payload: { name: unique('Equipe') } }),
+  },
+  {
+    permission: 'lists.clients_and_projects',
+    action: async () => ({
+      method: 'POST',
+      path: '/clients',
+      payload: { name: unique('Cliente') },
+    }),
+  },
+];
+
+beforeAll(async () => {
+  t = await buildTestApp();
+  app = t.app;
+  ({ admin } = await seedCompany(t.db));
+  probe = await createTestUser(t.db, admin, { role: 'member', name: 'Sonda' });
+  adminCookie = await loginAs(app, admin);
+  probeCookie = await loginAs(app, probe);
+
+  const profile = await asAdmin('POST', '/permission-profiles', { name: 'Sonda' });
+  probeProfileId = profile.id;
+  await asAdmin('PUT', `/permission-profiles/${probeProfileId}/people`, { userIds: [probe.id] });
+
+  const team = await asAdmin('POST', '/teams', { name: 'Produto' });
+  teamId = team.id;
+  await asAdmin('POST', `/teams/${teamId}/members`, { userId: probe.id });
+  const board = await asAdmin('POST', '/boards', { name: 'Quadro da equipe', teamIds: [teamId] });
+  boardId = board.id;
+  backlogId = board.stages[0].id;
+  workingId = (await asAdmin('POST', `/boards/${boardId}/stages`, { name: 'Fazendo' })).id;
+  deliveredId = (
+    await asAdmin('POST', `/boards/${boardId}/stages`, { name: 'Entregue', timeBehaviour: 'done' })
+  ).id;
+});
+
+afterAll(async () => {
+  await t?.close();
+});
+
+test('every guarded switch has one row, and every row is a switch of the catalogue', () => {
+  const permissions = rows.map((row) => row.permission);
+  expect(new Set(permissions).size).toBe(permissions.length);
+  for (const permission of permissions) expect(permissionKeyList).toContain(permission);
+});
+
+test('team task types obey lists.teams independently of team creation', async () => {
+  await grantProbe(allBut('lists.teams'));
+  const denied = await call(probeCookie, 'PUT', `/teams/${teamId}/task-types`, { taskTypeIds: [] });
+  expect(denied.status).toBe(403);
+  expect(denied.body.error.details).toEqual({ permission: 'lists.teams' });
+  await grantProbe(permissionKeyList);
+  expect(
+    (await call(probeCookie, 'PUT', `/teams/${teamId}/task-types`, { taskTypeIds: [] })).status,
+  ).toBe(200);
+});
+
+describe.each(rows)('$permission', ({ permission, action }) => {
+  test('without it: 403, naming the missing switch', async () => {
+    await grantProbe(allBut(permission));
+    const { method, path, payload } = await action();
+    const res = await call(probeCookie, method, path, payload);
+    expect(res.status, JSON.stringify(res.body)).toBe(403);
+    expect(res.body.error).toMatchObject({ code: 'forbidden', details: { permission } });
+  });
+
+  test('with it: allowed', async () => {
+    await grantProbe(permissionKeyList);
+    const { method, path, payload } = await action();
+    const res = await call(probeCookie, method, path, payload);
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+  });
+});
+
+describe('board admins, with no switch at all', () => {
+  const boardRows = rows.filter((row) =>
+    [
+      'boards.edit_settings',
+      'boards.edit_stages',
+      'boards.manage_members',
+      'boards.manage_rules',
+    ].includes(row.permission),
+  );
+
+  beforeAll(async () => {
+    await asAdmin('POST', `/boards/${boardId}/members`, { userId: probe.id, isAdmin: true });
+  });
+
+  test.each(boardRows)('may $permission on their own board', async ({ action }) => {
+    await grantProbe([]);
+    const { method, path, payload } = await action();
+    const res = await call(probeCookie, method, path, payload);
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+  });
+
+  test('may not create boards: being a board admin adds nothing outside the board', async () => {
+    await grantProbe([]);
+    const res = await call(probeCookie, 'POST', '/boards', { name: unique('Quadro') });
+    expect(res.status).toBe(403);
+    expect(res.body.error.details).toEqual({ permission: 'boards.create' });
+  });
+});
+
+// A follower of a task on a board they cannot see (Seguidores, visibility.ts): they read the task
+// and comment on it with a member's switches; the board stays a 404 and every other change is a
+// 403 `follower_only`, asked before any switch.
+describe('a follower × a task on a board they cannot see', () => {
+  let follower: string;
+  let followerId: string;
+  let hiddenBoardId: string;
+  let number: number;
+  let hiddenTaskNumber: number;
+
+  beforeAll(async () => {
+    const person = await createTestUser(t.db, admin, { role: 'member', name: 'Seguidora' });
+    followerId = person.id;
+    follower = await loginAs(app, person);
+    const hidden = await asAdmin('POST', '/boards', { name: unique('Quadro fechado') });
+    hiddenBoardId = hidden.id;
+    number = (await asAdmin('POST', '/tasks', { boardId: hiddenBoardId, title: 'Seguida mx9' }))
+      .number;
+    hiddenTaskNumber = (
+      await asAdmin('POST', '/tasks', { boardId: hiddenBoardId, title: 'Escondida mx9' })
+    ).number;
+    await asAdmin('POST', `/tasks/${number}/followers`, { userId: followerId });
+  });
+
+  const reads = [
+    () => `/tasks/${number}`,
+    () => `/tasks/${number}/comments`,
+    () => `/tasks/${number}/log`,
+    () => `/tasks/${number}/history`,
+    () => `/tasks/${number}/attachments`,
+    () => `/tasks/${number}/followers`,
+    () => `/tasks/${number}/time`,
+  ];
+  test.each(reads.map((path) => ({ path })))('reads $path: 200', async ({ path }) => {
+    const res = await call(follower, 'GET', path());
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+  });
+
+  const hiddenReads = [
+    () => `/boards/${hiddenBoardId}`,
+    () => `/boards/${hiddenBoardId}/task-counts`,
+    () => `/boards/${hiddenBoardId}/people`,
+    () => `/tasks?boardId=${hiddenBoardId}`,
+    () => `/tasks/${hiddenTaskNumber}`,
+  ];
+  test.each(hiddenReads.map((path) => ({ path })))('reads $path: 404', async ({ path }) => {
+    expect((await call(follower, 'GET', path())).status).toBe(404);
+  });
+
+  test('lists and search include the followed task, and only it', async () => {
+    const listed = await call(follower, 'GET', '/tasks?limit=100');
+    const searched = await call(follower, 'GET', '/search?q=mx9');
+    expect(listed.body.items.map((task: any) => task.number)).toEqual([number]);
+    expect(searched.body.tasks.map((task: any) => task.number)).toEqual([number]);
+  });
+
+  test('comments: allowed', async () => {
+    const res = await call(follower, 'POST', `/tasks/${number}/comments`, {
+      body: 'Estou de olho',
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+  });
+
+  const writes: { name: string; action: () => Promise<Action> }[] = [
+    {
+      name: 'edit',
+      action: async () => ({
+        method: 'PATCH',
+        path: `/tasks/${number}`,
+        payload: { title: 'Outro' },
+      }),
+    },
+    {
+      name: 'tags',
+      action: async () => ({
+        method: 'PUT',
+        path: `/tasks/${number}/tags`,
+        payload: { tagIds: [] },
+      }),
+    },
+    {
+      name: 'assign',
+      action: async () => ({
+        method: 'PATCH',
+        path: `/tasks/${number}`,
+        payload: { assigneeIds: [followerId] },
+      }),
+    },
+    {
+      name: 'clone',
+      action: async () => ({
+        method: 'POST',
+        path: `/tasks/${number}/clone`,
+        payload: { boardId, stageId: backlogId },
+      }),
+    },
+    {
+      name: 'timer',
+      action: async () => ({ method: 'POST', path: `/tasks/${number}/timer/start` }),
+    },
+    {
+      name: 'time',
+      action: async () => ({
+        method: 'POST',
+        path: `/tasks/${number}/time-entries`,
+        payload: { workedOn: '2026-11-27', durationSeconds: 600 },
+      }),
+    },
+    {
+      name: 'add a follower',
+      action: async () => ({
+        method: 'POST',
+        path: `/tasks/${number}/followers`,
+        payload: { userId: admin.id },
+      }),
+    },
+    { name: 'delete', action: async () => ({ method: 'DELETE', path: `/tasks/${number}` }) },
+  ];
+  test.each(writes)(
+    '$name: 403 follower_only, with the switches of a member',
+    async ({ action }) => {
+      const { method, path, payload } = await action();
+      const res = await call(follower, method, path, payload);
+      expect([res.status, res.body?.error?.details]).toEqual([403, { reason: 'follower_only' }]);
+    },
+  );
+});
+
+// Seguidores › "pode editar" (visibility.ts canEditTask / canGrantTaskEdit): who may edit a task on
+// a board only its members see, and who may give a follower that right. Everyone here has a
+// member's switches (a board admin, a manager's); only their place around the task differs.
+describe('editing a task and granting "pode editar" × who the person is to the task', () => {
+  const cookies = {} as Record<'follower' | 'granted' | 'owner' | 'boardAdmin' | 'other', string>;
+  const ids = {} as Record<keyof typeof cookies, string>;
+  let number: number;
+
+  beforeAll(async () => {
+    const roles = {
+      follower: 'member',
+      granted: 'member',
+      owner: 'member',
+      boardAdmin: 'manager',
+      other: 'member',
+    } as const;
+    for (const who of Object.keys(roles) as (keyof typeof roles)[]) {
+      const person = await createTestUser(t.db, admin, { role: roles[who] });
+      ids[who] = person.id;
+      cookies[who] = await loginAs(app, person);
+    }
+    const closed = await asAdmin('POST', '/boards', { name: unique('Quadro dos membros') });
+    await asAdmin('POST', `/boards/${closed.id}/members`, { userId: ids.owner });
+    await asAdmin('POST', `/boards/${closed.id}/members`, {
+      userId: ids.boardAdmin,
+      isAdmin: true,
+    });
+    const created = await call(cookies.owner, 'POST', '/tasks', {
+      boardId: closed.id,
+      title: 'Da dona',
+    });
+    number = created.body.number;
+    await asAdmin('POST', `/tasks/${number}/followers`, { userId: ids.follower });
+    await asAdmin('POST', `/tasks/${number}/followers`, { userId: ids.granted });
+    await asAdmin('PATCH', `/tasks/${number}/followers/${ids.granted}`, { canEdit: true });
+  });
+
+  test.each([
+    ['follower', 403],
+    ['granted', 200],
+    ['owner', 200],
+    ['boardAdmin', 200],
+    ['other', 404],
+  ] as const)('%s editing the task: %s', async (who, status) => {
+    const res = await call(cookies[who], 'PATCH', `/tasks/${number}`, { isUrgent: true });
+    expect(res.status, JSON.stringify(res.body)).toBe(status);
+  });
+
+  test.each([
+    ['follower', 403],
+    ['granted', 403],
+    ['owner', 200],
+    ['boardAdmin', 200],
+    ['other', 404],
+  ] as const)('%s granting "pode editar": %s', async (who, status) => {
+    const res = await call(cookies[who], 'PATCH', `/tasks/${number}/followers/${ids.follower}`, {
+      canEdit: false,
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(status);
+  });
+});
+
+// The project page's Configurações tab (Empresa › Projetos › a project): each change it makes is
+// guarded by "clientes e projetos", like Configurações › Projetos. Members see every project, so
+// without the switch the change is a 403 (not a 404).
+describe('lists.clients_and_projects × each change of a project', () => {
+  let projectId: string;
+  let otherClientId: string;
+
+  beforeAll(async () => {
+    const client = await asAdmin('POST', '/clients', { name: unique('Cliente') });
+    otherClientId = (await asAdmin('POST', '/clients', { name: unique('Cliente') })).id;
+    projectId = (await asAdmin('POST', '/projects', { clientId: client.id, name: 'Configurado' }))
+      .id;
+  });
+
+  const changes: { change: string; payload: () => object }[] = [
+    { change: 'close', payload: () => ({ isClosed: true }) },
+    { change: 'reopen', payload: () => ({ isClosed: false }) },
+    { change: 'rename', payload: () => ({ name: unique('Projeto') }) },
+    { change: 'move to another client', payload: () => ({ clientId: otherClientId }) },
+    { change: 'set the start day', payload: () => ({ startsOn: '2026-12-01' }) },
+    { change: 'set the desired due day', payload: () => ({ desiredDueOn: '2027-01-15' }) },
+    { change: 'edit the description', payload: () => ({ description: unique('Descrição') }) },
+    // The probe is in the chosen team, so it still sees the project: a 403, not a 404.
+    {
+      change: 'restrict it to chosen people and teams',
+      payload: () => ({ isVisibleToEveryone: false, viewerTeamIds: [teamId] }),
+    },
+    { change: 'open it to everyone again', payload: () => ({ isVisibleToEveryone: true }) },
+  ];
+
+  test.each(changes)('$change: 403 without it, allowed with it', async ({ payload }) => {
+    await grantProbe(allBut('lists.clients_and_projects'));
+    const denied = await call(probeCookie, 'PATCH', `/projects/${projectId}`, payload());
+    expect(denied.status, JSON.stringify(denied.body)).toBe(403);
+    expect(denied.body.error.details).toEqual({ permission: 'lists.clients_and_projects' });
+
+    await grantProbe(permissionKeyList);
+    const allowed = await call(probeCookie, 'PATCH', `/projects/${projectId}`, payload());
+    expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+  });
+});

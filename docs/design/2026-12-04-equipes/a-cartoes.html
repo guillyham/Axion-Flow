@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Equipes · Direção A: um cartão por pessoa</title>
+<link rel="stylesheet" href="../automations/mock.css">
+<link rel="stylesheet" href="equipes.css">
+<script>
+  // Mock only: #light in the URL opens the light theme; the button switches it.
+  if (location.hash === '#light') document.documentElement.dataset.theme = 'light';
+  function switchTheme() {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+  }
+</script>
+<style>
+  .people { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .person { padding: 14px 16px; display: grid; gap: 12px; position: relative; }
+  .person__who { display: flex; align-items: center; gap: 10px; }
+  .person__who .avatar--sm { width: 32px; height: 32px; font-size: 12px; }
+  .person__name { font-weight: 700; color: var(--color-text); text-decoration: none; }
+  .person__who .spacer { flex: 1; }
+  .now { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: center; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-subtle); border: 1px solid var(--color-divider); }
+  .now .live-dot { grid-row: span 2; }
+  .now__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .now .where { grid-column: 2 / 4; }
+  .now--idle { grid-template-columns: 1fr; color: var(--color-text-muted); font-size: var(--text-md); border-style: dashed; background: transparent; }
+  .counts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .count-button { height: 30px; padding: 0 10px; border-radius: var(--radius-md); border: 1px solid var(--color-card-edge); background: var(--color-card); display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-md); color: var(--color-text-soft); box-shadow: var(--shadow-1); }
+  .count-button b { color: var(--color-text); font-size: var(--text-base); }
+  .count-button--open { border-color: var(--color-focus); box-shadow: 0 0 0 1px var(--color-focus); }
+  .person .popover { top: 214px; left: 16px; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <span class="topbar__logo">ƒ</span>
+  <span class="topbar__nav">Quadros</span>
+  <span class="topbar__nav">Empresa <svg class="icon" viewBox="0 0 24 24" style="width:12px;height:12px"><path d="M6 9l6 6 6-6" stroke-width="2"/></svg></span>
+  <span class="topbar__nav topbar__nav--current">Equipes</span>
+  <span class="topbar__nav">Eu</span>
+  <span class="topbar__search">Buscar em tudo</span>
+  <button class="theme-switch" onclick="switchTheme()">Tema</button>
+  <span class="topbar__avatar">AL</span>
+</header>
+
+<main class="equipes">
+  <div class="equipes__head">
+    <h1>Equipes</h1>
+    <span class="muted">Capacidade da semana atual, ou da sprint em andamento de quem participa de uma</span>
+    <span class="spacer"></span>
+    <button class="button">
+      <svg class="icon" viewBox="0 0 16 16"><circle cx="6" cy="5.4" r="2.4"/><path d="M1.8 13.4c.5-2.3 2.2-3.6 4.2-3.6s3.7 1.3 4.2 3.6"/><path d="M10.6 3.3a2.3 2.3 0 0 1 0 4.4M12 9.9c1.2.5 2 1.7 2.3 3.5"/></svg>
+      Gerenciar equipes
+    </button>
+  </div>
+
+  <section class="team">
+    <div class="team__head">
+      <button class="team__fold" aria-label="Recolher Desenvolvimento"><svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" stroke-width="2"/></svg></button>
+      <h2>Desenvolvimento</h2>
+      <span class="muted small">4 pessoas</span>
+      <span class="spacer"></span>
+      <span class="team__sum"><span><b>3</b> com tarefa em andamento</span><span><b>38</b> abertas</span><span><b>12</b> entregues em 7 dias</span></span>
+    </div>
+    <div class="people">
+
+      <article class="card person">
+        <div class="person__who">
+          <span class="avatar--sm avatar" style="background:var(--color-person-1)">AL</span>
+          <a class="person__name" href="#">Ana Lima</a>
+          <span class="leader">líder</span>
+          <span class="spacer"></span>
+          <button class="button button--sm button--quiet"><svg class="icon" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg> Tarefa</button>
+        </div>
+        <div class="now">
+          <span class="live-dot"></span>
+          <span class="now__title"><span class="task-number">#64173</span> <a class="task-link" href="#">Revisão das integrações de cadastro</a></span>
+          <button class="icon-button" aria-label="Abrir em janela"><svg class="icon" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6h12"/></svg></button>
+          <span class="where">Produto Exemplo · V7.1 build 2 · na etapa desde 09:12</span>
+        </div>
+        <div class="capacity">
+          <div class="capacity__bar"><span class="capacity__used" style="width:65%"></span></div>
+          <div class="capacity__text"><b>26h</b> de 40h · 14h livres <span class="muted">Semana atual</span></div>
+        </div>
+        <div class="counts">
+          <button class="count-button"><b>8</b> abertas</button>
+          <span class="pill pill--late">2 atrasadas</span>
+          <span class="pill pill--urgent">1 urgente</span>
+          <span class="spacer" style="flex:1"></span>
+          <button class="count-button"><b>4</b> entregues em 7 dias</button>
+        </div>
+      </article>
+
+      <article class="card person">
+        <div class="person__who">
+          <span class="avatar--sm avatar p3">MS</span>
+          <a class="person__name" href="#">Márcio Souza</a>
+          <span class="spacer"></span>
+          <button class="button button--sm button--quiet"><svg class="icon" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg> Tarefa</button>
+        </div>
+        <div class="now">
+          <span class="live-dot"></span>
+          <span class="now__title"><span class="task-number">#64004</span> <a class="task-link" href="#">[REVISÃO] 63931 - Melhorias em Cupom de primeira compra</a></span>
+          <button class="icon-button" aria-label="Abrir em janela"><svg class="icon" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6h12"/></svg></button>
+          <span class="where">Cliente Beta · Versão Customizada · na etapa desde ontem</span>
+        </div>
+        <div class="capacity capacity--over">
+          <div class="capacity__bar"><span class="capacity__used" style="width:80%"></span><span class="capacity__over" style="width:20%"></span></div>
+          <div class="capacity__text"><b>52h</b> de 40h · 12h acima <span class="muted">Sprint 161</span></div>
+        </div>
+        <div class="counts">
+          <button class="count-button count-button--open"><b>14</b> abertas</button>
+          <span class="pill pill--late">3 atrasadas</span>
+          <span class="pill pill--urgent">2 urgentes</span>
+          <span class="spacer" style="flex:1"></span>
+          <button class="count-button"><b>5</b> entregues em 7 dias</button>
+        </div>
+        <div class="popover popover-list">
+          <h4>Abertas com Márcio Souza · 14</h4>
+          <div class="row"><span class="task-number">#64004</span><span class="title">[REVISÃO] 63931 - Melhorias em Desconto</span><span class="pill pill--urgent">Urgente</span></div>
+          <div class="row"><span class="task-number">#64124</span><span class="title">[TESTE] 64024 - Ajuste no envio de lembretes</span><span class="pill pill--late">Atrasada</span></div>
+          <div class="row"><span class="task-number">#63958</span><span class="title">Publicar apps Cliente Exemplo</span><span class="pill pill--late">Atrasada</span></div>
+          <div class="row"><span class="task-number">#64150</span><span class="title">Segunda via de boleto por e-mail</span></div>
+          <div class="row"><span class="task-number">#63990</span><span class="title">Tela de contratos: filtro por situação</span></div>
+          <div class="row muted small">e mais 9 tarefas</div>
+        </div>
+      </article>
+
+      <article class="card person">
+        <div class="person__who">
+          <span class="avatar--sm avatar" style="background:var(--color-rich-purple)">RM</span>
+          <a class="person__name" href="#">Rafael Moura</a>
+          <span class="spacer"></span>
+          <button class="button button--sm button--quiet"><svg class="icon" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg> Tarefa</button>
+        </div>
+        <div class="now now--idle">Nenhuma tarefa em andamento</div>
+        <div class="capacity">
+          <div class="capacity__bar"><span class="capacity__used" style="width:30%"></span></div>
+          <div class="capacity__text"><b>12h</b> de 40h · 28h livres <span class="muted">Semana atual</span></div>
+        </div>
+        <div class="counts">
+          <button class="count-button"><b>3</b> abertas</button>
+          <span class="spacer" style="flex:1"></span>
+          <button class="count-button"><b>1</b> entregue em 7 dias</button>
+        </div>
+      </article>
+
+      <article class="card person">
+        <div class="person__who">
+          <span class="avatar--sm avatar" style="background:var(--color-rich-orange)">JP</span>
+          <a class="person__name" href="#">Juliana Prado</a>
+          <span class="spacer"></span>
+          <button class="button button--sm button--quiet"><svg class="icon" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg> Tarefa</button>
+        </div>
+        <div class="now">
+          <span class="live-dot"></span>
+          <span class="now__title"><span class="task-number">#64188</span> <a class="task-link" href="#">Tela de contratos: exportar em CSV</a></span>
+          <button class="icon-button" aria-label="Abrir em janela"><svg class="icon" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6h12"/></svg></button>
+          <span class="where">Central do Assinante · na etapa desde 10:40</span>
+        </div>
+        <div class="capacity">
+          <div class="capacity__bar"><span class="capacity__used" style="width:90%"></span></div>
+          <div class="capacity__text"><b>36h</b> de 40h · 4h livres <span class="muted">Sprint 161</span></div>
+        </div>
+        <div class="counts">
+          <button class="count-button"><b>13</b> abertas</button>
+          <span class="pill pill--urgent">1 urgente</span>
+          <span class="spacer" style="flex:1"></span>
+          <button class="count-button"><b>2</b> entregues em 7 dias</button>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="team">
+    <div class="team__head">
+      <button class="team__fold" aria-label="Abrir Suporte"><svg class="icon" viewBox="0 0 24 24" style="transform:rotate(-90deg)"><path d="M6 9l6 6 6-6" stroke-width="2"/></svg></button>
+      <h2>Suporte</h2>
+      <span class="muted small">2 pessoas · recolhida</span>
+      <span class="spacer"></span>
+      <span class="team__sum"><span><b>1</b> com tarefa em andamento</span><span><b>9</b> abertas</span><span><b>6</b> entregues em 7 dias</span></span>
+    </div>
+  </section>
+
+  <div class="note">
+    <div><b>Direção A.</b> Um cartão por pessoa, no estilo dos cartões do quadro e do Eu: o que está em andamento em destaque, a barra de Capacidade, e as contagens como botões com nome (cada um abre suas tarefas, como hoje).</div>
+    <div><b>Sai:</b> a coluna RR (RR-Rating), @ Seguindo (sempre "–"), ↑ Abertas para outros, os ícones ↓ ↑ @ como títulos de coluna, o selo verde "Líder" com estrela, "Sem indicação", o link "Editar usuários".</div>
+    <div><b>Fica, com outro desenho:</b> tarefa em andamento com cliente · projeto e "Abrir em janela", Capacidade (semana ou sprint), abertas com atrasadas e urgentes, entregues em 7 dias, + Tarefa para a pessoa, a página da pessoa no nome, recolher a equipe. <b>Novo:</b> um resumo por equipe na linha do nome; "Gerenciar equipes" abre Configurações › Equipes.</div>
+  </div>
+</main>
+</body>
+</html>

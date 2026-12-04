@@ -1,0 +1,193 @@
+// The task screen (spec §25 "Task window"; mockup docs/design/2026-11-27-fluxo/task.dc.html):
+// one component for the task tab and the task window, so both always look and work the same.
+// Left: the title, `#n, criada por …` with "Salvo há …", and the parts (Descrição, Comentários,
+// Anexos, Registro). Right: the details column (urgency, stage, fields, assignees, chained tasks).
+import type { TaskResponse } from '@rr/shared';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { ApiError, type Me } from '../api.js';
+import { formatDue } from '../components/TaskMeta.js';
+import { NotFound } from '../errors/NotFound.js';
+import { closeTaskTab, usePreferences } from '../preferences.js';
+import { boardPeopleQuery, boardQuery, keys, meQuery, taskQuery, usersQuery } from '../queries.js';
+import { assignablePeople } from './assignees.js';
+import { Avatar } from './Avatar.js';
+import { SaveState } from './SaveState.js';
+import { TaskDetails } from './TaskDetails.js';
+import { TaskParts } from './TaskParts.js';
+import { taskRights } from './taskRights.js';
+import { TaskTitle } from './TaskTitle.js';
+import { useStageMove } from './useStageMove.js';
+import { useTaskActions } from './useTaskActions.js';
+import { TaskEditConflict } from './TaskEditConflict.js';
+
+export function TaskScreen({
+  number,
+  onDeleted,
+  onMoveToMini,
+}: {
+  number: number;
+  /** The task tab's "Mover para mini janela" (absent in the windows and on narrow screens). */
+  onMoveToMini?: () => void;
+  /** After Apagar. Default: the task's tab closes and its board shows; a mini window just closes. */
+  onDeleted?: () => void;
+}) {
+  const { t } = useTranslation();
+  const task = useQuery(taskQuery(number));
+  const me = useQuery(meQuery);
+
+  if (task.isPending) return <p className="notice task-screen__state">{t('app.loading')}</p>;
+  // In a task window (the task tab draws its own screen, routes/task.tsx): the same panel as
+  // every not-found screen, without the ways on, as the window has its own close.
+  if (task.error instanceof ApiError && task.error.status === 404) {
+    return (
+      <NotFound
+        subject={{ kind: 'task', number }}
+        isAdmin={me.data?.role === 'admin'}
+        lastBoardId={null}
+        placement="window"
+      />
+    );
+  }
+  if (task.isError) {
+    return (
+      <p className="error-text task-screen__state" role="alert">
+        {t('app.error')}
+      </p>
+    );
+  }
+  return (
+    <LoadedTaskScreen
+      key={task.data.number}
+      task={task.data}
+      onDeleted={onDeleted}
+      onMoveToMini={onMoveToMini}
+    />
+  );
+}
+
+function LoadedTaskScreen({
+  task,
+  onDeleted,
+  onMoveToMini,
+}: {
+  task: TaskResponse;
+  onDeleted: (() => void) | undefined;
+  onMoveToMini: (() => void) | undefined;
+}) {
+  const { t } = useTranslation();
+  // Someone who only follows the task cannot open its board: nothing of the board is asked for.
+  const board = useQuery({ ...boardQuery(task.boardId), enabled: task.canOpenBoard });
+  const users = useQuery(usersQuery);
+  const me = useQuery(meQuery);
+  const actions = useTaskActions(task);
+  const stageMove = useStageMove(task, board.data ?? null, actions);
+  // The people who see the board, as for assigning: who sees the task, so who can be mentioned.
+  const seeing = useQuery({ ...boardPeopleQuery(task.boardId), enabled: task.canOpenBoard });
+  const mentionable = assignablePeople(users.data ?? [], seeing.data?.userIds ?? [], []).filter(
+    (person) => person.id !== me.data?.id,
+  );
+  const creatorName = users.data?.find((user) => user.id === task.createdBy)?.name ?? null;
+  const createdOn = formatDue(task.createdAt);
+  const leaveDeleted = useLeaveDeletedTask(task);
+
+  return (
+    <div className="task-screen">
+      <div className="task-screen__main">
+        {/* A div, not <header>: outside <main> (in the window) a header is a page banner. */}
+        <div className="task-screen__header">
+          <div className="task-screen__title-row">
+            <MainAssignee task={task} />
+            <TaskTitle
+              title={task.title}
+              version={task.version}
+              canEdit={taskRights(task).canEditContent}
+              onSave={(title, version) => actions.update({ title }, version)}
+            />
+          </div>
+          <div className="task-screen__meta">
+            <span>
+              {creatorName
+                ? t('taskScreen.createdBy', {
+                    number: task.number,
+                    name: creatorName,
+                    date: createdOn,
+                  })
+                : t('taskScreen.created', { number: task.number, date: createdOn })}
+              {task.createdFrom && (
+                <span> · {t('taskScreen.createdFrom', { number: task.createdFrom.number })}</span>
+              )}
+            </span>
+            <SaveState updatedAt={task.updatedAt} isSaving={actions.isSaving} />
+          </div>
+          {actions.problem && (
+            <p className="error-text" role="alert">
+              {actions.problem}
+            </p>
+          )}
+          {actions.conflict && (
+            <TaskEditConflict
+              taskNumber={task.number}
+              conflict={actions.conflict}
+              disabled={actions.isSaving}
+              onKeepMine={actions.keepMyChanges}
+              onUseSaved={actions.useSavedChanges}
+            />
+          )}
+        </div>
+        {me.data && (
+          <TaskParts
+            task={task}
+            me={me.data}
+            mentionable={mentionable}
+            onSaveDescription={(description, version, editLeaseId) =>
+              actions.update({ description, editLeaseId }, version)
+            }
+            onReopen={stageMove.reopen}
+          />
+        )}
+      </div>
+      <TaskDetails
+        task={task}
+        board={board.data ?? null}
+        actions={actions}
+        onMoveToStage={stageMove.moveTo}
+        onDeleted={onDeleted ?? leaveDeleted}
+        onMoveToMini={onMoveToMini}
+      />
+    </div>
+  );
+}
+
+/**
+ * The first assignee's avatar at the left of the title, their name on hover. Alocados in the
+ * details column still lists everyone; with nobody assigned, nothing shows here.
+ */
+function MainAssignee({ task }: { task: TaskResponse }) {
+  const { t } = useTranslation();
+  const [main] = task.assignees;
+  if (!main) return null;
+  const label = t('taskScreen.mainAssignee', { name: main.name });
+  return (
+    <span className="task-screen__owner" role="img" aria-label={label} title={main.name}>
+      <Avatar personId={main.id} name={main.name} size="title" />
+    </span>
+  );
+}
+
+/**
+ * After Apagar in the task screen: the task's tab closes and the board shows (in the window, that
+ * closes the window; in the tab, it goes to the board).
+ */
+function useLeaveDeletedTask(task: TaskResponse): () => void {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { preferences, update } = usePreferences();
+  return () => {
+    const tabs =
+      queryClient.getQueryData<Me>(keys.me)?.preferences.taskTabs ?? preferences.taskTabs;
+    if (tabs.includes(task.number)) update({ taskTabs: closeTaskTab(tabs, task.number) });
+    void navigate({ to: '/boards/$boardId', params: { boardId: task.boardId }, search: {} });
+  };
+}

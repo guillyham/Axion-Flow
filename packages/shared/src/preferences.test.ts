@@ -1,0 +1,61 @@
+// "Ao abrir uma tarefa" (owner decision 2026-12-03): a click on a task always opens it as a tab;
+// the person chooses whether to go to that tab or stay where they are while the tab arrives.
+// "Salvar descrição automaticamente" (user request 2026-12-03): how often the description editor
+// saves by itself.
+import { expect, test } from 'vitest';
+import {
+  DESCRIPTION_AUTOSAVE_MINUTES,
+  normalisePreferences,
+  updatePreferencesBody,
+} from './preferences.js';
+
+test('a click on a task goes to its tab until the person chooses to stay', () => {
+  expect(normalisePreferences(undefined).openTasksIn).toBe('goToTab');
+});
+
+test('a stored choice to stay on the current screen is kept', () => {
+  expect(normalisePreferences({ openTasksIn: 'stayHere' }).openTasksIn).toBe('stayHere');
+});
+
+test('the former choices (task page, task window) become going to the tab', () => {
+  expect(normalisePreferences({ openTasksIn: 'page' }).openTasksIn).toBe('goToTab');
+  expect(normalisePreferences({ openTasksIn: 'window' }).openTasksIn).toBe('goToTab');
+});
+
+test('a stored value that is no choice falls back to going to the tab', () => {
+  expect(normalisePreferences({ openTasksIn: 'popup' }).openTasksIn).toBe('goToTab');
+});
+
+test('PATCH /me/preferences takes only the current choices', () => {
+  expect(updatePreferencesBody.safeParse({ openTasksIn: 'goToTab' }).success).toBe(true);
+  expect(updatePreferencesBody.safeParse({ openTasksIn: 'stayHere' }).success).toBe(true);
+  expect(updatePreferencesBody.safeParse({ openTasksIn: 'page' }).success).toBe(false);
+  expect(updatePreferencesBody.safeParse({ openTasksIn: 'window' }).success).toBe(false);
+});
+
+test('the description saves by itself every 5 minutes until the person chooses otherwise', () => {
+  expect(normalisePreferences(undefined).descriptionAutosaveMinutes).toBe(5);
+});
+
+test('a stored autosave choice is kept, including only on Concluir (null)', () => {
+  expect(normalisePreferences({ descriptionAutosaveMinutes: 15 }).descriptionAutosaveMinutes).toBe(
+    15,
+  );
+  expect(
+    normalisePreferences({ descriptionAutosaveMinutes: null }).descriptionAutosaveMinutes,
+  ).toBeNull();
+  expect(normalisePreferences({ descriptionAutosaveMinutes: 7 }).descriptionAutosaveMinutes).toBe(
+    5,
+  );
+});
+
+test('PATCH /me/preferences takes one of the offered autosave choices only', () => {
+  for (const minutes of DESCRIPTION_AUTOSAVE_MINUTES) {
+    expect(updatePreferencesBody.safeParse({ descriptionAutosaveMinutes: minutes }).success).toBe(
+      true,
+    );
+  }
+  expect(updatePreferencesBody.safeParse({ descriptionAutosaveMinutes: null }).success).toBe(true);
+  expect(updatePreferencesBody.safeParse({ descriptionAutosaveMinutes: 0 }).success).toBe(false);
+  expect(updatePreferencesBody.safeParse({ descriptionAutosaveMinutes: 7 }).success).toBe(false);
+});

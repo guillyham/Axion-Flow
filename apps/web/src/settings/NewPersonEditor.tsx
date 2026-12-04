@@ -1,0 +1,158 @@
+// Nova pessoa: "Adicionar usuário" in Configurações › Usuários opens the person editor empty, in
+// place of the list (owner choice U3, 2026-12-03), so adding someone looks like editing them: name,
+// username (it follows the name until typed), email, initial password and profile, then the teams
+// and Jornada. Férias e folgas come once the person exists, when they are opened.
+//
+// Inviting needs `people.invite`; teams and Jornada need `people.edit` too, so they show only to
+// those who may set them. The server takes a new person in one request and their teams and week in
+// two more; if one of those fails, Salvar tries again without making the person twice.
+import type { PermissionProfileResponse, TeamResponse, UserResponse } from '@rr/shared';
+import { usernamesFromName } from '@rr/shared';
+import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { api } from '../api.js';
+import { SelectBox } from '../components/SelectBox.js';
+import { newPersonBody, teamsToOffer, type NewPersonForm } from './people.js';
+import { PEOPLE_REFRESH } from './PersonEditor.js';
+import { PersonEditorFrame } from './PersonEditorFrame.js';
+import { Field, PersonCard, PersonTeams } from './PersonFields.js';
+import { useListSave } from './useListSave.js';
+import { useWeekDraft } from './useWeekDraft.js';
+import { WorkWeekField } from './WorkWeekField.js';
+
+const EMPTY_FORM: NewPersonForm = {
+  name: '',
+  username: '',
+  email: '',
+  password: '',
+  profileId: '',
+};
+
+export function NewPersonEditor({
+  teams,
+  profiles,
+  mayEdit,
+  onBack,
+}: {
+  teams: readonly TeamResponse[];
+  /** The profiles one may choose from: none without `people.bind_profiles`. */
+  profiles: readonly PermissionProfileResponse[];
+  mayEdit: boolean;
+  /** Back to the list. */
+  onBack: () => void;
+}) {
+  const { t } = useTranslation();
+  const [form, setForm] = useState(EMPTY_FORM);
+  // Until the username is typed, it follows the name ("Ana Souza" → "ana.souza").
+  const [isUsernameTyped, setIsUsernameTyped] = useState(false);
+  const [teamIds, setTeamIds] = useState<string[]>([]);
+  const week = useWeekDraft(null);
+  const username = isUsernameTyped ? form.username : (usernamesFromName(form.name)[0] ?? '');
+  const filled = { ...form, username };
+  const set = (changes: Partial<NewPersonForm>) => setForm({ ...form, ...changes });
+
+  // The person once made, so a retry after a failed team or week save does not make them again.
+  const created = useRef<UserResponse | null>(null);
+  const save = useListSave(async () => {
+    created.current ??= await api.createUser(newPersonBody(filled, profiles));
+    const personId = created.current.id;
+    if (teamIds.length > 0) await api.updateUser(personId, { teamIds });
+    if (week.changedDays) await api.setWorkSchedule(personId, { days: week.changedDays });
+  }, PEOPLE_REFRESH);
+  const canSave =
+    filled.name.trim() !== '' &&
+    filled.username.trim() !== '' &&
+    !week.hasProblems &&
+    !save.isPending;
+
+  return (
+    <PersonEditorFrame
+      title={t('settings.users.new')}
+      avatarName={form.name}
+      canSave={canSave}
+      error={save.error}
+      onSubmit={() => save.mutate(undefined, { onSuccess: onBack })}
+      onBack={onBack}
+    >
+      <PersonCard title={t('settings.users.details')}>
+        <div className="person-editor__grid">
+          <Field label={t('settings.users.name')}>
+            <input
+              className="input"
+              aria-label={t('settings.users.newName')}
+              autoComplete="off"
+              value={form.name}
+              onChange={(event) => set({ name: event.target.value })}
+            />
+          </Field>
+          <Field label={t('settings.users.username')}>
+            <input
+              className="input"
+              aria-label={t('settings.users.newUsername')}
+              autoComplete="off"
+              value={username}
+              onChange={(event) => {
+                setIsUsernameTyped(true);
+                set({ username: event.target.value });
+              }}
+            />
+          </Field>
+          <Field label={`${t('settings.users.email')} (${t('settings.users.optional')})`}>
+            <input
+              className="input"
+              type="email"
+              aria-label={t('settings.users.newEmail')}
+              autoComplete="off"
+              value={form.email}
+              onChange={(event) => set({ email: event.target.value })}
+            />
+          </Field>
+          <Field label={`${t('settings.users.password')} (${t('settings.users.optional')})`}>
+            <input
+              className="input"
+              type="password"
+              aria-label={t('settings.users.newPassword')}
+              title={t('settings.users.passwordHint')}
+              autoComplete="new-password"
+              value={form.password}
+              onChange={(event) => set({ password: event.target.value })}
+            />
+          </Field>
+          {profiles.length > 0 && (
+            <Field label={t('settings.users.profile')}>
+              <SelectBox
+                aria-label={t('settings.users.newProfile')}
+                value={form.profileId}
+                onChange={(event) => set({ profileId: event.target.value })}
+              >
+                <option value="">{t('settings.users.defaultProfile')}</option>
+                {profiles.map((profile) => (
+                  <option key={profile.id} value={profile.id}>
+                    {profile.name}
+                  </option>
+                ))}
+              </SelectBox>
+            </Field>
+          )}
+        </div>
+        {mayEdit && (
+          <PersonTeams
+            teams={teamsToOffer(teams, [])}
+            chosenIds={teamIds}
+            disabled={false}
+            onChange={setTeamIds}
+          />
+        )}
+      </PersonCard>
+      {mayEdit && (
+        <PersonCard>
+          <WorkWeekField
+            personName={filled.name.trim() || t('settings.users.new')}
+            week={week}
+            disabled={false}
+          />
+        </PersonCard>
+      )}
+    </PersonEditorFrame>
+  );
+}

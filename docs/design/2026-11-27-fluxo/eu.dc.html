@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Fluxo — Eu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+<style>
+[data-theme="dark"] { --k-0C0E12: #0C0E12; --k-14161B: #14161B; --k-171A20: #171A20; --k-181B21: #181B21; --k-191C22: #191C22; --k-1A1D24: #1A1D24; --k-1B2A24: #1B2A24; --k-1C1F26: #1C1F26; --k-1F232B: #1F232B; --k-1F2A3A: #1F2A3A; --k-232730: #232730; --k-262A33: #262A33; --k-2A2F3A: #2A2F3A; --k-2B2F39: #2B2F39; --k-2C313C: #2C313C; --k-313744: #313744; --k-343A47: #343A47; --k-3A4050: #3A4050; --k-3B5B8A: #3B5B8A; --k-3DDC97: #3DDC97; --k-454C5C: #454C5C; --k-5A6170: #5A6170; --k-5E6678: #5E6678; --k-6B7282: #6B7282; --k-7FB0FF: #7FB0FF; --k-84B8A2: #84B8A2; --k-8EA6C9: #8EA6C9; --k-9299A8: #9299A8; --k-9AA3B5: #9AA3B5; --k-A99BC9: #A99BC9; --k-C4C9D4: #C4C9D4; --k-C9AB78: #C9AB78; --k-EEF0F4: #EEF0F4; --k-F5B544: #F5B544; --k-FF6B6B: #FF6B6B; --k-FF8A8A: #FF8A8A; --k-FFFFFF: #FFFFFF; --k-shadow: rgba(0, 0, 0, 0.5); --k-knob: #EEF0F4; --k-backdrop: rgba(6, 7, 10, 0.6); }
+[data-theme="light"] { --k-0C0E12: #F3F4F7; --k-14161B: #FFFFFF; --k-171A20: #F6F7F9; --k-181B21: #ECEEF2; --k-191C22: #F7F8FA; --k-1A1D24: #F1F2F5; --k-1B2A24: #E6F6EE; --k-1C1F26: #FFFFFF; --k-1F232B: #E8EBF0; --k-1F2A3A: #E8F0FF; --k-232730: #FFFFFF; --k-262A33: #E3E6EC; --k-2A2F3A: #E9ECF1; --k-2B2F39: #E3E6EC; --k-2C313C: #E6E9EF; --k-313744: #DCE0E7; --k-343A47: #D3D8E0; --k-3A4050: #C9CFD9; --k-3B5B8A: #9DB9E6; --k-3DDC97: #0E7A4E; --k-454C5C: #B5BCC8; --k-5A6170: #9AA1AE; --k-5E6678: #7A8192; --k-6B7282: #697083; --k-7FB0FF: #2563D9; --k-84B8A2: #2A6F52; --k-8EA6C9: #4B6A99; --k-9299A8: #5B6273; --k-9AA3B5: #5D6680; --k-A99BC9: #6A55A3; --k-C4C9D4: #3A4150; --k-C9AB78: #7C5F28; --k-EEF0F4: #14161B; --k-F5B544: #94600A; --k-FF6B6B: #C42B2B; --k-FF8A8A: #B42626; --k-FFFFFF: #1B1F27; --k-shadow: rgba(16, 24, 40, 0.16); --k-knob: #FFFFFF; --k-backdrop: rgba(16, 20, 28, 0.32); }
+</style>
+</helmet>
+<div data-theme="{{themeName}}" style="position: relative; width: 1440px; height: 900px; overflow: hidden; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: var(--k-EEF0F4); background: var(--k-14161B); font-size: 14px">
+  <header style="position: relative; z-index: 20; flex: none; background: var(--k-0C0E12)">
+    <div style="position: relative; height: 46px; display: flex; align-items: center; gap: 4px; padding: 0 20px">
+      <nav aria-label="Principal" style="display: flex; gap: 2px">
+        <a href="Fluxo.dc.html" style="padding: 8px 12px; border-radius: 6px; color: var(--k-C4C9D4); font-weight: 500; text-decoration: none; font-size: 14px">Quadros</a>
+        <div style="position: relative">
+          <button aria-haspopup="menu" aria-expanded="{{empresaExpanded}}" onClick="{{toggleEmpresa}}" style="height: 34px; padding: 0 10px 0 12px; border: 0; border-radius: 6px; background: {{empresaBg}}; color: var(--k-EEF0F4); font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px">Empresa<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: {{empresaRot}}"><path d="M4 6l4 4 4-4"/></svg></button>
+          <sc-if value="{{empresaOpen}}" hint-placeholder-val="{{ false }}">
+            <div role="menu" aria-label="Empresa" style="position: absolute; top: 40px; left: 0; width: 220px; background: var(--k-232730); border: 1px solid var(--k-343A47); border-radius: 10px; box-shadow: 0 16px 40px var(--k-shadow); padding: 6px">
+              <sc-for list="{{empresaItems}}" as="ei" hint-placeholder-count="7">
+                <a role="menuitem" href="#" style="height: 38px; padding: 0 12px; border-radius: 6px; color: var(--k-EEF0F4); font-size: 14px; font-weight: 500; text-decoration: none; display: flex; align-items: center">{{ei}}</a>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+        <a href="#" style="padding: 8px 12px; border-radius: 6px; color: var(--k-C4C9D4); font-weight: 500; text-decoration: none; font-size: 14px">Equipes</a>
+        <a href="#" aria-current="page" style="padding: 8px 12px; border-radius: 6px; background: var(--k-1F232B); color: var(--k-EEF0F4); font-weight: 600; text-decoration: none; font-size: 14px">Eu</a>
+      </nav>
+      <label style="position: absolute; left: 50%; top: 7px; transform: translateX(-50%); width: 360px; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 6px; background: var(--k-1A1D24); box-sizing: border-box; color: var(--k-9299A8); font-size: 13px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4l3.4 3.4"/></svg>Buscar em tudo</label>
+      <button aria-haspopup="dialog" onClick="{{openNew}}" style="height: 32px; margin-left: auto; padding: 0 14px; border: 0; border-radius: 6px; background: var(--k-EEF0F4); color: var(--k-14161B); font-size: 13px; font-weight: 600">Nova tarefa</button>
+      <div style="position: relative; margin-left: 8px">
+        <button aria-label="Notificações, 1 nova" aria-expanded="{{notifExpanded}}" onClick="{{toggleNotif}}" style="position: relative; width: 36px; height: 32px; border: 0; border-radius: 6px; background: {{notifBg}}; color: var(--k-EEF0F4); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg><span aria-hidden="true" style="position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 4px; background: var(--k-FF6B6B); box-shadow: 0 0 0 2px var(--k-0C0E12)"></span></button>
+        <sc-if value="{{notifOpen}}" hint-placeholder-val="{{ false }}">
+          <div role="dialog" aria-label="Notificações" style="position: absolute; top: 40px; right: 0; width: 400px; background: var(--k-232730); border: 1px solid var(--k-343A47); border-radius: 10px; box-shadow: 0 16px 40px var(--k-shadow); overflow: hidden">
+            <div style="display: flex; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--k-343A47)"><span style="font-weight: 600">Notificações</span><button style="margin-left: auto; border: 0; padding: 0; background: transparent; color: var(--k-7FB0FF); font-size: 12.5px">Marcar todas como lidas</button></div>
+            <div style="display: flex; gap: 10px; padding: 12px 14px; background: var(--k-2A2F3A); border-bottom: 1px solid var(--k-343A47)">
+              <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: var(--k-FF6B6B); flex: none; margin-top: 6px"></span>
+              <div style="flex: 1; min-width: 0; font-size: 13px; line-height: 1.45">Você deu play na <strong>#64173</strong>. Ela saiu do Backlog para <strong>Trabalhando</strong>, e a <strong>#64124</strong> foi para <strong>Pausada</strong> com 0h48 contados.<div style="display: flex; align-items: center; gap: 10px; margin-top: 6px"><span style="color: var(--k-9299A8); font-size: 12px">agora</span><button style="height: 28px; padding: 0 10px; border: 1px solid var(--k-454C5C); border-radius: 6px; background: transparent; color: var(--k-EEF0F4); font-size: 12.5px; font-weight: 600">Desfazer</button></div></div>
+            </div>
+            <a href="FluxoTarefa.dc.html" title="Abrir a #64004 em Comentários" style="display: flex; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--k-343A47); color: inherit; text-decoration: none">
+              <span aria-hidden="true" style="width: 8px; height: 8px; flex: none"></span>
+              <div style="flex: 1; font-size: 13px; line-height: 1.45; color: var(--k-C4C9D4)"><strong style="color: var(--k-EEF0F4)">Rafael</strong> comentou na <strong style="color: var(--k-EEF0F4)">#64004</strong><div style="color: var(--k-9299A8); font-size: 12px; margin-top: 2px">hoje às 10:12 · <span style="color: var(--k-7FB0FF)">Ver comentário</span></div></div>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="stroke: var(--k-9299A8); flex: none; align-self: center"><path d="M9 6l6 6-6 6"/></svg>
+            </a>
+            <div style="display: flex; gap: 10px; padding: 12px 14px">
+              <span aria-hidden="true" style="width: 8px; height: 8px; flex: none"></span>
+              <div style="flex: 1; font-size: 13px; line-height: 1.45; color: var(--k-C4C9D4)"><strong style="color: var(--k-EEF0F4)">#63958</strong> passou da estimativa (4h38 de 4h)<div style="color: var(--k-9299A8); font-size: 12px; margin-top: 2px">hoje às 09:40</div></div>
+            </div>
+          </div>
+        </sc-if>
+      </div>
+      <button aria-label="{{themeLabel}}" title="{{themeLabel}}" aria-pressed="{{themePressed}}" onClick="{{toggleTheme}}" style="margin-left: 4px; width: 36px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--k-EEF0F4); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{themeIcon}}"/></svg></button>
+      <div style="position: relative; margin-left: 8px">
+        <button aria-label="Menu da sua conta" aria-haspopup="menu" aria-expanded="{{userExpanded}}" onClick="{{toggleUser}}" style="width: 32px; height: 32px; padding: 0; border: 0; border-radius: 16px; background: var(--k-3A4050); color: var(--k-FFFFFF); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: {{userRing}}">GT</button>
+        <sc-if value="{{userOpen}}" hint-placeholder-val="{{ false }}">
+          <div role="menu" aria-label="Sua conta" style="position: absolute; top: 40px; right: 0; width: 240px; background: var(--k-232730); border: 1px solid var(--k-343A47); border-radius: 10px; box-shadow: 0 16px 40px var(--k-shadow); padding: 6px">
+            <div style="display: flex; align-items: center; gap: 10px; padding: 8px 8px 10px; border-bottom: 1px solid var(--k-343A47); margin-bottom: 4px"><span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 16px; background: var(--k-3A4050); color: var(--k-FFFFFF); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none">GT</span><div style="min-width: 0"><div style="font-weight: 600">G T</div><div style="font-size: 12px; color: var(--k-9299A8)">Sprint 161 · Trabalhando</div></div></div>
+            <sc-for list="{{userItems}}" as="ui" hint-placeholder-count="4">
+              <button role="menuitem" style="width: 100%; height: 36px; border: 0; border-radius: 6px; background: transparent; color: {{ui.fg}}; font-size: 13.5px; display: flex; align-items: center; gap: 8px; padding: 0 8px; text-align: left">{{ui.label}}<span style="margin-left: auto; font-size: 12px; color: var(--k-9299A8)">{{ui.hint}}</span></button>
+            </sc-for>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+    <div style="display: flex; align-items: flex-end; height: 48px; padding: 0 20px; border-bottom: 1px solid var(--k-262A33)">
+      <div role="tablist" aria-label="Eu e tarefas abertas" style="display: flex; align-items: flex-end; gap: 4px; margin-bottom: -1px">
+        <div role="tab" aria-selected="true" style="height: 36px; box-sizing: border-box; padding: 0 14px 0 12px; display: flex; align-items: center; gap: 8px; background: var(--k-14161B); border: 1px solid var(--k-262A33); border-bottom: 1px solid var(--k-14161B); box-shadow: inset 0 2px 0 var(--k-EEF0F4); color: var(--k-EEF0F4); font-size: 14px; font-weight: 600; border-radius: 8px 8px 0 0"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="8" cy="5.5" r="2.8"/><path d="M2.8 14c.6-2.8 2.7-4.3 5.2-4.3s4.6 1.5 5.2 4.3"/></svg>Eu</div>
+        <span aria-hidden="true" style="width: 1px; height: 20px; background: var(--k-313744); margin: 0 6px 8px"></span>
+        <div style="max-width: 920px; overflow: hidden; display: flex; align-items: flex-end; gap: 4px; margin-bottom: -1px">
+          <sc-for list="{{openTabs}}" as="ot" hint-placeholder-count="4">
+            <a role="tab" aria-selected="false" href="{{ot.href}}" title="#{{ot.n}} {{ot.title}}" style="flex: none; width: 220px; height: 34px; box-sizing: border-box; padding: 0 4px 0 10px; display: flex; align-items: center; gap: 8px; background: {{ot.tabBg}}; border: 1px solid {{ot.tabBorder}}; border-bottom: 0; color: var(--k-C4C9D4); border-radius: 8px 8px 0 0; text-decoration: none; font-size: 13px"><span aria-hidden="true" style="width: {{ot.markW}}; height: {{ot.markH}}; border-radius: 4px; background: {{ot.mark}}; box-shadow: {{ot.markRing}}; flex: none"></span><span style="flex: none; color: var(--k-9299A8); font-variant-numeric: tabular-nums">#{{ot.n}}</span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ot.title}}</span><button aria-label="Fechar a aba da tarefa {{ot.n}}" onClick="{{ot.close}}" style="width: 24px; height: 24px; flex: none; border: 0; border-radius: 5px; background: transparent; color: var(--k-9299A8); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></a>
+          </sc-for>
+        </div>
+        <div style="position: relative; align-self: center; margin-left: 4px">
+          <button aria-label="Ver todas as abas abertas ({{openCount}})" title="Todas as abas abertas" aria-haspopup="menu" aria-expanded="{{openTabsExpanded}}" onClick="{{toggleOpenTabs}}" style="height: 24px; padding: 0 7px; border: 1px solid {{openTabsBorder}}; border-radius: 12px; background: {{openTabsBg}}; color: var(--k-C4C9D4); font-size: 12px; font-variant-numeric: tabular-nums">{{openCount}}</button>
+          <sc-if value="{{openTabsOpen}}" hint-placeholder-val="{{ false }}">
+            <div role="menu" aria-label="Abas abertas" style="position: absolute; top: 32px; left: 0; z-index: 30; width: 440px; background: var(--k-232730); border: 1px solid var(--k-343A47); border-radius: 10px; box-shadow: 0 16px 40px var(--k-shadow); padding: 6px">
+              <div style="display: flex; align-items: center; padding: 6px 8px 8px; font-size: 12px; color: var(--k-9299A8)"><span>{{openCount}} tarefas abertas</span><button onClick="{{closeAllTabs}}" style="margin-left: auto; border: 0; padding: 0; background: transparent; color: var(--k-7FB0FF); font-size: 12px">Fechar todas</button></div>
+              <sc-for list="{{openTabs}}" as="ot" hint-placeholder-count="4">
+                <div style="display: flex; align-items: center; height: 40px; border-radius: 6px">
+                  <a role="menuitem" href="{{ot.href}}" style="flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; color: var(--k-EEF0F4); text-decoration: none; font-size: 13px"><span aria-hidden="true" style="width: 3px; height: 16px; border-radius: 2px; background: {{ot.typ}}; flex: none"></span><span style="flex: none; color: var(--k-9299A8); font-variant-numeric: tabular-nums">#{{ot.n}}</span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ot.title}}</span></a>
+                  <button aria-label="Fechar a aba da tarefa {{ot.n}}" onClick="{{ot.close}}" style="width: 30px; height: 30px; margin-right: 4px; border: 0; border-radius: 5px; background: transparent; color: var(--k-9299A8); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+    <div style="display: flex; align-items: center; gap: 14px; padding: 20px 28px 0">
+      <span aria-hidden="true" style="width: 48px; height: 48px; border-radius: 24px; background: var(--k-3A4050); color: var(--k-FFFFFF); font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center">GT</span>
+      <div><h1 style="margin: 0; font-size: 20px; font-weight: 600">G T</h1><div style="margin-top: 3px; font-size: 13px; color: var(--k-9299A8)">{{liveLine}}</div></div>
+      <div style="margin-left: auto; display: flex; gap: 22px; font-size: 12.5px; color: var(--k-9299A8)">
+        <div><div style="font-size: 18px; font-weight: 700; color: var(--k-EEF0F4); font-variant-numeric: tabular-nums">4h52</div>hoje</div>
+        <div><div style="font-size: 18px; font-weight: 700; color: var(--k-EEF0F4); font-variant-numeric: tabular-nums">26h10</div>na semana</div>
+        <div><div style="font-size: 18px; font-weight: 700; color: var(--k-FF8A8A); font-variant-numeric: tabular-nums">1</div>atrasada</div>
+      </div>
+    </div>
+    <div role="tablist" aria-label="Suas tarefas" style="display: flex; gap: 4px; padding: 14px 28px 0; border-bottom: 1px solid var(--k-262A33)">
+      <sc-for list="{{subTabs}}" as="st" hint-placeholder-count="4">
+        <button role="tab" aria-selected="{{st.selected}}" onClick="{{st.pick}}" style="height: 40px; padding: 0 12px; border: 0; border-radius: 0; background: transparent; color: {{st.fg}}; font-size: 14px; font-weight: {{st.weight}}; box-shadow: inset 0 -2px 0 {{st.line}}; display: flex; align-items: center; gap: 8px">{{st.label}}<span style="display: {{st.countDisplay}}; height: 18px; line-height: 18px; padding: 0 6px; border-radius: 9px; background: var(--k-262A33); color: var(--k-C4C9D4); font-size: 11.5px; font-weight: 600">{{st.count}}</span></button>
+      </sc-for>
+    </div>
+      <sc-if value="{{isList}}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; align-items: center; gap: 10px; padding: 14px 28px 12px">
+          <button aria-haspopup="listbox" aria-label="Situação" style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--k-343A47); border-radius: 6px; background: var(--k-1A1D24); color: var(--k-EEF0F4); font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; width: 150px">Abertas<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left: auto; color: var(--k-9299A8)"><path d="M4 6l4 4 4-4"/></svg></button>
+          <button aria-haspopup="listbox" aria-label="Quadro" style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--k-343A47); border-radius: 6px; background: var(--k-1A1D24); color: var(--k-EEF0F4); font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; width: 200px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="2" y="2.5" width="3.4" height="11" rx="1"/><rect x="6.3" y="2.5" width="3.4" height="7" rx="1"/><rect x="10.6" y="2.5" width="3.4" height="9" rx="1"/></svg>Todos os quadros<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left: auto; color: var(--k-9299A8)"><path d="M4 6l4 4 4-4"/></svg></button>
+          <label style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--k-343A47); border-radius: 6px; background: var(--k-1A1D24); color: var(--k-EEF0F4); font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; width: 260px; color: var(--k-9299A8)"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4l3.4 3.4"/></svg><input aria-label="Buscar nas suas tarefas" placeholder="Buscar nestas tarefas" style="flex: 1; min-width: 0; border: 0; background: transparent; color: var(--k-EEF0F4); font: inherit; font-size: 13px; outline: none"></label>
+          <span style="margin-left: auto; font-size: 13px; color: var(--k-9299A8)">{{listCount}}</span>
+          <button aria-haspopup="listbox" aria-label="Ordenar" style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--k-343A47); border-radius: 6px; background: var(--k-1A1D24); color: var(--k-EEF0F4); font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; width: 190px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 3v10M2 11l2 2 2-2M8 4.5h6M8 8h4.5M8 11.5h3"/></svg>{{sortLabel}}<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left: auto; color: var(--k-9299A8)"><path d="M4 6l4 4 4-4"/></svg></button>
+        </div>
+        <div role="list" aria-label="{{tabLabel}}" style="flex: 1; min-height: 0; overflow-y: auto; margin: 0 28px 20px; border: 1px solid var(--k-262A33); border-radius: 10px">
+          <div aria-hidden="true" style="display: grid; grid-template-columns: 52px 1fr 176px 168px 156px 112px 96px 44px; align-items: center; height: 34px; padding: 0 10px 0 0; font-size: 11.5px; font-weight: 600; letter-spacing: 0.5px; color: var(--k-6B7282); border-bottom: 1px solid var(--k-262A33); background: var(--k-171A20); border-radius: 10px 10px 0 0">
+            <span style="text-align: center">#</span><span>TAREFA</span><span>TEMPO</span><span>ESTIMATIVA</span><span>COLUNA</span><span>ENTREGA</span><span></span><span></span>
+          </div>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+            <div role="listitem" style="position: relative; display: grid; grid-template-columns: 52px 1fr 176px 168px 156px 112px 96px 44px; align-items: center; min-height: 72px; padding: 0 10px 0 0; border-bottom: 1px solid var(--k-262A33); background: {{r.rowBg}}; box-shadow: inset 3px 0 0 {{r.typ}}">
+              <div style="display: flex; flex-direction: column; align-items: center; gap: 2px"><span title="Prioridade {{r.prio}}: arraste para mudar" style="width: 24px; height: 24px; border-radius: 12px; background: {{r.prioBg}}; color: {{r.prioFg}}; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums">{{r.prio}}</span></div>
+              <div style="min-width: 0; padding-right: 16px">
+                <button onClick="{{r.open}}" title="Abrir em uma aba" style="max-width: 100%; border: 0; padding: 0; background: transparent; color: var(--k-EEF0F4); font-size: 15px; font-weight: 600; text-align: left; display: flex; align-items: baseline; gap: 8px"><span style="flex: none; color: var(--k-9299A8); font-weight: 500; font-variant-numeric: tabular-nums">#{{r.n}}</span><span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.title}}</span><span title="Urgente" style="display: {{r.urgentDisplay}}; flex: none; height: 18px; line-height: 18px; padding: 0 6px; border-radius: 4px; background: var(--k-FF6B6B); color: var(--k-14161B); font-size: 10.5px; font-weight: 700; letter-spacing: 0.4px">URGENTE</span></button>
+                <div style="margin-top: 5px; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--k-9299A8); white-space: nowrap; overflow: hidden"><span style="height: 18px; line-height: 18px; padding: 0 6px; border-radius: 4px; background: {{r.typBg}}; color: {{r.typ}}; font-size: 11.5px">{{r.type}}</span><span style="overflow: hidden; text-overflow: ellipsis">{{r.path}}</span></div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px">
+                <button aria-label="{{r.playLabel}}" aria-pressed="{{r.livePressed}}" onClick="{{r.toggle}}" style="width: 34px; height: 34px; padding: 0; border: 1px solid {{r.playBorder}}; border-radius: 8px; background: {{r.playBg}}; color: {{r.playFg}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="{{r.playIcon}}" fill="{{r.playFill}}"/></svg></button>
+                <div><div style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: {{r.timeFg}}">{{r.time}}</div><div style="font-size: 11.5px; color: var(--k-9299A8)">{{r.timeNote}}</div></div>
+              </div>
+              <div style="padding-right: 20px">
+                <div style="display: flex; justify-content: space-between; font-size: 12.5px; color: var(--k-C4C9D4)"><span>{{r.est}}</span><span style="color: {{r.pctFg}}">{{r.pctText}}</span></div>
+                <div aria-hidden="true" style="margin-top: 6px; height: 4px; border-radius: 2px; background: var(--k-2B2F39); overflow: hidden"><div style="width: {{r.pct}}; height: 100%; background: {{r.barBg}}; border-radius: 2px"></div></div>
+              </div>
+              <div><span style="display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 12px; background: var(--k-232730); border: 1px solid var(--k-343A47); font-size: 12.5px; color: var(--k-EEF0F4); white-space: nowrap"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 4px; background: {{r.colDot}}"></span>{{r.col}}</span></div>
+              <div style="white-space: nowrap; font-size: 13px; color: {{r.dueFg}}; font-weight: {{r.dueWeight}}">{{r.due}}</div>
+              <div style="display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--k-9299A8)">
+                <span title="Comentários" style="display: {{r.cDisplay}}; align-items: center; gap: 4px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M2.5 3.5h11v7.5H7l-3 2.5V11H2.5z"/></svg>{{r.comments}}</span>
+                <span title="Checklist" style="display: {{r.kDisplay}}; align-items: center; gap: 4px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3 8.2l2.4 2.4L13 4"/></svg>{{r.checks}}</span>
+                <span title="Anexos" style="display: {{r.aDisplay}}; align-items: center; gap: 4px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M10.6 4.6l-4.7 4.7a1.2 1.2 0 0 0 1.7 1.7l5-5a2.6 2.6 0 0 0-3.7-3.7l-5 5a4 4 0 0 0 5.7 5.7l4.4-4.4"/></svg>{{r.files}}</span>
+              </div>
+              <button aria-label="Entregar a tarefa {{r.n}}" title="Entregar" style="width: 32px; height: 32px; padding: 0; border: 1px solid var(--k-343A47); border-radius: 8px; background: transparent; color: var(--k-C4C9D4); display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3 8.2l3 3L13 4.5"/></svg></button>
+            </div>
+          </sc-for>
+          <div style="padding: 12px 18px; font-size: 12.5px; color: var(--k-6B7282)">Arraste pelo número para mudar a prioridade. Clique no título para abrir em uma aba; o play numa tarefa pausa a que estiver rodando.</div>
+        </div>
+      </sc-if>
+      <sc-if value="{{isTime}}" hint-placeholder-val="{{ false }}">
+        <div style="flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 16px 28px 20px">
+          <section aria-label="Semana" style="flex: none; border: 1px solid var(--k-262A33); border-radius: 10px; padding: 16px 18px 14px">
+            <div style="display: flex; align-items: center; gap: 10px">
+              <button aria-label="Semana anterior" style="width: 30px; height: 30px; padding: 0; border: 1px solid var(--k-343A47); border-radius: 6px; background: transparent; color: var(--k-C4C9D4); display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg></button>
+              <h2 style="margin: 0; font-size: 15px; font-weight: 600">21 a 27 nov</h2>
+              <button aria-label="Próxima semana" disabled style="width: 30px; height: 30px; padding: 0; border: 1px solid var(--k-2B2F39); border-radius: 6px; background: transparent; color: var(--k-454C5C); display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
+              <span style="margin-left: 8px; font-size: 13px; color: var(--k-9299A8)">Meta diária <strong style="color: var(--k-EEF0F4)">8h30</strong> · definida pelo P.O.</span>
+              <span style="margin-left: auto; font-size: 13px; color: var(--k-9299A8)">Na semana</span><span style="font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums">{{weekTotal}}</span><span style="font-size: 13px; color: var(--k-9299A8)">de 42h30</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-top: 14px">
+              <sc-for list="{{week}}" as="wd" hint-placeholder-count="7">
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px 10px; border-radius: 8px; background: {{wd.cellBg}}; border: 1px solid {{wd.cellBorder}}">
+                  <button onClick="{{wd.pick}}" aria-pressed="{{wd.selected}}" aria-label="Ver registros de {{wd.label}}" style="width: 100%; border: 0; padding: 0; background: transparent; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 8px">
+                    <span style="display: flex; align-items: center; gap: 6px; height: 18px; font-size: 13px; font-weight: {{wd.weight}}; color: {{wd.fg}}">{{wd.label}}<span style="display: {{wd.todayDisplay}}; height: 16px; line-height: 16px; padding: 0 5px; border-radius: 8px; background: var(--k-EEF0F4); color: var(--k-14161B); font-size: 9.5px; font-weight: 700; letter-spacing: 0.5px">HOJE</span></span>
+                    <span aria-hidden="true" style="position: relative; width: 44px; height: 120px; display: flex; flex-direction: column; justify-content: flex-end">
+                      <span style="position: absolute; left: -6px; right: -6px; bottom: 100px; border-top: 1px dashed {{wd.goalLine}}"></span>
+                      <span style="display: {{wd.overDisplay}}; height: {{wd.overPx}}; border-radius: 4px 4px 0 0; background: var(--k-F5B544)"></span>
+                      <span style="height: {{wd.fillPx}}; border-radius: {{wd.fillRadius}}; background: {{wd.fill}}; box-shadow: {{wd.emptyRing}}"></span>
+                    </span>
+                    <span style="font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: {{wd.valFg}}">{{wd.h}}</span>
+                    <span style="height: 18px; font-size: 12px; color: {{wd.noteFg}}">{{wd.note}}</span>
+                  </button>
+                  <button onClick="{{wd.adjust}}" style="height: 26px; padding: 0 10px; border: 1px solid {{wd.adjBorder}}; border-radius: 6px; background: transparent; color: {{wd.adjFg}}; font-size: 12.5px; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{wd.adjLabel}}</button>
+                </div>
+              </sc-for>
+            </div>
+          </section>
+          <section aria-label="Registros do dia" style="flex: 1; min-height: 0; border: 1px solid var(--k-262A33); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
+            <div style="display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--k-262A33)"><h2 style="margin: 0; font-size: 15px; font-weight: 600">{{dayTitle}}</h2><span style="font-size: 13px; color: var(--k-9299A8)">{{daySub}}</span><button onClick="{{adjustSel}}" style="margin-left: auto; height: 30px; padding: 0 12px; border: 1px solid var(--k-343A47); border-radius: 6px; background: transparent; color: var(--k-EEF0F4); font-size: 13px">Ajustar este dia</button></div>
+            <div style="flex: 1; min-height: 0; overflow-y: auto">
+              <sc-for list="{{entries}}" as="te" hint-placeholder-count="4">
+                <div style="display: grid; grid-template-columns: 130px 1fr 150px 70px; align-items: center; gap: 14px; height: 44px; padding: 0 18px; border-bottom: 1px solid var(--k-262A33); box-shadow: inset 3px 0 0 {{te.typ}}">
+                  <span style="font-size: 13px; color: var(--k-9299A8); font-variant-numeric: tabular-nums">{{te.span}}</span>
+                  <span style="min-width: 0; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: var(--k-9299A8); font-variant-numeric: tabular-nums">#{{te.n}}</span> {{te.title}}</span>
+                  <span style="font-size: 12px; color: {{te.srcFg}}">{{te.src}}</span>
+                  <span style="text-align: right; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: {{te.fg}}">{{te.dur}}</span>
+                </div>
+              </sc-for>
+              <div style="display: {{emptyDisplay}}; padding: 18px; font-size: 13px; color: var(--k-6B7282)">Nenhum registro neste dia.</div>
+            </div>
+          </section>
+        </div>
+      </sc-if>
+  </div>
+
+<sc-if value="{{adjOpen}}" hint-placeholder-val="{{ false }}">
+  <div style="position: absolute; inset: 0; z-index: 50; background: var(--k-backdrop); display: flex; align-items: center; justify-content: center">
+    <div role="dialog" aria-modal="true" aria-labelledby="adj-title" style="width: 720px; height: 760px; background: var(--k-1C1F26); border: 1px solid var(--k-343A47); border-radius: 12px; box-shadow: 0 24px 60px var(--k-shadow); display: flex; flex-direction: column; overflow: hidden">
+      <div style="padding: 16px 16px 0 22px">
+        <div style="display: flex; align-items: center; gap: 10px"><h2 id="adj-title" style="margin: 0; font-size: 17px; font-weight: 600">Ajustar registros</h2><span style="font-size: 13px; color: var(--k-9299A8)">{{adjDay}}</span><button aria-label="Fechar" onClick="{{closeAdj}}" style="margin-left: auto; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--k-9299A8); display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8"/></svg></button></div>
+        <div style="margin: 14px 6px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--k-171A20); border: 1px solid var(--k-2B2F39)">
+          <div style="display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--k-9299A8)">Registrado<strong style="font-size: 16px; color: var(--k-EEF0F4); font-variant-numeric: tabular-nums">{{adjDone}}</strong>de 8h30<span style="margin-left: auto; font-weight: 600; color: {{adjGapFg}}">{{adjGap}}</span></div>
+          <div aria-hidden="true" style="display: flex; margin-top: 8px; height: 6px; border-radius: 3px; background: var(--k-2B2F39); overflow: hidden"><span style="width: {{adjBasePct}}; background: var(--k-3DDC97)"></span><span style="width: {{adjAddPct}}; background: var(--k-7FB0FF)"></span></div>
+          <div style="display: {{adjAddDisplay}}; margin-top: 6px; font-size: 12px; color: var(--k-7FB0FF)">{{adjAddNote}}</div>
+        </div>
+        <div role="tablist" aria-label="Tipo de ajuste" style="display: flex; gap: 4px; margin-top: 12px">
+          <sc-for list="{{adjTabs}}" as="at" hint-placeholder-count="2">
+            <button role="tab" aria-selected="{{at.selected}}" onClick="{{at.pick}}" style="height: 38px; padding: 0 12px; border: 0; background: transparent; color: {{at.fg}}; font-size: 14px; font-weight: {{at.weight}}; box-shadow: inset 0 -2px 0 {{at.line}}">{{at.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+      <div style="height: 1px; background: var(--k-2B2F39)"></div>
+      <sc-if value="{{adjIsTasks}}" hint-placeholder-val="{{ true }}">
+        <div style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+          <div style="display: flex; gap: 8px; padding: 12px 22px">
+            <button aria-haspopup="listbox" aria-label="Quais tarefas" style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--k-343A47); border-radius: 6px; background: var(--k-14161B); color: var(--k-EEF0F4); font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; width: 170px">Minhas tarefas<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left: auto; color: var(--k-9299A8)"><path d="M4 6l4 4 4-4"/></svg></button>
+            <button aria-haspopup="listbox" aria-label="Ordenar por" style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--k-343A47); border-radius: 6px; background: var(--k-14161B); color: var(--k-EEF0F4); font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; width: 170px">Data de entrega<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left: auto; color: var(--k-9299A8)"><path d="M4 6l4 4 4-4"/></svg></button>
+            <label style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--k-343A47); border-radius: 6px; background: var(--k-14161B); color: var(--k-EEF0F4); font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; flex: 1; color: var(--k-9299A8)"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4l3.4 3.4"/></svg><input aria-label="Buscar tarefa" placeholder="Buscar por número ou nome" style="flex: 1; min-width: 0; border: 0; background: transparent; color: var(--k-EEF0F4); font: inherit; font-size: 13px; outline: none"></label>
+          </div>
+          <div role="list" style="flex: 1; min-height: 0; overflow-y: auto; padding: 0 22px 12px">
+            <sc-for list="{{adjTasks}}" as="ak" hint-placeholder-count="5">
+              <div role="listitem" style="border-radius: 8px; background: {{ak.bg}}; border: 1px solid {{ak.border}}; margin-bottom: 6px">
+                <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px">
+                  <div style="flex: 1; min-width: 0"><div style="font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: var(--k-9299A8)">{{ak.project}}</div><div style="margin-top: 3px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: var(--k-9299A8); font-weight: 500">#{{ak.n}}</span> {{ak.title}}</div></div>
+                  <span style="display: {{ak.deltaDisplay}}; align-items: center; gap: 2px; height: 22px; padding: 0 2px 0 8px; border-radius: 11px; background: {{ak.deltaBg}}; color: {{ak.deltaFg}}; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums">{{ak.delta}}<button aria-label="Desfazer o ajuste da tarefa {{ak.n}}" onClick="{{ak.undo}}" style="width: 18px; height: 18px; padding: 0; border: 0; background: transparent; color: inherit; font-size: 13px; line-height: 1">×</button></span>
+                  <span style="width: 54px; text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums">{{ak.hours}}</span>
+                  <button aria-label="Adicionar horas na tarefa {{ak.n}}" title="Adicionar horas" onClick="{{ak.add}}" style="width: 30px; height: 30px; padding: 0; border: 1px solid var(--k-343A47); border-radius: 6px; background: transparent; color: var(--k-EEF0F4); font-size: 16px">+</button>
+                  <button aria-label="Tirar horas da tarefa {{ak.n}}" title="Tirar horas" onClick="{{ak.remove}}" disabled="{{ak.noRemove}}" style="width: 30px; height: 30px; padding: 0; border: 1px solid var(--k-343A47); border-radius: 6px; background: transparent; color: var(--k-EEF0F4); font-size: 16px; opacity: {{ak.removeOpacity}}">−</button>
+                </div>
+                <sc-if value="{{ak.editing}}" hint-placeholder-val="{{ false }}">
+                  <div style="display: grid; grid-template-columns: 96px 1fr 1fr auto; align-items: end; gap: 10px; padding: 4px 12px 12px">
+                    <label style="display: flex; flex-direction: column; font-size: 11.5px; font-weight: 600; letter-spacing: 0.5px; color: var(--k-9299A8)">{{adjVerb}}<input value="{{adjDraft}}" onChange="{{onAdjDraft}}" placeholder="1h30" style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--k-343A47); border-radius: 6px; background: var(--k-14161B); color: var(--k-EEF0F4); font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; margin-top: 6px; border-color: var(--k-7FB0FF); font-variant-numeric: tabular-nums"></label>
+                    <div><div style="font-size: 11.5px; font-weight: 600; letter-spacing: 0.5px; color: var(--k-9299A8); margin-bottom: 6px">EQUIPE</div><button aria-haspopup="listbox" style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--k-343A47); border-radius: 6px; background: var(--k-14161B); color: var(--k-EEF0F4); font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; width: 100%">Desenvolvimento Web<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left: auto; color: var(--k-9299A8)"><path d="M4 6l4 4 4-4"/></svg></button></div>
+                    <div style="position: relative"><div style="font-size: 11.5px; font-weight: 600; letter-spacing: 0.5px; color: var(--k-9299A8); margin-bottom: 6px">ETAPA</div><button aria-haspopup="listbox" aria-expanded="{{etapaExpanded}}" onClick="{{toggleEtapa}}" style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--k-343A47); border-radius: 6px; background: var(--k-14161B); color: var(--k-EEF0F4); font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; width: 100%">{{etapa}}<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left: auto; color: var(--k-9299A8)"><path d="M4 6l4 4 4-4"/></svg></button>
+                      <sc-if value="{{etapaOpen}}" hint-placeholder-val="{{ false }}">
+                        <div role="listbox" aria-label="Etapa" style="position: absolute; bottom: 40px; left: 0; right: 0; z-index: 5; background: var(--k-232730); border: 1px solid var(--k-343A47); border-radius: 8px; box-shadow: 0 12px 30px var(--k-shadow); padding: 6px">
+                          <label style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--k-343A47); border-radius: 6px; background: var(--k-14161B); color: var(--k-EEF0F4); font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; margin-bottom: 4px; color: var(--k-9299A8)"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4l3.4 3.4"/></svg>Buscar</label>
+                          <sc-for list="{{etapas}}" as="et" hint-placeholder-count="7">
+                            <div style="display: {{et.headDisplay}}; padding: 8px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: var(--k-6B7282)">{{et.head}}</div>
+                            <button role="option" aria-selected="{{et.selected}}" onClick="{{et.pick}}" style="display: {{et.optDisplay}}; width: 100%; height: 32px; border: 0; border-radius: 5px; background: {{et.bg}}; color: var(--k-EEF0F4); font-size: 13px; text-align: left; padding: 0 10px">{{et.label}}</button>
+                          </sc-for>
+                        </div>
+                      </sc-if>
+                    </div>
+                    <div style="display: flex; gap: 6px"><button onClick="{{cancelAdj}}" style="height: 34px; padding: 0 10px; border: 0; background: transparent; color: var(--k-9299A8); font-size: 13px">Cancelar</button><button onClick="{{commitAdj}}" style="height: 34px; padding: 0 14px; border: 0; border-radius: 6px; background: var(--k-EEF0F4); color: var(--k-14161B); font-size: 13px; font-weight: 600">{{adjCommitLabel}}</button></div>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+      <sc-if value="{{adjIsJust}}" hint-placeholder-val="{{ false }}">
+        <div style="flex: 1; min-height: 0; overflow-y: auto; padding: 16px 22px; display: flex; flex-direction: column; gap: 14px">
+          <p style="margin: 0; font-size: 13px; line-height: 1.5; color: var(--k-C4C9D4)">Explique por que este dia ficou fora da meta. A justificativa fica com o dia; as horas não mudam.</p>
+          <div role="radiogroup" aria-label="Motivo" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+            <sc-for list="{{reasons}}" as="rs" hint-placeholder-count="8">
+              <button role="radio" aria-checked="{{rs.checked}}" onClick="{{rs.pick}}" style="min-height: 40px; padding: 8px 12px; border: 1px solid {{rs.border}}; border-radius: 8px; background: {{rs.bg}}; color: var(--k-EEF0F4); font-size: 13.5px; text-align: left; display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 14px; height: 14px; flex: none; box-sizing: border-box; border-radius: 7px; border: {{rs.dot}}"></span>{{rs.label}}</button>
+            </sc-for>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.5px; color: var(--k-9299A8)">DETALHES <span style="font-weight: 400; letter-spacing: 0; color: var(--k-6B7282)">{{noteHint}}</span><textarea placeholder="Ex.: consulta às 14h, volto amanhã" style="height: 80px; box-sizing: border-box; padding: 10px; border: 1px solid var(--k-343A47); border-radius: 6px; background: var(--k-14161B); color: var(--k-EEF0F4); font: inherit; font-size: 13.5px; resize: none"></textarea></label>
+          <div style="font-size: 12px; color: var(--k-6B7282)">Os motivos são mantidos pelo P.O. em Configurações › Tempo › Motivos.</div>
+        </div>
+      </sc-if>
+      <div style="display: flex; align-items: center; gap: 10px; padding: 12px 22px; border-top: 1px solid var(--k-2B2F39)">
+        <span style="font-size: 12px; color: var(--k-6B7282)">Cada ajuste fica no Registro da tarefa, com quem fez e quando.</span>
+        <button onClick="{{closeAdj}}" style="margin-left: auto; height: 36px; padding: 0 14px; border: 1px solid var(--k-3A4050); border-radius: 6px; background: transparent; color: var(--k-EEF0F4); font-size: 13.5px; font-weight: 600">Cancelar</button>
+        <button onClick="{{closeAdj}}" disabled="{{saveDisabled}}" style="height: 36px; padding: 0 18px; border: 0; border-radius: 6px; background: var(--k-EEF0F4); color: var(--k-14161B); font-size: 13.5px; font-weight: 600; opacity: {{saveOpacity}}">{{saveLabel}}</button>
+      </div>
+    </div>
+  </div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'mine', live: '63880', day: 6, adjOpen: false, adjTab: 'tasks', adjEdit: null, adjMode: 'add', adjDraft: '', adjDelta: {}, etapa: 'Trabalhando', etapaOpen: false, reason: null, tabsOpen: ['64004', '64173'], openTabsOpen: false, empresaOpen: false, notifOpen: false, userOpen: false }; }
+  renderVals() { return { ...this.baseVals(), ...this.themeVals() }; }
+  themeVals() {
+    const light = !!(this.state || {}).themeLight;
+    return {
+      themeName: light ? 'light' : 'dark',
+      themePressed: light ? 'true' : 'false',
+      themeLabel: light ? 'Mudar para o tema escuro' : 'Mudar para o tema claro',
+      themeIcon: light ? 'M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1z' : 'M8 5.2a2.8 2.8 0 1 0 0 5.6a2.8 2.8 0 1 0 0-5.6zM8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1',
+      toggleTheme: () => this.setState({ themeLight: !light }),
+    };
+  }
+  baseVals() {
+    const s = this.state || {};
+    const typeColor = { 'Testar funcionalidade': 'var(--k-C9AB78)', 'Especificação': 'var(--k-A99BC9)', 'Analisar requisitos': 'var(--k-A99BC9)', 'Implementação Web': 'var(--k-8EA6C9)', 'Revisar o código': 'var(--k-84B8A2)', 'Gestão': 'var(--k-9AA3B5)' };
+    const colDot = { 'Pausada': 'var(--k-F5B544)', 'Trabalhando': 'var(--k-3DDC97)', 'Pré-especificação': 'var(--k-A99BC9)', 'Backlog': 'var(--k-6B7282)', 'A fazer': 'var(--k-6B7282)', 'Revisão': 'var(--k-7FB0FF)', 'Teste': 'var(--k-C9AB78)' };
+    const all = {
+      '64124': { title: '[TESTE] 52906 - Ajuste na geração de e-mails', type: 'Testar funcionalidade', path: 'Sprint 161 · Geral · Produto Exemplo, V7.1 build 2', spent: '0h00:41', estH: 0.5, spentH: 0.01, col: 'Pausada', due: 'ontem', late: true, comments: 0, checks: '2/2', files: 1 },
+      '63880': { title: 'Especificações', type: 'Especificação', path: 'Desenvolvimento · Cliente Beta · Operação Cliente Beta', spent: '32h31:58', ongoing: true, col: 'Trabalhando', due: '', comments: 12, checks: '', files: 4 },
+      '64080': { title: 'Nova API - Transferência de Cadastro Prévio para Cliente', type: 'Especificação', path: 'Especificação · Cliente Beta · Operação Cliente Beta', spent: '0h00:00', ongoing: true, col: 'Pré-especificação', due: '05/12', comments: 3, checks: '0/5', files: 0, urgent: true },
+      '64183': { title: 'Projeto RR', type: 'Gestão', path: 'Sprint 161 · Cliente Beta · Operação Cliente Beta', spent: '0h00:00', ongoing: true, col: 'Backlog', due: '', comments: 0, checks: '', files: 2 },
+      '64004': { title: '[REVISÃO] 52817 - Melhorias em Lembretes de Agendamento', type: 'Revisar o código', path: 'Sprint 161 · Versão Especial', spent: '5h52:10', estH: 8, spentH: 5.87, col: 'Revisão', due: '30/11', comments: 4, checks: '1/3', files: 1 },
+      '64173': { title: 'Análise sobre relatórios enviados pelo suporte', type: 'Analisar requisitos', path: 'Sprint 161 · Produto Exemplo, V7.1 build 2', spent: '9h16:48', estH: 8, spentH: 9.28, col: 'Trabalhando', due: '01/12', comments: 6, checks: '', files: 0 },
+      '64150': { title: 'Segunda via de boleto por e-mail', type: 'Implementação Web', path: 'Sprint 161 · Portal do Assinante', spent: '0h00:00', estH: 6, spentH: 0, col: 'A fazer', due: '03/12', comments: 1, checks: '0/2', files: 0 },
+      '63990': { title: 'Tela de pedidos: filtro por situação', type: 'Implementação Web', path: 'Sprint 161 · Versão Especial', spent: '5h45:00', estH: 6, spentH: 5.75, col: 'Teste', due: '28/11', comments: 3, checks: '4/4', files: 2 },
+    };
+    const sets = {
+      mine: { label: 'Tarefas para mim', ids: ['64124', '63880', '64080', '64183'], sort: 'Por prioridade' },
+      created: { label: 'Que criei', ids: ['64150', '63990', '64183'], sort: 'Mais recentes' },
+      follow: { label: 'Que sigo', ids: ['64004', '64173', '63990'], sort: 'Última novidade' },
+      time: { label: 'Tempo' },
+    };
+    const tab = s.tab || 'mine';
+    const live = s.live;
+    const openIds = s.tabsOpen || [];
+    const fmtH = (h) => Math.floor(h) + 'h' + String(Math.round((h % 1) * 60)).padStart(2, '0');
+    const rows = (sets[tab].ids || []).map((n, i) => {
+      const t = all[n];
+      const isLive = live === n;
+      const wasLive = !isLive && t.col === 'Trabalhando' && n === '63880';
+      const col = isLive ? 'Trabalhando' : wasLive ? 'Pausada' : t.col;
+      const over = t.estH && t.spentH > t.estH;
+      const pct = t.estH ? Math.min(100, Math.round((t.spentH / t.estH) * 100)) : 0;
+      return {
+        n, title: t.title, type: t.type, path: t.path, typ: typeColor[t.type], typBg: 'color-mix(in srgb, ' + typeColor[t.type] + ' 13%, transparent)',
+        prio: i + 1, prioBg: tab === 'mine' ? 'var(--k-2B2F39)' : 'transparent', prioFg: tab === 'mine' ? 'var(--k-EEF0F4)' : 'var(--k-6B7282)',
+        urgentDisplay: t.urgent ? 'inline-block' : 'none',
+        rowBg: isLive ? 'var(--k-1B2A24)' : 'transparent',
+        livePressed: isLive ? 'true' : 'false', playLabel: (isLive ? 'Pausar a tarefa ' : 'Dar play na tarefa ') + n,
+        playBg: isLive ? 'var(--k-3DDC97)' : 'transparent', playFg: isLive ? 'var(--k-14161B)' : 'var(--k-EEF0F4)', playBorder: isLive ? 'var(--k-3DDC97)' : 'var(--k-454C5C)',
+        playIcon: isLive ? 'M5.5 3.5v9M10.5 3.5v9' : 'M5 3.5v9l7.5-4.5z', playFill: isLive ? 'none' : 'currentColor',
+        time: t.spent, timeFg: isLive ? 'var(--k-3DDC97)' : 'var(--k-EEF0F4)', timeNote: isLive ? 'contando agora' : 'contado',
+        est: t.ongoing ? 'Contínua' : 'de ' + fmtH(t.estH), pctText: t.ongoing ? 'sem entrega' : (over ? 'passou' : pct + '%'), pctFg: over ? 'var(--k-FF8A8A)' : 'var(--k-9299A8)',
+        pct: t.ongoing ? '100%' : pct + '%', barBg: t.ongoing ? 'repeating-linear-gradient(90deg, var(--k-3A4050) 0 6px, transparent 6px 10px)' : over ? 'var(--k-FF6B6B)' : 'var(--k-7FB0FF)',
+        col, colDot: colDot[col],
+        due: t.due ? (t.late ? 'atrasada, ' + t.due : 'até ' + t.due) : '—', dueFg: t.late ? 'var(--k-FF8A8A)' : t.due ? 'var(--k-C4C9D4)' : 'var(--k-6B7282)', dueWeight: t.late ? 600 : 400,
+        comments: t.comments, cDisplay: t.comments ? 'inline-flex' : 'none',
+        checks: t.checks, kDisplay: t.checks ? 'inline-flex' : 'none',
+        files: t.files, aDisplay: t.files ? 'inline-flex' : 'none',
+        toggle: () => this.setState({ live: isLive ? null : n }),
+        open: () => this.setState({ tabsOpen: openIds.includes(n) ? openIds : [...openIds, n] }),
+      };
+    });
+    const liveTask = live && all[live];
+    const empresaOpen = !!s.empresaOpen;
+    return {
+      empresaOpen, empresaExpanded: empresaOpen ? 'true' : 'false', empresaBg: empresaOpen ? 'var(--k-232730)' : 'transparent', empresaRot: empresaOpen ? 'rotate(180deg)' : 'none',
+      toggleEmpresa: () => this.setState({ empresaOpen: !empresaOpen, notifOpen: false, userOpen: false }),
+      empresaItems: ['Projetos', 'Tarefas', 'Clientes', 'Dashboard', 'Relatórios', 'Formulários', 'Portais'],
+      openNew: () => {},
+      notifOpen: !!s.notifOpen, notifExpanded: s.notifOpen ? 'true' : 'false', notifBg: s.notifOpen ? 'var(--k-232730)' : 'transparent',
+      toggleNotif: () => this.setState({ empresaOpen: false, notifOpen: !s.notifOpen, userOpen: false }),
+      userOpen: !!s.userOpen, userExpanded: s.userOpen ? 'true' : 'false', userRing: s.userOpen ? '0 0 0 2px var(--k-0C0E12), 0 0 0 4px var(--k-7FB0FF)' : 'none',
+      toggleUser: () => this.setState({ empresaOpen: false, userOpen: !s.userOpen, notifOpen: false }),
+      userItems: [
+        { label: 'Meu tempo', hint: '4h52 hoje', fg: 'var(--k-EEF0F4)' }, { label: 'Preferências', hint: '', fg: 'var(--k-EEF0F4)' },
+        { label: 'Atalhos do teclado', hint: '?', fg: 'var(--k-EEF0F4)' }, { label: 'Sair', hint: '', fg: 'var(--k-FF8A8A)' },
+      ],
+      openCount: openIds.length, openTabsOpen: !!s.openTabsOpen, openTabsExpanded: s.openTabsOpen ? 'true' : 'false',
+      openTabsBg: s.openTabsOpen ? 'var(--k-2C313C)' : 'transparent', openTabsBorder: s.openTabsOpen ? 'var(--k-5A6170)' : 'var(--k-343A47)',
+      toggleOpenTabs: () => this.setState({ openTabsOpen: !s.openTabsOpen }),
+      closeAllTabs: () => this.setState({ tabsOpen: [], openTabsOpen: false }),
+      openTabs: openIds.map((n) => {
+        const isLive = live === n;
+        return {
+          n, title: all[n].title, typ: typeColor[all[n].type], href: n === '64004' ? 'FluxoTarefa.dc.html' : '#',
+          tabBg: 'var(--k-181B21)', tabBorder: 'var(--k-262A33)',
+          mark: isLive ? 'var(--k-3DDC97)' : typeColor[all[n].type], markW: isLive ? '8px' : '3px', markH: isLive ? '8px' : '14px', markRing: isLive ? '0 0 0 3px color-mix(in srgb, var(--k-3DDC97) 20%, transparent)' : 'none',
+          close: () => this.setState({ tabsOpen: openIds.filter((x) => x !== n) }),
+        };
+      }),
+      liveLine: liveTask ? 'Contando agora: #' + live + ' ' + liveTask.title : 'Nenhuma tarefa contando agora',
+      subTabs: Object.entries(sets).map(([k, v]) => ({
+        label: v.label, count: v.ids ? v.ids.length : '', countDisplay: v.ids ? 'inline-block' : 'none',
+        selected: k === tab ? 'true' : 'false', fg: k === tab ? 'var(--k-EEF0F4)' : 'var(--k-9299A8)', weight: k === tab ? 600 : 500, line: k === tab ? 'var(--k-EEF0F4)' : 'transparent',
+        pick: () => this.setState({ tab: k }),
+      })),
+      isList: tab !== 'time', isTime: tab === 'time', tabLabel: sets[tab].label,
+      listCount: rows.length + ' tarefas', sortLabel: sets[tab].sort || '', rows,
+      ...(() => {
+        const goal = 8.5;
+        const days = [
+          { d: '21 nov', w: 'sáb', h: 0, off: true }, { d: '22 nov', w: 'dom', h: 0, off: true },
+          { d: '23 nov', w: 'seg', h: 8.98 }, { d: '24 nov', w: 'ter', h: 8.5 }, { d: '25 nov', w: 'qua', h: 8.5 },
+          { d: '26 nov', w: 'qui', h: 6.5, just: 'Médico' }, { d: '27 nov', w: 'sex', h: 2.63, today: true },
+        ];
+        const sel = s.day ?? 6;
+        const open = (i) => this.setState({ day: i, adjOpen: true, adjTab: 'tasks', adjEdit: null, adjDelta: {}, reason: null, etapaOpen: false });
+        const delta = s.adjDelta || {};
+        const added = Object.values(delta).reduce((a, b) => a + b, 0);
+        const day = days[sel];
+        const done = Math.max(0, day.h + added);
+        const gap = goal - done;
+        const tasks = [
+          { n: '64177', project: 'Produto Exemplo · V7.1 BUILD 1', title: '[TESTE] 52950 - Criar API para cadastro de serviços', h: 2.63 },
+          { n: '64125', project: 'Produto Exemplo · V7.1 BUILD 2', title: '[TESTE] 52930 - Filtro por Situação do pedido', h: 0 },
+          { n: '64073', project: 'Produto Exemplo · V7.1 BUILD 1', title: 'Teste final 2.4.001', h: 0 },
+          { n: '64123', project: 'Produto Exemplo · V7.1 BUILD 2', title: '[TESTE] 52932 - Ajuste - Consulta de pedidos', h: 0 },
+          { n: '64154', project: 'VERSÃO ESPECIAL · V2.4 BUILD 3', title: 'Testar recurso assistente virtual Cliente Exemplo', h: 0 },
+        ];
+        const parse = (v) => { const m = String(v).trim().match(/^(\d+)(?:[h:,.](\d{0,2}))?$/); if (!m) return 0; const mins = m[2] ? (m[2].length === 1 && /[,.]/.test(v) ? Number(m[2]) * 6 : Number(m[2])) : 0; return Number(m[1]) + mins / 60; };
+        const adjTab = s.adjTab || 'tasks';
+        const reasons = ['Médico', 'Dentista', 'Esquecimento', 'Feriado', 'Problemas técnicos (internet, energia)', 'Trabalho além do horário', 'Férias ou folga', 'Outro'];
+        const etapaGroups = [['ETAPAS ABERTAS', ['Backlog', 'Trabalhando', 'Pausado']], ['ETAPAS ENTREGUES', ['Entregue', 'Aprovado']]];
+        const nAdj = Object.keys(delta).length;
+        const entriesByDay = {
+          2: [['08:00 – 12:10', '63880', 'Especificações', '4h10', 'Especificação'], ['13:10 – 17:59', '64173', 'Análise sobre relatórios enviados pelo suporte', '4h49', 'Analisar requisitos']],
+          3: [['08:00 – 12:00', '63880', 'Especificações', '4h00', 'Especificação'], ['13:00 – 17:30', '64124', '[TESTE] 52906 - Ajuste na geração de e-mails', '4h30', 'Testar funcionalidade']],
+          4: [['08:00 – 12:00', '64173', 'Análise sobre relatórios enviados pelo suporte', '4h00', 'Analisar requisitos'], ['13:00 – 17:30', '63880', 'Especificações', '4h30', 'Especificação']],
+          5: [['08:00 – 11:00', '63880', 'Especificações', '3h00', 'Especificação'], ['15:30 – 19:00', '64173', 'Análise sobre relatórios enviados pelo suporte', '3h30', 'Analisar requisitos']],
+          6: [['08:30 – 10:05', '63880', 'Especificações', '1h35', 'Especificação'], ['10:05 – 10:46', '64124', '[TESTE] 52906 - Ajuste na geração de e-mails', '0h41', 'Testar funcionalidade'], ['14:20 – agora', '63880', 'Especificações', '0h22', 'Especificação']],
+        };
+        const list = entriesByDay[sel] || [];
+        return {
+          weekTotal: fmtH(days.reduce((a, x) => a + x.h, 0)),
+          week: days.map((x, i) => {
+            const pct = x.off ? 0 : Math.round((x.h / goal) * 100);
+            const under = !x.off && !x.today && x.h < goal;
+            return {
+              label: x.d + ' · ' + x.w, selected: i === sel ? 'true' : 'false', todayDisplay: x.today ? 'inline-block' : 'none',
+              cellBg: i === sel ? 'var(--k-1C1F26)' : 'transparent', cellBorder: i === sel ? 'var(--k-454C5C)' : 'transparent',
+              fg: x.off ? 'var(--k-6B7282)' : 'var(--k-EEF0F4)', weight: i === sel ? 700 : 500,
+              goalLine: x.off ? 'transparent' : 'var(--k-5A6170)',
+              fillPx: Math.round(Math.min(x.h, goal) / goal * 100) + 'px', fill: x.today ? 'var(--k-7FB0FF)' : under ? 'var(--k-F5B544)' : 'var(--k-3DDC97)',
+              fillRadius: x.h > goal ? '0' : '4px 4px 0 0', emptyRing: 'none',
+              overDisplay: x.h > goal ? 'block' : 'none', overPx: Math.min(20, Math.round((x.h - goal) / goal * 100)) + 'px',
+              h: x.h ? fmtH(x.h) : '—', valFg: x.off ? 'var(--k-6B7282)' : 'var(--k-EEF0F4)',
+              note: x.off ? 'folga' : x.h > goal ? '+' + fmtH(x.h - goal) + ' · ' + pct + '%' : x.today ? 'em andamento' : under ? 'faltam ' + fmtH(goal - x.h) : pct + '%',
+              noteFg: x.h > goal ? 'var(--k-F5B544)' : under ? 'var(--k-F5B544)' : 'var(--k-9299A8)',
+              adjLabel: x.just ? 'Justificado: ' + x.just : 'Ajustar', adjFg: x.just ? 'var(--k-3DDC97)' : under ? 'var(--k-EEF0F4)' : 'var(--k-9299A8)', adjBorder: x.just ? 'color-mix(in srgb, var(--k-3DDC97) 33%, transparent)' : under ? 'var(--k-F5B544)' : 'var(--k-343A47)',
+              pick: () => this.setState({ day: i }), adjust: () => open(i),
+            };
+          }),
+          dayTitle: day.d + ', ' + day.w, daySub: fmtH(day.h) + (day.off ? ' · folga' : ' de 8h30') + (day.just ? ' · justificado: ' + day.just : ''),
+          adjustSel: () => open(sel),
+          entries: list.map(([span, n, title, dur, type]) => ({ span, n, title, dur, typ: typeColor[type], fg: span.includes('agora') ? 'var(--k-3DDC97)' : 'var(--k-EEF0F4)', src: span.includes('agora') ? 'cronômetro rodando' : 'cronômetro', srcFg: 'var(--k-6B7282)' })),
+          emptyDisplay: list.length ? 'none' : 'block',
+          adjOpen: !!s.adjOpen, closeAdj: () => this.setState({ adjOpen: false, etapaOpen: false }),
+          adjDay: day.w + ', ' + day.d + ' 2026',
+          adjDone: fmtH(done), adjGap: gap > 0.005 ? 'faltam ' + fmtH(gap) : gap < -0.005 ? fmtH(-gap) + ' além da meta' : 'meta cumprida',
+          adjGapFg: gap > 0.005 ? 'var(--k-F5B544)' : 'var(--k-3DDC97)',
+          adjBasePct: Math.min(100, Math.round(Math.min(day.h, done) / goal * 100)) + '%', adjAddPct: Math.max(0, Math.min(100 - Math.round(day.h / goal * 100), Math.round(added / goal * 100))) + '%',
+          adjAddDisplay: nAdj ? 'block' : 'none', adjAddNote: (added >= 0 ? '+' : '−') + fmtH(Math.abs(added)) + ' em ' + nAdj + (nAdj === 1 ? ' tarefa' : ' tarefas') + ', ainda não salvo',
+          adjTabs: [['tasks', 'Ajustar horas'], ['just', 'Justificar o dia']].map(([k, label]) => ({ label, selected: k === adjTab ? 'true' : 'false', fg: k === adjTab ? 'var(--k-EEF0F4)' : 'var(--k-9299A8)', weight: k === adjTab ? 600 : 500, line: k === adjTab ? 'var(--k-EEF0F4)' : 'transparent', pick: () => this.setState({ adjTab: k }) })),
+          adjIsTasks: adjTab === 'tasks', adjIsJust: adjTab === 'just',
+          adjTasks: tasks.map((t) => {
+            const d = delta[t.n] || 0;
+            const editing = s.adjEdit === t.n;
+            return {
+              ...t, hours: fmtH(Math.max(0, t.h + d)), editing,
+              bg: editing ? 'var(--k-1F2A3A)' : 'var(--k-191C22)', border: editing ? 'var(--k-3B5B8A)' : 'var(--k-262A33)',
+              deltaDisplay: d ? 'inline-flex' : 'none', delta: (d > 0 ? '+' : '−') + fmtH(Math.abs(d)), deltaBg: d > 0 ? 'color-mix(in srgb, var(--k-7FB0FF) 15%, transparent)' : 'color-mix(in srgb, var(--k-FF6B6B) 15%, transparent)', deltaFg: d > 0 ? 'var(--k-7FB0FF)' : 'var(--k-FF8A8A)',
+              undo: () => { const nd = { ...delta }; delete nd[t.n]; this.setState({ adjDelta: nd }); },
+              noRemove: t.h + d <= 0, removeOpacity: t.h + d <= 0 ? 0.35 : 1,
+              add: () => this.setState({ adjEdit: t.n, adjMode: 'add', adjDraft: '', etapaOpen: false }),
+              remove: () => this.setState({ adjEdit: t.n, adjMode: 'remove', adjDraft: '', etapaOpen: false }),
+            };
+          }),
+          adjVerb: s.adjMode === 'remove' ? 'TIRAR' : 'ADICIONAR', adjCommitLabel: s.adjMode === 'remove' ? 'Tirar' : 'Adicionar',
+          adjDraft: s.adjDraft || '', onAdjDraft: (e) => this.setState({ adjDraft: e.target.value }),
+          cancelAdj: () => this.setState({ adjEdit: null, etapaOpen: false }),
+          commitAdj: () => {
+            const v = parse(s.adjDraft || '');
+            if (!v || !s.adjEdit) return;
+            const t = tasks.find((x) => x.n === s.adjEdit);
+            const cur = delta[s.adjEdit] || 0;
+            const next = s.adjMode === 'remove' ? Math.max(-(t.h), cur - v) : cur + v;
+            this.setState({ adjDelta: { ...delta, [s.adjEdit]: next }, adjEdit: null, etapaOpen: false });
+          },
+          etapa: s.etapa || 'Trabalhando', etapaOpen: !!s.etapaOpen, etapaExpanded: s.etapaOpen ? 'true' : 'false',
+          toggleEtapa: () => this.setState({ etapaOpen: !s.etapaOpen }),
+          etapas: etapaGroups.flatMap(([head, opts]) => [
+            { head: head + ' · ' + opts.length, headDisplay: 'block', optDisplay: 'none', label: '', selected: 'false', bg: 'transparent', pick: () => {} },
+            ...opts.map((label) => ({ head: '', headDisplay: 'none', optDisplay: 'block', label, selected: label === s.etapa ? 'true' : 'false', bg: label === s.etapa ? 'var(--k-2C313C)' : 'transparent', pick: () => this.setState({ etapa: label, etapaOpen: false }) })),
+          ]),
+          reasons: reasons.map((label) => ({ label, checked: s.reason === label ? 'true' : 'false', border: s.reason === label ? 'var(--k-7FB0FF)' : 'var(--k-343A47)', bg: s.reason === label ? 'var(--k-1F2A3A)' : 'transparent', dot: s.reason === label ? '4px solid var(--k-7FB0FF)' : '1.5px solid var(--k-5E6678)', pick: () => this.setState({ reason: label }) })),
+          noteHint: s.reason === 'Outro' ? '· obrigatório para "Outro"' : '· opcional',
+          saveDisabled: adjTab === 'tasks' ? !nAdj : !s.reason, saveOpacity: (adjTab === 'tasks' ? nAdj : s.reason) ? 1 : 0.45,
+          saveLabel: adjTab === 'tasks' ? (nAdj ? 'Salvar ' + nAdj + (nAdj === 1 ? ' ajuste' : ' ajustes') : 'Salvar ajustes') : 'Salvar justificativa',
+        };
+      })(),
+    };
+  }
+}
+</script>
+</body>
+</html>

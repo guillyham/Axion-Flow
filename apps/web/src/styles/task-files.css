@@ -1,0 +1,559 @@
+/*
+ * The task screen's Comentários and Anexos parts (docs/design/2026-11-27-fluxo/task.dc.html):
+ * the comment chat, the comment form, file chips and the list of files. Colours come from
+ * tokens.css only; tints are mixed from tokens so both themes keep AA contrast.
+ */
+
+/* ---------- Shared bits ---------- */
+.link-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-link);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+.file-tag {
+  min-width: 34px;
+  height: 20px;
+  padding: 0 var(--space-3);
+  flex: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-text-soft);
+  color: var(--color-bg);
+  font-size: 10.5px;
+  font-weight: var(--weight-bold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.file-tag[data-kind='image'] {
+  background: var(--color-link);
+}
+
+.file-tag[data-kind='pdf'] {
+  background: var(--color-danger-text);
+}
+
+.file-chip {
+  max-width: 100%;
+  min-height: 30px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-3);
+  border: 1px solid var(--color-card-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-column);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
+.file-chip--link {
+  text-decoration: none;
+}
+
+.file-chip--link:hover {
+  background: var(--color-hover);
+}
+
+.file-chip__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-chip__size {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.file-chip__remove {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.file-chip__remove:hover {
+  background: var(--color-hover);
+}
+
+/* ---------- Comentários ---------- */
+.comments {
+  flex: 1;
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+/* Reversed, so the newest comments show first without scrolling, as in a chat. */
+.comments__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.comments__inner {
+  padding: 18px var(--space-8) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.comments__note {
+  align-self: center;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.comments__inner > .notice {
+  align-self: center;
+  margin: 0;
+}
+
+.comments__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.comments__item {
+  display: flex;
+}
+
+/* Everyone else's comments sit on the right, avatar last; one's own on the left (task.dc.html). */
+.comment {
+  max-width: 78%;
+  margin-left: auto;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: var(--space-5);
+}
+
+.comment--own {
+  margin-left: 0;
+  flex-direction: row;
+}
+
+.comment__content {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.comment--own .comment__content {
+  align-items: flex-start;
+}
+
+.comment__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.comment__author {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.comment__when {
+  color: var(--color-text-muted);
+}
+
+.comment__body {
+  padding: var(--space-5) var(--space-7);
+  border: 1px solid var(--color-column-edge);
+  border-radius: 12px 4px 12px 12px;
+  background: var(--color-popover);
+  color: var(--color-text);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.comment--own .comment__body {
+  border-color: var(--color-own-bubble-edge);
+  border-radius: 4px 12px 12px 12px;
+  background: var(--color-own-bubble);
+}
+
+/* The comment's files in one box: an image's preview over its link. */
+.comment__files {
+  margin: 0;
+  padding: var(--space-4);
+  list-style: none;
+  border: 1px solid var(--color-file-box-edge);
+  border-radius: var(--radius-lg);
+  background: var(--color-column);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.comment__file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.comment__preview {
+  width: 240px;
+  height: 120px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  object-position: top left;
+  background: var(--color-field);
+}
+
+.comment__files .file-chip {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.comment__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.comment__badge {
+  height: 22px;
+  padding: 0 var(--space-4);
+  border-radius: 11px;
+  background: var(--color-popover);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.comment__badge--copy {
+  background: var(--color-info-tint);
+  color: var(--color-info-text);
+}
+
+/*
+ * Editar and Apagar stay out of the way until the comment is pointed at or focused: beside the
+ * head line, outside the comment, so the comments keep the prototype's spacing.
+ */
+.comment__tools {
+  position: absolute;
+  top: 0;
+  right: calc(100% + var(--space-6));
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.comment--own .comment__tools {
+  right: auto;
+  left: calc(100% + var(--space-6));
+}
+
+.comment:hover .comment__tools,
+.comment:focus-within .comment__tools {
+  opacity: 1;
+}
+
+.comment__tools,
+.comment__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+.comment__question {
+  font-size: var(--text-md);
+  color: var(--color-text-soft);
+}
+
+.comment__edit {
+  width: min(520px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.comment__edit-text {
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-input-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-field);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-base);
+  resize: vertical;
+}
+
+/* ---------- The comment form ---------- */
+.comment-form {
+  padding: var(--space-6) 16px;
+  border-top: 1px solid var(--color-divider);
+  background: var(--color-column);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/*
+ * The text box holds 📎 and Enviar at its right edge (the user's choice, 2026-12-03): the text and
+ * any file chips on the left, the two buttons in a column on the right, 📎 at the top and Enviar
+ * at the bottom, so the box grows with the text and the buttons keep to its corners.
+ */
+.comment-form__box {
+  min-width: 0;
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+  border: 1px solid var(--color-input-edge);
+  border-radius: var(--radius-card);
+  background: var(--color-field);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-4);
+  row-gap: var(--space-4);
+}
+
+.comment-form__box > .mention-input,
+.comment-form__files {
+  grid-column: 1;
+}
+
+.comment-form__actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* The text fills the box's height beside the buttons. */
+.comment-form__box > .mention-input .comment-form__text {
+  flex: 1;
+}
+
+.mention-input {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.comment-form__text {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-base);
+  line-height: 1.45;
+  resize: none;
+}
+
+.comment-form__text::placeholder {
+  color: var(--color-text-muted);
+}
+
+.comment-form__box:focus-within {
+  border-color: var(--color-focus);
+}
+
+/* The people list opens above the box: the form is at the bottom of the screen. */
+.mention-input__list {
+  top: auto;
+  bottom: calc(100% + var(--space-4));
+}
+
+.people-menu__item[aria-selected='true'] {
+  background: var(--color-hover);
+}
+
+.comment-form__files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.comment-form__attach {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--color-input-edge);
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: var(--color-text-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.comment-form__attach:hover {
+  background: var(--color-hover);
+}
+
+.comment-form__send {
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.comment-form__copy {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--text-md);
+  color: var(--color-text-soft);
+  cursor: pointer;
+}
+
+.comment-form__copy-hint {
+  color: var(--color-text-muted);
+}
+
+.comment-form .error-text {
+  margin: 0;
+}
+
+/* ---------- Anexos ---------- */
+.attachments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.drop-zone {
+  height: 64px;
+  border: 1px dashed var(--color-control-edge);
+  border-radius: var(--radius-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+}
+
+.drop-zone .link-button {
+  font-size: var(--text-base);
+}
+
+.drop-zone--over {
+  border-color: var(--color-focus);
+  background: var(--color-hover);
+}
+
+.attachments__note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.attachments .notice,
+.attachments .error-text {
+  margin: 0;
+}
+
+.attachments__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-card);
+}
+
+.attachment {
+  padding: var(--space-6) var(--space-7);
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.attachment + .attachment {
+  border-top: 1px solid var(--color-divider);
+}
+
+.attachment .file-tag {
+  min-width: 40px;
+  height: 30px;
+  font-size: var(--text-xs);
+}
+
+.attachment__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.attachment__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-base);
+  color: var(--color-text);
+}
+
+.attachment__meta {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.attachment__button {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border: 1px solid var(--color-input-edge);
+  border-radius: var(--radius-md);
+  color: var(--color-text-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.attachment__button:hover {
+  background: var(--color-hover);
+}
+
+.attachment__confirm {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  font-size: var(--text-md);
+  color: var(--color-text-soft);
+}

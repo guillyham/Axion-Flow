@@ -1,0 +1,245 @@
+// Chained follow-ups (spec §22): a task's chain, what comes next in it, and what a follow-up is
+// called. Helpers shared by `tasks.create`, `tasks.clone`, `tasks.move` (the delivery prompt),
+// `followups.create` and the chain rules.
+//
+// Rounds: a main task's chain items belong to a round, 1 being the chain it got. A main task
+// delivered again (after a reopen) once its latest round's first follow-up exists starts a new
+// round with the same steps (`startRoundIfDue`); within a round the chain stays sequential, and an
+// older round's items stay offered from its own follow-ups' deliveries.
+import { taskFollowups, tasks, taskTypes, type Db, type Tx } from '@rr/db';
+import { AppError, followupBaseTitle, newId, type NextFollowupResponse } from '@rr/shared';
+import { and, asc, desc, eq, gt } from 'drizzle-orm';
+import type { Emit } from './bus.js';
+
+const TITLE_MAX = 500;
+
+/** What a stage is, for the delivery prompt. */
+export type StageKind = { timeBehaviour: string; isAborted: boolean };
+
+/**
+ * Whether a move from `from` to `to` offers the task's next follow-up: it enters a `done` stage
+ * from one that is not, and that stage is not aborted (spec §22: dropped work never asks for the
+ * next step; its chain stays pending). `from` is undefined when that stage is gone.
+ */
+export function offersNextFollowup(from: StageKind | undefined, to: StageKind): boolean {
+  return to.timeBehaviour === 'done' && !to.isAborted && from?.timeBehaviour !== 'done';
+}
+
+/** One step of a chain: the follow-up's type and the most it should take (null: no limit). */
+export type ChainStep = {
+  typeId: string;
+  maxDurationMinutes: number | null;
+  plannedTitle?: string | null;
+  /** Who the step's task goes to when created (Planejamento's person); null or absent: nobody. */
+  plannedAssigneeId?: string | null;
+};
+
+/** Only the selected chain's steps may receive per-task titles and durations. */
+export function withFollowupDetails(
+  steps: ChainStep[],
+  details: {
+    typeId: string;
+    title?: string;
+    maxDurationMinutes: number | null;
+    plannedAssigneeId?: string;
+  }[] = [],
+): ChainStep[] {
+  const byType = new Map(details.map((item) => [item.typeId.toUpperCase(), item]));
+  const typeIds = new Set(steps.map((step) => step.typeId.toUpperCase()));
+  if (byType.size !== details.length || [...byType.keys()].some((id) => !typeIds.has(id))) {
+    throw new AppError('invalid_followup', 422);
+  }
+  return steps.map((step) => {
+    const detail = byType.get(step.typeId.toUpperCase());
+    if (!detail) return step;
+    // No title: the generated one (`followupTitle`) is used when the follow-up is offered.
+    return {
+      ...step,
+      plannedTitle: detail.title ?? null,
+      maxDurationMinutes: detail.maxDurationMinutes,
+      plannedAssigneeId: detail.plannedAssigneeId ?? null,
+    };
+  });
+}
+
+export type ChainItemRow = typeof taskFollowups.$inferSelect;
+
+/** The steps of a task's chain, in order: those of its first round (every round has the same). */
+export async function chainStepsOf(tx: Tx, taskId: string): Promise<ChainStep[]> {
+  return tx
+    .select({
+      typeId: taskFollowups.typeId,
+      maxDurationMinutes: taskFollowups.maxDurationMinutes,
+      plannedTitle: taskFollowups.plannedTitle,
+      plannedAssigneeId: taskFollowups.plannedAssigneeId,
+    })
+    .from(taskFollowups)
+    .where(and(eq(taskFollowups.taskId, taskId), eq(taskFollowups.round, 1)))
+    .orderBy(asc(taskFollowups.position));
+}
+
+/**
+ * Gives the task a round of its chain made of `steps`, in order, every item still to be created.
+ * Round 1 on a task that has no chain items (a new one, or one whose items were just removed).
+ */
+export async function insertChainItems(
+  tx: Tx,
+  task: { id: string; companyId: string },
+  steps: ChainStep[],
+  now: Date,
+  round = 1,
+): Promise<ChainItemRow[]> {
+  const items = steps.map((step, position) => ({
+    id: newId(),
+    companyId: task.companyId,
+    taskId: task.id,
+    round,
+    position,
+    typeId: step.typeId,
+    maxDurationMinutes: step.maxDurationMinutes,
+    plannedTitle: step.plannedTitle ?? null,
+    plannedAssigneeId: step.plannedAssigneeId ?? null,
+    createdTaskId: null,
+    createdAt: now,
+  }));
+  if (items.length > 0) await tx.insert(taskFollowups).values(items);
+  return items;
+}
+
+/**
+ * A follow-up's title: `[SHORTNAME] <main number> - <main title>`, the tag in capitals. A type
+ * without a short name uses its name. Cut to the 500 characters a title may have.
+ */
+export function followupTitle(
+  type: { name: string; shortName: string | null },
+  main: { number: number; title: string },
+): string {
+  const tag = (type.shortName ?? type.name).trim().toLocaleUpperCase('pt-BR');
+  return `[${tag}] ${main.number} - ${followupBaseTitle(main.title)}`.slice(0, TITLE_MAX);
+}
+
+/**
+ * On the delivery of a main task: starts a new round of its chain when its latest round's first
+ * follow-up already exists (it was delivered before, then reopened). The new round has the same
+ * steps, every item still to be created; nothing else changes. Emits `task.chain_round_started`.
+ * Does nothing for a follow-up task, a task without a chain, or while the latest round's first
+ * step is still to be created (that one is offered again instead).
+ */
+export async function startRoundIfDue(
+  tx: Tx,
+  emit: Emit,
+  task: { id: string; companyId: string; mainTaskId: string | null },
+  now: Date,
+): Promise<void> {
+  if (task.mainTaskId !== null) return;
+  // Locked, like `followups.create` locks its item: two deliveries at once start one round.
+  const items = await tx
+    .select()
+    .from(taskFollowups)
+    .where(eq(taskFollowups.taskId, task.id))
+    .orderBy(desc(taskFollowups.round), asc(taskFollowups.position))
+    .for('update');
+  const latestFirst = items[0];
+  if (!latestFirst || latestFirst.createdTaskId === null) return;
+
+  const steps = items
+    .filter((item) => item.round === latestFirst.round)
+    .map((item) => ({
+      typeId: item.typeId,
+      maxDurationMinutes: item.maxDurationMinutes,
+      plannedTitle: item.plannedTitle,
+    }));
+  const round = latestFirst.round + 1;
+  const added = await insertChainItems(tx, task, steps, now, round);
+  emit({
+    type: 'task.chain_round_started',
+    entityType: 'task',
+    entityId: task.id,
+    payload: {
+      round,
+      items: added.map((item) => ({
+        id: item.id,
+        typeId: item.typeId,
+        maxDurationMinutes: item.maxDurationMinutes,
+        ...(item.plannedTitle === null ? {} : { title: item.plannedTitle }),
+      })),
+    },
+  });
+}
+
+const offeredItem = {
+  id: taskFollowups.id,
+  plannedTitle: taskFollowups.plannedTitle,
+  createdTaskId: taskFollowups.createdTaskId,
+  typeName: taskTypes.name,
+  shortName: taskTypes.shortName,
+};
+
+/** The first item of a main task's latest round. */
+async function firstOfLatestRound(db: Db | Tx, mainId: string) {
+  const [first] = await db
+    .select(offeredItem)
+    .from(taskFollowups)
+    .innerJoin(taskTypes, eq(taskTypes.id, taskFollowups.typeId))
+    .where(eq(taskFollowups.taskId, mainId))
+    .orderBy(desc(taskFollowups.round), asc(taskFollowups.position))
+    .limit(1);
+  return first;
+}
+
+/** The item after a follow-up task's own item, in the same round. */
+async function nextInOwnRound(db: Db | Tx, mainId: string, followupTaskId: string) {
+  const [own] = await db
+    .select({ round: taskFollowups.round, position: taskFollowups.position })
+    .from(taskFollowups)
+    .where(and(eq(taskFollowups.taskId, mainId), eq(taskFollowups.createdTaskId, followupTaskId)));
+  if (!own) return undefined;
+  const [next] = await db
+    .select(offeredItem)
+    .from(taskFollowups)
+    .innerJoin(taskTypes, eq(taskTypes.id, taskFollowups.typeId))
+    .where(
+      and(
+        eq(taskFollowups.taskId, mainId),
+        eq(taskFollowups.round, own.round),
+        gt(taskFollowups.position, own.position),
+      ),
+    )
+    .orderBy(asc(taskFollowups.position))
+    .limit(1);
+  return next;
+}
+
+/**
+ * The chain item that comes right after `task`, if it is still to be created: for a main task the
+ * first follow-up of its latest round, for a follow-up task the next one in its own round (the
+ * chain is sequential). Null when the task is in no chain, is the last step, or the next
+ * follow-up exists already.
+ */
+export async function nextFollowupAfter(
+  db: Db | Tx,
+  task: { id: string; number: number; title: string; mainTaskId: string | null },
+): Promise<NextFollowupResponse | null> {
+  const mainId = task.mainTaskId ?? task.id;
+  const next =
+    task.mainTaskId === null
+      ? await firstOfLatestRound(db, mainId)
+      : await nextInOwnRound(db, mainId, task.id);
+  if (!next || next.createdTaskId !== null) return null;
+
+  let main = { number: task.number, title: task.title };
+  if (mainId !== task.id) {
+    const [row] = await db
+      .select({ number: tasks.number, title: tasks.title })
+      .from(tasks)
+      .where(eq(tasks.id, mainId));
+    if (!row) return null;
+    main = row;
+  }
+  return {
+    id: next.id,
+    title:
+      next.plannedTitle ?? followupTitle({ name: next.typeName, shortName: next.shortName }, main),
+    typeName: next.typeName,
+  };
+}

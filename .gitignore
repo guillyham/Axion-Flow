@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Web e2e output
+apps/web/e2e/screenshots/
+apps/web/test-results/
+apps/web/playwright-report/
+
+# Local data of `pnpm dev` (PostgreSQL data, historical MySQL folder, session secret)
+.data/

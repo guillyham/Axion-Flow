@@ -1,0 +1,74 @@
+// The worker process: drains the outbox until it is told to stop.
+//
+//   pnpm --filter @rr/worker start
+//
+// Reads the same environment as the API (DATABASE_URL, RR_FILES_DIR, …). The database must already be
+// migrated. SIGTERM or SIGINT stops it cleanly: the event in flight finishes, the lock is
+// released, the pool closes. A second signal, or 30 s without finishing, exits at once (the
+// event in flight is then dispatched again by the next worker).
+import { pathToFileURL } from 'node:url';
+import { FileStore } from '@rr/api/src/files/store.js';
+import { createWebhookProjector } from '@rr/api/src/webhooks/project-entity.js';
+import { assertServerSupported, createDb } from '@rr/db';
+import { loadConfig } from '@rr/shared';
+import { createHandlers } from './handlers.js';
+import { jsonLogger, runDispatcher } from './outbox.js';
+import { runSearchIndex } from './search-index.js';
+import { runWebhookDeliveries } from './webhooks.js';
+
+const SHUTDOWN_GRACE_MS = 30_000;
+
+async function main(): Promise<void> {
+  const config = loadConfig();
+  const logger = jsonLogger;
+  const db = createDb(config.databaseUrl);
+  const stop = new AbortController();
+  const projector = createWebhookProjector({ db, config });
+
+  const onSignal = (name: string) => {
+    if (stop.signal.aborted) {
+      logger.warn('second stop signal; exiting now', { signal: name });
+      process.exit(1);
+    }
+    logger.info('stopping', { signal: name });
+    stop.abort();
+    setTimeout(() => {
+      logger.error('did not stop in time; exiting now', { graceMs: SHUTDOWN_GRACE_MS });
+      process.exit(1);
+    }, SHUTDOWN_GRACE_MS).unref();
+  };
+  process.on('SIGTERM', onSignal);
+  process.on('SIGINT', onSignal);
+
+  try {
+    await assertServerSupported(db);
+    logger.info('worker started');
+    await Promise.all([
+      runSearchIndex({ db, signal: stop.signal, logger }),
+      runDispatcher({
+        db,
+        handlers: createHandlers({ logger, db, files: new FileStore(config.filesDir) }),
+        signal: stop.signal,
+      }),
+      runWebhookDeliveries({
+        db,
+        config,
+        project: projector.read,
+        signal: stop.signal,
+        logger,
+        allowPrivate: process.env.RR_WEBHOOKS_ALLOW_PRIVATE === 'true',
+      }),
+    ]);
+    logger.info('worker stopped');
+  } finally {
+    await projector.close();
+    await db.$client.end();
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error: unknown) => {
+    console.error(`worker failed: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  });
+}

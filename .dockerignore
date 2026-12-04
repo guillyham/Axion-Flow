@@ -1,0 +1,15 @@
+# Build context is the repo root (see docker-compose.yml). Dependencies are installed inside the
+# image from pnpm-lock.yaml, never copied from this machine.
+**/node_modules
+**/dist
+.git
+.data
+.env
+.env.*
+!.env.example
+coverage
+docs
+*.log
+apps/web/e2e/screenshots
+apps/web/test-results
+apps/web/playwright-report

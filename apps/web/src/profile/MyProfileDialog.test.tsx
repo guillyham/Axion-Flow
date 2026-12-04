@@ -1,0 +1,110 @@
+// Meu perfil as a section list on the left (owner pick B, 2026-12-03): Perfil, Preferências, Senha
+// and API, one shown at a time beside the list, and nothing about the API credentials asked of the
+// server until the person asks to see or copy them.
+// @vitest-environment happy-dom
+import type { MyProfileResponse } from '@rr/shared';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import '../i18n/index.js';
+import { api, type Me } from '../api.js';
+import { keys } from '../queries.js';
+import { MyProfileDialog } from './MyProfileDialog.js';
+
+const profile: MyProfileResponse = {
+  id: 'person',
+  username: 'felipe',
+  name: 'Felipe',
+  email: 'felipe@example.com',
+  locale: 'pt-BR',
+  companyTimeZone: 'America/Sao_Paulo',
+  timeZone: null,
+  photoUrl: null,
+};
+
+let client: QueryClient;
+let container: HTMLDivElement;
+let root: Root;
+let loadCredentials: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  loadCredentials = vi
+    .spyOn(api, 'ensureMyApiCredentials')
+    .mockResolvedValue({ appKey: 'key', userToken: 'token' });
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  client.setQueryData(keys.myProfile, profile);
+  client.setQueryData(keys.me, { id: profile.id, name: profile.name } as Me);
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  act(() =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <MyProfileDialog onClose={() => {}} />
+      </QueryClientProvider>,
+    ),
+  );
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  client.clear();
+  container.remove();
+  vi.restoreAllMocks();
+});
+
+const tabs = () => [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+const tabNamed = (name: string) => tabs().find((tab) => tab.textContent === name)!;
+const visiblePanel = () =>
+  [...container.querySelectorAll<HTMLElement>('[role="tabpanel"]')].find((panel) => !panel.hidden)!;
+
+test('the sections are listed on the left, and Perfil shows first', () => {
+  expect(tabs().map((tab) => tab.textContent)).toEqual(['Perfil', 'Preferências', 'Senha', 'API']);
+  expect(container.querySelector('[role="tablist"]')!.getAttribute('aria-orientation')).toBe(
+    'vertical',
+  );
+  expect(tabNamed('Perfil').getAttribute('aria-selected')).toBe('true');
+  const labels = [...visiblePanel().querySelectorAll('label')].map((label) => label.textContent);
+  expect(labels).toEqual(['Nome (obrigatório)', 'E-mail', 'Língua']);
+});
+
+test('choosing a section shows only that one, and the arrow keys move down the list', () => {
+  act(() => tabNamed('Preferências').click());
+  expect(visiblePanel().getAttribute('aria-labelledby')).toBe(tabNamed('Preferências').id);
+  expect(visiblePanel().textContent).toContain('Fuso horário');
+  expect(visiblePanel().textContent).toContain('Ao abrir uma tarefa');
+  expect(visiblePanel().textContent).toContain('Salvar descrição automaticamente');
+
+  act(() => {
+    tabNamed('Preferências').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+  });
+  expect(tabNamed('Senha').getAttribute('aria-selected')).toBe('true');
+  expect(visiblePanel().querySelectorAll('input[type="password"]')).toHaveLength(3);
+});
+
+test('each preference has a one-line hint, with the longer explanation behind its help mark', () => {
+  act(() => tabNamed('Preferências').click());
+  const hints = [...visiblePanel().querySelectorAll('.profile-field__hint')].map(
+    (hint) => hint.textContent,
+  );
+  expect(hints).toEqual([
+    'Ctrl+clique abre numa nova aba do navegador.',
+    'Concluir e sair da tarefa sempre salvam.',
+  ]);
+  const helpTexts = [...visiblePanel().querySelectorAll('[role="tooltip"]')].map(
+    (tip) => tip.textContent,
+  );
+  expect(helpTexts).toHaveLength(2);
+  expect(helpTexts[0]).toContain('Um clique numa tarefa sempre a abre numa aba.');
+  expect(helpTexts[1]).toContain('conta a partir da primeira alteração ainda não salva');
+});
+
+test('opening Meu perfil, even on the API section, does not fetch the API credentials', () => {
+  act(() => tabNamed('API').click());
+  expect(visiblePanel().textContent).toContain('App Key');
+  expect(loadCredentials).not.toHaveBeenCalled();
+});

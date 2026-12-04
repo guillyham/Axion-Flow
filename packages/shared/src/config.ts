@@ -1,0 +1,126 @@
+// No Node built-ins here: this package also runs in the browser (see browser-safe.regression.test.ts).
+import { z } from 'zod';
+
+export type Config = {
+  databaseUrl: string;
+  sessionSecret: string;
+  publicUrl: string;
+  port: number;
+  companyTimezone: string;
+  nodeEnv: 'development' | 'test' | 'production';
+  /** Folder that holds uploaded files (attachments); relative to the working directory unless
+   * absolute. The API's FileStore makes it absolute. */
+  filesDir: string;
+  /**
+   * Key that encrypts secrets stored in the database (the company's SMTP password), 32 bytes as
+   * 64 hex characters; null when unset, and then nothing secret can be saved (the API says so).
+   */
+  secretsKey: string | null;
+  /**
+   * How Relatórios › Personalizados connects to run people's SQL: as the read-only reporting role
+   * (`pnpm report-reader`, docs/database.md), never as the app's own user. Null when unset, and
+   * then custom reports can be saved but not run (the screen explains how to set it up).
+   */
+  reportReaderDatabaseUrl: string | null;
+};
+
+function hasProtocol(value: string, protocols: readonly string[]): boolean {
+  try {
+    return protocols.includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+}
+
+function isTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const required = { error: 'is required' };
+
+// Keys are the environment variable names. Messages never include the value (secrets end up in logs).
+const envSchema = z.object({
+  DATABASE_URL: z
+    .string(required)
+    .refine((v) => hasProtocol(v, ['postgres:', 'postgresql:']), 'must be a postgresql:// URL'),
+  SESSION_SECRET: z.string(required).min(32, 'must be at least 32 characters'),
+  PUBLIC_URL: z
+    .string(required)
+    .refine((v) => hasProtocol(v, ['http:', 'https:']), 'must be an http:// or https:// URL'),
+  PORT: z
+    .string()
+    .refine(
+      (v) => /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 65535,
+      'must be a whole number between 1 and 65535',
+    )
+    .transform(Number)
+    .default(3000),
+  COMPANY_TIMEZONE: z
+    .string()
+    .refine(isTimeZone, 'must be an IANA time zone, like America/Sao_Paulo')
+    .default('America/Sao_Paulo'),
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'], {
+      error: 'must be development, test or production',
+    })
+    .default('development'),
+  RR_FILES_DIR: z.string().default('.data/files'),
+  RR_SECRETS_KEY: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, 'must be 64 hexadecimal characters (openssl rand -hex 32)')
+    .optional(),
+  REPORT_READER_DATABASE_URL: z
+    .string()
+    .refine((v) => hasProtocol(v, ['postgres:', 'postgresql:']), 'must be a postgresql:// URL')
+    .optional(),
+});
+
+type EnvName = keyof typeof envSchema.shape;
+const envNames = Object.keys(envSchema.shape) as EnvName[];
+
+/**
+ * Reads and validates the environment. An empty value counts as unset.
+ * Throws one Error that lists every invalid variable, in the order above:
+ *
+ *     Invalid configuration:
+ *       - DATABASE_URL: is required
+ *       - SESSION_SECRET: must be at least 32 characters
+ */
+export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
+  const input: Partial<Record<EnvName, string>> = {};
+  for (const name of envNames) {
+    const value = env[name];
+    if (value !== undefined && value !== '') input[name] = value;
+  }
+
+  const result = envSchema.safeParse(input);
+  if (!result.success) {
+    const problems = new Map<string, string[]>();
+    for (const issue of result.error.issues) {
+      const name = String(issue.path[0]);
+      problems.set(name, [...(problems.get(name) ?? []), issue.message]);
+    }
+    const lines = envNames
+      .filter((name) => problems.has(name))
+      .map((name) => `  - ${name}: ${problems.get(name)!.join('; ')}`);
+    throw new Error(`Invalid configuration:\n${lines.join('\n')}`);
+  }
+
+  const e = result.data;
+  return {
+    databaseUrl: e.DATABASE_URL,
+    sessionSecret: e.SESSION_SECRET,
+    publicUrl: e.PUBLIC_URL,
+    port: e.PORT,
+    companyTimezone: e.COMPANY_TIMEZONE,
+    nodeEnv: e.NODE_ENV,
+    filesDir: e.RR_FILES_DIR,
+    secretsKey: e.RR_SECRETS_KEY ?? null,
+    reportReaderDatabaseUrl: e.REPORT_READER_DATABASE_URL ?? null,
+  };
+}

@@ -1,0 +1,298 @@
+/*
+ * Meu perfil (apps/web/src/profile/): the modal from the account menu, laid out like a small
+ * Configurações (owner pick B, 2026-12-03; docs/design/my-profile-redesign-mocks.html): the
+ * sections in a column on the left, the chosen one beside it, Cancelar/Salvar along the bottom.
+ * One size for every section, so switching never resizes it; the section scrolls between the fixed
+ * header and footer. Colours, type and sizes come from tokens.css only.
+ */
+.modal--profile {
+  width: min(var(--modal-frame-medium-width), calc(100vw - 2 * var(--task-window-margin)));
+  height: min(var(--modal-frame-medium-height), calc(100vh - 2 * var(--task-window-margin)));
+}
+
+.modal--profile .modal__header {
+  padding-bottom: var(--space-7);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.modal__form.profile {
+  min-height: 0;
+}
+
+.profile__split {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  min-height: 0;
+}
+
+/* ---------- The section list (as Configurações' .settings__nav) ---------- */
+.profile__sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 0;
+  padding: var(--space-7) var(--space-4);
+  overflow-y: auto;
+  border-right: 1px solid var(--color-column-edge);
+  background: var(--color-sidebar);
+}
+
+.profile__section-tab {
+  flex: none;
+  height: 36px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.profile__section-tab:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.profile__section-tab[aria-selected='true'] {
+  background: var(--color-pill);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* ---------- The chosen section ---------- */
+.profile__panels {
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-8) var(--space-9);
+}
+
+.profile__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.profile__panel[hidden] {
+  display: none;
+}
+
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* A select whose choices are short reads better without stretching across the section. */
+.profile-field--narrow {
+  max-width: 280px;
+}
+
+.profile-field__label-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.profile-field__label {
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+}
+
+.profile-field__required {
+  color: var(--color-text-muted);
+}
+
+.profile-field__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+/* ---------- Perfil: the photo column beside the fields ---------- */
+.profile-identity {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.profile-identity__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  min-width: 0;
+}
+
+.profile-photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.avatar.profile-photo__avatar {
+  width: 72px;
+  height: 72px;
+  flex: none;
+  margin-bottom: var(--space-2);
+  font-size: 24px;
+  overflow: hidden;
+}
+
+.profile-photo__link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.profile-photo__link:hover {
+  color: var(--color-text);
+}
+
+.profile-photo__hint {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.profile-photo__problem {
+  font-size: var(--text-sm);
+}
+
+/*
+ * Preferências › "Ao abrir uma tarefa": the two options side by side, wrapping in a narrow window.
+ * Edged like the fields around it (in light mode it would otherwise melt into the dialog); the
+ * chosen option raised.
+ */
+.profile-opening .segmented {
+  flex-wrap: wrap;
+  align-self: flex-start;
+  max-width: 100%;
+  border: 1px solid var(--color-control-edge);
+}
+
+.profile-opening .segmented__option[aria-pressed='true'] {
+  box-shadow: var(--shadow-1);
+}
+
+/* ---------- Senha ---------- */
+.profile-password {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  max-width: 380px;
+}
+
+.profile-password__buttons {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.profile-password__done {
+  margin: 0;
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+}
+
+/* ---------- API ---------- */
+.profile-api {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.profile-secret {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.input.profile-secret__value {
+  flex: 1 1 240px;
+  min-width: 0;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: var(--text-sm);
+}
+
+.profile-secret__value::placeholder {
+  letter-spacing: 0.12em;
+}
+
+.button.profile-api__small-button {
+  height: 30px;
+  padding: 0 var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.profile-api__problem,
+.profile-api__regenerate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-6);
+}
+
+.profile-api__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-7);
+  border: 1px solid var(--color-urgent-edge);
+  border-radius: var(--radius-card);
+  background: var(--color-danger-tint);
+}
+
+.profile-api__confirm-text {
+  margin: 0;
+  color: var(--color-danger-text);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+.profile-api__confirm-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+
+/* ---------- A narrow window: the sections become a row above the chosen one ---------- */
+@media (max-width: 640px) {
+  .profile__split {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .profile__sections {
+    flex-direction: row;
+    padding: var(--space-4);
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-column-edge);
+  }
+
+  .profile__panels {
+    padding: var(--space-7) var(--space-8);
+  }
+
+  .profile-identity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The top bar's avatar keeps its round crop when it shows a photo. */
+.account .avatar {
+  overflow: hidden;
+}

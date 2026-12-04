@@ -1,0 +1,122 @@
+/*
+ * Configurações do quadro (board-settings/BoardSettingsDialog.tsx; owner choice B3, 2026-12-03):
+ * Geral · Automações in one modal. It has the large standard frame (tokens.css), the same size on
+ * both tabs (owner, 2026-12-03: it sized itself to Geral's few fields and left a large empty area,
+ * then jumped on switching), and shrinks with a small window. The header and the tab row stay put;
+ * each tab's body scrolls above its footer.
+ */
+.modal--board-settings {
+  width: min(var(--modal-frame-large-width), calc(100vw - 2 * var(--task-window-margin)));
+  height: min(var(--modal-frame-large-height), calc(100vh - 2 * var(--task-window-margin)));
+}
+
+.board-settings__tabs {
+  display: flex;
+  gap: var(--space-8);
+  padding: 0 var(--space-8);
+  border-bottom: 1px solid var(--color-column-edge);
+}
+
+.board-settings__panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.board-settings__panel[hidden] {
+  display: none;
+}
+
+.board-settings__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-8);
+}
+
+/*
+ * Geral: Quadro, then Acesso, divided like Projetos › Configurações (projects.css). Their fields
+ * are few and short; across the frame's full width (which Automações' rule rows need) they would
+ * stretch, so they keep a readable width while the dividers run the whole width.
+ */
+.board-settings__body--sections {
+  gap: var(--space-8);
+}
+
+.board-settings__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.board-settings__section > * {
+  max-width: 600px;
+}
+
+.board-settings__section + .board-settings__section {
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--color-divider);
+}
+
+.board-settings__section-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.board-settings__section-title {
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+.board-settings__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.board-settings__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.board-settings__saved {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/*
+ * Inside Automações, its own two tabs (Tarefas seguintes · Regras de colunas) become a small
+ * segmented switch, so they do not read as a second row of the same tabs.
+ */
+.board-settings .automations__bar {
+  border-bottom: 0;
+}
+
+.board-settings .automations__tabs {
+  gap: var(--space-1);
+  padding: 3px;
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-md);
+}
+
+.board-settings .automations__tabs .automations__tab {
+  margin: 0;
+  padding: var(--space-2) var(--space-5);
+  border-bottom: 0;
+  border-radius: calc(var(--radius-md) - 2px);
+  font-size: var(--text-sm);
+}
+
+.board-settings .automations__tabs .automations__tab[aria-selected='true'] {
+  background: var(--color-hover);
+}

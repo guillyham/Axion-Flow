@@ -1,0 +1,11 @@
+{
+  "name": "@rr/zip-codec",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "index.cjs",
+  "dependencies": {
+    "fflate": "0.8.2"
+  }
+}

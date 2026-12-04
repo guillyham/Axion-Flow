@@ -1,0 +1,85 @@
+export { connectionDb, createDb, duplicateEntryKey, isDuplicateEntryError } from './client.js';
+export type { Db, PoolClient, Tx } from './client.js';
+export { runMigrations } from './migrate.js';
+export { createCustomReportRunner } from './custom-report-runner.js';
+export { setUpReportReader } from './report-reader.js';
+export type {
+  CustomReportParameter,
+  CustomReportRun,
+  CustomReportRunner,
+  CustomReportRunnerOptions,
+} from './custom-report-runner.js';
+export {
+  builtInProfileId,
+  defaultGrantsOf,
+  grantsOfProfile,
+  insertBuiltInProfiles,
+  permissionsOfUser,
+} from './permission-profiles.js';
+export type { BuiltInProfileIds } from './permission-profiles.js';
+export * from './schema/index.js';
+export { assertServerSupported, UnsupportedServerError } from './server-check.js';
+export {
+  administeredBoardIds,
+  assertCanSee,
+  canAdminBoard,
+  isBoardAdmin,
+  canSee,
+  canSeeOwnApiCredentials,
+  canSeeBoard,
+  canEditTask,
+  editableTaskIds,
+  editableTasks,
+  canGrantTaskEdit,
+  canSeeBoardOfTask,
+  canSeeClientsAndProjects,
+  canManageEmailSettings,
+  canSeeCustomReport,
+  canSeeCustomReports,
+  canSeeErrorRegistry,
+  canSeePermissionProfiles,
+  canSeeIntegrationSettings,
+  canSeeIntegrationBot,
+  canSeeWebhook,
+  canSeeDeletedTaskNotice,
+  canSeeTags,
+  canSeeTask,
+  canSeeTaskTypes,
+  activePeopleWhoSeeBoard,
+  seesEveryTask,
+  actorsWhoSeeBoard,
+  actorsWhoSeeTask,
+  userCanSeeBoard,
+  userCanSeeTask,
+  visibleAttachmentIds,
+  visibleTimeEntryIds,
+  visibleTimeJustificationUserId,
+  visibleBoardIds,
+  visibleClientIds,
+  visibleCommentIds,
+  visibleErrorGroupIds,
+  visibleFollowupIds,
+  visibleNotificationIds,
+  visibleNotifications,
+  visibleProjectIds,
+  visibleStageIds,
+  visibleTaskIds,
+  visibleTasks,
+  visibleTasksOfBoard,
+  visibleTeamIds,
+  visibleUserIds,
+} from './visibility.js';
+export type { VisibleKind } from './visibility.js';
+export {
+  fieldsLockedWhenFinished,
+  finishedStageIds,
+  isFinishedStage,
+  isInFinishedStage,
+  lockedChangesAmong,
+  lockedFieldsAmong,
+} from './editability.js';
+export type { FieldLockedWhenFinished } from './editability.js';
+
+export { canUseBotMcp } from './visibility.js';
+
+export { foldedLike } from './text-search.js';

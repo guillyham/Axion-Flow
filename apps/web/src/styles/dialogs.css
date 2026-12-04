@@ -1,0 +1,281 @@
+/*
+ * The task-action dialogs and menus (plan delivery 1, W2): Clonar, the Apagar confirmation, the
+ * delivery prompt, the card's ⋯ menu. Colours, type and sizes come from tokens.css only.
+ */
+
+/* ---------- Modal dialogs (native <dialog>, opened with showModal) ---------- */
+.modal.shortcut-help {
+  width: min(880px, calc(100vw - 2 * var(--task-window-margin)));
+}
+
+.shortcut-help__body {
+  max-height: 65vh;
+}
+
+.shortcut-help__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.shortcut-help__table th,
+.shortcut-help__table td {
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--color-control-edge);
+  text-align: left;
+  vertical-align: top;
+}
+
+.shortcut-help__table th {
+  font-weight: var(--weight-medium);
+}
+
+.shortcut-help__binding {
+  display: inline-block;
+  margin: 0 var(--space-4) var(--space-3) 0;
+  white-space: nowrap;
+}
+
+.shortcut-help kbd {
+  padding: 1px 4px;
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-sm);
+  background: var(--color-card);
+  box-shadow: var(--shadow-1);
+}
+
+/*
+ * Every modal fits its content and, past the window's height minus the margins, scrolls inside its
+ * body (owner report 2026-12-03). Modals with tabs or sections keep one size instead, so switching
+ * never resizes them: Configurações hangs from --modal-top at the window's height; Meu perfil and
+ * Configurações do quadro take a standard frame from tokens.css (--modal-frame-*). Other variants
+ * set a width, never a fixed height: the exceptions are listed in modal-sizing.test.ts with their
+ * reason. e2e/modal-sizing.regression.spec.ts walks the modals and fails on an empty band under the
+ * content.
+ */
+.modal {
+  width: min(560px, calc(100vw - 2 * var(--task-window-margin)));
+  max-height: calc(100vh - 2 * var(--task-window-margin));
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-lg);
+  background: var(--color-popover);
+  color: var(--color-text);
+  box-shadow: var(--shadow-3);
+}
+
+.modal--small {
+  width: min(460px, calc(100vw - 2 * var(--task-window-margin)));
+}
+
+.modal::backdrop {
+  background: var(--color-backdrop);
+}
+
+.modal[open],
+.modal__form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.modal__form {
+  flex: 1;
+}
+
+.modal__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-7) var(--space-8) 0;
+}
+
+.modal__title {
+  flex: 1;
+  margin: 0;
+  font-size: 17px;
+  font-weight: var(--weight-semibold);
+  line-height: 1.35;
+}
+
+.modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-7) var(--space-8);
+  overflow: auto;
+}
+
+.modal__text {
+  margin: 0;
+  color: var(--color-text-soft);
+  font-size: var(--text-base);
+  line-height: 1.45;
+}
+
+.modal__problem {
+  margin: 0;
+  padding: 0 var(--space-8) var(--space-4);
+}
+
+.modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-8);
+  border-top: 1px solid var(--color-divider);
+}
+
+.button--danger {
+  background: var(--color-urgent);
+  color: var(--color-on-urgent);
+}
+
+/* ---------- Form parts (Clonar) ---------- */
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-soft);
+}
+
+.form-label {
+  padding: 0;
+  margin-bottom: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-soft);
+}
+
+.input:disabled {
+  opacity: 0.5;
+}
+
+/* Clonar's Copiar list: Todos, then the parts under it. */
+.copy-checklist {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 30px;
+  font-size: var(--text-base);
+}
+
+.check--indented {
+  padding-left: var(--space-9);
+}
+
+/* ---------- The task's ⋯ menu ---------- */
+.card-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.card-menu__button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card-menu__button:hover,
+.card-menu__button[aria-expanded='true'] {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+/* Placed by CardMenu (position: fixed), so a clipping row or column cannot cut it. */
+.card-menu__list {
+  min-width: 220px;
+}
+
+.menu__item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.menu__item:disabled:hover {
+  background: transparent;
+}
+
+.menu__item--danger {
+  color: var(--color-urgent);
+}
+
+/* Organizar coluna: the order, one numbered row per entry (as the follow-up steps in Automações). */
+.organize-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.organize-entry {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-field);
+}
+
+.organize-entry__position {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-round);
+  background: var(--color-pill);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.organize-entry__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.organize-entry__actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.organize-entry__actions .icon-button {
+  width: 28px;
+  height: 28px;
+  color: var(--color-text-muted);
+}
+
+.organize-entry__actions .icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ChevronDown turned over: "move up". */
+.organize-entry__up svg {
+  transform: rotate(180deg);
+}

@@ -1,0 +1,64 @@
+{
+  "name": "rr",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "tsx scripts/dev.ts",
+    "dev:seed-admin": "tsx scripts/dev.ts seed-admin",
+    "dev:test-logins": "tsx scripts/dev.ts test-logins",
+    "import:task-types": "tsx scripts/dev.ts import-task-types",
+    "import:runrunit": "tsx scripts/dev.ts import-runrunit",
+    "db:check": "tsx scripts/dev.ts db-check",
+    "db:clean-text": "tsx scripts/dev.ts clean-text",
+    "smoke": "tsx scripts/smoke.ts",
+    "report-reader": "pnpm --filter @rr/db report-reader",
+    "test": "vitest run",
+    "test:load": "vitest run --config vitest.load.config.ts",
+    "typecheck": "pnpm -r --if-present run typecheck && tsc --noEmit -p scripts/tsconfig.json",
+    "lint": "pnpm run typecheck && prettier --check .",
+    "format": "prettier --write .",
+    "export:public": "tsx scripts/export-public.ts",
+    "license:check": "pnpm licenses list --json | node scripts/check-licenses.ts",
+    "search:reindex": "tsx scripts/dev.ts search-reindex",
+    "sim:scale": "tsx scripts/scale-simulation.ts"
+  },
+  "devDependencies": {
+    "@rr/db": "workspace:*",
+    "@types/node": "24.19.4",
+    "drizzle-orm": "0.45.4",
+    "fast-check": "4.10.2",
+    "prettier": "3.10.1",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "vite": "7.3.8",
+    "vitest": "4.1.12",
+    "@electric-sql/pglite": "0.3.16"
+  },
+  "prettier": {
+    "singleQuote": true,
+    "printWidth": 100,
+    "endOfLine": "auto"
+  },
+  "license": "MIT",
+  "pnpm": {
+    "overrides": {
+      "vite": "7.3.8",
+      "graceful-fs": "4.2.11",
+      "minipass": "7.1.2",
+      "exceljs>unzipper": "0.12.3",
+      "jszip>pako": "file:vendor/zip-codec",
+      "@tanstack/react-router>isbot": "-",
+      "@fastify/static>glob": "file:vendor/static-file-glob",
+      "esbuild": "0.28.2",
+      "uuid@<11.1.1": "11.1.1",
+      "drizzle-orm>mysql2": "-",
+      "drizzle-orm>@electric-sql/pglite": "0.3.16",
+      "@huggingface/transformers>sharp": "file:vendor/text-only-sharp"
+    }
+  }
+}

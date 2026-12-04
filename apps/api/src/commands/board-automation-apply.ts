@@ -1,0 +1,435 @@
+// Runs one board rule "Criar em outro quadro" for the task that entered its column
+// (docs/design/automations/cross-board-chain.md; owner answers 2026-12-03). The worker calls
+// `boardAutomations.apply` after the move committed, as the person who last saved the rule;
+// Simular calls `evaluateBoardRule`, which changes nothing.
+//
+// In one transaction: the rule and the task are read fresh, the loop limits checked, the target
+// board resolved ("sprint atual" or a fixed board, or the board chosen on the task's Planejamento)
+// and the saver's permission to create there checked again. Then the task is created through
+// `tasks.create` (so every check, the target board's chain rule and the `task.created` event are
+// the usual ones): the rule's type, the source's title, linked by "Criada a partir de", its
+// estimate and each chain step's duration taken from Planejamento. It is assigned to the person
+// Planejamento picked for it, and each chain step keeps its own person for when its task is
+// created; the rule's own "Responsáveis" is nobody, so a picked person always wins (owner,
+// 2026-12-03). Someone who may no longer be assigned on the target is left out. The run is logged once (`board_automation_runs`, unique
+// per rule, event and task) and the people concerned are told.
+import {
+  activePeopleWhoSeeBoard,
+  boardAutomationRuns,
+  canSeeTask,
+  events,
+  notifications,
+  taskFollowers,
+  tasks,
+  users,
+  type Tx,
+} from '@rr/db';
+import {
+  AppError,
+  BOARD_AUTOMATION_CHAIN_LIMIT,
+  newId,
+  type BoardAutomationRow as PlannedRow,
+  type BoardAutomationSkipReason,
+  type BoardAutomationTargetBoard,
+  type NotificationKind,
+} from '@rr/shared';
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { rowsOf, targetForTask } from './board-automation-target.js';
+import { mayCreateOn, readBoardAutomation, type BoardAutomationRow } from './board-automations.js';
+import { defineCommand, type CommandContext, type Emit } from './bus.js';
+import { isLostRace } from './lost-race.js';
+import { runNestedCommandForResult } from './nested-command.js';
+import { plannedStepsOf, stepOf } from './planned-estimates.js';
+import { createTask, type TaskRow } from './tasks.js';
+
+/** A row of the rule with the hours and person Planejamento has for it (null: none). */
+export type EstimatedRow = PlannedRow & {
+  estimateMinutes: number | null;
+  plannedAssigneeId: string | null;
+};
+
+/** What the rule comes to for one task, before anything is written. */
+export type BoardRuleEvaluation =
+  | { kind: 'task_gone' }
+  | { kind: 'conditions_unmet'; task: TaskRow }
+  | {
+      kind: 'skip';
+      task: TaskRow;
+      reason: BoardAutomationSkipReason;
+      target: BoardAutomationTargetBoard | null;
+      rows: EstimatedRow[];
+    }
+  | { kind: 'create'; task: TaskRow; target: BoardAutomationTargetBoard; rows: EstimatedRow[] };
+
+/**
+ * The rule's fields evaluation needs. A rule being written in Simular has no id yet; with an id, a
+ * board chosen on the task's Planejamento stands in for the rule's target.
+ */
+export type RuleToEvaluate = { id?: string } & Pick<
+  BoardAutomationRow,
+  | 'boardId'
+  | 'taskTypeId'
+  | 'targetMode'
+  | 'targetNameStem'
+  | 'targetBoardId'
+  | 'createdTypeId'
+  | 'missingEstimatePolicy'
+>;
+
+/** Whether the task is one the rule acts on: on the rule's board, of its type when it has one. */
+function conditionsMatch(rule: RuleToEvaluate, task: TaskRow): boolean {
+  if (task.boardId.toUpperCase() !== rule.boardId.toUpperCase()) return false;
+  if (rule.taskTypeId === null) return true;
+  return task.typeId !== null && task.typeId.toUpperCase() === rule.taskTypeId.toUpperCase();
+}
+
+/**
+ * What the rule would do for `taskId` now, as the actor (the rule's saver): the task it would
+ * create and where, or why it would create nothing. Reads only.
+ */
+export async function evaluateBoardRule(
+  tx: Tx,
+  ctx: CommandContext,
+  rule: RuleToEvaluate,
+  taskId: string,
+): Promise<BoardRuleEvaluation> {
+  const [task] = await tx
+    .select()
+    .from(tasks)
+    .where(and(eq(tasks.id, taskId), eq(tasks.companyId, ctx.actor.companyId)));
+  if (!task) return { kind: 'task_gone' };
+  if (!conditionsMatch(rule, task)) return { kind: 'conditions_unmet', task };
+
+  const { target } = await targetForTask(tx, ctx.actor.companyId, rule, task.id, ctx.now);
+  const steps = await plannedStepsOf(tx, task.id);
+  const rows = (await rowsOf(tx, rule.createdTypeId, target?.id ?? null)).map((row) => {
+    const step = stepOf(steps, row.typeId);
+    return {
+      ...row,
+      estimateMinutes: step.estimateMinutes,
+      plannedAssigneeId: step.plannedAssignee?.id ?? null,
+    };
+  });
+  const skip = (reason: BoardAutomationSkipReason) =>
+    ({ kind: 'skip', task, reason, target, rows }) as const;
+
+  if (!(await canSeeTask(tx, ctx.actor, task.id))) return skip('not_visible');
+  if (target === null) return skip('no_target_board');
+  if (!(await mayCreateOn(tx, ctx.actor, target.id))) return skip('not_allowed');
+  const isMissing = rows.some((row) => row.estimateMinutes === null);
+  if (isMissing && rule.missingEstimatePolicy === 'skip_and_warn') return skip('missing_estimate');
+  return { kind: 'create', task, target, rows };
+}
+
+/**
+ * The automations whose runs led to `eventId`: its own rule, the rule whose run caused the event
+ * that rule reacted to, and so on (cross-board-chain.md §6). Stops at the first event no rule
+ * wrote, or one past the chain limit.
+ */
+export async function automationsBehind(tx: Tx, eventId: string): Promise<string[]> {
+  const chain: string[] = [];
+  let nextId: string | null = eventId;
+  while (nextId !== null && chain.length <= BOARD_AUTOMATION_CHAIN_LIMIT) {
+    const [event] = await tx
+      .select({ automationId: events.automationId, causationId: events.causationId })
+      .from(events)
+      .where(eq(events.id, nextId));
+    if (!event || event.automationId === null) break;
+    chain.push(event.automationId);
+    nextId = event.causationId;
+  }
+  return chain;
+}
+
+/**
+ * Whether a rule must not run for this event: the event came from the rule itself, directly or
+ * through other rules, or from a chain of rules already as long as allowed.
+ */
+export function isStoppedByLoopLimits(ruleId: string, behind: readonly string[]): boolean {
+  if (behind.length >= BOARD_AUTOMATION_CHAIN_LIMIT) return true;
+  return behind.some((automationId) => automationId.toUpperCase() === ruleId.toUpperCase());
+}
+
+/** Why `tasks.create` refused, in the run log's words; a lost race is rethrown. */
+function skipReasonOf(error: unknown): BoardAutomationSkipReason {
+  if (isLostRace(error)) throw error;
+  if (!(error instanceof AppError)) throw error;
+  if (error.code === 'not_found') return 'not_visible';
+  const refusals = ['forbidden', 'board_locked', 'team_locked', 'blocked'];
+  if (refusals.includes(error.code)) {
+    return 'not_allowed';
+  }
+  return 'failed';
+}
+
+/**
+ * Each row's planned person, kept only when they may be assigned on the target board now (the
+ * assignee pickers' list there): planning may have picked someone who has left that board since.
+ * Those left out are returned too, so the new task's Registro can say so.
+ */
+async function assignableOnTarget(
+  tx: Tx,
+  companyId: string,
+  targetId: string,
+  rows: EstimatedRow[],
+): Promise<{ rows: EstimatedRow[]; leftOut: EstimatedRow[] }> {
+  const seeing = new Set(
+    (await activePeopleWhoSeeBoard(tx, companyId, targetId)).map((id) => id.toUpperCase()),
+  );
+  const isLeftOut = (row: EstimatedRow) =>
+    row.plannedAssigneeId !== null && !seeing.has(row.plannedAssigneeId.toUpperCase());
+  return {
+    rows: rows.map((row) => (isLeftOut(row) ? { ...row, plannedAssigneeId: null } : row)),
+    leftOut: rows.filter(isLeftOut),
+  };
+}
+
+/**
+ * Creates the task on the target board, with the planned hours and people; returns it, or why it
+ * could not.
+ */
+async function createOnTarget(
+  tx: Tx,
+  ctx: CommandContext,
+  rule: BoardAutomationRow,
+  evaluation: Extract<BoardRuleEvaluation, { kind: 'create' }>,
+  emit: Emit,
+): Promise<{ task: TaskRow } | { reason: BoardAutomationSkipReason }> {
+  const { rows, leftOut } = await assignableOnTarget(
+    tx,
+    ctx.actor.companyId,
+    evaluation.target.id,
+    evaluation.rows,
+  );
+  const [createdRow, ...chain] = rows;
+  try {
+    const created = await runNestedCommandForResult(tx, ctx, createTask, {
+      boardId: evaluation.target.id,
+      title: evaluation.task.title,
+      typeId: rule.createdTypeId,
+      createdFromNumber: evaluation.task.number,
+      applyChainRule: true,
+      estimateMinutes: createdRow?.estimateMinutes ?? null,
+      assigneeIds: createdRow?.plannedAssigneeId ? [createdRow.plannedAssigneeId] : [],
+      // Each step's duration is Planejamento's hours for its type, overriding the board's default
+      // for this task only; a step without hours has none ("sem estimativa do planejamento"). Its
+      // person waits on the step until its task is created (followups.ts).
+      followupDetails: chain.map((row) => ({
+        typeId: row.typeId,
+        maxDurationMinutes: row.estimateMinutes,
+        ...(row.plannedAssigneeId === null ? {} : { plannedAssigneeId: row.plannedAssigneeId }),
+      })),
+    });
+    created.events.forEach(emit);
+    // Creating never fails over a planned person; the new task's Registro says who was left out.
+    for (const row of leftOut) {
+      emit({
+        type: 'task.planned_assignee_skipped',
+        entityType: 'task',
+        entityId: created.result.id,
+        payload: { taskTypeId: row.typeId, userId: row.plannedAssigneeId! },
+      });
+    }
+    return { task: created.result };
+  } catch (error) {
+    return { reason: skipReasonOf(error) };
+  }
+}
+
+type Notice = { userId: string; kind: NotificationKind; taskId: string };
+
+/**
+ * Writes the notices of one run, each person told once per kind. They carry the run's id as their
+ * event: two rules acting on one move each tell their own story (the run names the trigger).
+ */
+async function tell(
+  tx: Tx,
+  ctx: CommandContext,
+  runId: string,
+  automationId: string,
+  notices: Notice[],
+  emit: Emit,
+) {
+  const seen = new Set<string>();
+  for (const notice of notices) {
+    const key = `${notice.userId.toUpperCase()} ${notice.kind}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const id = newId();
+    const data = { automationId };
+    const written = await tx
+      .insert(notifications)
+      .values({
+        id,
+        companyId: ctx.actor.companyId,
+        userId: notice.userId,
+        kind: notice.kind,
+        taskId: notice.taskId,
+        actorId: null,
+        eventId: runId,
+        data,
+        createdAt: ctx.now,
+        readAt: null,
+      })
+      .onConflictDoNothing()
+      .returning({ id: notifications.id });
+    if (written.length === 0) continue;
+    emit({
+      type: 'notification.created',
+      entityType: 'notification',
+      entityId: id,
+      payload: {
+        after: {
+          userId: notice.userId,
+          kind: notice.kind,
+          taskId: notice.taskId,
+          actorId: null,
+          sourceEventId: runId,
+          data,
+        },
+      },
+    });
+  }
+}
+
+/** The task's followers who are still active people. */
+async function followersOf(tx: Tx, taskId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ userId: taskFollowers.userId })
+    .from(taskFollowers)
+    .innerJoin(users, eq(users.id, taskFollowers.userId))
+    .where(and(eq(taskFollowers.taskId, taskId), eq(users.isActive, true)));
+  return rows.map((row) => row.userId);
+}
+
+/** Who is told what about a run (cross-board-chain.md §2–§4). */
+async function noticesOf(
+  tx: Tx,
+  rule: BoardAutomationRow,
+  sourceTaskId: string,
+  deliverer: string | null,
+  outcome: { createdTaskId: string | null; reason: BoardAutomationSkipReason | null },
+): Promise<Notice[]> {
+  const notices: Notice[] = [];
+  const toDeliverer = (kind: NotificationKind, taskId: string) => {
+    if (deliverer !== null) notices.push({ userId: deliverer, kind, taskId });
+  };
+  if (outcome.createdTaskId !== null) {
+    toDeliverer('board_automation_created', outcome.createdTaskId);
+  }
+  if (outcome.reason === 'missing_estimate') {
+    // Created without some hours: the new task is where to complete them. Not created: the source.
+    const taskId = outcome.createdTaskId ?? sourceTaskId;
+    toDeliverer('board_automation_missing_estimate', taskId);
+    for (const follower of await followersOf(tx, sourceTaskId)) {
+      notices.push({ userId: follower, kind: 'board_automation_missing_estimate', taskId });
+    }
+  } else if (outcome.reason === 'no_target_board' || outcome.reason === 'not_allowed') {
+    toDeliverer('board_automation_not_created', sourceTaskId);
+    notices.push({
+      userId: rule.savedBy,
+      kind: 'board_automation_not_created',
+      taskId: sourceTaskId,
+    });
+  }
+  return notices;
+}
+
+const ulid = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+
+/**
+ * Runs the rule `automationId` for `taskId`, caused by `triggerEventId` (the task entering the
+ * rule's column), as the actor, who must be the person who last saved the rule. Does nothing when
+ * the run already happened, the rule is gone, off or saved since by someone else, or the task is
+ * gone or no longer one the rule acts on. Otherwise logs the run (`board_automation.ran`) and
+ * returns what it came to.
+ */
+export const applyBoardAutomation = defineCommand({
+  name: 'boardAutomations.apply',
+  input: z.strictObject({ automationId: ulid, taskId: ulid, triggerEventId: ulid }),
+  async run(tx, ctx, input, io) {
+    const { actor } = ctx;
+    if (actor.kind !== 'user' || actor.userId === null) throw new AppError('forbidden', 403);
+    if (await alreadyRan(tx, input)) return null;
+    const rule = await readBoardAutomation(tx, actor.companyId, input.automationId);
+    if (!rule || !rule.isEnabled || rule.savedBy.toUpperCase() !== actor.userId.toUpperCase()) {
+      return null;
+    }
+    const [trigger] = await tx
+      .select({ actorType: events.actorType, actorId: events.actorId })
+      .from(events)
+      .where(and(eq(events.id, input.triggerEventId), eq(events.companyId, actor.companyId)));
+    if (!trigger) return null;
+
+    const evaluation = await evaluateBoardRule(tx, ctx, rule, input.taskId);
+    if (evaluation.kind === 'task_gone' || evaluation.kind === 'conditions_unmet') return null;
+
+    let createdTaskId: string | null = null;
+    let reason: BoardAutomationSkipReason | null = null;
+    const missing = evaluation.rows.filter((row) => row.estimateMinutes === null);
+    if (isStoppedByLoopLimits(rule.id, await automationsBehind(tx, input.triggerEventId))) {
+      reason = 'loop_stopped';
+    } else if (evaluation.kind === 'skip') {
+      reason = evaluation.reason;
+    } else {
+      const created = await createOnTarget(tx, ctx, rule, evaluation, io.emit);
+      if ('reason' in created) reason = created.reason;
+      else {
+        createdTaskId = created.task.id;
+        if (missing.length > 0) reason = 'missing_estimate';
+      }
+    }
+
+    const runId = newId();
+    const targetBoardId = evaluation.target?.id ?? null;
+    await tx.insert(boardAutomationRuns).values({
+      id: runId,
+      companyId: actor.companyId,
+      automationId: rule.id,
+      taskId: input.taskId,
+      triggerEventId: input.triggerEventId,
+      outcome: createdTaskId === null ? 'skipped' : 'created',
+      skipReason: reason,
+      createdTaskId,
+      targetBoardId,
+      missingEstimateCount: missing.length,
+      ranAt: ctx.now,
+    });
+    io.emit({
+      type: 'board_automation.ran',
+      entityType: 'board_automation',
+      entityId: rule.id,
+      payload: {
+        taskId: input.taskId,
+        triggerEventId: input.triggerEventId,
+        outcome: createdTaskId === null ? 'skipped' : 'created',
+        skipReason: reason,
+        createdTaskId,
+        targetBoardId,
+        missingTypeIds: missing.map((row) => row.typeId),
+      },
+    });
+    const deliverer = trigger.actorType === 'user' ? trigger.actorId : null;
+    const notices = await noticesOf(tx, rule, input.taskId, deliverer, { createdTaskId, reason });
+    await tell(tx, ctx, runId, rule.id, notices, io.emit);
+    return { createdTaskId, reason };
+  },
+});
+
+async function alreadyRan(
+  tx: Tx,
+  input: { automationId: string; taskId: string; triggerEventId: string },
+): Promise<boolean> {
+  const [run] = await tx
+    .select({ id: boardAutomationRuns.id })
+    .from(boardAutomationRuns)
+    .where(
+      and(
+        eq(boardAutomationRuns.automationId, input.automationId),
+        eq(boardAutomationRuns.triggerEventId, input.triggerEventId),
+        eq(boardAutomationRuns.taskId, input.taskId),
+      ),
+    );
+  return run !== undefined;
+}

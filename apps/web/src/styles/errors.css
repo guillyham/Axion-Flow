@@ -1,0 +1,285 @@
+/* The error registry's screens: what a screen that failed to draw shows instead (ErrorScreen),
+   what a link to something that cannot be shown draws (NotFound.tsx), Configurações › Erros
+   (settings/ErrorsTab.tsx) and Reportar problema. */
+
+/* ---------- A screen that failed to draw ---------- */
+.error-screen {
+  min-height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 16px;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.error-screen__panel {
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  text-align: center;
+}
+
+.error-screen__title {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+}
+
+.error-screen__text {
+  margin: 0;
+  color: var(--color-text-soft);
+  font-size: var(--text-base);
+}
+
+.error-screen__actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+/* ---------- Something a link points to that cannot be shown (NotFound.tsx) ---------- */
+/* The whole screen under the top bar, the panel in its middle. */
+.not-found-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px var(--space-8);
+  background: var(--color-bg);
+}
+
+/* A raised block like a board card: tinted with a lighter top edge in dark, white with an edge
+   all round and a shadow in light (tokens.css, the surface ladder). */
+.not-found {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 32px 28px;
+  border-radius: var(--radius-lg);
+  background: var(--color-column);
+  border-top: 1px solid var(--color-raised-highlight);
+  box-shadow: var(--ring-raised), var(--shadow-2);
+  color: var(--color-text);
+  text-align: center;
+}
+
+/* In a task window the window is the surface: no second panel inside it. */
+.not-found[data-placement='window'] {
+  max-width: 440px;
+  margin: auto;
+  background: transparent;
+  border-top: 0;
+  box-shadow: none;
+}
+
+/* Where the missing card would be: a card's outline, dashed, with its number where a board card
+   shows it (top left, small and muted) and two grey lines for a title. */
+.not-found__ghost {
+  box-sizing: border-box;
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin-bottom: var(--space-9);
+  padding: var(--space-6) var(--space-7) var(--space-7);
+  border: 1.5px dashed var(--color-control-edge);
+  border-radius: var(--radius-card);
+  transform: rotate(-2deg);
+}
+
+.not-found__ghost-number {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.2px;
+  font-variant-numeric: tabular-nums;
+  text-decoration: line-through;
+  text-decoration-color: var(--color-text-off);
+}
+
+.not-found__ghost-line {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-round);
+  background: var(--color-divider);
+}
+
+.not-found__ghost-line--short {
+  width: 60%;
+}
+
+.not-found__title {
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.not-found[data-placement='window'] .not-found__title {
+  font-size: var(--text-heading);
+}
+
+.not-found__text {
+  max-width: 400px;
+  margin: 0;
+  color: var(--color-text-soft);
+  font-size: var(--text-base);
+  line-height: 1.55;
+}
+
+/* Only for administrators: a quieter note under the explanation, set apart by a rule. */
+.not-found__hint {
+  max-width: 400px;
+  margin: var(--space-7) 0 0;
+  padding-top: var(--space-7);
+  border-top: 1px solid var(--color-divider);
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+
+.not-found__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4);
+  margin-top: var(--space-9);
+}
+
+/* The ways on that are links (the board, Eu) look like the button beside them. */
+.not-found__actions a.button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+/* ---------- Configurações › Erros ---------- */
+.error-list__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--text-md);
+  color: var(--color-text-soft);
+}
+
+/* Exportar and Exportar em Markdown, on the right of the section's title. */
+/* Limpar, then the two Exportar buttons, at the right of the section's title. */
+.error-list__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.error-list__export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.error-row__toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.error-row__message {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--text-base);
+}
+
+.error-row__details {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* A row an admin closed reads quieter than the open ones. */
+.error-row[data-status='resolved'] .error-row__message,
+.error-row[data-status='ignored'] .error-row__message {
+  color: var(--color-text-soft);
+}
+
+.error-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) 0 var(--space-6);
+  font-size: var(--text-md);
+  color: var(--color-text-soft);
+}
+
+.error-details__line {
+  margin: 0;
+}
+
+.error-details__occurrences {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.error-occurrence {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-divider);
+}
+
+.error-occurrence p {
+  margin: 0;
+}
+
+.error-occurrence__facts {
+  color: var(--color-text);
+}
+
+.error-occurrence__note {
+  font-style: italic;
+}
+
+.error-occurrence__agent {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.error-occurrence__stack {
+  margin: 0;
+  max-height: 240px;
+  overflow: auto;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--color-field);
+  font-size: var(--text-sm);
+  white-space: pre;
+}
+
+/* ---------- Reportar problema ---------- */
+.report-problem__text {
+  height: auto;
+  padding: var(--space-4) var(--space-5);
+  font: inherit;
+  resize: vertical;
+}

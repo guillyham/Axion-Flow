@@ -1,0 +1,48 @@
+/* Shared react-colorful panel; the library supplies the colour square and hue spectrum. */
+.color-picker-popover {
+  position: fixed;
+  margin: 0;
+  padding: var(--space-6);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-lg);
+  background: var(--color-popover);
+  color: var(--color-text);
+  box-shadow: var(--shadow-2);
+}
+.color-picker {
+  display: grid;
+  gap: var(--space-6);
+  width: 208px;
+}
+.color-picker .react-colorful {
+  width: 100%;
+  height: 172px;
+}
+.color-picker .react-colorful__saturation {
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.color-picker .react-colorful__hue {
+  height: 16px;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+.color-picker .react-colorful__pointer {
+  width: 18px;
+  height: 18px;
+}
+.color-picker__hex {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+.color-picker__hex .input {
+  min-width: 0;
+  width: 100%;
+}
+.color-picker__actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--color-text);
+}

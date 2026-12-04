@@ -1,0 +1,28 @@
+// Secrets kept in the database (the SMTP password) are encrypted with RR_SECRETS_KEY: what is
+// stored never contains the secret, and only the same key reads it back.
+import { decryptSecret, encryptSecret, SecretUnreadableError } from './secrets.js';
+
+const key = '0123456789abcdef'.repeat(4);
+const otherKey = 'fedcba9876543210'.repeat(4);
+
+test('an encrypted secret reads back with the same key, and never contains the secret', () => {
+  const stored = encryptSecret('senha-do-smtp', key);
+
+  expect(stored).toMatch(/^v1\./);
+  expect(stored).not.toContain('senha-do-smtp');
+  expect(decryptSecret(stored, key)).toBe('senha-do-smtp');
+});
+
+test('the same secret encrypts differently every time, so equal passwords do not show', () => {
+  expect(encryptSecret('igual', key)).not.toBe(encryptSecret('igual', key));
+});
+
+test('another key, or a stored value that was changed, cannot be read', () => {
+  const stored = encryptSecret('senha-do-smtp', key);
+  const [version, iv, tag, data] = stored.split('.');
+  const tampered = [version, iv, tag, `${data!.slice(0, -2)}AA`].join('.');
+
+  expect(() => decryptSecret(stored, otherKey)).toThrow(SecretUnreadableError);
+  expect(() => decryptSecret(tampered, key)).toThrow(SecretUnreadableError);
+  expect(() => decryptSecret('not-a-secret', key)).toThrow(SecretUnreadableError);
+});

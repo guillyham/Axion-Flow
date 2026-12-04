@@ -1,0 +1,77 @@
+[
+  {
+    "id": "ana-souza",
+    "name": "Ana Souza",
+    "email": "Ana.Souza@example.com",
+    "avatar_url": null,
+    "is_master": true,
+    "is_manager": false,
+    "is_auditor": false,
+    "time_zone": "America/Sao_Paulo",
+    "language": "pt-BR",
+    "created_at": "2026-07-20T08:13:30-03:00",
+    "shifts": [
+      {
+        "weekday": 1,
+        "work_day": true,
+        "shift_start": "08:00:00",
+        "lunch_start": "12:00:00",
+        "lunch_end": "13:30:00",
+        "shift_end": "18:00:00",
+        "work_time": 30600
+      }
+    ],
+    "team_ids": [148472],
+    "led_team_ids": []
+  },
+  {
+    "id": "bruno-lima",
+    "name": "Bruno Lima",
+    "email": "bruno@example.com",
+    "avatar_url": null,
+    "is_master": false,
+    "is_manager": true,
+    "is_auditor": false,
+    "time_zone": "America/Sao_Paulo",
+    "language": "pt-BR",
+    "created_at": "2026-07-20T08:13:30-03:00",
+    "shifts": [
+      {
+        "weekday": 1,
+        "work_day": true,
+        "shift_start": "08:00:00",
+        "lunch_start": "12:00:00",
+        "lunch_end": "13:30:00",
+        "shift_end": "18:00:00",
+        "work_time": 30600
+      }
+    ],
+    "team_ids": [425199],
+    "led_team_ids": []
+  },
+  {
+    "id": "carla-dias--2",
+    "name": "Carla Dias",
+    "email": "carla@example.com",
+    "avatar_url": null,
+    "is_master": false,
+    "is_manager": false,
+    "is_auditor": false,
+    "time_zone": "America/Sao_Paulo",
+    "language": "pt-BR",
+    "created_at": "2026-07-20T08:13:30-03:00",
+    "shifts": [
+      {
+        "weekday": 1,
+        "work_day": true,
+        "shift_start": "08:00:00",
+        "lunch_start": "12:00:00",
+        "lunch_end": "13:30:00",
+        "shift_end": "18:00:00",
+        "work_time": 30600
+      }
+    ],
+    "team_ids": [425199],
+    "led_team_ids": []
+  }
+]

@@ -1,0 +1,909 @@
+/* The top bar's own parts and the board's tools on the tab strip, measured on the Fluxo prototype
+   (blk-dark.html, l-dark.html, tab-dark.html, board.dc.html): the sections (Quadros, Empresa ▾,
+   Equipes, Eu), "Buscar em tudo", "Nova tarefa", the notifications bell, the lost-connection line,
+   "Todas / Só as minhas", the ⚠ alerts, the strip tools, the task tabs' timer dots and the strip's +.
+   The panels those tools open are in panels.css. */
+
+/* ---------- Top bar ---------- */
+.topbar__row {
+  position: relative;
+}
+
+/* The Axion Flow mark before the sections (src/brand/TopBarBrand.tsx), in the text colour. */
+.topbar__brand {
+  width: 32px;
+  height: 32px;
+  margin-right: var(--space-4);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+}
+
+.topbar__brand:hover {
+  background: var(--color-hover);
+}
+
+/* While the assistant is open its bubble has flown out: the empty dock stays faintly drawn. */
+.topbar__brand--away .topbar__brand-mark {
+  opacity: 0.3;
+}
+
+/* 28 px: the mark (an A and an F on one stem) is tall and narrow, and at 22 px it read as a faint
+   line (2026-11-29). */
+.topbar__brand-mark {
+  width: 28px;
+  height: 28px;
+}
+
+.topbar__nav {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.topbar__link {
+  padding: var(--space-4) var(--space-6);
+  border-radius: var(--radius-md);
+  color: var(--color-text-soft);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.topbar__link:hover {
+  background: var(--color-hover);
+}
+
+.topbar__link--current {
+  background: var(--color-nav-current);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* Empresa ▾: a button that looks like the section links, a little brighter (board.dc.html). */
+.empresa {
+  position: relative;
+}
+
+.empresa__button {
+  height: 34px;
+  padding: 0 var(--space-5) 0 var(--space-6);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+
+.empresa__button[aria-expanded='true'] {
+  background: var(--color-popover);
+}
+
+.empresa__button .icon {
+  transition: transform 120ms ease;
+}
+
+.empresa__button[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+
+.empresa__menu {
+  left: 0;
+  right: auto;
+  width: 220px;
+  min-width: 0;
+}
+
+.empresa__menu .menu__item {
+  height: 38px;
+  padding: 0 var(--space-6);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+}
+
+/* ---------- Buscar em tudo: centred on the bar, whatever is left and right of it ---------- */
+/* Centred by its left edge, not by a transform: a transform would hold the results panel, which is
+   fixed to the window (useScreenPlacement), to the field's box instead, and push it off the
+   window's right edge (window-size sweep, 2026-12-03). The z-index keeps the results over the tab
+   strip, later in the page. */
+.search-everything {
+  position: absolute;
+  z-index: 30;
+  top: 7px;
+  left: calc(50% - 180px);
+  width: 360px;
+}
+
+/* Centred, the field covered Eu below about 1,100 px (the sections take 360 px on the left, the
+   buttons 230 px on the right; top-bar-narrow.regression.spec.ts). There it takes its place in the
+   row between them instead, as wide as the room left allows, never wider than when centred. */
+@media (max-width: 1140px) {
+  .search-everything {
+    position: relative;
+    top: auto;
+    left: auto;
+    flex: 0 1 360px;
+    min-width: 0;
+    width: auto;
+    margin: 0 var(--space-6);
+  }
+}
+
+.search-everything__field {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-md);
+  background: var(--color-column);
+  box-shadow: var(--ring-borderless-field);
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+
+.search-everything__field:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.search-everything__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  outline: none;
+}
+
+.search-everything__input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+/* The results: wider than the field (a task needs its title and its board on one row), centred
+   under it, styled like the prototype's popovers (Notificações). */
+.search-everything__panel {
+  position: absolute;
+  top: 38px;
+  left: 50%;
+  z-index: 30;
+  width: 520px;
+  max-width: calc(100vw - 32px);
+  max-height: min(560px, calc(100vh - 80px));
+  overflow-y: auto;
+  padding: var(--space-3);
+  transform: translateX(-50%);
+  background: var(--color-popover);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.search-everything__group + .search-everything__group {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-popover-edge);
+}
+
+.search-everything__heading {
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+}
+
+.search-everything__option {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.search-everything__option:hover,
+.search-everything__option[aria-selected='true'] {
+  background: var(--color-hover);
+}
+
+/* Projects, clients and people have no screen yet: shown, but not something to open. */
+.search-everything__option[aria-disabled='true'] {
+  cursor: default;
+}
+
+.search-everything__option[aria-disabled='true']:hover {
+  background: transparent;
+}
+
+.search-everything__option > .icon {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.search-everything__number {
+  flex: none;
+  min-width: 52px;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.search-everything__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.search-everything__title,
+.search-everything__context {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-everything__title {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+.search-everything__context {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+/* Delivered tasks come after the open ones, quieter. */
+.search-everything__option--delivered .search-everything__title {
+  color: var(--color-text-soft);
+}
+
+.search-everything__urgent {
+  flex: none;
+  display: flex;
+  color: var(--color-urgent);
+}
+
+.search-everything__match {
+  padding: 0;
+  border-radius: 2px;
+  background: var(--color-info-tint);
+  color: inherit;
+  font-weight: var(--weight-semibold);
+}
+
+.search-everything__empty {
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+
+.topbar__end {
+  gap: 0;
+}
+
+.topbar__new-task {
+  height: 32px;
+  white-space: nowrap;
+}
+
+/* The + shows only when a phone-wide window leaves room for the icon alone (below). */
+.topbar__new-task .icon {
+  display: none;
+}
+
+.topbar__end .icon-button {
+  width: 36px;
+}
+
+.topbar__end .account {
+  margin-left: var(--space-4);
+}
+
+/* Only shown while the live connection is lost: a pill, so it reads as a state, not a link. */
+.topbar__end .live-status {
+  height: 26px;
+  margin-right: var(--space-6);
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-round);
+  color: var(--color-text-soft);
+}
+
+/* The account button; task.css gives other avatars a person's colour. */
+.account .avatar {
+  background: var(--color-input-edge);
+  color: var(--color-text);
+}
+
+/* ---------- Notifications bell (board.dc.html) ---------- */
+.bell {
+  position: relative;
+  margin-left: var(--space-4);
+}
+
+.bell + .icon-button {
+  margin-left: var(--space-2);
+}
+
+.bell__button {
+  position: relative;
+}
+
+.bell__button[aria-expanded='true'] {
+  background: var(--color-hover);
+}
+
+.bell__dot {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-round);
+  background: var(--color-urgent);
+  box-shadow: 0 0 0 2px var(--color-bar);
+}
+
+.bell__panel {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  z-index: 30;
+  width: 400px;
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-popover);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+}
+
+.bell__header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: var(--space-6) var(--space-7);
+  border-bottom: 1px solid var(--color-popover-edge);
+}
+
+.bell__title {
+  font-weight: var(--weight-semibold);
+}
+
+.bell__read-all {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-link);
+  font-size: var(--text-sm);
+}
+
+.bell__read-all:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.bell__empty {
+  margin: 0;
+  padding: var(--space-7);
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+
+.bell__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+/* "Notificações do sistema": the switch at the panel's foot, under the list. */
+.bell__footer {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-7);
+  border-top: 1px solid var(--color-popover-edge);
+  font-size: var(--text-md);
+}
+
+.bell__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.notification + .notification {
+  border-top: 1px solid var(--color-popover-edge);
+}
+
+.notification--unread {
+  background: var(--color-hover);
+}
+
+.notification__link {
+  display: flex;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-7);
+  color: var(--color-text-soft);
+  text-decoration: none;
+}
+
+.notification__link:hover {
+  background: var(--color-hover);
+}
+
+.notification__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: var(--radius-round);
+}
+
+.notification--unread .notification__dot {
+  background: var(--color-urgent);
+}
+
+.notification__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+.notification__text strong {
+  color: var(--color-text);
+}
+
+.notification__when {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+/* ---------- The board's tools on the tab strip ---------- */
+.strip-tools {
+  flex: none;
+  margin-left: auto;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.segmented {
+  display: flex;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--color-column);
+}
+
+.segmented__option {
+  height: 30px;
+  padding: 0 var(--space-6);
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+
+.segmented__option[aria-pressed='true'] {
+  background: var(--color-pill);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.strip-tool {
+  width: 34px;
+  height: 34px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-pill);
+  border-radius: var(--radius-md);
+  padding: 0;
+  background: transparent;
+  color: var(--color-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.strip-tool:hover {
+  background: var(--color-hover);
+}
+
+.strip-tool[aria-expanded='true'] {
+  border-color: var(--color-control-active-edge);
+  background: var(--color-popover);
+}
+
+/* ⚠ with the number of tasks that need attention; the reasons show while hovered or focused. */
+.board-alerts {
+  position: relative;
+}
+
+.board-alerts__button {
+  height: 34px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-urgent-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-urgent-tint);
+  color: var(--color-alert-text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Nothing needs attention: the strip's plain look instead of the red one. */
+.board-alerts__button.is-calm {
+  border-color: var(--color-control-edge);
+  background: transparent;
+  color: var(--color-text-soft);
+}
+
+/* The top padding bridges the gap to the button, so the pointer can move onto the list. */
+.board-alerts__tooltip {
+  position: absolute;
+  top: 34px;
+  right: 0;
+  z-index: 30;
+  width: 240px;
+  padding-top: 10px;
+}
+
+.board-alerts__panel {
+  padding: var(--space-3);
+  background: var(--color-popover);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.board-alerts__heading {
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.board-alerts__row {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-4);
+  font-size: var(--text-md);
+}
+
+.board-alerts__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-round);
+}
+
+.board-alerts__dot--urgent {
+  background: var(--color-urgent);
+}
+
+.board-alerts__dot--late {
+  background: var(--color-warning);
+}
+
+.board-alerts__dot--blocked {
+  background: var(--color-blocked);
+}
+
+.board-alerts__count {
+  margin-left: auto;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Task tabs: the timer's dot and the head of the list of all tabs ---------- */
+.timer-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-round);
+}
+
+.timer-dot--running {
+  background: var(--color-live);
+  box-shadow: 0 0 0 3px var(--color-live-ring);
+}
+
+.timer-dot--paused {
+  width: 7px;
+  height: 7px;
+  background: var(--color-warning);
+}
+
+.tabs-all__header {
+  display: flex;
+  align-items: center;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.tabs-all__close-all {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-link);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* ---------- The board tab's ▾ switcher (board.dc.html): only the boards, the current one marked ---------- */
+/* With 130+ boards the popover would run off the window: it stops at 70% of the window's height,
+   and short of the bottom edge on a short window (the tab strip ends about 100px down), and its
+   list scrolls inside it. The page behind it never grows. */
+.board-switcher {
+  display: flex;
+  flex-direction: column;
+  max-height: min(70vh, calc(100vh - 120px));
+}
+
+.board-switcher__search {
+  flex: none;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-input-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-column);
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+
+.board-switcher__search:focus-within {
+  box-shadow: 0 0 0 2px var(--color-focus);
+}
+
+.board-switcher__search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+}
+
+.board-switcher__search input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.board-switcher__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.board-switcher__row {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-md);
+}
+
+.board-switcher__row:hover,
+.board-switcher__row:has([aria-selected='true']) {
+  background: var(--color-hover);
+}
+
+/* The row carries the hover face, so the name cell keeps none of its own. */
+.board-switcher__item,
+.board-switcher__item:hover,
+.board-switcher__item[aria-current='page'] {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 40px;
+  padding: 0 var(--space-3) 0 var(--space-5);
+  background: transparent;
+  font-weight: var(--weight-regular);
+  cursor: pointer;
+}
+
+.board-switcher__item[aria-current='page'] {
+  font-weight: var(--weight-semibold);
+}
+
+.board-switcher__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-switcher__cell {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+
+.board-switcher__visibility {
+  display: flex;
+  padding: 0 var(--space-2);
+  color: var(--color-link);
+}
+
+.board-switcher__star {
+  width: 30px;
+  height: 30px;
+  margin-right: var(--space-2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.board-switcher__star:hover {
+  color: var(--color-text);
+}
+
+.board-switcher__star:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.board-switcher__star--on,
+.board-switcher__star--on:hover {
+  color: var(--color-warning);
+}
+
+.board-switcher__note {
+  margin-left: auto;
+  padding-left: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: var(--weight-regular);
+}
+
+.board-switcher__empty {
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+
+.board-switcher__item[aria-current='page'] {
+  font-weight: var(--weight-semibold);
+}
+
+.board-switcher__note {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: var(--weight-regular);
+}
+.board-switcher__lock {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-muted);
+}
+.board-switcher__lock svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Narrow windows (owner report, 2026-12-03) ----------
+   Below 780 px the sections, the search and the buttons on the right no longer fit one row: at
+   450 px the buttons were pushed off the window's right edge and the page scrolled sideways. The
+   row wraps instead: the sections stay on the first line and the search, as wide as the room
+   left, moves to the second with the buttons (top-bar-narrow.regression.spec.ts). */
+@media (max-width: 780px) {
+  .topbar__row {
+    height: auto;
+    min-height: var(--bar-height);
+    flex-wrap: wrap;
+    row-gap: var(--space-3);
+    padding: var(--space-3) var(--space-6);
+  }
+
+  .search-everything {
+    flex: 1 1 120px;
+    margin: 0 var(--space-4) 0 0;
+  }
+}
+
+/* Phone-wide: "Nova tarefa" becomes its + (the name stays, hidden, for screen readers),
+   and the icon buttons close up, so the search keeps a usable width beside them. */
+@media (max-width: 520px) {
+  .topbar__new-task {
+    width: 32px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  .topbar__new-task .icon {
+    display: block;
+  }
+
+  .topbar__new-task-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .topbar__end {
+    gap: var(--space-2);
+  }
+
+  .topbar__end .icon-button {
+    width: 32px;
+  }
+
+  .topbar__end .account,
+  .bell {
+    margin-left: 0;
+  }
+
+  /* The tab row: the board tab's name shortens, so the open-tabs count beside it stays clear of
+     the board's tools instead of sliding under them, where it could not be clicked. A width cap,
+     not a shrinking tab: the count's room must come from the task tabs alone, or deciding whether
+     to show it (useTabOverflow.ts) flips back and forth for good. */
+  .tabbar {
+    padding: 0 var(--space-4);
+  }
+
+  .strip-tools {
+    gap: var(--space-2);
+  }
+
+  .board-tab {
+    max-width: 132px;
+  }
+
+  .board-tab__link,
+  .board-tab__name {
+    min-width: 0;
+  }
+
+  .board-tab__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

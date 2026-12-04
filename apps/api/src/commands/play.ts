@@ -1,0 +1,161 @@
+// The stage moves of the Play rule (spec §19, "Play", on for every board): what `time.start` does
+// to stages before it starts the timer, inside the same transaction.
+//
+// 1. Play on a task in a `not_counting` or `paused` stage moves it to the board's working stage,
+//    its first `counting` stage by position (boards have no "default working stage" column yet).
+//    A board with no counting stage keeps the task where it is: the timer still starts. A working
+//    stage whose column rules the task does not meet refuses the play, as any move into it.
+// 2. The person's task that was counting stops (`switched`, naming the task played instead) and
+//    moves to its board's paused stage, its first `paused` stage. It stays where it is when it is not in a counting stage, when its board has no
+//    paused stage, when someone else's timer still runs on it (the move would stop theirs too),
+//    when the person may not move tasks there, or when it does not meet the paused column's rules.
+//
+// 3. Play on a task nobody is assigned to assigns the person (`task.assigned`): their time counts
+//    on it, so it is theirs. Play on a task assigned only to others is refused before this
+//    (`cannot_track_time`).
+//
+// Both moves go through `tasks.move` itself, so they are ordinary moves: the same permissions,
+// guard rules, locks (stage, then task) and `task.moved` events; the paused stage stops the timer
+// as any move into it does (point 3).
+import { boardStages, tasks, timeEntries, type Tx } from '@rr/db';
+import { AppError } from '@rr/shared';
+import { and, asc, eq, isNull, ne } from 'drizzle-orm';
+import type { CommandContext, CommandIO } from './bus.js';
+import { unmetColumnRules } from './column-rules.js';
+import {
+  assertCanBeAssigned,
+  assertCanMoveOn,
+  assertCanWriteTask,
+  assign,
+  assigneesOf,
+  moveTask,
+  visibleTaskByNumber,
+  type TaskRow,
+} from './tasks.js';
+
+type StageBehaviour = 'not_counting' | 'counting' | 'paused' | 'done';
+
+async function behaviourOf(tx: Tx, stageId: string): Promise<StageBehaviour | undefined> {
+  const [stage] = await tx
+    .select({ timeBehaviour: boardStages.timeBehaviour })
+    .from(boardStages)
+    .where(eq(boardStages.id, stageId));
+  return stage?.timeBehaviour as StageBehaviour | undefined;
+}
+
+/** The board's first stage with this time behaviour, by position; undefined when it has none. */
+async function firstStageOf(
+  tx: Tx,
+  boardId: string,
+  behaviour: StageBehaviour,
+): Promise<string | undefined> {
+  const [stage] = await tx
+    .select({ id: boardStages.id })
+    .from(boardStages)
+    .where(and(eq(boardStages.boardId, boardId), eq(boardStages.timeBehaviour, behaviour)))
+    .orderBy(asc(boardStages.position))
+    .limit(1);
+  return stage?.id;
+}
+
+/** Point 1: the task played moves to its board's working stage, when it is not counting. */
+export async function moveToWorkingStage(
+  tx: Tx,
+  ctx: CommandContext,
+  io: CommandIO,
+  task: TaskRow,
+  overrideColumnRules: boolean,
+): Promise<void> {
+  const behaviour = await behaviourOf(tx, task.stageId);
+  if (behaviour !== 'not_counting' && behaviour !== 'paused') return;
+  const workingStageId = await firstStageOf(tx, task.boardId, 'counting');
+  if (workingStageId === undefined) return;
+  const move = { number: task.number, stageId: workingStageId, overrideColumnRules };
+  await moveTask.run(tx, ctx, move, io);
+}
+
+/** Whether anyone but `userId` has a timer running on the task. */
+async function othersCountOn(tx: Tx, taskId: string, userId: string): Promise<boolean> {
+  const [other] = await tx
+    .select({ id: timeEntries.id })
+    .from(timeEntries)
+    .where(
+      and(
+        eq(timeEntries.taskId, taskId),
+        isNull(timeEntries.endedAt),
+        ne(timeEntries.userId, userId),
+      ),
+    )
+    .limit(1);
+  return other !== undefined;
+}
+
+/** Whether the actor may move the task at all; a refusal here only skips the pause move. */
+async function mayMove(tx: Tx, ctx: CommandContext, task: TaskRow): Promise<boolean> {
+  try {
+    await visibleTaskByNumber(tx, ctx.actor, task.number);
+    await assertCanWriteTask(tx, ctx.actor, task);
+    await assertCanMoveOn(tx, ctx.actor, task.boardId);
+    return true;
+  } catch (error) {
+    if (error instanceof AppError) return false;
+    throw error;
+  }
+}
+
+/**
+ * Point 2, first half: whether the task the person was counting on goes to its board's paused
+ * stage, and which. When it does, that stage and the task are locked here (stage, then task, as
+ * `tasks.move` takes them), so `time.start` can stop the timer itself, naming the task played
+ * instead, before `movePausedTask` makes the move. Null: the task stays where it is.
+ */
+export async function pausedStageFor(
+  tx: Tx,
+  ctx: CommandContext,
+  task: TaskRow,
+  userId: string,
+): Promise<string | null> {
+  if ((await behaviourOf(tx, task.stageId)) !== 'counting') return null;
+  const pausedStageId = await firstStageOf(tx, task.boardId, 'paused');
+  if (pausedStageId === undefined) return null;
+  if (!(await mayMove(tx, ctx, task))) return null;
+  // A paused column with rules the task does not meet keeps it where it is: pausing it is a side
+  // effect of playing another task, nobody chose to move it there.
+  if ((await unmetColumnRules(tx, task, pausedStageId)).length > 0) return null;
+  await tx
+    .select({ id: boardStages.id })
+    .from(boardStages)
+    .where(eq(boardStages.id, pausedStageId))
+    .for('update');
+  await tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, task.id)).for('update');
+  // Asked under the task's lock: nobody can start a timer on it meanwhile.
+  if (await othersCountOn(tx, task.id, userId)) return null;
+  return pausedStageId;
+}
+
+/** Point 2, second half: the move itself, an ordinary `tasks.move`. */
+export async function movePausedTask(
+  tx: Tx,
+  ctx: CommandContext,
+  io: CommandIO,
+  task: TaskRow,
+  pausedStageId: string,
+): Promise<void> {
+  await moveTask.run(tx, ctx, { number: task.number, stageId: pausedStageId }, io);
+}
+
+/** Point 3: the person who plays a task nobody is assigned to becomes its assignee. */
+export async function assignIfNobodyIs(
+  tx: Tx,
+  ctx: CommandContext,
+  io: CommandIO,
+  task: TaskRow,
+  userId: string,
+): Promise<void> {
+  // Locked first, so two people playing it at once do not both find it unassigned.
+  await tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, task.id)).for('update');
+  const assigned = await assigneesOf(tx, task.id);
+  if (assigned.length > 0) return;
+  await assertCanBeAssigned(tx, ctx.actor, task.boardId, [userId]);
+  await assign(tx, io.emit, task.id, [userId], 0, ctx.now);
+}

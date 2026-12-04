@@ -1,0 +1,34 @@
+{
+  "name": "@rr/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts",
+    "./temp-dirs": "./src/temp-dirs.ts",
+    "./temp-dirs-vitest": "./src/temp-dirs-vitest.ts",
+    "./vector-testing": "./src/vector-testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "drizzle-kit": "drizzle-kit",
+    "migrate": "tsx src/migrate.ts",
+    "check": "tsx src/integrity-check.ts",
+    "report-reader": "tsx src/report-reader.ts"
+  },
+  "dependencies": {
+    "@rr/shared": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.16",
+    "@types/pg": "8.20.0",
+    "drizzle-kit": "0.31.11",
+    "embedded-postgres": "17.12.0-beta.19",
+    "signal-exit": "4.1.0",
+    "tsx": "4.23.15"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,2059 @@
+/*
+ * The task screen (docs/design/2026-11-27-fluxo/task.dc.html), the same in the task tab and in
+ * the task window (spec §25): only .task-page and .task-window differ, and only around it.
+ * Colours, type and sizes come from tokens.css only.
+ */
+
+/* ---------- Where the screen sits ---------- */
+.description-history {
+  min-width: 0;
+}
+.description-history__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 26px;
+}
+.description-history__toggle {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.description-history__toggle:hover {
+  background: var(--color-hover);
+  color: var(--color-link);
+}
+.description-history__toggle span {
+  display: inline-block;
+}
+.description-history__toggle[aria-expanded='true'] span {
+  transform: rotate(90deg);
+}
+.description-history__sentence {
+  flex: 1;
+  min-width: 0;
+}
+/* "· escreveu a descrição em 6 etapas" after "criou a tarefa": the creator's first writing. */
+.description-history__written {
+  color: var(--color-text-muted);
+}
+.description-history__detail {
+  padding-block: var(--space-4) var(--space-6);
+  white-space: normal;
+}
+.description-history__hint {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+}
+.description-history__scroll {
+  overflow-x: auto;
+}
+.description-history__more {
+  margin-top: var(--space-4);
+}
+.description-history__diff {
+  width: 100%;
+  min-width: 560px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  border: 1px solid var(--color-control-edge);
+  color: var(--color-text);
+}
+.description-history__diff th {
+  text-align: left;
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-hover);
+  font-size: var(--text-sm);
+}
+.description-history__diff td {
+  padding: 0;
+  vertical-align: top;
+}
+.description-history__diff th + th,
+.description-history__diff td + td {
+  border-inline-start: 1px solid var(--color-control-edge);
+}
+.description-history__diff [data-change='before'] {
+  background: var(--color-danger-tint);
+}
+.description-history__diff [data-change='after'] {
+  background: var(--color-live-tint);
+}
+.description-history__diff [data-empty] {
+  background: repeating-linear-gradient(
+    135deg,
+    transparent,
+    transparent 3px,
+    var(--color-divider) 3px,
+    var(--color-divider) 4px
+  );
+}
+.description-history__line {
+  display: flex;
+  min-height: 30px;
+  line-height: 1.65;
+}
+.description-history__number {
+  flex: none;
+  width: 58px;
+  padding: var(--space-2) var(--space-3);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-soft);
+  user-select: none;
+}
+.description-history__content {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) var(--space-4);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.description-history__content .rich-text__body .tiptap {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.description-history__content .rich-text__body .tiptap > :first-child {
+  margin-top: 0;
+}
+.description-history__content .rich-text__body .tiptap > :last-child {
+  margin-bottom: 0;
+}
+.description-history__context td {
+  border-block: 1px solid var(--color-divider);
+  background: var(--color-card);
+}
+.description-history__context button {
+  display: block;
+  width: 100%;
+  padding: var(--space-3) var(--space-5);
+  border: 0;
+  background: transparent;
+  color: var(--color-link);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.description-history del {
+  background: color-mix(in srgb, var(--color-danger-text) 20%, transparent);
+  color: var(--color-danger-text);
+  text-decoration: none;
+}
+.description-history ins {
+  background: color-mix(in srgb, var(--color-live) 30%, transparent);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.task-description__editing {
+  margin-left: auto;
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  max-width: 50%;
+}
+.task-description__edit:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.task-edit-conflict {
+  margin-block: var(--space-6);
+  padding: var(--space-6);
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: var(--shadow-popover);
+  overflow-x: auto;
+}
+
+.task-edit-conflict table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.task-edit-conflict th:first-child {
+  width: 18%;
+}
+.task-edit-conflict__author,
+.task-conflict-diff__note {
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  margin: 0 0 var(--space-4);
+}
+.task-conflict-diff mark,
+.task-edit-conflict__legend mark {
+  padding-inline: var(--space-1);
+  background: var(--color-live-tint);
+  color: var(--color-text);
+  box-shadow: inset 0 -2px var(--color-live);
+}
+.task-conflict-diff del,
+.task-edit-conflict__legend del {
+  padding-inline: var(--space-1);
+  background: var(--color-danger-tint);
+  color: var(--color-danger-text);
+}
+.task-conflict-diff__passages {
+  display: grid;
+  gap: var(--space-5);
+}
+.task-conflict-diff__passage {
+  padding: var(--space-4);
+  border-inline-start: 3px solid var(--color-warning);
+  background: var(--color-surface);
+}
+.task-conflict-diff__removed-preview,
+.task-conflict-diff__added-preview {
+  padding: var(--space-4);
+  border: 1px solid var(--color-control-edge);
+  overflow: auto;
+}
+.task-conflict-diff__removed-preview {
+  border-inline-start: 3px solid var(--color-danger-text);
+}
+.task-conflict-diff__added-preview {
+  border-inline-start: 3px solid var(--color-live);
+}
+.task-edit-conflict th,
+.task-edit-conflict td {
+  padding: var(--space-5);
+  border: 1px solid var(--color-control-edge);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.task-edit-conflict__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-5);
+  margin-top: var(--space-6);
+}
+
+.task-page {
+  display: flex;
+}
+
+.task-window {
+  /* board.dc.html: 1376×852 on a 1440×900 screen. */
+  width: calc(100vw - 2 * var(--task-window-margin));
+  height: calc(100vh - 2 * var(--task-window-margin-top));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--color-popover-edge);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+}
+
+/* Only while open: a closed <dialog> keeps the browser's display: none. */
+.task-window[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.task-window::backdrop {
+  background: var(--color-backdrop);
+}
+
+.task-window__bar {
+  flex: none;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) 0 var(--space-8);
+  border-bottom: 1px solid var(--color-divider);
+  font-size: var(--text-md);
+  color: var(--color-text-muted);
+}
+
+.task-window__number {
+  color: var(--color-text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.task-window__spacer {
+  flex: 1;
+}
+
+.task-window__open-tab {
+  height: var(--control-height);
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-soft);
+  text-decoration: none;
+  /* "Mover para mini janela" is a <button>: without these the browser's own button face shows
+     (a mid grey in dark mode) and fails AA contrast. */
+  background: none;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.task-window__open-tab:hover,
+.task-window__close:hover {
+  background: var(--color-hover);
+}
+
+.task-window__close {
+  color: var(--color-text-soft);
+}
+
+/* ---------- The screen: main part and details column ---------- */
+.task-screen {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.task-screen__state {
+  margin: 0;
+  padding: var(--space-9);
+}
+
+.task-screen__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  padding: var(--space-9) 40px 0 48px;
+  overflow-y: auto;
+  /* The description keeps its text in place itself when its toolbar comes and goes
+     (useTextStaysInPlace.ts); the browser's own anchoring would move it a second time. */
+  overflow-anchor: none;
+}
+
+.task-screen__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.task-screen__header .error-text {
+  margin: 0;
+}
+
+/* The main assignee's avatar, then the title (the user's ask: who has the task, at a glance). */
+.task-screen__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.task-screen__owner {
+  flex: none;
+  display: flex;
+}
+
+.task-screen__title-row > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-title {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin: 0;
+  font-size: var(--text-task-title);
+  line-height: 1.2;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.3px;
+}
+
+.task-title__button {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.task-title__button[aria-expanded='true'] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.task-title__edit {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-top: var(--space-2);
+}
+
+.task-title__input {
+  width: 100%;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-input-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-field);
+  font-size: var(--text-task-title);
+  line-height: 1.2;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.3px;
+}
+
+.task-screen__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  font-size: var(--text-md);
+  color: var(--color-text-muted);
+}
+
+.task-screen__saved {
+  margin-left: auto;
+  flex: none;
+}
+
+/* ---------- Parts: Descrição, Comentários, Anexos, Registro ---------- */
+/* The tabs, and at their right who else is here now (Presence), on one line. */
+.task-parts-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.task-parts {
+  display: flex;
+  gap: 22px;
+}
+
+.presence {
+  margin: 0 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--text-md);
+  color: var(--color-text-muted);
+}
+
+.presence__avatars {
+  display: flex;
+}
+
+.presence__person + .presence__person {
+  margin-left: -5px;
+}
+
+.presence__person .avatar {
+  box-shadow: 0 0 0 2px var(--color-bg);
+}
+
+.task-parts__tab {
+  margin-bottom: -1px;
+  padding: var(--space-4) 0 var(--space-5);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.task-parts__tab[aria-selected='true'] {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  border-bottom-color: var(--color-text);
+}
+
+.task-parts__count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--color-pill);
+  color: var(--color-text-soft);
+  font-size: 11.5px;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.task-parts__panel {
+  flex: 1;
+  min-height: 0;
+  margin-bottom: var(--space-8);
+  display: flex;
+  flex-direction: column;
+}
+
+.task-description {
+  flex: 1;
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Editar: a pencil at the right end of the tab row while Descrição is read (Concluir sits in the
+   toolbar instead). Shorter than the tabs, so the row keeps its height when it hides. */
+.task-description__edit {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.presence + .task-description__edit,
+.task-description__editing + .task-description__edit {
+  margin-left: 0;
+}
+
+.task-description__edit:hover,
+.task-description__edit:focus-visible {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+/* A finished task: in Editar's place, a quiet hint and Reabrir (packages/db/src/editability.ts). */
+.task-description__locked {
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.presence + .task-description__locked {
+  margin-left: 0;
+}
+
+.task-description__reopen {
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-link);
+  font: inherit;
+  font-weight: var(--weight-medium);
+}
+
+.task-description__reopen:hover,
+.task-description__reopen:focus-visible {
+  background: var(--color-hover);
+}
+
+.task-description__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.task-description__text > .rich-text {
+  flex: 1;
+}
+
+.task-description__text[hidden] {
+  display: none;
+}
+
+/* No description yet, while reading: the prompt is the way in to writing one. */
+.task-description__empty {
+  flex: 1;
+  min-height: 240px;
+  padding: 18px 32px;
+  border: 1px dashed var(--color-divider);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: 15.5px;
+  text-align: left;
+  display: flex;
+  align-items: flex-start;
+  cursor: text;
+}
+
+/* While editing a long description the toolbar, with Concluir, stays at the top of the column. */
+.task-description .rich-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--space-2) 0;
+  background: var(--color-surface);
+}
+
+/* The task screen's Descrição: the editor's text box, larger, as the prototype's text area. */
+.task-description .rich-text__content {
+  min-height: 240px;
+  padding: 18px 32px var(--space-9);
+  border-color: var(--color-divider);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  font-size: 15.5px;
+  line-height: 1.65;
+}
+
+/* ---------- Registro ---------- */
+.task-log {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.task-log__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.task-log__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.task-log__chip {
+  height: 28px;
+  padding: 0 var(--space-6);
+  border: 1px solid var(--color-input-edge);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+}
+
+.task-log__chip:hover {
+  background: var(--color-hover);
+}
+
+.task-log__chip[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.task-log__note {
+  /* Its own line under the chips (the user's layout, 2026-11-29). */
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.task-log__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-card);
+}
+
+.task-log__entry,
+.task-log__empty {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-6);
+  padding: 11px var(--space-7);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.task-log__empty {
+  color: var(--color-text-muted);
+}
+
+.task-log__entry + .task-log__entry {
+  border-top: 1px solid var(--color-divider);
+}
+
+.task-log__mark {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: var(--radius-round);
+  background: var(--color-hover);
+  color: var(--color-text-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: var(--weight-bold);
+}
+
+.task-log__mark[data-tone='info'] {
+  background: var(--color-info-tint);
+  color: var(--color-info-text);
+}
+
+.task-log__mark[data-tone='live'] {
+  background: var(--color-live-tint);
+  color: var(--color-live);
+}
+
+.task-log__mark[data-tone='danger'] {
+  background: var(--color-danger-tint);
+  color: var(--color-danger-text);
+}
+
+.task-log__what {
+  flex: 1;
+  min-width: 0;
+  padding-top: 3px;
+  color: var(--color-text-soft);
+}
+
+.task-log__when {
+  flex: none;
+  padding-top: 3px;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lista / Árvore: a two-part switch after the chips, in the chips' shape. */
+.task-log__views {
+  flex: none;
+  display: flex;
+  border: 1px solid var(--color-input-edge);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.task-log__view {
+  height: 26px;
+  padding: 0 var(--space-6);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+}
+
+.task-log__view + .task-log__view {
+  border-left: 1px solid var(--color-input-edge);
+}
+
+.task-log__view:hover {
+  background: var(--color-hover);
+}
+
+.task-log__view[aria-pressed='true'] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+/* ---------- Registro as a tree ---------- */
+.task-tree {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-card);
+}
+
+.task-tree__canvas {
+  position: relative;
+}
+
+.task-tree [data-lane='1'] {
+  --lane-colour: var(--color-lane-1);
+}
+.task-tree [data-lane='2'] {
+  --lane-colour: var(--color-lane-2);
+}
+.task-tree [data-lane='3'] {
+  --lane-colour: var(--color-lane-3);
+}
+.task-tree [data-lane='4'] {
+  --lane-colour: var(--color-lane-4);
+}
+.task-tree [data-lane='5'] {
+  --lane-colour: var(--color-lane-5);
+}
+.task-tree [data-lane='6'] {
+  --lane-colour: var(--color-lane-6);
+}
+
+.task-tree__graph {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.task-tree__line {
+  fill: none;
+  stroke: var(--lane-colour);
+  stroke-width: 2;
+}
+
+.task-tree__line--stub {
+  stroke-dasharray: 4 3;
+}
+
+.task-tree__dot {
+  fill: var(--lane-colour);
+  stroke: var(--color-bg);
+  stroke-width: 2;
+}
+
+/* A task's first commit is a ring; a delivery a larger dot; the stub a dashed ring. */
+.task-tree__dot--created {
+  fill: var(--color-bg);
+  stroke: var(--lane-colour);
+}
+
+.task-tree__dot--delivered {
+  stroke: var(--lane-colour);
+  stroke-width: 1;
+}
+
+.task-tree__dot--stub {
+  fill: var(--color-bg);
+  stroke: var(--lane-colour);
+  stroke-dasharray: 3 2;
+}
+
+.task-tree__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Collapsed headers stay 40px; actual row heights also include expanded history details. */
+.task-tree__row {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-7) 0 var(--tree-graph-width);
+  font-size: 13.5px;
+}
+
+.task-tree__row + .task-tree__row {
+  box-shadow: inset 0 1px var(--color-divider);
+}
+.task-tree__row--commit {
+  display: block;
+  height: auto;
+}
+.task-tree__row--commit .description-history__header {
+  height: 40px;
+}
+.task-tree__row--commit .description-history__sentence {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-soft);
+}
+
+.task-tree__task {
+  flex: none;
+  padding: 0 var(--space-3);
+  /* An outline, not a tint: the lane colours keep AA only on the plain background. */
+  border: 1px solid color-mix(in srgb, var(--lane-colour) 50%, transparent);
+  border-radius: var(--radius-sm);
+  color: var(--lane-colour);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.task-tree__task:hover {
+  text-decoration: underline;
+}
+
+.task-tree__what {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-soft);
+}
+
+.task-tree__row[data-kind='delivered'] .task-tree__what {
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+.task-tree__row--stub .task-tree__what {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.task-tree__when {
+  flex: none;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.task-tree__create {
+  flex: none;
+  height: 26px;
+  padding: 0 var(--space-6);
+  border: 1px dashed var(--lane-colour);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.task-tree__create:hover {
+  background: var(--color-hover);
+}
+
+/* ---------- Details column ---------- */
+.task-details {
+  width: var(--task-details-width);
+  flex: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: var(--space-8) var(--space-9);
+  background: var(--color-column);
+}
+
+/* A narrow window (a tablet, a phone, a browser beside another window): one scrolling column with
+   the details under the main part, as a narrow mini window shows it (mini-windows.css). Side by
+   side, the fixed details column left the title no room: at 450 px it was not shown at all
+   (owner report, 2026-12-03). Applies to the task's tab and to its window alike. */
+@media (max-width: 900px) {
+  .task-screen {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .task-screen__main,
+  .task-details {
+    overflow: visible;
+  }
+
+  .task-screen__main {
+    padding: var(--space-8) var(--space-7) 0;
+  }
+
+  .task-details {
+    width: auto;
+    padding: var(--space-8) var(--space-7);
+  }
+}
+
+.task-details__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+/* URGENTE, copy link, open in window, the ⋯ menu. */
+.task-top-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.task-top-row__spacer {
+  flex: 1;
+}
+
+.urgent-pill {
+  height: 30px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: 12px;
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.4px;
+}
+
+.urgent-pill:hover {
+  background: var(--color-hover);
+}
+
+.urgent-pill[aria-pressed='true'],
+.urgent-pill--mark {
+  border-color: var(--color-urgent);
+  background: var(--color-urgent);
+  color: var(--color-on-urgent);
+  text-transform: uppercase;
+}
+
+.task-top-row__icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.task-top-row__icon:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+/* Stage stepper: back, current (opens the list), forward. */
+.stage-stepper {
+  position: relative;
+}
+
+.stage-stepper__bar {
+  height: 44px;
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.stage-stepper__back {
+  width: 44px;
+  flex: none;
+  border: 0;
+  border-right: 1px solid var(--color-popover-edge);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stage-stepper__current {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--space-6);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.stage-stepper__current .icon {
+  color: var(--color-text-muted);
+}
+
+.stage-stepper__next {
+  flex: none;
+  max-width: 45%;
+  padding: 0 var(--space-5) 0 var(--space-7);
+  border: 0;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.stage-stepper__back:hover:not(:disabled),
+.stage-stepper__current:hover:not(:disabled) {
+  background: var(--color-hover);
+}
+
+.stage-stepper__back:disabled,
+.stage-stepper__next:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.stage-stepper__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-stepper__current .stage-stepper__name {
+  flex: 1;
+  text-align: left;
+}
+
+.stage-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: var(--radius-round);
+  background: var(--color-text-muted);
+}
+
+.stage-dot[data-behaviour='counting'] {
+  background: var(--color-live);
+}
+
+.stage-dot[data-behaviour='paused'] {
+  background: var(--color-warning);
+}
+
+/* The lists that open under the stepper and under the project and type chips. */
+.stage-menu {
+  position: absolute;
+  z-index: 5;
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-popover);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-2);
+}
+
+.stage-menu {
+  top: 50px;
+  left: 0;
+  right: 0;
+}
+
+.stage-menu__item {
+  height: 40px;
+  flex: none;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  font-size: 13.5px;
+  text-align: left;
+}
+
+.stage-menu__item:hover,
+.stage-menu__item:focus-visible,
+.stage-menu__item[aria-checked='true'] {
+  background: var(--color-hover);
+}
+
+.stage-menu__item[aria-checked='true'] {
+  font-weight: var(--weight-semibold);
+}
+
+.stage-menu__note {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* Resumo: Projeto, Quadro, Tipo and Tags on their own lines (label, value, change button), then a
+   line and the rest two to a line, smaller. */
+.task-summary {
+  padding-top: 16px;
+  border-top: 1px solid var(--color-divider);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.task-summary__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.task-summary__row {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--space-4);
+}
+
+.task-summary__label {
+  /* On the value's first line: the values are 26px high, like the change buttons. */
+  line-height: 26px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.task-summary__value {
+  min-width: 0;
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  font-size: var(--text-base);
+}
+
+.task-summary__empty {
+  color: var(--color-text-muted);
+}
+
+.task-summary__project {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+}
+
+.task-summary__project-name,
+.task-summary__board {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.task-summary__project-name span,
+.task-summary__board span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-summary__project-name svg,
+.task-summary__board svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--color-text-muted);
+}
+
+/* The project's client, quieter, under its name. */
+.task-summary__client {
+  margin-left: 20px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* Quadro: the task's board, a link that opens it. */
+.task-summary__board {
+  text-decoration: none;
+}
+
+.task-summary__board:hover span {
+  text-decoration: underline;
+}
+
+.task-summary__type {
+  max-width: 100%;
+  height: 20px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-type-tint);
+  color: var(--color-type);
+  font-size: 12px;
+  font-weight: var(--weight-medium);
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Início and Entrega share a line; Alocados and Seguidores each span the full width below. */
+.task-summary__more {
+  padding-top: 14px;
+  border-top: 1px solid var(--color-divider);
+  display: grid;
+  /* Dates stay compact, with the left column taking up to 60% of the available width. */
+  grid-template-columns: fit-content(60%) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-5) var(--space-6);
+}
+
+.task-summary__more .task-summary__row {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+
+.task-summary__people {
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-5);
+}
+
+.task-summary__more .day-chip__button--big {
+  font-size: var(--text-base);
+}
+
+.day-chip {
+  position: relative;
+  min-width: 0;
+}
+
+.task-tags,
+.task-tags__list,
+.task-followers {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.task-tags__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The tag picker (TagPicker.tsx) opens under the Tags line like the summary's other pickers, with the
+   SearchPicker's search box and rows; a colour dot per tag, NOVO on the row that creates one. */
+/* As wide as the summary's Tags line, under it, so it never leaves the details column. */
+.task-summary__row:has(.tag-picker) {
+  position: relative;
+}
+
+.tag-picker__popover {
+  min-width: 260px;
+}
+
+.tag-picker__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-round);
+  background: var(--color-control-edge);
+}
+
+.tag-picker__new {
+  flex: none;
+  padding: 1px var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-info-tint);
+  color: var(--color-link);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+}
+
+.tag-picker__error {
+  margin: 0;
+  padding: 0 var(--space-6) var(--space-4);
+}
+
+.tag-picker__foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-divider);
+}
+
+/* Seguidores spans its own summary row. Anchor the checklist to that full row so its
+   searchable list stays inside the scrolling details column, even when there are no chips. */
+.task-summary__row:has(.task-followers) {
+  position: relative;
+}
+
+.task-followers {
+  flex-wrap: wrap;
+  min-height: 24px;
+  min-width: 0;
+  gap: var(--space-4);
+}
+
+.task-followers__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+}
+
+.task-followers__choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.task-followers__choice-person {
+  min-width: 0;
+  flex: 1;
+}
+
+.task-followers__choice-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-followers .task-followers__menu {
+  top: calc(100% + var(--space-2));
+  left: 0;
+  right: 0;
+  min-width: 0;
+}
+
+.task-followers__search {
+  margin-bottom: var(--space-3);
+}
+
+.tag-chip {
+  height: 20px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-pill);
+  color: var(--color-text-soft);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.day-chip__button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.day-chip__button--big {
+  /* The value line's height matches Alocados beside it, so both columns sit on one line. */
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text);
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* No date: a quiet placeholder in the day's slot, the same size; a pencil on hover or focus. */
+.day-chip__button--big[data-empty] {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.day-chip__button--big .icon {
+  opacity: 0;
+}
+
+.day-chip__button--big:hover .icon,
+.day-chip__button--big:focus-visible .icon {
+  opacity: 1;
+}
+
+/* The empty day's calendar (owner, 2026-12-03) is always there, muted; it brightens on hover. */
+.day-chip__button--big .day-chip__calendar .icon {
+  opacity: 1;
+}
+
+.day-chip__calendar {
+  display: inline-flex;
+  color: var(--color-text-muted);
+}
+
+.day-chip__button--big:not(.day-chip__button--read-only):hover .day-chip__calendar,
+.day-chip__button--big:focus-visible .day-chip__calendar {
+  color: var(--color-text);
+}
+
+.day-chip__button--link {
+  margin-top: var(--space-1);
+  color: var(--color-link);
+  font-size: 12px;
+}
+
+.day-chip__button:hover {
+  text-decoration: underline;
+}
+
+/* The day picker under a date. */
+.date-picker {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 264px;
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  background: var(--color-popover);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.date-picker__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.date-picker__month {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.date-picker__step {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.date-picker__step:hover {
+  background: var(--color-hover);
+}
+
+.date-picker__week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-1);
+}
+
+.date-picker__weekday {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.date-picker__day {
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.date-picker__day:hover {
+  background: var(--color-hover);
+}
+
+.date-picker__day[aria-current='date'] {
+  box-shadow: inset 0 0 0 1px var(--color-control-edge);
+}
+
+.date-picker__day[aria-pressed='true'] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: var(--weight-semibold);
+}
+
+.date-picker__clear {
+  align-self: flex-start;
+  font-size: var(--text-sm);
+}
+
+/* Avatars: initials on the person's colour (people.ts). */
+.avatar {
+  flex: none;
+  border-radius: var(--radius-round);
+  background: var(--color-avatar-1);
+  color: var(--color-on-avatar);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: var(--weight-bold);
+}
+
+.avatar--small {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+
+.avatar--stack {
+  width: 22px;
+  height: 22px;
+  font-size: 9.5px;
+}
+
+.avatar--presence {
+  width: 20px;
+  height: 20px;
+  font-size: 9px;
+}
+
+.avatar--title {
+  width: 32px;
+  height: 32px;
+  font-size: var(--text-xs);
+}
+
+.avatar--comment {
+  width: 30px;
+  height: 30px;
+  font-size: var(--text-xs);
+}
+
+.avatar[data-colour='2'] {
+  background: var(--color-avatar-2);
+}
+
+.avatar[data-colour='3'] {
+  background: var(--color-avatar-3);
+}
+
+.avatar[data-colour='4'] {
+  background: var(--color-avatar-4);
+}
+
+/* Alocados: overlapping avatars, the name when only one, a dashed +. */
+.assignees {
+  position: relative;
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.assignees__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+}
+
+.assignees__person + .assignees__person {
+  margin-left: -6px;
+}
+
+.assignees__person .avatar {
+  box-shadow: 0 0 0 2px var(--color-column);
+}
+
+.assignees__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+}
+
+.assignees__empty,
+.chain__empty {
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--color-text-muted);
+}
+
+.round-add {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  padding: 0;
+  border: 1px dashed var(--color-control-edge);
+  border-radius: var(--radius-round);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+  line-height: 1;
+}
+
+.round-add:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.people-menu {
+  position: absolute;
+  z-index: 5;
+  top: 32px;
+  right: 0;
+  min-width: 260px;
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-popover);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
+}
+
+/* On a window too narrow even for that, the + goes to the next line instead of spilling under
+   Seguidores. */
+.task-summary .assignees {
+  min-width: 0;
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+
+.task-summary .assignees__empty {
+  white-space: nowrap;
+}
+
+/* In the summary Alocados is the left cell of its line: its list opens rightwards, inside the
+   details column, not over the description. */
+.task-summary .assignees .people-menu {
+  left: 0;
+  right: auto;
+}
+
+.people-menu .notice {
+  margin: var(--space-4);
+}
+
+.people-menu__item {
+  height: 36px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.people-menu__item:hover {
+  background: var(--color-hover);
+}
+
+/* Tarefas encadeadas: a timeline at the foot of the column. */
+.chain {
+  margin-top: auto;
+  padding-top: var(--space-7);
+  border-top: 1px solid var(--color-divider);
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+.chain__heading {
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.chain__hint {
+  font-size: 12px;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-muted);
+}
+
+.chain__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.chain__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-5);
+}
+
+.chain__rail {
+  width: 12px;
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.chain__mark {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  margin-top: var(--space-2);
+  box-sizing: border-box;
+  border-radius: var(--radius-round);
+  background: var(--color-text-muted);
+}
+
+.chain__line {
+  flex: 1;
+  width: 2px;
+  background: var(--color-chain-line);
+}
+
+.chain__item:last-child .chain__line {
+  display: none;
+}
+
+.chain__item[data-state='done'] .chain__mark {
+  background: var(--color-chain-done);
+}
+
+.chain__item[data-state='current'] .chain__mark {
+  background: var(--color-live);
+  box-shadow: 0 0 0 3px var(--color-live-ring);
+}
+
+.chain__item[data-state='pending'] .chain__mark {
+  border: 1.5px dashed var(--color-text-off);
+  background: transparent;
+}
+
+.chain__body {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: var(--space-5);
+  display: flex;
+  flex-direction: column;
+}
+
+.chain__number {
+  color: var(--color-text-muted);
+}
+
+.chain__link,
+.chain__title {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.chain__link:hover {
+  text-decoration: underline;
+}
+
+.chain__title--current {
+  font-weight: var(--weight-semibold);
+}
+
+.chain__type {
+  color: var(--color-text-soft);
+}
+
+.chain__sub {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.chain__this {
+  font-size: 12px;
+  color: var(--color-live);
+}
+
+.chain__create {
+  height: 26px;
+  flex: none;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+}
+
+.chain__create:hover {
+  background: var(--color-hover);
+}
+
+.chain__create:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* What sits at the end of a step: its person (or real assignees), its hours, Criar. */
+.chain__actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 50%;
+}
+
+/* The step's person: the list is fixed to the screen beside the button (useFixedMenu). */
+.chain__person {
+  position: relative;
+  display: inline-flex;
+}
+
+.chain__person-button {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-round);
+  background: transparent;
+}
+
+.chain__person-button.round-add {
+  border: 1px dashed var(--color-control-edge);
+}
+
+.chain__person-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.chain__people {
+  min-width: 300px;
+}
+
+.chain__people-list {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.chain__people legend {
+  padding: 0;
+}
+
+/* Pessoa | Disponível, as the Alocados picker reads: each person's free hours on the sprint. */
+.chain__people-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 var(--space-4) var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.chain__people-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.chain__people small {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* Over the person's free hours: the Alocados picker's warning colour (capacity.css). */
+.chain__people small.capacity-exceeded {
+  color: var(--color-danger-text);
+}
+
+.chain__assignees {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+}
+
+.chain__assignees li + li {
+  margin-left: calc(-1 * var(--space-2));
+}
+
+/* A task a Registro sentence names (LogTaskLink.tsx), as the description's task links look. */
+.task-log__task {
+  color: var(--color-link);
+  text-decoration: underline;
+}
+
+.task-log__task-number {
+  font-variant-numeric: tabular-nums;
+}
+
+.task-log__task[data-closed] {
+  text-decoration: line-through;
+}
+
+.task-log__task--unknown {
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+/* Someone who may not edit the task (a follower without "pode editar") reads it: these are the
+   read-only stand-ins of the edit controls (taskRights.ts). */
+.stage-stepper--read-only .stage-stepper__current {
+  margin: 0;
+}
+
+.day-chip__button--read-only {
+  cursor: default;
+}
+
+.task-description__none {
+  margin: 0;
+  padding: 18px 32px;
+  color: var(--color-text-muted);
+  font-size: 15.5px;
+}
+
+/* Seguidores picker: the owner's edit-permission tick, and everyone else's pencil badge. */
+.task-followers__edit-right {
+  display: inline-flex;
+  flex: none;
+  white-space: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.task-followers__edit-badge {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-text-muted);
+}

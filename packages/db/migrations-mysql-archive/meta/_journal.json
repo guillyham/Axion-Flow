@@ -1,0 +1,391 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1795798242619,
+      "tag": "0000_core_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1795799703520,
+      "tag": "0001_sessions_ulid_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1795803886873,
+      "tag": "0002_stages_time_behaviour_task_counters",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1795819517413,
+      "tag": "0003_user_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1795820739849,
+      "tag": "0004_task_fields_assignees",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1795822413488,
+      "tag": "0005_task_followups",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1795823610631,
+      "tag": "0006_task_comments",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1795825852001,
+      "tag": "0007_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1795829844462,
+      "tag": "0008_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1795835866380,
+      "tag": "0009_chain_rules_aborted_stages",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1795839281899,
+      "tag": "0010_task_types_from_runrunit",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "5",
+      "when": 1795890491705,
+      "tag": "0011_descriptions_as_html",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "5",
+      "when": 1795894047983,
+      "tag": "0012_tags",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "5",
+      "when": 1795894056238,
+      "tag": "0013_teams_archived",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "5",
+      "when": 1795898068788,
+      "tag": "0014_chain_rounds",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "5",
+      "when": 1795898830691,
+      "tag": "0015_report_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "5",
+      "when": 1795907862510,
+      "tag": "0016_board_favourites",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "5",
+      "when": 1795909537552,
+      "tag": "0017_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "5",
+      "when": 1795911265948,
+      "tag": "0018_usernames",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "5",
+      "when": 1795914413795,
+      "tag": "0019_permission_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "5",
+      "when": 1795919346738,
+      "tag": "0020_former_people",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "5",
+      "when": 1795919347738,
+      "tag": "0021_task_estimates",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "5",
+      "when": 1795922744801,
+      "tag": "0022_board_lock",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "5",
+      "when": 1795922753863,
+      "tag": "0023_task_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "5",
+      "when": 1795926129389,
+      "tag": "0024_time_entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "5",
+      "when": 1795931692129,
+      "tag": "0025_stage_entered",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "5",
+      "when": 1795935030097,
+      "tag": "0026_error_registry",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "5",
+      "when": 1795935090097,
+      "tag": "0027_search_index_repair",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "5",
+      "when": 1795940679431,
+      "tag": "0028_play_pause_wording",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "5",
+      "when": 1795940680431,
+      "tag": "0029_board_teams",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "5",
+      "when": 1795940681431,
+      "tag": "0030_task_followers",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "5",
+      "when": 1795974506890,
+      "tag": "0031_follower_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "5",
+      "when": 1795974507890,
+      "tag": "0032_task_follower_edit",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "5",
+      "when": 1795979601775,
+      "tag": "0033_work_schedules",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "5",
+      "when": 1795982711146,
+      "tag": "0034_project_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "5",
+      "when": 1795982712146,
+      "tag": "0035_task_reopenings",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "5",
+      "when": 1795982713146,
+      "tag": "0036_sprint_dates",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "5",
+      "when": 1795982714146,
+      "tag": "0037_my_profile",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "5",
+      "when": 1795995499956,
+      "tag": "0038_remove_profile_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "5",
+      "when": 1795996685034,
+      "tag": "0039_email_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "5",
+      "when": 1795997841457,
+      "tag": "0040_column_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "5",
+      "when": 1795997841458,
+      "tag": "0041_project_viewers",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "5",
+      "when": 1796068800000,
+      "tag": "0042_followup_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "5",
+      "when": 1796068801000,
+      "tag": "0043_time_justifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "5",
+      "when": 1796068802000,
+      "tag": "0044_user_api_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "5",
+      "when": 1796068803000,
+      "tag": "0045_image_comments",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "5",
+      "when": 1796155413799,
+      "tag": "0046_task_description_edits",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "5",
+      "when": 1796210379552,
+      "tag": "0047_timer_shift_counting",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "5",
+      "when": 1796220539485,
+      "tag": "0048_holidays",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "5",
+      "when": 1796223155148,
+      "tag": "0049_description_requirements",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "5",
+      "when": 1796229700354,
+      "tag": "0051_personal_automations",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "5",
+      "when": 1796235720032,
+      "tag": "0052_sprint_capacity",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "5",
+      "when": 1796237117910,
+      "tag": "0053_refresh_report_metadata",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "5",
+      "when": 1796240021106,
+      "tag": "0054_sprint_participants",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "5",
+      "when": 1796250878557,
+      "tag": "0055_bot_users_webhooks",
+      "breakpoints": true
+    }
+  ]
+}

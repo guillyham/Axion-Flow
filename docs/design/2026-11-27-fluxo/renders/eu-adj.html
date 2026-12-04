@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Fluxo — Eu</title>
+
+</head>
+<body>
+
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+
+<div style="position: relative; width: 1440px; height: 900px; overflow: hidden; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #EEF0F4; background: #14161B; font-size: 14px">
+  <header style="position: relative; z-index: 20; flex: none; background: #0C0E12">
+    <div style="position: relative; height: 46px; display: flex; align-items: center; gap: 4px; padding: 0 20px">
+      <nav aria-label="Principal" style="display: flex; gap: 2px">
+        <a href="Fluxo.dc.html" style="padding: 8px 12px; border-radius: 6px; color: #C4C9D4; font-weight: 500; text-decoration: none; font-size: 14px">Quadros</a>
+        <div style="position: relative">
+          <button aria-haspopup="menu" aria-expanded="false" onClick="" style="height: 34px; padding: 0 10px 0 12px; border: 0; border-radius: 6px; background: transparent; color: #EEF0F4; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px">Empresa<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none"><path d="M4 6l4 4 4-4"/></svg></button>
+          
+        </div>
+        <a href="#" style="padding: 8px 12px; border-radius: 6px; color: #C4C9D4; font-weight: 500; text-decoration: none; font-size: 14px">Equipes</a>
+        <a href="#" aria-current="page" style="padding: 8px 12px; border-radius: 6px; background: #1F232B; color: #EEF0F4; font-weight: 600; text-decoration: none; font-size: 14px">Eu</a>
+      </nav>
+      <label style="position: absolute; left: 50%; top: 7px; transform: translateX(-50%); width: 360px; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 6px; background: #1A1D24; box-sizing: border-box; color: #9299A8; font-size: 13px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4l3.4 3.4"/></svg>Buscar em tudo</label>
+      <button aria-haspopup="dialog" onClick="" style="height: 32px; margin-left: auto; padding: 0 14px; border: 0; border-radius: 6px; background: #EEF0F4; color: #14161B; font-size: 13px; font-weight: 600">Nova tarefa</button>
+      <div style="position: relative; margin-left: 8px">
+        <button aria-label="Notificações, 1 nova" aria-expanded="false" onClick="" style="position: relative; width: 36px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #EEF0F4; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg><span aria-hidden="true" style="position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 4px; background: #FF6B6B; box-shadow: 0 0 0 2px #0C0E12"></span></button>
+        
+      </div>
+      <div style="position: relative; margin-left: 8px">
+        <button aria-label="Menu da sua conta" aria-haspopup="menu" aria-expanded="false" onClick="" style="width: 32px; height: 32px; padding: 0; border: 0; border-radius: 16px; background: #3A4050; color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: none">GT</button>
+        
+      </div>
+    </div>
+    <div style="display: flex; align-items: flex-end; height: 48px; padding: 0 20px; border-bottom: 1px solid #262A33">
+      <div role="tablist" aria-label="Eu e tarefas abertas" style="display: flex; align-items: flex-end; gap: 4px; margin-bottom: -1px">
+        <div role="tab" aria-selected="true" style="height: 36px; box-sizing: border-box; padding: 0 14px 0 12px; display: flex; align-items: center; gap: 8px; background: #14161B; border: 1px solid #262A33; border-bottom: 1px solid #14161B; box-shadow: inset 0 2px 0 #EEF0F4; color: #EEF0F4; font-size: 14px; font-weight: 600; border-radius: 8px 8px 0 0"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="8" cy="5.5" r="2.8"/><path d="M2.8 14c.6-2.8 2.7-4.3 5.2-4.3s4.6 1.5 5.2 4.3"/></svg>Eu</div>
+        <span aria-hidden="true" style="width: 1px; height: 20px; background: #313744; margin: 0 6px 8px"></span>
+        <div style="max-width: 920px; overflow: hidden; display: flex; align-items: flex-end; gap: 4px; margin-bottom: -1px">
+          
+            <a role="tab" aria-selected="false" href="FluxoTarefa.dc.html" title="#64004 [REVISÃO] 52817 - Melhorias em Lembretes de Agendamento" style="flex: none; width: 220px; height: 34px; box-sizing: border-box; padding: 0 4px 0 10px; display: flex; align-items: center; gap: 8px; background: #181B21; border: 1px solid #262A33; border-bottom: 0; color: #C4C9D4; border-radius: 8px 8px 0 0; text-decoration: none; font-size: 13px"><span aria-hidden="true" style="width: 3px; height: 14px; border-radius: 4px; background: #84B8A2; box-shadow: none; flex: none"></span><span style="flex: none; color: #9299A8; font-variant-numeric: tabular-nums">#64004</span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">[REVISÃO] 52817 - Melhorias em Lembretes de Agendamento</span><button aria-label="Fechar a aba da tarefa 64004" onClick="" style="width: 24px; height: 24px; flex: none; border: 0; border-radius: 5px; background: transparent; color: #9299A8; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></a>
+          
+            <a role="tab" aria-selected="false" href="#" title="#64173 Análise sobre relatórios enviados pelo suporte" style="flex: none; width: 220px; height: 34px; box-sizing: border-box; padding: 0 4px 0 10px; display: flex; align-items: center; gap: 8px; background: #181B21; border: 1px solid #262A33; border-bottom: 0; color: #C4C9D4; border-radius: 8px 8px 0 0; text-decoration: none; font-size: 13px"><span aria-hidden="true" style="width: 3px; height: 14px; border-radius: 4px; background: #A99BC9; box-shadow: none; flex: none"></span><span style="flex: none; color: #9299A8; font-variant-numeric: tabular-nums">#64173</span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Análise sobre relatórios enviados pelo suporte</span><button aria-label="Fechar a aba da tarefa 64173" onClick="" style="width: 24px; height: 24px; flex: none; border: 0; border-radius: 5px; background: transparent; color: #9299A8; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></a>
+          
+        </div>
+        <div style="position: relative; align-self: center; margin-left: 4px">
+          <button aria-label="Ver todas as abas abertas (2)" title="Todas as abas abertas" aria-haspopup="menu" aria-expanded="false" onClick="" style="height: 24px; padding: 0 7px; border: 1px solid #343A47; border-radius: 12px; background: transparent; color: #C4C9D4; font-size: 12px; font-variant-numeric: tabular-nums">2</button>
+          
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+    <div style="display: flex; align-items: center; gap: 14px; padding: 20px 28px 0">
+      <span aria-hidden="true" style="width: 48px; height: 48px; border-radius: 24px; background: #3A4050; color: #fff; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center">GT</span>
+      <div><h1 style="margin: 0; font-size: 20px; font-weight: 600">G T</h1><div style="margin-top: 3px; font-size: 13px; color: #9299A8">Contando agora: #63880 Especificações</div></div>
+      <div style="margin-left: auto; display: flex; gap: 22px; font-size: 12.5px; color: #9299A8">
+        <div><div style="font-size: 18px; font-weight: 700; color: #EEF0F4; font-variant-numeric: tabular-nums">4h52</div>hoje</div>
+        <div><div style="font-size: 18px; font-weight: 700; color: #EEF0F4; font-variant-numeric: tabular-nums">26h10</div>na semana</div>
+        <div><div style="font-size: 18px; font-weight: 700; color: #FF8A8A; font-variant-numeric: tabular-nums">1</div>atrasada</div>
+      </div>
+    </div>
+    <div role="tablist" aria-label="Suas tarefas" style="display: flex; gap: 4px; padding: 14px 28px 0; border-bottom: 1px solid #262A33">
+      
+        <button role="tab" aria-selected="false" onClick="" style="height: 40px; padding: 0 12px; border: 0; border-radius: 0; background: transparent; color: #9299A8; font-size: 14px; font-weight: 500; box-shadow: inset 0 -2px 0 transparent; display: flex; align-items: center; gap: 8px">Tarefas para mim<span style="display: inline-block; height: 18px; line-height: 18px; padding: 0 6px; border-radius: 9px; background: #262A33; color: #C4C9D4; font-size: 11.5px; font-weight: 600">4</span></button>
+      
+        <button role="tab" aria-selected="false" onClick="" style="height: 40px; padding: 0 12px; border: 0; border-radius: 0; background: transparent; color: #9299A8; font-size: 14px; font-weight: 500; box-shadow: inset 0 -2px 0 transparent; display: flex; align-items: center; gap: 8px">Que criei<span style="display: inline-block; height: 18px; line-height: 18px; padding: 0 6px; border-radius: 9px; background: #262A33; color: #C4C9D4; font-size: 11.5px; font-weight: 600">3</span></button>
+      
+        <button role="tab" aria-selected="false" onClick="" style="height: 40px; padding: 0 12px; border: 0; border-radius: 0; background: transparent; color: #9299A8; font-size: 14px; font-weight: 500; box-shadow: inset 0 -2px 0 transparent; display: flex; align-items: center; gap: 8px">Que sigo<span style="display: inline-block; height: 18px; line-height: 18px; padding: 0 6px; border-radius: 9px; background: #262A33; color: #C4C9D4; font-size: 11.5px; font-weight: 600">3</span></button>
+      
+        <button role="tab" aria-selected="true" onClick="" style="height: 40px; padding: 0 12px; border: 0; border-radius: 0; background: transparent; color: #EEF0F4; font-size: 14px; font-weight: 600; box-shadow: inset 0 -2px 0 #EEF0F4; display: flex; align-items: center; gap: 8px">Tempo<span style="display: none; height: 18px; line-height: 18px; padding: 0 6px; border-radius: 9px; background: #262A33; color: #C4C9D4; font-size: 11.5px; font-weight: 600"></span></button>
+      
+    </div>
+      
+      
+        <div style="flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 16px 28px 20px">
+          <section aria-label="Semana" style="flex: none; border: 1px solid #262A33; border-radius: 10px; padding: 16px 18px 14px">
+            <div style="display: flex; align-items: center; gap: 10px">
+              <button aria-label="Semana anterior" style="width: 30px; height: 30px; padding: 0; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #C4C9D4; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg></button>
+              <h2 style="margin: 0; font-size: 15px; font-weight: 600">21 a 27 nov</h2>
+              <button aria-label="Próxima semana" disabled style="width: 30px; height: 30px; padding: 0; border: 1px solid #2B2F39; border-radius: 6px; background: transparent; color: #454C5C; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M6 3.5L10.5 8 6 12.5"/></svg></button>
+              <span style="margin-left: 8px; font-size: 13px; color: #9299A8">Meta diária <strong style="color: #EEF0F4">8h30</strong> · definida pelo P.O.</span>
+              <span style="margin-left: auto; font-size: 13px; color: #9299A8">Na semana</span><span style="font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums">35h07</span><span style="font-size: 13px; color: #9299A8">de 42h30</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-top: 14px">
+              
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px 10px; border-radius: 8px; background: transparent; border: 1px solid transparent">
+                  <button onClick="" aria-pressed="false" aria-label="Ver registros de 21 nov · sáb" style="width: 100%; border: 0; padding: 0; background: transparent; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 8px">
+                    <span style="display: flex; align-items: center; gap: 6px; height: 18px; font-size: 13px; font-weight: 500; color: #6B7282">21 nov · sáb<span style="display: none; height: 16px; line-height: 16px; padding: 0 5px; border-radius: 8px; background: #EEF0F4; color: #14161B; font-size: 9.5px; font-weight: 700; letter-spacing: 0.5px">HOJE</span></span>
+                    <span aria-hidden="true" style="position: relative; width: 44px; height: 120px; display: flex; flex-direction: column; justify-content: flex-end">
+                      <span style="position: absolute; left: -6px; right: -6px; bottom: 100px; border-top: 1px dashed transparent"></span>
+                      <span style="display: none; height: -100px; border-radius: 4px 4px 0 0; background: #F5B544"></span>
+                      <span style="height: 0px; border-radius: 4px 4px 0 0; background: #3DDC97; box-shadow: none"></span>
+                    </span>
+                    <span style="font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: #6B7282">—</span>
+                    <span style="height: 18px; font-size: 12px; color: #9299A8">folga</span>
+                  </button>
+                  <button onClick="" style="height: 26px; padding: 0 10px; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #9299A8; font-size: 12.5px; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Ajustar</button>
+                </div>
+              
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px 10px; border-radius: 8px; background: transparent; border: 1px solid transparent">
+                  <button onClick="" aria-pressed="false" aria-label="Ver registros de 22 nov · dom" style="width: 100%; border: 0; padding: 0; background: transparent; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 8px">
+                    <span style="display: flex; align-items: center; gap: 6px; height: 18px; font-size: 13px; font-weight: 500; color: #6B7282">22 nov · dom<span style="display: none; height: 16px; line-height: 16px; padding: 0 5px; border-radius: 8px; background: #EEF0F4; color: #14161B; font-size: 9.5px; font-weight: 700; letter-spacing: 0.5px">HOJE</span></span>
+                    <span aria-hidden="true" style="position: relative; width: 44px; height: 120px; display: flex; flex-direction: column; justify-content: flex-end">
+                      <span style="position: absolute; left: -6px; right: -6px; bottom: 100px; border-top: 1px dashed transparent"></span>
+                      <span style="display: none; height: -100px; border-radius: 4px 4px 0 0; background: #F5B544"></span>
+                      <span style="height: 0px; border-radius: 4px 4px 0 0; background: #3DDC97; box-shadow: none"></span>
+                    </span>
+                    <span style="font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: #6B7282">—</span>
+                    <span style="height: 18px; font-size: 12px; color: #9299A8">folga</span>
+                  </button>
+                  <button onClick="" style="height: 26px; padding: 0 10px; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #9299A8; font-size: 12.5px; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Ajustar</button>
+                </div>
+              
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px 10px; border-radius: 8px; background: transparent; border: 1px solid transparent">
+                  <button onClick="" aria-pressed="false" aria-label="Ver registros de 23 nov · seg" style="width: 100%; border: 0; padding: 0; background: transparent; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 8px">
+                    <span style="display: flex; align-items: center; gap: 6px; height: 18px; font-size: 13px; font-weight: 500; color: #EEF0F4">23 nov · seg<span style="display: none; height: 16px; line-height: 16px; padding: 0 5px; border-radius: 8px; background: #EEF0F4; color: #14161B; font-size: 9.5px; font-weight: 700; letter-spacing: 0.5px">HOJE</span></span>
+                    <span aria-hidden="true" style="position: relative; width: 44px; height: 120px; display: flex; flex-direction: column; justify-content: flex-end">
+                      <span style="position: absolute; left: -6px; right: -6px; bottom: 100px; border-top: 1px dashed #5A6170"></span>
+                      <span style="display: block; height: 6px; border-radius: 4px 4px 0 0; background: #F5B544"></span>
+                      <span style="height: 100px; border-radius: 0; background: #3DDC97; box-shadow: none"></span>
+                    </span>
+                    <span style="font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: #EEF0F4">8h59</span>
+                    <span style="height: 18px; font-size: 12px; color: #F5B544">+0h29 · 106%</span>
+                  </button>
+                  <button onClick="" style="height: 26px; padding: 0 10px; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #9299A8; font-size: 12.5px; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Ajustar</button>
+                </div>
+              
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px 10px; border-radius: 8px; background: transparent; border: 1px solid transparent">
+                  <button onClick="" aria-pressed="false" aria-label="Ver registros de 24 nov · ter" style="width: 100%; border: 0; padding: 0; background: transparent; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 8px">
+                    <span style="display: flex; align-items: center; gap: 6px; height: 18px; font-size: 13px; font-weight: 500; color: #EEF0F4">24 nov · ter<span style="display: none; height: 16px; line-height: 16px; padding: 0 5px; border-radius: 8px; background: #EEF0F4; color: #14161B; font-size: 9.5px; font-weight: 700; letter-spacing: 0.5px">HOJE</span></span>
+                    <span aria-hidden="true" style="position: relative; width: 44px; height: 120px; display: flex; flex-direction: column; justify-content: flex-end">
+                      <span style="position: absolute; left: -6px; right: -6px; bottom: 100px; border-top: 1px dashed #5A6170"></span>
+                      <span style="display: none; height: 0px; border-radius: 4px 4px 0 0; background: #F5B544"></span>
+                      <span style="height: 100px; border-radius: 4px 4px 0 0; background: #3DDC97; box-shadow: none"></span>
+                    </span>
+                    <span style="font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: #EEF0F4">8h30</span>
+                    <span style="height: 18px; font-size: 12px; color: #9299A8">100%</span>
+                  </button>
+                  <button onClick="" style="height: 26px; padding: 0 10px; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #9299A8; font-size: 12.5px; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Ajustar</button>
+                </div>
+              
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px 10px; border-radius: 8px; background: transparent; border: 1px solid transparent">
+                  <button onClick="" aria-pressed="false" aria-label="Ver registros de 25 nov · qua" style="width: 100%; border: 0; padding: 0; background: transparent; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 8px">
+                    <span style="display: flex; align-items: center; gap: 6px; height: 18px; font-size: 13px; font-weight: 500; color: #EEF0F4">25 nov · qua<span style="display: none; height: 16px; line-height: 16px; padding: 0 5px; border-radius: 8px; background: #EEF0F4; color: #14161B; font-size: 9.5px; font-weight: 700; letter-spacing: 0.5px">HOJE</span></span>
+                    <span aria-hidden="true" style="position: relative; width: 44px; height: 120px; display: flex; flex-direction: column; justify-content: flex-end">
+                      <span style="position: absolute; left: -6px; right: -6px; bottom: 100px; border-top: 1px dashed #5A6170"></span>
+                      <span style="display: none; height: 0px; border-radius: 4px 4px 0 0; background: #F5B544"></span>
+                      <span style="height: 100px; border-radius: 4px 4px 0 0; background: #3DDC97; box-shadow: none"></span>
+                    </span>
+                    <span style="font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: #EEF0F4">8h30</span>
+                    <span style="height: 18px; font-size: 12px; color: #9299A8">100%</span>
+                  </button>
+                  <button onClick="" style="height: 26px; padding: 0 10px; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #9299A8; font-size: 12.5px; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Ajustar</button>
+                </div>
+              
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px 10px; border-radius: 8px; background: transparent; border: 1px solid transparent">
+                  <button onClick="" aria-pressed="false" aria-label="Ver registros de 26 nov · qui" style="width: 100%; border: 0; padding: 0; background: transparent; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 8px">
+                    <span style="display: flex; align-items: center; gap: 6px; height: 18px; font-size: 13px; font-weight: 500; color: #EEF0F4">26 nov · qui<span style="display: none; height: 16px; line-height: 16px; padding: 0 5px; border-radius: 8px; background: #EEF0F4; color: #14161B; font-size: 9.5px; font-weight: 700; letter-spacing: 0.5px">HOJE</span></span>
+                    <span aria-hidden="true" style="position: relative; width: 44px; height: 120px; display: flex; flex-direction: column; justify-content: flex-end">
+                      <span style="position: absolute; left: -6px; right: -6px; bottom: 100px; border-top: 1px dashed #5A6170"></span>
+                      <span style="display: none; height: -24px; border-radius: 4px 4px 0 0; background: #F5B544"></span>
+                      <span style="height: 76px; border-radius: 4px 4px 0 0; background: #F5B544; box-shadow: none"></span>
+                    </span>
+                    <span style="font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: #EEF0F4">6h30</span>
+                    <span style="height: 18px; font-size: 12px; color: #F5B544">faltam 2h00</span>
+                  </button>
+                  <button onClick="" style="height: 26px; padding: 0 10px; border: 1px solid #3DDC9755; border-radius: 6px; background: transparent; color: #3DDC97; font-size: 12.5px; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Justificado: Médico</button>
+                </div>
+              
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px 10px; border-radius: 8px; background: #1C1F26; border: 1px solid #454C5C">
+                  <button onClick="" aria-pressed="true" aria-label="Ver registros de 27 nov · sex" style="width: 100%; border: 0; padding: 0; background: transparent; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 8px">
+                    <span style="display: flex; align-items: center; gap: 6px; height: 18px; font-size: 13px; font-weight: 700; color: #EEF0F4">27 nov · sex<span style="display: inline-block; height: 16px; line-height: 16px; padding: 0 5px; border-radius: 8px; background: #EEF0F4; color: #14161B; font-size: 9.5px; font-weight: 700; letter-spacing: 0.5px">HOJE</span></span>
+                    <span aria-hidden="true" style="position: relative; width: 44px; height: 120px; display: flex; flex-direction: column; justify-content: flex-end">
+                      <span style="position: absolute; left: -6px; right: -6px; bottom: 100px; border-top: 1px dashed #5A6170"></span>
+                      <span style="display: none; height: -69px; border-radius: 4px 4px 0 0; background: #F5B544"></span>
+                      <span style="height: 31px; border-radius: 4px 4px 0 0; background: #7FB0FF; box-shadow: none"></span>
+                    </span>
+                    <span style="font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: #EEF0F4">2h38</span>
+                    <span style="height: 18px; font-size: 12px; color: #9299A8">em andamento</span>
+                  </button>
+                  <button onClick="" style="height: 26px; padding: 0 10px; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #9299A8; font-size: 12.5px; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Ajustar</button>
+                </div>
+              
+            </div>
+          </section>
+          <section aria-label="Registros do dia" style="flex: 1; min-height: 0; border: 1px solid #262A33; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
+            <div style="display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid #262A33"><h2 style="margin: 0; font-size: 15px; font-weight: 600">27 nov, sex</h2><span style="font-size: 13px; color: #9299A8">2h38 de 8h30</span><button onClick="" style="margin-left: auto; height: 30px; padding: 0 12px; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #EEF0F4; font-size: 13px">Ajustar este dia</button></div>
+            <div style="flex: 1; min-height: 0; overflow-y: auto">
+              
+                <div style="display: grid; grid-template-columns: 130px 1fr 150px 70px; align-items: center; gap: 14px; height: 44px; padding: 0 18px; border-bottom: 1px solid #262A33; box-shadow: inset 3px 0 0 #A99BC9">
+                  <span style="font-size: 13px; color: #9299A8; font-variant-numeric: tabular-nums">08:30 – 10:05</span>
+                  <span style="min-width: 0; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9299A8; font-variant-numeric: tabular-nums">#63880</span> Especificações</span>
+                  <span style="font-size: 12px; color: #6B7282">cronômetro</span>
+                  <span style="text-align: right; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: #EEF0F4">1h35</span>
+                </div>
+              
+                <div style="display: grid; grid-template-columns: 130px 1fr 150px 70px; align-items: center; gap: 14px; height: 44px; padding: 0 18px; border-bottom: 1px solid #262A33; box-shadow: inset 3px 0 0 #C9AB78">
+                  <span style="font-size: 13px; color: #9299A8; font-variant-numeric: tabular-nums">10:05 – 10:46</span>
+                  <span style="min-width: 0; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9299A8; font-variant-numeric: tabular-nums">#64124</span> [TESTE] 52906 - Ajuste na geração de e-mails</span>
+                  <span style="font-size: 12px; color: #6B7282">cronômetro</span>
+                  <span style="text-align: right; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: #EEF0F4">0h41</span>
+                </div>
+              
+                <div style="display: grid; grid-template-columns: 130px 1fr 150px 70px; align-items: center; gap: 14px; height: 44px; padding: 0 18px; border-bottom: 1px solid #262A33; box-shadow: inset 3px 0 0 #A99BC9">
+                  <span style="font-size: 13px; color: #9299A8; font-variant-numeric: tabular-nums">14:20 – agora</span>
+                  <span style="min-width: 0; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9299A8; font-variant-numeric: tabular-nums">#63880</span> Especificações</span>
+                  <span style="font-size: 12px; color: #6B7282">cronômetro rodando</span>
+                  <span style="text-align: right; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: #3DDC97">0h22</span>
+                </div>
+              
+              <div style="display: none; padding: 18px; font-size: 13px; color: #6B7282">Nenhum registro neste dia.</div>
+            </div>
+          </section>
+        </div>
+      
+  </div>
+
+
+  <div style="position: absolute; inset: 0; z-index: 50; background: rgba(6, 7, 10, 0.6); display: flex; align-items: center; justify-content: center">
+    <div role="dialog" aria-modal="true" aria-labelledby="adj-title" style="width: 720px; height: 760px; background: #1C1F26; border: 1px solid #343A47; border-radius: 12px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; overflow: hidden">
+      <div style="padding: 16px 16px 0 22px">
+        <div style="display: flex; align-items: center; gap: 10px"><h2 id="adj-title" style="margin: 0; font-size: 17px; font-weight: 600">Ajustar registros</h2><span style="font-size: 13px; color: #9299A8">sex, 27 nov 2026</span><button aria-label="Fechar" onClick="" style="margin-left: auto; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #9299A8; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8"/></svg></button></div>
+        <div style="margin: 14px 6px 0 0; padding: 12px 14px; border-radius: 8px; background: #171A20; border: 1px solid #2B2F39">
+          <div style="display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: #9299A8">Registrado<strong style="font-size: 16px; color: #EEF0F4; font-variant-numeric: tabular-nums">6h08</strong>de 8h30<span style="margin-left: auto; font-weight: 600; color: #F5B544">faltam 2h22</span></div>
+          <div aria-hidden="true" style="display: flex; margin-top: 8px; height: 6px; border-radius: 3px; background: #2B2F39; overflow: hidden"><span style="width: 31%; background: #3DDC97"></span><span style="width: 41%; background: #7FB0FF"></span></div>
+          <div style="display: block; margin-top: 6px; font-size: 12px; color: #7FB0FF">+3h30 em 1 tarefa, ainda não salvo</div>
+        </div>
+        <div role="tablist" aria-label="Tipo de ajuste" style="display: flex; gap: 4px; margin-top: 12px">
+          
+            <button role="tab" aria-selected="true" onClick="" style="height: 38px; padding: 0 12px; border: 0; background: transparent; color: #EEF0F4; font-size: 14px; font-weight: 600; box-shadow: inset 0 -2px 0 #EEF0F4">Ajustar horas</button>
+          
+            <button role="tab" aria-selected="false" onClick="" style="height: 38px; padding: 0 12px; border: 0; background: transparent; color: #9299A8; font-size: 14px; font-weight: 500; box-shadow: inset 0 -2px 0 transparent">Justificar o dia</button>
+          
+        </div>
+      </div>
+      <div style="height: 1px; background: #2B2F39"></div>
+      
+        <div style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+          <div style="display: flex; gap: 8px; padding: 12px 22px">
+            <button aria-haspopup="listbox" aria-label="Quais tarefas" style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid #343A47; border-radius: 6px; background: #14161B; color: #EEF0F4; font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; width: 170px">Minhas tarefas<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left: auto; color: #9299A8"><path d="M4 6l4 4 4-4"/></svg></button>
+            <button aria-haspopup="listbox" aria-label="Ordenar por" style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid #343A47; border-radius: 6px; background: #14161B; color: #EEF0F4; font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; width: 170px">Data de entrega<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left: auto; color: #9299A8"><path d="M4 6l4 4 4-4"/></svg></button>
+            <label style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid #343A47; border-radius: 6px; background: #14161B; color: #EEF0F4; font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; flex: 1; color: #9299A8"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4l3.4 3.4"/></svg><input aria-label="Buscar tarefa" placeholder="Buscar por número ou nome" style="flex: 1; min-width: 0; border: 0; background: transparent; color: #EEF0F4; font: inherit; font-size: 13px; outline: none"></label>
+          </div>
+          <div role="list" style="flex: 1; min-height: 0; overflow-y: auto; padding: 0 22px 12px">
+            
+              <div role="listitem" style="border-radius: 8px; background: #191C22; border: 1px solid #262A33; margin-bottom: 6px">
+                <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px">
+                  <div style="flex: 1; min-width: 0"><div style="font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: #9299A8">Produto Exemplo · V7.1 BUILD 1</div><div style="margin-top: 3px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9299A8; font-weight: 500">#64177</span> [TESTE] 52950 - Criar API para cadastro de serviços</div></div>
+                  <span style="display: none; align-items: center; gap: 2px; height: 22px; padding: 0 2px 0 8px; border-radius: 11px; background: #FF6B6B26; color: #FF8A8A; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums">−0h00<button aria-label="Desfazer o ajuste da tarefa 64177" onClick="" style="width: 18px; height: 18px; padding: 0; border: 0; background: transparent; color: inherit; font-size: 13px; line-height: 1">×</button></span>
+                  <span style="width: 54px; text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums">2h38</span>
+                  <button aria-label="Adicionar horas na tarefa 64177" title="Adicionar horas" onClick="" style="width: 30px; height: 30px; padding: 0; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #EEF0F4; font-size: 16px">+</button>
+                  <button aria-label="Tirar horas da tarefa 64177" title="Tirar horas" onClick="" disabled="" style="width: 30px; height: 30px; padding: 0; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #EEF0F4; font-size: 16px; opacity: 1">−</button>
+                </div>
+                
+              </div>
+            
+              <div role="listitem" style="border-radius: 8px; background: #191C22; border: 1px solid #262A33; margin-bottom: 6px">
+                <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px">
+                  <div style="flex: 1; min-width: 0"><div style="font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: #9299A8">Produto Exemplo · V7.1 BUILD 2</div><div style="margin-top: 3px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9299A8; font-weight: 500">#64125</span> [TESTE] 52930 - Filtro por Situação do pedido</div></div>
+                  <span style="display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 2px 0 8px; border-radius: 11px; background: #7FB0FF26; color: #7FB0FF; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums">+3h30<button aria-label="Desfazer o ajuste da tarefa 64125" onClick="" style="width: 18px; height: 18px; padding: 0; border: 0; background: transparent; color: inherit; font-size: 13px; line-height: 1">×</button></span>
+                  <span style="width: 54px; text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums">3h30</span>
+                  <button aria-label="Adicionar horas na tarefa 64125" title="Adicionar horas" onClick="" style="width: 30px; height: 30px; padding: 0; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #EEF0F4; font-size: 16px">+</button>
+                  <button aria-label="Tirar horas da tarefa 64125" title="Tirar horas" onClick="" disabled="" style="width: 30px; height: 30px; padding: 0; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #EEF0F4; font-size: 16px; opacity: 1">−</button>
+                </div>
+                
+              </div>
+            
+              <div role="listitem" style="border-radius: 8px; background: #1F2A3A; border: 1px solid #3B5B8A; margin-bottom: 6px">
+                <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px">
+                  <div style="flex: 1; min-width: 0"><div style="font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: #9299A8">Produto Exemplo · V7.1 BUILD 1</div><div style="margin-top: 3px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9299A8; font-weight: 500">#64073</span> Teste final 2.4.001</div></div>
+                  <span style="display: none; align-items: center; gap: 2px; height: 22px; padding: 0 2px 0 8px; border-radius: 11px; background: #FF6B6B26; color: #FF8A8A; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums">−0h00<button aria-label="Desfazer o ajuste da tarefa 64073" onClick="" style="width: 18px; height: 18px; padding: 0; border: 0; background: transparent; color: inherit; font-size: 13px; line-height: 1">×</button></span>
+                  <span style="width: 54px; text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums">0h00</span>
+                  <button aria-label="Adicionar horas na tarefa 64073" title="Adicionar horas" onClick="" style="width: 30px; height: 30px; padding: 0; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #EEF0F4; font-size: 16px">+</button>
+                  <button aria-label="Tirar horas da tarefa 64073" title="Tirar horas" onClick="" disabled="" style="width: 30px; height: 30px; padding: 0; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #EEF0F4; font-size: 16px; opacity: 0.35">−</button>
+                </div>
+                
+                  <div style="display: grid; grid-template-columns: 96px 1fr 1fr auto; align-items: end; gap: 10px; padding: 4px 12px 12px">
+                    <label style="display: flex; flex-direction: column; font-size: 11.5px; font-weight: 600; letter-spacing: 0.5px; color: #9299A8">ADICIONAR<input value="" onChange="" placeholder="1h30" style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid #343A47; border-radius: 6px; background: #14161B; color: #EEF0F4; font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; margin-top: 6px; border-color: #7FB0FF; font-variant-numeric: tabular-nums"></label>
+                    <div><div style="font-size: 11.5px; font-weight: 600; letter-spacing: 0.5px; color: #9299A8; margin-bottom: 6px">EQUIPE</div><button aria-haspopup="listbox" style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid #343A47; border-radius: 6px; background: #14161B; color: #EEF0F4; font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; width: 100%">Desenvolvimento Web<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left: auto; color: #9299A8"><path d="M4 6l4 4 4-4"/></svg></button></div>
+                    <div style="position: relative"><div style="font-size: 11.5px; font-weight: 600; letter-spacing: 0.5px; color: #9299A8; margin-bottom: 6px">ETAPA</div><button aria-haspopup="listbox" aria-expanded="true" onClick="" style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid #343A47; border-radius: 6px; background: #14161B; color: #EEF0F4; font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; width: 100%">Trabalhando<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left: auto; color: #9299A8"><path d="M4 6l4 4 4-4"/></svg></button>
+                      
+                        <div role="listbox" aria-label="Etapa" style="position: absolute; bottom: 40px; left: 0; right: 0; z-index: 5; background: #232730; border: 1px solid #343A47; border-radius: 8px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); padding: 6px">
+                          <label style="height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid #343A47; border-radius: 6px; background: #14161B; color: #EEF0F4; font: inherit; font-size: 13px; display: flex; align-items: center; gap: 8px; margin-bottom: 4px; color: #9299A8"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4l3.4 3.4"/></svg>Buscar</label>
+                          
+                            <div style="display: block; padding: 8px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: #6B7282">ETAPAS ABERTAS · 3</div>
+                            <button role="option" aria-selected="false" onClick="" style="display: none; width: 100%; height: 32px; border: 0; border-radius: 5px; background: transparent; color: #EEF0F4; font-size: 13px; text-align: left; padding: 0 10px"></button>
+                          
+                            <div style="display: none; padding: 8px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: #6B7282"></div>
+                            <button role="option" aria-selected="false" onClick="" style="display: block; width: 100%; height: 32px; border: 0; border-radius: 5px; background: transparent; color: #EEF0F4; font-size: 13px; text-align: left; padding: 0 10px">Backlog</button>
+                          
+                            <div style="display: none; padding: 8px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: #6B7282"></div>
+                            <button role="option" aria-selected="true" onClick="" style="display: block; width: 100%; height: 32px; border: 0; border-radius: 5px; background: #2C313C; color: #EEF0F4; font-size: 13px; text-align: left; padding: 0 10px">Trabalhando</button>
+                          
+                            <div style="display: none; padding: 8px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: #6B7282"></div>
+                            <button role="option" aria-selected="false" onClick="" style="display: block; width: 100%; height: 32px; border: 0; border-radius: 5px; background: transparent; color: #EEF0F4; font-size: 13px; text-align: left; padding: 0 10px">Pausado</button>
+                          
+                            <div style="display: block; padding: 8px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: #6B7282">ETAPAS ENTREGUES · 2</div>
+                            <button role="option" aria-selected="false" onClick="" style="display: none; width: 100%; height: 32px; border: 0; border-radius: 5px; background: transparent; color: #EEF0F4; font-size: 13px; text-align: left; padding: 0 10px"></button>
+                          
+                            <div style="display: none; padding: 8px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: #6B7282"></div>
+                            <button role="option" aria-selected="false" onClick="" style="display: block; width: 100%; height: 32px; border: 0; border-radius: 5px; background: transparent; color: #EEF0F4; font-size: 13px; text-align: left; padding: 0 10px">Entregue</button>
+                          
+                            <div style="display: none; padding: 8px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: #6B7282"></div>
+                            <button role="option" aria-selected="false" onClick="" style="display: block; width: 100%; height: 32px; border: 0; border-radius: 5px; background: transparent; color: #EEF0F4; font-size: 13px; text-align: left; padding: 0 10px">Aprovado</button>
+                          
+                        </div>
+                      
+                    </div>
+                    <div style="display: flex; gap: 6px"><button onClick="" style="height: 34px; padding: 0 10px; border: 0; background: transparent; color: #9299A8; font-size: 13px">Cancelar</button><button onClick="" style="height: 34px; padding: 0 14px; border: 0; border-radius: 6px; background: #EEF0F4; color: #14161B; font-size: 13px; font-weight: 600">Adicionar</button></div>
+                  </div>
+                
+              </div>
+            
+              <div role="listitem" style="border-radius: 8px; background: #191C22; border: 1px solid #262A33; margin-bottom: 6px">
+                <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px">
+                  <div style="flex: 1; min-width: 0"><div style="font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: #9299A8">Produto Exemplo · V7.1 BUILD 2</div><div style="margin-top: 3px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9299A8; font-weight: 500">#64123</span> [TESTE] 52932 - Ajuste - Consulta de pedidos</div></div>
+                  <span style="display: none; align-items: center; gap: 2px; height: 22px; padding: 0 2px 0 8px; border-radius: 11px; background: #FF6B6B26; color: #FF8A8A; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums">−0h00<button aria-label="Desfazer o ajuste da tarefa 64123" onClick="" style="width: 18px; height: 18px; padding: 0; border: 0; background: transparent; color: inherit; font-size: 13px; line-height: 1">×</button></span>
+                  <span style="width: 54px; text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums">0h00</span>
+                  <button aria-label="Adicionar horas na tarefa 64123" title="Adicionar horas" onClick="" style="width: 30px; height: 30px; padding: 0; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #EEF0F4; font-size: 16px">+</button>
+                  <button aria-label="Tirar horas da tarefa 64123" title="Tirar horas" onClick="" disabled="" style="width: 30px; height: 30px; padding: 0; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #EEF0F4; font-size: 16px; opacity: 0.35">−</button>
+                </div>
+                
+              </div>
+            
+              <div role="listitem" style="border-radius: 8px; background: #191C22; border: 1px solid #262A33; margin-bottom: 6px">
+                <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px">
+                  <div style="flex: 1; min-width: 0"><div style="font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: #9299A8">VERSÃO ESPECIAL · V2.4 BUILD 3</div><div style="margin-top: 3px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: #9299A8; font-weight: 500">#64154</span> Testar recurso assistente virtual Cliente Exemplo</div></div>
+                  <span style="display: none; align-items: center; gap: 2px; height: 22px; padding: 0 2px 0 8px; border-radius: 11px; background: #FF6B6B26; color: #FF8A8A; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums">−0h00<button aria-label="Desfazer o ajuste da tarefa 64154" onClick="" style="width: 18px; height: 18px; padding: 0; border: 0; background: transparent; color: inherit; font-size: 13px; line-height: 1">×</button></span>
+                  <span style="width: 54px; text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums">0h00</span>
+                  <button aria-label="Adicionar horas na tarefa 64154" title="Adicionar horas" onClick="" style="width: 30px; height: 30px; padding: 0; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #EEF0F4; font-size: 16px">+</button>
+                  <button aria-label="Tirar horas da tarefa 64154" title="Tirar horas" onClick="" disabled="" style="width: 30px; height: 30px; padding: 0; border: 1px solid #343A47; border-radius: 6px; background: transparent; color: #EEF0F4; font-size: 16px; opacity: 0.35">−</button>
+                </div>
+                
+              </div>
+            
+          </div>
+        </div>
+      
+      
+      <div style="display: flex; align-items: center; gap: 10px; padding: 12px 22px; border-top: 1px solid #2B2F39">
+        <span style="font-size: 12px; color: #6B7282">Cada ajuste fica no Registro da tarefa, com quem fez e quando.</span>
+        <button onClick="" style="margin-left: auto; height: 36px; padding: 0 14px; border: 1px solid #3A4050; border-radius: 6px; background: transparent; color: #EEF0F4; font-size: 13.5px; font-weight: 600">Cancelar</button>
+        <button onClick="" disabled="" style="height: 36px; padding: 0 18px; border: 0; border-radius: 6px; background: #EEF0F4; color: #14161B; font-size: 13.5px; font-weight: 600; opacity: 1">Salvar 1 ajuste</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body></html>

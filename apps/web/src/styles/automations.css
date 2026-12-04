@@ -1,0 +1,317 @@
+/*
+ * Configurações do quadro › Automações (plan delivery 1, W7), a tab of that modal, whose frame is
+ * in board-settings.css. Restyled 2026-12-03 (owner request) in the look of the Eu › Automações
+ * guided builder (docs/design/automations/b-construtor.html, d-quadro-outros.html): segmented
+ * sub-tabs, raised cards, numbered "Quando / Então" steps joined by a line, and dashed "+" buttons.
+ * Colours come from tokens.css only.
+ */
+
+.automations__header {
+  display: flex;
+  align-items: center;
+  padding: 18px var(--space-8) var(--space-7);
+  border-bottom: 1px solid var(--color-column-edge);
+}
+
+.automations__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: var(--weight-semibold);
+}
+
+.automations__sub {
+  margin-left: var(--space-5);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.automations__close {
+  margin-left: auto;
+}
+
+.automations__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-8);
+}
+
+.automations__notice {
+  margin: 0;
+  color: var(--color-text-soft);
+}
+
+.automations__warning {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-warning) 6%, transparent);
+}
+
+.automations__warning-text {
+  margin: 0;
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
+}
+
+/*
+ * Each tab is laid out like Eu › Automações (owner request 2026-12-03): the rules as cards on the
+ * left, the editor of the open one on the right, one column on a narrow window. The cards, the
+ * numbered steps, "Em resumo" and the footer use the builder's own classes
+ * (personal-automations.css), so both screens look the same; only the frame is set here.
+ */
+.board-automations {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: var(--space-7);
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .board-automations {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.board-automations__list {
+  min-width: 0;
+}
+
+.board-automations__list .personal-automations__list-head {
+  justify-content: flex-start;
+  gap: var(--space-2);
+}
+
+.board-automations__list-title {
+  font-size: var(--text-md);
+}
+
+.board-automations__new {
+  margin-left: auto;
+  flex: none;
+}
+
+.board-automations__editor {
+  padding: var(--space-7) var(--space-8);
+}
+
+.automations__hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+/* ---------- A chain rule's follow-ups, as the builder's ordered actions ---------- */
+.rule-card__steps {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rule-step {
+  display: grid;
+  grid-template-columns: 22px minmax(150px, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-3) var(--space-5);
+  border: 1px solid var(--color-card-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-subtle);
+}
+
+.rule-step__position {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-round);
+  background: var(--color-pill);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rule-step .input {
+  height: 32px;
+  background: var(--color-field);
+  font: inherit;
+  font-size: var(--text-md);
+}
+
+.rule-step__duration {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.rule-step__duration .input {
+  width: 84px;
+}
+
+.rule-step__duration .input[aria-invalid='true'] {
+  border-color: var(--color-urgent);
+}
+
+.rule-step__actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.rule-step__actions .icon-button {
+  width: 28px;
+  height: 28px;
+  color: var(--color-text-muted);
+}
+
+.rule-step__actions .icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.rule-step__actions .icon-button:disabled:hover {
+  background: transparent;
+}
+
+/* ChevronDown turned over: "move up". */
+.rule-step__up svg {
+  transform: rotate(180deg);
+}
+
+.rule-step__error {
+  grid-column: 2 / -1;
+  margin: 0;
+}
+
+/* ---------- Sub-tabs: Tarefas seguintes | Regras de colunas, segmented as in the builder ---------- */
+.automations__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin-bottom: var(--space-8);
+}
+
+/* In a narrow window the tabs scroll sideways rather than wrap their names or cut the last one
+   off, as Eu's tabs do (eu.css): three of them no longer fit 375px. */
+.automations__tabs {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border: 1px solid var(--color-card-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-subtle);
+}
+
+.automations__tab {
+  flex: none;
+  white-space: nowrap;
+  padding: 6px var(--space-6);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-soft);
+  font: inherit;
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.automations__tab:hover {
+  color: var(--color-text);
+}
+
+.automations__tab[aria-selected='true'] {
+  background: var(--color-pill);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.automations__copy {
+  margin-left: auto;
+}
+
+/* ---------- A column rule's fields, one group per step ---------- */
+.column-rule-form__scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-7);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.column-rule-form__types {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-7);
+}
+
+.column-rule-form__type-search {
+  flex: 1 1 200px;
+  max-width: 300px;
+  height: 30px;
+  margin-inline-start: auto;
+}
+
+/* Exigir on its own line, its value (extensions or text) under it (owner, 2026-12-03). */
+.column-rule-form__requirement {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-5);
+}
+
+.column-rule-form__value {
+  width: min(100%, 420px);
+}
+
+.column-rule-form__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.column-rule-form__problem {
+  margin: var(--space-5) 0 0;
+}
+
+.column-rule-form__problem:empty {
+  display: none;
+}
+
+/* ---------- Copiar de outro quadro, and what a copy left out ---------- */
+.copy-automations__mode {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.copy-automations__skipped,
+.board-dialog__skipped {
+  margin: 0;
+  padding-left: var(--space-8);
+  color: var(--color-text);
+}
+
+.column-rule-prompt__question {
+  font-weight: var(--weight-semibold);
+}
+
+.column-rule-prompt .button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}

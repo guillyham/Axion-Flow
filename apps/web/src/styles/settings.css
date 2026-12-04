@@ -1,0 +1,1443 @@
+/*
+ * Configurações, the company's lists (Tipos, Projetos, Clientes, Tags, Equipes) and Perfis as a
+ * modal over the current screen, laid out like Configurações › Perfis (profiles.dc.html): the
+ * sections in a left column, the chosen one beside it. The lists follow the Automações modal:
+ * 17px titles, 12.5px muted hints, boxed lists with 1px dividers, outline secondary buttons.
+ * Colours come from tokens.css only.
+ */
+
+/*
+ * The left column of sections and the chosen section beside it (profiles.dc.html: 230px). Like
+ * every modal it fits its content (owner choice 2026-12-03): never shorter than the section list,
+ * taller for long sections, then it scrolls inside. It hangs from a fixed top, so the section list
+ * stays under the pointer while only the bottom edge follows the chosen section.
+ */
+/* One size for every tab (owner, 2026-12-03): switching tabs must not resize the panel. Perfis'
+   matrix sets the width; a short tab leaves room below, a long one scrolls inside. */
+.modal--settings {
+  width: min(1440px, calc(100vw - 2 * var(--task-window-margin)));
+  height: calc(100vh - var(--modal-top) - var(--task-window-margin));
+  margin-top: var(--modal-top);
+  border-radius: 12px;
+}
+
+.modal--settings[open] {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+}
+
+.settings__nav {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-7) var(--space-4);
+  border-right: 1px solid var(--color-column-edge);
+  background: var(--color-sidebar);
+}
+
+.settings__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-6) var(--space-5);
+}
+
+/* "CONFIGURAÇÕES DA EMPRESA": the column's small capitals heading. */
+.settings__title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* The modal's top-right corner, as on the other modals (new-task.css's .new-task__close). */
+.settings__close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+}
+
+/* ---------- Sections ---------- */
+.settings__tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.settings__tab {
+  height: 38px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  text-align: left;
+}
+
+.settings__tab:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.settings__tab[aria-selected='true'] {
+  background: var(--color-pill);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.settings__body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-8);
+}
+
+/* Perfis keeps the width of its prototype (profiles.dc.html: 1210px beside the 230px column) and
+   lays out its own two columns edge to edge, each scrolling on its own. */
+.modal--settings[data-tab='profiles'] .settings__body {
+  display: flex;
+  overflow: hidden;
+  padding: 0;
+}
+
+/* ---------- A tab's list ---------- */
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* The open creation form belongs to the list, after search; no empty slot when it is closed. */
+.settings-list__add-form:empty {
+  display: none;
+}
+
+/* ---------- A section's header: title, "?" and its button ---------- */
+/* Room on the right for the panel's × (.settings__close), which sits over this row. */
+.settings-section__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-3);
+  min-height: var(--control-height);
+  padding-right: 40px;
+}
+
+.settings-section__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: var(--weight-semibold);
+}
+
+.settings-section__action {
+  margin-left: auto;
+}
+
+/* Once opened, the "Adicionar …" form takes a line of its own under the title. */
+.settings-section__action:has(.settings-add, .settings-list__empty) {
+  flex-basis: 100%;
+  margin: var(--space-4) 0 0;
+}
+
+.settings-help {
+  position: relative;
+  display: inline-flex;
+}
+
+.settings-help__button {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--color-input-edge);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+}
+
+.settings-help__button:hover,
+.settings-help__button[aria-expanded='true'] {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.settings-help__popover {
+  position: absolute;
+  top: calc(100% + var(--space-3));
+  left: 0;
+  z-index: 5;
+  width: min(360px, 70vw);
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-card);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  line-height: 1.45;
+  color: var(--color-text-soft);
+}
+
+.settings-help__popover:focus {
+  outline: none;
+}
+
+.settings-help__popover p {
+  margin: 0;
+}
+
+.settings-help__popover p + p {
+  margin-top: var(--space-3);
+}
+
+.settings-list__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-7);
+  margin-top: var(--space-2);
+}
+
+/* Beside the search: Usuários' team filter. */
+.settings-list__filter {
+  width: 200px;
+}
+
+.settings-list__search {
+  width: 280px;
+  max-width: 100%;
+  height: var(--control-height);
+  background: var(--color-field);
+  font: inherit;
+  font-size: var(--text-md);
+}
+
+.settings-list__archived {
+  min-height: 0;
+  font-size: var(--text-md);
+  color: var(--color-text-soft);
+}
+
+.settings-list__count {
+  margin-left: auto;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.settings-list__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.settings-list__empty {
+  margin: 0;
+  padding: var(--space-5) var(--space-6);
+  border: 1px dashed var(--color-popover-edge);
+  border-radius: var(--radius-card);
+  font-size: var(--text-md);
+  color: var(--color-text-soft);
+}
+
+/* ---------- "Adicionar …" ---------- */
+.settings-add {
+  padding: var(--space-7) var(--space-8);
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-lg);
+  background: var(--color-column);
+}
+
+.settings-add__fields {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-6);
+}
+
+.settings-add .stacked-field .input {
+  height: var(--control-height);
+}
+
+.settings-add__name {
+  flex: 1;
+}
+
+.settings-add__short {
+  width: 160px;
+}
+
+.settings-add__client {
+  width: 240px;
+}
+
+/* Closed, the form is only this button, on the right of the section's title. */
+.settings-add__open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.settings-add__buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+.settings-add__fields {
+  flex-wrap: wrap;
+}
+
+.settings-form__error {
+  margin: var(--space-3) 0 0;
+}
+
+/* ---------- One row ---------- */
+.settings-row {
+  padding: var(--space-4) var(--space-7);
+  border-top: 1px solid var(--color-divider);
+}
+
+.settings-row:first-child {
+  border-top: 0;
+}
+
+.settings-row__view,
+.settings-row__fields {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-height: var(--control-height);
+}
+
+.settings-row__fields {
+  gap: var(--space-4);
+}
+
+.settings-row__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--text-base);
+}
+
+.settings-row__details {
+  flex: none;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.settings-row__archived {
+  flex: none;
+  height: 20px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-round);
+  background: var(--color-pill);
+  color: var(--color-text-soft);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.settings-row[data-archived] .settings-row__name,
+.settings-table__row[data-archived] .settings-row__name {
+  color: var(--color-text-soft);
+}
+
+.settings-row__actions {
+  margin-left: auto;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.settings-row__button {
+  height: 28px;
+  padding: 0 var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.settings-row .input {
+  height: var(--control-height);
+  background: var(--color-field);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.settings-row__name-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-row__short-input {
+  width: 140px;
+}
+
+.settings-row__client {
+  width: 220px;
+}
+
+/* ---------- Colour ---------- */
+.color-dot {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: var(--radius-round);
+}
+
+.color-dot[data-empty] {
+  box-sizing: border-box;
+  border: 1px dashed var(--color-control-edge);
+}
+
+.color-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+
+.color-field__input {
+  width: 40px;
+  height: var(--control-height);
+  padding: 3px;
+  border: 1px solid var(--color-input-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-field);
+  cursor: pointer;
+}
+
+.color-field__swatch {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-sm);
+}
+
+/* No colour: an empty dashed box instead of the picker's starting colour. */
+.color-field[data-empty] .color-field__input {
+  border-style: dashed;
+  border-color: var(--color-control-edge);
+}
+
+.color-field[data-empty] .color-field__swatch {
+  opacity: 0;
+}
+
+.color-field__clear {
+  width: 24px;
+  height: 24px;
+  color: var(--color-text-muted);
+}
+
+/* ---------- A team's people (Equipes) ---------- */
+.settings-row__panel {
+  margin-top: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-divider);
+  background: var(--color-column);
+}
+
+.team-members__hint {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* ---------- Dual list (components/DualList.tsx) ---------- */
+.dual-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: stretch;
+}
+
+.dual-list__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.dual-list__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.dual-list__title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.dual-list__count {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.dual-list__search {
+  height: 30px;
+  background: var(--color-field);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.dual-list__options {
+  height: 220px;
+  margin: 0;
+  padding: var(--space-2);
+  list-style: none;
+  overflow-y: auto;
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-field);
+}
+
+.dual-list__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 30px;
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  user-select: none;
+}
+
+.dual-list__option:hover {
+  background: var(--color-hover);
+}
+
+.dual-list__option[aria-selected='true'] {
+  border-color: var(--color-control-edge);
+  background: var(--color-nav-current);
+}
+
+.dual-list__label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dual-list__detail {
+  flex: none;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.dual-list__empty {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.dual-list__buttons {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.dual-list__move {
+  width: 40px;
+  height: 32px;
+  padding: 0;
+  font-size: var(--text-base);
+}
+
+/* ---------- People (Usuários) ---------- */
+.settings-row__chip {
+  flex: none;
+  height: 20px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-round);
+  border: 1px solid var(--color-divider);
+  color: var(--color-text-soft);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.settings-users__new-fields {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-6);
+  align-items: end;
+}
+
+/* ---------- A person's Jornada (WorkScheduleFields.tsx) ---------- */
+.work-schedule {
+  flex-basis: 100%;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.work-schedule__title,
+.time-off__title {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+.work-schedule__note,
+.work-schedule__total,
+.time-off__empty {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.work-schedule__total {
+  margin: var(--space-3) 0 0;
+}
+
+.work-schedule__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+}
+
+.work-schedule__table th,
+.work-schedule__table td {
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.work-schedule__table thead th {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+}
+
+.work-schedule__table tbody th {
+  font-weight: var(--weight-regular);
+  color: var(--color-text-soft);
+}
+
+/* A day off (0 h) reads quieter than a working day. */
+.work-schedule__day[data-day-off] th,
+.work-schedule__day[data-day-off] .input {
+  color: var(--color-text-muted);
+}
+
+.work-schedule__hours,
+.work-schedule__range {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-muted);
+}
+
+/* In the table, the times share the card's width, so it fits its card instead of running past it. */
+.work-schedule__table .work-schedule__range {
+  display: grid;
+  grid-template-columns: minmax(92px, 1fr) auto minmax(92px, 1fr);
+  width: 100%;
+}
+
+.work-schedule__hours-input {
+  width: 64px;
+  height: var(--control-height);
+  text-align: right;
+}
+
+.work-schedule__time {
+  width: 112px;
+  height: var(--control-height);
+}
+
+.work-schedule__table .work-schedule__time {
+  width: 100%;
+  min-width: 0;
+}
+
+.work-schedule__problems td {
+  padding-top: 0;
+  white-space: normal;
+  font-size: var(--text-sm);
+}
+
+/* ---------- A person's Férias e folgas (TimeOffSection.tsx) ---------- */
+.time-off {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-divider);
+}
+
+.time-off__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.time-off__header .time-off__title {
+  margin: 0;
+}
+
+.time-off__header .settings-add__open {
+  margin-left: auto;
+}
+
+/* Opened, the new period's form takes a line of its own. */
+.time-off__header .settings-add {
+  flex-basis: 100%;
+}
+
+.time-off__past-title {
+  margin: var(--space-5) 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+}
+
+.time-off__list {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-card);
+}
+
+.time-off__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: var(--control-height);
+  padding: var(--space-3) var(--space-6);
+  border-top: 1px solid var(--color-divider);
+  font-size: var(--text-md);
+}
+
+.time-off__row:first-child {
+  border-top: 0;
+}
+
+.time-off__days,
+.time-off__note {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.time-off__note {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.time-off__actions {
+  display: flex;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+.time-off__row .settings-row__editor {
+  flex: 1;
+}
+
+.time-off__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-5);
+}
+
+.time-off__note-field {
+  flex: 1 1 220px;
+}
+
+.time-off__problem {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* ---------- Row actions: icons with their word as the tooltip (RowActions.tsx) ---------- */
+.row-action {
+  width: 28px;
+  height: 28px;
+  color: var(--color-text-soft);
+}
+
+.row-action:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+.row-action--danger:hover:not(:disabled) {
+  color: var(--color-danger-text);
+}
+
+.row-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* ---------- A list with column headers (Usuários) ---------- */
+/* A table wider than the room left scrolls sideways inside its frame, instead of losing its
+   right-hand columns (the row's Editar and Arquivar) to the clip. */
+.settings-table-frame {
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+}
+
+.settings-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+}
+
+.settings-table thead th {
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-column);
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.settings-table td {
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-divider);
+  vertical-align: middle;
+}
+
+.settings-table__row:hover {
+  background: var(--color-hover);
+}
+
+.settings-table__row[data-archived] .person-name__name {
+  color: var(--color-text-soft);
+}
+
+.settings-table__column--person {
+  width: 40%;
+}
+
+.settings-table__column--profile {
+  width: 18%;
+}
+
+.settings-table__column--teams {
+  width: 28%;
+}
+
+.settings-table__column--schedule {
+  width: 14%;
+}
+
+/* Usuários (owner choice L1): a click anywhere on the row opens the person. */
+.settings-table__row[data-opens] {
+  cursor: pointer;
+}
+
+.settings-table__column--actions {
+  width: 72px;
+}
+
+.settings-table__column--effort {
+  width: 140px;
+}
+
+.type-row__name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.type-effort-field {
+  width: 140px;
+}
+
+.type-work-kind-field {
+  width: 160px;
+}
+
+/* Whatever does not fit ends in "…", and its title shows all of it. */
+.settings-table__clip {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.settings-table td .settings-row__chip {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: inline-block;
+  line-height: 18px;
+}
+
+.settings-table__muted {
+  color: var(--color-text-muted);
+}
+
+.settings-table__number {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Left-aligned, so Editar is in the same place on one's own row, which has no Desativar. */
+.settings-table__actions {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.settings-table__editing > td {
+  padding: var(--space-4) var(--space-7);
+}
+
+.person-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.avatar.person-cell__avatar {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  font-size: 11px;
+  overflow: hidden;
+}
+
+.person-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The name is the row's button for the keyboard; it reads as the name, not as a link. */
+.person-name__open {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--text-base);
+  text-align: left;
+  cursor: pointer;
+}
+
+.person-name__open:hover {
+  text-decoration: underline;
+}
+
+.person-name__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.person-name__name {
+  font-size: var(--text-base);
+  color: var(--color-text);
+}
+
+.person-name__username {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.person-teams {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.person-teams__team {
+  min-width: 0;
+  max-width: 140px;
+  height: 20px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-round);
+  color: var(--color-text-soft);
+  font-size: 12px;
+  line-height: 18px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.person-teams__more-wrap {
+  position: relative;
+  flex: none;
+}
+
+.person-teams__more {
+  height: 20px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-round);
+  background: transparent;
+  color: var(--color-text-soft);
+  font: inherit;
+  font-size: 12px;
+  cursor: default;
+}
+
+/* The whole list of teams, over the rows below, while "+N" is hovered or focused. */
+.person-teams__all {
+  display: none;
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  right: 0;
+  width: max-content;
+  max-width: 260px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-popover);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  white-space: normal;
+  box-shadow: var(--shadow-popover);
+}
+
+.person-teams__more:hover + .person-teams__all,
+.person-teams__more:focus + .person-teams__all {
+  display: block;
+}
+
+.holidays {
+  padding: var(--space-4) 0;
+}
+
+.holidays .time-off__row {
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* ---------- A person, in place of the list (PersonEditorFrame.tsx, owner choice U3) ---------- */
+.person-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+/* "← Usuários", then the person with Cancelar and Salvar, stuck to the top of the scrolling body
+   so Salvar is always in reach. The right padding leaves the panel's × its own corner. */
+.person-editor__top {
+  position: sticky;
+  top: calc(-1 * var(--space-8));
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-8)) 0;
+  padding: var(--space-6) calc(var(--space-8) + 40px) var(--space-6) var(--space-8);
+  border-bottom: 1px solid var(--color-column-edge);
+  background: var(--color-popover);
+}
+
+.person-editor__back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-soft);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.person-editor__back:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.person-editor__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.avatar.person-editor__avatar {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  font-size: 15px;
+  overflow: hidden;
+}
+
+.person-editor__heading {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.person-editor__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: var(--weight-semibold);
+}
+
+.person-editor__sub {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.person-editor__actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-4);
+}
+
+/* Desativar saves at once and is not the page's main action: red, but quieter than Salvar. */
+.button--outline.person-editor__deactivate {
+  border-color: var(--color-urgent-edge);
+  color: var(--color-urgent);
+}
+
+.button--outline.person-editor__deactivate:hover {
+  background: var(--color-urgent-tint);
+}
+
+/* Two columns (owner sketch, 2026-12-03): the main one with Dados, Jornada and Feriados
+   individuais; a narrow side one with the person's calendar and Férias e folgas. */
+.person-editor__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-7);
+}
+
+.person-editor__layout--with-side {
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+.person-editor__main,
+.person-editor__side,
+.person-editor__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  min-width: 0;
+}
+
+/* One raised card per group, the same for the form's groups and the sections saved on their own. */
+.person-editor__layout :is(.person-card, .time-off, .holidays) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-7);
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.person-editor__layout :is(.person-card__title, .work-schedule__title, .time-off__title),
+.person-editor__layout .holidays h3 {
+  margin: 0;
+  padding: 0;
+  font-size: 15px;
+  font-weight: var(--weight-semibold);
+}
+
+.person-editor__layout :is(.time-off__header, .holidays p) {
+  margin: 0;
+}
+
+/* Narrow window: the side column goes under the main one. */
+@media (max-width: 1100px) {
+  .person-editor__layout--with-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.person-editor__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6) var(--space-7);
+}
+
+.person-editor__grid .select-box {
+  width: 100%;
+}
+
+.person-editor__time-zone .profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* ---------- One person's small calendar (PersonCalendar.tsx) ---------- */
+.person-calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.person-calendar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.person-calendar__title {
+  font-weight: var(--weight-semibold);
+}
+
+.person-calendar__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.person-calendar__week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.person-calendar__weekday {
+  padding-bottom: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.person-calendar__day {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.person-calendar__day[data-kind='personal'] {
+  border-color: var(--color-live);
+  background: var(--color-live-tint);
+  font-weight: var(--weight-semibold);
+}
+
+.person-calendar__day[data-kind='time-off'] {
+  border-color: var(--color-link);
+  background: color-mix(in srgb, var(--color-link) 18%, transparent);
+  font-weight: var(--weight-semibold);
+}
+
+.person-calendar__day[data-kind='company'] {
+  border-color: var(--color-text-muted);
+  border-style: dashed;
+  color: var(--color-text-soft);
+}
+
+.person-calendar__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+.person-calendar__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.person-calendar__legend li::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border: 1px solid;
+  border-radius: 3px;
+}
+
+.person-calendar__legend [data-kind='personal']::before {
+  border-color: var(--color-live);
+  background: var(--color-live-tint);
+}
+
+.person-calendar__legend [data-kind='time-off']::before {
+  border-color: var(--color-link);
+  background: color-mix(in srgb, var(--color-link) 18%, transparent);
+}
+
+.person-calendar__legend [data-kind='company']::before {
+  border-color: var(--color-text-muted);
+  border-style: dashed;
+}
+
+/* ---------- Jornada in one line (WorkWeekField.tsx) ---------- */
+.work-week__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  align-self: stretch;
+}
+
+.work-week__head .work-schedule__title {
+  flex: 1;
+  margin: 0;
+}
+
+.work-week {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.work-week__days {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.work-week__day {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-round);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.work-week__day:hover {
+  border-color: var(--color-text-soft);
+}
+
+.work-week__day[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.work-week__times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+  width: 100%;
+}
+
+.work-week__label {
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+}
+
+.work-week__summary {
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-round);
+  background: var(--color-hover);
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.work-week__head .link-button {
+  font-size: var(--text-sm);
+}
+
+/* ---------- Narrow windows (owner report, 2026-12-03) ----------
+   Beside the 230 px column of sections a tablet or phone left the chosen section too little room:
+   rows lost their buttons and Perfis' switches ran off the window. Below 760 px the sections
+   become one row along the top that scrolls sideways, and the section takes the whole width. */
+@media (max-width: 760px) {
+  .modal--settings[open] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .settings__nav {
+    padding: var(--space-5) 56px var(--space-3) var(--space-5);
+    border-right: 0;
+    border-bottom: 1px solid var(--color-column-edge);
+  }
+
+  .settings__header {
+    padding: 0 0 var(--space-3) var(--space-3);
+  }
+
+  .settings__tabs {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .settings__tab {
+    flex: none;
+  }
+
+  .settings__body {
+    padding: var(--space-6);
+  }
+
+  .settings-row__details {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* A row with many buttons (a locked team: Bloqueada, pessoas, Editar, Arquivar, Desbloquear,
+     Tipos de tarefa, Apagar) does not fit one line: the buttons wrap under the name instead of
+     running past the modal's edge. */
+  .settings-row__view {
+    flex-wrap: wrap;
+  }
+
+  .settings-row__actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}

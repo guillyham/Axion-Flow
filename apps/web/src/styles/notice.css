@@ -1,0 +1,36 @@
+/* A short notice at the bottom of the screen (components/Notice.tsx): "Tarefa #12 criada. Abrir".
+   Colours only from the theme tokens (tokens.css). */
+
+/* The region is always in the page for screen readers; only the notice in it is drawn. */
+.notice-toast__region {
+  position: fixed;
+  z-index: 70;
+  left: 50%;
+  bottom: var(--space-9);
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+}
+
+.notice-toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-6);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-2);
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
+
+.notice-toast__action {
+  color: var(--color-link);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+
+.notice-toast__action:hover,
+.notice-toast__action:focus-visible {
+  text-decoration: underline;
+}

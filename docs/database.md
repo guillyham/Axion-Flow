@@ -1,0 +1,1481 @@
+# O banco de dados para planilhas e relatórios
+
+PostgreSQL (17 ou mais recente) é o único servidor. O perfil Docker opcional `with-postgres` usa
+`pgvector/pgvector:pg17`; `with-mysql` continua como alias de compatibilidade, sem iniciar MySQL.
+A instalação normal usa PostgreSQL externo e um papel restrito às visões. A migração
+`0001_baseline` mantém os nomes e colunas das visões que já existiam; `0002_task_search` cria a
+busca; `0003_personal_automations_sprint_participants` acrescenta as automações pessoais e os
+participantes de sprint, com `report_personal_automations`, `report_sprint_participants` e a nova
+`report_sprint_capacity`; `0007_sprint_capacity_load` faz essa visão contar só o trabalho do
+período de cada sprint; `0008_personal_automation_rules` acrescenta
+`report_personal_automation_runs`; `0009_board_automation_rules` acrescenta as regras de quadro
+"Criar em outro quadro" e o Planejamento, com `report_board_automations`,
+`report_board_automation_runs` e `report_planned_estimates`; `0010_planned_targets` acrescenta o
+quadro escolhido na própria tarefa, com `report_planned_targets`; `0011_task_type_work_kind`
+acrescenta o tipo de trabalho de cada tipo de tarefa, com `report_task_types`. São 37 visões.
+`0012_ids_collate_c` passa os identificadores para a ordenação C (ver
+[Índices da busca](#índices-da-busca)) e recria as visões iguais, com os mesmos grants;
+`0013_events_task_board_index` acrescenta um índice aos eventos;
+`0015_sprint_participant_counted` acrescenta `sprint_participants.is_counted_in_capacity` e a
+coluna de mesmo nome em `report_sprint_participants`; `0016_planned_assignees` acrescenta a pessoa
+planejada para cada etapa, em `report_planned_estimates` e `report_task_followups` (execute
+`pnpm report-reader` de novo: as duas visões são recriadas); `0017_custom_reports` acrescenta os
+relatórios personalizados (Empresa › Relatórios › Personalizados), com `report_custom_reports` e
+`report_custom_report_runs`: são 39 visões. Os números de migrações antigas abaixo
+são referências históricas ao arquivo MySQL, que não é executado. O banco antigo não é atualizado
+nem removido automaticamente: a instalação nova recebe a reimportação depois do merge.
+
+`pnpm export:public` copia somente código rastreado; nunca lê o banco, `.data/` ou credenciais.
+
+Qualquer pessoa da empresa pode montar suas próprias planilhas e relatórios direto do banco de
+dados do Project RR, sem pedir a um desenvolvedor. Para isso o banco tem uma camada feita para
+ser lida por pessoas: as **visões `report_*`**. Elas mostram as tarefas, as pessoas, os quadros e
+o histórico com nomes em vez de códigos, horários no fuso da empresa e "Sim"/"Não" em vez de 0 e 1.
+
+Este documento diz o que há em cada visão, coluna por coluna, traz exemplos de perguntas com o SQL
+que as responde e mostra como conectar o Excel, o LibreOffice ou o Google Planilhas.
+
+## Sumário
+
+- [Como as visões funcionam](#como-as-visões-funcionam)
+- [Conectar uma planilha](#conectar-uma-planilha)
+- [As visões, coluna por coluna](#as-visões-coluna-por-coluna)
+- [Exemplos de perguntas](#exemplos-de-perguntas)
+- [Para quem administra o banco](#para-quem-administra-o-banco)
+
+## Como as visões funcionam
+
+### Automações pessoais
+
+`personal_automations` guarda o dono, nome, descrição, estado ativo, o evento (`trigger`), de quem
+é a ação que o dispara (`actor_scope`: `me`, `others` ou `anyone`), a coluna do evento "entrar na
+coluna" (`trigger_stage_id`) e as condições opcionais: quadro, projeto, tipo, coluna (`stage_id`),
+tag (`tag_id` com `tag_presence` `has`/`lacks`), urgência (`urgency_condition`), responsável
+(`assignee_condition`: `me`/`not_me`) e andamento (`delivery_condition`: `open`/`finished`).
+`personal_automation_actions` mantém a ordem das ações e os parâmetros de cada uma: coluna
+(`stage_id`), pessoa (`user_id`), dias (`day_count`) e texto do comentário (`comment_body`);
+`personal_automation_action_tags` relaciona as tags. Os limites são 50 regras por pessoa, 10 ações
+por regra e 50 tags por ação. Remover o quadro ou a coluna de uma condição ou do evento remove a
+regra (em vez de ampliá-la para todas as tarefas); remover a coluna de uma ação deixa a ação sem
+efeito.
+
+As regras rodam no worker, depois que a ação original foi gravada, com as permissões e a
+visibilidade do dono. Uma ação do próprio dono dispara para aquela tarefa; a ação de outra pessoa
+só dispara em tarefas em que o dono é responsável, criador ou seguidor. Cada execução grava uma
+linha em `personal_automation_runs` (única por regra, evento e tarefa) e o evento
+`personal_automation.ran`; os eventos das mudanças feitas pela regra têm `events.automation_id`
+preenchido e nunca disparam outras regras.
+
+`report_personal_automations` tem uma linha por ação de uma automação (e uma por tag nas ações de
+tags):
+
+| Coluna | Conteúdo |
+| --- | --- |
+| `company`, `person`, `automation` | Nomes da empresa, dono e automação |
+| `description`, `is_enabled` | Descrição e estado Sim/Não |
+| `trigger_event` | Ativar play, Pausar play, Entregar tarefa, Abortar tarefa, Criar tarefa, Tarefa atribuída à pessoa, Tarefa entrar na coluna, Reabrir tarefa, Mencionarem a pessoa ou Comentarem |
+| `done_by` | De quem é a ação que dispara: A própria pessoa, Outra pessoa ou Qualquer pessoa |
+| `trigger_column` | A coluna do evento "Tarefa entrar na coluna" |
+| `board_condition`, `project_condition`, `task_type_condition`, `column_condition` | Nome da condição; NULL significa qualquer um |
+| `tag_condition`, `tag_condition_presence` | Tag da condição e Tem a tag/Não tem a tag |
+| `urgency_condition`, `assignee_condition`, `delivery_condition` | Urgente/Não urgente, É responsável/Não é responsável, Aberta/Entregue ou abortada |
+| `action_order`, `action` | Ordem a partir de 1 e o nome da ação (Adicionar tags, Mover para a coluna, Comentar…) |
+| `tag`, `is_tag_archived` | Nome da tag e estado Sim/Não, nas ações de tags |
+| `action_column`, `action_person`, `action_day_count`, `action_comment` | Parâmetros da ação, quando ela usa |
+| `created_at`, `updated_at` | Datas no fuso da empresa |
+| `automation_id`, `company_id`, `user_id`, `tag_id` | Chaves para relacionamentos |
+
+`report_personal_automation_runs` tem uma linha por execução de uma automação em uma tarefa:
+
+| Coluna | Conteúdo |
+| --- | --- |
+| `company`, `person`, `automation` | Nomes da empresa, dono e automação |
+| `task_number`, `task_title`, `board` | A tarefa e seu quadro |
+| `outcome` | Agiu, Nada a mudar ou Não pôde agir |
+| `skip_reason`, `skipped_action_count` | Primeiro motivo de uma ação que não agiu (A pessoa não vê a tarefa, Sem permissão, Regras da coluna, Não se aplica, Erro) e quantas não agiram |
+| `ran_at` | Quando rodou, no fuso da empresa |
+| `run_id`, `automation_id`, `task_id`, `trigger_event_id`, `company_id`, `user_id` | Chaves para relacionamentos |
+
+O usuário de relatório tem acesso à empresa inteira, como nas demais visões; a interface e a API
+de automações permitem consultar e alterar apenas as próprias regras. Mudanças de configuração
+geram `user.automation_set`.
+
+No PostgreSQL, as tabelas e a visão vêm da migration `0003_personal_automations_sprint_participants`
+(no MySQL eram `0051`) e foram ampliadas por `0008_personal_automation_rules`. A antiga
+`0053_refresh_report_metadata` só recriava visões para corrigir metadados do MySQL; o PostgreSQL
+não precisa dela.
+
+### Criar em outro quadro e Planejamento (PostgreSQL `0009_board_automation_rules`)
+
+Uma regra de quadro cria uma tarefa em outro quadro quando uma tarefa entra numa coluna do quadro
+da regra (Configurações do quadro › Automações › Criar em outro quadro). `board_automations` guarda
+o quadro, o nome, o estado ativo, a coluna (`trigger_stage_id`), o tipo da condição opcional
+(`task_type_id`), o destino (`target_mode`: `current_sprint` com o começo do nome dos quadros em
+`target_name_stem`, ou `fixed_board` com `target_board_id`), o tipo da tarefa criada
+(`created_type_id`), o que fazer se faltar estimativa (`missing_estimate_policy`:
+`create_and_warn` ou `skip_and_warn`) e quem salvou por último (`saved_by`). A regra age com as
+permissões dessa pessoa, conferidas ao salvar e a cada execução. "Sprint atual" é o quadro de
+sprint, entre os quadros cujo nome começa por `target_name_stem`, cujas datas incluem o dia da
+entrega; sem ele, o de maior número; quadros trancados não contam. O limite é 50 regras por
+quadro.
+
+A tarefa criada recebe o título da de origem, a pessoa planejada como responsável (ou nenhum), `created_from_task_id` apontando
+para a origem e as Tarefas seguintes que o quadro de destino tem para o tipo criado. A estimativa
+dela e a de cada seguinte vêm de `task_planned_estimates`: as horas que a planning combinou na
+tarefa de origem, uma linha por tarefa e tipo (`estimate_minutes`, `set_by`, `set_at`); cada mudança
+gera o evento `task.planned_estimate_set`. Depois que a regra cria a tarefa, essas horas não mudam
+mais: viram o registro de onde a estimativa da tarefa criada veio. Cada execução grava uma linha em
+`board_automation_runs` (única por regra, evento e tarefa) com o resultado (`outcome`: `created` ou
+`skipped`), o motivo (`skip_reason`), a tarefa criada, o quadro de destino e quantas linhas do
+Planejamento faltavam (`missing_estimate_count`), e o evento `board_automation.ran`. Os eventos da
+criação têm `events.automation_id` com a regra; uma regra nunca roda de novo por algo que ela mesma
+causou, e uma cadeia de regras para em 3.
+
+`report_board_automations` tem uma linha por regra:
+
+| Coluna | Conteúdo |
+| --- | --- |
+| `company`, `board`, `automation` | Nomes da empresa, do quadro da regra e da regra |
+| `is_enabled` | Sim/Não |
+| `trigger_column`, `task_type_condition` | A coluna em que a tarefa entra e o tipo da condição (NULL: qualquer tipo) |
+| `target` | Sprint atual ou Quadro fixo |
+| `target_board_names`, `target_board` | O começo do nome dos quadros de sprint, ou o quadro fixo |
+| `created_task_type` | O tipo da tarefa criada |
+| `when_estimate_missing` | Criar mesmo assim e avisar, ou Não criar e avisar |
+| `saved_by` | Quem salvou por último: a regra age com as permissões dessa pessoa |
+| `created_at`, `updated_at` | Datas no fuso da empresa |
+| `automation_id`, `company_id`, `board_id`, `target_board_id` | Chaves para relacionamentos |
+
+`report_board_automation_runs` tem uma linha por execução de uma regra a partir de uma tarefa:
+
+| Coluna | Conteúdo |
+| --- | --- |
+| `company`, `board`, `automation` | Nomes da empresa, do quadro da regra e da regra |
+| `task_number`, `task_title` | A tarefa que entrou na coluna |
+| `outcome` | Criou ou Não criou |
+| `problem` | Sem quadro de destino, Sem permissão, Quem salvou não vê a tarefa, Faltou estimativa do planejamento, Parada contra laço ou Erro; NULL quando tudo deu certo |
+| `created_task_number`, `target_board` | A tarefa criada e onde |
+| `missing_estimate_count` | Quantas linhas do Planejamento estavam sem horas |
+| `ran_at` | Quando rodou, no fuso da empresa |
+| `run_id`, `automation_id`, `task_id`, `created_task_id`, `trigger_event_id`, `company_id` | Chaves para relacionamentos |
+
+`report_planned_estimates` tem uma linha por tarefa e tipo planejado, com as horas planejadas ao
+lado das gastas nas tarefas desse tipo que nasceram dela:
+
+| Coluna | Conteúdo |
+| --- | --- |
+| `company`, `board` | Nomes da empresa e do quadro da tarefa planejada |
+| `task_number`, `task_title` | A tarefa em que a planning anotou as horas |
+| `planned_task_type`, `planned_hours` | O tipo da tarefa que vai nascer e as horas combinadas |
+| `created_task_numbers` | Os números das tarefas desse tipo criadas a partir dela (a criada pela regra e as seguintes dela), separados por vírgula |
+| `worked_hours` | Horas já trabalhadas nessas tarefas, com os plays em andamento |
+| `planned_assignee` | Quem vai fazer a tarefa desse tipo; vazio quando ninguém foi escolhido |
+| `set_by`, `set_at` | Quem mudou por último (as horas ou a pessoa) e quando, no fuso da empresa |
+| `task_id`, `task_type_id`, `planned_assignee_id`, `company_id` | Chaves para relacionamentos |
+
+#### Pessoa planejada de cada etapa (PostgreSQL `0016_planned_assignees`)
+
+Nas Tarefas encadeadas, cada etapa ainda não criada pode ter a pessoa que vai fazê-la. Numa etapa
+que a regra "Criar em outro quadro" cria, ela fica em `task_planned_estimates.planned_assignee_id`,
+na mesma linha das horas: uma linha diz todo o plano da etapa (horas e pessoa, quem combinou e
+quando). Por isso `estimate_minutes` pode ficar vazio quando só a pessoa foi escolhida; a linha some
+quando as duas coisas ficam vazias. Cada mudança gera o evento `task.planned_assignee_set`. Numa
+etapa da cadeia da própria tarefa (Tarefas seguintes), a pessoa fica em
+`task_followups.planned_assignee_id`, com o evento `followup.planned_assignee_set` na tarefa
+principal. A pessoa precisa poder ser alocada no quadro onde a tarefa vai nascer (a mesma lista do
+Alocados) e nunca é um bot. Quando a tarefa é criada, pela regra, por Criar ou pelo aviso da
+entrega, ela nasce com essa pessoa alocada; a pessoa escolhida vale mais que os Responsáveis da
+regra. Depois disso a escolha não muda mais. Se a pessoa não pode mais ser alocada naquele quadro (saiu do quadro
+ou da empresa), a tarefa nasce sem ela e o evento `task.planned_assignee_skipped` (na tarefa
+criada) deixa isso no Registro.
+
+#### Quadro escolhido na tarefa (PostgreSQL `0010_planned_targets`)
+
+A regra escolhe para onde vai a tarefa criada, mas uma tarefa pode mudar isso só para ela, no seu
+Planejamento ("Vai para"). `task_planned_targets` guarda essa escolha, uma linha por tarefa e regra
+(`target_board_id`, `set_by`, `set_at`); sem linha vale o destino da regra. Cada mudança gera o
+evento `task.planned_target_set`. Depois que a regra cria a tarefa, a escolha não muda mais: o
+Planejamento mostra para onde ela foi ("Foi para Ciclo 162: #3"), como no Registro. Apagar a
+regra ou o quadro escolhido apaga a escolha, e o destino da regra volta a valer. Um quadro escolhido que estiver trancado na entrega não recebe nada: a
+execução fica "Sem quadro de destino" e avisa.
+
+`report_planned_targets` tem uma linha por tarefa que escolheu outro quadro:
+
+| Coluna | Conteúdo |
+| --- | --- |
+| `company`, `board` | Nomes da empresa e do quadro da tarefa |
+| `task_number`, `task_title` | A tarefa que escolheu |
+| `automation` | A regra |
+| `rule_target` | Para onde a regra iria sozinha: "Sprint atual de Sprint" ou o nome do quadro fixo |
+| `chosen_board` | O quadro escolhido na tarefa |
+| `set_by`, `set_at` | Quem escolheu por último e quando, no fuso da empresa |
+| `task_id`, `automation_id`, `target_board_id`, `company_id` | Chaves para relacionamentos |
+
+### Capacidade dos sprints (MySQL 0052 e 0054; PostgreSQL `0001_baseline` e `0003`)
+
+`boards.is_sprint` ativa o cálculo apenas nos quadros escolhidos, com início e fim obrigatórios.
+Quadros existentes continuam desativados, mesmo se já tinham datas. Nenhuma estimativa histórica
+é preenchida. Desde a migration `0054_sprint_participants` (no PostgreSQL, `0003`), participantes são escolhidos
+explicitamente em `sprint_participants`; acesso por equipe ou por `board_members` não inclui
+ninguém automaticamente. A lista começa vazia, inclusive em quadros existentes, e é configurada
+em Capacidade → Editar participantes. Pessoas inativas ou sem acesso atual ao quadro não são
+contadas. Alterar participantes não muda acesso, jornada nem alocação de tarefas.
+
+`report_sprint_capacity` tem uma linha por sprint e participante:
+
+| Coluna | Significado |
+| --- | --- |
+| `board`, `person` | Nomes do quadro e da pessoa. |
+| `sprint_starts_on`, `sprint_ends_on` | Datas inclusivas no calendário da empresa. |
+| `capacity_hours` | Soma das cargas horárias, excluindo férias/folgas e feriados da empresa ou da pessoa. Feriados anuais repetem mês/dia; sem jornada cadastrada, são 8h de segunda a sexta. |
+| `allocated_hours` | O trabalho da pessoa **neste período**, em tarefas atribuídas a ela em quadros de sprint cujas datas encontram as deste: as horas que ela trabalhou na tarefa nos dias do período e, enquanto a tarefa está aberta, o que falta da estimativa (estimativa menos todo o tempo dela na tarefa, nunca abaixo de zero). Tarefas entregues, abortadas ou contínuas (sem estimativa) contam só as horas trabalhadas no período, então o histórico entregue antes, importado ou não, não conta. O que falta de uma tarefa de **outro sprint** que se sobrepõe conta pela fração das horas de trabalho da pessoa naquele sprint que cai neste (1 no próprio quadro). Quadros que não são sprint não contam. **Cada alocado carrega o restante inteiro**, sem rateio. |
+| `free_hours` | Capacidade menos alocação; pode ser negativo. |
+| `board_id`, `user_id`, `company_id` | Identificadores para relacionar outras visões. |
+
+`sprint_capacity_minutes` reproduz o cálculo puro de `packages/shared/src/sprint-capacity.ts` para
+esta visão. As duas implementações são verificadas com dados de jornada/feriados. O pool do
+sprint soma a capacidade dos participantes e desconta **uma vez** cada tarefa do quadro pela mesma
+regra, com o tempo de todos: horas trabalhadas no período mais o que falta das abertas. Também
+reserva as durações conhecidas das tarefas seguintes
+ainda não criadas. Ao criar uma tarefa seguinte, sua estimativa atual substitui a reserva, no
+quadro onde ela está; o mesmo trabalho nunca é somado duas vezes. Reservas sem tarefa criada
+não têm alocado e só afetam o pool do quadro, não `allocated_hours` por pessoa. Tarefas existentes
+sem estimativa só entram na contagem separada.
+
+**Etapas previstas com pessoa** (dono, 2026-12-03): uma etapa das Tarefas encadeadas ainda não
+criada, com horas e com a pessoa escolhida (`task_followups.planned_assignee_id`, ou
+`task_planned_estimates.planned_assignee_id` numa etapa que uma regra "Criar em outro quadro" vai
+criar), conta na ocupação dessa pessoa no app, como "prevista", no sprint onde a tarefa vai nascer:
+na Capacidade do sprint, no saldo do sprint, em Equipes e nas sugestões. Quando a tarefa é criada,
+a tarefa real toma o lugar da prevista. `allocated_hours` desta visão continua contando só tarefas
+atribuídas: para somar as previstas de uma etapa seguinte, junte `report_task_followups`
+(`planned_assignee_id`, `maximum_duration_hours`, `created_task_number` vazio) e, para as das
+regras, `report_planned_estimates` (`planned_assignee_id`, `planned_hours`, `created_task_numbers`
+vazio).
+
+`report_sprint_participants` lista as escolhas por `board` (quadro), `person` (pessoa),
+`company_name`, `is_active` (Sim/Não), os identificadores `board_id`, `user_id`, `company_id` e, por
+último, `is_counted_in_capacity` (Sim/Não, veja abaixo).
+`report_sprint_capacity` considera apenas participantes selecionados, ativos e com acesso atual;
+bots nunca contam, mesmo que uma linha de `sprint_participants` aponte para um.
+Mudanças geram `board.sprint_participants_set` com as listas antes/depois; salvar a mesma lista
+novamente não gera outro evento. A edição exige `boards.edit_settings`, inclusive para admins do quadro.
+
+**Conta na capacidade do sprint** (pedido do dono, 2026-12-04; `0015_sprint_participant_counted`):
+`sprint_participants.is_counted_in_capacity` (padrão verdadeiro) diz se as horas da pessoa entram
+na capacidade do sprint. Desligado na linha da pessoa em Participantes do sprint, ela continua no
+sprint, na lista e nas atribuições, mas fica À parte: a capacidade dela sai do total do sprint, e o
+trabalho dela (tarefas atribuídas e horas previstas com ela) aparece somado à parte, sem diminuir o
+que sobra. Os tipos das equipes dela não vão junto: o trabalho sem responsável desses tipos continua
+nas horas do sprint. Cada mudança gera `board.sprint_participant_capacity_set` com `userId` e
+`isCountedInCapacity` antes/depois, e exige `boards.edit_settings`, como escolher os participantes;
+salvar a lista de participantes de novo mantém a escolha de quem fica.
+
+`report_team_task_types` mostra `team` e `task_type` (nomes), além de `team_id`, `task_type_id` e
+`company_id`, e por último `work_kind`, o tipo de trabalho do tipo de tarefa (veja abaixo). A tabela `team_task_types` liga equipes a tipos para sugestões. Se nenhuma equipe
+da pessoa tem tipos definidos, todos são permitidos; caso contrário, vale a união dos tipos.
+`report_boards.is_sprint` mostra "Sim" ou "Não".
+Após aplicar a migration, execute novamente `pnpm report-reader` com as credenciais administrativas
+de instalação para conceder ao usuário de planilhas acesso às duas novas visões.
+
+As APIs aplicam visibilidade ao leitor; as sugestões também exigem acesso da pessoa ao quadro
+e ao projeto, uma tarefa no Backlog sem alocados e uma estimativa que caiba nas horas livres.
+O Backlog é a primeira coluna do quadro (`board_stages.is_fixed`), mesmo renomeado; um quadro
+cujo Backlog foi apagado não sugere tarefas.
+Tarefas sem projeto não são sugeridas. A ordenação é estimativa decrescente, urgência, entrega
+mais próxima e número como desempate. O disponível de sprints simultâneos é somado; não há
+reserva automática entre quadros. As visões SQL continuam sendo a camada de leitura de toda a
+empresa para o usuário de relatórios, sem representar as permissões individuais do aplicativo.
+
+#### Tipo de trabalho e o que fica fora das horas do sprint (PostgreSQL `0011_task_type_work_kind`)
+
+`task_types.work_kind` diz que trabalho é cada tipo de tarefa: `implementation` (Implementação),
+`review` (Revisão), `test` (Teste) ou vazio (nenhum). Fica em Configurações › Tipos; o importador
+do Runrun.it não o preenche. Só `test` muda a conta (veja abaixo). Na Capacidade do sprint, cada
+tipo de tarefa é uma parte da barra na cor do próprio tipo (`task_types.color`, a mesma da etiqueta
+Tipo da tarefa; pedido do dono, 2026-12-04); tipos sem cor ficam cinza, e passando de seis tipos os
+menores somam uma parte cinza "Outros tipos".
+
+**Trabalho de Teste fica sempre fora das horas do sprint** (pedido do dono, 2026-12-03), mesmo
+sem nenhuma equipe com tipos: as tarefas de tipos `test`, com ou sem responsável, e as previstas
+aparecem somadas À parte, numa barra própria, sem diminuir o que sobra. Também ficam fora as
+pessoas cujas equipes só fazem tipos `test` (e, como antes, as equipes cujos tipos nunca encontram
+os das outras) e as pessoas com "Conta na capacidade do sprint" desligado, com o trabalho delas.
+A regra vive em um só lugar, `apps/api/src/capacity/capacity-groups.ts`. Só a conta do card
+da Capacidade muda; `report_sprint_capacity`, a ocupação de cada pessoa e as sugestões continuam
+contando todas as tarefas atribuídas (e, no app, as etapas previstas com pessoa, veja acima).
+
+`report_task_types` tem uma linha por tipo de tarefa:
+
+| Coluna | Conteúdo |
+| --- | --- |
+| `company`, `task_type` | Nomes da empresa e do tipo |
+| `short_name` | A sigla das tarefas seguintes ([REVISÃO]), ou vazio |
+| `work_kind` | "Implementação", "Revisão", "Teste" ou vazio |
+| `is_archived` | "Sim" se o tipo está arquivado (fora das listas, mantido nas tarefas) |
+| `is_default` | "Sim" no tipo padrão de uma tarefa nova no Runrun.it |
+| `standard_effort_hours` | O tempo padrão de uma tarefa do tipo, em horas |
+| `color` | A cor do tipo, como `#7C3AED`, ou vazio |
+| `task_type_id`, `company_id` | Chaves para relacionamentos (`report_tasks.task_type_id`) |
+
+### Requisitos de texto na descrição (migration 0049)
+
+`board_column_rules.requirement` aceita `description_text`, com o texto literal em `required_text`
+(até 255 caracteres). Regras de anexo continuam com `attachment_extension` e suas extensões na
+tabela relacionada. `report_column_rules` mostra "Texto na descrição" e a nova coluna
+`required_text`; ela fica vazia para regras de anexo. Em `report_column_rule_bypasses`, `missing`
+também descreve o texto que faltava quando alguém confirmou uma exceção permitida, sem alterar os
+eventos antigos.
+
+`column_description_contains` compara texto visível da descrição, sem diferenciar maiúsculas e
+minúsculas, sem interpretar curingas ou expressões regulares. Formatação HTML e entidades comuns
+são normalizadas; palavras em URLs e atributos não contam. O contador de bloqueadas e a validação
+de movimentos usam o mesmo predicado. O contador considera apenas tarefas visíveis em etapas
+abertas do quadro, sem processar descrições de tarefas entregues ou abortadas, e conta cada tarefa
+uma única vez mesmo quando faltam vários requisitos. Não grava uma flag de bloqueio que possa
+ficar desatualizada.
+
+### Feriados da empresa e individuais (migration 0048)
+
+A tabela `holidays` guarda nome, data e repetição anual, com `company_id` obrigatório e
+`user_id` opcional. Sem usuário, a data se aplica a toda a empresa, incluindo novos usuários.
+Com usuário, é uma data adicional para aquela pessoa. Não há importação automática de calendário.
+Datas anuais usam dia e mês; 29/02 só se aplica em anos bissextos.
+
+`report_holidays` tem uma linha por cadastro: `person` ("Todos os usuários" para um feriado
+compartilhado), `name`, `holiday_date`, `is_annual` (Sim/Não), `company_name`, `holiday_id`,
+`user_id` e `company_id`. Para ler a nova visão com o usuário de planilhas, execute novamente
+`pnpm report-reader` para atualizar seus grants.
+
+Os calendários são combinados com férias/folgas sem descontar o mesmo dia duas vezes. Afetam a
+carga esperada em Eu › Tempo e Horas por projeto, além do tempo de cronômetros ativos no API e
+nas visões SQL. Registros de tempo já encerrados e ajustes manuais mantêm sua duração. Uma
+repetição anual não gera cópias de linhas. `report_work_schedules` e `report_weekly_work_hours`
+continuam mostrando a semana-base; para apuração de um período, exclua os feriados e as folgas
+do intervalo, como faz o relatório do sistema.
+
+- **Uma linha por coisa que se conta.** `report_tasks` tem uma linha por tarefa;
+  `report_task_assignees`, uma por tarefa e pessoa alocada; `report_task_history`, uma por
+  acontecimento. Somar ou contar linhas dá o número certo.
+- **Nomes, não códigos.** O quadro, a etapa, o projeto, o cliente e as pessoas aparecem pelo nome.
+  Os códigos (ids) ficam nas últimas colunas, com nomes terminados em `_id`; só servem para juntar
+  uma visão com outra (por exemplo `report_tasks.task_id = report_comments.task_id`).
+- **Horários no fuso da empresa.** O banco guarda tudo em UTC; as visões mostram no fuso da empresa
+  (America/Sao_Paulo, salvo outro configurado), já com o horário de verão de antes de 2019.
+  São datas de verdade, que a planilha ordena e filtra como datas.
+- **Sim / Não.** Colunas que começam com `is_` respondem "Sim" ou "Não".
+- **Horas com duas casas.** Durações aparecem em horas, como `1.50` (uma hora e meia).
+- **Texto simples.** A descrição das tarefas é guardada com formatação (HTML); a visão entrega só o
+  texto, com uma linha por parágrafo e "- " na frente de cada item de lista.
+- **Busca sem acento nem maiúscula.** Todo texto é guardado em `utf8mb4` (cabem emoji como 👍🏽)
+  com a ordenação `utf8mb4_0900_ai_ci`, que ignora acentos e maiúsculas:
+  `WHERE task_title LIKE '%geracao%'` acha "Geração". O texto é limpo ao ser salvo (sem
+  caracteres de controle nem espaços nas pontas, acentos sempre na mesma forma Unicode, NFC),
+  então comparar e contar dá certo.
+- **A empresa em todas.** Toda visão tem `company_name` e `company_id`, para filtrar quando o banco
+  tiver mais de uma empresa.
+- **O que foi apagado some.** Uma tarefa, um comentário ou um anexo apagado sai do banco e das
+  visões. O histórico (`report_task_history`) continua mostrando tudo o que aconteceu com uma
+  tarefa apagada, inclusive "Apagou a tarefa", com `is_task_deleted` = "Sim".
+- **Entregue** quer dizer que a tarefa está numa etapa de entrega (o tipo de etapa "Entregue" ou
+  "Abortada"). **Aberta** é o contrário: qualquer outra etapa.
+- **Nada de senhas.** Nenhuma visão tem senhas, sessões ou tokens de API, e o usuário das
+  planilhas não consegue ler as tabelas onde eles ficam.
+
+## Conectar uma planilha
+
+Peça a quem administra o banco (veja [abaixo](#para-quem-administra-o-banco)) o **servidor**, a
+**porta** (normalmente 5432), o nome do **banco** (normalmente `rr`), o **usuário**
+(`rr_report_reader`) e a **senha**. Esse usuário só lê as visões `report_*`: não altera nada e
+não vê mais nada.
+
+### Excel (Power Query)
+
+1. Instale o [psqlODBC oficial](https://odbc.postgresql.org/) com a mesma arquitetura do Excel
+   (normalmente 64 bits). Crie uma fonte de dados ODBC PostgreSQL Unicode no sistema.
+2. Informe servidor, porta 5432, banco `rr`, usuário `rr_report_reader` e senha. Em conexões
+   remotas, configure SSL com verificação do certificado e a CA fornecida pelo administrador.
+3. No Excel: **Dados › Obter Dados › De Outras Fontes › De ODBC**, selecione essa fonte.
+4. No Navegador, escolha `public.report_tasks` ou outra visão. **Transformar Dados** permite
+   filtrar antes de carregar; opções avançadas aceitam os exemplos SQL deste documento.
+5. **Dados › Atualizar Tudo** consulta os dados atuais. Não use a conta do aplicativo.
+
+### LibreOffice (Calc e Base)
+
+1. Instale o mesmo psqlODBC e configure uma fonte PostgreSQL Unicode.
+2. No Base, **Conectar a banco de dados existente › ODBC**, selecione a fonte, informe o usuário
+   `rr_report_reader` e marque senha necessária. Teste a conexão e salve o `.odb`.
+3. Em Tabelas, abra as visões `public.report_*`; em Consultas, use o modo SQL para as perguntas.
+4. No Calc, **Exibir › Fontes de dados**, abra o `.odb` e arraste a visão/consulta para a planilha.
+
+### Google Planilhas
+
+Use um conector que suporte PostgreSQL ou importe o arquivo exportado pelo aplicativo.
+O [serviço JDBC do Apps Script](https://developers.google.com/apps-script/guides/jdbc) também
+suporta PostgreSQL: use `Jdbc.getConnection` com uma URL `jdbc:postgresql://servidor:5432/rr`
+e as credenciais de leitura. Esse acesso exige autorizar as faixas de IP indicadas pelo Google;
+combine rede e TLS com o administrador antes de conectar. A conexão real não foi testada aqui.
+
+## As visões, coluna por coluna
+
+`task_description_edits` (migração `0046`) guarda apenas a sessão temporária que está editando uma
+descrição: `task_id`, `user_id`, `lease_id` e `expires_at` (UTC). O prazo é de 90 segundos, renovado
+a cada 20 segundos durante a edição. Essa coordenação não altera o conteúdo nem o histórico da
+tarefa e não entra nas visões de relatórios. Registros vencidos não bloqueiam a próxima edição;
+ao apagar a tarefa, seu registro temporário é removido em cascata.
+
+### `report_tasks` — uma linha por tarefa
+
+| Coluna                       | O que é                                                                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `task_number`                | O número da tarefa, o mesmo do aplicativo (#123).                                                                                     |
+| `title`                      | O título.                                                                                                                             |
+| `board`                      | O quadro em que ela está.                                                                                                             |
+| `stage`                      | A etapa (coluna do quadro) em que ela está.                                                                                           |
+| `stage_kind`                 | O tipo da etapa: "Sem cronômetro", "Cronômetro ligado", "Cronômetro pausado", "Entregue" ou "Abortada".                               |
+| `project`                    | O projeto, ou vazio.                                                                                                                  |
+| `client`                     | O cliente do projeto, ou vazio.                                                                                                       |
+| `task_type`                  | O tipo da tarefa (Design, Revisão…), ou vazio.                                                                                        |
+| `is_urgent`                  | "Sim" se está marcada como urgente.                                                                                                   |
+| `is_closed`                  | "Sim" se veio fechada do Runrun.it. As tarefas criadas aqui ficam "Não"; o que conta como entrega é `is_delivered`.                   |
+| `is_delivered`               | "Sim" se está numa etapa de entrega ("Entregue" ou "Abortada").                                                                       |
+| `assignees`                  | As pessoas alocadas, na ordem do aplicativo, separadas por vírgula.                                                                   |
+| `created_by`                 | Quem criou a tarefa; vazio quando foi a importação ou uma regra.                                                                      |
+| `tags`                       | As tags, em ordem alfabética, separadas por vírgula.                                                                                  |
+| `created_at`                 | Quando foi criada (para tarefas importadas, quando foi criada no Runrun.it).                                                          |
+| `desired_start_at`           | O início desejado, ou vazio.                                                                                                          |
+| `desired_due_at`             | A entrega desejada (o prazo), ou vazio.                                                                                               |
+| `delivered_at`               | Quando foi entregue: a última vez que entrou na etapa de entrega em que está; para uma tarefa que já veio entregue do Runrun.it, quando o Runrun.it a fechou (desde `0036_sprint_dates.sql`, depois da próxima importação). Vazio se não está entregue. |
+| `runrunit_started_at`        | Para uma tarefa importada, quando o trabalho nela começou no Runrun.it (o primeiro play lá). Vazio nas tarefas criadas aqui. Desde `0036_sprint_dates.sql`. |
+| `description_text`           | A descrição, só o texto.                                                                                                              |
+| `comment_count`              | Quantos comentários (sem contar os apagados).                                                                                         |
+| `type_standard_effort_hours` | O esforço padrão do tipo da tarefa, em horas (importado ou editado em Configurações → Tipos), ou vazio quando não foi gravado.         |
+| `estimate_hours`             | A estimativa da própria tarefa (o tempo máximo que ela deve levar), em horas, ou vazio quando não tem. Uma tarefa contínua nunca tem. |
+| `is_ongoing`                 | "Sim" se a tarefa é contínua ("ongoing" no Runrun.it): corre sem tempo máximo, então não tem estimativa.                              |
+| `worked_hours`               | O tempo trabalhado na tarefa por todos, em horas (1.50 = 1h30): cronômetro e ajustes. Um cronômetro ligado conta até agora.           |
+| `reopen_count`               | Quantas vezes a tarefa foi reaberta (tirada da etapa de entrega). Conta a partir da migração 0035; reaberturas anteriores não entram. Os detalhes estão em `report_task_reopenings`. |
+| `chain_main_task_number`     | Para uma tarefa de uma cadeia (Revisão, Teste…), o número da tarefa principal; para a principal, o próprio número; vazio fora de cadeias. |
+| `chain_round`                | A rodada da cadeia (1, ou 2, 3… quando a principal foi reaberta e entregue de novo); para a principal, a última rodada.              |
+| `created_from_task_number`   | O número da tarefa de onde esta foi criada ("Criar a partir desta"), ou vazio. Continua aqui quando aquela tarefa é apagada. |
+| `company_name`               | A empresa.                                                                                                                            |
+| `task_id`, `board_id`, `stage_id`, `project_id`, `client_id`, `task_type_id`, `created_by_user_id`, `chain_main_task_id`, `company_id` | Códigos para juntar com outras visões. |
+
+Em Configurações → Tipos, o tempo padrão é editável em horas:minutos. Tipos novos começam
+com 2 horas. Para tipos antigos com `standard_effort_minutes` vazio ou zero, a API e a tela
+usam 2 horas sem regravar o valor importado; `report_tasks` continua mostrando o valor
+gravado. O padrão preenche a estimativa ao selecionar o tipo de uma nova tarefa, sem alterar
+as estimativas das tarefas existentes.
+
+### `report_task_assignees` — uma linha por tarefa e pessoa alocada
+
+Uma tarefa com duas pessoas aparece duas vezes. Boa para contar tarefas por pessoa.
+
+| Coluna             | O que é                                                                 |
+| ------------------ | ----------------------------------------------------------------------- |
+| `task_number`      | O número da tarefa.                                                     |
+| `task_title`       | O título da tarefa.                                                     |
+| `person`           | O nome da pessoa alocada.                                               |
+| `person_username`  | O usuário com que ela entra no aplicativo.                              |
+| `person_email`     | O e-mail dela; vazio para quem não tem.                                 |
+| `assignee_order`   | A posição dela entre os alocados (1 é a primeira).                      |
+| `board`            | O quadro da tarefa.                                                     |
+| `stage`            | A etapa da tarefa.                                                      |
+| `stage_kind`       | O tipo da etapa (como em `report_tasks`).                               |
+| `is_delivered`     | "Sim" se a tarefa está entregue.                                        |
+| `project`          | O projeto, ou vazio.                                                    |
+| `client`           | O cliente, ou vazio.                                                    |
+| `task_type`        | O tipo da tarefa, ou vazio.                                             |
+| `desired_due_at`   | A entrega desejada, ou vazio.                                           |
+| `assigned_at`      | Quando a pessoa foi alocada.                                            |
+| `worked_hours`     | O tempo dela nesta tarefa, em horas; o cronômetro ligado conta até agora. |
+| `company_name`     | A empresa.                                                              |
+| `task_id`, `user_id`, `board_id`, `stage_id`, `project_id`, `client_id`, `company_id` | Códigos para juntar com outras visões. |
+
+### `report_task_followers` — uma linha por tarefa e pessoa que a segue
+
+Quem segue uma tarefa (Seguidores) acompanha o que acontece nela e a vê, mesmo sem ver o quadro.
+Uma tarefa com dois seguidores aparece duas vezes. Criada em `0030_task_followers.sql`; `can_edit`
+veio em `0032_task_follower_edit.sql`.
+
+| Coluna            | O que é                                             |
+| ----------------- | --------------------------------------------------- |
+| `task_number`     | O número da tarefa.                                 |
+| `task_title`      | O título da tarefa.                                 |
+| `person`          | O nome de quem segue.                               |
+| `person_username` | O usuário com que ela entra no aplicativo.          |
+| `person_email`    | O e-mail dela; vazio para quem não tem.             |
+| `board`           | O quadro da tarefa.                                 |
+| `stage`           | A etapa da tarefa.                                  |
+| `is_delivered`    | "Sim" se a tarefa está entregue.                    |
+| `can_edit`        | "Sim" se quem criou a tarefa (ou um administrador do quadro ou da empresa) deixou a pessoa editá-la ("pode editar"). |
+| `followed_at`     | Quando a pessoa começou a seguir a tarefa.          |
+| `company_name`    | A empresa.                                          |
+| `task_id`, `user_id`, `board_id`, `stage_id`, `company_id` | Códigos para juntar com outras visões. |
+
+### `report_task_reopenings` — uma linha por reabertura
+
+Uma tarefa entregue ou abortada não pode ter o conteúdo alterado (título, descrição, tipo,
+projeto, estimativa e datas). Para mudar, alguém a reabre: tira da etapa de entrega para outra
+etapa, e diz por quê. Cada reabertura é uma linha. Boa para saber quanto trabalho volta e por
+quê. Criada em `0035_task_reopenings.sql`; reaberturas anteriores a ela não aparecem. As
+reaberturas de uma tarefa apagada somem com ela.
+
+| Coluna                        | O que é                                                                                                    |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `task_number`                 | O número da tarefa.                                                                                        |
+| `task_title`                  | O título atual da tarefa.                                                                                  |
+| `board`                       | O quadro em que ela foi reaberta (o da etapa de onde saiu).                                                |
+| `project`                     | O projeto da tarefa, ou vazio.                                                                             |
+| `client`                      | O cliente do projeto, ou vazio.                                                                            |
+| `reopened_by`                 | Quem reabriu (como `done_by` em `report_task_history`).                                                    |
+| `reopened_at`                 | Quando foi reaberta.                                                                                       |
+| `finished_at`                 | Quando ela tinha entrado na etapa de entrega de onde saiu.                                                 |
+| `hours_from_finish_to_reopen` | Quanto tempo depois da entrega ela foi reaberta, em horas (24.00 = um dia).                                |
+| `from_stage`                  | A etapa de entrega de onde saiu.                                                                           |
+| `from_stage_kind`             | "Entregue" ou "Abortada".                                                                                  |
+| `to_stage`                    | A etapa para onde voltou.                                                                                  |
+| `reason`                      | O motivo escolhido: "Clique errado", "Corrigir um problema", "Mudança pedida" ou "Outro"; vazio se pulou. |
+| `reason_note`                 | O que a pessoa escreveu sobre o motivo, ou vazio.                                                          |
+| `company_name`                | A empresa.                                                                                                 |
+| `task_id`, `board_id`, `project_id`, `client_id`, `reopened_by_user_id`, `event_id`, `company_id` | Códigos para juntar com outras visões. |
+
+### `report_task_followups` — tarefas seguintes planejadas
+
+Uma linha por etapa e rodada da cadeia, mesmo antes da criação da tarefa seguinte.
+`main_task_number` e `main_task_title` identificam a principal; `chain_round` e `step_number`
+indicam a ordem. `task_type_name` mostra o tipo; `planned_title` é o título digitado em Nova
+tarefa (vazio quando ninguém o mudou e nas cadeias antigas: o título é gerado na criação, como
+`[REVISÃO] 9 - Título`). `maximum_duration_hours`
+é a duração máxima em horas. `planned_assignee` é quem vai fazer a etapa (vazio quando ninguém foi
+escolhido). `created_task_number` e `created_task_title` ficam vazios enquanto
+a etapa está pendente. `company_id`, `main_task_id`, `followup_id` e `planned_assignee_id`
+permitem juntar outras visões.
+
+### `report_column_rules` — uma linha por regra de coluna
+
+As Regras de colunas de cada quadro (Automações › Regras de colunas): o que uma tarefa precisa ter
+para entrar numa coluna, como "Entregue exige anexo .sql". Criada em `0040_column_rules.sql`.
+
+| Coluna                                              | O que é                                                                                  |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `board`                                             | O quadro.                                                                                |
+| `stage`                                             | A coluna (etapa) que a regra guarda.                                                     |
+| `requirement`                                       | O que exige. Por enquanto só "Anexo com extensão".                                       |
+| `extensions`                                        | As extensões aceitas, como ".sql, .zip": um arquivo com qualquer uma delas cumpre a regra. |
+| `task_types`                                        | Os tipos de tarefa para os quais vale, separados por vírgula, ou "Todos os tipos".       |
+| `created_at`                                        | Quando a regra foi criada.                                                               |
+| `company_name`                                      | A empresa.                                                                               |
+| `rule_id`, `board_id`, `stage_id`, `company_id`     | Códigos para juntar com outras visões (`rule_id` com `report_column_rule_bypasses`).     |
+
+### `report_column_rule_bypasses` — uma linha por regra não cumprida numa movimentação
+
+Quem tem a permissão "Mover tarefas sem cumprir os requisitos" (Configurações › Perfis) pode
+mover uma tarefa para uma coluna mesmo sem cumprir as regras dela, depois de confirmar. Cada
+regra que a tarefa não cumpria nessa hora é uma linha. Boa para contar as tarefas entregues sem o
+anexo exigido. Criada em `0040_column_rules.sql`. As linhas de uma tarefa apagada somem com ela.
+
+| Coluna             | O que é                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------ |
+| `task_number`      | O número da tarefa.                                                                              |
+| `task_title`       | O título atual da tarefa.                                                                        |
+| `task_type`        | O tipo atual da tarefa, ou "(sem tipo)".                                                         |
+| `board`            | O quadro da coluna para onde ela foi.                                                            |
+| `stage`            | A coluna para onde ela foi.                                                                      |
+| `is_delivery`      | "Sim" se a coluna é a de entrega (de entregues e não abortada), "Não" se é outra.                |
+| `missing`          | O que faltava, como "Anexo .sql".                                                                |
+| `moved_by`         | Quem moveu (como `done_by` em `report_task_history`).                                            |
+| `moved_at`         | Quando moveu.                                                                                    |
+| `company_name`     | A empresa.                                                                                       |
+| `task_id`, `board_id`, `stage_id`, `rule_id`, `moved_by_user_id`, `event_id`, `company_id` | Códigos para juntar com outras visões. |
+
+### `report_comments` — uma linha por comentário
+
+Comentários apagados, e os de tarefas apagadas, não estão mais no banco.
+
+| Coluna         | O que é                                                                                         |
+| -------------- | ----------------------------------------------------------------------------------------------- |
+| `task_number`  | O número da tarefa.                                                                             |
+| `task_title`   | O título da tarefa.                                                                             |
+| `author`       | Quem escreveu.                                                                                  |
+| `written_at`   | Quando foi escrito.                                                                             |
+| `edited_at`    | Quando foi editado pela última vez, ou vazio.                                                   |
+| `comment_text` | O texto do comentário.                                                                          |
+| `image_attachment_id` | O anexo da imagem comentada; vazio em comentários comuns. A referência permanece se a imagem for apagada. Desde `0045_image_comments.sql`. |
+| `image_x_percent` | Posição horizontal do ponto na imagem, de 0% (esquerda) a 100% (direita); vazio sem ponto. |
+| `image_y_percent` | Posição vertical do ponto na imagem, de 0% (topo) a 100% (base); vazio sem ponto. |
+| `is_copy`      | "Sim" se é a cópia de um comentário de uma tarefa da cadeia, levada para a tarefa principal.    |
+| `company_name` | A empresa.                                                                                      |
+| `comment_id`, `task_id`, `author_id`, `company_id` | Códigos para juntar com outras visões.                      |
+
+### `report_task_history` — uma linha por acontecimento numa tarefa
+
+O mesmo histórico da aba Registro, em palavras. Vem da tabela `events`, que guarda para sempre
+tudo o que aconteceu.
+
+| Coluna           | O que é                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `task_number`    | O número da tarefa.                                                                                                                         |
+| `task_title`     | O título atual da tarefa; de uma tarefa apagada, o último título que ela teve.                                                              |
+| `is_task_deleted` | "Sim" se a tarefa foi apagada (ela não está mais em `report_tasks`).                                                                       |
+| `done_by`        | Quem fez: o nome da pessoa, "Importação do Runrun.it", "Regra automática", "Sistema" ou "Token: …" (uma integração).                         |
+| `happened_at`    | Quando aconteceu.                                                                                                                           |
+| `action`         | O que aconteceu (lista abaixo).                                                                                                             |
+| `from_value`     | O valor de antes, quando faz sentido: a etapa de onde saiu, o título antigo, a pessoa tirada…                                               |
+| `to_value`       | O valor de depois: a etapa para onde foi, o título novo, a pessoa alocada…                                                                  |
+| `company_name`   | A empresa.                                                                                                                                  |
+| `event_type`     | O nome técnico do acontecimento (`task.moved`…), para quem precisar.                                                                        |
+| `event_sequence` | A ordem em que foi gravado: ordene por esta coluna para ver a sequência exata.                                                              |
+| `event_id`, `task_id`, `actor_id`, `company_id` | Códigos para juntar com outras visões (`actor_id` é o id da pessoa quando foi uma pessoa).                 |
+
+As ações:
+
+| `action`                                   | De → para                                                                      |
+| ------------------------------------------ | ------------------------------------------------------------------------------ |
+| Criou a tarefa                             | → a etapa em que nasceu                                                        |
+| Importou do Runrun.it                      | → a etapa em que chegou                                                        |
+| Atualizou pela importação                  | (uma nova importação mudou a tarefa)                                           |
+| Alterou título, descrição, projeto, tipo, início desejado, entrega desejada, urgência, estimativa, contínua | o valor antigo → o novo, do primeiro campo da lista que mudou (a descrição não aparece; a estimativa como 1h30, ou "(sem estimativa)"; contínua como Sim/Não) |
+| Mudou de etapa                             | etapa → etapa                                                                  |
+| Mudou a ordem                              | (mudou de lugar dentro da mesma etapa)                                         |
+| Entregou                                   | etapa → a etapa de entrega                                                     |
+| Reabriu                                    | a etapa de entrega → a etapa para onde voltou                                  |
+| Motivo da reabertura                       | → o motivo dado ao reabrir e a anotação ("Mudança pedida: o cliente quer azul"); vazio quando a pessoa pulou. Vem logo depois da linha "Reabriu" (desde a migração 0035) |
+| Mudou de quadro                            | "Quadro › Etapa" → "Quadro › Etapa"                                            |
+| Alocou                                     | → a pessoa                                                                     |
+| Tirou dos alocados                         | a pessoa →                                                                     |
+| Alterou as tags                            | as tags de antes → as de depois                                                |
+| Apagou a tarefa                            |                                                                                |
+| Clonada de outra tarefa                    | o número da original →                                                         |
+| Criada pela cadeia                         | o número da tarefa principal →                                                 |
+| Redefiniu a cadeia                         | (as próximas tarefas da cadeia mudaram com o tipo)                             |
+| Começou nova rodada da cadeia              | → o número da rodada                                                           |
+| Tarefa de origem apagada                   | o número da tarefa apagada de onde esta foi criada →                           |
+| Tarefa principal apagada                   | o número da principal apagada → (esta tarefa segue sozinha)                    |
+| Tarefa seguinte apagada                    | o número da seguinte apagada → (a etapa da cadeia volta a ficar pendente)      |
+| Comentou, Editou um comentário, Apagou um comentário, Importou um comentário, Recebeu um comentário copiado | (o texto está em `report_comments`) |
+| Anexou um arquivo                          | → o nome do arquivo                                                            |
+| Apagou um anexo                            |                                                                                |
+| Iniciou trabalho na tarefa                 | (a pessoa começou a contar tempo nesta tarefa)                                 |
+| Pausou o trabalho na tarefa                | → quanto contou ("1h30")                                                       |
+| Pausou o trabalho na tarefa ao iniciar a #1234 | → quanto contou; parou porque a pessoa iniciou outra tarefa, a do número (desde 29/11/2026; antes disso, "… ao iniciar outra tarefa") |
+| Pausou o trabalho na tarefa (a tarefa mudou de etapa), Pausou o trabalho na tarefa (saiu dos alocados) | → quanto contou; parou sozinho, pelo motivo entre parênteses |
+| Adicionou tempo, Removeu tempo             | → o ajuste ("0h30", "-0h15")                                                   |
+| Importou tempo do Runrun.it                | → o tempo trazido                                                              |
+| Alterou um ajuste de tempo                 | o ajuste de antes → o de depois (vazio quando só mudou a anotação ou o dia)    |
+| Apagou um ajuste de tempo                  | o ajuste apagado →                                                             |
+
+"Entregou" e "Reabriu" usam o tipo que a etapa tem hoje: se alguém mudar o tipo de uma etapa, o
+histórico antigo passa a ser lido com o tipo novo.
+
+### `report_time_entries` — uma linha por período de tempo
+
+Cada vez que alguém dá play e pausa, cada ajuste feito à mão e cada total trazido do Runrun.it é
+uma linha. Boa para somar horas por pessoa, dia, projeto ou cliente. Um cronômetro que passa da
+meia-noite vira uma linha por dia quando para.
+
+Com uma jornada salva, o cronômetro só acumula segundos dentro do turno no fuso da empresa,
+descontando almoço, dias com carga zero e férias/folgas. Dar play fora do turno continua no
+histórico e deixa o cronômetro ativo para a próxima janela de trabalho, com zero segundos fora
+dela. Sem jornada salva (ou em um dia com carga positiva e sem horários), não há restrição de
+turno. Ajustes manuais e tempos já gravados preservam seus valores.
+
+A função interna `counted_timer_seconds` aplica essa regra aos cronômetros em andamento nas
+visões de tarefas, alocações, pessoas, projetos, clientes e registros de tempo (migração 0047).
+`started_at` / `ended_at` registram a ativação; a diferença entre eles pode ser maior que as
+horas efetivamente contadas. A instalação das migrações também precisa de permissão para criar
+funções SQL; o leitor continua consultando somente as visões.
+
+| Coluna            | O que é                                                                                         |
+| ----------------- | ----------------------------------------------------------------------------------------------- |
+| `person`          | Quem trabalhou.                                                                                 |
+| `person_username` | O usuário dela.                                                                                 |
+| `task_number`     | O número da tarefa.                                                                             |
+| `task_title`      | O título da tarefa.                                                                             |
+| `board`           | O quadro da tarefa.                                                                             |
+| `stage`           | A etapa em que a tarefa estava quando o tempo foi contado, ou vazio (ajuste sem etapa).         |
+| `project`         | O projeto da tarefa, ou vazio.                                                                  |
+| `client`          | O cliente do projeto, ou vazio.                                                                 |
+| `task_type`       | O tipo da tarefa, ou vazio.                                                                     |
+| `worked_on`       | O dia a que o tempo pertence, no fuso da empresa.                                               |
+| `source`          | De onde veio: "Cronômetro", "Ajuste manual" ou "Importado do Runrun.it".                        |
+| `is_running`      | "Sim" se o cronômetro ainda está ligado.                                                        |
+| `started_at`      | Quando o cronômetro foi ligado; vazio para ajustes e tempo importado.                           |
+| `ended_at`        | Quando parou; vazio enquanto está ligado, e para ajustes e tempo importado.                     |
+| `hours`           | Quanto tempo, em horas (1.50 = 1h30). Um cronômetro ligado conta até agora; um ajuste que tira tempo é negativo. |
+| `note`            | A anotação do ajuste, ou vazio.                                                                 |
+| `company_name`    | A empresa.                                                                                      |
+| `time_entry_id`, `task_id`, `user_id`, `board_id`, `stage_id`, `project_id`, `client_id`, `company_id` | Códigos para juntar com outras visões. |
+
+### `report_time_day_justifications` — justificativas do dia
+
+Uma linha por pessoa e dia justificado. `person_name` identifica a pessoa e `worked_on` é o dia
+no calendário da empresa. `reason` é o motivo opcional; `details` contém a explicação escrita.
+`user_id` e `company_id` permitem juntar outras visões. Justificar não altera horas trabalhadas;
+as versões anteriores ficam nos eventos `user.day_justified`.
+
+### `report_people` — uma linha por pessoa
+
+Ninguém entra com e-mail: cada pessoa entra com um usuário (`users.username` no banco), em
+minúsculas, só com letras sem acento, números, `.`, `-` e `_` (por exemplo `aercio` ou
+`aercio.silva`). O e-mail continua guardado, mas é opcional.
+
+| Coluna            | O que é                                                                 |
+| ----------------- | ----------------------------------------------------------------------- |
+| `name`            | O nome.                                                                 |
+| `username`        | O usuário com que entra no aplicativo (único entre todas as empresas).  |
+| `email`           | O e-mail; vazio para quem não tem (o e-mail é opcional).                |
+| `role`            | O papel: "Administrador", "Gestor", "Membro" ou "Convidado". Decide o que a pessoa **vê**. |
+| `profile`         | O perfil de permissão ("Administrador (P.O.)", "Membro", ou um da empresa). Decide o que a pessoa **pode fazer**. |
+| `is_active`       | "Sim" se ainda pode entrar no aplicativo.                               |
+| `is_former_user`  | "Sim" para quem foi desativado no Runrun.it antes da migração: o Runrun.it não a lista mais, e ela veio só pelo que deixou (tarefas criadas, comentários). Não tem e-mail nem senha e não entra. "Não" para os outros, inclusive quem foi desativado aqui. Desde `0020_former_people.sql`. |
+| `teams`           | As equipes, separadas por vírgula.                                      |
+| `open_task_count` | Quantas tarefas abertas (não entregues) estão com ela.                  |
+| `worked_hours`    | Todo o tempo dela, em todas as tarefas, em horas. Para um período, use `report_time_entries`. |
+| `language`        | O idioma do aplicativo dela (`pt-BR`).                                  |
+| `time_zone`       | O fuso horário dela (Meu perfil › Fuso horário), como `America/Recife`; o da empresa quando ela não escolheu outro. Desde `0037_my_profile.sql`. |
+| `has_photo`       | "Sim" se a pessoa pôs uma foto em Meu perfil. Desde `0037_my_profile.sql`. |
+| `created_at`      | Quando a pessoa foi cadastrada.                                         |
+| `company_name`    | A empresa.                                                              |
+| `user_id`, `company_id` | Códigos para juntar com outras visões.                            |
+
+`job_title`, `works_here_since` e `birthday` existiram só entre `0037_my_profile.sql` e
+`0038_remove_profile_details.sql`, que os tirou junto com Cargo, Na empresa desde, Telefone e
+Data de nascimento de Meu perfil (pedido do usuário, 2026-11-29).
+
+### `report_user_api_credentials` — situação das credenciais de API
+
+Uma linha por pessoa, inclusive quem ainda não abriu o Meu perfil. Campos: `company_name` (nome
+da empresa), `user_name` (nome da pessoa), `username` (login), `user_is_active` (`Sim`/`Não`) e
+`has_api_credentials` (`Sim`/`Não`, se o par já foi emitido). Não expõe chave, token, hash ou valor
+criptografado. O leitor de relatórios recebe acesso somente à visão; não recebe acesso à tabela
+`user_api_credentials`. Execute `pnpm report-reader` novamente para conceder a nova visão.
+
+### `report_work_schedules` — uma linha por pessoa e dia da semana
+
+A jornada de cada pessoa (Configurações › Usuários › Editar › Jornada): quantas horas ela trabalha
+em cada dia da semana, o turno e o intervalo de almoço. Quem nunca teve a jornada definida aparece
+com a jornada padrão: 8 horas de segunda a sexta, das 08:00 às 17:00 com almoço das 12:00 às
+13:00, e folga no sábado e no domingo. Cada pessoa tem sempre sete linhas. Criada em
+`0033_work_schedules.sql`.
+
+| Coluna                | O que é                                                                      |
+| --------------------- | ---------------------------------------------------------------------------- |
+| `person`              | O nome da pessoa.                                                            |
+| `person_username`     | O usuário com que ela entra no aplicativo.                                   |
+| `weekday_number`      | O dia da semana em número, de 1 (segunda-feira) a 7 (domingo), para ordenar. |
+| `weekday`             | O dia da semana: "Segunda-feira", "Terça-feira" … "Domingo".                 |
+| `work_hours`          | A carga horária do dia, em horas (`8.00`); `0.00` numa folga.                |
+| `shift_starts_at`     | Quando o turno começa (hora do dia, como `08:00:00`); vazio numa folga.      |
+| `shift_ends_at`       | Quando o turno termina.                                                      |
+| `lunch_starts_at`     | Quando o almoço começa; vazio quando não há intervalo.                       |
+| `lunch_ends_at`       | Quando o almoço termina.                                                     |
+| `is_default_schedule` | "Sim" se a jornada nunca foi definida e vale a padrão.                       |
+| `is_active_person`    | "Sim" se a pessoa ainda pode entrar no aplicativo.                           |
+| `company_name`        | A empresa.                                                                   |
+| `user_id`, `company_id` | Códigos para juntar com outras visões.                                     |
+
+Os horários são do dia da empresa (no fuso dela), sem data.
+
+### `report_weekly_work_hours` — uma linha por pessoa
+
+O total da semana de cada pessoa, somado de `report_work_schedules`. Criada em
+`0033_work_schedules.sql`.
+
+| Coluna                | O que é                                                    |
+| --------------------- | ---------------------------------------------------------- |
+| `person`              | O nome da pessoa.                                          |
+| `person_username`     | O usuário com que ela entra no aplicativo.                 |
+| `weekly_work_hours`   | As horas da semana (`40.00` na jornada padrão).            |
+| `working_days`        | Quantos dias da semana têm horas (mais que zero).          |
+| `is_default_schedule` | "Sim" se a jornada nunca foi definida e vale a padrão.     |
+| `is_active_person`    | "Sim" se a pessoa ainda pode entrar no aplicativo.         |
+| `company_name`        | A empresa.                                                 |
+| `user_id`, `company_id` | Códigos para juntar com outras visões.                   |
+
+### `report_time_off` — uma linha por período de férias ou folga
+
+As férias e folgas de cada pessoa (Configurações › Usuários › Editar › Férias e folgas). Os
+períodos que já passaram continuam aqui, como histórico; um período removido some (fica o evento
+`user.time_off_removed`). Criada em `0033_work_schedules.sql`.
+
+| Coluna             | O que é                                                                                  |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| `person`           | O nome da pessoa.                                                                        |
+| `person_username`  | O usuário com que ela entra no aplicativo.                                               |
+| `starts_on`        | O primeiro dia de folga.                                                                 |
+| `ends_on`          | O último dia de folga (incluído).                                                        |
+| `calendar_days`    | Quantos dias o período tem, contando o primeiro e o último.                              |
+| `work_hours_off`   | Quantas horas de trabalho o período tira, pela jornada da pessoa em cada dia (fins de semana e folgas da jornada não contam). |
+| `note`             | A observação; vazia quando não há.                                                       |
+| `status`           | "Passada", "Em andamento" ou "Futura", pelo dia de hoje no fuso da empresa.              |
+| `is_active_person` | "Sim" se a pessoa ainda pode entrar no aplicativo.                                       |
+| `registered_at`    | Quando o período foi cadastrado.                                                         |
+| `company_name`     | A empresa.                                                                               |
+| `time_off_id`, `user_id`, `company_id` | Códigos para juntar com outras visões.                               |
+
+### `report_boards` — uma linha por quadro
+
+| Coluna            | O que é                                                                  |
+| ----------------- | ------------------------------------------------------------------------ |
+| `board`           | O nome do quadro.                                                        |
+| `teams`           | As equipes que veem o quadro, em ordem alfabética, separadas por vírgula; vazio se nenhuma. Desde `0029_board_teams.sql` (antes, `team`, uma só). |
+| `team_count`      | Quantas equipes veem o quadro. Para juntar por equipe, use `report_board_teams`. |
+| `stages`          | As etapas, na ordem das colunas: "Backlog → Trabalhando → Entregue".     |
+| `stage_count`     | Quantas etapas.                                                          |
+| `task_count`      | Quantas tarefas (sem as apagadas).                                       |
+| `open_task_count` | Quantas tarefas abertas (não entregues).                                 |
+| `member_count`    | Quantas pessoas são membros diretos do quadro (fora as das equipes).     |
+| `is_locked`       | "Sim" se o quadro foi bloqueado: não aceita tarefas nem colunas novas.   |
+| `sprint_starts_on`, `sprint_ends_on` | O primeiro e o último dia do sprint (Quadros › ⋯ › Configurações › Geral), no fuso da empresa; vazios se ninguém os definiu (os Gráficos do sprint então os deduzem das tarefas). Desde `0036_sprint_dates.sql`. |
+| `created_at`      | Quando o quadro foi criado.                                              |
+| `company_name`    | A empresa.                                                               |
+| `board_id`, `company_id` | Códigos para juntar com outras visões. (`team_id` saiu em `0029_board_teams.sql`: use `report_board_teams`.) |
+
+### `report_board_teams` — uma linha por quadro e equipe que o vê
+
+Um quadro pode estar aberto a várias equipes (Quadros › ⋯ › Configurações › Geral › Acesso): quem
+está em qualquer uma delas vê o quadro. Esta visão tem uma linha para cada par, para contar ou
+juntar por equipe. Criada em `0029_board_teams.sql`.
+
+| Coluna         | O que é                                                   |
+| -------------- | --------------------------------------------------------- |
+| `board`        | O nome do quadro.                                         |
+| `team`         | O nome da equipe.                                         |
+| `given_at`     | Quando o quadro foi aberto à equipe. Para os quadros que já tinham equipe antes de `0028`, quando ela foi escolhida (ou a criação do quadro). |
+| `company_name` | A empresa.                                                |
+| `board_id`, `team_id`, `company_id` | Códigos para juntar com outras visões. |
+
+### `report_projects` — uma linha por projeto
+
+| Coluna             | O que é                                                    |
+| ------------------ | ---------------------------------------------------------- |
+| `project`          | O nome do projeto.                                         |
+| `client`           | O cliente.                                                 |
+| `is_closed`        | "Sim" se o projeto foi arquivado (fechado).                |
+| `is_client_active` | "Sim" se o cliente está ativo.                             |
+| `visibility`       | "Visível para todos" ou "Apenas pessoas selecionadas" (como no Runrun.it). Um projeto "Apenas pessoas selecionadas" só aparece para as pessoas e equipes escolhidas e para quem gerencia projetos. |
+| `chosen_people`    | As pessoas escolhidas para ver o projeto (Configurações › Visibilidade), em ordem alfabética, separadas por vírgula; vazio se nenhuma. Ficam guardadas mesmo quando o projeto volta a ser visível para todos. Desde `0041_project_viewers.sql`. |
+| `chosen_teams`     | As equipes escolhidas para ver o projeto (todos nelas o veem), do mesmo jeito. Para juntar por pessoa ou equipe, use `report_project_viewers`. |
+| `starts_on`        | Data de início (um dia, sem hora); vazio se ninguém definiu. |
+| `desired_due_on`   | Data de entrega desejada (um dia); vazio se ninguém definiu. |
+| `closed_at`        | Quando o projeto foi fechado (a "Data de entrega" da lista de projetos); vazio enquanto está aberto. |
+| `days_late`        | Dias de atraso: quantos dias passaram da data de entrega desejada de um projeto aberto; vazio se não está atrasado. |
+| `task_count`       | Quantas tarefas (sem as apagadas).                         |
+| `open_task_count`  | Quantas tarefas abertas (não entregues).                   |
+| `not_assigned_task_count` | Tarefas abertas sem ninguém alocado ("Não atribuídas"). |
+| `queued_task_count` | Tarefas abertas com alguém alocado, numa coluna que não conta tempo ("Atribuídas (Na fila)"). |
+| `working_task_count` | Tarefas abertas com alguém alocado, numa coluna que conta tempo ("Atribuídas (Em desenvolvimento)"). |
+| `delivered_task_count` | Quantas tarefas entregues.                             |
+| `delivered_task_percent` | Entregues sobre o total, em %; vazio sem tarefas.    |
+| `estimate_hours`   | A soma das estimativas das tarefas, em horas (tarefas sem estimativa não somam). |
+| `worked_hours`     | Horas trabalhadas por todos nas tarefas; um play em andamento conta até agora ("Horas investidas"). |
+| `worked_hours_percent` | Horas trabalhadas sobre a estimativa, em % (passa de 100 quando estourou); vazio sem estimativa. |
+| `remaining_hours`  | O que falta das estimativas das tarefas abertas, em horas; uma tarefa que estourou não soma ("Horas restantes"). |
+| `total_hours`      | Horas trabalhadas mais as restantes ("Horas totais").      |
+| `hours_percent`    | Horas trabalhadas sobre as totais, em % ("Horas %" do Runrun.it); vazio quando nenhuma tarefa tem estimativa. |
+| `created_at`       | Quando o projeto foi criado (no Runrun.it, para os importados). |
+| `company_name`     | A empresa.                                                 |
+| `project_id`, `client_id`, `company_id` | Códigos para juntar com outras visões. |
+
+### `report_project_viewers` — uma linha por projeto e pessoa ou equipe escolhida para vê-lo
+
+Quem foi escolhido em Configurações › Visibilidade de um projeto "Apenas usuários selecionados".
+Criada em `0041_project_viewers.sql`.
+
+| Coluna         | O que é                                                   |
+| -------------- | --------------------------------------------------------- |
+| `project`      | O nome do projeto.                                        |
+| `visibility`   | "Visível para todos" ou "Apenas pessoas selecionadas": a escolha só vale no segundo caso. |
+| `chosen_kind`  | "Pessoa" ou "Equipe".                                     |
+| `chosen`       | O nome da pessoa ou da equipe.                            |
+| `chosen_at`    | Quando foi escolhida.                                     |
+| `company_name` | A empresa.                                                |
+| `project_id`, `user_id`, `team_id`, `company_id` | Códigos para juntar com outras visões (`user_id` vazio numa equipe, `team_id` vazio numa pessoa). |
+
+### `report_clients` — uma linha por cliente
+
+Os mesmos totais de `report_projects`, somando as tarefas de todos os projetos do cliente.
+
+| Coluna             | O que é                                                    |
+| ------------------ | ---------------------------------------------------------- |
+| `client`           | O nome do cliente.                                         |
+| `code`             | O código do cliente (o "Código" do Runrun.it); vazio se não tem. |
+| `is_active`        | "Sim" se o cliente está ativo.                             |
+| `project_count`    | Quantos projetos o cliente tem.                            |
+| `open_project_count` | Quantos deles estão abertos.                             |
+| `task_count`       | Quantas tarefas (sem as apagadas).                         |
+| `open_task_count`  | Quantas tarefas abertas (não entregues).                   |
+| `not_assigned_task_count` | Tarefas abertas sem ninguém alocado ("Não atribuídas"). |
+| `queued_task_count` | Tarefas abertas com alguém alocado, numa coluna que não conta tempo ("Atribuídas (Na fila)"). |
+| `working_task_count` | Tarefas abertas com alguém alocado, numa coluna que conta tempo ("Atribuídas (Em desenvolvimento)"). |
+| `delivered_task_count` | Quantas tarefas entregues.                             |
+| `delivered_task_percent` | Entregues sobre o total, em %; vazio sem tarefas.    |
+| `estimate_hours`   | A soma das estimativas das tarefas, em horas (tarefas sem estimativa não somam). |
+| `worked_hours`     | Horas trabalhadas por todos nas tarefas; um play em andamento conta até agora ("Horas investidas"). |
+| `worked_hours_percent` | Horas trabalhadas sobre a estimativa, em % (passa de 100 quando estourou); vazio sem estimativa. |
+| `remaining_hours`  | O que falta das estimativas das tarefas abertas, em horas; uma tarefa que estourou não soma ("Horas restantes"). |
+| `total_hours`      | Horas trabalhadas mais as restantes ("Horas totais").      |
+| `hours_percent`    | Horas trabalhadas sobre as totais, em % ("Horas %" do Runrun.it); vazio quando nenhuma tarefa tem estimativa. |
+| `created_at`       | Quando o cliente foi criado.                               |
+| `company_name`     | A empresa.                                                 |
+| `client_id`, `company_id` | Códigos para juntar com outras visões.              |
+
+### `report_teams` — uma linha por equipe
+
+| Coluna         | O que é                                                   |
+| -------------- | --------------------------------------------------------- |
+| `team`         | O nome da equipe.                                         |
+| `is_archived`  | "Sim" se a equipe foi arquivada.                          |
+| `is_locked`    | "Sim" se a equipe foi bloqueada: seus quadros não aceitam tarefas nem colunas novas. |
+| `members`      | As pessoas, em ordem alfabética, separadas por vírgula.   |
+| `managers`     | Os gestores da equipe.                                    |
+| `member_count` | Quantas pessoas.                                          |
+| `board_count`  | Quantos quadros a equipe vê (um quadro pode estar aberto a várias equipes). |
+| `created_at`   | Quando a equipe foi criada.                               |
+| `company_name` | A empresa.                                                |
+| `team_id`, `company_id` | Códigos para juntar com outras visões.           |
+
+### `report_permission_profiles` — uma linha por perfil de permissão
+
+Cada pessoa tem exatamente um perfil (Configurações › Perfis). Os quatro primeiros vêm com a
+empresa; os outros são os que ela criou.
+
+| Coluna              | O que é                                                                     |
+| ------------------- | --------------------------------------------------------------------------- |
+| `profile`           | O nome do perfil.                                                           |
+| `description`       | A descrição.                                                                |
+| `built_in_for_role` | Para os perfis que vêm com a empresa, o papel para o qual foi feito ("Gestor"); vazio nos outros. |
+| `is_built_in`       | "Sim" para os quatro perfis que vêm com a empresa.                          |
+| `people_count`      | Quantas pessoas têm este perfil.                                            |
+| `people`            | Essas pessoas, em ordem alfabética, separadas por vírgula.                  |
+| `permissions`       | As permissões ligadas, separadas por vírgula (`tasks.create, tasks.delete`); "Todas" no Administrador (P.O.). |
+| `company_name`      | A empresa.                                                                  |
+| `profile_id`, `company_id` | Códigos para juntar com outras visões.                               |
+
+As permissões usam a chave em inglês do catálogo; o nome que a tela mostra está nos textos da
+interface, `apps/web/src/i18n/pt-BR.json` (por exemplo `boards.edit_stages` é "Criar e editar
+etapas").
+
+### `report_errors` — uma linha por erro diferente
+
+Os erros que as pessoas encontraram ao usar o sistema, registrados sozinhos (no servidor e no
+navegador) e pelo "Reportar problema" do menu da conta. Erros iguais (mesmo tipo, mensagem, ponto
+do código e tela ou rota) são uma linha só, que conta quantas vezes e para quantas pessoas
+aconteceu. Boa para ver o que mais atrapalha e o que já foi resolvido. Os detalhes de cada vez
+(quem, quando, o rastro do código) ficam em Configurações › Erros, só para administradores.
+
+| Coluna             | O que é                                                                                                                       |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `error_message`    | A mensagem do erro (ou, num problema relatado, o que a pessoa escreveu).                                                      |
+| `kind`             | "Erro no servidor", "Erro no navegador", "Promessa rejeitada no navegador", "Erro ao mostrar a tela", "Falha ao chamar o servidor" ou "Problema relatado". |
+| `route`            | A rota do servidor (`/api/v1/tasks/:number`) ou a tela (`/tasks/:number`); números e códigos viram `:number` e `:id`.       |
+| `status`           | "Aberto", "Resolvido" ou "Ignorado". Um erro resolvido que acontece de novo volta a "Aberto".                                 |
+| `first_seen_at`    | A primeira vez que aconteceu, no fuso da empresa.                                                                             |
+| `last_seen_at`     | A última vez, no fuso da empresa.                                                                                             |
+| `occurrence_count` | Quantas vezes aconteceu, todas (mesmo as que já não são guardadas uma a uma).                                                 |
+| `user_count`       | Para quantas pessoas diferentes. Erros sem ninguém conectado (a tela de login) não contam pessoa.                             |
+| `top_frame`        | O ponto do código onde aconteceu (a primeira linha do rastro), ou vazio.                                                      |
+| `company_name`     | A empresa.                                                                                                                    |
+| `error_group_id`, `company_id` | Códigos para juntar com outras visões.                                                                            |
+
+### `report_custom_reports` — uma linha por relatório personalizado salvo
+
+Os relatórios em SQL que a empresa salvou em Relatórios › Personalizados (ver
+[`docs/reports.md`](reports.md#personalizados-custom-sql-reports)), com quantas vezes cada um rodou.
+
+| Coluna        | O que é                                                                          |
+| ------------- | -------------------------------------------------------------------------------- |
+| `company`     | A empresa.                                                                       |
+| `report`      | O nome do relatório.                                                             |
+| `description` | A descrição (vazia quando não há).                                               |
+| `sql`         | A consulta, como foi salva.                                                      |
+| `created_by`  | Quem criou.                                                                      |
+| `updated_by`  | Quem alterou por último (quem criou, enquanto ninguém alterou).                  |
+| `created_at`  | Quando foi criado, no fuso da empresa.                                           |
+| `updated_at`  | A última alteração, no fuso da empresa.                                          |
+| `run_count`   | Quantas vezes rodou (Executar e cada download; Testar não conta aqui).           |
+| `last_ran_at` | A última vez que rodou, no fuso da empresa; vazio se nunca rodou.                |
+| `report_id`, `company_id` | Códigos para juntar com outras visões.                               |
+
+### `report_custom_report_runs` — uma linha por execução de relatório personalizado
+
+O registro de cada vez que alguém rodou SQL em Relatórios › Personalizados: Executar, cada download
+de Excel ou CSV e cada Testar. Guarda quem, quando, quantas linhas e quanto tempo, nunca as linhas
+do resultado. Excluir um relatório mantém as execuções dele, com o nome que tinha.
+
+| Coluna             | O que é                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| `company`          | A empresa.                                                                                        |
+| `report`           | O nome do relatório quando rodou, ou "Teste sem salvar" para um Testar de SQL ainda não salvo.    |
+| `is_test`          | "Sim" para um Testar (as primeiras 100 linhas), "Não" para Executar e downloads.                  |
+| `ran_by`           | Quem rodou.                                                                                       |
+| `ran_at`           | Quando, no fuso da empresa.                                                                       |
+| `outcome`          | "Concluído", "Recusado pelo banco" (a consulta tinha um erro ou lia o que não pode) ou "Tempo esgotado" (passou de 30 segundos). |
+| `row_count`        | Quantas linhas vieram (0 quando não concluiu).                                                    |
+| `is_truncated`     | "Sim" quando o resultado tinha mais linhas que o limite (10.000; 100 no Testar) e foi cortado.    |
+| `duration_seconds` | Quanto tempo levou, em segundos, com milésimos.                                                   |
+| `sql`              | A consulta como estava salva (ou testada) naquele momento; os valores escolhidos nos filtros não são guardados. |
+| `run_id`, `report_id`, `ran_by_id`, `company_id` | Códigos para juntar com outras visões; `report_id` fica vazio num teste sem salvar ou depois de o relatório ser excluído. |
+
+## Exemplos de perguntas
+
+Cole o SQL no Power Query (Opções avançadas), numa consulta do LibreOffice Base ou em qualquer
+programa de SQL. Troque as datas pelas do período que você quer.
+
+**Por que as tarefas voltam: reaberturas por motivo em novembro de 2026**
+
+```sql
+SELECT COALESCE(reason, '(sem motivo)') AS motivo, COUNT(*) AS reaberturas,
+       ROUND(AVG(hours_from_finish_to_reopen), 1) AS horas_depois_da_entrega_em_media
+FROM report_task_reopenings
+WHERE reopened_at >= '2026-11-01' AND reopened_at < '2026-12-01'
+GROUP BY motivo
+ORDER BY reaberturas DESC;
+```
+
+**Entregues sem o anexo exigido em novembro de 2026, por quem entregou**
+
+```sql
+SELECT moved_by AS quem, missing AS faltou, COUNT(DISTINCT task_id) AS tarefas
+FROM report_column_rule_bypasses
+WHERE is_delivery = 'Sim' AND moved_at >= '2026-11-01' AND moved_at < '2026-12-01'
+GROUP BY quem, faltou
+ORDER BY tarefas DESC;
+```
+
+**Horas planejadas na planning e horas gastas, por especificação**
+
+```sql
+SELECT task_number AS especificacao, planned_task_type AS tarefa,
+       planned_hours AS planejadas, worked_hours AS gastas, created_task_numbers AS criadas
+FROM report_planned_estimates
+ORDER BY task_number, planned_task_type;
+```
+
+**Tarefas entregues por cliente em novembro de 2026**
+
+```sql
+SELECT client, COUNT(*) AS entregues
+FROM report_tasks
+WHERE delivered_at >= '2026-11-01' AND delivered_at < '2026-12-01'
+GROUP BY client
+ORDER BY entregues DESC;
+```
+
+**Horas por cliente no mês**
+
+O tempo trabalhado ainda não é registrado no Project RR (chega com o cronômetro). Até lá, a
+melhor estimativa é a estimativa de cada tarefa entregue, ou o esforço padrão do seu tipo quando
+ela não tem (as contínuas não têm nenhuma das duas):
+
+```sql
+SELECT client, SUM(COALESCE(estimate_hours, type_standard_effort_hours)) AS horas_estimadas,
+       COUNT(*) AS tarefas
+FROM report_tasks
+WHERE delivered_at >= '2026-11-01' AND delivered_at < '2026-12-01'
+GROUP BY client
+ORDER BY horas_estimadas DESC;
+```
+
+**Tarefas abertas de cada pessoa**
+
+```sql
+SELECT person, COUNT(*) AS abertas
+FROM report_task_assignees
+WHERE is_delivered = 'Não'
+GROUP BY person
+ORDER BY abertas DESC;
+```
+
+**Tarefas atrasadas (prazo passou e não foram entregues)**
+
+O "agora" do servidor está em UTC; para São Paulo tire 3 horas:
+
+```sql
+SELECT task_number, title, board, assignees, desired_due_at
+FROM report_tasks
+WHERE is_delivered = 'Não' AND desired_due_at < CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo'
+ORDER BY desired_due_at;
+```
+
+**Quantas vezes cada tarefa foi reaberta**
+
+```sql
+SELECT task_number, task_title, COUNT(*) AS reaberturas
+FROM report_task_history
+WHERE action = 'Reabriu'
+GROUP BY task_number, task_title
+ORDER BY reaberturas DESC;
+```
+
+**Quanto tempo do pedido até a entrega, por tipo (em dias)**
+
+```sql
+SELECT task_type, ROUND(AVG(EXTRACT(EPOCH FROM (delivered_at - created_at))) / 86400, 1) AS dias_em_media
+FROM report_tasks
+WHERE delivered_at IS NOT NULL
+GROUP BY task_type;
+```
+
+**Comentários por pessoa no mês**
+
+```sql
+SELECT author, COUNT(*) AS comentarios
+FROM report_comments
+WHERE written_at >= '2026-11-01' AND written_at < '2026-12-01'
+GROUP BY author
+ORDER BY comentarios DESC;
+```
+
+**Tarefas de um projeto com as pessoas e os comentários (juntando visões)**
+
+```sql
+SELECT t.task_number, t.title, t.assignees, c.author, c.written_at, c.comment_text
+FROM report_tasks AS t
+LEFT JOIN report_comments AS c ON c.task_id = t.task_id
+WHERE t.project = 'Site novo'
+ORDER BY t.task_number, c.written_at;
+```
+
+**Horas previstas de cada pessoa na semana, e quem está de férias em dezembro**
+
+```sql
+SELECT person, weekly_work_hours FROM report_weekly_work_hours
+WHERE is_active_person = 'Sim' ORDER BY person;
+
+SELECT person, starts_on, ends_on, work_hours_off, note
+FROM report_time_off
+WHERE starts_on <= '2026-12-31' AND ends_on >= '2026-12-01'
+ORDER BY starts_on;
+```
+
+## Para quem administra o banco
+
+### Criar o usuário das planilhas
+
+O comando cria ou atualiza um papel PostgreSQL com SELECT apenas nas visões `report_*` (39). Requer um
+administrador que possa criar papéis, conceder privilégios e acessar as visões; não use a conta
+de execução do aplicativo. As senhas abaixo são exemplos, forneça valores reais pelo ambiente:
+
+```powershell
+$env:DATABASE_URL = 'postgresql://administrador:senha@servidor:5432/rr?sslmode=verify-full'
+$env:REPORT_READER_PASSWORD = 'uma-senha-longa-e-aleatoria'
+pnpm report-reader
+```
+
+`REPORT_READER_PASSWORD` exige 12 caracteres. `REPORT_READER_USER` é opcional (padrão
+`rr_report_reader`). Não existe `REPORT_READER_HOST`: restrinja rede e TLS em `pg_hba.conf`.
+Executar novamente troca a senha e atualiza os grants. O comando recusa assumir um papel
+existente que não tenha sido criado por ele. O SQL de grants fica em
+`packages/db/sql/report-reader.sql`; o CLI cria o papel e preenche o identificador com segurança.
+
+Não há acesso às tabelas que guardam senhas/tokens. Visões usam privilégios do seu dono,
+normalmente `rr_migrator`, que deve continuar existindo. As funções de calendário/cronômetro
+são somente leitura, com search_path fixo; o papel das planilhas não pode criar objetos nem
+alterar dados, inclusive se mudar seu default de transação somente leitura.
+
+O mesmo papel roda os **relatórios personalizados** do aplicativo (Empresa › Relatórios ›
+Personalizados). Para ligá-los, dê à API a URL desse papel em `REPORT_READER_DATABASE_URL`:
+
+```powershell
+$env:REPORT_READER_DATABASE_URL = 'postgresql://rr_report_reader:senha@servidor:5432/rr?sslmode=verify-full'
+```
+
+Nunca use ali o usuário do aplicativo: a API confere antes de cada execução e recusa um papel com
+mais poderes que o das planilhas. Os limites (só leitura, uma consulta, 30 segundos, 10.000 linhas)
+estão em [`docs/reports.md`](reports.md#personalizados-custom-sql-reports).
+
+### Fuso horário
+
+`companies.timezone` define a zona. Instantes são `timestamptz(3)` em UTC; as visões convertem
+com `AT TIME ZONE`, usando o banco de zonas nativo do PostgreSQL, inclusive horário de verão
+histórico. `time_zone_offsets` permanece apenas por compatibilidade histórica. Datas de
+calendário e horas da jornada continuam DATE/TIME. Não é necessário carregar tabelas MySQL.
+A visão de férias/folgas usa `generate_series` e não tem mais o limite histórico de 1.000 dias.
+
+### Para desenvolvedores
+
+- As visões são criadas em migrações (a instalação inicial é `0001_baseline.sql`). Toda mudança de
+  esquema que acrescente ou mude algo que as pessoas contariam atualiza a visão correspondente
+  numa migração, no mesmo branch, e este documento.
+- Uma visão nova precisa da sua linha `GRANT SELECT` em `packages/db/sql/report-reader.sql`
+  (`report-reader.test.ts` falha sem ela) e da sua seção aqui.
+- Os testes de `packages/db/src/report-views.test.ts` montam uma pequena empresa e leem cada
+  visão como uma planilha lê.
+
+### Tabelas sem visão
+
+Algumas tabelas guardam preferências de cada pessoa, não coisas que se contam num relatório. Elas
+não têm visão `report_*`, e o usuário das planilhas não as lê.
+
+- `board_favourites`: os quadros que cada pessoa marcou com ★ no seletor de quadros (eles aparecem
+  primeiro na lista). Uma linha por pessoa e quadro: `user_id`, `board_id` e `created_at` (UTC).
+  As linhas somem junto com o quadro ou com a pessoa. Criada em `0016_board_favourites.sql`.
+
+- `personal_task_priorities`: a ordem que cada pessoa deu às suas tarefas em Eu › Tarefas para mim
+  › Por prioridade (a lista de prioridades pessoal do Runrun.it). Uma linha por pessoa e tarefa
+  colocada: `user_id`, `task_id`, `position` (1 é a mais importante; nunca se repete para a mesma
+  pessoa) e `saved_at` (UTC, quando a pessoa salvou essa ordem). Cada vez que a pessoa arrasta, a
+  ordem inteira é trocada (evento `user.task_priorities_set`). Só entram tarefas que a pessoa vê;
+  uma tarefa entregue ou sem a pessoa alocada continua na ordem. As linhas somem junto com a
+  tarefa ou com a pessoa. Criada em `0006_personal_task_priorities.sql`.
+
+- `board_column_rules`, `required_attachment_extensions` e `board_column_rule_task_types`: as
+  Regras de colunas, lidas por pessoas em `report_column_rules`. `board_column_rules` tem uma linha
+  por regra (`board_id`, `stage_id`, `requirement` = `attachment_extension`,
+  `is_for_every_task_type`); `required_attachment_extensions`, as extensões de cada regra
+  (`rule_id`, `extension` como ".sql"); `board_column_rule_task_types`, os tipos de uma regra que
+  não vale para todos (`rule_id`, `task_type_id`). Somem com o quadro ou a coluna. Criadas em
+  `0040_column_rules.sql`.
+
+Outras guardam o que o aplicativo precisa para funcionar e também não têm visão:
+
+- `deleted_tasks`: uma linha por tarefa apagada de vez, para que seu número nunca seja dado de
+  novo. `task_id` (o código da tarefa apagada, o mesmo de `events.entity_id`), `company_id`,
+  `number`, `title` (o título quando foi apagada) e `deleted_at` (UTC). O que aconteceu com ela
+  está em `report_task_history`. Criada em `0017_integrity.sql`.
+- `events_task_board_idx`: um índice (não uma coluna) dos eventos que põem uma tarefa num quadro
+  ou a tiram dele (`task.created`, `task.imported`, `task.moved`, `task.deleted`), pelos quadros
+  que cada um cita. Com ele os Gráficos do sprint acham as tarefas que já passaram por um quadro
+  sem ler todos os eventos da empresa. Não muda nada no que as planilhas leem. Criado em
+  `0013_events_task_board_index.sql`.
+- `tasks.created_from_task_number`: o número da tarefa de onde esta foi criada. Fica quando
+  aquela tarefa é apagada (`created_from_task_id` fica vazio). Aparece em `report_tasks`.
+- `tasks.entered_stage_at` (UTC): quando a tarefa entrou na etapa em que está (ao ser criada, ou
+  na última vez que veio de outra etapa); numa etapa de entregues, quando foi entregue. As colunas
+  de entregues do quadro listam as mais novas primeiro, uma página por vez, com o índice
+  `tasks_stage_entered_idx`; `tasks_board_stage_idx` conta as tarefas de cada coluna e
+  `tasks_stage_order_idx` dá a primeira página de cada coluna na ordem do quadro (migração
+  `0004_board_load_indexes.sql`). Para as
+  tarefas que já existiam, `0025_stage_entered.sql` preencheu com a última mudança para essa
+  etapa, ou com a criação; as importadas já entregues ficaram com a data de criação, e uma nova
+  importação dá a data de encerramento do Runrun.it às tarefas que cria ou muda de etapa. Por isso `report_tasks.delivered_at`
+  continua lendo os eventos (e `runrunit_closed_at`), e não esta coluna.
+- `tasks.runrunit_started_at` e `tasks.runrunit_closed_at` (UTC): para uma tarefa importada, o
+  `start_date` e o `close_date` do Runrun.it: quando o trabalho nela começou lá e quando foi
+  fechada (entregue ou abortada). Vazias nas tarefas criadas aqui, e nas importadas antes de
+  `0036_sprint_dates.sql` até a próxima importação (`pnpm import:runrunit -- --only=tasks`, que
+  lê o cache e só preenche o que mudou, com um evento `task.imported` por tarefa). Os eventos da
+  importação têm a data em que ela rodou; os Gráficos do sprint leem a vida da tarefa importada
+  destas datas. Aparecem em `report_tasks` (`runrunit_started_at`, e `delivered_at` das que
+  vieram entregues).
+- `permission_profiles`: os perfis de permissão (spec §23). `name`, `description` e
+  `built_in_role` (o papel para o qual um dos quatro perfis da empresa foi feito: `admin`,
+  `manager`, `member`, `guest`; vazio nos perfis que a empresa criou). Aparece em
+  `report_permission_profiles`. Criada em `0019_permission_profiles.sql`.
+- `permission_profile_grants`: uma linha por permissão ligada num perfil: `profile_id`,
+  `permission_key` (a chave do catálogo, como `tasks.create`) e `created_at` (UTC). O
+  Administrador (P.O.) não tem linhas: tem todas, sempre.
+- `users.profile_id`: o perfil da pessoa; nunca vazio. Aparece como `profile` em `report_people`.
+- Meu perfil, em `users` (criadas em `0037_my_profile.sql`, todas opcionais): `time_zone` (o
+  fuso dela; vazio quer dizer o da empresa), `avatar_file_key` (a foto: o nome do arquivo na
+  pasta de arquivos, `RR_FILES_DIR`, como `attachments.file_key`) e `avatar_content_type`
+  (`image/png`, `image/jpeg`, `image/webp` ou `image/gif`). `report_people` mostra o fuso e se há foto. Cada
+  mudança fica num evento `user.updated` (a foto, em `user.photo_changed`; a senha, em
+  `user.password_changed`, sem a senha). `0037_my_profile.sql` criou também `job_title`,
+  `phone_number`, `birth_date` e `works_here_since` (Cargo, Telefone, Data de nascimento, Na
+  empresa desde); `0038_remove_profile_details.sql` os tirou no mesmo dia, a pedido do usuário.
+  Eventos `user.updated` antigos ainda podem ter `jobTitle`, `phoneNumber`, `birthDate` e
+  `worksHereSince`: o histórico não muda.
+- `time_entries`: os períodos de tempo (spec §15, §24), lidos em `report_time_entries`.
+  `source` (`timer`, `manual` ou `imported`), `started_at` e `ended_at` (UTC; vazios fora do
+  cronômetro), `worked_on` (o dia, no fuso da empresa), `duration_seconds` (negativo só num ajuste
+  que tira tempo), `stage_id`, `note`. `running_user_id` é calculada: o id da pessoa enquanto o
+  cronômetro dela está ligado, com uma chave única, de modo que cada pessoa tem no máximo um
+  cronômetro ligado. As linhas somem junto com a tarefa. Criada em `0024_time_entries.sql`.
+- `error_groups`: um erro diferente por linha (o registro de erros), lido em `report_errors`.
+  `fingerprint` (SHA-256 da empresa, do tipo, da mensagem, da primeira linha do rastro e da rota:
+  o que faz dois erros serem "o mesmo"), `kind` (`server_error`, `browser_error`,
+  `unhandled_rejection`, `render_error`, `api_failure`, `manual_report`), `message`, `top_frame`,
+  `route`, `status` (`open`, `resolved`, `ignored`; cada mudança fica no evento
+  `error_group.updated`), `first_seen_at` e `last_seen_at` (UTC), `occurrence_count`,
+  `user_count`. Criada em `0026_error_registry.sql`.
+- `error_occurrences`: cada vez que um erro aconteceu: `group_id`, `user_id` (vazio sem login),
+  `occurred_at` (UTC), `message`, `stack` (o rastro do código), `path` (a tela ou o endereço, sem
+  o que vem depois de `?`), `method` e `status_code` (nas chamadas ao servidor), `request_id`
+  (para achar o pedido no log do servidor), `user_agent` (o navegador), `app_build` (a versão do
+  aplicativo web, `RR_BUILD`) e `note` (o que a pessoa escreveu em "Reportar problema"). Só as 50
+  mais recentes de cada erro ficam; as mais antigas são apagadas quando chegam novas (o total
+  continua em `occurrence_count`). Nunca guarda o corpo de um pedido, senhas, tokens nem cookies.
+- `error_group_users`: quem já encontrou cada erro (`group_id`, `user_id`, `created_at`), para
+  `user_count` contar cada pessoa uma vez só.
+- `events.task_id`: coluna calculada a partir do conteúdo do evento: a tarefa de que fala um
+  evento de comentário, anexo, notificação ou tempo (vazia nos outros). Serve para o histórico de uma
+  tarefa achar esses eventos depois que o comentário ou o anexo foi apagado.
+- `boards.is_locked`: o quadro foi bloqueado (Quadros › ⋯ › Bloquear) e não aceita tarefas nem
+  colunas novas. Aparece em `report_boards`. Criada em `0022_board_lock.sql`.
+- `boards.sprint_starts_on` e `boards.sprint_ends_on` (datas, sem hora, no fuso da empresa): o
+  primeiro e o último dia do sprint, definidos em Quadros › ⋯ › Configurações › Geral; quem muda fica no
+  evento `board.updated`. O Runrun.it não tem datas de sprint, então os quadros importados começam
+  sem elas. Aparecem em `report_boards`. Criadas em `0036_sprint_dates.sql`.
+- `teams.is_locked`: a equipe foi bloqueada (Configurações › Equipes › Bloquear): os quadros dela
+  não aceitam tarefas nem colunas novas, e nenhum quadro novo entra nela. Aparece em
+  `report_teams`. Criada em `0022_board_lock.sql`.
+- `board_teams`: as equipes que veem cada quadro (Quadros › ⋯ › Configurações › Geral › Acesso),
+  uma linha por quadro e equipe: `board_id`, `team_id`, `company_id` e `created_at` (UTC, quando o quadro foi
+  aberto à equipe). Um quadro pode ter nenhuma, uma ou várias. Substitui `boards.team_id`, que saiu
+  em `0029_board_teams.sql` depois de copiada para cá. As linhas somem com o quadro. Aparece em
+  `report_boards` (`teams`), `report_board_teams` e `report_teams` (`board_count`).
+- `task_followers`: quem segue cada tarefa (Seguidores), uma linha por tarefa e pessoa: `task_id`,
+  `user_id`, `created_at` (UTC, quando começou a seguir) e `can_edit` (1 quando a pessoa pode
+  editar a tarefa sem ver o quadro: "pode editar", dado por quem criou a tarefa, um administrador
+  do quadro ou da empresa; quem dá e quem tira fica nos eventos `task.follower_edit_granted` e
+  `task.follower_edit_revoked`). Qualquer pessoa ativa da empresa pode seguir; quem segue vê a
+  tarefa mesmo sem ver o quadro dela. As linhas somem com a tarefa. Aparece em
+  `report_task_followers`. Criada em `0030_task_followers.sql`; `can_edit` em
+  `0032_task_follower_edit.sql`.
+- `user_work_schedules`: a jornada de cada pessoa, uma linha por pessoa e dia da semana: `user_id`,
+  `weekday` (`monday` … `sunday`), `work_minutes` (a carga horária do dia em minutos, 0 numa
+  folga), `starts_at` e `ends_at` (o turno, horas do dia da empresa), `lunch_starts_at` e
+  `lunch_ends_at` (o almoço, dentro do turno), `created_at` e `updated_at` (UTC). Quem não tem
+  linhas tem a jornada padrão; salvar a jornada grava os sete dias de uma vez (evento
+  `user.work_schedule_set`). Lida em `report_work_schedules` e `report_weekly_work_hours`.
+  Criada em `0033_work_schedules.sql`.
+- `user_time_off`: as férias e folgas, uma linha por período: `user_id`, `starts_on` e `ends_on`
+  (o primeiro e o último dia, incluídos; no máximo um ano), `note` (opcional), `created_at` e
+  `updated_at` (UTC). Eventos `user.time_off_added`, `_updated` e `_removed`. Lida em
+  `report_time_off`. Criada em `0033_work_schedules.sql`.
+- `company_email_settings`: o servidor de e-mail (SMTP) da empresa (Configurações › E-mail, só
+  administradores), uma linha por empresa; sem linha, nada foi salvo e o sistema não envia e-mail.
+  `is_enabled` (Ativado), `smtp_host`, `smtp_port`, `smtp_security` (`none`, `starttls` ou
+  `ssl_tls`), `smtp_username` (vazio: o servidor aceita sem login), `smtp_password_encrypted` (a
+  senha **criptografada** com AES-256-GCM e a chave `RR_SECRETS_KEY` do servidor, nunca a senha
+  em si; vazia sem senha), `sender_name` e `sender_address` (o Remetente, como
+  "RR <nao-responda@empresa.com>"), `reply_to_address` (Responder para; vazio: as respostas vão
+  ao remetente), `created_at` e `updated_at` (UTC). Cada mudança fica no evento
+  `company.email_settings_saved`, que diz só se a senha mudou (`password`: `unchanged`, `changed`
+  ou `removed`), nunca o valor. **De propósito sem visão `report_*`**: guarda um segredo, e o
+  usuário das planilhas não a lê. Criada em `0039_email_settings.sql`.
+- `project_viewers` e `project_viewer_teams`: as pessoas e as equipes escolhidas para ver um
+  projeto "Apenas usuários selecionados" (`projects.is_visible_to_everyone` = 0), uma linha por
+  projeto e pessoa (`project_id`, `user_id`) ou equipe (`project_id`, `team_id`), com `company_id`
+  e `created_at` (UTC). Além delas, quem gerencia projetos (perfil com "Clientes e projetos" e os
+  administradores) vê todos. Quem muda fica no evento `project.updated` (`viewerUserIds`,
+  `viewerTeamIds`). Uma equipe apagada sai da lista dos projetos. Aparecem em `report_projects`
+  (`chosen_people`, `chosen_teams`) e `report_project_viewers`. Criadas em
+  `0041_project_viewers.sql`.
+- `user_api_credentials`: as credenciais privadas de API do Meu perfil, uma linha por pessoa
+  (`user_id`, chave primária; `company_id`). `app_key` é único globalmente; `user_token_hash`
+  também é único globalmente (SHA-256, comparação exata do token, com maiúsculas e minúsculas).
+  `user_token_encrypted` guarda o token com AES-256-GCM e `RR_SECRETS_KEY`; `created_at` é UTC.
+  A primeira abertura do perfil emite o par pelo comando e evento `user.api_credentials_created`,
+  com payload vazio. A chave, o token, seu hash e o texto criptografado nunca entram no histórico.
+  A pessoa recebe o mesmo par nas próximas visitas, até clicar em **Gerar novas credenciais**.
+  `POST /me/api-credentials/regenerate` exige a sessão da própria pessoa e troca os dois valores
+  atomicamente, invalidando o par anterior. O evento `user.api_credentials_regenerated` tem payload
+  vazio, sem segredos; `created_at` passa a indicar a emissão do par atual. A troca é imediata,
+  independente do Salvar do perfil. Requisições simultâneas travam a linha do
+  usuário e índices únicos impedem duplicatas até entre empresas. Sem `RR_SECRETS_KEY`, a API
+  recusa a emissão/leitura, sem gravar nada. Preserve a chave do servidor com os backups para
+  conseguir ler os tokens existentes. Criada em `0044_user_api_credentials.sql`.
+- Uma equipe apagada (Configurações › Equipes › Apagar, só quando nenhum quadro dela tem tarefas)
+  some de `report_teams` e de `report_board_teams`; os quadros dela continuam, sem ela. Fica o evento `team.deleted` em
+  `events`, com o nome da equipe, as pessoas e os quadros que eram dela.
+- Um quadro apagado (Quadros › ⋯ › Apagar, só quando não tem tarefas) some de `report_boards`
+  com suas colunas e membros. Fica o evento `board.deleted` em `events`, com o nome do quadro, das
+  equipes, das colunas e das pessoas que estavam nele.
+
+### Índices da busca
+
+`tasks.title_search` e `description_search` são tsvector gerados e armazenados, com índices GIN.
+A configuração portuguesa usa unaccent e stemming; uma configuração simple adicional preserva
+palavras como "de". Colunas armazenadas `title_folded`/`description_folded` com GIN pg_trgm
+mantêm buscas parciais e termos curtos, incluindo "pix". Números de tarefa usam igualdade e o
+índice único da empresa. Nenhuma dessas colunas muda as colunas das visões de planilhas.
+Textos normais usam ICU `rr_ci` sem diferenciar maiúsculas/acentos; posições usam ordenação C.
+LIKE/regex trabalham com texto determinístico normalizado, devido à restrição do PostgreSQL 17.
+
+Identificadores (`id`, todas as colunas `…_id` e as demais `char(26)`, que guardam ULIDs, e
+`events.actor_id`) usam a ordenação C desde a migração `0012_ids_collate_c`: comparam os bytes.
+Um ULID é sempre maiúsculo, então nada muda para quem lê, e junções e agrupamentos por id ficam
+de 3 a 6 vezes mais rápidos que pela ICU. Numa planilha, um id digitado em minúsculas não encontra
+mais a linha; use o id como a visão o mostra (ou `upper(...)`). A API converte ids recebidos para
+maiúsculas. Nomes, títulos, e-mails e usuários continuam em `rr_ci`.
+
+### Integrações: bots e webhooks (arquivo MySQL `0055_bot_users_webhooks`; PostgreSQL `0001_baseline`)
+
+`users.is_bot` identifica contas de integração. Não têm senha, não entram com sessão do navegador,
+não escrevem pela API e não entram nas listas de pessoas ou na capacidade do sprint.
+`permission_profiles.is_read_only` identifica o perfil fixo Somente leitura, sem permissões de
+escrita. `user_api_credentials` continua guardando um único par por conta, com token criptografado;
+nenhuma nova tabela de credenciais foi criada.
+
+`report_people.is_bot` distingue "Sim"/"Não"; a visão mantém bots para inventário de contas.
+Para contar pessoas use `is_bot = 'Não'`. `report_permission_profiles.is_read_only` mostra
+"Sim"/"Não"; `people` e `people_count` excluem bots e `bot_count` conta as integrações separadamente.
+`report_work_schedules`, `report_weekly_work_hours` e `report_sprint_capacity` excluem bots.
+
+| Visão/coluna | Significado |
+| --- | --- |
+| `report_webhooks.webhook`, `bot` | Nome do destino e conta responsável. Uma linha por configuração. |
+| `is_active`, `event_type_count` | "Sim"/"Não" e quantidade de tipos assinados. |
+| `created_at_utc`, `updated_at_utc` | Datas explicitamente em UTC. |
+| `webhook_id`, `bot_user_id`, `company_id` | Identificadores para relacionar consultas. |
+| `report_webhook_deliveries.webhook`, `bot`, `event_type` | Destino, responsável e evento. Uma linha por entrega lógica. |
+| `status` | `queued`, `sending`, `succeeded`, `failed` ou `skipped`. |
+| `attempts`, `cycle_attempts` | Tentativas totais e do ciclo atual. Reenviar preserva o total. |
+| `last_status_code`, `last_error` | Código HTTP e motivo controlado; nunca texto devolvido pelo receptor. |
+| `next_attempt_at_utc`, `completed_at_utc` | Próxima tentativa e conclusão em UTC; conclusão vazia enquanto pendente. |
+| `created_at_utc`, `updated_at_utc` | Criação e última mudança em UTC. |
+| `delivery_id`, `webhook_id`, `event_id`, `company_id` | Identificadores estáveis para relacionar consultas. |
+
+As duas novas visões omitem URL, segredo de assinatura e credenciais. `pnpm report-reader`
+concede SELECT nelas; o leitor continua sem acesso às tabelas base. `webhooks` guarda o segredo
+com AES-256-GCM e a chave `RR_SECRETS_KEY`. `webhook_deliveries` guarda a fila, tentativas e
+lease de 30 segundos; a unicidade `(webhook_id, event_id)` impede duplicação ao reprocessar o outbox.
+Mudanças de configuração registram apenas o hash da URL no histórico, nunca seus parâmetros.
+
+
+### Consultas MCP e busca paginada
+
+O passo 4 não altera tabelas, visões ou permissões do leitor de planilhas. O servidor MCP consulta
+as mesmas rotas GET da API como um bot; não usa o usuário SQL de relatórios nem permite SQL livre.
+`GET /api/v1/search/tasks` acrescenta paginação por cursor às fases existentes de busca por número,
+título e descrição, sempre com a política de visibilidade central. Nada foi materializado no banco.
+
+
+### Pergunte ao histórico
+
+`GET /api/v1/ask?q=...` é uma consulta autenticada. Os trechos vêm da projeção de busca descrita abaixo.
+A busca usa os índices existentes de título e descrição e confirma a visibilidade das tarefas
+antes de montar o cartão. Projetos restritos não aparecem no contexto de uma tarefa visível.
+O cartão devolve no máximo cinco tarefas relacionadas e nunca uma contagem de tarefas ocultas.
+
+A criação vem de `tasks.created_at`, preservada pelo importador; início e entrega nativos são
+reconstruídos dos eventos de criação/movimento e dos tipos históricos das colunas. A primeira
+entrada em uma coluna que conta tempo é o início; a última entrada em uma coluna concluída,
+sem ser abortada, é a entrega. As datas originais `runrunit_started_at` e `runrunit_closed_at`
+são consideradas junto com os eventos nativos, sem atribuir ao importador a autoria da entrega.
+Não há autor inventado quando o histórico não o registrou. As datas aparecem no fuso da empresa.
+A linha do tempo e as horas do cartão consultam as mesmas rotas e permissões da própria tarefa.
+As visões `report_*` e os privilégios do leitor de planilhas permanecem os mesmos.
+
+### Índice de busca local
+
+A migração `0002_task_search` acrescenta três tabelas técnicas, sem alterar as 29 visões de
+planilhas nem conceder acesso às tabelas-base ao leitor de relatórios:
+
+| Tabela | Finalidade e campos principais |
+| --- | --- |
+| `task_search_chunks` | Uma linha por tarefa/trecho: `chunk_number`, texto visível `content`, `content_folded` gerado (minúsculas, sem acentos, com índice trigram), `comment_id` (o comentário de onde vem o trecho; vazio para título e descrição), SHA-256 `content_hash`, `model_name`, `model_version`, `content_search` gerado e `embedding vector(384)` com HNSW/cosseno. |
+| `task_search_state` | Fila reconstruível: maior `requested_seq`, último `indexed_seq`, impressão `source_hash`, versão do índice, datas UTC com milissegundos, tentativas e próxima tentativa. |
+| `task_search_reindex` | Checkpoint por versão: último identificador, quantidade percorrida e conclusão da varredura. |
+
+Os trechos têm 220 palavras, com sobreposição de 40. Título, descrição limpa e os comentários
+escritos por pessoas entram no índice (desde a migração 0005); comentários de bots de integração,
+atributos HTML e scripts não entram. Cada comentário vira trechos próprios, e apagar o comentário
+apaga esses trechos na mesma transação. Impressões, versões e identificadores usam collation C.
+Não são novos dados de negócio: estas tabelas podem
+ser reconstruídas pelo comando, sem produzir milhares de eventos de histórico da tarefa.
+A chave estrangeira remove trechos/estado na mesma transação de exclusão da tarefa.
+
+A consulta usa colunas/indexadores armazenados e nunca seleciona `tasks.description` para
+produzir resultados ou trechos. A autorização continua exclusivamente em `visibility.ts`;
+perder acesso não depende da fila de indexação. `pnpm search:reindex` retoma o checkpoint;
+`--restart` refaz a varredura e a projeção. Datas e autoria do cartão continuam vindo dos eventos.
+
+No PostgreSQL nativo do Windows sem a extensão, a coluna vetorial e o índice HNSW ficam ausentes,
+e a mesma tabela guarda os trechos de texto. Depois de instalar `vector`, o proprietário executa
+`SELECT rr_enable_task_vectors()` e roda a reindexação; não é necessário apagar os dados de negócio.
+Não se deve fazer `SELECT *` pelo esquema vetorial do Drizzle nessa alternativa sem a coluna;
+o repositório de busca usa explicitamente as colunas disponíveis.

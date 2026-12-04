@@ -1,0 +1,93 @@
+import { DEFAULT_GRANTS, permissionKeyList, type PermissionKey } from '@rr/shared';
+import { describe, expect, it } from 'vitest';
+import type { Me } from '../api.js';
+import { canManageCompanySettings, settingsTabsFor } from './permissions.js';
+
+function me(permissions: readonly PermissionKey[], role = 'member'): Me {
+  return {
+    id: 'ana',
+    name: 'Ana',
+    username: 'ana',
+    email: null,
+    role,
+    profile: {
+      id: 'perfil',
+      name: 'Perfil',
+      isAdministrator: false,
+      permissions: [...permissions],
+    },
+    preferences: {} as Me['preferences'],
+    photoUrl: null,
+  };
+}
+
+describe('settingsTabsFor', () => {
+  it('gives the Administrador every tab', () => {
+    expect(settingsTabsFor(me(permissionKeyList))).toEqual([
+      'types',
+      'projects',
+      'clients',
+      'tags',
+      'teams',
+      'users',
+      'holidays',
+      'profiles',
+      'integrations',
+    ]);
+  });
+
+  it('gives an admin E-mail and the error registry too, last', () => {
+    expect(settingsTabsFor(me(permissionKeyList, 'admin'))).toEqual([
+      'types',
+      'projects',
+      'clients',
+      'tags',
+      'teams',
+      'users',
+      'holidays',
+      'profiles',
+      'integrations',
+      'email',
+      'errors',
+    ]);
+  });
+
+  it('never gives E-mail to anyone but an admin, since it holds the SMTP login', () => {
+    expect(settingsTabsFor(me(permissionKeyList, 'manager'))).not.toContain('email');
+  });
+
+  it('never gives the error registry to anyone but an admin, whatever their switches', () => {
+    expect(settingsTabsFor(me(permissionKeyList, 'manager'))).not.toContain('errors');
+  });
+
+  it.each(['people.invite', 'people.edit', 'people.deactivate'] as const)(
+    'shows Usuários to someone with only %s',
+    (permission) => {
+      expect(settingsTabsFor(me([permission]))).toEqual(
+        permission === 'people.edit' ? ['users', 'holidays'] : ['users'],
+      );
+    },
+  );
+
+  it.each(['integrations.api_tokens', 'integrations.webhooks'] as const)(
+    'shows integrations for %s',
+    (permission) => {
+      expect(settingsTabsFor(me([permission]))).toEqual(['integrations']);
+    },
+  );
+
+  it('gives the default Gestor the lists it may change: projects, clients and teams', () => {
+    expect(settingsTabsFor(me(DEFAULT_GRANTS.manager))).toEqual(['projects', 'clients', 'teams']);
+  });
+
+  it('shows Usuários and Perfis to someone who only binds people to profiles', () => {
+    expect(settingsTabsFor(me(['people.bind_profiles']))).toEqual(['users', 'profiles']);
+  });
+});
+
+describe('canManageCompanySettings', () => {
+  it('is false for someone with none of the panel’s switches, as the default Membro', () => {
+    expect(canManageCompanySettings(me(DEFAULT_GRANTS.member))).toBe(false);
+    expect(canManageCompanySettings(me(['lists.tags']))).toBe(true);
+  });
+});

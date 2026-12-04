@@ -1,0 +1,67 @@
+import { ciVarchar as varchar } from './columns.js';
+import { sql } from 'drizzle-orm';
+import { bigint, index, jsonb as json, pgTable } from 'drizzle-orm/pg-core';
+import { at, byteVarchar, ulid } from './columns.js';
+import { companyId } from './org.js';
+
+/**
+ * The events that put a task on a board or take it off one: created or imported there, moved,
+ * deleted. A condition on `events`, written out so it can be the predicate of
+ * `events_task_board_idx` and repeated word for word by the queries that use it.
+ */
+export const isTaskPlacementEvent = sql`entity_type = 'task' AND type IN ('task.created', 'task.imported', 'task.moved', 'task.deleted')`;
+
+/**
+ * Every board a task placement event names, as a text array: where the task was created or
+ * imported (`after.boardId`, `before.boardId`), moved to or from (`toBoardId`, `fromBoardId`),
+ * deleted from (`boardId`). Indexed by `events_task_board_idx`, so the sprint charts find the
+ * tasks that were ever on a board without reading every event of the company (0.36 s with 80,000
+ * tasks, 2 s with 800,000: docs/reports/2026-12-03-scale-simulation.md, G). A query uses the
+ * index when it repeats this expression and `isTaskPlacementEvent`, with `@> ARRAY[board id]`.
+ */
+export const boardIdsOfTaskPlacement = sql`(ARRAY[payload #>> '{after,boardId}', payload #>> '{before,boardId}', payload ->> 'toBoardId', payload ->> 'fromBoardId', payload ->> 'boardId'])`;
+
+/**
+ * Permanent history and outbox. Rows are never deleted and never updated, except `dispatched_at`,
+ * which belongs to the worker. `seq` gives the insert order (commit order can differ slightly).
+ */
+export const events = pgTable(
+  'events',
+  {
+    id: ulid('id').primaryKey(),
+    seq: bigint('seq', { mode: 'number' }).generatedAlwaysAsIdentity().notNull().unique(),
+    companyId: companyId(),
+    type: varchar('type', { length: 64 }).notNull(),
+    entityType: varchar('entity_type', { length: 64 }).notNull(),
+    entityId: ulid('entity_id').notNull(),
+    actorType: varchar('actor_type', { length: 32 }).notNull(),
+    actorId: byteVarchar('actor_id', { length: 64 }).notNull(),
+    causationId: ulid('causation_id'),
+    /**
+     * The personal automation whose run wrote this event, null for everything else. Rules never
+     * react to these events, so one rule's effects cannot start another (no loops).
+     */
+    automationId: ulid('automation_id'),
+    payload: json('payload').$type<unknown>().notNull(),
+    occurredAt: at('occurred_at').notNull(),
+    dispatchedAt: at('dispatched_at'),
+    /**
+     * The task an event of a comment, file or notification is about, read from its payload
+     * (`taskId`, or `after.taskId`); null for others. Computed by PostgreSQL, never written. With it
+     * the task log finds the history of files and comments deleted since (spec §28).
+     */
+    taskId: ulid('task_id').generatedAlwaysAs(
+      sql`coalesce(payload->>'taskId', payload->'after'->>'taskId')`,
+    ),
+  },
+  (t) => [
+    index('events_dispatched_seq_idx').on(t.dispatchedAt, t.seq),
+    // The history of one entity, in order: the task log (Registro) reads it this way.
+    index('events_entity_seq_idx').on(t.entityId, t.seq),
+    index('events_task_seq_idx').on(t.taskId, t.seq),
+    // The tasks ever on a board, for the sprint charts (apps/api/src/charts/task-histories.ts).
+    index('events_task_board_idx')
+      .using('gin', boardIdsOfTaskPlacement)
+      .where(isTaskPlacementEvent),
+  ],
+);

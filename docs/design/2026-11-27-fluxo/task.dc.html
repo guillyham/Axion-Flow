@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Fluxo — tarefa aberta em aba</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+<style>
+[data-theme="dark"] { --k-0C0E12: #0C0E12; --k-14161B: #14161B; --k-171A20: #171A20; --k-173A2C: #173A2C; --k-181B21: #181B21; --k-1A1D24: #1A1D24; --k-1E2633: #1E2633; --k-22252D: #22252D; --k-22304A: #22304A; --k-232730: #232730; --k-262A33: #262A33; --k-2A2F3A: #2A2F3A; --k-2B2F39: #2B2F39; --k-2C313C: #2C313C; --k-2C3A52: #2C3A52; --k-2E3340: #2E3340; --k-313744: #313744; --k-343A47: #343A47; --k-3A2328: #3A2328; --k-3A4050: #3A4050; --k-3DDC97: #3DDC97; --k-454C5C: #454C5C; --k-5A6170: #5A6170; --k-5E6678: #5E6678; --k-6B7282: #6B7282; --k-7CC4A8: #7CC4A8; --k-7FA7E8: #7FA7E8; --k-7FB0FF: #7FB0FF; --k-84B8A2: #84B8A2; --k-8EA6C9: #8EA6C9; --k-9299A8: #9299A8; --k-A99BC9: #A99BC9; --k-A9C7FF: #A9C7FF; --k-C4C9D4: #C4C9D4; --k-C9AB78: #C9AB78; --k-D5D9E2: #D5D9E2; --k-E39AB8: #E39AB8; --k-E4E7EE: #E4E7EE; --k-EEF0F4: #EEF0F4; --k-F5B544: #F5B544; --k-FF6B6B: #FF6B6B; --k-FF8A8A: #FF8A8A; --k-FFFFFF: #FFFFFF; --k-shadow: rgba(0, 0, 0, 0.5); --k-knob: #EEF0F4; --k-backdrop: rgba(6, 7, 10, 0.6); }
+[data-theme="light"] { --k-0C0E12: #F3F4F7; --k-14161B: #FFFFFF; --k-171A20: #F6F7F9; --k-173A2C: #D5F2E3; --k-181B21: #ECEEF2; --k-1A1D24: #F1F2F5; --k-1E2633: #EDF2FA; --k-22252D: #EEF0F4; --k-22304A: #E4EDFF; --k-232730: #FFFFFF; --k-262A33: #E3E6EC; --k-2A2F3A: #E9ECF1; --k-2B2F39: #E3E6EC; --k-2C313C: #E6E9EF; --k-2C3A52: #DCE7FB; --k-2E3340: #DFE3EA; --k-313744: #DCE0E7; --k-343A47: #D3D8E0; --k-3A2328: #FCE4E4; --k-3A4050: #C9CFD9; --k-3DDC97: #0E7A4E; --k-454C5C: #B5BCC8; --k-5A6170: #9AA1AE; --k-5E6678: #7A8192; --k-6B7282: #697083; --k-7CC4A8: #287A5C; --k-7FA7E8: #3767B8; --k-7FB0FF: #2563D9; --k-84B8A2: #2A6F52; --k-8EA6C9: #4B6A99; --k-9299A8: #5B6273; --k-A99BC9: #6A55A3; --k-A9C7FF: #1D4FB0; --k-C4C9D4: #3A4150; --k-C9AB78: #7C5F28; --k-D5D9E2: #2E3440; --k-E39AB8: #B54A78; --k-E4E7EE: #232833; --k-EEF0F4: #14161B; --k-F5B544: #94600A; --k-FF6B6B: #C42B2B; --k-FF8A8A: #B42626; --k-FFFFFF: #1B1F27; --k-shadow: rgba(16, 24, 40, 0.16); --k-knob: #FFFFFF; --k-backdrop: rgba(16, 20, 28, 0.32); }
+</style>
+</helmet>
+<div data-theme="{{themeName}}" style="position: relative; width: 1440px; height: 900px; overflow: hidden; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: var(--k-EEF0F4); background: var(--k-14161B); font-size: 14px">
+
+  <header style="position: relative; z-index: 20; flex: none; background: var(--k-0C0E12)">
+    <div style="position: relative; height: 46px; display: flex; align-items: center; gap: 4px; padding: 0 20px">
+      <nav aria-label="Principal" style="display: flex; gap: 2px">
+        <div style="position: relative">
+          <button aria-haspopup="menu" aria-expanded="{{empresaExpanded}}" onClick="{{toggleEmpresa}}" style="height: 34px; padding: 0 10px 0 12px; border: 0; border-radius: 6px; background: {{empresaBg}}; color: var(--k-EEF0F4); font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px">Empresa<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: {{empresaRot}}"><path d="M4 6l4 4 4-4"/></svg></button>
+          <sc-if value="{{empresaOpen}}" hint-placeholder-val="{{ false }}">
+            <div role="menu" aria-label="Empresa" style="position: absolute; top: 40px; left: 0; width: 220px; background: var(--k-232730); border: 1px solid var(--k-343A47); border-radius: 10px; box-shadow: 0 16px 40px var(--k-shadow); padding: 6px">
+              <sc-for list="{{empresaItems}}" as="ei" hint-placeholder-count="7">
+                <a role="menuitem" href="#" style="height: 38px; padding: 0 12px; border-radius: 6px; color: var(--k-EEF0F4); font-size: 14px; font-weight: 500; text-decoration: none; display: flex; align-items: center">{{ei}}</a>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+        <a href="#" style="padding: 8px 12px; border-radius: 6px; color: var(--k-C4C9D4); font-weight: 500; text-decoration: none; font-size: 14px">Equipes</a>
+        <a href="#" style="padding: 8px 12px; border-radius: 6px; color: var(--k-C4C9D4); font-weight: 500; text-decoration: none; font-size: 14px">Eu</a>
+      </nav>
+      <label style="position: absolute; left: 50%; top: 7px; transform: translateX(-50%); width: 360px; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 6px; background: var(--k-1A1D24); box-sizing: border-box; color: var(--k-9299A8); font-size: 13px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4l3.4 3.4"/></svg>Buscar em tudo</label>
+      <button style="height: 32px; margin-left: auto; padding: 0 14px; border: 0; border-radius: 6px; background: var(--k-EEF0F4); color: var(--k-14161B); font-size: 13px; font-weight: 600">Nova tarefa</button>
+      <div style="position: relative; margin-left: 8px">
+        <button aria-label="Notificações, 1 nova" aria-expanded="{{notifExpanded}}" onClick="{{toggleNotif}}" style="position: relative; width: 36px; height: 32px; border: 0; border-radius: 6px; background: {{notifBg}}; color: var(--k-EEF0F4); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg><span aria-hidden="true" style="position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 4px; background: var(--k-FF6B6B); box-shadow: 0 0 0 2px var(--k-0C0E12)"></span></button>
+        <sc-if value="{{notifOpen}}" hint-placeholder-val="{{ false }}">
+          <div role="dialog" aria-label="Notificações" style="position: absolute; top: 40px; right: 0; width: 400px; background: var(--k-232730); border: 1px solid var(--k-343A47); border-radius: 10px; box-shadow: 0 16px 40px var(--k-shadow); overflow: hidden">
+            <div style="display: flex; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--k-343A47)"><span style="font-weight: 600">Notificações</span><button style="margin-left: auto; border: 0; padding: 0; background: transparent; color: var(--k-7FB0FF); font-size: 12.5px">Marcar todas como lidas</button></div>
+            <div style="display: flex; gap: 10px; padding: 12px 14px; background: var(--k-2A2F3A); border-bottom: 1px solid var(--k-343A47)">
+              <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: var(--k-FF6B6B); flex: none; margin-top: 6px"></span>
+              <div style="flex: 1; min-width: 0; font-size: 13px; line-height: 1.45">Você deu play na <strong>#64173</strong>. Ela saiu do Backlog para <strong>Trabalhando</strong>, e a <strong>#64124</strong> foi para <strong>Pausada</strong> com 0h48 contados.<div style="display: flex; align-items: center; gap: 10px; margin-top: 6px"><span style="color: var(--k-9299A8); font-size: 12px">agora</span><button style="height: 28px; padding: 0 10px; border: 1px solid var(--k-454C5C); border-radius: 6px; background: transparent; color: var(--k-EEF0F4); font-size: 12.5px; font-weight: 600">Desfazer</button></div></div>
+            </div>
+            <a href="FluxoTarefa.dc.html" title="Abrir a #64004 em Comentários" style="display: flex; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--k-343A47); color: inherit; text-decoration: none">
+              <span aria-hidden="true" style="width: 8px; height: 8px; flex: none"></span>
+              <div style="flex: 1; font-size: 13px; line-height: 1.45; color: var(--k-C4C9D4)"><strong style="color: var(--k-EEF0F4)">Rafael</strong> comentou na <strong style="color: var(--k-EEF0F4)">#64004</strong><div style="color: var(--k-9299A8); font-size: 12px; margin-top: 2px">hoje às 10:12 · <span style="color: var(--k-7FB0FF)">Ver comentário</span></div></div>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="stroke: var(--k-9299A8); flex: none; align-self: center"><path d="M9 6l6 6-6 6"/></svg>
+            </a>
+            <div style="display: flex; gap: 10px; padding: 12px 14px">
+              <span aria-hidden="true" style="width: 8px; height: 8px; flex: none"></span>
+              <div style="flex: 1; font-size: 13px; line-height: 1.45; color: var(--k-C4C9D4)"><strong style="color: var(--k-EEF0F4)">#63958</strong> passou da estimativa (4h38 de 4h)<div style="color: var(--k-9299A8); font-size: 12px; margin-top: 2px">hoje às 09:40</div></div>
+            </div>
+          </div>
+        </sc-if>
+      </div>
+      <button aria-label="{{themeLabel}}" title="{{themeLabel}}" aria-pressed="{{themePressed}}" onClick="{{toggleTheme}}" style="margin-left: 4px; width: 36px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--k-EEF0F4); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{themeIcon}}"/></svg></button>
+      <div style="position: relative; margin-left: 8px">
+        <button aria-label="Menu da sua conta" aria-haspopup="menu" aria-expanded="{{userExpanded}}" onClick="{{toggleUser}}" style="width: 32px; height: 32px; padding: 0; border: 0; border-radius: 16px; background: var(--k-3A4050); color: var(--k-FFFFFF); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: {{userRing}}">GT</button>
+        <sc-if value="{{userOpen}}" hint-placeholder-val="{{ false }}">
+          <div role="menu" aria-label="Sua conta" style="position: absolute; top: 40px; right: 0; width: 240px; background: var(--k-232730); border: 1px solid var(--k-343A47); border-radius: 10px; box-shadow: 0 16px 40px var(--k-shadow); padding: 6px">
+            <div style="display: flex; align-items: center; gap: 10px; padding: 8px 8px 10px; border-bottom: 1px solid var(--k-343A47); margin-bottom: 4px"><span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 16px; background: var(--k-3A4050); color: var(--k-FFFFFF); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none">GT</span><div style="min-width: 0"><div style="font-weight: 600">G T</div><div style="font-size: 12px; color: var(--k-9299A8)">Sprint 161 · Trabalhando</div></div></div>
+            <sc-for list="{{userItems}}" as="ui" hint-placeholder-count="4">
+              <button role="menuitem" style="width: 100%; height: 36px; border: 0; border-radius: 6px; background: transparent; color: {{ui.fg}}; font-size: 13.5px; display: flex; align-items: center; gap: 8px; padding: 0 8px; text-align: left">{{ui.label}}<span style="margin-left: auto; font-size: 12px; color: var(--k-9299A8)">{{ui.hint}}</span></button>
+            </sc-for>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+    <div style="display: flex; align-items: flex-end; height: 48px; padding: 0 20px; border-bottom: 1px solid var(--k-262A33)">
+      <div role="tablist" aria-label="Quadros e tarefas abertos" style="display: flex; align-items: flex-end; gap: 4px; margin-bottom: -1px">
+        <div style="position: relative"><div role="tab" aria-selected="false" style="height: 34px; box-sizing: border-box; padding: 0; display: flex; align-items: center; gap: 0; background: var(--k-181B21); border: 1px solid var(--k-262A33); border-bottom: 0; color: var(--k-C4C9D4); font-size: 14px; font-weight: 500; border-radius: 8px 8px 0 0"><a href="Fluxo.dc.html" title="Ir para o quadro" style="height: 100%; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; color: var(--k-C4C9D4); font-weight: 500; text-decoration: none"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="2.5" width="3.4" height="11" rx="1"/><rect x="6.3" y="2.5" width="3.4" height="7" rx="1"/><rect x="10.6" y="2.5" width="3.4" height="9" rx="1"/></svg>{{boardName}}</a><span aria-hidden="true" style="width: 1px; height: 16px; background: var(--k-313744)"></span><button aria-label="Trocar de quadro" title="Trocar de quadro" aria-haspopup="listbox" aria-expanded="{{boardsExpanded}}" onClick="{{toggleBoards}}" style="height: 100%; width: 28px; padding: 0; border: 0; border-radius: 0 8px 0 0; background: transparent; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" style="stroke: var(--k-9299A8)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div><sc-if value="{{boardsOpen}}" hint-placeholder-val="{{ false }}"><div role="listbox" aria-label="Quadros" style="position: absolute; top: 40px; left: 0; z-index: 30; width: 280px; background: var(--k-232730); border: 1px solid var(--k-343A47); border-radius: 10px; box-shadow: 0 16px 40px var(--k-shadow); padding: 6px"><div style="padding: 6px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.6px; color: var(--k-6B7282)">QUADROS</div><sc-for list="{{boards}}" as="bd" hint-placeholder-count="5"><button role="option" aria-selected="{{bd.selected}}" onClick="{{bd.pick}}" style="width: 100%; height: 40px; border: 0; border-radius: 6px; background: {{bd.bg}}; color: var(--k-EEF0F4); font-size: 13.5px; font-weight: {{bd.weight}}; display: flex; align-items: center; gap: 10px; padding: 0 10px; text-align: left">{{bd.name}}<span style="margin-left: auto; font-size: 12px; color: var(--k-9299A8)">{{bd.note}}</span></button></sc-for><div style="border-top: 1px solid var(--k-343A47); margin-top: 4px; padding-top: 4px"><button style="width: 100%; height: 36px; border: 0; border-radius: 6px; background: transparent; color: var(--k-7FB0FF); font-size: 13px; display: flex; align-items: center; padding: 0 10px; text-align: left">+ Novo quadro</button></div></div></sc-if></div>
+        <span aria-hidden="true" style="width: 1px; height: 20px; background: var(--k-313744); margin: 0 6px 8px"></span>
+        <button aria-label="Rolar abas para a esquerda" title="Rolar abas para a esquerda" disabled style="align-self: center; width: 26px; height: 28px; flex: none; border: 0; border-radius: 6px; background: transparent; color: var(--k-454C5C); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <div style="position: relative; max-width: 680px; overflow: hidden; display: flex; align-items: flex-end; gap: 4px; margin-bottom: -1px; -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent)">
+          <a role="tab" aria-selected="true" href="#" title="#64004 [REVISÃO] 52817 - Melhorias em Lembretes de Agendamento" style="position: relative; width: 220px; height: 36px; box-sizing: border-box; padding: 0 4px 0 10px; display: flex; align-items: center; gap: 8px; background: var(--k-14161B); border: 1px solid var(--k-262A33); border-bottom: 1px solid var(--k-14161B); box-shadow: inset 0 2px 0 var(--k-EEF0F4); color: var(--k-EEF0F4); font-weight: 600; border-radius: 8px 8px 0 0; text-decoration: none; font-size: 13px"><span title="Cronômetro rodando" style="width: 8px; height: 8px; border-radius: 4px; background: var(--k-3DDC97); box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-3DDC97) 20%, transparent); flex: none"></span><span style="flex: none; color: var(--k-9299A8); font-variant-numeric: tabular-nums">#64004</span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">[REVISÃO] 52817 - Melhorias em Lembretes de Agendamento</span><button aria-label="Fechar a aba da tarefa 64004" style="width: 24px; height: 24px; flex: none; border: 0; border-radius: 5px; background: transparent; color: var(--k-9299A8); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></a><a role="tab" aria-selected="false" href="#" title="#64173 Análise sobre relatórios enviados pelo suporte" style="position: relative; width: 220px; height: 34px; box-sizing: border-box; padding: 0 4px 0 10px; display: flex; align-items: center; gap: 8px; background: var(--k-181B21); border: 1px solid var(--k-262A33); border-bottom: 0; color: var(--k-C4C9D4); border-radius: 8px 8px 0 0; text-decoration: none; font-size: 13px"><span aria-hidden="true" style="width: 3px; height: 14px; border-radius: 2px; background: var(--k-A99BC9); flex: none"></span><span style="flex: none; color: var(--k-9299A8); font-variant-numeric: tabular-nums">#64173</span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Análise sobre relatórios enviados pelo suporte</span><span title="Rascunho não salvo" aria-label="Rascunho não salvo" style="width: 7px; height: 7px; border-radius: 4px; background: var(--k-F5B544); flex: none"></span><button aria-label="Fechar a aba da tarefa 64173" style="width: 24px; height: 24px; flex: none; border: 0; border-radius: 5px; background: transparent; color: var(--k-9299A8); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></a><a role="tab" aria-selected="false" href="#" title="#64124 [TESTE] 52906 - Ajuste na geração de e-mails" style="position: relative; width: 220px; height: 34px; box-sizing: border-box; padding: 0 4px 0 10px; display: flex; align-items: center; gap: 8px; background: var(--k-181B21); border: 1px solid var(--k-262A33); border-bottom: 0; color: var(--k-C4C9D4); border-radius: 8px 8px 0 0; text-decoration: none; font-size: 13px"><span aria-hidden="true" style="width: 3px; height: 14px; border-radius: 2px; background: var(--k-C9AB78); flex: none"></span><span style="flex: none; color: var(--k-9299A8); font-variant-numeric: tabular-nums">#64124</span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">[TESTE] 52906 - Ajuste na geração de e-mails</span><button aria-label="Fechar a aba da tarefa 64124" style="width: 24px; height: 24px; flex: none; border: 0; border-radius: 5px; background: transparent; color: var(--k-9299A8); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></a><a role="tab" aria-selected="false" href="#" title="#64150 Segunda via de boleto por e-mail" style="position: relative; width: 220px; height: 34px; box-sizing: border-box; padding: 0 4px 0 10px; display: flex; align-items: center; gap: 8px; background: var(--k-181B21); border: 1px solid var(--k-262A33); border-bottom: 0; color: var(--k-C4C9D4); border-radius: 8px 8px 0 0; text-decoration: none; font-size: 13px"><span aria-hidden="true" style="width: 3px; height: 14px; border-radius: 2px; background: var(--k-8EA6C9); flex: none"></span><span style="flex: none; color: var(--k-9299A8); font-variant-numeric: tabular-nums">#64150</span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Segunda via de boleto por e-mail</span><button aria-label="Fechar a aba da tarefa 64150" style="width: 24px; height: 24px; flex: none; border: 0; border-radius: 5px; background: transparent; color: var(--k-9299A8); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></a><a role="tab" aria-selected="false" href="#" title="#63990 Tela de pedidos: filtro por situação" style="position: relative; width: 220px; height: 34px; box-sizing: border-box; padding: 0 4px 0 10px; display: flex; align-items: center; gap: 8px; background: var(--k-181B21); border: 1px solid var(--k-262A33); border-bottom: 0; color: var(--k-C4C9D4); border-radius: 8px 8px 0 0; text-decoration: none; font-size: 13px"><span aria-hidden="true" style="width: 3px; height: 14px; border-radius: 2px; background: var(--k-8EA6C9); flex: none"></span><span style="flex: none; color: var(--k-9299A8); font-variant-numeric: tabular-nums">#63990</span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Tela de pedidos: filtro por situação</span><button aria-label="Fechar a aba da tarefa 63990" style="width: 24px; height: 24px; flex: none; border: 0; border-radius: 5px; background: transparent; color: var(--k-9299A8); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></a>
+        </div>
+        <button aria-label="Rolar abas para a direita" title="Rolar abas para a direita" style="align-self: center; width: 26px; height: 28px; flex: none; border: 0; border-radius: 6px; background: transparent; color: var(--k-C4C9D4); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button aria-label="Ver todas as abas abertas (5)" title="Todas as abas abertas" style="align-self: center; height: 24px; padding: 0 7px; flex: none; border: 1px solid var(--k-343A47); border-radius: 12px; background: transparent; color: var(--k-9299A8); font-size: 12px; font-variant-numeric: tabular-nums">5</button>
+        <button aria-label="Abrir outra tarefa ou quadro" title="Abrir tarefa ou quadro" style="align-self: center; width: 28px; height: 28px; margin-left: 4px; border: 1px dashed var(--k-454C5C); border-radius: 6px; background: transparent; color: var(--k-9299A8); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <div style="flex: 1; min-height: 0; display: flex">
+    <main style="flex: 1; min-width: 0; padding: 24px 40px 0 48px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <h1 style="margin: 0; font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -0.3px">[REVISÃO] 52817 - Melhorias em Lembretes de Agendamento</h1>
+        <div style="display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--k-9299A8)">
+          <span>#64004, criada por Ana Souza em 04/11</span>
+          <span style="margin-left: auto">Salvo há 3 segundos</span>
+        </div>
+      </div>
+      <nav aria-label="Partes da tarefa" style="display: flex; gap: 22px; border-bottom: 1px solid var(--k-262A33); font-size: 14px">
+        <sc-for list="{{parts}}" as="p" hint-placeholder-count="7"><a href="#" role="tab" aria-selected="{{p.selected}}" onClick="{{p.pick}}" style="padding: 8px 0 10px; color: {{p.fg}}; font-weight: {{p.weight}}; border-bottom: 2px solid {{p.line}}; text-decoration: none; display: flex; align-items: center; gap: 6px">{{p.name}}<span style="display: {{p.countDisplay}}; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: var(--k-313744); color: var(--k-C4C9D4); font-size: 11.5px; font-weight: 600; align-items: center; justify-content: center">{{p.count}}</span></a></sc-for>
+        <span style="margin-left: auto; align-self: center; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--k-9299A8)" aria-label="Com esta tarefa aberta agora: Ana Lima, selecionando texto; Rafael Moura, digitando"><span aria-hidden="true" style="display: flex"><span title="Ana Lima, selecionando texto" style="width: 20px; height: 20px; border-radius: 10px; background: var(--k-E39AB8); color: var(--k-14161B); font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--k-14161B)">AL</span><span title="Rafael Moura, digitando" style="width: 20px; height: 20px; margin-left: -5px; border-radius: 10px; background: var(--k-7CC4A8); color: var(--k-14161B); font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--k-14161B)">RM</span></span><span>Ana e Rafael aqui agora</span></span>
+      </nav>
+      <sc-if value="{{partDesc}}" hint-placeholder-val="{{ false }}">
+      <div style="flex: 1; min-height: 0; margin-bottom: 20px; display: flex; flex-direction: column; border: 1px solid var(--k-262A33); border-radius: 8px; overflow: hidden">
+      <div role="toolbar" aria-label="Formatação do texto" style="flex: none; display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--k-262A33); background: var(--k-171A20); color: var(--k-9299A8)">
+        <button aria-label="Estilo do parágrafo" style="height: 36px; padding: 0 8px 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--k-EEF0F4); font-size: 13px; display: flex; align-items: center; gap: 6px">Título<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" style="stroke: var(--k-9299A8)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+        <span aria-hidden="true" style="width: 1px; height: 18px; background: var(--k-343A47); margin: 0 4px"></span>
+        <button aria-label="Negrito" style="width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: inherit; font-size: 15px; font-weight: 700">B</button>
+        <button aria-label="Itálico" style="width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: inherit; font-size: 15px; font-style: italic; font-family: Georgia, serif">I</button>
+        <button aria-label="Riscado" style="width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: inherit; font-size: 15px; text-decoration: line-through">S</button>
+        <button aria-label="Código" style="width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: inherit; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 8l-4 4 4 4"></path><path d="M15 8l4 4-4 4"></path></svg></button>
+        <span aria-hidden="true" style="width: 1px; height: 18px; background: var(--k-343A47); margin: 0 4px"></span>
+        <button aria-label="Lista com marcadores" style="width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: inherit; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"></path><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"></path></svg></button>
+        <button aria-label="Lista numerada" style="width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: inherit; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h10M10 12h10M10 18h10"></path><path d="M4 5l1.5-1v5"></path><path d="M3.5 14.5c.5-.8 2.5-.8 2.5.5 0 1-2.5 2-2.5 3h2.5"></path></svg></button>
+        <button aria-label="Lista de verificação" style="width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: inherit; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="6" height="6" rx="1"></rect><path d="M4.5 16l1.5 1.5 3-3"></path><path d="M13 7h8M13 16h8"></path></svg></button>
+        <span aria-hidden="true" style="width: 1px; height: 18px; background: var(--k-343A47); margin: 0 4px"></span>
+        <button aria-label="Inserir link" style="width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: inherit; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg></button>
+        <button aria-label="Inserir imagem" style="width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: inherit; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="1.5"></circle><path d="M21 16l-5-5-9 9"></path></svg></button>
+        <button aria-label="Mencionar alguém" style="width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: inherit; font-size: 16px">@</button>
+        <span style="margin-left: auto; padding-right: 6px; font-size: 12px">Digite / para comandos</span>
+      </div>
+      <article role="textbox" aria-multiline="true" aria-label="Descrição da tarefa" style="flex: 1; min-height: 0; overflow-y: auto; padding: 18px 32px 24px; font-size: 15.5px; line-height: 1.65; cursor: text">
+        <h2 style="margin: 6px 0 6px; font-size: 20px; font-weight: 600">Objetivo da tarefa</h2>
+        <ol style="margin: 0; padding-left: 22px">
+          <li>Incluir campo de Lembrete Automático para edição direto no cadastro do cliente, e a visualização dessa informação na tela de clientes.</li>
+          <li><span style="background: color-mix(in srgb, var(--k-E39AB8) 30%, transparent); border-radius: 2px">Incluir a coluna "lembrete automático" na tela de cadastro de serviços.</span><span style="background: var(--k-E39AB8); color: var(--k-14161B); font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-left: 4px; vertical-align: 2px">Ana</span></li>
+        </ol>
+        <h2 style="margin: 20px 0 6px; font-size: 20px; font-weight: 600">Banco de dados</h2>
+        <p style="margin: 0">Adicionar novas colunas na tabela <strong>ServicosItens</strong>:</p>
+        <ul style="margin: 4px 0 0; padding-left: 22px">
+          <li><code style="background: var(--k-232730); padding: 1px 6px; border-radius: 4px; font-size: 14px">LembreteHoras double(15,2)</code> com padrão 0.00</li>
+          <li><code style="background: var(--k-232730); padding: 1px 6px; border-radius: 4px; font-size: 14px">LembreteTipo char(1)</code> com padrão P<span style="display: inline-block; width: 2px; height: 19px; background: var(--k-7CC4A8); vertical-align: -4px; margin-left: 2px"></span><span style="background: var(--k-7CC4A8); color: var(--k-14161B); font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; vertical-align: 2px">Rafael</span></li>
+        </ul>
+        <h2 style="margin: 20px 0 6px; font-size: 20px; font-weight: 600">Changelog</h2>
+        <div style="border: 1px dashed var(--k-FF6B6B); border-radius: 8px; padding: 12px 14px; font-size: 14px; line-height: 1.45; color: var(--k-EEF0F4)">Esta seção está vazia. O quadro Sprint 161 só deixa entregar a tarefa com o Changelog preenchido.</div>
+      </article>
+      </div>
+      </sc-if>
+      <sc-if value="{{partComments}}" hint-placeholder-val="{{ true }}">
+      <section aria-label="Comentários" style="flex: 1; min-height: 0; margin-bottom: 20px; display: flex; flex-direction: column; border: 1px solid var(--k-262A33); border-radius: 8px; overflow: hidden">
+        <div style="flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column-reverse"><div style="padding: 18px 20px 8px; display: flex; flex-direction: column; gap: 14px">
+          <div style="align-self: center; font-size: 12px; color: var(--k-9299A8)">Só comentários de pessoas. Mudanças na tarefa ficam em Registro.</div>
+          <sc-for list="{{comments}}" as="c" hint-placeholder-count="4">
+            <article style="display: flex; flex-direction: {{c.dir}}; align-items: flex-start; gap: 10px; align-self: {{c.align}}; max-width: 78%">
+              <span title="{{c.name}}" style="width: 30px; height: 30px; flex: none; border-radius: 15px; background: {{c.color}}; color: var(--k-14161B); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{c.ini}}</span>
+              <div style="min-width: 0; display: flex; flex-direction: column; align-items: {{c.inner}}; gap: 6px">
+                <div style="display: flex; align-items: baseline; gap: 8px; font-size: 12.5px"><strong style="color: var(--k-EEF0F4); font-weight: 600">{{c.name}}</strong><span style="color: var(--k-9299A8)">{{c.when}}</span></div>
+                <div style="padding: 10px 14px; border-radius: {{c.radius}}; background: {{c.bg}}; border: 1px solid {{c.border}}; font-size: 14px; line-height: 1.5; color: var(--k-E4E7EE); white-space: pre-wrap">{{c.text}}</div>
+                <div style="display: {{c.fileDisplay}}; flex-direction: column; gap: 6px; padding: 8px; border-radius: 10px; background: var(--k-1A1D24); border: 1px solid var(--k-2B2F39)">
+                  <div aria-hidden="true" style="display: {{c.thumbDisplay}}; width: 240px; height: 120px; border-radius: 6px; background: var(--k-EEF0F4); padding: 10px; box-sizing: border-box; flex-direction: column; gap: 6px"><span style="height: 10px; width: 60%; border-radius: 3px; background: var(--k-C4C9D4)"></span><span style="height: 22px; border-radius: 4px; background: var(--k-FFFFFF); border: 1px solid var(--k-D5D9E2)"></span><span style="height: 22px; border-radius: 4px; background: var(--k-FFFFFF); border: 2px solid var(--k-FF6B6B)"></span><span style="height: 10px; width: 40%; border-radius: 3px; background: var(--k-D5D9E2)"></span></div>
+                  <div style="display: flex; align-items: center; gap: 8px; font-size: 12.5px"><span style="height: 20px; padding: 0 6px; border-radius: 4px; background: {{c.fileTagBg}}; color: var(--k-14161B); font-size: 10.5px; font-weight: 700; display: flex; align-items: center">{{c.fileTag}}</span><span style="color: var(--k-EEF0F4)">{{c.fileName}}</span><span style="color: var(--k-9299A8)">{{c.fileSize}}</span></div>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 6px">
+                  <span title="O arquivo também aparece na aba Anexos" style="display: {{c.inFilesDisplay}}; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 11px; background: var(--k-232730); color: var(--k-9299A8); font-size: 12px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M10.6 4.6l-4.7 4.7a1.2 1.2 0 0 0 1.7 1.7l5-5a2.6 2.6 0 0 0-3.7-3.7l-5 5a4 4 0 0 0 5.7 5.7l4.4-4.4"/></svg>Também em Anexos</span>
+                  <span title="Este comentário também foi para a tarefa principal" style="display: {{c.copiedDisplay}}; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 11px; background: var(--k-22304A); color: var(--k-A9C7FF); font-size: 12px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.2-2.2a2.6 2.6 0 0 0-3.7-3.7l-.7.7M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.5 8.8a2.6 2.6 0 0 0 3.7 3.7l.7-.7"/></svg>Também na #52817 (principal)</span>
+                </div>
+              </div>
+            </article>
+          </sc-for>
+        </div></div>
+        <div style="border-top: 1px solid var(--k-262A33); padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; background: var(--k-171A20)">
+          <div style="display: flex; align-items: flex-end; gap: 8px">
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; border: 1px solid var(--k-3A4050); border-radius: 8px; background: var(--k-14161B)">
+              <textarea aria-label="Escrever um comentário" placeholder="Escreva um comentário. Use @ para mencionar alguém." value="{{draft}}" onChange="{{onDraft}}" rows="2" style="resize: none; border: 0; outline: 0; background: transparent; color: var(--k-EEF0F4); font: inherit; font-size: 14px; line-height: 1.45"></textarea>
+              <div style="display: {{pendingDisplay}}; align-items: center; gap: 6px; align-self: flex-start; height: 26px; padding: 0 4px 0 8px; border-radius: 6px; background: var(--k-232730); font-size: 12.5px; color: var(--k-C4C9D4)"><span style="height: 18px; padding: 0 5px; border-radius: 3px; background: var(--k-FF8A8A); color: var(--k-14161B); font-size: 10px; font-weight: 700; display: flex; align-items: center">PDF</span>relatorio-teste.pdf<span style="color: var(--k-9299A8)">240 KB</span><button aria-label="Tirar o anexo" onClick="{{dropPending}}" style="width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--k-9299A8); display: flex; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5"/></svg></button></div>
+            </div>
+            <button aria-label="Anexar arquivo" title="Anexar arquivo (vai também para Anexos)" onClick="{{addPending}}" style="width: 40px; height: 40px; flex: none; border: 1px solid var(--k-3A4050); border-radius: 8px; background: transparent; color: var(--k-C4C9D4); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M10.6 4.6l-4.7 4.7a1.2 1.2 0 0 0 1.7 1.7l5-5a2.6 2.6 0 0 0-3.7-3.7l-5 5a4 4 0 0 0 5.7 5.7l4.4-4.4"/></svg></button>
+            <button aria-label="Enviar comentário" onClick="{{sendComment}}" style="height: 40px; flex: none; padding: 0 14px; border: 0; border-radius: 8px; background: var(--k-EEF0F4); color: var(--k-14161B); font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 6px">Enviar<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M2.5 8h10.5M9 3.8L13.2 8 9 12.2"/></svg></button>
+          </div>
+          <button role="checkbox" aria-checked="{{copyChecked}}" onClick="{{toggleCopy}}" style="align-self: flex-start; border: 0; padding: 0; background: transparent; color: var(--k-C4C9D4); font-size: 13px; display: flex; align-items: center; gap: 8px; text-align: left"><span aria-hidden="true" style="width: 18px; height: 18px; flex: none; box-sizing: border-box; border-radius: 4px; border: 1.5px solid {{copyBorder}}; background: {{copyBg}}; color: var(--k-14161B); display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{copyIcon}}"/></svg></span><span>Também comentar na tarefa principal <strong style="color: var(--k-EEF0F4); font-weight: 600">#52817</strong> <span style="color: var(--k-9299A8)">· os anexos vão junto</span></span></button>
+        </div>
+      </section>
+      </sc-if>
+      <sc-if value="{{partFiles}}" hint-placeholder-val="{{ false }}">
+      <section aria-label="Anexos" style="flex: 1; min-height: 0; margin-bottom: 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto">
+        <div style="height: 64px; flex: none; border: 1px dashed var(--k-454C5C); border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--k-9299A8); font-size: 13.5px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M10.6 4.6l-4.7 4.7a1.2 1.2 0 0 0 1.7 1.7l5-5a2.6 2.6 0 0 0-3.7-3.7l-5 5a4 4 0 0 0 5.7 5.7l4.4-4.4"/></svg>Arraste arquivos aqui ou <span style="color: var(--k-7FB0FF)">escolha no computador</span></div>
+        <div style="font-size: 12.5px; color: var(--k-6B7282)">Arquivos enviados num comentário aparecem aqui e continuam no comentário.</div>
+        <ul style="margin: 0; padding: 0; list-style: none; border: 1px solid var(--k-262A33); border-radius: 8px; overflow: hidden">
+          <sc-for list="{{files}}" as="fl" hint-placeholder-count="3">
+            <li style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--k-22252D)">
+              <span style="width: 40px; height: 30px; flex: none; border-radius: 5px; background: {{fl.tagBg}}; color: var(--k-14161B); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{fl.tag}}</span>
+              <div style="flex: 1; min-width: 0"><div style="font-size: 14px; color: var(--k-EEF0F4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{fl.name}}</div><div style="font-size: 12.5px; color: var(--k-9299A8); margin-top: 2px">{{fl.size}} · {{fl.origin}}</div></div>
+              <button onClick="{{fl.open}}" style="display: {{fl.linkDisplay}}; border: 0; padding: 0; background: transparent; color: var(--k-7FB0FF); font-size: 13px">Ver comentário</button>
+              <button aria-label="Baixar {{fl.name}}" style="width: 32px; height: 32px; border: 1px solid var(--k-3A4050); border-radius: 6px; background: transparent; color: var(--k-C4C9D4); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M8 2.5v8M4.5 7.2L8 10.7l3.5-3.5M3 13.5h10"/></svg></button>
+            </li>
+          </sc-for>
+        </ul>
+      </section>
+      </sc-if>
+      <sc-if value="{{partLog}}" hint-placeholder-val="{{ false }}">
+      <section aria-label="Registro" style="flex: 1; min-height: 0; margin-bottom: 20px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: center; gap: 6px">
+          <sc-for list="{{logFilters}}" as="lf" hint-placeholder-count="5"><button aria-pressed="{{lf.pressed}}" onClick="{{lf.pick}}" style="height: 28px; padding: 0 12px; border: 1px solid {{lf.border}}; border-radius: 14px; background: {{lf.bg}}; color: {{lf.fg}}; font-size: 12.5px">{{lf.label}}</button></sc-for>
+          <span style="margin-left: auto; font-size: 12.5px; color: var(--k-6B7282)">Feito pelo sistema e pelas pessoas; não dá para editar</span>
+        </div>
+        <ol style="flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; border: 1px solid var(--k-262A33); border-radius: 8px">
+          <sc-for list="{{log}}" as="lg" hint-placeholder-count="8">
+            <li style="display: flex; align-items: flex-start; gap: 12px; padding: 11px 14px; border-top: 1px solid var(--k-22252D); font-size: 13.5px; line-height: 1.45">
+              <span aria-hidden="true" style="width: 26px; height: 26px; flex: none; border-radius: 13px; background: {{lg.bg}}; color: {{lg.fg}}; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700">{{lg.mark}}</span>
+              <div style="flex: 1; min-width: 0; color: var(--k-C4C9D4)">{{lg.what}}</div>
+              <span style="flex: none; font-size: 12.5px; color: var(--k-9299A8); font-variant-numeric: tabular-nums">{{lg.when}}</span>
+            </li>
+          </sc-for>
+        </ol>
+      </section>
+      </sc-if>
+    </main>
+
+    <aside aria-label="Detalhes da tarefa" style="width: 380px; flex: none; min-height: 0; overflow: hidden; background: var(--k-1A1D24); padding: 20px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: center; gap: 4px">
+          <button aria-label="Pausar esta tarefa" style="height: 40px; padding: 0 16px 0 12px; border: 0; border-radius: 20px; background: var(--k-3DDC97); color: var(--k-14161B); font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 10px">II<span style="font-family: 'IBM Plex Sans Condensed', sans-serif; font-size: 19px; font-variant-numeric: tabular-nums">1:42:07</span></button>
+          <button aria-pressed="{{urgentPressed}}" aria-label="{{urgentLabel}}" onClick="{{toggleUrgent}}" style="margin-left: 10px; height: 30px; padding: 0 10px; border: 1px solid {{urgentBorder}}; border-radius: 6px; background: {{urgentBg}}; color: {{urgentFg}}; font-size: 12px; font-weight: 700; letter-spacing: 0.4px; display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3.2 14.2V2.4M3.2 2.8h9l-2 2.8 2 2.8h-9z"/></svg>{{urgentText}}</button>
+          <button aria-label="Compartilhar" title="Compartilhar" style="margin-left: auto; width: 44px; height: 44px; border: 0; border-radius: 6px; background: transparent; color: var(--k-9299A8); display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg></button>
+          <button aria-label="Abrir lado a lado com outra aba" title="Abrir lado a lado" style="width: 44px; height: 44px; border: 0; border-radius: 6px; background: transparent; color: var(--k-9299A8); display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M12 4v16"></path></svg></button>
+        </div>
+        <div style="position: relative">
+          <div style="display: flex; align-items: stretch; height: 44px; border: 1px solid var(--k-343A47); border-radius: 8px; overflow: hidden">
+            <button aria-label="Voltar para {{prevName}}" title="Voltar para {{prevName}}" onClick="{{stagePrev}}" disabled="{{prevDisabled}}" style="width: 44px; flex: none; border: 0; border-right: 1px solid var(--k-343A47); background: transparent; color: var(--k-9299A8); opacity: {{prevOpacity}}; display: flex; align-items: center; justify-content: center; padding: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
+            <button aria-haspopup="listbox" aria-expanded="{{menuExpanded}}" aria-label="Etapa atual: {{stageName}}. Escolher outra etapa" onClick="{{toggleStageMenu}}" style="flex: 1; min-width: 0; border: 0; background: transparent; color: var(--k-EEF0F4); display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 14px; font-weight: 600"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: var(--k-3DDC97); flex: none"></span>{{stageName}}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="stroke: var(--k-9299A8); margin-left: auto"><path d="M6 9l6 6 6-6"></path></svg></button>
+            <button aria-label="Avançar para {{nextName}}" onClick="{{stageNext}}" disabled="{{nextDisabled}}" style="flex: none; border: 0; background: var(--k-EEF0F4); color: var(--k-14161B); opacity: {{nextOpacity}}; padding: 0 10px 0 14px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 4px">{{nextName}}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
+          </div>
+          <sc-if value="{{stageMenu}}" hint-placeholder-val="{{ false }}">
+            <ul role="listbox" aria-label="Etapas do quadro Sprint 161" style="position: absolute; z-index: 5; left: 0; right: 0; top: 50px; margin: 0; padding: 6px; list-style: none; background: var(--k-232730); border: 1px solid var(--k-343A47); border-radius: 8px; box-shadow: 0 12px 32px var(--k-shadow)">
+              <sc-for list="{{stageItems}}" as="it" hint-placeholder-count="5">
+                <li role="option" aria-selected="{{it.selected}}"><button onClick="{{it.pick}}" style="width: 100%; height: 40px; border: 0; border-radius: 6px; background: {{it.bg}}; color: {{it.fg}}; display: flex; align-items: center; gap: 10px; padding: 0 10px; font-size: 13.5px; font-weight: {{it.weight}}; text-align: left"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: {{it.dot}}; flex: none"></span>{{it.name}}<span style="margin-left: auto; font-size: 12px; color: var(--k-9299A8)">{{it.note}}</span></button></li>
+              </sc-for>
+            </ul>
+          </sc-if>
+        </div>
+      </div>
+      <section aria-label="Resumo da tarefa" style="padding-top: 16px; border-top: 1px solid var(--k-262A33); display: flex; flex-direction: column; gap: 16px">
+        <div>
+          <div style="font-size: 16px; font-weight: 600; line-height: 1.3">Cliente Exemplo Brasil</div>
+          <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12.5px; color: var(--k-9299A8)"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M1.8 4.2c0-.6.4-1 1-1h3l1.4 1.5h6c.6 0 1 .4 1 1v6.6c0 .6-.4 1-1 1H2.8c-.6 0-1-.4-1-1z"/></svg><span>Versão Especial</span><span title="Tipo: Revisar o código" style="height: 20px; line-height: 20px; padding: 0 8px; border-radius: 4px; background: color-mix(in srgb, var(--k-84B8A2) 12%, transparent); color: var(--k-84B8A2); font-size: 12px; font-weight: 500; white-space: nowrap">Revisar o código</span></div>
+        </div>
+        <dl style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+          <div>
+            <dt style="font-size: 12px; color: var(--k-9299A8); margin-bottom: 4px">Entrega</dt>
+            <dd style="margin: 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums">30/11, seg</dd>
+            <dd style="margin: 2px 0 0; font-size: 12px"><button style="border: 0; padding: 0; background: transparent; color: var(--k-7FB0FF); font-size: 12px">Definir início</button></dd>
+          </div>
+          <div>
+            <dt style="font-size: 12px; color: var(--k-9299A8); margin-bottom: 4px">Responsável</dt>
+            <dd style="margin: 0"><button aria-label="Responsável: Você · trocar" style="border: 0; padding: 0; background: transparent; color: var(--k-EEF0F4); display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600"><span aria-hidden="true" style="width: 24px; height: 24px; border-radius: 12px; background: var(--k-7FA7E8); color: var(--k-14161B); font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center">GT</span>Você</button></dd>
+          </div>
+          <div style="grid-column: 1 / -1">
+            <dt style="font-size: 12px; color: var(--k-9299A8); margin-bottom: 6px">Tags</dt>
+            <dd style="margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px"><span style="display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 10px; background: var(--k-313744); color: var(--k-D5D9E2); font-size: 12px; white-space: nowrap"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M2 2.5h5.2l6.5 6.5-4.7 4.7L2.5 7.2z"/><circle cx="5.2" cy="5.2" r=".9"/></svg>parceiro</span><button aria-label="Adicionar tag" style="width: 24px; height: 24px; border: 1px dashed var(--k-454C5C); border-radius: 12px; background: transparent; color: var(--k-9299A8); font-size: 14px; line-height: 1; padding: 0">+</button></dd>
+          </div>
+          <div style="grid-column: 1 / -1">
+            <dt style="font-size: 12px; color: var(--k-9299A8); margin-bottom: 6px">Seguidores</dt>
+            <dd style="margin: 0"><span style="display: flex; align-items: center" aria-label="Ana Lima, Rafael Moura"><span title="Ana Lima" style="width: 22px; height: 22px; border-radius: 11px; background: var(--k-E39AB8); color: var(--k-14161B); font-size: 9.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--k-1A1D24)">AL</span><span title="Rafael Moura" style="width: 22px; height: 22px; margin-left: -6px; border-radius: 11px; background: var(--k-7CC4A8); color: var(--k-14161B); font-size: 9.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--k-1A1D24)">RM</span><button aria-label="Adicionar seguidor" style="width: 24px; height: 24px; margin-left: 4px; border: 1px dashed var(--k-454C5C); border-radius: 12px; background: transparent; color: var(--k-9299A8); font-size: 14px; line-height: 1; padding: 0">+</button></span></dd>
+          </div>
+        </dl>
+      </section>
+      <div style="border-top: 1px solid var(--k-262A33); padding-top: 16px">
+        <div style="display: flex; align-items: center; gap: 6px"><span style="font-weight: 600">Tempo trabalhado</span><button aria-label="Ajustar o tempo desta tarefa" title="Ajustar tempo" onClick="{{openAdj}}" style="margin-left: auto; width: 32px; height: 32px; border: 1px solid var(--k-454C5C); border-radius: 6px; background: transparent; color: var(--k-EEF0F4); display: flex; align-items: center; justify-content: center; padding: 0; flex: none"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 1 9-9"></path><path d="M12 7v5l3 2"></path><path d="M17 17l4 4"></path><path d="M15.5 21.5l6-6"></path></svg></button></div>
+        <div style="display: flex; align-items: baseline; gap: 6px; margin-top: 6px; font-variant-numeric: tabular-nums"><span style="font-family: 'IBM Plex Sans Condensed', sans-serif; font-size: 26px; font-weight: 600">{{totalLabel}}</span><span style="color: var(--k-9299A8)">de {{estLabel}} estimadas</span></div>
+        <div role="progressbar" aria-label="Tempo trabalhado em relação à estimativa" aria-valuenow="{{pct}}" aria-valuemin="0" aria-valuemax="100" style="height: 6px; border-radius: 3px; background: var(--k-343A47); overflow: hidden; margin: 10px 0 8px"><span style="display: block; height: 100%; width: {{barW}}%; background: {{barColor}}; border-radius: 3px"></span></div>
+        <div style="font-size: 13px; color: {{restColor}}; font-variant-numeric: tabular-nums">{{restLabel}}</div>
+      </div>
+      <div style="margin-top: auto; border-top: 1px solid var(--k-262A33); padding-top: 14px; font-size: 13px; line-height: 1.45">
+        <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 10px"><span style="font-weight: 600; font-size: 14px">Tarefas encadeadas</span><span title="Ao entregar uma tarefa, a próxima da cadeia é criada sozinha" style="color: var(--k-9299A8); font-size: 12px">· criadas ao entregar</span></div>
+        <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column">
+          <li style="display: flex; gap: 10px">
+            <span aria-hidden="true" style="display: flex; flex-direction: column; align-items: center; width: 12px"><span style="width: 10px; height: 10px; border-radius: 5px; background: var(--k-5A6170); margin-top: 4px"></span><span style="flex: 1; width: 2px; background: var(--k-343A47)"></span></span>
+            <a href="#" style="flex: 1; min-width: 0; padding-bottom: 10px; color: inherit; text-decoration: none"><span style="color: var(--k-9299A8)">#52817</span> <span style="color: var(--k-EEF0F4)">Melhorias em Lembretes de Agendamento</span><br><span style="font-size: 12px; color: var(--k-9299A8)">Principal · Entregue em 03/11</span></a>
+          </li>
+          <li style="display: flex; gap: 10px">
+            <span aria-hidden="true" style="display: flex; flex-direction: column; align-items: center; width: 12px"><span style="width: 10px; height: 10px; border-radius: 5px; background: var(--k-3DDC97); box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-3DDC97) 20%, transparent); margin-top: 4px"></span><span style="flex: 1; width: 2px; background: var(--k-343A47)"></span></span>
+            <div style="flex: 1; min-width: 0; padding-bottom: 10px"><span style="color: var(--k-9299A8)">#64004</span> <span style="color: var(--k-EEF0F4); font-weight: 600">Revisão</span> <span style="font-size: 12px; color: var(--k-3DDC97)">esta tarefa</span><br><span style="font-size: 12px; color: var(--k-9299A8)">Duração máxima 8h · comentários podem ir para a #52817</span></div>
+          </li>
+          <li style="display: flex; gap: 10px">
+            <span aria-hidden="true" style="display: flex; flex-direction: column; align-items: center; width: 12px"><span style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 5px; border: 1.5px dashed var(--k-6B7282); margin-top: 4px"></span></span>
+            <div style="flex: 1; min-width: 0"><span style="color: var(--k-C4C9D4)">Teste</span><br><span style="font-size: 12px; color: var(--k-9299A8)">Criada quando esta for entregue · sem duração máxima</span></div>
+          </li>
+        </ol>
+      </div>
+    </aside>
+  </div>
+
+  <sc-if value="{{adjOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: var(--k-backdrop); display: flex; align-items: center; justify-content: center">
+      <div role="dialog" aria-modal="true" aria-labelledby="adj-title" style="width: 480px; background: var(--k-1A1D24); border: 1px solid var(--k-343A47); border-radius: 12px; padding: 22px 24px 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; align-items: center">
+          <div>
+            <h2 id="adj-title" style="margin: 0; font-size: 18px; font-weight: 600">Ajustar tempo</h2>
+            <div style="font-size: 13px; color: var(--k-9299A8); margin-top: 2px">#64004 · total atual {{totalLabel}}</div>
+          </div>
+          <button aria-label="Fechar" onClick="{{closeAdj}}" style="margin-left: auto; width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--k-9299A8); font-size: 18px">×</button>
+        </div>
+
+        <div style="display: flex; align-items: flex-end; gap: 10px">
+          <div role="group" aria-label="Somar ou subtrair" style="display: flex; border: 1px solid var(--k-454C5C); border-radius: 6px; overflow: hidden; flex: none">
+            <button aria-pressed="{{plusPressed}}" aria-label="Somar tempo" onClick="{{setPlus}}" style="width: 44px; height: 44px; border: 0; background: {{plusBg}}; color: {{plusFg}}; font-size: 20px; font-weight: 700">+</button>
+            <button aria-pressed="{{minusPressed}}" aria-label="Subtrair tempo" onClick="{{setMinus}}" style="width: 44px; height: 44px; border: 0; border-left: 1px solid var(--k-454C5C); background: {{minusBg}}; color: {{minusFg}}; font-size: 20px; font-weight: 700">−</button>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--k-9299A8)">Horas<input inputmode="numeric" maxlength="2" placeholder="HH" value="{{hh}}" onChange="{{onHH}}" style="width: 64px; height: 44px; box-sizing: border-box; border: 1px solid var(--k-454C5C); border-radius: 6px; background: var(--k-14161B); color: var(--k-EEF0F4); font: inherit; font-size: 18px; text-align: center; font-variant-numeric: tabular-nums"></label>
+          <span style="font-size: 20px; padding-bottom: 9px; color: var(--k-9299A8)">:</span>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--k-9299A8)">Minutos<input inputmode="numeric" maxlength="2" placeholder="MM" value="{{mm}}" onChange="{{onMM}}" style="width: 64px; height: 44px; box-sizing: border-box; border: 1px solid var(--k-454C5C); border-radius: 6px; background: var(--k-14161B); color: var(--k-EEF0F4); font: inherit; font-size: 18px; text-align: center; font-variant-numeric: tabular-nums"></label>
+          <button onClick="{{applyAdj}}" style="margin-left: auto; height: 44px; padding: 0 18px; border: 0; border-radius: 6px; background: var(--k-EEF0F4); color: var(--k-14161B); font-size: 14px; font-weight: 600">Aplicar</button>
+        </div>
+        <div style="font-size: 13px; color: var(--k-9299A8); margin-top: -8px">Novo total: <span style="color: var(--k-EEF0F4); font-variant-numeric: tabular-nums">{{previewLabel}}</span></div>
+
+        <div style="border-top: 1px solid var(--k-262A33); padding-top: 14px">
+          <div style="font-weight: 600; font-size: 14px; margin-bottom: 10px">Histórico de ajustes desta tarefa</div>
+          <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; max-height: 220px; overflow-y: auto; font-size: 13.5px">
+            <sc-for list="{{history}}" as="h" hint-placeholder-count="3">
+              <li style="display: flex; align-items: baseline; gap: 10px">
+                <span style="width: 56px; flex: none; font-weight: 700; font-variant-numeric: tabular-nums; color: {{h.fg}}">{{h.delta}}</span>
+                <span style="flex: 1; min-width: 0"><strong style="font-weight: 600">{{h.who}}</strong> <span style="color: var(--k-9299A8)">{{h.when}}</span></span>
+              </li>
+            </sc-for>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      stage: 1, urgent: true, part: 'comments', draft: '', pending: true, copyMain: true, logFilter: 0,
+      comments: [
+        { who: 'rafael', when: 'hoje às 10:12', text: 'O campo LembreteTipo aceita só P ou V. Ajustei a validação no clientes_agenda.' },
+        { who: 'ana', when: 'hoje às 10:40', text: 'No cadastro de serviços o label ficou "Lembrete"; na tarefa está "Lembrete autom.". Print abaixo.', file: { name: 'print-cadastro-servicos.png', size: '182 KB', tag: 'PNG', thumb: true } },
+        { who: 'me', when: 'hoje às 11:05', text: 'Corrigi o label e o Hint dos dois campos. Testei no cadastro e na agenda.', copied: true },
+        { who: 'ana', when: 'hoje às 11:20', text: 'Conferi aqui, pode seguir.' },
+      ], board: 0, boardsOpen: false, empresaOpen: false, notifOpen: false, userOpen: false, adjOpen: false, sign: '+', hh: '', mm: '', baseMin: 250,
+      history: [
+        { who: 'Você', when: 'ontem às 18:40', min: 30 },
+        { who: 'Ana Lima', when: '25/11 às 11:02', min: -15 },
+      ],
+    };
+  }
+  renderVals() { return { ...this.baseVals(), ...this.themeVals() }; }
+  themeVals() {
+    const light = !!(this.state || {}).themeLight;
+    return {
+      themeName: light ? 'light' : 'dark',
+      themePressed: light ? 'true' : 'false',
+      themeLabel: light ? 'Mudar para o tema escuro' : 'Mudar para o tema claro',
+      themeIcon: light ? 'M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1z' : 'M8 5.2a2.8 2.8 0 1 0 0 5.6a2.8 2.8 0 1 0 0-5.6zM8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1',
+      toggleTheme: () => this.setState({ themeLight: !light }),
+    };
+  }
+  baseVals() {
+    const s = this.state || {};
+    const fmt = (m) => Math.floor(Math.abs(m) / 60) + 'h' + String(Math.abs(m) % 60).padStart(2, '0');
+    const fmtDelta = (m) => (m < 0 ? '−' : '+') + Math.floor(Math.abs(m) / 60) + ':' + String(Math.abs(m) % 60).padStart(2, '0');
+    const digits = (v) => String(v || '').replace(/\D/g, '').slice(0, 2);
+    const entered = (parseInt(s.hh || '0', 10) || 0) * 60 + Math.min(59, parseInt(s.mm || '0', 10) || 0);
+    const delta = s.sign === '-' ? -entered : entered;
+    const plus = s.sign !== '-';
+    const stages = ['Backlog', 'Trabalhando', 'Pausada', 'Revisão', 'Entregue'];
+    const si = s.stage ?? 1;
+    const tab = (n, title, o) => ({
+      n, title, selected: o.active ? 'true' : 'false',
+      h: o.active ? 38 : 34, bg: o.active ? 'var(--k-14161B)' : 'transparent', fg: o.active ? 'var(--k-EEF0F4)' : 'var(--k-9299A8)', weight: o.active ? 600 : 400,
+      dotDisplay: o.live ? 'block' : 'none', editDisplay: o.draft ? 'inline' : 'none',
+    });
+    const part = (name, active) => ({ name, fg: active ? 'var(--k-EEF0F4)' : 'var(--k-9299A8)', weight: active ? 600 : 400, line: active ? 'var(--k-EEF0F4)' : 'transparent' });
+    const f = (k, v, empty) => ({ k, v, fg: empty ? 'var(--k-7FB0FF)' : 'var(--k-EEF0F4)' });
+    return {
+      ...(() => {
+        const list = [
+          { name: 'Sprint 161', note: 'atual' }, { name: 'Sprint 160', note: 'encerrado' },
+          { name: 'Suporte', note: '' }, { name: 'Mobile', note: '' }, { name: 'Cliente Exemplo, Versão Especial', note: '' },
+        ];
+        const bi = s.board ?? 0;
+        return {
+          boardName: list[bi].name, boardsOpen: !!s.boardsOpen, boardsExpanded: s.boardsOpen ? 'true' : 'false',
+          toggleBoards: () => this.setState({ boardsOpen: !s.boardsOpen, notifOpen: false, userOpen: false, cfgOpen: false }),
+          boards: list.map((b, i) => ({ ...b, selected: i === bi ? 'true' : 'false', bg: i === bi ? 'var(--k-2C313C)' : 'transparent', weight: i === bi ? 600 : 400, pick: () => this.setState({ board: i, boardsOpen: false }) })),
+        };
+      })(),
+      notifOpen: !!s.notifOpen, notifExpanded: s.notifOpen ? 'true' : 'false', notifBg: s.notifOpen ? 'var(--k-232730)' : 'transparent',
+      toggleNotif: () => this.setState({ empresaOpen: false, notifOpen: !s.notifOpen, userOpen: false }),
+      userOpen: !!s.userOpen, userExpanded: s.userOpen ? 'true' : 'false', userRing: s.userOpen ? '0 0 0 2px var(--k-0C0E12), 0 0 0 4px var(--k-7FB0FF)' : 'none',
+      toggleUser: () => this.setState({ empresaOpen: false, userOpen: !s.userOpen, notifOpen: false }),
+      userItems: [
+        { label: 'Meu tempo', hint: '4h52 hoje', fg: 'var(--k-EEF0F4)' },
+        { label: 'Preferências', hint: '', fg: 'var(--k-EEF0F4)' },
+        { label: 'Atalhos do teclado', hint: '?', fg: 'var(--k-EEF0F4)' },
+        { label: 'Sair', hint: '', fg: 'var(--k-FF8A8A)' },
+      ],
+      empresaOpen: !!s.empresaOpen, empresaExpanded: s.empresaOpen ? 'true' : 'false',
+      empresaBg: s.empresaOpen ? 'var(--k-232730)' : 'transparent', empresaRot: s.empresaOpen ? 'rotate(180deg)' : 'none',
+      toggleEmpresa: () => this.setState({ empresaOpen: !s.empresaOpen, notifOpen: false, userOpen: false, cfgOpen: false }),
+      empresaItems: ['Projetos', 'Tarefas', 'Clientes', 'Dashboard', 'Relatórios', 'Formulários', 'Portais'],
+      urgentPressed: s.urgent ? 'true' : 'false', urgentLabel: s.urgent ? 'Tirar urgência da tarefa 64004' : 'Marcar a tarefa 64004 como urgente',
+      urgentText: s.urgent ? 'URGENTE' : 'Urgente', urgentBg: s.urgent ? 'var(--k-FF6B6B)' : 'transparent', urgentFg: s.urgent ? 'var(--k-14161B)' : 'var(--k-9299A8)', urgentBorder: s.urgent ? 'var(--k-FF6B6B)' : 'var(--k-454C5C)',
+      toggleUrgent: () => this.setState({ urgent: !s.urgent }),
+      stageName: stages[si], stageNum: si + 1, stageCount: stages.length,
+      prevName: si > 0 ? stages[si - 1] : stages[0],
+      nextName: si < stages.length - 1 ? stages[si + 1] : 'Entregue',
+      prevDisabled: si === 0, nextDisabled: si === stages.length - 1,
+      prevOpacity: si === 0 ? 0.35 : 1, nextOpacity: si === stages.length - 1 ? 0.35 : 1,
+      stageDots: stages.map((_, i) => ({ bg: i <= si ? 'var(--k-3DDC97)' : 'var(--k-343A47)' })),
+      stagePrev: () => this.setState({ stage: Math.max(0, si - 1), stageMenu: false }),
+      stageNext: () => this.setState({ stage: Math.min(stages.length - 1, si + 1), stageMenu: false }),
+      stageMenu: !!s.stageMenu, menuExpanded: s.stageMenu ? 'true' : 'false',
+      toggleStageMenu: () => this.setState({ stageMenu: !s.stageMenu }),
+      stageItems: stages.map((name, i) => ({
+        name, selected: i === si ? 'true' : 'false',
+        bg: i === si ? 'var(--k-2C313C)' : 'transparent', fg: i < si ? 'var(--k-9299A8)' : 'var(--k-EEF0F4)', weight: i === si ? 600 : 400,
+        dot: i < si ? 'var(--k-5A6170)' : (i === si ? 'var(--k-3DDC97)' : 'transparent'),
+        note: i === si ? 'atual' : (i < si ? 'feita' : ''),
+        pick: () => this.setState({ stage: i, stageMenu: false }),
+      })),
+      ...(() => {
+        const est = 480, w = s.baseMin ?? 250, over = w > est;
+        return {
+          estLabel: fmt(est).replace('h00', 'h'), pct: Math.round((w / est) * 100), barW: Math.min(100, Math.round((w / est) * 100)),
+          barColor: over ? 'var(--k-FF8A8A)' : 'var(--k-3DDC97)', restColor: over ? 'var(--k-FF8A8A)' : 'var(--k-9299A8)',
+          restLabel: over ? fmt(w - est) + ' acima da estimativa' : 'Restam ' + fmt(est - w),
+        };
+      })(),
+      adjOpen: !!s.adjOpen,
+      totalLabel: fmt(s.baseMin ?? 250),
+      previewLabel: fmt(Math.max(0, (s.baseMin ?? 250) + delta)),
+      hh: s.hh || '', mm: s.mm || '',
+      plusPressed: plus ? 'true' : 'false', minusPressed: plus ? 'false' : 'true',
+      plusBg: plus ? 'var(--k-3DDC97)' : 'transparent', plusFg: plus ? 'var(--k-14161B)' : 'var(--k-EEF0F4)',
+      minusBg: plus ? 'transparent' : 'var(--k-FF8A8A)', minusFg: plus ? 'var(--k-EEF0F4)' : 'var(--k-14161B)',
+      openAdj: () => this.setState({ adjOpen: true }),
+      closeAdj: () => this.setState({ adjOpen: false }),
+      setPlus: () => this.setState({ sign: '+' }),
+      setMinus: () => this.setState({ sign: '-' }),
+      onHH: (e) => this.setState({ hh: digits(e.target.value) }),
+      onMM: (e) => this.setState({ mm: digits(e.target.value) }),
+      applyAdj: () => {
+        if (!entered) return;
+        this.setState({
+          baseMin: Math.max(0, (s.baseMin ?? 250) + delta), hh: '', mm: '',
+          history: [{ who: 'Você', when: 'agora', min: delta }, ...(s.history || [])],
+        });
+      },
+      history: (s.history || []).map((h) => ({ who: h.who, when: h.when, delta: fmtDelta(h.min), fg: h.min < 0 ? 'var(--k-FF8A8A)' : 'var(--k-3DDC97)' })),
+      tabs: [
+        tab(64004, '[REVISÃO] 52817 - Melhorias em Desconto…', { active: true, live: true }),
+        tab(64173, 'Análise sobre relatórios enviados pelo suporte', { draft: true }),
+        tab(64124, '[TESTE] 52906 - Ajuste na geração de e-mails', {}),
+        tab(52817, 'Melhorias em Lembretes de Agendamento', {}),
+      ],
+      ...(() => {
+        const people = { me: ['Você', 'GT', 'var(--k-7FA7E8)'], ana: ['Ana Lima', 'AL', 'var(--k-E39AB8)'], rafael: ['Rafael Moura', 'RM', 'var(--k-7CC4A8)'] };
+        const tagBg = { PNG: 'var(--k-7FB0FF)', PDF: 'var(--k-FF8A8A)', SQL: 'var(--k-C9AB78)', PHP: 'var(--k-A99BC9)' };
+        const list = s.comments || [];
+        const comments = list.map((c) => {
+          const mine = c.who === 'me';
+          const [name, ini, color] = people[c.who];
+          return {
+            name, ini, color, when: c.when, text: c.text,
+            dir: mine ? 'row' : 'row-reverse', align: mine ? 'flex-start' : 'flex-end', inner: mine ? 'flex-start' : 'flex-end',
+            bg: mine ? 'var(--k-1E2633)' : 'var(--k-232730)', border: mine ? 'var(--k-2C3A52)' : 'var(--k-2E3340)', radius: mine ? '4px 12px 12px 12px' : '12px 4px 12px 12px',
+            fileDisplay: c.file ? 'flex' : 'none', thumbDisplay: c.file && c.file.thumb ? 'flex' : 'none',
+            fileName: c.file ? c.file.name : '', fileSize: c.file ? c.file.size : '', fileTag: c.file ? c.file.tag : '', fileTagBg: c.file ? tagBg[c.file.tag] : 'transparent',
+            inFilesDisplay: c.file ? 'inline-flex' : 'none', copiedDisplay: c.copied ? 'inline-flex' : 'none',
+          };
+        });
+        const fromComments = list.filter((c) => c.file).map((c) => ({
+          name: c.file.name, size: c.file.size, tag: c.file.tag, tagBg: tagBg[c.file.tag],
+          origin: 'do comentário de ' + people[c.who][0] + ', ' + c.when, linkDisplay: 'inline', open: () => this.setState({ part: 'comments' }),
+        }));
+        const direct = [
+          { name: 'cliente_demo_transferencia_contratos.php', size: '38 KB', tag: 'PHP', origin: 'enviado por Ana Souza, 28/10' },
+          { name: 'tarefa63931.sql', size: '4 KB', tag: 'SQL', origin: 'enviado por Ana Souza, 27/10' },
+        ].map((x) => ({ ...x, tagBg: tagBg[x.tag], linkDisplay: 'none', open: () => {} }));
+        const files = [...fromComments.reverse(), ...direct];
+        const sent = list.filter((c) => c.sent);
+        const L = (kind, mark, bg, fg, what, when) => ({ kind, mark, bg, fg, what, when });
+        const log = [
+          ...sent.flatMap((c) => [
+            ...(c.copied ? [L('comments', '↗', 'var(--k-22304A)', 'var(--k-A9C7FF)', 'Você copiou um comentário para a #52817 (principal)' + (c.file ? ', com o anexo ' + c.file.name : ''), 'agora')] : []),
+            ...(c.file ? [L('files', '+', 'var(--k-22304A)', 'var(--k-7FB0FF)', 'Você anexou ' + c.file.name + ' pelo comentário', 'agora')] : []),
+          ]),
+          L('comments', '↗', 'var(--k-22304A)', 'var(--k-A9C7FF)', 'Você copiou um comentário para a #52817 (principal)', 'hoje 11:05'),
+          L('files', '+', 'var(--k-22304A)', 'var(--k-7FB0FF)', 'Ana Lima anexou print-cadastro-servicos.png pelo comentário', 'hoje 10:40'),
+          L('time', '▶', 'var(--k-173A2C)', 'var(--k-3DDC97)', 'Você deu play. Cronômetro ligado em Trabalhando.', 'hoje 08:30'),
+          L('stages', '→', 'var(--k-2A2F3A)', 'var(--k-C4C9D4)', 'Você moveu de Backlog para Trabalhando. Ficou 2 min em Backlog.', 'hoje 08:28'),
+          L('time', '±', 'var(--k-2A2F3A)', 'var(--k-C4C9D4)', 'Você ajustou o tempo: +0:30', 'ontem 18:40'),
+          L('time', '±', 'var(--k-3A2328)', 'var(--k-FF8A8A)', 'Ana Lima ajustou o tempo: −0:15', '25/11 11:02'),
+          L('fields', '⚑', 'var(--k-3A2328)', 'var(--k-FF8A8A)', 'Ana Lima marcou como urgente', '25/11 10:58'),
+          L('stages', '✦', 'var(--k-2A2F3A)', 'var(--k-C4C9D4)', 'Criada sozinha quando a #52817 foi entregue: Revisão, duração máxima 8h, responsável Você', '04/11 09:00'),
+        ];
+        const filters = [['Tudo', null], ['Etapas', 'stages'], ['Tempo', 'time'], ['Comentários', 'comments'], ['Anexos', 'files'], ['Campos', 'fields']];
+        const fi = s.logFilter || 0;
+        const shownLog = filters[fi][1] ? log.filter((x) => x.kind === filters[fi][1]) : log;
+        const cur = s.part || 'comments';
+        const P = (key, name, count) => ({
+          name, count: count || '', countDisplay: count ? 'inline-flex' : 'none', selected: cur === key ? 'true' : 'false',
+          fg: cur === key ? 'var(--k-EEF0F4)' : 'var(--k-9299A8)', weight: cur === key ? 600 : 400, line: cur === key ? 'var(--k-EEF0F4)' : 'transparent',
+          pick: () => this.setState({ part: key }),
+        });
+        const draft = s.draft || '';
+        return {
+          parts: [P('desc', 'Descrição'), P('comments', 'Comentários', list.length), P('files', 'Anexos', files.length), P('log', 'Registro', log.length)],
+          partDesc: cur === 'desc', partComments: cur === 'comments', partFiles: cur === 'files', partLog: cur === 'log',
+          comments, files, log: shownLog,
+          logFilters: filters.map(([label], i) => ({ label, pressed: i === fi ? 'true' : 'false', bg: i === fi ? 'var(--k-EEF0F4)' : 'transparent', fg: i === fi ? 'var(--k-14161B)' : 'var(--k-C4C9D4)', border: i === fi ? 'var(--k-EEF0F4)' : 'var(--k-3A4050)', pick: () => this.setState({ logFilter: i }) })),
+          draft, onDraft: (e) => this.setState({ draft: e.target.value }),
+          pendingDisplay: s.pending ? 'flex' : 'none',
+          addPending: () => this.setState({ pending: true }), dropPending: () => this.setState({ pending: false }),
+          copyChecked: s.copyMain ? 'true' : 'false', copyBg: s.copyMain ? 'var(--k-7FB0FF)' : 'transparent', copyBorder: s.copyMain ? 'var(--k-7FB0FF)' : 'var(--k-5E6678)', copyIcon: s.copyMain ? 'M2.5 6.2l2.3 2.3 4.7-4.9' : '',
+          toggleCopy: () => this.setState({ copyMain: !s.copyMain }),
+          sendComment: () => {
+            if (!draft.trim() && !s.pending) return;
+            const c = { who: 'me', when: 'agora', text: draft.trim() || 'Segue o relatório do teste.', copied: !!s.copyMain, sent: true };
+            if (s.pending) c.file = { name: 'relatorio-teste.pdf', size: '240 KB', tag: 'PDF' };
+            this.setState({ comments: [...list, c], draft: '', pending: false });
+          },
+        };
+      })(),
+      timeline: [
+        { who: 'Rafael', when: 'hoje às 10:12', what: 'O campo LembreteTipo aceita só P ou V. Ajustei a validação.', dot: 'var(--k-7CC4A8)' },
+        { who: 'Você', when: 'hoje às 08:30', what: 'Moveu para Trabalhando', dot: 'var(--k-3DDC97)' },
+        { who: 'Ana', when: 'ontem às 17:05', what: 'Comentou na descrição', dot: 'var(--k-E39AB8)' },
+      ],
+      fields: [
+        f('Quadro', 'Sprint 161'), f('Responsável', 'Você'),
+        f('Tipo', 'Revisar o código'), f('Tags', 'parceiro'),
+        f('Projeto', 'Cliente Exemplo Brasil, Versão Especial'),
+        f('Início desejado', 'Adicionar', true), f('Entrega desejada', '30/11, segunda'),
+        f('Seguidores', 'Adicionar', true),
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

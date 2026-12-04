@@ -1,0 +1,170 @@
+# Features in detail
+
+What Axion Flow does, screen by screen, with the rules behind each feature. The UI is in
+Portuguese (pt-BR) today, so screen and button names are given as they appear.
+
+- [Boards, columns and sprints](#boards-columns-and-sprints)
+- [Sprint capacity](#sprint-capacity)
+- [Tasks and chained follow-ups](#tasks-and-chained-follow-ups)
+- [Time tracking, schedules and holidays](#time-tracking-schedules-and-holidays)
+- [Column rules](#column-rules)
+- [Personal automations](#personal-automations)
+- [Cross-board rules and Planejamento](#cross-board-rules-and-planejamento)
+- [Reopening finished tasks](#reopening-finished-tasks)
+- [Task lists, filters and export](#task-lists-filters-and-export)
+- [Reports](#reports)
+- [Attachments and upload limits](#attachments-and-upload-limits)
+- [Live updates](#live-updates)
+
+## Boards, columns and sprints
+
+A board is a set of columns (stages). Each column has a time behaviour, chosen when it is created:
+it does not count time (a Backlog), counts time (Trabalhando, Revisão), pauses it, or marks the
+task as delivered; a delivered column can also be marked aborted ("Abortada": closed, but the work
+was dropped). Tasks move between any two columns by drag or from the card menu, and every move is
+recorded. Play on a task moves it to the board's first counting column and starts its timer.
+
+A board can be a **sprint**, with start and end dates. **Gráficos do sprint** draws burndown,
+burnup, scope churn, cumulative flow and cycle time, all computed from the permanent event
+history. Sprint boards are listed newest first.
+
+## Sprint capacity
+
+Boards opt into sprint capacity in the board's **Configurações › Geral**. The **Capacidade** tool
+shows the participant pool, estimates, unestimated tasks and individual allocation. Participants
+are chosen explicitly in **Capacidade › Editar participantes**. **Equipes › DISP.** shows free
+hours across running visible sprints and opens task suggestions. Team specialities are configured
+in **Configurações › Equipes › Tipos de tarefa da equipe**. The Capacidade bar shows one share per
+task type in the type's own colour, with a small table that sums each type once. Types marked
+Teste in **Configurações › Tipos** are summed apart, never taken from the sprint's hours; so is
+everyone whose **Conta na capacidade do sprint** switch is off in Participantes do sprint: they
+stay in the sprint, but their hours and work are listed À parte.
+
+Schedules, holidays and time off reduce capacity; several assignees each use the full estimate.
+Overbooking warns without blocking. Hours that a cross-board rule will create (see
+[Planejamento](#cross-board-rules-and-planejamento)) count as planned work. Existing boards stay
+non-sprint until enabled.
+
+## Tasks and chained follow-ups
+
+Tasks have comments, attachments, followers, tags, priorities, estimates, links to other tasks
+and a full history (**Registro**). **Clonar** and **Criar a partir desta** copy a task.
+
+A task can carry an ordered list of **follow-up tasks**, for example implementação → revisão →
+teste. A board's automation rule per task type defines the chain; the person creating the task
+turns it on with **Usar tarefas seguintes**. When a task is delivered and its chain has a next
+step, the person who delivered it is asked "Criar a próxima tarefa?"; nothing is created without
+that choice. The next task's title is `[TAG] <main task number> - <main task title>`. Delivering
+the main task again after it was reopened starts a new round of the same steps. On a follow-up,
+a comment can be copied to the main task with its attachments.
+
+## Time tracking, schedules and holidays
+
+People press play on a task; a person has only one task counting at a time, and starting another
+pauses the first in the same instant (the database enforces it, so two tabs cannot break it).
+Running timers count only the seconds inside the person's work schedule: play before the shift,
+lunch and the time after the shift add no timer seconds, though the play itself is recorded.
+Time added by hand (a day, a duration and a note) counts in full on top of the timers, and each
+day can carry a written justification. Days are counted in the company's time zone.
+
+Company settings include shared holidays, and each person's editor has individual holidays and
+time off. Both calendars reduce expected hours and stop timer counting on those dates; finished
+time records stay unchanged. **Configurações › Feriados** and individual calendars have
+month/year navigation. Choose a state and search for a city to preview local dates, then
+**Adicionar selecionados** saves the reviewed year without duplicating dates. Optional dates
+start unchecked; imported dates apply only to that year, while manual dates may repeat every
+year.
+
+National holidays are calculated locally. City search uses IBGE, and local holiday lookup uses
+the public [NiceATC endpoint](https://feriados.niceatc.api.br/). These server-side requests need
+outbound HTTPS, have an 8-second timeout, a 1 MB response cap and six-hour caches. Municipal
+coverage varies: the UI shows the source and warns when no municipal dates were returned. A
+failed lookup leaves saved holidays and manual editing available.
+
+## Column rules
+
+A board's **Automações › Regras de colunas** say what a task needs before it enters a column:
+an attachment with one of some extensions ("Entregue exige anexo .sql"), or literal text in the
+visible description (case-insensitive), optionally only for some task types. People with the
+permission "Mover tarefas sem cumprir os requisitos" may move anyway, and that is recorded. The
+board's blocked counter counts open tasks missing an applicable requirement, once per task;
+finished tasks are left out. Edits, files and rule changes refresh the counter live.
+
+## Personal automations
+
+**Eu › Automações** holds each person's own rules, built in three steps:
+
+- **Quando**: play, pause, task created, assigned to me, entered a column, delivered, aborted,
+  reopened, mentioned, comment; by me, by others or by anyone.
+- **Se**: board, project, type, column, tag, urgency, assignee, open/finished.
+- **Então**: tags, move, assign/unassign, follow, urgency, due date, comment, notify me,
+  play/pause my timer.
+
+The worker runs them after the event commits, as their owner, through the app's own commands, so
+permissions, visibility and column rules apply. Someone else's action reaches a rule only on
+tasks the owner is assigned to, created or follows. Changes a rule makes never start rules, each
+rule runs once per event, and **Simular** tries a rule on a task without changing it. The API is
+`/api/v1/me/automations`.
+
+## Cross-board rules and Planejamento
+
+**Configurações do quadro › Automações › Criar em outro quadro** holds a board's rules that create
+a task on another board when a task enters one of its columns (optionally only for one type):
+either on the current sprint of a family of boards (the sprint whose dates include the delivery
+day, else the highest-numbered one) or always on one board. The created task keeps the source's
+title, has nobody assigned, links back ("Criada a partir de") and gets the target board's
+follow-up chain.
+
+Its estimate, and each follow-up's, come from the source task's **Planejamento**: the hours
+agreed per type, shown on the task panel only where a rule applies. Planejamento's "Vai para" lets
+one task go to another board than the rule's; the rule's target stays the default. Once the rule
+has created the task, those fields become a record of where it went and with what estimate. A
+missing estimate either creates anyway and warns, or creates nothing and warns.
+
+The worker runs each rule as the person who last saved it; a rule never runs for an event it
+caused, and a chain of rules stops at 3. The API is `/api/v1/boards/:id/automations`,
+`/api/v1/board-automations/:id`, `/api/v1/tasks/:number/planning`, `…/planned-estimates/:typeId`
+and `…/planned-targets/:automationId`. The design is in
+[cross-board-chain.md](design/automations/cross-board-chain.md).
+
+## Reopening finished tasks
+
+Only assigned people with the reopening permission and company administrators may reopen finished
+tasks. A locked board (including one locked by its team) requires choosing an open destination
+board. Delivered and aborted tasks keep their recorded clocks, without play controls.
+
+## Task lists, filters and export
+
+Task sidebars use `GET /api/v1/tasks/filter-options` to offer values from the current visible
+task scope across all pages. **Eu** scopes by person, relation and situation; project pages and
+boards keep their fixed scope. Other selected fields narrow the options, while each field keeps
+its own alternatives for multiple selection. Choices refresh live on task and catalogue changes.
+
+In a project's **Tarefas** tab, select rows or export all matching tasks to XLSX with the seven
+displayed columns. Current filters and ordering apply to either export.
+
+**Buscar em tudo** searches tasks by number, words and, with pgvector, meaning; see
+[history-search.md](history-search.md).
+
+## Reports
+
+**Empresa › Relatórios** has time reports (**Timesheet Por Cliente**, **Horas por projeto**) with
+filters by client, project, tags, team, person and date range; see [reports.md](reports.md). For
+anything else, people build their own spreadsheets from the `report_*` views; see
+[database.md](database.md).
+
+## Attachments and upload limits
+
+Each file is limited to 10 MB for images, 5 MB for text and data files (including TXT, CSV, JSON,
+XML and SQL), or 25 MB for other files (including documents, archives, audio and video). The
+filename extension and the MIME type both apply; a disagreement uses the smaller limit. The
+browser checks before uploading, and the API enforces the limit while streaming and removes
+partial files on rejection. Profile photos have their own 5 MB limit. Here MB means
+1024 × 1024 bytes.
+
+## Live updates
+
+Every screen shows current data without a reload, whoever made the change: the API sends events
+to open browsers over a WebSocket (`/api/v1/live`), and every reload still applies the same
+visibility rules. How it works, and which events refresh which screens:
+[live-updates.md](live-updates.md).

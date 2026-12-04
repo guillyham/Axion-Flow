@@ -1,0 +1,206 @@
+// Webhook configuration and its delivery history stay inside the company settings modal.
+import { WEBHOOK_EVENT_TYPES, type WebhookResponse } from '@rr/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { api } from '../../api.js';
+import { SelectBox } from '../../components/SelectBox.js';
+import { keys } from '../../queries.js';
+import { TabState } from '../TabState.js';
+import { botQuery } from './BotSettings.js';
+import { DeliveryLog } from './DeliveryLog.js';
+import { SecretNotice } from './SecretNotice.js';
+
+export function WebhookSettings() {
+  const { t } = useTranslation();
+  const hooks = useQuery({
+    queryKey: [...keys.integrations, 'webhooks'],
+    queryFn: api.integrationWebhooks,
+  });
+  const [adding, setAdding] = useState(false);
+  return (
+    <section className="integrations-section">
+      <div className="integrations-row">
+        <h3>{t('integrations.webhooks')}</h3>
+        <button className="button" type="button" onClick={() => setAdding(!adding)}>
+          {t('integrations.addWebhook')}
+        </button>
+      </div>
+      <p className="muted">{t('integrations.webhooksHint')}</p>
+      {adding && <WebhookForm onClose={() => setAdding(false)} />}
+      {!hooks.data ? (
+        <TabState error={hooks.error} />
+      ) : hooks.data.items.length === 0 ? (
+        <p>{t('integrations.noWebhooks')}</p>
+      ) : (
+        hooks.data.items.map((hook) => <WebhookRow key={hook.id} hook={hook} />)
+      )}
+    </section>
+  );
+}
+function WebhookRow({ hook }: { hook: WebhookResponse }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const toggle = useMutation({
+    mutationFn: () => api.updateIntegrationWebhook(hook.id, { isActive: !hook.isActive }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.integrations }),
+  });
+  return (
+    <article className="integrations-card">
+      <div className="integrations-row">
+        <div>
+          <strong>{hook.name}</strong>
+          <p className="muted">
+            {hook.botName} · {t(hook.isActive ? 'integrations.active' : 'integrations.inactive')}
+          </p>
+          <p className="integrations-url">{hook.url}</p>
+        </div>
+        <div className="integrations-actions">
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={() => setEditing(!editing)}
+          >
+            {t('integrations.edit')}
+          </button>
+          <button
+            type="button"
+            className="button button--ghost"
+            disabled={toggle.isPending}
+            onClick={() => toggle.mutate()}
+          >
+            {t(hook.isActive ? 'integrations.pause' : 'integrations.resume')}
+          </button>
+          <button
+            type="button"
+            className="button button--ghost"
+            aria-expanded={logOpen}
+            onClick={() => setLogOpen(!logOpen)}
+          >
+            {t('integrations.deliveries')}
+          </button>
+        </div>
+      </div>
+      {toggle.error && <TabState error={toggle.error} />}
+      {editing && <WebhookForm existing={hook} onClose={() => setEditing(false)} />}
+      {logOpen && <DeliveryLog webhookId={hook.id} />}
+    </article>
+  );
+}
+function WebhookForm({ existing, onClose }: { existing?: WebhookResponse; onClose: () => void }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const bots = useQuery(botQuery);
+  const [name, setName] = useState(existing?.name ?? '');
+  const [url, setUrl] = useState(existing?.url ?? '');
+  const [botUserId, setBot] = useState(existing?.botUserId ?? '');
+  const [eventTypes, setEvents] = useState<string[]>(
+    existing?.eventTypes ?? ['task.created', 'task.updated'],
+  );
+  const [secret, setSecret] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: async () => {
+      const body = { name, url, botUserId, eventTypes };
+      if (existing) {
+        await api.updateIntegrationWebhook(existing.id, body);
+        return null;
+      }
+      return (await api.createIntegrationWebhook(body)).signingSecret;
+    },
+    onSuccess: (value) => {
+      void client.invalidateQueries({ queryKey: keys.integrations });
+      if (value) setSecret(value);
+      else onClose();
+    },
+  });
+  if (secret)
+    return (
+      <SecretNotice values={{ [t('integrations.signingSecret')]: secret }} onDismiss={onClose} />
+    );
+  return (
+    <form
+      className="integrations-card integrations-editor"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!save.isPending) save.mutate();
+      }}
+    >
+      <div className="integrations-form">
+        <label>
+          {t('integrations.webhookName')}
+          <input
+            className="input"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={160}
+            required
+          />
+        </label>
+        <label>
+          {t('integrations.url')}
+          <input
+            type="url"
+            className="input"
+            value={url}
+            onChange={(event) => setUrl(event.target.value)}
+            maxLength={2048}
+            required
+            placeholder="https://example.com/webhook"
+          />
+        </label>
+        <label>
+          {t('integrations.ownerBot')}
+          <SelectBox
+            aria-label={t('integrations.ownerBot')}
+            value={botUserId}
+            onChange={(event) => setBot(event.target.value)}
+            required
+          >
+            <option value="">{t('integrations.chooseBot')}</option>
+            {bots.data?.items
+              .filter((bot) => bot.isActive)
+              .map((bot) => (
+                <option key={bot.id} value={bot.id}>
+                  {bot.name}
+                </option>
+              ))}
+          </SelectBox>
+        </label>
+      </div>
+      {bots.error && <TabState error={bots.error} />}
+      <fieldset className="integrations-checks">
+        <legend>{t('integrations.events')}</legend>
+        {WEBHOOK_EVENT_TYPES.map((type) => (
+          <label className="check" key={type}>
+            <input
+              type="checkbox"
+              checked={eventTypes.includes(type)}
+              onChange={(event) =>
+                setEvents(
+                  event.target.checked
+                    ? [...eventTypes, type]
+                    : eventTypes.filter((value) => value !== type),
+                )
+              }
+            />
+            <code>{type}</code>
+          </label>
+        ))}
+      </fieldset>
+      {save.error && <TabState error={save.error} />}
+      <div className="integrations-actions">
+        <button type="button" className="button button--ghost" onClick={onClose}>
+          {t('integrations.cancel')}
+        </button>
+        <button
+          className="button"
+          disabled={save.isPending || !name.trim() || !url || !botUserId || eventTypes.length === 0}
+        >
+          {t('integrations.save')}
+        </button>
+      </div>
+    </form>
+  );
+}

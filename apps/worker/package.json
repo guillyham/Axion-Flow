@@ -1,0 +1,21 @@
+{
+  "name": "@rr/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@rr/api": "workspace:*",
+    "@rr/db": "workspace:*",
+    "@rr/shared": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "ipaddr.js": "2.5.0"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15"
+  },
+  "license": "MIT"
+}

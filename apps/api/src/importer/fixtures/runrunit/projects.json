@@ -1,0 +1,51 @@
+[
+  {
+    "id": 4068617,
+    "name": "Produto - V7.1 - build 2",
+    "start_date": "2026-01-12T00:00:00-03:00",
+    "desired_date": "2026-02-27T23:59:59-03:00",
+    "close_date": null,
+    "is_closed": false,
+    "client_id": 544138,
+    "project_group_id": 448209,
+    "project_sub_group_id": 448658,
+    "budgeted_cost": 0,
+    "created_at": "2026-01-10T09:00:00-03:00",
+    "is_public": true,
+    "tasks_count": 1,
+    "time_worked": 0,
+    "is_active": true
+  },
+  {
+    "id": 4068700,
+    "name": "Projeto encerrado",
+    "start_date": null,
+    "close_date": "2026-03-25T09:03:30-03:00",
+    "is_closed": true,
+    "client_id": 544200,
+    "project_group_id": 448209,
+    "project_sub_group_id": 448658,
+    "budgeted_cost": 0,
+    "created_at": "2026-01-10T09:00:00-03:00",
+    "is_public": false,
+    "tasks_count": 1,
+    "time_worked": 0,
+    "is_active": false
+  },
+  {
+    "id": 4068800,
+    "name": "Projeto de um cliente que não veio",
+    "start_date": null,
+    "close_date": null,
+    "is_closed": false,
+    "client_id": 999999,
+    "project_group_id": 448209,
+    "project_sub_group_id": 448658,
+    "budgeted_cost": 0,
+    "created_at": "2026-01-10T09:00:00-03:00",
+    "is_public": true,
+    "tasks_count": 1,
+    "time_worked": 0,
+    "is_active": true
+  }
+]

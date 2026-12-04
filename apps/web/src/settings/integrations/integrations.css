@@ -1,0 +1,101 @@
+/* Fluxo settings cards share theme roles, including visible light-mode edges. */
+.integrations > .settings-section__header {
+  padding-right: 40px;
+}
+.integrations-section {
+  margin-block: var(--space-9);
+}
+.integrations-section h3 {
+  margin: 0;
+  font-size: var(--text-heading);
+}
+.integrations-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-6);
+  margin-block: var(--space-8);
+}
+.integrations-form > label {
+  display: grid;
+  gap: var(--space-3);
+  flex: 1 1 180px;
+}
+.integrations-card,
+.integrations-secret {
+  margin-block: var(--space-6);
+  padding: var(--space-7);
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-card);
+  background: var(--color-panel);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+.integrations-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-6);
+  flex-wrap: wrap;
+}
+.integrations-row p {
+  margin: var(--space-3) 0 0;
+}
+.integrations-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  align-items: center;
+  gap: var(--space-4);
+}
+.integrations-url {
+  max-width: 480px;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+}
+.integrations-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  max-height: 220px;
+  overflow: auto;
+  margin-block: var(--space-7);
+  padding: var(--space-6);
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-md);
+}
+.integrations-checks .check {
+  flex: 1 1 210px;
+}
+.integrations-secret > label {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+.integrations-secret input {
+  font-family: monospace;
+}
+.integrations-log {
+  margin-top: var(--space-7);
+  border-top: 1px solid var(--color-divider);
+  padding-top: var(--space-7);
+}
+.integrations-table-scroll {
+  overflow: auto;
+  margin-bottom: var(--space-6);
+}
+.integrations-log table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.integrations-log th,
+.integrations-log td {
+  padding: var(--space-6);
+  text-align: left;
+  border-bottom: 1px solid var(--color-divider);
+}
+.integrations-log small {
+  display: block;
+  color: var(--color-text-muted);
+  margin-top: var(--space-3);
+}

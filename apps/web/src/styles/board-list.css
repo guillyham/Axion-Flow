@@ -1,0 +1,190 @@
+/* Quadros: the board cards with their lock and ⋯ menu, "Novo quadro" and the Acesso dialog.
+   Colours only from the theme tokens (tokens.css). */
+
+/* The page title with its main action at the right ("Novo quadro"). */
+.page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  margin-bottom: var(--space-7);
+}
+
+.page-heading .page-title {
+  margin: 0;
+}
+
+.page-heading .button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Beside the title (owner request 2026-12-03), with "Novo quadro" still at the far right. */
+.boards-show-locked {
+  margin-left: var(--space-4);
+  margin-right: auto;
+}
+
+/* ---------- A board card ---------- */
+
+.board-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  height: 56px;
+  padding-right: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--color-column);
+  border-top: 1px solid var(--color-raised-highlight);
+  box-shadow: var(--ring-raised), var(--shadow-1);
+}
+
+.board-card:hover {
+  background: var(--color-hover);
+  box-shadow: var(--ring-raised-hover), var(--shadow-1-hover);
+}
+
+.board-card__link {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding-left: var(--space-7);
+  color: var(--color-text);
+  text-decoration: none;
+  font-weight: var(--weight-semibold);
+}
+
+.board-card__link > svg {
+  flex: none;
+}
+
+.board-card[data-sprint='true'] .board-card__link > svg {
+  color: var(--color-rich-green);
+}
+
+/* A long name is cut with "…"; the whole name is the link's tooltip. */
+.board-card__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-card__lock {
+  flex: none;
+  display: inline-flex;
+  color: var(--color-text-muted);
+}
+
+.board-card[data-locked='true'] .board-card__name {
+  color: var(--color-text-soft);
+}
+
+.board-card__menu-button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.board-card__menu-button:hover,
+.board-card__menu-button[aria-expanded='true'] {
+  background: var(--color-pill);
+  color: var(--color-text);
+}
+
+/* ---------- Novo quadro (two steps) and Configurações › Geral › Acesso ---------- */
+.board-dialog__hint {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.board-access {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+/* 1 Quadro · 2 Quem vê, beside the title; the current step filled in. */
+.board-dialog__header .modal__title {
+  flex: none;
+}
+
+.board-steps {
+  display: flex;
+  gap: var(--space-6);
+  margin: 0 auto 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.board-steps__step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.board-steps__number {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--color-control-edge);
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 12px;
+}
+
+.board-steps__step[aria-current='step'] {
+  color: var(--color-text);
+}
+
+.board-steps__step[aria-current='step'] .board-steps__number {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: var(--weight-semibold);
+}
+
+/* Voltar goes back on the left; Criar quadro stays at the right. */
+.board-dialog__back {
+  margin-right: auto;
+}
+
+.board-sprint-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.board-sprint-fields__row {
+  /* One row: the switch with its "?", then Início and Fim (owner request 2026-12-03). The switch
+     sits level with the date boxes, under their labels. */
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-6) var(--space-8);
+}
+.board-sprint-fields__switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--control-height);
+}

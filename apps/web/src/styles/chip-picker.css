@@ -1,0 +1,107 @@
+/*
+ * ChipPicker (components/ChipPicker.tsx): the chosen teams or people as chips, each with its ×,
+ * and a dashed "+ Equipe" that opens the searchable list (fixed to the screen, so the modal's
+ * scrolling body does not cut it off). Board Configurações › Acesso and Novo quadro (owner choice
+ * B3, 2026-12-03). Loaded after search-picker.css, whose add button it reshapes.
+ */
+.chip-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.chip-picker__label {
+  margin: 0;
+}
+
+.chip-picker__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.chip-picker__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip-picker__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  height: 30px;
+  padding: 0 3px 0 var(--space-5);
+  border: 1px solid color-mix(in srgb, var(--color-link) 55%, transparent);
+  border-radius: var(--radius-round);
+  background: color-mix(in srgb, var(--color-link) 14%, transparent);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.chip-picker__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip-picker__note {
+  flex: none;
+  padding: 1px var(--space-3);
+  border-radius: var(--radius-round);
+  background: var(--color-pill);
+  color: var(--color-text-soft);
+  font-size: 11.5px;
+  font-weight: var(--weight-semibold);
+}
+
+.chip-picker__remove {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.chip-picker__remove svg {
+  width: 12px;
+  height: 12px;
+}
+
+.chip-picker__remove:hover:not(:disabled),
+.chip-picker__remove:focus-visible {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+/* The board's last admin: the × stays visible but faint, and its tooltip says why. */
+.chip-picker__remove:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.chip-picker__empty {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.chip-picker .search-picker__icon-button {
+  width: auto;
+  height: 30px;
+  padding: 0 var(--space-5);
+  border: 1px dashed var(--color-control-edge);
+  border-radius: var(--radius-round);
+  font-size: var(--text-sm);
+}

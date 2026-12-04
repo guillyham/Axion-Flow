@@ -1,0 +1,179 @@
+/*
+ * The searchable picker (SearchPicker.tsx) of the new-task form's Quadro, Tipo and Projeto: a
+ * search box on top, then rows with a ✓ column, bold client headings in
+ * Projeto, and for Tipo a bar in the type's colour and its standard time at the right. The field
+ * itself looks like the form's other fields (.new-task__select). Colours come from tokens.css.
+ */
+.search-picker {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.search-picker__field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-picker__field[data-empty] {
+  color: var(--color-text-muted);
+}
+
+.search-picker__field svg {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Room for the × that Quadro and Projeto put before the chevron (.new-task__clear). */
+.new-task__field:has(.new-task__clear) /* The task summary's variant: a small icon button, its list opening leftwards under it. */
+.search-picker--icon {
+  flex: none;
+}
+
+.search-picker__icon-button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.search-picker__icon-button:hover,
+.search-picker__icon-button:focus-visible,
+.search-picker__icon-button[aria-expanded='true'] {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.search-picker--icon .search-picker__popover {
+  left: auto;
+  width: min(340px, 80vw);
+}
+
+.search-picker__value {
+  padding-right: 28px;
+}
+
+.search-picker__value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-picker__popover {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  right: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-lg);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-2);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  overflow: hidden;
+}
+
+.search-picker__search {
+  height: 52px;
+  margin: 0;
+  padding: 0 var(--space-6);
+  border: 0;
+  border-bottom: 1px solid var(--color-popover-edge);
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--color-text);
+}
+
+.search-picker__search::placeholder {
+  color: var(--color-text-muted);
+}
+
+.search-picker__search:focus {
+  outline: none;
+}
+
+.search-picker__list {
+  max-height: 320px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-2) 0;
+}
+
+/* Set apart from the options, and from the highlighted one (--color-hover). */
+.search-picker__heading {
+  padding: var(--space-4) var(--space-6);
+  background: var(--color-bg);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+}
+
+.search-picker__option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 32px;
+  padding: 0 var(--space-6) 0 var(--space-4);
+  cursor: pointer;
+}
+
+.search-picker__option[data-highlighted] {
+  background: var(--color-hover);
+}
+
+.search-picker__option[aria-selected='true'] {
+  background: var(--color-info-tint);
+}
+
+.search-picker__check {
+  flex: none;
+  width: 16px;
+  display: inline-flex;
+  justify-content: center;
+}
+
+/* Tipo: the type's colour as a bar down the row's left edge. */
+.search-picker__bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+}
+
+.search-picker__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tipo: the standard time at the right, small and muted. */
+.search-picker__note {
+  flex: none;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.search-picker__empty {
+  margin: 0;
+  padding: var(--space-5) var(--space-6);
+  color: var(--color-text-muted);
+}

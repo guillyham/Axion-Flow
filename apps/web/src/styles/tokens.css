@@ -1,0 +1,350 @@
+/*
+ * Design tokens: the Fluxo look (docs/design/2026-11-27-fluxo/board.dc.html).
+ *
+ * Components use only these tokens, never literal colours (§25; no-literal-colours.test.ts).
+ *  - :root holds the tokens every theme shares: type, space, radii, sizes, and colours derived
+ *    from the role colours (color-mix), so they follow the theme.
+ *  - One block per theme holds the colour roles, selected by data-theme on <html>. Dark is the
+ *    default (also used when data-theme is missing); light recolours the same roles.
+ * Every text and indicator pair is checked for WCAG AA in both themes by
+ * src/theme/contrast.test.ts. If a pair fails, change the colour, never the threshold.
+ */
+:root {
+  /* Adaptive ink stays absolute so it can contrast with any selected highlight. */
+  --color-highlight-ink-dark: #000000;
+  --color-highlight-ink-light: #ffffff;
+
+  /* Type */
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-condensed: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
+  --text-xs: 11px;
+  --text-sm: 12.5px;
+  --text-md: 13px;
+  --text-base: 14px;
+  --text-card-title: 14.5px;
+  --text-heading: 15px;
+  --text-title: 22px;
+  --text-task-title: 28px;
+  --text-description: 15px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Space, radii, sizes */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-7: 14px;
+  --space-8: 20px;
+  --space-9: 24px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-card: 8px;
+  --radius-lg: 10px;
+  --radius-round: 999px;
+  --bar-height: 46px;
+  --tabbar-height: 48px;
+  --control-height: 32px;
+  /* Column widths with their padding (board.dc.html: 264 or 280 plus 10 on each side). */
+  --backlog-width: 284px;
+  --column-width: 300px;
+  --collapsed-column-width: 48px;
+  --filters-width: 272px;
+  --task-details-width: 380px;
+  --task-window-margin: 32px;
+  --task-window-margin-top: 24px;
+  /* Where a modal with tabs or steps hangs from, so its header stays put as its height changes. */
+  --modal-top: min(10vh, 96px);
+  /* Standard frames for modals that keep one size across their tabs or sections (owner,
+     2026-12-03), so switching never resizes them: medium for a few short sections (Meu perfil),
+     large for editors with wide rows (Configurações do quadro, whose Automações needs the width).
+     A small window shrinks them to fit (dialogs.css). */
+  --modal-frame-medium-width: 760px;
+  --modal-frame-medium-height: 500px;
+  --modal-frame-large-width: 860px;
+  --modal-frame-large-height: 680px;
+
+  /* Urgency tints follow the theme's urgent colour. */
+  --color-urgent-tint: color-mix(in srgb, var(--color-urgent) 10%, transparent);
+  --color-urgent-edge: color-mix(in srgb, var(--color-urgent) 40%, transparent);
+  --color-urgent-glow: color-mix(in srgb, var(--color-urgent) 18%, transparent);
+  /* The task type's chip on the task screen: its colour on a light wash of itself. */
+  --color-type-tint: color-mix(in srgb, var(--color-type) 12%, transparent);
+  --color-live-ring: color-mix(in srgb, var(--color-live) 20%, transparent);
+  /* Registro's tree: one colour per lane of the chain, the people's six, so they follow the theme. */
+  --color-lane-1: var(--color-person-1);
+  --color-lane-2: var(--color-person-2);
+  --color-lane-3: var(--color-person-3);
+  --color-lane-4: var(--color-person-4);
+  --color-lane-5: var(--color-person-5);
+  --color-lane-6: var(--color-person-6);
+  /* Gráficos do sprint (components/sprintCharts/): themed colours under chart names, so each
+     line keeps its meaning in both themes. Columns of the cumulative flow take the people's six;
+     done work is always green, the ideal line and the unrecorded band are muted (in different charts). */
+  --color-chart-ideal: var(--color-text-muted);
+  --color-chart-remaining: var(--color-rich-blue);
+  --color-chart-scope: var(--color-rich-blue);
+  --color-chart-done: var(--color-rich-green);
+  --color-chart-added: var(--color-rich-orange);
+  --color-chart-removed: var(--color-rich-red);
+  --color-chart-average: var(--color-rich-purple);
+  --color-chart-unrecorded: var(--color-text-muted);
+  --color-chart-grid: var(--color-divider);
+  --color-chart-axis: var(--color-text-muted);
+  --color-chart-band-1: var(--color-person-1);
+  --color-chart-band-2: var(--color-person-2);
+  --color-chart-band-3: var(--color-person-3);
+  --color-chart-band-4: var(--color-person-4);
+  --color-chart-band-5: var(--color-person-5);
+  --color-chart-band-6: var(--color-person-6);
+  /* Capacidade's bar: each task type's share has its chip's colour (owner, 2026-12-04); a type
+     without one, and "Outros tipos", are grey. */
+  --color-work-other: var(--color-rich-gray);
+
+  /* The shadow scale's older names, kept so branches written before it still draw their shadows.
+     New code uses --shadow-1 (cards), --shadow-2 (menus, popovers), --shadow-3 (modals). */
+  --shadow-card: var(--shadow-1);
+  --shadow-popover: var(--shadow-2);
+}
+
+/* On a phone-sized window a modal keeps a thin margin, so its content gets the width (window-size
+   sweep, owner report 2026-12-03). */
+@media (max-width: 520px) {
+  :root {
+    --task-window-margin: 12px;
+  }
+}
+
+:root,
+:root[data-theme='dark'] {
+  /* Surfaces */
+  --color-bg: #14161b;
+  --color-bar: #0c0e12;
+  --color-column: #1a1d24;
+  --color-column-edge: #2e3340;
+  --color-field: #14161b;
+  --color-card: #242831;
+  --color-card-edge: #2e3340;
+  --color-popover: #232730;
+  --color-popover-edge: #343a47;
+  --color-hover: #2a2f3a;
+  --color-divider: #262a33;
+  --color-input-edge: #3a4050;
+  --color-control-edge: #454c5c;
+  --color-avatar: #454c5c;
+  /* The current section's link in the top bar (Quadros). */
+  --color-nav-current: #1f232b;
+  /* The board's filter sidebar, and the time bar at the bottom of a card (board.dc.html). */
+  --color-sidebar: #16181e;
+  --color-time-bar: #1c2027;
+  /* The surface ladder (see the light block). Dark keeps the prototype's look: content surfaces on
+     the page colour, raised blocks lifted by their tint and a lighter top edge, no ring. */
+  --color-surface: #14161b;
+  --color-edge: #2e3340;
+  --color-edge-hover: #454c5c;
+  --color-raised-highlight: #2e3340;
+  --color-card-edge-hover: #2e3340;
+
+  /* Text */
+  --color-text: #eef0f4;
+  --color-text-soft: #c4c9d4;
+  --color-text-muted: #9299a8;
+  --color-text-off: #5e6678;
+  --color-link: #7fb0ff;
+
+  /* Actions and states */
+  --color-primary: #eef0f4;
+  --color-on-primary: #14161b;
+  --color-focus: #7fb0ff;
+  --color-urgent: #ff6b6b;
+  --color-on-urgent: #14161b;
+  --color-urgent-card: #2b2026;
+  --color-live: #3ddc97;
+  --color-warning: #f5b544;
+  /* The top bar and tab strip (board.dc.html): a blocked task's alert dot, a side panel's surface
+     (Personalizar cards), the edge of a strip tool whose panel is open. */
+  --color-blocked: #a08bff;
+  /* The ⚠ count on its own red tint: the urgent red, darker in light so it keeps AA. */
+  --color-alert-text: #ff6b6b;
+  --color-panel: #1c1f26;
+  --color-control-active-edge: #5a6170;
+  /* The coloured stripe on a card. Will carry the task type's colour once types exist. */
+  --color-stripe: #8ea6c9;
+  /* A person's avatar on a card: one of six colours, picked from their id (personColour.ts). */
+  --color-person-1: #7fa7e8;
+  --color-person-2: #7cc4a8;
+  --color-person-3: #e39ab8;
+  --color-person-4: #e0b062;
+  --color-person-5: #a99bc9;
+  --color-person-6: #7fb5be;
+  --color-on-person: #14161b;
+
+  /* The task screen (task.dc.html): count pills, comment bubbles, log icons, type chip, avatars. */
+  --color-pill: #313744;
+  --color-own-bubble: #1e2633;
+  --color-own-bubble-edge: #2c3a52;
+  --color-file-box-edge: #2b2f39;
+  --color-info-tint: #22304a;
+  --color-info-text: #a9c7ff;
+  --color-danger-tint: #3a2328;
+  --color-danger-text: #ff8a8a;
+  --color-type: #84b8a2;
+  --color-chain-line: #343a47;
+  --color-chain-done: #5a6170;
+  /* The running timer pill and Registro's play mark (task.dc.html). */
+  --color-on-live: #14161b;
+  --color-live-tint: #173a2c;
+  --color-on-avatar: #14161b;
+  --color-avatar-1: #7fa7e8;
+  --color-avatar-2: #e39ab8;
+  --color-avatar-3: #7cc4a8;
+  --color-avatar-4: #a99bc9;
+
+  /* Description text colours and highlights (rich-text palette, @rr/shared rich-text.ts). */
+  --color-rich-red: #ff8a8a;
+  --color-rich-orange: #ffb066;
+  --color-rich-green: #5fd49a;
+  --color-rich-blue: #7fb0ff;
+  --color-rich-purple: #c3a6ff;
+  --color-rich-gray: #a3aab8;
+  --color-rich-mark-yellow: #4d4210;
+  --color-rich-mark-green: #173f2b;
+  --color-rich-mark-blue: #1d3352;
+  --color-rich-mark-pink: #4a2038;
+
+  /* The Eu and Perfis screens (eu.dc.html, profiles.dc.html): list headings, group boxes, the
+     bars' empty track and a switch's knob. */
+  --color-subtle: #171a20;
+  --color-track: #2b2f39;
+  --color-knob: #eef0f4;
+
+  /* Cards in dark need no shadow or ring: their tint already lifts them off the column. */
+  --shadow-1: 0 0 0 transparent;
+  --shadow-1-hover: 0 0 0 transparent;
+  --shadow-2: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --shadow-3: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --ring-raised: 0 0 0 transparent;
+  --ring-raised-hover: 0 0 0 transparent;
+  --ring-borderless-field: 0 0 0 transparent;
+  /* Under the task window: dims the board. */
+  --color-backdrop: rgba(6, 7, 10, 0.6);
+
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  /* A surface ladder (user, 2026-11-29; light-definition.regression.test.ts), the user's word over
+     the prototype's grey-on-white: a cool grey page; raised surfaces (cards, columns, tabs, panels,
+     menus, modals) white or near-white; a cool grey edge round what is raised, darker on hover;
+     a soft layered shadow scale: --shadow-1 cards, --shadow-2 menus and popovers, --shadow-3
+     modals. Control edges reach 3:1 against what they sit on (WCAG 1.4.11; contrast.test.ts). */
+  /* Surfaces */
+  --color-bg: #edf0f4;
+  --color-surface: #ffffff;
+  --color-bar: #ffffff;
+  --color-column: #f8f9fb;
+  --color-column-edge: #d0d5dd;
+  --color-field: #ffffff;
+  --color-card: #ffffff;
+  --color-card-edge: #d5dae1;
+  --color-card-edge-hover: #a7afbc;
+  --color-popover: #ffffff;
+  --color-popover-edge: #c4cbd5;
+  --color-hover: #eef1f5;
+  --color-divider: #dce0e6;
+  --color-edge: #c4cbd5;
+  --color-edge-hover: #9ca4b2;
+  /* Raised blocks draw their edge with --ring-raised all round, so the top edge dark mode draws
+     takes the block's own colour here. */
+  --color-raised-highlight: var(--color-column);
+  --color-input-edge: #7a8293;
+  --color-control-edge: #7a8293;
+  --color-avatar: #b5bcc8;
+  --color-nav-current: #e8ebf0;
+  --color-sidebar: #fbfcfd;
+  --color-time-bar: #f4f6f8;
+
+  /* Text */
+  --color-text: #14161b;
+  --color-text-soft: #3a4150;
+  --color-text-muted: #4f5666;
+  --color-text-off: #7a8192;
+  --color-link: #1a4fb8;
+
+  /* Actions and states */
+  --color-primary: #14161b;
+  --color-on-primary: #ffffff;
+  --color-focus: #1a4fb8;
+  --color-urgent: #ad2121;
+  --color-on-urgent: #ffffff;
+  --color-urgent-card: #fdf0f0;
+  --color-live: #0a6340;
+  --color-warning: #94600a;
+  --color-blocked: #6a4fe0;
+  --color-alert-text: #a82222;
+  --color-panel: #ffffff;
+  --color-control-active-edge: #9aa1ae;
+  /* The coloured stripe on a card. Will carry the task type's colour once types exist. */
+  --color-stripe: #4b6a99;
+  --color-person-1: #2f63b8;
+  --color-person-2: #1e7a57;
+  --color-person-3: #a8406b;
+  --color-person-4: #8a5a00;
+  --color-person-5: #6650a0;
+  --color-person-6: #2b6f7a;
+  --color-on-person: #ffffff;
+
+  /* The task screen (task.dc.html): count pills, comment bubbles, log icons, type chip, avatars. */
+  --color-pill: #dce0e7;
+  --color-own-bubble: #e8eef8;
+  --color-own-bubble-edge: #dce7fb;
+  --color-file-box-edge: #dde1e7;
+  --color-info-tint: #e4edff;
+  --color-info-text: #1d4fb0;
+  --color-danger-tint: #fce4e4;
+  --color-danger-text: #b42626;
+  --color-type: #215d43;
+  --color-chain-line: #d3d8e0;
+  --color-chain-done: #9aa1ae;
+  --color-on-live: #ffffff;
+  --color-live-tint: #dcf2e7;
+  --color-on-avatar: #ffffff;
+  --color-avatar-1: #3767b8;
+  --color-avatar-2: #b54a78;
+  --color-avatar-3: #287a5c;
+  --color-avatar-4: #6a55a3;
+
+  /* Description text colours and highlights (rich-text palette, @rr/shared rich-text.ts). */
+  --color-rich-red: #a81f1f;
+  --color-rich-orange: #874300;
+  --color-rich-green: #0a6340;
+  --color-rich-blue: #1a4fb8;
+  --color-rich-purple: #7044c9;
+  --color-rich-gray: #5b6273;
+  --color-rich-mark-yellow: #fff1a8;
+  --color-rich-mark-green: #d3f5e0;
+  --color-rich-mark-blue: #dbe8ff;
+  --color-rich-mark-pink: #fde0ec;
+
+  --color-subtle: #f5f7f9;
+  --color-track: #dde1e7;
+  --color-knob: #ffffff;
+
+  /* Each shadow is a tight contact layer plus a wider soft one, so the lift reads without a hard
+     dark blur. Hover lifts a card a step instead of only tinting it. */
+  --shadow-1: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.1);
+  --shadow-1-hover: 0 2px 4px rgba(16, 24, 40, 0.08), 0 6px 14px rgba(16, 24, 40, 0.1);
+  --shadow-2: 0 4px 6px -2px rgba(16, 24, 40, 0.08), 0 12px 24px -4px rgba(16, 24, 40, 0.16);
+  --shadow-3: 0 8px 16px -4px rgba(16, 24, 40, 0.1), 0 24px 48px -12px rgba(16, 24, 40, 0.28);
+  --ring-raised: 0 0 0 1px var(--color-edge);
+  --ring-raised-hover: 0 0 0 1px var(--color-edge-hover);
+  /* Search fields drawn by their fill alone in dark need an edge on white (WCAG 1.4.11). */
+  --ring-borderless-field: inset 0 0 0 1px var(--color-input-edge);
+  --color-backdrop: rgba(16, 20, 28, 0.32);
+
+  color-scheme: light;
+}

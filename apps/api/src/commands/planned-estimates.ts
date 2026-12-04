@@ -1,0 +1,377 @@
+// Planejamento (docs/design/automations/cross-board-chain.md §1): what planning poker agreed for
+// the tasks a board rule will create from this one, one row per type: its hours and, since the
+// owner's combined design (2026-12-03), the person who will do it. The rows show only on tasks a
+// rule could act on (its board, its type), and they come from the rule and the target board's
+// chain, never free text (owner answer 5, 2026-12-03). Whoever may edit the task may fill them in,
+// the same as Estimativa; every change goes to the Registro. Once the rule has created its task,
+// that rule's hours and people are a record, like where it went (owner, 2026-12-03). The person
+// command is in planned-assignees.ts; both write the same step row through `saveStep`.
+import {
+  activePeopleWhoSeeBoard,
+  boardAutomationRuns,
+  boardAutomations,
+  boards,
+  canSeeTask,
+  taskPlannedEstimates,
+  tasks,
+  users,
+  type Tx,
+} from '@rr/db';
+import {
+  AppError,
+  idInput,
+  plannedEstimateBody,
+  type Actor,
+  type TaskPlanningResponse,
+} from '@rr/shared';
+import { alias } from 'drizzle-orm/pg-core';
+import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { rowsOf, targetForTask } from './board-automation-target.js';
+import { defineCommand } from './bus.js';
+import { tasksOfCreatedSteps } from './planned-step-tasks.js';
+import { assertCanWriteTask } from './task-write-access.js';
+import { lockVisibleTask, numberInput, visibleTaskByNumber, type TaskRow } from './tasks.js';
+
+/** The switched-on rules of the task's board that act on its type, oldest first. */
+export async function rulesApplyingTo(tx: Tx, task: Pick<TaskRow, 'boardId' | 'typeId'>) {
+  return tx
+    .select()
+    .from(boardAutomations)
+    .where(
+      and(
+        eq(boardAutomations.boardId, task.boardId),
+        eq(boardAutomations.isEnabled, true),
+        task.typeId === null
+          ? isNull(boardAutomations.taskTypeId)
+          : or(isNull(boardAutomations.taskTypeId), eq(boardAutomations.taskTypeId, task.typeId)),
+      ),
+    )
+    .orderBy(asc(boardAutomations.createdAt), asc(boardAutomations.id));
+}
+
+/** What planning agreed for one type: its hours and its person, each null when not given. */
+export type PlannedStep = {
+  estimateMinutes: number | null;
+  plannedAssignee: { id: string; name: string } | null;
+};
+
+/** The person a step row names; a second join of users, next to the one for `set_by`. */
+const plannedPeople = alias(users, 'planned_people');
+
+/** The task's planned steps by type id (upper case). */
+export async function plannedStepsOf(tx: Tx, taskId: string): Promise<Map<string, PlannedStep>> {
+  const rows = await tx
+    .select({
+      typeId: taskPlannedEstimates.taskTypeId,
+      minutes: taskPlannedEstimates.estimateMinutes,
+      personId: plannedPeople.id,
+      personName: plannedPeople.name,
+    })
+    .from(taskPlannedEstimates)
+    .leftJoin(plannedPeople, eq(plannedPeople.id, taskPlannedEstimates.plannedAssigneeId))
+    .where(eq(taskPlannedEstimates.taskId, taskId));
+  return new Map(
+    rows.map((row) => [
+      row.typeId.toUpperCase(),
+      {
+        estimateMinutes: row.minutes,
+        plannedAssignee:
+          row.personId === null ? null : { id: row.personId, name: row.personName ?? '' },
+      },
+    ]),
+  );
+}
+
+/** The step a type has, or nothing planned. */
+export function stepOf(steps: Map<string, PlannedStep>, typeId: string): PlannedStep {
+  return steps.get(typeId.toUpperCase()) ?? { estimateMinutes: null, plannedAssignee: null };
+}
+
+/**
+ * Who may be picked for a step that goes to `boardId`: the people the assignee pickers offer
+ * there (`activePeopleWhoSeeBoard`, never a bot), with their names. None without a board.
+ */
+export async function assignablePeopleOn(tx: Tx, companyId: string, boardId: string | null) {
+  if (boardId === null) return [];
+  const ids = await activePeopleWhoSeeBoard(tx, companyId, boardId);
+  if (ids.length === 0) return [];
+  return tx
+    .select({ id: users.id, name: users.name })
+    .from(users)
+    .where(inArray(users.id, ids))
+    .orderBy(asc(users.name), asc(users.id));
+}
+
+/** The task the rule's latest run created from `taskId`, while it still exists. */
+async function latestCreatedTask(tx: Tx, automationId: string, taskId: string) {
+  const [run] = await tx
+    .select({ id: tasks.id, number: tasks.number, boardName: boards.name })
+    .from(boardAutomationRuns)
+    .innerJoin(tasks, eq(tasks.id, boardAutomationRuns.createdTaskId))
+    .leftJoin(boards, eq(boards.id, boardAutomationRuns.targetBoardId))
+    .where(
+      and(
+        eq(boardAutomationRuns.automationId, automationId),
+        eq(boardAutomationRuns.taskId, taskId),
+        eq(boardAutomationRuns.outcome, 'created'),
+      ),
+    )
+    .orderBy(desc(boardAutomationRuns.ranAt))
+    .limit(1);
+  return run ?? null;
+}
+
+/**
+ * The task the rule already created from `taskId` (its latest run that created one) and the board
+ * it went to, or null while it has created none. A created task deleted since does not count, so
+ * the choice opens again for the next delivery. The number only for whoever sees that task.
+ */
+export async function taskCreatedByRule(
+  tx: Tx,
+  actor: Actor,
+  automationId: string,
+  taskId: string,
+): Promise<{ number: number | null; boardName: string | null } | null> {
+  const created = await latestCreatedTask(tx, automationId, taskId);
+  if (!created) return null;
+  const isVisible = await canSeeTask(tx, actor, created.id);
+  return { number: isVisible ? created.number : null, boardName: created.boardName };
+}
+
+/**
+ * One group per rule that applies: where it goes today (the board chosen on the task, else the
+ * rule's target), the task it already created if any, who may be picked for it, and its rows, with
+ * their hours and people and, once created, their tasks.
+ */
+async function planningGroups(tx: Tx, actor: Actor, task: TaskRow, now: Date) {
+  const steps = await plannedStepsOf(tx, task.id);
+  const groups: TaskPlanningResponse['groups'] = [];
+  for (const rule of await rulesApplyingTo(tx, task)) {
+    const { target, ruleTarget, chosenBoardId } = await targetForTask(
+      tx,
+      task.companyId,
+      rule,
+      task.id,
+      now,
+    );
+    const rows = await rowsOf(tx, rule.createdTypeId, target?.id ?? null);
+    const created = await latestCreatedTask(tx, rule.id, task.id);
+    const stepTasks = created ? await tasksOfCreatedSteps(tx, actor, created.id) : new Map();
+    const isCreatedVisible = created !== null && (await canSeeTask(tx, actor, created.id));
+    groups.push({
+      automationId: rule.id,
+      automationName: rule.name,
+      targetMode: rule.targetMode,
+      target,
+      ruleTarget,
+      chosenBoardId,
+      createdTask: created && {
+        number: isCreatedVisible ? created.number : null,
+        boardName: created.boardName,
+      },
+      assignablePeople: await assignablePeopleOn(tx, task.companyId, target?.id ?? null),
+      rows: rows.map((row) => ({
+        ...row,
+        ...stepOf(steps, row.typeId),
+        task: stepTasks.get(row.typeId.toUpperCase()) ?? null,
+      })),
+    });
+  }
+  return groups;
+}
+
+type PlanningGroup = Awaited<ReturnType<typeof planningGroups>>[number];
+
+/**
+ * The rule group and row that plan `taskTypeId` on the task, for a command about to change that
+ * step; null when no rule that applies creates the type (anymore). A rule that creates the type and
+ * has already created its task from this one makes the step a record: `planned_estimate_locked`
+ * (409), since the created task's estimate and assignee came from it.
+ */
+export async function plannedRowFor(
+  tx: Tx,
+  actor: Actor,
+  task: TaskRow,
+  taskTypeId: string,
+  now: Date,
+): Promise<{ group: PlanningGroup; row: PlanningGroup['rows'][number] } | null> {
+  const groups = await planningGroups(tx, actor, task, now);
+  const isSameType = (row: { typeId: string }) =>
+    row.typeId.toUpperCase() === taskTypeId.toUpperCase();
+  const groupsWithType = groups.filter((group) => group.rows.some(isSameType));
+  if (groupsWithType.some((group) => group.createdTask !== null)) {
+    throw new AppError('planned_estimate_locked', 409, { taskTypeId });
+  }
+  const group = groupsWithType[0];
+  const row = group?.rows.find(isSameType);
+  return group && row ? { group, row } : null;
+}
+
+/**
+ * Writes one step's row: its hours and person as given, who changed it and when. A step with
+ * neither is deleted, so a row always plans something (`task_planned_estimates_has_plan_check`).
+ */
+export async function saveStep(
+  tx: Tx,
+  task: TaskRow,
+  typeId: string,
+  step: { estimateMinutes: number | null; plannedAssigneeId: string | null },
+  setBy: string,
+  now: Date,
+) {
+  const ofThisStep = and(
+    eq(taskPlannedEstimates.taskId, task.id),
+    eq(taskPlannedEstimates.taskTypeId, typeId),
+  );
+  if (step.estimateMinutes === null && step.plannedAssigneeId === null) {
+    await tx.delete(taskPlannedEstimates).where(ofThisStep);
+    return;
+  }
+  await tx
+    .insert(taskPlannedEstimates)
+    .values({
+      companyId: task.companyId,
+      taskId: task.id,
+      taskTypeId: typeId,
+      ...step,
+      setBy,
+      setAt: now,
+    })
+    .onConflictDoUpdate({
+      target: [taskPlannedEstimates.taskId, taskPlannedEstimates.taskTypeId],
+      set: { ...step, setBy, setAt: now },
+    });
+}
+
+/** The row a step already has, if any. */
+export async function savedStep(tx: Tx, taskId: string, taskTypeId: string) {
+  const [existing] = await tx
+    .select()
+    .from(taskPlannedEstimates)
+    .where(
+      and(eq(taskPlannedEstimates.taskId, taskId), eq(taskPlannedEstimates.taskTypeId, taskTypeId)),
+    );
+  return existing ?? null;
+}
+
+/** The person writing Planejamento; only people do (a row records who agreed it). */
+export function plannerOf(actor: Actor): string {
+  const userId = actor.kind === 'user' ? actor.userId : null;
+  if (userId === null) throw new AppError('forbidden', 403);
+  return userId;
+}
+
+/** Whether the actor may write the task (and so change its Planejamento). */
+async function mayWrite(tx: Tx, actor: Actor, task: TaskRow): Promise<boolean> {
+  try {
+    await assertCanWriteTask(tx, actor, task);
+    return true;
+  } catch (error) {
+    if (error instanceof AppError && error.code === 'forbidden') return false;
+    throw error;
+  }
+}
+
+/**
+ * The task whose Planejamento gave `task` its hours: the source of the run that created it or, for
+ * a follow-up, the run that created its main task. Null when no board rule is behind it.
+ */
+async function plannedSourceOf(tx: Tx, actor: Actor, task: TaskRow) {
+  const createdIds = task.mainTaskId === null ? [task.id] : [task.id, task.mainTaskId];
+  const [run] = await tx
+    .select({ sourceId: boardAutomationRuns.taskId, sourceNumber: tasks.number })
+    .from(boardAutomationRuns)
+    .innerJoin(tasks, eq(tasks.id, boardAutomationRuns.taskId))
+    .where(inArray(boardAutomationRuns.createdTaskId, createdIds))
+    .limit(1);
+  if (!run) return null;
+  const isVisible = await canSeeTask(tx, actor, run.sourceId);
+  return { taskNumber: isVisible ? run.sourceNumber : null };
+}
+
+/**
+ * The Planejamento section of the task numbered `number`, for whoever sees it: no groups when no
+ * board rule applies (the panel hides the section). A hidden task → `not_found`.
+ */
+export async function readTaskPlanning(
+  tx: Tx,
+  actor: Actor,
+  number: number,
+  now: Date,
+): Promise<TaskPlanningResponse> {
+  const task = await visibleTaskByNumber(tx, actor, number);
+  const groups = await planningGroups(tx, actor, task, now);
+  const plannedFrom = await plannedSourceOf(tx, actor, task);
+  if (groups.length === 0) return { groups, lastChange: null, canEdit: false, plannedFrom };
+  const [latest] = await tx
+    .select({
+      at: taskPlannedEstimates.setAt,
+      byId: users.id,
+      byName: users.name,
+    })
+    .from(taskPlannedEstimates)
+    .innerJoin(users, eq(users.id, taskPlannedEstimates.setBy))
+    .where(eq(taskPlannedEstimates.taskId, task.id))
+    .orderBy(desc(taskPlannedEstimates.setAt))
+    .limit(1);
+  return {
+    groups,
+    lastChange: latest
+      ? { by: { id: latest.byId, name: latest.byName }, at: latest.at.toISOString() }
+      : null,
+    canEdit: await mayWrite(tx, actor, task),
+    plannedFrom,
+  };
+}
+
+/**
+ * Sets, changes or clears (null) the planned hours for one type on a task. Input: `{ number,
+ * taskTypeId, estimateMinutes }`. For whoever may write the task (as for Estimativa); a hidden
+ * task → `not_found`, a follower → `forbidden`. The type must be a row of a rule that applies to
+ * the task (`invalid_planned_type`, 422), except to clear hours left from a rule changed since.
+ * Allowed on a finished task: the hours are about the work still to come, and a rule set to "Não
+ * criar e avisar" asks for them after delivery. Refused once a rule that creates this type has
+ * created its task from this one (`planned_estimate_locked`, 409): its estimate came from them.
+ * Clearing the hours keeps the step's person. Emits `task.planned_estimate_set`; nothing when the
+ * hours are already those.
+ */
+export const setPlannedEstimate = defineCommand({
+  name: 'tasks.setPlannedEstimate',
+  input: plannedEstimateBody.extend({ number: numberInput, taskTypeId: idInput }),
+  async run(tx, ctx, input, io): Promise<{ changed: boolean }> {
+    const { actor } = ctx;
+    const task = await lockVisibleTask(tx, actor, input.number);
+    const existing = await savedStep(tx, task.id, input.taskTypeId);
+    const before = existing?.estimateMinutes ?? null;
+    if (before === input.estimateMinutes) return { changed: false };
+
+    const planned = await plannedRowFor(tx, actor, task, input.taskTypeId, ctx.now);
+    let typeId = existing?.taskTypeId ?? null;
+    if (input.estimateMinutes !== null) {
+      if (!planned) {
+        throw new AppError('invalid_planned_type', 422, { taskTypeId: input.taskTypeId });
+      }
+      typeId = planned.row.typeId;
+    }
+    if (typeId === null) return { changed: false };
+
+    await saveStep(
+      tx,
+      task,
+      typeId,
+      {
+        estimateMinutes: input.estimateMinutes,
+        plannedAssigneeId: existing?.plannedAssigneeId ?? null,
+      },
+      plannerOf(actor),
+      ctx.now,
+    );
+    io.emit({
+      type: 'task.planned_estimate_set',
+      entityType: 'task',
+      entityId: task.id,
+      payload: { taskTypeId: typeId, before, after: input.estimateMinutes },
+    });
+    return { changed: true };
+  },
+});

@@ -1,0 +1,826 @@
+/* Structure of the shell and the board. Colours, type and sizes come from tokens.css only. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Scrollbars stay out of the way everywhere (user request 2026-11-29: "no one likes to see
+   them"): thin, with no track, and the thumb shows only while the pointer is over the area that
+   scrolls. Keyboard, wheel and touch scrolling are unchanged. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+*:hover {
+  scrollbar-color: var(--color-edge-hover) transparent;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.icon {
+  flex: none;
+}
+
+/* ---------- Shell ---------- */
+.shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  flex: none;
+  position: relative;
+  z-index: 20;
+  background: var(--color-bar);
+}
+
+.topbar__row {
+  height: var(--bar-height);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-8);
+}
+
+/* Icon-only control in the top bar (theme button); its aria-label says what it does. */
+.icon-button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--color-hover);
+}
+
+.topbar__end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.live-status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-round);
+  background: var(--color-text-off);
+}
+
+.live-status[data-status='live'] .live-status__dot {
+  background: var(--color-live);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-live) 20%, transparent);
+}
+
+.live-status[data-status='reconnecting'] .live-status__dot {
+  background: var(--color-warning);
+}
+
+.account {
+  position: relative;
+}
+
+/* Meu perfil's photo fills whatever round avatar it is in, cropped to the circle. */
+.avatar__photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+/* A wrapper that only hides the photo or initials from screen readers takes no box of its own.
+   It still passes the avatar's rounding down, or the photo inside (border-radius: inherit) would
+   inherit 0 from it and show square on board cards. */
+.avatar__face {
+  display: contents;
+  border-radius: inherit;
+}
+
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-round);
+  border: 0;
+  padding: 0;
+  background: var(--color-avatar);
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: var(--weight-bold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.menu {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  z-index: 30;
+  min-width: 240px;
+  padding: var(--space-3);
+  background: var(--color-popover);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.menu__header {
+  padding: var(--space-4) var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-popover-edge);
+  margin-bottom: var(--space-2);
+}
+
+.menu__name {
+  font-weight: var(--weight-semibold);
+}
+
+.menu__sub {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.menu__item {
+  width: 100%;
+  height: 36px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-size: 13.5px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-4);
+  text-align: left;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.menu__item:hover,
+.menu__item:focus-visible,
+.menu__item[aria-current='page'] {
+  background: var(--color-hover);
+}
+
+.menu__label {
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.tabbar {
+  height: var(--tabbar-height);
+  display: flex;
+  align-items: flex-end;
+  padding: 0 var(--space-8);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+/* ---------- Tab strip: the board tab, then the task tabs (task.dc.html) ---------- */
+.tab-strip {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.tab-strip__separator {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--space-3);
+  background: var(--color-divider);
+}
+
+.tab-strip__tabs {
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  margin-bottom: -1px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.tab-strip__tabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* The face shared by the board tab and the task tabs; the current one is 2px taller, on the page
+   background, with its bottom edge open onto the page. */
+.board-tab,
+.task-tab {
+  position: relative;
+  flex: none;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  background: var(--color-column);
+  border: 1px solid var(--color-divider);
+  border-bottom: 0;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+}
+
+.board-tab {
+  margin-bottom: -1px;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+}
+
+.board-tab--current,
+.task-tab--current {
+  height: 36px;
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-bg);
+  box-shadow: inset 0 2px 0 var(--color-text);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.board-tab__link {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-4) 0 var(--space-6);
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.board-tab__separator {
+  width: 1px;
+  height: 16px;
+  background: var(--color-divider);
+}
+
+.board-tab__switch {
+  height: 100%;
+  width: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0 var(--radius-card) 0 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.board-tab__switch:hover,
+.task-tab__close:hover {
+  background: var(--color-hover);
+}
+
+.task-tab {
+  width: 220px;
+  padding: 0 var(--space-2) 0 0;
+}
+
+.task-tab__link {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-left: var(--space-5);
+  color: inherit;
+  text-decoration: none;
+}
+
+.task-tab__mark {
+  flex: none;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--stripe, var(--color-stripe));
+}
+
+.task-tab__number {
+  flex: none;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.task-tab__title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-tab__close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* A tab a click added while the person stayed on the screen (components/tabArrival.ts): a tint
+   and an outline in the focus colour that fade out, so the eye finds where the task went. The
+   duration matches TAB_ARRIVAL_MS. */
+.task-tab__arrival {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-focus) 22%, transparent);
+  box-shadow: inset 0 0 0 2px var(--color-focus);
+  animation: task-tab-arrival 1600ms ease-out forwards;
+}
+
+@keyframes task-tab-arrival {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-tab__arrival {
+    animation: none;
+  }
+}
+
+.tabs-all {
+  position: relative;
+  flex: none;
+  align-self: center;
+  margin-left: var(--space-2);
+}
+
+.tabs-all__pill {
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-round);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabs-all__pill:hover,
+.tabs-all__pill[aria-expanded='true'] {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.tabs-all__menu {
+  top: 32px;
+  width: 440px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.tabs-all__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tabs-all__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tabs-all__link {
+  flex: 1;
+  min-width: 0;
+  text-decoration: none;
+}
+
+/* A task title on the board opens the task's tab. */
+.task-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.task-link:hover {
+  text-decoration: underline;
+}
+
+.page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.page--padded {
+  padding: var(--space-9);
+}
+
+.page-title {
+  margin: 0 0 var(--space-7);
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+}
+
+.notice {
+  color: var(--color-text-muted);
+}
+
+.error-text {
+  color: var(--color-urgent);
+  font-size: var(--text-md);
+}
+
+/* ---------- Buttons and fields ---------- */
+.button {
+  height: var(--control-height);
+  padding: 0 var(--space-7);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.button--ghost {
+  background: transparent;
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+
+/* A second action next to the main one (Cancelar beside Criar tarefa). */
+.button--outline {
+  border: 1px solid var(--color-input-edge);
+  background: transparent;
+  color: var(--color-text);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-size: var(--text-md);
+  color: var(--color-text-soft);
+}
+
+.input {
+  height: 36px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-input-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-column);
+  color: var(--color-text);
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+
+.input::placeholder {
+  color: var(--color-text-muted);
+}
+
+/* A multiline field uses its rows, with the same typeface and comfortable line inset as inputs. */
+textarea.input {
+  height: auto;
+  min-height: 36px;
+  padding-block: var(--space-4);
+  resize: vertical;
+}
+
+/* ---------- Login ---------- */
+/* The user's sketch (2026-11-29): the image fills the screen, and a panel down the right side holds
+   the brand at the top and the form under it. The image is the same in both themes, like a photo;
+   the panel follows the theme, with an edge and a shadow so it stands off the image in light mode
+   too. Below 760 px the image goes and the panel takes the whole width. */
+.login {
+  min-height: 100%;
+  display: flex;
+  background: var(--color-bg);
+}
+
+.login__image {
+  flex: 1;
+  background: var(--color-bg) url('/login-background.svg') center / cover no-repeat;
+}
+
+.login__panel {
+  width: 440px;
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 0 48px 48px;
+  background: var(--color-popover);
+  border-left: 1px solid var(--color-popover-edge);
+  box-shadow: var(--shadow-2);
+}
+
+@media (max-width: 760px) {
+  .login__image {
+    display: none;
+  }
+
+  .login__panel {
+    width: 100%;
+    padding: 0 16px 32px;
+    border-left: 0;
+    box-shadow: none;
+  }
+}
+
+/* The top of the panel, set off by a line like the sketch's first box. */
+.login__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: 48px 0 32px;
+  margin-bottom: 40px;
+  border-bottom: 1px solid var(--color-popover-edge);
+}
+
+.login__logo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* The Axion Flow logo in the text colour, black or white with the theme (src/brand/). */
+.login__mark {
+  width: 48px;
+  height: 48px;
+  color: var(--color-text);
+}
+
+.login__wordmark {
+  height: 28px;
+  width: auto;
+  color: var(--color-text);
+}
+
+.login__tagline {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+
+/* The form sits on the panel itself: the panel is already the raised surface. Centred in the
+   height left under the brand, not right under it (user request 2026-11-29: "move it down"). */
+.login__form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-block: auto;
+}
+
+.login__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.login__title {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+}
+
+.login__subtitle {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+
+.login__field {
+  font-weight: var(--weight-medium);
+}
+
+.login__input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  background: var(--color-field);
+  font-weight: var(--weight-regular);
+}
+
+/* A ring instead of the page-wide outline: it hugs the field's own corners. */
+.login__input:focus-visible {
+  outline: none;
+  border-color: var(--color-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-focus) 30%, transparent);
+}
+
+.login__input[aria-invalid='true'] {
+  border-color: var(--color-urgent);
+}
+
+.login__password {
+  position: relative;
+}
+
+.login__password .login__input {
+  padding-right: 44px;
+}
+
+.login__eye {
+  position: absolute;
+  top: 50%;
+  right: var(--space-2);
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.login__eye:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.login__error {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 10px 12px;
+  border: 1px solid var(--color-urgent-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-urgent-tint);
+  color: var(--color-urgent);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+.login__error .icon {
+  flex: none;
+}
+
+/* The main action in the link colour: the app's primary is near-white in dark, which read as a
+   plain white bar here. */
+.login__submit {
+  height: 40px;
+  margin-top: var(--space-2);
+  background: var(--color-link);
+  color: var(--color-bg);
+}
+
+.login__submit:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-link) 88%, var(--color-text));
+}
+
+/* ---------- Board list ---------- */
+.board-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-6);
+}
+
+/* ---------- Board: see board.css ---------- */
+
+.menu--start {
+  left: 0;
+  right: auto;
+  width: 280px;
+}
+
+.board-problem {
+  margin: 0;
+  padding: var(--space-4) var(--space-9) 0;
+}
+
+/* ---------- Help (?): components/HelpTip.tsx ---------- */
+.help-tip {
+  position: relative;
+  display: inline-flex;
+}
+
+.help-tip__button {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-round);
+  background: var(--color-text-muted);
+  color: var(--color-column);
+  font-size: 11px;
+  font-weight: var(--weight-bold);
+  line-height: 16px;
+  cursor: help;
+}
+
+.help-tip__bubble {
+  /* Fixed to the screen and placed inside the window by HelpTip.tsx (useScreenPlacement). */
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: max-content;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-2);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  line-height: 1.45;
+  visibility: hidden;
+}
+
+.help-tip__text {
+  display: block;
+  max-width: 260px;
+}
+
+.help-tip[data-open] .help-tip__bubble {
+  visibility: visible;
+}

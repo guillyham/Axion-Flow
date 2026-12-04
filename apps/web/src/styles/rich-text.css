@@ -1,0 +1,467 @@
+/*
+ * The description's rich-text editor (RichTextEditor.tsx): a toolbar of line icons in groups with
+ * thin dividers, then the text box.
+ * Colours come from tokens.css only. Used in the new-task form and on the task screen.
+ */
+
+.rich-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Full screen: the editor over everything, until Esc or the shrink button. */
+.rich-text[data-expanded] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  padding: var(--space-8) var(--space-9);
+  background: var(--color-bg);
+}
+
+/* ---------- Toolbar ---------- */
+.rich-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: var(--space-3);
+  color: var(--color-text-soft);
+}
+
+.rich-toolbar__group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-3);
+  border-right: 1px solid var(--color-divider);
+}
+
+.rich-toolbar__group:first-child {
+  padding-left: 0;
+}
+
+/* No divider before full screen, which stands apart at the end of the row. */
+.rich-toolbar__group:has(+ .rich-toolbar__end) {
+  border-right: 0;
+}
+
+/* Full screen at the right end of the row. */
+.rich-toolbar__end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+
+/* Código / Visual: icon and word, as it names the view it opens rather than a style. */
+.rich-toolbar__mode {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-right: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.rich-toolbar__mode:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.rich-toolbar__mode:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+/* 26px wide (28 tall), so the whole row, # for task links included, fits beside the form's labels
+   on one line as in Runrun.it. */
+.rich-toolbar__button {
+  width: 26px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.rich-toolbar__button:hover:not(:disabled) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.rich-toolbar__button[aria-pressed='true'] {
+  background: var(--color-pill);
+  color: var(--color-text);
+}
+
+.rich-toolbar__button:disabled {
+  color: var(--color-text-off);
+  cursor: default;
+}
+
+.rich-toolbar .select-box {
+  width: 96px;
+}
+
+.rich-toolbar .select-box svg {
+  right: var(--space-3);
+}
+
+.rich-toolbar__style {
+  height: 28px;
+  /* Tight, so "Parágrafo" fits the narrow select that keeps the toolbar on one row. */
+  padding-left: var(--space-3);
+  padding-right: 22px;
+  border-color: transparent;
+  background: transparent;
+  font-size: var(--text-md);
+  color: var(--color-text);
+}
+
+.rich-toolbar__style:hover {
+  border-color: var(--color-input-edge);
+}
+
+/* ---------- Toolbar menus: colours, alignment, link ---------- */
+.rich-menu {
+  position: relative;
+}
+
+.rich-menu__popover {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  z-index: 6;
+  padding: var(--space-4);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-lg);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-2);
+  color: var(--color-text);
+}
+
+.rich-menu__row {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.rich-menu__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 340px;
+}
+
+.rich-menu__address {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-height);
+  background: var(--color-field);
+  font-size: var(--text-md);
+}
+
+/* ---------- The text ---------- */
+.rich-text__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Código keeps the editor mounted but hidden; this class sets display, so hidden needs saying. */
+.rich-text__body[hidden] {
+  display: none;
+}
+
+/* Código: the description as Markdown, in the same frame as the visual editor. */
+.rich-text__source {
+  flex: 1;
+  min-height: 130px;
+  field-sizing: content;
+  resize: vertical;
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--color-input-edge);
+  border-radius: var(--radius-sm);
+  background: var(--color-field);
+  color: var(--color-text);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  tab-size: 2;
+}
+
+.rich-text__source:focus-visible {
+  outline: none;
+  border-color: var(--color-focus);
+  box-shadow: 0 0 0 1px var(--color-focus);
+}
+
+.rich-text__content {
+  flex: 1;
+  min-height: 130px;
+  overflow-y: auto;
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--color-input-edge);
+  border-radius: var(--radius-sm);
+  background: var(--color-field);
+  color: var(--color-text);
+  font-size: var(--text-base);
+  line-height: 1.55;
+  outline: none;
+}
+
+.rich-text__content:focus-visible {
+  border-color: var(--color-focus);
+  box-shadow: 0 0 0 1px var(--color-focus);
+}
+
+.rich-text__content > :first-child {
+  margin-top: 0;
+}
+
+.rich-text__content > :last-child {
+  margin-bottom: 0;
+}
+
+.rich-text__content p {
+  margin: 0 0 var(--space-3);
+}
+
+.rich-text__content h1,
+.rich-text__content h2,
+.rich-text__content h3 {
+  margin: var(--space-6) 0 var(--space-3);
+  line-height: 1.3;
+  font-weight: var(--weight-semibold);
+}
+
+.rich-text__content h1 {
+  font-size: 22px;
+}
+
+.rich-text__content h2 {
+  font-size: 18px;
+}
+
+.rich-text__content h3 {
+  font-size: 16px;
+}
+
+.rich-text__content a {
+  color: var(--color-link);
+}
+
+.rich-text__content blockquote {
+  margin: 0 0 var(--space-4);
+  padding-left: var(--space-6);
+  border-left: 3px solid var(--color-control-edge);
+  color: var(--color-text-soft);
+}
+
+.rich-text__content code {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-pill);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.92em;
+}
+
+.rich-text__content pre {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-md);
+  background: var(--color-column);
+  overflow-x: auto;
+}
+
+.rich-text__content pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.rich-text__content mark {
+  padding: 0 var(--space-1);
+  border-radius: 2px;
+  color: inherit;
+}
+
+/* View-only ink also covers links and explicit text colours inside a highlight. */
+.rich-text__content .adaptive-highlight-text,
+.rich-text__content .adaptive-highlight-text * {
+  color: var(--adaptive-highlight-text) !important;
+}
+
+.rich-text__content ul,
+.rich-text__content ol {
+  margin: 0 0 var(--space-4);
+  padding-left: 22px;
+}
+
+.rich-text__content ul[data-type='taskList'] {
+  padding-left: 0;
+  list-style: none;
+}
+
+.rich-text__content ul[data-type='taskList'] > li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+/*
+ * Each item's parts, by position: the editor draws its checklist items without data-type (only
+ * the stored HTML has it), so a rule on [data-type='taskItem'] put the box on one line and the
+ * text on the next. Regression: task-links.spec.ts.
+ */
+.rich-text__content ul[data-type='taskList'] > li > label {
+  flex: none;
+  margin-top: 3px;
+}
+
+.rich-text__content ul[data-type='taskList'] > li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.rich-text__content ul[data-type='taskList'] > li[data-checked='true'] > div {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+/* ---------- Task links (TaskLinkView.tsx) and the # picker (TaskLinkPicker.tsx) ---------- */
+.rich-text__content .task-link {
+  color: var(--color-link);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.rich-text__content .task-link__number {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A delivered task: its link reads as done. */
+.rich-text__content .task-link[data-closed] {
+  text-decoration: line-through;
+}
+
+/* A task the reader cannot see (or that is gone): its number alone, as plain text. */
+.rich-text__content .task-link--unknown {
+  color: var(--color-text-muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+.rich-text__content .task-link-node.ProseMirror-selectednode {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--color-focus);
+}
+
+.task-link-picker__host {
+  z-index: 60;
+  width: 420px;
+  max-width: calc(100vw - 32px);
+}
+
+.task-link-picker {
+  padding: var(--space-3);
+  background: var(--color-popover);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
+}
+
+/* The filter row on top of the list: small toggles, the pressed ones in the primary colour. */
+.task-link-picker__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-popover-edge);
+}
+
+.task-link-picker__filter {
+  height: 26px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-control-edge);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.task-link-picker__filter:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.task-link-picker__filter[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 18%, transparent);
+  color: var(--color-text);
+}
+
+.task-link-picker__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-link-picker__option {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.task-link-picker__option:hover,
+.task-link-picker__option[aria-selected='true'] {
+  background: var(--color-hover);
+}
+
+.task-link-picker__number {
+  flex: none;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.task-link-picker__title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-link-picker__empty {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+
+/* The placeholder Tiptap puts on the empty first line. */
+.rich-text__content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}

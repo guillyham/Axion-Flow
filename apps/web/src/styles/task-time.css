@@ -1,0 +1,350 @@
+/*
+ * Time on the task screen (task.dc.html): the timer pill in the details column's top row, Tempo
+ * trabalhado, and the Ajustar tempo dialog. Colours, type and sizes come from tokens.css only.
+ */
+
+/* ---------- Timer pill: play or pause and the time, green while running ---------- */
+.timer-pill {
+  height: 40px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--color-pill);
+  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-5);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+
+.timer-pill:hover {
+  background: var(--color-hover);
+}
+
+.timer-pill[data-running='true'] {
+  background: var(--color-live);
+  color: var(--color-on-live);
+}
+
+.timer-pill__time {
+  font-family: var(--font-condensed);
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Tempo trabalhado ---------- */
+.time-worked {
+  padding-top: 16px;
+  border-top: 1px solid var(--color-divider);
+}
+
+.time-worked__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.time-worked__heading {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.time-worked__adjust {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.time-worked__adjust:hover {
+  background: var(--color-hover);
+}
+
+.time-worked__total {
+  margin: var(--space-3) 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.time-worked__worked {
+  font-family: var(--font-condensed);
+  font-size: 26px;
+  font-weight: var(--weight-semibold);
+}
+
+.time-worked__estimate,
+.time-worked__left {
+  color: var(--color-text-muted);
+}
+
+.time-worked__bar {
+  height: 6px;
+  margin: var(--space-5) 0 var(--space-4);
+  border-radius: 3px;
+  background: var(--color-chain-line);
+  overflow: hidden;
+}
+
+.time-worked__fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--color-live);
+}
+
+.time-worked__left {
+  margin: 0;
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Past the estimate: the bar and the "Excedeu" line turn the urgent red. */
+.time-worked__bar[data-over] .time-worked__fill {
+  background: var(--color-urgent);
+}
+
+.time-worked__left[data-over] {
+  color: var(--color-urgent);
+  font-weight: var(--weight-semibold);
+}
+
+/* ---------- Ajustar tempo ---------- */
+/* Two classes: .modal (dialogs.css, loaded later) sets no padding. */
+.modal.adjust-time {
+  width: min(480px, calc(100vw - 2 * var(--task-window-margin)));
+  box-sizing: border-box;
+  padding: 22px var(--space-9) var(--space-8);
+  border-radius: 12px;
+}
+
+.adjust-time[open] {
+  gap: 18px;
+}
+
+.adjust-time__head {
+  display: flex;
+  align-items: flex-start;
+}
+
+.adjust-time__current {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-md);
+  color: var(--color-text-muted);
+}
+
+.adjust-time__close {
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.adjust-time__close:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.adjust-time__entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-5);
+}
+
+.adjust-time__sign {
+  flex: none;
+  display: flex;
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.adjust-time__sign-button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 20px;
+  font-weight: var(--weight-bold);
+}
+
+.adjust-time__sign-button + .adjust-time__sign-button {
+  border-left: 1px solid var(--color-control-edge);
+}
+
+.adjust-time__sign-button[data-sign='plus'][aria-pressed='true'] {
+  background: var(--color-live);
+  color: var(--color-on-live);
+}
+
+.adjust-time__sign-button[data-sign='minus'][aria-pressed='true'] {
+  background: var(--color-danger-text);
+  color: var(--color-bg);
+}
+
+.adjust-time__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.adjust-time__input {
+  width: 64px;
+  height: 44px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-field);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.adjust-time__input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.adjust-time__colon {
+  padding-bottom: 9px;
+  font-size: 20px;
+  color: var(--color-text-muted);
+}
+
+.adjust-time__apply {
+  height: 44px;
+  margin-left: auto;
+  padding: 0 18px;
+  font-size: var(--text-base);
+}
+
+.adjust-time__preview,
+.adjust-time__note {
+  margin: -8px 0 0;
+  font-size: var(--text-md);
+  color: var(--color-text-muted);
+}
+
+.adjust-time__new-total {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.adjust-time__history {
+  padding-top: var(--space-7);
+  border-top: 1px solid var(--color-divider);
+}
+
+.adjust-time__history-title {
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.adjust-time__daily-note {
+  margin: 0 0 var(--space-5);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.adjust-time__daily-scroll {
+  max-height: 220px;
+  overflow: auto;
+}
+
+.adjust-time__daily-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.adjust-time__daily-table th,
+.adjust-time__daily-table td {
+  padding: var(--space-3);
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.adjust-time__daily-table th:first-child,
+.adjust-time__daily-table td:first-child {
+  text-align: left;
+}
+
+.adjust-time__daily-table th {
+  position: sticky;
+  top: 0;
+  background: var(--color-popover);
+}
+
+.adjust-time__daily-total {
+  font-weight: var(--weight-semibold);
+}
+
+.adjust-time__empty {
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--color-text-muted);
+}
+
+.adjust-time__list {
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  font-size: 13.5px;
+}
+
+.adjust-time__item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-5);
+}
+
+.adjust-time__delta {
+  width: 56px;
+  flex: none;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-live);
+}
+
+.adjust-time__delta[data-sign='minus'] {
+  color: var(--color-danger-text);
+}
+
+.adjust-time__who {
+  font-weight: var(--weight-semibold);
+}
+
+.adjust-time__when {
+  color: var(--color-text-muted);
+}

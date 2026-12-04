@@ -1,0 +1,395 @@
+/*
+ * Configurações do quadro › Automações › Criar em outro quadro (docs/design/automations/
+ * d-quadro-outros.html and its renders): the rules on the left, the builder on the right, both in
+ * the guided-builder look of Eu › Automações (personal-automations.css supplies the cards, steps,
+ * chips, Em resumo and footer); this file adds the two-column layout inside the modal, the action
+ * card with its fields, radios and table of tasks, and the blue note. Colours come from tokens.css
+ * only; in light mode every raised surface keeps its edge and shadow.
+ *
+ * Also the task's Planejamento section (e-fluxo-planejamento.html), which shares the warning tone.
+ */
+.cross-board {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.cross-board > .error-text {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .cross-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cross-board__list-note {
+  margin: var(--space-7) 0 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.cross-board__list-note strong {
+  color: var(--color-text);
+}
+
+.cross-board__warn {
+  color: var(--color-warning);
+}
+
+.cross-board__builder {
+  padding: 18px var(--space-8);
+}
+
+.cross-board__hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.cross-board__params {
+  margin: 0;
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+}
+
+/* Quando's chip is blue, as the Quando step's number. */
+.cross-board__chip--when {
+  padding-right: 9px;
+  background: var(--color-info-tint);
+  color: var(--color-info-text);
+}
+
+/* ---------- The "Criar tarefa em outro quadro" card ---------- */
+.cross-board__action {
+  border: 1px solid var(--color-card-edge);
+  border-radius: var(--radius-card);
+  background: var(--color-subtle);
+}
+
+.cross-board__action-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.cross-board__action-body {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-7);
+}
+
+.cross-board__field {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: center;
+}
+
+.cross-board__field--top {
+  align-items: start;
+}
+
+.cross-board__field-label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-muted);
+}
+
+.cross-board__field--top .cross-board__field-label {
+  padding-top: var(--space-3);
+}
+
+.cross-board__field-value {
+  min-width: 0;
+}
+
+/*
+ * The board's settings modal is narrower than the mock (its width is shared by every tab, so it
+ * never jumps when switching), which leaves the card too narrow for label and controls side by
+ * side: the label then sits above its controls instead of beside them.
+ */
+@container (max-width: 560px) {
+  .cross-board__field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .cross-board__field--top .cross-board__field-label {
+    padding-top: 0;
+  }
+}
+
+.cross-board__radios {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.cross-board__radio {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.cross-board__radio input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 3px 0 0;
+  accent-color: var(--color-focus);
+}
+
+.cross-board__radio > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.cross-board__radio small {
+  flex-basis: 100%;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.cross-board__inline-select .select-box__select,
+.cross-board__radio .select-box__select {
+  height: 26px;
+  font-size: var(--text-md);
+}
+
+/* The searchable lists inside the card's sentences: wide enough for a whole board or type name. */
+.cross-board__picker {
+  display: inline-flex;
+  min-width: 200px;
+  max-width: 100%;
+}
+
+.cross-board__params .cross-board__picker {
+  min-width: 260px;
+}
+
+.cross-board__picker .search-picker__field {
+  height: 30px;
+  font-size: var(--text-md);
+}
+
+.cross-board__resolved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
+  padding: 3px var(--space-4);
+  border-radius: var(--radius-round);
+  background: var(--color-info-tint);
+  color: var(--color-info-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+/* The tasks the rule creates and where each one's estimate comes from. */
+.cross-board__rows {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--color-card-edge);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-card);
+  font-size: var(--text-md);
+}
+
+.cross-board__rows th {
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-subtle);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.cross-board__rows th:first-child,
+.cross-board__rows td:first-child {
+  width: 24px;
+  padding-right: 0;
+}
+
+.cross-board__rows td {
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--color-divider);
+  vertical-align: middle;
+}
+
+.cross-board__position {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--color-pill);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}
+
+.cross-board__row-note {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.cross-board__row-source {
+  width: 45%;
+  color: var(--color-text-soft);
+}
+
+.cross-board__rows-hint {
+  margin-top: var(--space-3);
+  line-height: 1.45;
+}
+
+.cross-board__rows-hint strong {
+  color: var(--color-text);
+}
+
+/* The blue note under the steps: the new task follows the target board's rules. */
+.cross-board__note {
+  display: flex;
+  gap: var(--space-5);
+  margin: var(--space-8) 0 0;
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-md);
+  background: var(--color-info-tint);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+
+.cross-board__note strong {
+  color: var(--color-info-text);
+}
+
+.cross-board__acts-as {
+  margin-top: var(--space-3);
+}
+
+/* ---------- Planejamento, inside Tarefas encadeadas (ChainPanel.tsx) ---------- */
+/* Owner's combined design, 2026-12-03: "Vai para" under the heading, each step's person and hours
+   at the end of its row, then who agreed the hours and their total under the list. */
+.planning__goes {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+/* "Vai para": the rule's target, or a board chosen for this task only. */
+.planning__target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.planning__target label {
+  color: var(--color-text-muted);
+}
+
+.planning__target .select-box {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.planning__target-select {
+  width: 100%;
+}
+
+.planning__target-note {
+  flex-basis: 100%;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.planning__hours {
+  width: 64px;
+  height: 28px;
+  text-align: right;
+  font-weight: var(--weight-bold);
+}
+
+.planning__hours[data-missing] {
+  border-style: dashed;
+  border-color: var(--color-warning);
+}
+
+.planning__hours-text {
+  min-width: 40px;
+  text-align: right;
+  font-weight: var(--weight-bold);
+}
+
+/* "Combinado em 03/12 por Felipe" and "Total 30:00", under the steps, as one card line. */
+.chain__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-left: calc(12px + var(--space-5));
+  padding: var(--space-3) var(--space-5);
+  border: 1px solid var(--color-card-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  box-shadow: var(--shadow-1);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.chain__foot strong {
+  color: var(--color-text);
+}
+
+.planning__missing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0 calc(12px + var(--space-5));
+  font-size: var(--text-sm);
+  color: var(--color-warning);
+}
+
+.planning__missing svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.planning__group + .planning__group {
+  margin-top: var(--space-4);
+}
+
+.planning__group-name {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.planning__error {
+  flex-basis: 100%;
+  text-align: right;
+  font-size: var(--text-xs);
+  color: var(--color-urgent);
+}
+
+.time-worked__planning-missing {
+  color: var(--color-warning);
+}

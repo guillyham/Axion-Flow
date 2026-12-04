@@ -1,0 +1,240 @@
+/* Kanban basics (spec §27): the column menu's separator, dragging cards and columns, the card
+   checkbox, the selection bar and the bulk report. Colours only from the theme tokens (tokens.css). */
+
+/* ---------- Column menu ---------- */
+.menu__separator {
+  height: 1px;
+  margin: var(--space-2) 0;
+  background: var(--color-popover-edge);
+}
+
+/* "Apagar coluna" disabled, with why under it ("Mova as tarefas antes de apagar"). */
+.menu__item:has(.menu__hint) {
+  height: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding-block: var(--space-3);
+}
+
+.menu__hint {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+/* ---------- Dragging ---------- */
+.card,
+.row,
+.done-row {
+  touch-action: manipulation;
+}
+
+/* The card's own place while it is dragged: it shows where the card will land. */
+.is-dragging {
+  opacity: 0.35;
+}
+
+/* The copy that follows the pointer. */
+.drag-preview {
+  padding: var(--space-4) var(--space-5);
+  font-size: var(--text-md);
+  color: var(--color-text);
+  box-shadow:
+    inset 3px 0 0 var(--color-stripe),
+    0 12px 28px var(--color-backdrop);
+  cursor: grabbing;
+}
+
+/* A column is picked up by its header (people who may edit the stages). */
+.column__header--draggable {
+  cursor: grab;
+  user-select: none;
+}
+
+/* The dragged column's own place, dimmed: the open columns shift around it to show where it
+   will land. */
+.column--dragging {
+  opacity: 0.4;
+  outline: 2px dashed var(--color-focus);
+  outline-offset: -2px;
+}
+
+/* The column's header that follows the pointer. */
+.column-drag-preview {
+  width: var(--column-width);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  border-top: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-lg);
+  background: var(--color-column);
+  box-shadow: 0 12px 28px var(--color-backdrop);
+  cursor: grabbing;
+  pointer-events: none;
+}
+
+/* The keyboard's drag handle is not in the prototype: it takes no room and shows only while it
+   has keyboard focus. */
+.drag-handle {
+  width: 0;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+}
+
+.drag-handle:focus-visible {
+  width: 22px;
+  background: var(--color-hover);
+}
+
+/* ---------- Selecting cards ---------- */
+/* The checkbox takes no room until the pointer is over the card, the card has focus, or any card
+   is selected; hidden, it is still reachable by Tab. */
+.card-checkbox {
+  width: 0;
+  height: 15px;
+  margin: 0;
+  flex: none;
+  opacity: 0;
+  accent-color: var(--color-focus);
+  cursor: pointer;
+}
+
+.card:hover .card-checkbox,
+.card:focus-within .card-checkbox,
+.row:hover .card-checkbox,
+.row:focus-within .card-checkbox,
+.done-row:hover .card-checkbox,
+.done-row:focus-within .card-checkbox,
+.board--selecting .card-checkbox,
+.card-checkbox:checked {
+  width: 15px;
+  margin-right: var(--space-3);
+  opacity: 1;
+}
+
+.row .card-checkbox {
+  align-self: center;
+}
+
+.card--selected {
+  box-shadow:
+    inset 3px 0 0 var(--stripe),
+    inset 0 0 0 2px var(--color-focus);
+}
+
+.row--selected {
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 2px var(--color-focus);
+}
+
+/* ---------- Selection bar ---------- */
+.selection-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-5) var(--space-9) 0;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-popover);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.selection-bar__count {
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-md);
+  color: var(--color-text);
+  margin-right: var(--space-3);
+}
+
+.selection-bar__divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--space-2);
+  background: var(--color-popover-edge);
+}
+
+.selection-bar__action {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.selection-bar__action:hover,
+.selection-bar__action[aria-expanded='true'] {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.selection-bar__action--danger,
+.selection-bar__action--danger:hover {
+  color: var(--color-urgent);
+}
+
+/* ---------- Bulk action dialog and report ---------- */
+.radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.radio-group label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.followup-list {
+  margin: var(--space-3) 0;
+  padding-left: var(--space-6);
+  color: var(--color-text);
+}
+
+.bulk-report {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin: var(--space-5) var(--space-9) 0;
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-popover);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-lg);
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
+
+.bulk-report__text {
+  flex: 1;
+}
+
+.bulk-report__summary {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.bulk-report__list {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-6);
+  color: var(--color-text-soft);
+}

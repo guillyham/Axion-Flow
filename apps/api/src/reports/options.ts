@@ -1,0 +1,93 @@
+// Report choices include archived clients, projects and boards because historical work still counts.
+import {
+  boards,
+  clients,
+  companies,
+  projects,
+  tags,
+  teams,
+  users,
+  visibleBoardIds,
+  visibleClientIds,
+  visibleProjectIds,
+  visibleTeamIds,
+  visibleUserIds,
+  type Db,
+} from '@rr/db';
+import { localDate, type Actor, type ReportFilters, type ReportOptions } from '@rr/shared';
+import { asc, eq, inArray } from 'drizzle-orm';
+import { actorCan } from '../commands/permissions.js';
+
+export async function reportOptions(db: Db, actor: Actor, now: Date): Promise<ReportOptions> {
+  const [company] = await db.select().from(companies).where(eq(companies.id, actor.companyId));
+  const seeOthers = await actorCan(db, actor, 'time.see_others');
+  const [clientRows, projectRows, boardRows, teamRows, userRows, tagRows] = await Promise.all([
+    db
+      .select({ id: clients.id, name: clients.name })
+      .from(clients)
+      .where(inArray(clients.id, visibleClientIds(db, actor)))
+      .orderBy(asc(clients.name)),
+    db
+      .select({ id: projects.id, name: projects.name, clientId: projects.clientId })
+      .from(projects)
+      .where(inArray(projects.id, visibleProjectIds(db, actor)))
+      .orderBy(asc(projects.name)),
+    db
+      .select({ id: boards.id, name: boards.name })
+      .from(boards)
+      .where(inArray(boards.id, visibleBoardIds(db, actor)))
+      .orderBy(asc(boards.name)),
+    db
+      .select({ id: teams.id, name: teams.name })
+      .from(teams)
+      .where(inArray(teams.id, visibleTeamIds(db, actor)))
+      .orderBy(asc(teams.name)),
+    db
+      .select({ id: users.id, name: users.name })
+      .from(users)
+      .where(
+        seeOthers ? inArray(users.id, visibleUserIds(db, actor)) : eq(users.id, actor.userId ?? ''),
+      )
+      .orderBy(asc(users.name)),
+    db
+      .select({ id: tags.id, name: tags.name })
+      .from(tags)
+      .where(eq(tags.companyId, actor.companyId))
+      .orderBy(asc(tags.name)),
+  ]);
+  return {
+    today: localDate(now, company!.timezone),
+    timezone: company!.timezone,
+    clients: clientRows,
+    projects: projectRows,
+    boards: boardRows,
+    teams: teamRows,
+    users: userRows,
+    tags: tagRows,
+  };
+}
+
+export function reportFilterLabels(filters: ReportFilters, options: ReportOptions): string[] {
+  const selected = (
+    key: 'boardId' | 'clientId' | 'projectId' | 'teamId' | 'userId',
+    choices: { id: string; name: string }[],
+    prefix: string,
+    all: string,
+  ) => {
+    const id = filters[key];
+    if (!id) return all;
+    return `${prefix}: ${choices.find((row) => row.id === id)?.name ?? 'Sem resultados'}`;
+  };
+  const labels = [
+    selected('boardId', options.boards, 'Quadro', 'Todos os quadros'),
+    selected('clientId', options.clients, 'Cliente', 'Todos os clientes'),
+    selected('projectId', options.projects, 'Projeto', 'Todos os projetos'),
+    selected('teamId', options.teams, 'Equipe', 'Todas as equipes'),
+    selected('userId', options.users, 'Usuário', 'Todos os usuários'),
+  ];
+  if (filters.tagIds.length)
+    labels.push(
+      `Tags: ${filters.tagIds.map((id) => options.tags.find((row) => row.id === id)?.name ?? 'Sem resultados').join(', ')}`,
+    );
+  return labels;
+}

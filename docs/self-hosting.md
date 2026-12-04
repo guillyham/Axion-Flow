@@ -1,0 +1,203 @@
+# Self-hosting Axion Flow
+
+The full production guide. The [README](../README.md#install-it-on-a-server) has the short
+version; this page adds the details, the HTTPS proxy, the spreadsheet user and a checklist for the
+first deployment. Database roles, grants, TLS and restore tests are in
+[`deployment.md`](deployment.md).
+
+Everything runs from `docker-compose.yml`: four containers (`migrate`, `api`, `worker`, `web`)
+and volumes for uploaded files and the local search model. **External PostgreSQL is the
+default**: provide a PostgreSQL server, version 17 or newer (17 and 18 are tested), on the same
+machine or elsewhere. The optional `with-postgres` profile is meant for a local trial.
+
+> The Docker files were written and reviewed on machines without Docker and have not been built
+> in production yet. Do the first deployment on a test server and go through the checklist at
+> the end of this page.
+
+## Contents
+
+- [1. What you need](#1-what-you-need)
+- [2. Prepare PostgreSQL](#2-prepare-postgresql)
+- [3. Get the code and write `.env`](#3-get-the-code-and-write-env)
+- [4. Start it](#4-start-it)
+- [5. HTTPS in front](#5-https-in-front)
+- [6. Spreadsheets (optional)](#6-spreadsheets-optional)
+- [Backups](#backups)
+- [Updating](#updating)
+- [First-deployment checklist](#first-deployment-checklist)
+- [The local trial](#the-local-trial)
+
+## 1. What you need
+
+- A Linux server (Ubuntu 24.04 LTS or similar) with 2 CPUs, 4 GB RAM, and disk for the database
+  plus attachments (up to 25 MB each).
+- Docker Engine with the compose plugin (`docker compose version`), and `git`.
+- A domain name pointing at the server, for HTTPS; ports 80 and 443 open.
+- PostgreSQL 17 or newer, built with ICU, with the `unaccent` and `pg_trgm` extensions
+  available. `pgvector` is optional: without it, search uses indexed text only; with it, search
+  also finds tasks by meaning ([history-search.md](history-search.md)).
+
+## 2. Prepare PostgreSQL
+
+The database must use UTF8. Follow [the database setup and grants](deployment.md) to create
+`rr_migrator` (schema owner) and `rr` (runtime rows only). The administrator installs `vector`
+when meaning search is wanted; the baseline migration installs the trusted text extensions, the
+ICU collation, functions and report views. Keep port 5432 private. Remote connections require
+TLS with certificate verification.
+
+## 3. Get the code and write `.env`
+
+```bash
+git clone https://github.com/guillyham/Axion-Flow.git /opt/axion-flow
+cd /opt/axion-flow
+```
+
+Create `/opt/axion-flow/.env` and make it readable only by you (`chmod 600 .env`). The values
+below are placeholders:
+
+```ini
+# The app's user, and the migrator for the one-shot `migrate` container.
+# host.docker.internal is the Docker host; use the server's name for a remote PostgreSQL.
+DATABASE_URL=postgresql://rr:app-password@host.docker.internal:5432/rr
+MIGRATOR_DATABASE_URL=postgresql://rr_migrator:migrator-password@host.docker.internal:5432/rr
+
+# The address people open. Must be https: production cookies are HTTPS-only.
+PUBLIC_URL=https://tasks.example.com
+
+# openssl rand -hex 32   (at least 32 characters)
+SESSION_SECRET=
+# openssl rand -hex 32   (exactly 64 hex characters). Encrypts the SMTP password, profile API
+# credentials and webhook secrets. Back it up with the database: if it changes or is lost, those
+# cannot be read.
+RR_SECRETS_KEY=
+
+COMPANY_TIMEZONE=America/Sao_Paulo
+# The host port nginx is published on; the HTTPS proxy talks to it.
+WEB_PORT=8080
+```
+
+A password with `@`, `:`, `/` or `#` must be URL-encoded in the two URLs. Every variable is listed
+in the [README](../README.md#environment-variables).
+
+## 4. Start it
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+`migrate` runs first, brings the database up to date and exits; `api` and `worker` start only if
+it succeeded, and `web` once the API is healthy. When something does not start,
+`docker compose logs migrate` (or `api`) says why: a wrong password, an unsupported PostgreSQL
+major version, a non-UTF8 database, a missing variable. `curl http://localhost:8080/healthz`
+answers once nginx is up.
+
+Create the company and its first admin (it asks for the password):
+
+```bash
+docker compose run --rm api node --import tsx src/seed-admin.ts --company "Example Company" --username admin --name "Admin Name"
+```
+
+`--email`, `--timezone` and `--password-stdin` are optional.
+
+## 5. HTTPS in front
+
+Put a reverse proxy with TLS in front of `web`. [Caddy](https://caddyserver.com/) gets and
+renews the certificate by itself; `/etc/caddy/Caddyfile`:
+
+```
+tasks.example.com {
+	reverse_proxy 127.0.0.1:8080
+}
+```
+
+Another proxy (nginx, a load balancer) must pass WebSocket upgrades on `/api/v1/live`, keep the
+`Host` header, and allow request bodies of at least **26 MB** on attachment uploads. Docker
+publishes `WEB_PORT` past `ufw`, so close it at the provider's firewall and leave only 80 and 443
+open.
+
+Then, logged in as the admin: **Configurações › E-mail** for the SMTP server (notification
+e-mails), then people and teams, or the [Runrun.it import](importing-from-runrunit.md) if you
+are coming from Runrun.it.
+
+## 6. Spreadsheets (optional)
+
+People read the `report_*` views through a read-only PostgreSQL user that sees nothing else.
+Create it connected as a PostgreSQL administrator allowed to create roles, with
+`REPORT_READER_PASSWORD` set in your shell (`REPORT_READER_USER` changes its name, default
+`rr_report_reader`):
+
+```bash
+docker compose run --rm -w /app/packages/db \
+  -e DATABASE_URL='postgresql://postgres:administrator-password@host.docker.internal:5432/rr' \
+  -e REPORT_READER_PASSWORD \
+  api node --import tsx src/report-reader.ts
+```
+
+Then hand out the connection details as [`database.md`](database.md) describes ("Para quem
+administra o banco"), and open 5432 only to the addresses that need it.
+
+## Backups
+
+Back up the database **and** the files volume together (rows name the files), plus `.env`
+(`RR_SECRETS_KEY` above all): every night, encrypted, kept off the server. The model cache can
+be downloaded again instead.
+
+```bash
+pg_dump --format=custom --file=rr-$(date +%F).dump rr
+docker run --rm -v axion-flow_rr-files:/files:ro -v "$PWD":/backup alpine \
+  tar czf /backup/rr-files-$(date +%F).tgz -C /files .
+```
+
+The volume is named after the folder (`docker volume ls`). Now and then, restore into a scratch
+database and run the read-only integrity report on it
+([`deployment.md`](deployment.md#backups-and-recovery)).
+
+## Updating
+
+```bash
+cd /opt/axion-flow
+git pull
+docker compose up -d --build
+```
+
+Migrations run on every start, before the API, and only move forward: take a backup first. The
+API and the worker must run the same revision (Compose builds and restarts both). To roll back,
+restore that backup and check out the previous version.
+
+A release that changes the search model or index version makes the worker reindex every task by
+itself; stop old workers before replacing a model version ([history-search.md](history-search.md)).
+
+## First-deployment checklist
+
+- [ ] `docker compose ps`: `migrate` exited 0; `api`, `worker` and `web` are up and healthy.
+- [ ] Log in over HTTPS; the session survives a reload.
+- [ ] Open the same board in two browsers: a card moved in one moves in the other (the WebSocket
+      gets through the proxy).
+- [ ] Attach a 20 MB file to a task and download it again (body limits, files volume).
+- [ ] Save the SMTP settings and receive a notification e-mail (`RR_SECRETS_KEY`).
+- [ ] Reboot the server: everything comes back by itself.
+- [ ] Restore last night's backup into a scratch database and run the integrity report.
+
+## The local trial
+
+With Node 24 and Docker Compose installed, from a fresh clone:
+
+```sh
+node scripts/init-trial.ts
+docker compose --profile with-postgres up -d --build
+```
+
+Open **http://localhost:8080**. The first command creates fresh secrets in a private local
+`.env` and refuses to overwrite an existing one. The optional PostgreSQL 17 server
+(`pgvector/pgvector:pg17`) uses a named volume; no database port is published. The HTTP trial
+binds only to loopback and sets the container runtime to development so local browser cookies
+work. The one-shot migrator creates `trial-admin` only when that trial database is empty. Open
+your local `.env` to find its generated `RR_TRIAL_ADMIN_PASSWORD`; it is never printed in startup
+logs. Existing companies and users are left untouched. The trial flag refuses production mode
+and any database host other than the Compose service `postgres`. `with-mysql` is an old alias of
+the same profile; it does not start MySQL.
+
+To turn a trial into a production install, use an external database with the dedicated roles,
+HTTPS and the default production runtime, and remove the trial's `RR_DOCKER_NODE_ENV`,
+`RR_TRIAL_BOOTSTRAP` and `RR_TRIAL_ADMIN_PASSWORD` settings.

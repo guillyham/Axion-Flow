@@ -1,0 +1,549 @@
+// @vitest-environment happy-dom
+// Tarefas encadeadas with Planejamento merged in (owner's combined design, 2026-12-03): on a task a
+// "Criar em outro quadro" rule acts on, "Vai para" under the heading, one row per step (the task's
+// own chain, then the rule's steps it does not list), each with where it is created, its person
+// and its hours; the foot with who agreed them, when, and the total; the lock once the rule has
+// created its task. Plain chain steps keep Criar and get a person too. A task no rule acts on looks
+// as before. Requests are mocked; nothing reaches the network.
+import type {
+  BoardCapacityResponse,
+  BoardListItemResponse,
+  BoardDetailResponse,
+  TaskPlanningResponse,
+  TaskResponse,
+  UserResponse,
+} from '@rr/shared';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, type ReactNode } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { api } from '../api.js';
+import '../i18n/index.js';
+import { ChainPanel } from './ChainPanel.js';
+
+vi.mock('../api.js', () => ({
+  api: {
+    taskPlanning: vi.fn(),
+    setPlannedEstimate: vi.fn(),
+    setPlannedTarget: vi.fn(),
+    setPlannedAssignee: vi.fn(),
+    setFollowupPlannedAssignee: vi.fn(),
+    visibleTaskLinks: vi.fn(),
+    boards: vi.fn(),
+    users: vi.fn(),
+    boardPeople: vi.fn(),
+    board: vi.fn(),
+    boardCapacity: vi.fn(),
+  },
+}));
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, to, params, ...rest }: Record<string, unknown>) => {
+    const number = (params as { number?: string } | undefined)?.number ?? '';
+    return (
+      <a href={(to as string).replace('$number', number)} {...rest}>
+        {children as ReactNode}
+      </a>
+    );
+  },
+}));
+
+const WEB = '01JTYPE00000000000000WEB00';
+const REVIEW = '01JTYPE0000000000000REV000';
+const TEST_SIMPLE = '01JTYPE000000000000TSTSMP0';
+const TEST_MEDIUM = '01JTYPE000000000000TSTMED0';
+const SPEC_BOARD = '01JBOARD0000000000000SPEC0';
+const SPRINT_161 = '01JBOARD000000000000SPR161';
+const SPRINT_162 = '01JBOARD000000000000SPR162';
+const felipe = { id: '01JUSER0000000000000FELIPE', name: 'Felipe Lima' };
+const rafael = { id: '01JUSER0000000000000RAFAEL', name: 'Rafael Dias' };
+
+const sprint161 = {
+  id: SPRINT_161,
+  name: 'Sprint 161',
+  sprintStartsOn: '2026-12-01',
+  sprintEndsOn: '2026-12-12',
+};
+
+const pendingStep = (id: string, typeId: string, typeName: string, position: number) => ({
+  id,
+  round: 1,
+  position,
+  typeId,
+  typeName,
+  maxDurationMinutes: null,
+  task: null,
+});
+
+/** Task #64228 on Especificação, whose own chain was set when it was created. */
+const specTask = {
+  number: 64228,
+  title: '123',
+  boardId: SPEC_BOARD,
+  canEdit: true,
+  canOpenBoard: true,
+  isLocked: false,
+  chain: {
+    main: null,
+    followups: [
+      pendingStep('f1', WEB, 'Implementação Web', 1),
+      pendingStep('f2', REVIEW, 'Revisar o código', 2),
+      pendingStep('f3', TEST_MEDIUM, 'Testar funcionalidade - médio', 3),
+    ],
+  },
+} as unknown as TaskResponse;
+
+/** #64233: its board has no chain of its own, only the cross-board rule. */
+const noChainTask = {
+  ...specTask,
+  number: 64233,
+  chain: { main: null, followups: [] },
+} as TaskResponse;
+
+type Row = TaskPlanningResponse['groups'][number]['rows'][number];
+
+const row = (typeId: string, typeName: string, role: Row['role'], minutes: number | null): Row => ({
+  typeId,
+  typeName,
+  role,
+  estimateMinutes: minutes,
+  plannedAssignee: null,
+  task: null,
+});
+
+/** The rule creates Implementação Web on Sprint 161, then Sprint 161's own chain for it. */
+function planningWith(
+  minutes: [number | null, number | null, number | null],
+): TaskPlanningResponse {
+  const [web, review, test] = minutes;
+  return {
+    groups: [
+      {
+        automationId: 'r1',
+        automationName: 'Especificação pronta → Sprint',
+        targetMode: 'current_sprint',
+        target: sprint161,
+        ruleTarget: sprint161,
+        chosenBoardId: null,
+        createdTask: null,
+        assignablePeople: [felipe, rafael],
+        rows: [
+          row(WEB, 'Implementação Web', 'created', web),
+          row(REVIEW, 'Revisar o código', 'followup', review),
+          row(TEST_SIMPLE, 'Testar funcionalidade - simples', 'followup', test),
+        ],
+      },
+    ],
+    lastChange: { by: { id: felipe.id, name: 'Felipe' }, at: '2026-12-03T15:00:00.000Z' },
+    canEdit: true,
+    plannedFrom: null,
+  };
+}
+
+const noRule: TaskPlanningResponse = {
+  groups: [],
+  lastChange: null,
+  canEdit: false,
+  plannedFrom: null,
+};
+
+let container: HTMLDivElement;
+let root: Root;
+let client: QueryClient;
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.mocked(api.boards).mockResolvedValue([
+    { id: SPEC_BOARD, name: 'Especificação', acceptsNewTasks: true },
+    { id: SPRINT_161, name: 'Sprint 161', acceptsNewTasks: true },
+    { id: SPRINT_162, name: 'Sprint 162', acceptsNewTasks: true },
+    { id: '01JBOARD000000000000SPR150', name: 'Sprint 150', acceptsNewTasks: false },
+  ] as BoardListItemResponse[]);
+  vi.mocked(api.users).mockResolvedValue([
+    { ...felipe, isActive: true },
+    { ...rafael, isActive: true },
+  ] as UserResponse[]);
+  vi.mocked(api.boardPeople).mockResolvedValue({ userIds: [felipe.id, rafael.id] });
+  // Not a sprint unless a test says so: the picker then shows no Disponível hours.
+  vi.mocked(api.board).mockResolvedValue({ isSprint: false } as BoardDetailResponse);
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  client.clear();
+  container.remove();
+  vi.resetAllMocks();
+});
+
+async function settle() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+async function show(task: TaskResponse, onCreate: (id: string) => void = () => {}) {
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <ChainPanel task={task} creatingFollowupId={null} onCreate={onCreate} />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+  await settle();
+}
+
+/** Each step after the main task: its name, its sub line and whether it offers Criar. */
+function steps() {
+  return [...container.querySelectorAll('.chain__item')].slice(1).map((item) => ({
+    head: item.querySelector('.chain__head')!.textContent,
+    sub: item.querySelector('.chain__sub')!.textContent,
+    hasCreate: item.querySelector('.chain__create') !== null,
+  }));
+}
+
+const hours = (type: string) =>
+  container.querySelector<HTMLInputElement>(`input[aria-label="Horas de ${type}"]`)!;
+const goesTo = () => container.querySelector<HTMLSelectElement>('.planning__target select')!;
+const personButton = (type: string) =>
+  container.querySelector<HTMLButtonElement>(`button[aria-label^="Quem faz ${type}:"]`)!;
+
+async function typeHours(box: HTMLInputElement, text: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, text);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+async function leave(box: HTMLInputElement) {
+  await act(async () => {
+    box.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  });
+  await settle();
+}
+
+async function click(element: Element) {
+  await act(async () => {
+    (element as HTMLElement).click();
+  });
+  await settle();
+}
+
+/** Opens a step's person list and picks someone there by name. */
+async function pickPerson(type: string, name: string) {
+  await click(personButton(type));
+  const option = [...container.querySelectorAll('.chain__people label')].find((label) =>
+    label.textContent?.endsWith(name),
+  )!;
+  await click(option.querySelector('input')!);
+}
+
+test('one list: the heading, Vai para, the main task, each step with its person and hours, the foot', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([600, 90, null]));
+  await show(noChainTask);
+
+  expect(container.querySelector('h2')!.textContent).toBe(
+    'Tarefas encadeadas · quem faz e horas da planning · criadas ao entregar esta tarefa',
+  );
+  expect(goesTo().selectedOptions[0]!.textContent).toBe('Sprint atual (Sprint 161)');
+  expect(container.querySelector('.chain__item .chain__head')!.textContent).toBe(
+    '#64233 123 esta tarefa',
+  );
+  expect(steps()).toEqual([
+    {
+      head: 'Implementação Web',
+      sub: 'nasce na Sprint 161 · ninguém ainda',
+      hasCreate: false,
+    },
+    { head: 'Revisar o código', sub: 'seguinte em Sprint 161 · ninguém ainda', hasCreate: false },
+    {
+      head: 'Testar funcionalidade - simples',
+      sub: 'seguinte em Sprint 161 · ninguém ainda',
+      hasCreate: false,
+    },
+  ]);
+  expect(hours('Implementação Web').value).toBe('10:00');
+  expect(hours('Revisar o código').value).toBe('01:30');
+  expect(hours('Testar funcionalidade - simples').placeholder).toBe('00:00');
+  expect(personButton('Implementação Web').textContent).toBe('+');
+  expect(container.querySelector('.chain__foot')!.textContent).toBe(
+    'Combinado em 03/12 por FelipeTotal 11:30',
+  );
+  expect(container.querySelector('.planning__missing')!.textContent).toBe(
+    'Falta a estimativa de Testar funcionalidade - simples.',
+  );
+  expect(container.querySelector('.planning__missing svg')).not.toBeNull();
+});
+
+// Regression (owner report 2026-12-03): #64228 showed Criar on the steps the board rule creates
+// on the sprint, as if someone had to create them by hand.
+test('the task’s own steps come first; a step the rule does not create keeps Criar', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([600, 90, 30]));
+  await show(specTask);
+
+  expect(steps()).toEqual([
+    { head: 'Implementação Web', sub: 'nasce na Sprint 161 · ninguém ainda', hasCreate: false },
+    { head: 'Revisar o código', sub: 'seguinte em Sprint 161 · ninguém ainda', hasCreate: false },
+    {
+      head: 'Testar funcionalidade - médio',
+      sub: 'Ainda não criada · sem duração máxima · ninguém ainda',
+      hasCreate: true,
+    },
+    // The sprint's own test step, which the rule creates too.
+    {
+      head: 'Testar funcionalidade - simples',
+      sub: 'seguinte em Sprint 161 · ninguém ainda',
+      hasCreate: false,
+    },
+  ]);
+});
+
+test('a step’s person is picked from those who may be assigned where it goes', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([600, 90, 30]));
+  const picked = planningWith([600, 90, 30]);
+  picked.groups[0]!.rows[1]!.plannedAssignee = rafael;
+  vi.mocked(api.setPlannedAssignee).mockResolvedValue(picked);
+  await show(noChainTask);
+
+  await pickPerson('Revisar o código', 'Rafael Dias');
+
+  expect(api.setPlannedAssignee).toHaveBeenCalledWith(64233, REVIEW, rafael.id);
+  expect(steps()[1]!.sub).toBe('seguinte em Sprint 161 · Rafael Dias');
+  expect(personButton('Revisar o código').querySelector('.avatar')).not.toBeNull();
+});
+
+// Ported from the first Planejamento people design (cross-board-polish, 1b8ba9a0): as in the
+// Alocados picker, each person shows their free hours where the step goes, less the step's own.
+test('the person list says each person’s free hours on the sprint the step goes to', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([600, 90, 30]));
+  vi.mocked(api.board).mockResolvedValue({ isSprint: true } as BoardDetailResponse);
+  vi.mocked(api.boardCapacity).mockResolvedValue({
+    participants: [
+      { userId: felipe.id, freeMinutes: 900 },
+      { userId: rafael.id, freeMinutes: 60 },
+    ],
+  } as BoardCapacityResponse);
+  await show(noChainTask);
+
+  await click(personButton('Implementação Web'));
+  await settle();
+
+  expect(api.boardCapacity).toHaveBeenCalledWith(SPRINT_161);
+  const list = container.querySelector('.chain__people')!;
+  expect(list.querySelector('.chain__people-head')!.textContent).toBe('PessoaDisponível');
+  const hours = [...list.querySelectorAll('label')].map(
+    (label) => label.querySelector('small')?.textContent ?? '',
+  );
+  expect(hours).toEqual(['', '15h livres', '1h livres · excede em 9h']);
+});
+
+test('a row’s hours are saved on their own when the box is left', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([120, 60, null]));
+  vi.mocked(api.setPlannedEstimate).mockResolvedValue(planningWith([120, 60, 90]));
+  await show(noChainTask);
+
+  const box = hours('Testar funcionalidade - simples');
+  await typeHours(box, '1:30');
+  await leave(box);
+
+  expect(api.setPlannedEstimate).toHaveBeenCalledWith(64233, TEST_SIMPLE, 90);
+  expect(hours('Testar funcionalidade - simples').value).toBe('01:30');
+  expect(container.querySelector('.planning__missing')).toBeNull();
+});
+
+// Regression (owner report 2026-12-03): the box had no mask, "0030" stayed raw (and was read as
+// 30 hours), and the Total said 140h. It is the app's hours box, HH:MM as every estimate.
+test.each([
+  ['0030', '00:30', 30],
+  ['130', '1:30', 90],
+  ['10', '10', 600],
+])('typing %s shows %s and saves %i minutes', async (typed, shown, minutes) => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([600, null, null]));
+  vi.mocked(api.setPlannedEstimate).mockImplementation(async () =>
+    planningWith([600, minutes, null]),
+  );
+  await show(noChainTask);
+
+  const box = hours('Revisar o código');
+  await typeHours(box, typed);
+  expect(box.value).toBe(shown);
+  await leave(box);
+
+  expect(api.setPlannedEstimate).toHaveBeenCalledWith(64233, REVIEW, minutes);
+});
+
+test('minutes past 59 are refused and left out of the total', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([600, null, null]));
+  await show(noChainTask);
+
+  const box = hours('Revisar o código');
+  await typeHours(box, '0075');
+  await leave(box);
+
+  expect(api.setPlannedEstimate).not.toHaveBeenCalled();
+  expect(container.querySelector('[role="alert"]')!.textContent).toBe(
+    'Use horas:minutos, como 01:30.',
+  );
+  expect(container.querySelector('.chain__foot strong')!.textContent).toBe('10:00');
+});
+
+test('the task may go to another board than the rule’s, and back', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([120, 60, null]));
+  const chosen = planningWith([120, null, null]);
+  chosen.groups[0] = {
+    ...chosen.groups[0]!,
+    target: { ...sprint161, id: SPRINT_162, name: 'Sprint 162' },
+    chosenBoardId: SPRINT_162,
+    rows: chosen.groups[0]!.rows.slice(0, 1),
+  };
+  vi.mocked(api.setPlannedTarget).mockResolvedValue(chosen);
+  await show(noChainTask);
+
+  // Its own board, the rule's target (the first option already) and a locked board are not offered.
+  expect([...goesTo().options].map((option) => option.textContent)).toEqual([
+    'Sprint atual (Sprint 161)',
+    'Sprint 162',
+  ]);
+  await act(async () => {
+    goesTo().value = SPRINT_162;
+    goesTo().dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await settle();
+
+  expect(api.setPlannedTarget).toHaveBeenCalledWith(64233, 'r1', SPRINT_162);
+  expect(container.textContent).toContain('Escolhido só para esta tarefa');
+  expect(steps()).toEqual([
+    { head: 'Implementação Web', sub: 'nasce em Sprint 162 · ninguém ainda', hasCreate: false },
+  ]);
+});
+
+test('once the rule created its task, the steps are a record: tasks, people and hours as text', async () => {
+  const created = planningWith([120, 60, 90]);
+  created.groups[0] = {
+    ...created.groups[0]!,
+    createdTask: { number: 64229, boardName: 'Sprint 161' },
+  };
+  created.groups[0].rows[0] = {
+    ...created.groups[0].rows[0]!,
+    plannedAssignee: felipe,
+    task: {
+      number: 64229,
+      title: 'Cadastro de descontos',
+      stageName: 'Backlog',
+      isDone: false,
+      assignees: [felipe],
+    },
+  };
+  created.groups[0].rows[1]!.plannedAssignee = rafael;
+  vi.mocked(api.taskPlanning).mockResolvedValue(created);
+  vi.mocked(api.visibleTaskLinks).mockResolvedValue({ items: [] });
+  await show(noChainTask);
+
+  expect(container.querySelector('select')).toBeNull();
+  expect(container.querySelector('.planning__went')!.textContent).toBe(
+    'Foi para Sprint 161: #64229',
+  );
+  expect(container.querySelector('input')).toBeNull();
+  expect(container.querySelector('.chain__person-button')).toBeNull();
+  expect(steps()).toEqual([
+    { head: '#64229 Cadastro de descontos', sub: 'Implementação Web · Backlog', hasCreate: false },
+    { head: 'Revisar o código', sub: 'seguinte em Sprint 161 · Rafael Dias', hasCreate: false },
+    {
+      head: 'Testar funcionalidade - simples',
+      sub: 'seguinte em Sprint 161 · ninguém ainda',
+      hasCreate: false,
+    },
+  ]);
+  const shown = [...container.querySelectorAll('.planning__hours-text')].map(
+    (cell) => cell.textContent,
+  );
+  expect(shown).toEqual(['02:00', '01:00', '01:30']);
+});
+
+test('someone who may not edit the task reads the plan as text', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue({
+    ...planningWith([120, 60, null]),
+    canEdit: false,
+  });
+  await show({ ...noChainTask, canEdit: false } as TaskResponse);
+
+  expect(container.querySelector('input')).toBeNull();
+  expect(container.querySelector('select')).toBeNull();
+  expect(container.querySelector('.chain__person-button')).toBeNull();
+  expect(container.textContent).toContain('Vai para a sprint atual: Sprint 161');
+});
+
+test('a task no rule acts on looks as before: no Vai para, no foot, every pending step offers Criar', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(noRule);
+  await show(specTask);
+
+  expect(container.querySelector('h2')!.textContent).toBe(
+    'Tarefas encadeadas · oferecidas ao entregar',
+  );
+  expect(container.querySelector('.planning__target')).toBeNull();
+  expect(container.querySelector('.chain__foot')).toBeNull();
+  expect(steps().map((step) => step.hasCreate)).toEqual([true, true, true]);
+});
+
+// Owner, 2026-12-03: plain Tarefas seguintes get the same person picker, beside Criar.
+test('a plain chain step gets a person beside its Criar', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(noRule);
+  vi.mocked(api.setFollowupPlannedAssignee).mockResolvedValue(undefined);
+  await show(specTask);
+
+  await pickPerson('Revisar o código', 'Felipe Lima');
+
+  expect(api.setFollowupPlannedAssignee).toHaveBeenCalledWith('f2', felipe.id);
+});
+
+test('a plain step shows its planned person; a created one shows its real assignees, no picker', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(noRule);
+  const task = {
+    ...specTask,
+    chain: {
+      main: null,
+      followups: [
+        {
+          ...pendingStep('f1', WEB, 'Implementação Web', 1),
+          task: {
+            number: 64300,
+            title: '[WEB] 64228 - 123',
+            stageName: 'Fazendo',
+            isDone: false,
+            assignees: [rafael],
+          },
+        },
+        { ...pendingStep('f2', REVIEW, 'Revisar o código', 2), plannedAssignee: felipe },
+      ],
+    },
+  } as TaskResponse;
+  await show(task);
+
+  expect(steps()).toEqual([
+    { head: '#64300 [WEB] 64228 - 123', sub: 'Implementação Web · Fazendo', hasCreate: false },
+    {
+      head: 'Revisar o código',
+      sub: 'Ainda não criada · sem duração máxima · Felipe Lima',
+      hasCreate: true,
+    },
+  ]);
+  const items = container.querySelectorAll('.chain__item');
+  expect(items[1]!.querySelector('.chain__person-button')).toBeNull();
+  expect(items[1]!.querySelector('.chain__assignees li')!.getAttribute('title')).toBe(
+    'Rafael Dias',
+  );
+  expect(items[2]!.querySelector('.chain__person-button .avatar')).not.toBeNull();
+});
+
+test('on a task a rule created, the main row says whose Planejamento gave its hours', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue({ ...noRule, plannedFrom: { taskNumber: 64000 } });
+  await show(specTask);
+
+  expect(container.querySelector('.chain__item .chain__sub')!.textContent).toBe(
+    'Principal · do Planejamento de #64000',
+  );
+});

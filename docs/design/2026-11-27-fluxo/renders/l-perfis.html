@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Fluxo — Perfis de permissão</title>
+
+</head>
+<body>
+
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+<style>
+[data-theme="dark"] { --k-0C0E12: #0C0E12; --k-14161B: #14161B; --k-171A20: #171A20; --k-1A1D24: #1A1D24; --k-1F232B: #1F232B; --k-232730: #232730; --k-262A33: #262A33; --k-2A2F3A: #2A2F3A; --k-2B2F39: #2B2F39; --k-343A47: #343A47; --k-3A4050: #3A4050; --k-3DDC97: #3DDC97; --k-454C5C: #454C5C; --k-6B7282: #6B7282; --k-7CC4A8: #7CC4A8; --k-7FA7E8: #7FA7E8; --k-7FB0FF: #7FB0FF; --k-84B8A2: #84B8A2; --k-8EA6C9: #8EA6C9; --k-9299A8: #9299A8; --k-9AA3B5: #9AA3B5; --k-A99BC9: #A99BC9; --k-C4C9D4: #C4C9D4; --k-C9AB78: #C9AB78; --k-E39AB8: #E39AB8; --k-E8A87C: #E8A87C; --k-EEF0F4: #EEF0F4; --k-F5B544: #F5B544; --k-FF6B6B: #FF6B6B; --k-FF8A8A: #FF8A8A; --k-FFFFFF: #FFFFFF; --k-shadow: rgba(0, 0, 0, 0.5); --k-knob: #EEF0F4; --k-backdrop: rgba(6, 7, 10, 0.6); }
+[data-theme="light"] { --k-0C0E12: #F3F4F7; --k-14161B: #FFFFFF; --k-171A20: #F6F7F9; --k-1A1D24: #F1F2F5; --k-1F232B: #E8EBF0; --k-232730: #FFFFFF; --k-262A33: #E3E6EC; --k-2A2F3A: #E9ECF1; --k-2B2F39: #E3E6EC; --k-343A47: #D3D8E0; --k-3A4050: #C9CFD9; --k-3DDC97: #12965F; --k-454C5C: #B5BCC8; --k-6B7282: #737A8B; --k-7CC4A8: #2F8A68; --k-7FA7E8: #3767B8; --k-7FB0FF: #2563D9; --k-84B8A2: #2F7D5C; --k-8EA6C9: #4B6A99; --k-9299A8: #5B6273; --k-9AA3B5: #5D6680; --k-A99BC9: #6A55A3; --k-C4C9D4: #3A4150; --k-C9AB78: #8A6A2E; --k-E39AB8: #B54A78; --k-E8A87C: #B8652E; --k-EEF0F4: #14161B; --k-F5B544: #B7790D; --k-FF6B6B: #D93636; --k-FF8A8A: #C52F2F; --k-FFFFFF: #1B1F27; --k-shadow: rgba(16, 24, 40, 0.16); --k-knob: #FFFFFF; --k-backdrop: rgba(16, 20, 28, 0.32); }
+</style>
+
+<div data-theme="light" style="position: relative; width: 1440px; height: 900px; overflow: hidden; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: var(--k-EEF0F4); background: var(--k-14161B); font-size: 14px">
+  <header style="position: relative; z-index: 20; flex: none; background: var(--k-0C0E12)">
+    <div style="position: relative; height: 46px; display: flex; align-items: center; gap: 4px; padding: 0 20px">
+      <nav aria-label="Principal" style="display: flex; gap: 2px">
+        <a href="Fluxo.dc.html" style="padding: 8px 12px; border-radius: 6px; color: var(--k-C4C9D4); font-weight: 500; text-decoration: none; font-size: 14px">Quadros</a>
+        <div style="position: relative">
+          <button aria-haspopup="menu" aria-expanded="false" onClick="" style="height: 34px; padding: 0 10px 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--k-EEF0F4); font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px">Empresa<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none"><path d="M4 6l4 4 4-4"/></svg></button>
+          
+        </div>
+        <a href="#" style="padding: 8px 12px; border-radius: 6px; color: var(--k-C4C9D4); font-weight: 500; text-decoration: none; font-size: 14px">Equipes</a>
+        <a href="#" style="padding: 8px 12px; border-radius: 6px; color: var(--k-C4C9D4); font-weight: 500; text-decoration: none; font-size: 14px">Eu</a>
+      </nav>
+      <label style="position: absolute; left: 50%; top: 7px; transform: translateX(-50%); width: 360px; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 6px; background: var(--k-1A1D24); box-sizing: border-box; color: var(--k-9299A8); font-size: 13px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4l3.4 3.4"/></svg>Buscar em tudo</label>
+      <button aria-haspopup="dialog" onClick="" style="height: 32px; margin-left: auto; padding: 0 14px; border: 0; border-radius: 6px; background: var(--k-EEF0F4); color: var(--k-14161B); font-size: 13px; font-weight: 600">Nova tarefa</button>
+      <div style="position: relative; margin-left: 8px">
+        <button aria-label="Notificações, 1 nova" aria-expanded="false" onClick="" style="position: relative; width: 36px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--k-EEF0F4); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg><span aria-hidden="true" style="position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 4px; background: var(--k-FF6B6B); box-shadow: 0 0 0 2px var(--k-0C0E12)"></span></button>
+        
+      </div>
+      <button aria-label="Mudar para o tema escuro" title="Mudar para o tema escuro" aria-pressed="true" onClick="" style="margin-left: 4px; width: 36px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--k-EEF0F4); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1z"/></svg></button>
+      <div style="position: relative; margin-left: 8px">
+        <button aria-label="Menu da sua conta" aria-haspopup="menu" aria-expanded="false" onClick="" style="width: 32px; height: 32px; padding: 0; border: 0; border-radius: 16px; background: var(--k-3A4050); color: var(--k-FFFFFF); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: none">GT</button>
+        
+      </div>
+    </div>
+    <div style="height: 1px; background: var(--k-262A33)"></div>
+  </header>
+
+  <div style="flex: 1; min-height: 0; display: flex">
+    <nav aria-label="Configurações da empresa" style="width: 230px; flex: none; border-right: 1px solid var(--k-262A33); padding: 18px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+      <div style="padding: 0 10px 10px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.6px; color: var(--k-6B7282)">CONFIGURAÇÕES DA EMPRESA</div>
+      
+        <a href="#" aria-current="false" style="height: 36px; padding: 0 10px; border-radius: 6px; background: transparent; color: var(--k-C4C9D4); font-size: 13.5px; font-weight: 400; text-decoration: none; display: flex; align-items: center">Pessoas</a>
+      
+        <a href="#" aria-current="page" style="height: 36px; padding: 0 10px; border-radius: 6px; background: var(--k-1F232B); color: var(--k-EEF0F4); font-size: 13.5px; font-weight: 600; text-decoration: none; display: flex; align-items: center">Perfis de permissão</a>
+      
+        <a href="#" aria-current="false" style="height: 36px; padding: 0 10px; border-radius: 6px; background: transparent; color: var(--k-C4C9D4); font-size: 13.5px; font-weight: 400; text-decoration: none; display: flex; align-items: center">Equipes</a>
+      
+        <a href="#" aria-current="false" style="height: 36px; padding: 0 10px; border-radius: 6px; background: transparent; color: var(--k-C4C9D4); font-size: 13.5px; font-weight: 400; text-decoration: none; display: flex; align-items: center">Tipos e tags</a>
+      
+        <a href="#" aria-current="false" style="height: 36px; padding: 0 10px; border-radius: 6px; background: transparent; color: var(--k-C4C9D4); font-size: 13.5px; font-weight: 400; text-decoration: none; display: flex; align-items: center">Clientes e projetos</a>
+      
+        <a href="#" aria-current="false" style="height: 36px; padding: 0 10px; border-radius: 6px; background: transparent; color: var(--k-C4C9D4); font-size: 13.5px; font-weight: 400; text-decoration: none; display: flex; align-items: center">Motivos de justificativa</a>
+      
+        <a href="#" aria-current="false" style="height: 36px; padding: 0 10px; border-radius: 6px; background: transparent; color: var(--k-C4C9D4); font-size: 13.5px; font-weight: 400; text-decoration: none; display: flex; align-items: center">Horários e calendário</a>
+      
+        <a href="#" aria-current="false" style="height: 36px; padding: 0 10px; border-radius: 6px; background: transparent; color: var(--k-C4C9D4); font-size: 13.5px; font-weight: 400; text-decoration: none; display: flex; align-items: center">Integrações</a>
+      
+    </nav>
+    <section aria-label="Perfis" style="width: 290px; flex: none; border-right: 1px solid var(--k-262A33); display: flex; flex-direction: column">
+      <div style="display: flex; align-items: center; padding: 18px 16px 12px"><h1 style="margin: 0; font-size: 17px; font-weight: 600">Perfis de permissão</h1></div>
+      <p style="margin: 0; padding: 0 16px 12px; font-size: 12.5px; line-height: 1.45; color: var(--k-9299A8)">Monte o perfil uma vez e vincule a quantas pessoas quiser. Cada pessoa tem um perfil.</p>
+      <div role="listbox" aria-label="Perfis" style="flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px; display: flex; flex-direction: column; gap: 4px">
+        
+          <button role="option" aria-selected="false" onClick="" style="width: 100%; padding: 10px 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--k-EEF0F4); text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600">Administrador (P.O.)<span style="display: inline-flex; color: var(--k-9299A8)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/></svg></span><span style="margin-left: auto; font-size: 12px; font-weight: 500; color: var(--k-9299A8)">2 pessoas</span></span>
+            <span style="font-size: 12px; color: var(--k-9299A8)">Todas as permissões</span>
+          </button>
+        
+          <button role="option" aria-selected="false" onClick="" style="width: 100%; padding: 10px 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--k-EEF0F4); text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600">Gestor<span style="display: none; color: var(--k-9299A8)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/></svg></span><span style="margin-left: auto; font-size: 12px; font-weight: 500; color: var(--k-9299A8)">3 pessoas</span></span>
+            <span style="font-size: 12px; color: var(--k-9299A8)">17 de 30 permissões</span>
+          </button>
+        
+          <button role="option" aria-selected="true" onClick="" style="width: 100%; padding: 10px 12px; border: 1px solid var(--k-454C5C); border-radius: 8px; background: var(--k-1F232B); color: var(--k-EEF0F4); text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600">Membro<span style="display: none; color: var(--k-9299A8)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/></svg></span><span style="margin-left: auto; font-size: 12px; font-weight: 500; color: var(--k-9299A8)">14 pessoas</span></span>
+            <span style="font-size: 12px; color: var(--k-9299A8)">5 de 30 permissões</span>
+          </button>
+        
+          <button role="option" aria-selected="false" onClick="" style="width: 100%; padding: 10px 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--k-EEF0F4); text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600">Convidado<span style="display: none; color: var(--k-9299A8)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/></svg></span><span style="margin-left: auto; font-size: 12px; font-weight: 500; color: var(--k-9299A8)">1 pessoa</span></span>
+            <span style="font-size: 12px; color: var(--k-9299A8)">0 de 30 permissões</span>
+          </button>
+        
+      </div>
+      <div style="padding: 12px 16px; border-top: 1px solid var(--k-262A33); display: flex; gap: 8px">
+        <button style="flex: 1; height: 34px; border: 1px solid var(--k-343A47); border-radius: 6px; background: transparent; color: var(--k-EEF0F4); font-size: 13px; font-weight: 600">+ Novo perfil</button>
+        <button title="Começa com as permissões do perfil selecionado" style="height: 34px; padding: 0 12px; border: 1px solid var(--k-343A47); border-radius: 6px; background: transparent; color: var(--k-C4C9D4); font-size: 13px">Copiar</button>
+      </div>
+    </section>
+    <section aria-label="Perfil Membro" style="flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative">
+      <div style="padding: 18px 24px 14px; border-bottom: 1px solid var(--k-262A33); display: flex; align-items: flex-start; gap: 16px">
+        <div style="flex: 1; min-width: 0">
+          <div style="display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 20px; font-weight: 600">Membro</h2><span style="display: none; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 11px; background: var(--k-2B2F39); color: var(--k-C4C9D4); font-size: 12px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/></svg>Fixo: tem todas as permissões</span></div>
+          <div style="margin-top: 4px; font-size: 13px; color: var(--k-9299A8)">Trabalha nas tarefas e cuida do próprio tempo.</div>
+        </div>
+        <div style="flex: none; text-align: right">
+          <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px"><span style="display: flex">
+            <span title="Bruno F." style="width: 28px; height: 28px; margin-left: -6px; border-radius: 14px; background: var(--k-A99BC9); color: var(--k-14161B); font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--k-14161B)">BF</span><span title="Lia M." style="width: 28px; height: 28px; margin-left: -6px; border-radius: 14px; background: var(--k-84B8A2); color: var(--k-14161B); font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--k-14161B)">LM</span><span title="Tiago S." style="width: 28px; height: 28px; margin-left: -6px; border-radius: 14px; background: var(--k-8EA6C9); color: var(--k-14161B); font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--k-14161B)">TS</span><span title="Mara R." style="width: 28px; height: 28px; margin-left: -6px; border-radius: 14px; background: var(--k-E39AB8); color: var(--k-14161B); font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--k-14161B)">MR</span><span title="Davi K." style="width: 28px; height: 28px; margin-left: -6px; border-radius: 14px; background: var(--k-C9AB78); color: var(--k-14161B); font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--k-14161B)">DK</span>
+          </span><span style="font-size: 13px; color: var(--k-C4C9D4)">14 pessoas</span></div>
+          <button style="margin-top: 8px; height: 30px; padding: 0 12px; border: 1px solid var(--k-343A47); border-radius: 6px; background: transparent; color: var(--k-EEF0F4); font-size: 12.5px; font-weight: 600">Vincular pessoas</button>
+        </div>
+      </div>
+      <div style="flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px 90px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-content: start">
+        
+          <fieldset style="margin: 0; border: 1px solid var(--k-262A33); border-radius: 10px; padding: 0; min-width: 0; background: var(--k-171A20)">
+            <legend style="position: absolute; width: 1px; height: 1px; overflow: hidden">Quadros</legend>
+            <div style="display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--k-262A33)"><span aria-hidden="true" style="font-size: 14px; font-weight: 600">Quadros</span><span style="font-size: 12px; color: var(--k-9299A8)">1 de 6</span><button onClick="" disabled="" style="margin-left: auto; border: 0; padding: 0; background: transparent; color: var(--k-7FB0FF); font-size: 12px">Ligar todas</button></div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Criar quadros<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)">Novo quadro ou sprint</div></div>
+                <button role="switch" aria-checked="false" aria-label="Criar quadros" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Editar configurações do quadro<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)">Nome, datas do sprint, cronômetro</div></div>
+                <button role="switch" aria-checked="false" aria-label="Editar configurações do quadro" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: color-mix(in srgb, var(--k-F5B544) 6%, transparent)">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-EEF0F4)">Criar e editar etapas<span style="display: inline; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)">Ex.: Abortada, Revisão; ordem e tipo de tempo</div></div>
+                <button role="switch" aria-checked="true" aria-label="Criar e editar etapas" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3DDC97); opacity: 1; display: flex; justify-content: flex-end"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Gerenciar membros do quadro<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)">Quem participa de cada quadro</div></div>
+                <button role="switch" aria-checked="false" aria-label="Gerenciar membros do quadro" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Regras do quadro<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)">Automação e bloqueios</div></div>
+                <button role="switch" aria-checked="false" aria-label="Regras do quadro" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Arquivar quadros<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="false" aria-label="Arquivar quadros" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+            <div style="display: block; padding: 10px 14px; border-top: 1px solid var(--k-262A33); font-size: 12px; line-height: 1.45; color: var(--k-9299A8)">Admins de um quadro sempre podem editar, criar etapas, gerenciar membros e regras naquele quadro, mesmo com estas chaves desligadas.</div>
+          </fieldset>
+        
+          <fieldset style="margin: 0; border: 1px solid var(--k-262A33); border-radius: 10px; padding: 0; min-width: 0; background: var(--k-171A20)">
+            <legend style="position: absolute; width: 1px; height: 1px; overflow: hidden">Tarefas</legend>
+            <div style="display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--k-262A33)"><span aria-hidden="true" style="font-size: 14px; font-weight: 600">Tarefas</span><span style="font-size: 12px; color: var(--k-9299A8)">1 de 5</span><button onClick="" disabled="" style="margin-left: auto; border: 0; padding: 0; background: transparent; color: var(--k-7FB0FF); font-size: 12px">Ligar todas</button></div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-EEF0F4)">Criar tarefas<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="true" aria-label="Criar tarefas" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3DDC97); opacity: 1; display: flex; justify-content: flex-end"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Editar tarefas de outras pessoas<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)">Título, descrição, campos</div></div>
+                <button role="switch" aria-checked="false" aria-label="Editar tarefas de outras pessoas" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Excluir tarefas<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)">Fica no histórico</div></div>
+                <button role="switch" aria-checked="false" aria-label="Excluir tarefas" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Reabrir tarefas entregues<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="false" aria-label="Reabrir tarefas entregues" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Mover tarefas em quadros dos quais não participa<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="false" aria-label="Mover tarefas em quadros dos quais não participa" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+            <div style="display: none; padding: 10px 14px; border-top: 1px solid var(--k-262A33); font-size: 12px; line-height: 1.45; color: var(--k-9299A8)"></div>
+          </fieldset>
+        
+          <fieldset style="margin: 0; border: 1px solid var(--k-262A33); border-radius: 10px; padding: 0; min-width: 0; background: var(--k-171A20)">
+            <legend style="position: absolute; width: 1px; height: 1px; overflow: hidden">Tempo</legend>
+            <div style="display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--k-262A33)"><span aria-hidden="true" style="font-size: 14px; font-weight: 600">Tempo</span><span style="font-size: 12px; color: var(--k-9299A8)">3 de 4</span><button onClick="" disabled="" style="margin-left: auto; border: 0; padding: 0; background: transparent; color: var(--k-7FB0FF); font-size: 12px">Ligar todas</button></div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-EEF0F4)">Ajustar os próprios registros<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)">Adicionar ou tirar horas do seu dia</div></div>
+                <button role="switch" aria-checked="true" aria-label="Ajustar os próprios registros" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3DDC97); opacity: 1; display: flex; justify-content: flex-end"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: color-mix(in srgb, var(--k-F5B544) 6%, transparent)">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-EEF0F4)">Ajustar registros de outras pessoas<span style="display: inline; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="true" aria-label="Ajustar registros de outras pessoas" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3DDC97); opacity: 1; display: flex; justify-content: flex-end"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-EEF0F4)">Justificar dias<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="true" aria-label="Justificar dias" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3DDC97); opacity: 1; display: flex; justify-content: flex-end"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Ver o tempo de outras pessoas<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)">Tela Equipes e relatórios de tempo</div></div>
+                <button role="switch" aria-checked="false" aria-label="Ver o tempo de outras pessoas" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+            <div style="display: none; padding: 10px 14px; border-top: 1px solid var(--k-262A33); font-size: 12px; line-height: 1.45; color: var(--k-9299A8)"></div>
+          </fieldset>
+        
+          <fieldset style="margin: 0; border: 1px solid var(--k-262A33); border-radius: 10px; padding: 0; min-width: 0; background: var(--k-171A20)">
+            <legend style="position: absolute; width: 1px; height: 1px; overflow: hidden">Pessoas</legend>
+            <div style="display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--k-262A33)"><span aria-hidden="true" style="font-size: 14px; font-weight: 600">Pessoas</span><span style="font-size: 12px; color: var(--k-9299A8)">0 de 5</span><button onClick="" disabled="" style="margin-left: auto; border: 0; padding: 0; background: transparent; color: var(--k-7FB0FF); font-size: 12px">Ligar todas</button></div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Convidar pessoas<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="false" aria-label="Convidar pessoas" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Editar pessoas<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)">Nome, equipe, horário</div></div>
+                <button role="switch" aria-checked="false" aria-label="Editar pessoas" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Desativar pessoas<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="false" aria-label="Desativar pessoas" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Vincular perfis às pessoas<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="false" aria-label="Vincular perfis às pessoas" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Gerenciar perfis<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)">Esta tela</div></div>
+                <button role="switch" aria-checked="false" aria-label="Gerenciar perfis" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+            <div style="display: none; padding: 10px 14px; border-top: 1px solid var(--k-262A33); font-size: 12px; line-height: 1.45; color: var(--k-9299A8)"></div>
+          </fieldset>
+        
+          <fieldset style="margin: 0; border: 1px solid var(--k-262A33); border-radius: 10px; padding: 0; min-width: 0; background: var(--k-171A20)">
+            <legend style="position: absolute; width: 1px; height: 1px; overflow: hidden">Cadastros</legend>
+            <div style="display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--k-262A33)"><span aria-hidden="true" style="font-size: 14px; font-weight: 600">Cadastros</span><span style="font-size: 12px; color: var(--k-9299A8)">0 de 6</span><button onClick="" disabled="" style="margin-left: auto; border: 0; padding: 0; background: transparent; color: var(--k-7FB0FF); font-size: 12px">Ligar todas</button></div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Tipos de tarefa<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="false" aria-label="Tipos de tarefa" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Tags<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="false" aria-label="Tags" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Equipes<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="false" aria-label="Equipes" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Clientes e projetos<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="false" aria-label="Clientes e projetos" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Motivos de justificativa<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)">Lista do Ajustar › Justificar o dia</div></div>
+                <button role="switch" aria-checked="false" aria-label="Motivos de justificativa" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Horários e calendário<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)">Jornadas, feriados, férias</div></div>
+                <button role="switch" aria-checked="false" aria-label="Horários e calendário" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+            <div style="display: none; padding: 10px 14px; border-top: 1px solid var(--k-262A33); font-size: 12px; line-height: 1.45; color: var(--k-9299A8)"></div>
+          </fieldset>
+        
+          <fieldset style="margin: 0; border: 1px solid var(--k-262A33); border-radius: 10px; padding: 0; min-width: 0; background: var(--k-171A20)">
+            <legend style="position: absolute; width: 1px; height: 1px; overflow: hidden">Relatórios e integrações</legend>
+            <div style="display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--k-262A33)"><span aria-hidden="true" style="font-size: 14px; font-weight: 600">Relatórios e integrações</span><span style="font-size: 12px; color: var(--k-9299A8)">0 de 4</span><button onClick="" disabled="" style="margin-left: auto; border: 0; padding: 0; background: transparent; color: var(--k-7FB0FF); font-size: 12px">Ligar todas</button></div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Relatórios da equipe e da empresa<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="false" aria-label="Relatórios da equipe e da empresa" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Tokens de API<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="false" aria-label="Tokens de API" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Webhooks<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="false" aria-label="Webhooks" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: transparent">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: var(--k-9299A8)">Regras de automação da empresa<span style="display: none; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)"></div></div>
+                <button role="switch" aria-checked="false" aria-label="Regras de automação da empresa" onClick="" disabled="" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: var(--k-3A4050); opacity: 1; display: flex; justify-content: flex-start"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            
+            <div style="display: none; padding: 10px 14px; border-top: 1px solid var(--k-262A33); font-size: 12px; line-height: 1.45; color: var(--k-9299A8)"></div>
+          </fieldset>
+        
+      </div>
+      
+        <div role="status" style="position: absolute; left: 24px; right: 24px; bottom: 18px; display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 18px; border-radius: 10px; background: var(--k-232730); border: 1px solid var(--k-454C5C); box-shadow: 0 12px 30px var(--k-shadow)">
+          <span style="width: 8px; height: 8px; border-radius: 4px; background: var(--k-F5B544)"></span>
+          <span style="font-size: 13.5px"><strong>2 mudanças não salvas</strong><span style="color: var(--k-9299A8)"> · vale na hora para as 14 pessoas com este perfil</span></span>
+          <button onClick="" style="margin-left: auto; height: 34px; padding: 0 12px; border: 0; background: transparent; color: var(--k-C4C9D4); font-size: 13px">Descartar</button>
+          <button onClick="" style="height: 34px; padding: 0 16px; border: 0; border-radius: 6px; background: var(--k-EEF0F4); color: var(--k-14161B); font-size: 13px; font-weight: 600">Salvar perfil</button>
+        </div>
+      
+    </section>
+  </div>
+</div>
+</body></html>

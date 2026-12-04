@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Automações · Direção C: comece de um modelo</title>
+<link rel="stylesheet" href="mock.css">
+<script>
+  // Mock only: #light in the URL opens the light theme; the button switches it.
+  if (location.hash === '#light') document.documentElement.dataset.theme = 'light';
+  function switchTheme() {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+  }
+</script>
+<style>
+  .toolbar { display: flex; gap: 8px; align-items: center; margin: 20px 0 14px; flex-wrap: wrap; }
+  .search { height: 32px; width: 280px; border-radius: var(--radius-md); border: 1px solid var(--color-input-edge); background: var(--color-field); color: var(--color-text-muted); padding: 0 10px; display: flex; align-items: center; font-size: var(--text-md); }
+  .pill { height: 28px; padding: 0 12px; border-radius: var(--radius-round); border: 1px solid var(--color-card-edge); background: transparent; font-size: var(--text-sm); color: var(--color-text-soft); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .pill--on { background: var(--color-pill); color: var(--color-text); border-color: transparent; }
+
+  .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .tpl { padding: 14px 16px; display: grid; gap: 10px; grid-template-rows: auto 1fr auto; }
+  .tpl__head { display: flex; gap: 10px; align-items: center; }
+  .tpl__icon { width: 32px; height: 32px; border-radius: var(--radius-md); display: grid; place-items: center; background: var(--color-info-tint); color: var(--color-info-text); }
+  .tpl__icon.g { background: var(--color-live-tint); color: var(--color-live); }
+  .tpl__icon.p { background: var(--color-pill); color: var(--color-text); }
+  .tpl__icon svg { width: 17px; height: 17px; }
+  .tpl h4 { margin: 0; font-size: var(--text-base); }
+  .tpl .cat { font-size: var(--text-xs); color: var(--color-text-muted); }
+  .tpl p { margin: 0; font-size: var(--text-md); color: var(--color-text-soft); line-height: 1.5; }
+  .tpl__foot { display: flex; align-items: center; gap: 8px; }
+  .tpl__foot .spacer { flex: 1; }
+  .badge { font-size: var(--text-xs); color: var(--color-live); font-weight: 600; }
+
+  /* A template opened in place: fill the blanks */
+  .setup { grid-column: 1 / -1; padding: 18px 20px; border-color: var(--color-focus); box-shadow: 0 0 0 1px var(--color-focus), var(--shadow-2); }
+  .setup__head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .setup__head h4 { margin: 0; font-size: var(--text-heading); }
+  .setup__head .spacer { flex: 1; }
+  .fill { font-size: 17px; line-height: 2.1; }
+  .fill .chip { font-size: var(--text-base); height: 30px; }
+  .fill .chip--blank { border-color: var(--color-warning); color: var(--color-warning); }
+  .blank-picker { position: relative; display: inline-block; }
+  .blank-picker .popover { top: 36px; left: 0; width: 260px; padding: 6px; font-size: var(--text-md); line-height: 1.4; }
+  .opt { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--radius-md); }
+  .opt--current { background: var(--color-hover); font-weight: 600; }
+  .popover input { width: 100%; height: 30px; border-radius: var(--radius-md); border: 1px solid var(--color-input-edge); background: var(--color-field); color: var(--color-text); padding: 0 10px; font: inherit; margin-bottom: 4px; }
+  .setup__foot { display: flex; gap: 10px; align-items: center; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--color-divider); }
+  .setup__foot .spacer { flex: 1; }
+
+  .mine { display: grid; gap: 6px; }
+  .mine-row { display: grid; grid-template-columns: 36px 1fr auto auto; gap: 12px; align-items: center; padding: 10px 14px; }
+  .mine-row p { margin: 0; font-size: var(--text-md); color: var(--color-text-soft); }
+  .mine-row b { color: var(--color-text); }
+  .tag-dot { width: 9px; height: 9px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.8-2.4 2.7-3.5 5-3.5s4.2 1.1 5 3.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8"/><path d="M8 5v3.2l2 1.3"/></symbol>
+  <symbol id="i-at" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.4"/><path d="M10.4 8v1a1.8 1.8 0 0 0 3.6 0V8a6 6 0 1 0-2.4 4.8"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8s-2.5 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="1.8"/></symbol>
+  <symbol id="i-col" viewBox="0 0 16 16"><rect x="2.5" y="3" width="4" height="10" rx="1"/><rect x="9.5" y="3" width="4" height="7" rx="1"/></symbol>
+  <symbol id="i-hour" viewBox="0 0 16 16"><path d="M4.5 2.5h7M4.5 13.5h7M5 2.5c0 3 6 3 6 5.5s-6 2.5-6 5.5"/></symbol>
+  <symbol id="i-alarm" viewBox="0 0 16 16"><circle cx="8" cy="9" r="4.8"/><path d="M8 6.5V9l1.5 1M2.5 4l2-1.5M13.5 4l-2-1.5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><circle cx="4" cy="8" r=".6"/><circle cx="8" cy="8" r=".6"/><circle cx="12" cy="8" r=".6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3 3"/></symbol>
+</svg>
+
+<div class="strip">
+  <div class="strip__tab">▦ Sprint 161 <span class="muted">▾</span></div>
+  <div class="strip__spacer"></div>
+  <button class="theme-switch" onclick="switchTheme()">Tema claro / escuro</button>
+</div>
+<div class="eu-head">
+  <div class="eu-head__who">
+    <div class="avatar">F</div>
+    <div>
+      <h1>Felipe</h1>
+      <div class="eu-head__now">Contando agora: #64181 [TESTE] 52817 - Melhorias em Lembretes de Agendamento</div>
+    </div>
+  </div>
+  <div class="subtabs">
+    <div class="subtab">Tarefas para mim <span class="count">7</span></div>
+    <div class="subtab">Que criei <span class="count">2</span></div>
+    <div class="subtab">Que sigo <span class="count">0</span></div>
+    <div class="subtab">Tempo</div>
+    <div class="subtab subtab--current">Automações</div>
+  </div>
+</div>
+
+<main class="page">
+  <div class="page-head">
+    <div>
+      <h2>O que você quer que aconteça sozinho?</h2>
+      <p>Escolha um modelo e complete as lacunas, ou monte a sua do zero. Tudo roda com as suas permissões.</p>
+    </div>
+    <button class="button">Montar do zero</button>
+  </div>
+
+  <div class="toolbar">
+    <div class="search"><svg class="icon" style="margin-right:8px"><use href="#i-search"/></svg>Buscar: prazo, play, menção…</div>
+    <button class="pill pill--on">Todos</button>
+    <button class="pill">Tempo</button>
+    <button class="pill">Prazos</button>
+    <button class="pill">Pessoas</button>
+    <button class="pill">Organizar</button>
+  </div>
+
+  <div class="gallery">
+    <div class="card tpl">
+      <div class="tpl__head"><div class="tpl__icon"><svg class="icon"><use href="#i-play"/></svg></div><div><h4>Mostrar o que estou fazendo</h4><div class="cat">Tempo</div></div></div>
+      <p>Ao dar play, põe uma tag na tarefa; ao pausar ou entregar, tira.</p>
+      <div class="tpl__foot"><span class="badge">✓ Você já usa</span><span class="spacer"></span><button class="button button--sm">Usar de novo</button></div>
+    </div>
+    <div class="card tpl">
+      <div class="tpl__head"><div class="tpl__icon"><svg class="icon"><use href="#i-clock"/></svg></div><div><h4>Lembrar antes do prazo</h4><div class="cat">Prazos</div></div></div>
+      <p>Um aviso quando faltar pouco para o prazo de uma tarefa sua.</p>
+      <div class="tpl__foot"><span class="spacer"></span><button class="button button--sm">Usar modelo</button></div>
+    </div>
+    <div class="card tpl">
+      <div class="tpl__head"><div class="tpl__icon g"><svg class="icon"><use href="#i-hour"/></svg></div><div><h4>Play esquecido</h4><div class="cat">Tempo</div></div></div>
+      <p>Pausa o play que passou de algumas horas seguidas e te avisa.</p>
+      <div class="tpl__foot"><span class="spacer"></span><button class="button button--sm">Usar modelo</button></div>
+    </div>
+
+    <!-- one template opened in place, its blanks highlighted -->
+    <div class="card setup">
+      <div class="setup__head">
+        <div class="tpl__icon"><svg class="icon"><use href="#i-user"/></svg></div>
+        <h4>Organizar o que chega para mim</h4>
+        <span class="spacer"></span>
+        <span class="muted small">Falta 1 lacuna</span>
+      </div>
+      <div class="fill">
+        <span class="kw">Quando</span>
+        <span class="chip chip--when">uma tarefa for atribuída a mim</span>
+        <span class="word">por outra pessoa, no quadro</span>
+        <span class="chip chip--if chip--editable">Sprint 161</span><span class="word">,</span>
+        <span class="kw">então</span>
+        <span class="word">mover para a coluna</span>
+        <span class="blank-picker">
+          <span class="chip chip--blank chip--editable chip--focus">escolha a coluna</span>
+          <div class="popover">
+            <input placeholder="Buscar coluna…">
+            <div class="opt">Backlog</div>
+            <div class="opt opt--current">A fazer</div>
+            <div class="opt">Trabalhando <span class="muted small">conta tempo</span></div>
+            <div class="opt">Code review</div>
+            <div class="opt">Pausado</div>
+          </div>
+        </span>
+        <span class="word">e</span>
+        <span class="chip chip--then chip--editable">me avisar</span><span class="word">.</span>
+      </div>
+      <p class="muted small" style="margin:10px 0 0;max-width:520px">Roda com as suas permissões. Se um dia você não puder mover a tarefa, a regra não age e o cartão dela mostra por quê.</p>
+      <div class="setup__foot" style="margin-top:150px">
+        <button class="link">Editar tudo, com mais opções</button>
+        <span class="spacer"></span>
+        <button class="button button--quiet">Cancelar</button>
+        <button class="button button--primary" disabled style="opacity:.55">Criar automação</button>
+      </div>
+    </div>
+
+    <div class="card tpl">
+      <div class="tpl__head"><div class="tpl__icon"><svg class="icon"><use href="#i-at"/></svg></div><div><h4>Não perder uma menção</h4><div class="cat">Pessoas</div></div></div>
+      <p>Quando te mencionarem, segue a tarefa e marca como urgente.</p>
+      <div class="tpl__foot"><span class="spacer"></span><button class="button button--sm">Usar modelo</button></div>
+    </div>
+    <div class="card tpl">
+      <div class="tpl__head"><div class="tpl__icon p"><svg class="icon"><use href="#i-eye"/></svg></div><div><h4>Acompanhar o que eu peço</h4><div class="cat">Pessoas</div></div></div>
+      <p>Quando você cria uma tarefa para outra pessoa, passa a segui-la.</p>
+      <div class="tpl__foot"><span class="spacer"></span><button class="button button--sm">Usar modelo</button></div>
+    </div>
+    <div class="card tpl">
+      <div class="tpl__head"><div class="tpl__icon g"><svg class="icon"><use href="#i-alarm"/></svg></div><div><h4>Estourou a estimativa</h4><div class="cat">Tempo</div></div></div>
+      <p>Quando o tempo passa da estimativa, põe uma tag e comenta na tarefa.</p>
+      <div class="tpl__foot"><span class="spacer"></span><button class="button button--sm">Usar modelo</button></div>
+    </div>
+  </div>
+
+  <h3 class="section-title">Suas automações <span class="count">2</span></h3>
+  <div class="mine">
+    <div class="card mine-row">
+      <button class="switch" role="switch" aria-checked="true"><span class="switch__knob"></span></button>
+      <p><b>Mostrar o que estou fazendo</b> · Quando eu der play → adicionar a tag <span class="tag-dot" style="display:inline-block;background:var(--color-live)"></span> Em andamento</p>
+      <span class="muted small">34 vezes em 30 dias</span>
+      <button class="icon-button"><svg class="icon"><use href="#i-more"/></svg></button>
+    </div>
+    <div class="card mine-row">
+      <button class="switch" role="switch" aria-checked="true"><span class="switch__knob"></span></button>
+      <p><b>Lembrar antes do prazo</b> · 1 dia útil antes do prazo → me avisar</p>
+      <span class="muted small">3 vezes</span>
+      <button class="icon-button"><svg class="icon"><use href="#i-more"/></svg></button>
+    </div>
+  </div>
+</main>
+</body>
+</html>

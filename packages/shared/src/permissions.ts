@@ -1,0 +1,186 @@
+// The permission catalogue of spec §23 and the one rule that reads it, `can`. What people may
+// *do* is a set of on/off switches held by their permission profile; what they may *see* is
+// decided elsewhere (`packages/db/src/visibility.ts`) and always first.
+//
+// Keys are stored as they are written here (`permission_profile_grants.permission_key`), so they
+// read as English words, never codes. A new key ships with its default for each built-in profile
+// (`DEFAULT_GRANTS`) and a migration that grants it to the existing built-in profiles.
+// The plan with every key and the command that checks it:
+// docs/superpowers/plans/2026-11-28-permission-profiles.md.
+
+/** One group of switches on the Perfis screen, in screen order. */
+export type PermissionGroup = {
+  /** Also the i18n key of the group's title (`perfis.group.<key>`). */
+  key: 'quadros' | 'tarefas' | 'tempo' | 'pessoas' | 'cadastros' | 'integracoes';
+  permissions: readonly PermissionKey[];
+  /** Whether the group ends with a note (Quadros: what board admins may do anyway). */
+  hasNote: boolean;
+};
+
+export const permissionKeyList = [
+  'boards.create',
+  'boards.edit_settings',
+  'boards.edit_stages',
+  'boards.manage_members',
+  'boards.manage_rules',
+  'boards.archive',
+  'tasks.create',
+  'tasks.work_on_own',
+  'tasks.edit_others',
+  'tasks.delete',
+  'tasks.reopen',
+  'tasks.move_outside_membership',
+  'tasks.move_without_requirements',
+  'time.adjust_own',
+  'time.adjust_others',
+  'time.justify_days',
+  'time.see_others',
+  'people.invite',
+  'people.edit',
+  'people.deactivate',
+  'people.bind_profiles',
+  'people.manage_profiles',
+  'lists.task_types',
+  'lists.tags',
+  'lists.teams',
+  'lists.clients_and_projects',
+  'lists.justification_reasons',
+  'lists.schedules_and_calendar',
+  'reports.company',
+  'reports.custom',
+  'integrations.api_tokens',
+  'integrations.webhooks',
+  'automations.company_rules',
+] as const;
+
+export type PermissionKey = (typeof permissionKeyList)[number];
+
+export function isPermissionKey(value: string): value is PermissionKey {
+  return (permissionKeyList as readonly string[]).includes(value);
+}
+
+const keysStartingWith = (prefix: string): PermissionKey[] =>
+  permissionKeyList.filter((key) => key.startsWith(prefix));
+
+export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
+  { key: 'quadros', permissions: keysStartingWith('boards.'), hasNote: true },
+  { key: 'tarefas', permissions: keysStartingWith('tasks.'), hasNote: false },
+  { key: 'tempo', permissions: keysStartingWith('time.'), hasNote: false },
+  { key: 'pessoas', permissions: keysStartingWith('people.'), hasNote: false },
+  { key: 'cadastros', permissions: keysStartingWith('lists.'), hasNote: false },
+  {
+    key: 'integracoes',
+    permissions: [
+      'reports.company',
+      'reports.custom',
+      'integrations.api_tokens',
+      'integrations.webhooks',
+      'automations.company_rules',
+    ],
+    hasNote: false,
+  },
+];
+
+/** The roles a built-in profile is made for. Same values as `users.role`. */
+export const builtInRoles = ['admin', 'manager', 'member', 'guest'] as const;
+export type BuiltInRole = (typeof builtInRoles)[number];
+
+/** The built-in profiles' names and descriptions, as a new company gets them (pt-BR first). */
+export const BUILT_IN_PROFILES: Readonly<
+  Record<BuiltInRole, { name: string; description: string }>
+> = {
+  admin: {
+    name: 'Administrador (P.O.)',
+    description: 'Tem todas as permissões, sempre. Não pode ser editado nem excluído.',
+  },
+  manager: { name: 'Gestor', description: 'Organiza equipes, clientes, projetos e quadros.' },
+  member: { name: 'Membro', description: 'Cria e trabalha nas tarefas dos quadros que vê.' },
+  guest: { name: 'Convidado', description: 'Só acompanha: vê, mas não altera.' },
+};
+
+/**
+ * What each built-in profile grants when it is created. They reproduce what each role could do
+ * before profiles existed, so nobody gained or lost anything when they arrived (plan, "Nothing
+ * changes"). Switches whose feature does not exist yet get the default the team would expect.
+ * Administrador is not listed: it has every key, always.
+ */
+export const DEFAULT_GRANTS: Readonly<Record<Exclude<BuiltInRole, 'admin'>, PermissionKey[]>> = {
+  manager: [
+    'boards.create',
+    'tasks.create',
+    'tasks.work_on_own',
+    'tasks.edit_others',
+    'tasks.delete',
+    'tasks.reopen',
+    'tasks.move_outside_membership',
+    'time.adjust_own',
+    'time.justify_days',
+    'time.see_others',
+    'lists.teams',
+    'lists.clients_and_projects',
+    'reports.company',
+  ],
+  member: [
+    'tasks.create',
+    'tasks.work_on_own',
+    'tasks.edit_others',
+    'tasks.delete',
+    'tasks.reopen',
+    'tasks.move_outside_membership',
+    'time.adjust_own',
+    'time.justify_days',
+  ],
+  guest: [],
+};
+
+/**
+ * What a service token with `write:all` may do: the board, task and company-list switches, as
+ * `canManageOrg` and `canWriteTasks` let it before profiles. Never people, time or integrations:
+ * those stay with people.
+ */
+export const SERVICE_PERMISSIONS: readonly PermissionKey[] = permissionKeyList.filter(
+  (key) => key.startsWith('boards.') || key.startsWith('tasks.') || key.startsWith('lists.'),
+);
+
+/**
+ * Switches a board's own admins have on that board even when their profile does not (§23): its
+ * settings, stages, members and rules. Never anything outside the board.
+ */
+export const BOARD_ADMIN_PERMISSIONS = [
+  'boards.edit_settings',
+  'boards.edit_stages',
+  'boards.manage_members',
+  'boards.manage_rules',
+] as const satisfies readonly PermissionKey[];
+
+const boardAdminKeys: readonly PermissionKey[] = BOARD_ADMIN_PERMISSIONS;
+
+/** What an actor's profile allows, as `permissionsOf` reads it from the database. */
+export type PermissionHolder = {
+  /** Administrador (P.O.): every key, also ones added after the profile was made. */
+  isAdministrator: boolean;
+  permissions: readonly PermissionKey[];
+};
+
+/** Where the action happens, when that matters. */
+export type PermissionTarget = {
+  /** The actor administers the board the action is on (`board_members.is_admin`). */
+  isBoardAdmin?: boolean;
+};
+
+/** Whether the holder may take the action `key`, on `target` when given. */
+export function can(
+  holder: PermissionHolder,
+  key: PermissionKey,
+  target: PermissionTarget = {},
+): boolean {
+  if (holder.isAdministrator) return true;
+  if (holder.permissions.includes(key)) return true;
+  return target.isBoardAdmin === true && boardAdminKeys.includes(key);
+}
+
+/** Every key the holder has, in catalogue order (Administrador: all of them). */
+export function expandPermissions(holder: PermissionHolder): PermissionKey[] {
+  if (holder.isAdministrator) return [...permissionKeyList];
+  return permissionKeyList.filter((key) => holder.permissions.includes(key));
+}

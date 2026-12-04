@@ -1,0 +1,25 @@
+import react from '@vitejs/plugin-react-swc';
+import { defineConfig } from 'vite';
+
+// The API the dev server forwards `/api` (REST and the live WebSocket) to. The e2e run points it
+// at the throwaway API it starts; `pnpm dev` uses the default.
+const apiTarget = process.env.RR_API_URL ?? 'http://localhost:3000';
+
+// The build's name the error registry records with every report from the browser (RR_BUILD, set
+// at build time: a version, a commit); `dev` when not set.
+const build = process.env.RR_BUILD ?? 'dev';
+
+export default defineConfig({
+  plugins: [react()],
+  css: { transformer: 'postcss' },
+  build: { cssMinify: 'esbuild' },
+  define: { __RR_BUILD__: JSON.stringify(build) },
+  server: {
+    port: 5173,
+    proxy: {
+      // `ws: true` carries the `/api/v1/live` upgrade. The Origin header is left as the browser
+      // sent it (no changeOrigin): the API checks it on cookie-authenticated sockets.
+      '/api': { target: apiTarget, ws: true },
+    },
+  },
+});

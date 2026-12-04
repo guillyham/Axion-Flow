@@ -1,0 +1,322 @@
+// Code-based TanStack Router routes:
+//   /login              Login
+//   /                   → the person's last board (preferences.boardId), else /boards
+//   /boards             Quadros (boards the user can see)
+//   /boards/$boardId    Quadro (one live board); ?task=<number> opens that task's window over it
+//   /tasks/$number      Tarefa (one task, in its own tab of the tab strip)
+//   /eu                 Eu (the person's own tasks and time)
+//   /pessoas/$personId   A teammate's tasks, restricted to the viewer's access
+//   /equipes            Equipes (the teams the user can see)
+//   /projetos           Empresa › Projetos: Todos os projetos (?filter, search, sort, direction, page)
+//   /projetos/$projectId One project's page; ?tab=description|tasks|files (Estatísticas without)
+//   /tarefas            Empresa › Tarefas: every task (?filter, subtasks, search, sort, direction, page)
+//   /clientes           Empresa › Clientes: Todos os clientes (?filter, search, sort, direction, page)
+//   /clientes/$clientId A client's projects (the same view as /projetos)
+//   /empresa/api        Empresa › Wiki da API: integration guide and generated endpoint reference
+// Everything but /login sits under a layout route that loads `/auth/me` and sends a 401 to /login.
+// Any other address shows the not-found screen inside that layout (routes/not-found.tsx).
+// Settings have no route: a board's Configurações is a modal over any of these screens
+// (BoardSettingsDialog).
+import { AssistantProvider } from './assistant/AssistantProvider.js';
+import { MiniWindowsProvider } from './task-windows/MiniWindowsProvider.js';
+import type { QueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import {
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  notFound,
+  Outlet,
+  redirect,
+} from '@tanstack/react-router';
+import { ApiError } from './api.js';
+import { BoardSettingsProvider } from './board-settings/BoardSettingsDialog.js';
+import { ShortcutHelpProvider } from './shortcuts/ShortcutHelp.js';
+import { FollowupPromptProvider } from './components/FollowupPrompt.js';
+import { ColumnRulePromptProvider } from './components/ColumnRulePrompt.js';
+import { ReopenPromptProvider } from './components/ReopenPrompt.js';
+import { NoticeProvider } from './components/Notice.js';
+import { ErrorScreen } from './errors/ErrorScreen.js';
+import { EuScreen } from './eu/EuScreen.js';
+import { PersonPage } from './eu/PersonPage.js';
+import { LiveConnectionProvider } from './live/LiveConnection.js';
+import { meQuery } from './queries.js';
+import { BoardScreen } from './routes/board.js';
+import { BoardsScreen } from './routes/boards.js';
+import { LoginScreen } from './routes/login.js';
+import { UnknownAddressScreen } from './routes/not-found.js';
+import { listViewFrom, listViewSearch } from './projects/listSearch.js';
+import { ProjectPage, projectPageSearch } from './projects/ProjectPage.js';
+import { ProjectsScreen } from './projects/ProjectsScreen.js';
+import { ClientPage } from './clients/ClientPage.js';
+import { clientViewFrom, clientViewSearch } from './clients/clientListView.js';
+import { ClientsScreen } from './clients/ClientsScreen.js';
+import { TasksScreen } from './task-table/TasksScreen.js';
+import { tasksViewFrom, tasksViewSearch } from './task-table/taskTableView.js';
+import { TaskPage } from './routes/task.js';
+import { CompanySettingsProvider } from './settings/CompanySettingsDialog.js';
+import { TeamsScreen } from './routes/teams.js';
+import { ReportsScreen } from './reports/ReportsScreen.js';
+import { CustomReportEditorScreen } from './reports/custom/CustomReportEditorScreen.js';
+import { CustomReportFilterScreen } from './reports/custom/CustomReportFilterScreen.js';
+import { ApiWikiScreen } from './api-wiki/ApiWikiScreen.js';
+import { taskWindowSearch } from './task/TaskWindow.js';
+import { TaskNavigationGuard } from './task/TaskNavigationGuard.js';
+
+export type RouterContext = { queryClient: QueryClient };
+
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+  component: Outlet,
+});
+
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/login',
+  component: LoginScreen,
+});
+
+// What every signed-in screen sits in. The delivery prompt and the Reabrir dialog can follow a
+// move on any of them, and a board's Configurações and the company's can open over any of them.
+// The company's is the outer one so the board's Automações can open it too (its short-names
+// pointer). A short notice ("Tarefa #12 criada") can follow a save on any of them. The live
+// connection keeps every screen current (live/LiveConnection.tsx). The history assistant's
+// conversation lives here too, so it stays while the person changes screens, and so do the mini
+// task windows (task-windows/MiniWindowsProvider.tsx) and the guard every navigation to a task
+// passes (task/TaskNavigationGuard.tsx).
+function SignedInProviders({ children }: { children: ReactNode }) {
+  return (
+    <ShortcutHelpProvider>
+      <LiveConnectionProvider>
+        <NoticeProvider>
+          <FollowupPromptProvider>
+            <ReopenPromptProvider>
+              <ColumnRulePromptProvider>
+                <CompanySettingsProvider>
+                  <BoardSettingsProvider>
+                    <AssistantProvider>
+                      <MiniWindowsProvider>
+                        <TaskNavigationGuard />
+                        {children}
+                      </MiniWindowsProvider>
+                    </AssistantProvider>
+                  </BoardSettingsProvider>
+                </CompanySettingsProvider>
+              </ColumnRulePromptProvider>
+            </ReopenPromptProvider>
+          </FollowupPromptProvider>
+        </NoticeProvider>
+      </LiveConnectionProvider>
+    </ShortcutHelpProvider>
+  );
+}
+
+const authedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: 'authed',
+  beforeLoad: async ({ context }) => {
+    try {
+      const me = await context.queryClient.ensureQueryData(meQuery);
+      return { me };
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        throw redirect({ to: '/login' });
+      }
+      throw error;
+    }
+  },
+  component: () => (
+    <SignedInProviders>
+      <Outlet />
+    </SignedInProviders>
+  ),
+  // An unknown address is drawn here, inside the signed-in layout, rather than by the root (whose
+  // default is a bare English "Not Found"): the person is signed in first, and gets the top bar.
+  // The router draws it instead of the layout's component, so it brings the same providers: the
+  // top bar needs them (the history assistant in its mark, the live connection, the notices).
+  notFoundComponent: () => (
+    <SignedInProviders>
+      <UnknownAddressScreen />
+    </SignedInProviders>
+  ),
+});
+
+const indexRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/',
+  beforeLoad: ({ context }) => {
+    const boardId = context.me.preferences.boardId;
+    if (boardId) throw redirect({ to: '/boards/$boardId', params: { boardId } });
+    throw redirect({ to: '/boards' });
+  },
+});
+
+const boardsRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/boards',
+  component: BoardsScreen,
+});
+
+export const boardRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/boards/$boardId',
+  validateSearch: taskWindowSearch,
+  component: BoardScreen,
+});
+
+export const taskRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/tasks/$number',
+  component: TaskPage,
+});
+
+export const euRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/eu',
+  component: EuScreen,
+});
+
+const teamsRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/equipes',
+  validateSearch: taskWindowSearch,
+  component: TeamsScreen,
+});
+
+const personRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/pessoas/$personId',
+  beforeLoad: ({ context, params }) => {
+    if (params.personId === context.me.id) throw redirect({ to: '/eu' });
+  },
+  component: PersonPage,
+});
+
+const reportsRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/relatorios',
+  component: ReportsScreen,
+});
+const apiWikiRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/empresa/api',
+  component: ApiWikiScreen,
+});
+const timesheetRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/relatorios/planilhas',
+  component: () => <ReportsScreen kind="timesheet" />,
+});
+const projectHoursRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/relatorios/horas-por-projeto',
+  component: () => <ReportsScreen kind="hours" />,
+});
+const newCustomReportRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/relatorios/personalizados/novo',
+  component: () => <CustomReportEditorScreen />,
+});
+const customReportRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/relatorios/personalizados/$reportId',
+  component: function CustomReportFilters() {
+    const { reportId } = customReportRoute.useParams();
+    return <CustomReportFilterScreen key={reportId} reportId={reportId} />;
+  },
+});
+const editCustomReportRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/relatorios/personalizados/$reportId/editar',
+  component: function EditCustomReport() {
+    const { reportId } = editCustomReportRoute.useParams();
+    return <CustomReportEditorScreen key={reportId} reportId={reportId} />;
+  },
+});
+
+const projectsRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/projetos',
+  validateSearch: (search: Record<string, unknown>) => listViewSearch(listViewFrom(search)),
+  component: ProjectsScreen,
+});
+
+const projectRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/projetos/$projectId',
+  validateSearch: projectPageSearch,
+  component: ProjectPage,
+});
+
+const tasksRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/tarefas',
+  validateSearch: (search: Record<string, unknown>) => tasksViewSearch(tasksViewFrom(search)),
+  component: TasksScreen,
+});
+
+const clientsRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/clientes',
+  validateSearch: (search: Record<string, unknown>) => clientViewSearch(clientViewFrom(search)),
+  component: ClientsScreen,
+});
+
+const clientRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '/clientes/$clientId',
+  validateSearch: (search: Record<string, unknown>) => listViewSearch(listViewFrom(search)),
+  component: ClientPage,
+});
+
+// Any address no route above takes. Without it an unknown top-level address (/teams) matched only
+// the root, which drew a bare "Not Found" with no sign-in check; this keeps it under the signed-in
+// layout, which draws its notFoundComponent.
+const unknownAddressRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: '$',
+  beforeLoad: () => {
+    throw notFound();
+  },
+});
+
+const routeTree = rootRoute.addChildren([
+  loginRoute,
+  authedRoute.addChildren([
+    indexRoute,
+    boardsRoute,
+    boardRoute,
+    taskRoute,
+    euRoute,
+    teamsRoute,
+    personRoute,
+    reportsRoute,
+    apiWikiRoute,
+    timesheetRoute,
+    projectHoursRoute,
+    newCustomReportRoute,
+    customReportRoute,
+    editCustomReportRoute,
+    projectsRoute,
+    projectRoute,
+    tasksRoute,
+    clientsRoute,
+    clientRoute,
+    unknownAddressRoute,
+  ]),
+]);
+
+export function createAppRouter(queryClient: QueryClient) {
+  return createRouter({
+    routeTree,
+    context: { queryClient },
+    defaultPreload: false,
+    // A screen that fails to draw shows a friendly message (and is reported), never a blank page.
+    defaultErrorComponent: ErrorScreen,
+  });
+}
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: ReturnType<typeof createAppRouter>;
+  }
+}

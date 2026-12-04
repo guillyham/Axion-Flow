@@ -1,0 +1,143 @@
+import { loadConfig } from './config.js';
+
+const validEnv = {
+  DATABASE_URL: 'postgresql://rr:rr@localhost:5432/rr',
+  SESSION_SECRET: 'x'.repeat(32),
+  PUBLIC_URL: 'http://localhost:5173',
+  NODE_ENV: 'test',
+};
+
+function errorMessage(env: Record<string, string | undefined>): string {
+  try {
+    loadConfig(env);
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  throw new Error('loadConfig did not throw');
+}
+
+test('parses a valid env', () => {
+  const c = loadConfig(validEnv);
+  expect(c.port).toBe(3000);
+  expect(c.companyTimezone).toBe('America/Sao_Paulo');
+  expect(c).toEqual({
+    databaseUrl: 'postgresql://rr:rr@localhost:5432/rr',
+    sessionSecret: 'x'.repeat(32),
+    publicUrl: 'http://localhost:5173',
+    port: 3000,
+    companyTimezone: 'America/Sao_Paulo',
+    nodeEnv: 'test',
+    filesDir: '.data/files',
+    secretsKey: null,
+    reportReaderDatabaseUrl: null,
+  });
+});
+
+test('REPORT_READER_DATABASE_URL is how custom reports log in, optional', () => {
+  const url = 'postgresql://rr_report_reader:pw@localhost:5432/rr';
+  expect(loadConfig({ ...validEnv, REPORT_READER_DATABASE_URL: url }).reportReaderDatabaseUrl).toBe(
+    url,
+  );
+  expect(loadConfig({ ...validEnv, REPORT_READER_DATABASE_URL: '' }).reportReaderDatabaseUrl).toBe(
+    null,
+  );
+});
+
+test('a REPORT_READER_DATABASE_URL that is no PostgreSQL URL is refused without its value', () => {
+  const message = errorMessage({
+    ...validEnv,
+    REPORT_READER_DATABASE_URL: 'mysql://reader:pw@x/rr',
+  });
+
+  expect(message).toContain('REPORT_READER_DATABASE_URL: must be a postgresql:// URL');
+  expect(message).not.toContain('reader:pw');
+});
+
+test('RR_SECRETS_KEY is 64 hex characters (32 bytes), and optional', () => {
+  const key = 'ab'.repeat(32);
+  expect(loadConfig({ ...validEnv, RR_SECRETS_KEY: key }).secretsKey).toBe(key);
+  expect(loadConfig({ ...validEnv, RR_SECRETS_KEY: '' }).secretsKey).toBeNull();
+});
+
+test('a malformed RR_SECRETS_KEY is refused without showing its value', () => {
+  const message = errorMessage({ ...validEnv, RR_SECRETS_KEY: 'too-short-secret' });
+
+  expect(message).toContain('RR_SECRETS_KEY: must be 64 hexadecimal characters');
+  expect(message).not.toContain('too-short-secret');
+});
+
+test('RR_FILES_DIR is where attachments are kept, .data/files when unset', () => {
+  expect(loadConfig({ ...validEnv, RR_FILES_DIR: '/var/lib/rr/files' }).filesDir).toBe(
+    '/var/lib/rr/files',
+  );
+  expect(loadConfig({ ...validEnv, RR_FILES_DIR: 'relative/files' }).filesDir).toBe(
+    'relative/files',
+  );
+  expect(loadConfig({ ...validEnv, RR_FILES_DIR: '' }).filesDir).toBe('.data/files');
+});
+
+test('reads PORT and COMPANY_TIMEZONE when set', () => {
+  const c = loadConfig({ ...validEnv, PORT: '8080', COMPANY_TIMEZONE: 'America/Manaus' });
+  expect(c.port).toBe(8080);
+  expect(c.companyTimezone).toBe('America/Manaus');
+});
+
+test('NODE_ENV defaults to development', () => {
+  expect(loadConfig({ ...validEnv, NODE_ENV: undefined }).nodeEnv).toBe('development');
+});
+
+test('an empty value counts as unset', () => {
+  const c = loadConfig({ ...validEnv, PORT: '', COMPANY_TIMEZONE: '' });
+  expect(c.port).toBe(3000);
+  expect(c.companyTimezone).toBe('America/Sao_Paulo');
+  expect(errorMessage({ ...validEnv, DATABASE_URL: '' })).toMatch(/DATABASE_URL: is required/);
+});
+
+test('reads process.env when called without arguments', () => {
+  const saved = { ...process.env };
+  try {
+    Object.assign(process.env, validEnv, { PORT: '4123' });
+    expect(loadConfig().port).toBe(4123);
+  } finally {
+    for (const key of Object.keys(process.env)) delete process.env[key];
+    Object.assign(process.env, saved);
+  }
+});
+
+test('rejects a short SESSION_SECRET naming the variable', () => {
+  expect(() => loadConfig({ ...validEnv, SESSION_SECRET: 'short' })).toThrow(/SESSION_SECRET/);
+});
+
+test('never prints a value in the error', () => {
+  const message = errorMessage({
+    ...validEnv,
+    SESSION_SECRET: 'hunter2-secret',
+    DATABASE_URL: 'mysql://rr:dbpassword@localhost/rr',
+  });
+  expect(message).toMatch(/SESSION_SECRET/);
+  expect(message).toMatch(/DATABASE_URL/);
+  expect(message).not.toMatch(/hunter2-secret/);
+  expect(message).not.toMatch(/dbpassword/);
+});
+
+test('lists every invalid variable in one error', () => {
+  const message = errorMessage({ ...validEnv, DATABASE_URL: undefined, PUBLIC_URL: undefined });
+  expect(message).toMatch(/DATABASE_URL/);
+  expect(message).toMatch(/PUBLIC_URL/);
+  expect(message).not.toMatch(/SESSION_SECRET/);
+});
+
+test.each([
+  ['DATABASE_URL', 'mysql://rr:rr@localhost:3306/rr'],
+  ['DATABASE_URL', 'not a url'],
+  ['PUBLIC_URL', 'localhost:5173'],
+  ['PUBLIC_URL', 'ftp://example.com'],
+  ['PORT', 'abc'],
+  ['PORT', '0'],
+  ['PORT', '70000'],
+  ['PORT', '3000.5'],
+  ['COMPANY_TIMEZONE', 'Mars/Olympus_Mons'],
+  ['NODE_ENV', 'staging'],
+])('rejects %s=%s naming the variable', (name, value) => {
+  expect(errorMessage({ ...validEnv, [name]: value })).toMatch(new RegExp(`- ${name}: `));
+});

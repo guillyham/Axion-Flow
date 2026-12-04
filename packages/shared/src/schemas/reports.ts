@@ -1,0 +1,81 @@
+// Company time reports: inclusive calendar dates in the company's time zone.
+import { z } from 'zod';
+import { idInput } from './common.js';
+
+export const reportFilters = z
+  .strictObject({
+    from: z.iso.date(),
+    to: z.iso.date(),
+    clientId: idInput.optional(),
+    projectId: idInput.optional(),
+    boardId: idInput.optional(),
+    teamId: idInput.optional(),
+    userId: idInput.optional(),
+    tagIds: z.array(idInput).max(100).default([]),
+  })
+  .refine((value) => value.from <= value.to, { path: ['to'], message: 'End must follow start' })
+  .refine((value) => Date.parse(value.to) - Date.parse(value.from) <= 3660 * 86_400_000, {
+    path: ['to'],
+    message: 'Period cannot exceed ten years',
+  });
+export const reportExportBody = reportFilters.safeExtend({ format: z.enum(['xlsx', 'pdf']) });
+export type ReportFilters = z.infer<typeof reportFilters>;
+
+const choice = z.object({ id: z.string(), name: z.string() });
+export const reportOptionsResponse = z.object({
+  today: z.iso.date(),
+  timezone: z.string(),
+  clients: z.array(choice),
+  projects: z.array(choice.extend({ clientId: z.string() })),
+  boards: z.array(choice),
+  teams: z.array(choice),
+  users: z.array(choice),
+  tags: z.array(choice),
+});
+export type ReportOptions = z.infer<typeof reportOptionsResponse>;
+
+const amount = choice.extend({ seconds: z.number() });
+const clientHours = amount.extend({ projects: z.array(amount) });
+export const hoursReportResponse = z.object({
+  companyName: z.string(),
+  timezone: z.string(),
+  generatedAt: z.iso.datetime(),
+  from: z.iso.date(),
+  to: z.iso.date(),
+  filterLabels: z.array(z.string()),
+  totalSeconds: z.number(),
+  clients: z.array(amount),
+  people: z.array(
+    amount.extend({
+      photoUrl: z.string().nullable(),
+      usefulSeconds: z.number(),
+      clients: z.array(clientHours),
+    }),
+  ),
+});
+export type HoursReport = z.infer<typeof hoursReportResponse>;
+
+export const timesheetQueryBody = reportFilters.safeExtend({
+  page: z.number().int().min(1).max(1_000_000).default(1),
+  justificationPage: z.number().int().min(1).max(1_000_000).default(1),
+});
+const reportCell = z.union([z.string(), z.number(), z.null()]);
+export const timesheetReportResponse = z.object({
+  companyName: z.string(),
+  timezone: z.string(),
+  generatedAt: z.iso.datetime(),
+  from: z.iso.date(),
+  to: z.iso.date(),
+  filterLabels: z.array(z.string()),
+  totalSeconds: z.number(),
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+  totalRows: z.number().int().nonnegative(),
+  columns: z.array(z.string()).length(18),
+  rows: z.array(z.array(reportCell).length(18)).max(50),
+  justificationColumns: z.array(z.string()).length(5),
+  justificationPage: z.number().int().positive(),
+  totalJustifications: z.number().int().nonnegative(),
+  justifications: z.array(z.array(reportCell).length(5)).max(50),
+});
+export type TimesheetReport = z.infer<typeof timesheetReportResponse>;

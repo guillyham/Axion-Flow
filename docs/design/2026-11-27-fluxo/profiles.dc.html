@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Fluxo — Perfis de permissão</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+<style>
+[data-theme="dark"] { --k-0C0E12: #0C0E12; --k-14161B: #14161B; --k-171A20: #171A20; --k-1A1D24: #1A1D24; --k-1F232B: #1F232B; --k-232730: #232730; --k-262A33: #262A33; --k-2A2F3A: #2A2F3A; --k-2B2F39: #2B2F39; --k-343A47: #343A47; --k-3A4050: #3A4050; --k-3DDC97: #3DDC97; --k-454C5C: #454C5C; --k-6B7282: #6B7282; --k-7CC4A8: #7CC4A8; --k-7FA7E8: #7FA7E8; --k-7FB0FF: #7FB0FF; --k-84B8A2: #84B8A2; --k-8EA6C9: #8EA6C9; --k-9299A8: #9299A8; --k-9AA3B5: #9AA3B5; --k-A99BC9: #A99BC9; --k-C4C9D4: #C4C9D4; --k-C9AB78: #C9AB78; --k-E39AB8: #E39AB8; --k-E8A87C: #E8A87C; --k-EEF0F4: #EEF0F4; --k-F5B544: #F5B544; --k-FF6B6B: #FF6B6B; --k-FF8A8A: #FF8A8A; --k-FFFFFF: #FFFFFF; --k-shadow: rgba(0, 0, 0, 0.5); --k-knob: #EEF0F4; --k-backdrop: rgba(6, 7, 10, 0.6); }
+[data-theme="light"] { --k-0C0E12: #F3F4F7; --k-14161B: #FFFFFF; --k-171A20: #F6F7F9; --k-1A1D24: #F1F2F5; --k-1F232B: #E8EBF0; --k-232730: #FFFFFF; --k-262A33: #E3E6EC; --k-2A2F3A: #E9ECF1; --k-2B2F39: #E3E6EC; --k-343A47: #D3D8E0; --k-3A4050: #C9CFD9; --k-3DDC97: #0E7A4E; --k-454C5C: #B5BCC8; --k-6B7282: #697083; --k-7CC4A8: #287A5C; --k-7FA7E8: #3767B8; --k-7FB0FF: #2563D9; --k-84B8A2: #2A6F52; --k-8EA6C9: #4B6A99; --k-9299A8: #5B6273; --k-9AA3B5: #5D6680; --k-A99BC9: #6A55A3; --k-C4C9D4: #3A4150; --k-C9AB78: #7C5F28; --k-E39AB8: #B54A78; --k-E8A87C: #B8652E; --k-EEF0F4: #14161B; --k-F5B544: #94600A; --k-FF6B6B: #C42B2B; --k-FF8A8A: #B42626; --k-FFFFFF: #1B1F27; --k-shadow: rgba(16, 24, 40, 0.16); --k-knob: #FFFFFF; --k-backdrop: rgba(16, 20, 28, 0.32); }
+</style>
+</helmet>
+<div data-theme="{{themeName}}" style="position: relative; width: 1440px; height: 900px; overflow: hidden; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: var(--k-EEF0F4); background: var(--k-14161B); font-size: 14px">
+  <header style="position: relative; z-index: 20; flex: none; background: var(--k-0C0E12)">
+    <div style="position: relative; height: 46px; display: flex; align-items: center; gap: 4px; padding: 0 20px">
+      <nav aria-label="Principal" style="display: flex; gap: 2px">
+        <a href="Fluxo.dc.html" style="padding: 8px 12px; border-radius: 6px; color: var(--k-C4C9D4); font-weight: 500; text-decoration: none; font-size: 14px">Quadros</a>
+        <div style="position: relative">
+          <button aria-haspopup="menu" aria-expanded="{{empresaExpanded}}" onClick="{{toggleEmpresa}}" style="height: 34px; padding: 0 10px 0 12px; border: 0; border-radius: 6px; background: {{empresaBg}}; color: var(--k-EEF0F4); font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px">Empresa<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: {{empresaRot}}"><path d="M4 6l4 4 4-4"/></svg></button>
+          <sc-if value="{{empresaOpen}}" hint-placeholder-val="{{ false }}">
+            <div role="menu" aria-label="Empresa" style="position: absolute; top: 40px; left: 0; width: 220px; background: var(--k-232730); border: 1px solid var(--k-343A47); border-radius: 10px; box-shadow: 0 16px 40px var(--k-shadow); padding: 6px">
+              <sc-for list="{{empresaItems}}" as="ei" hint-placeholder-count="7">
+                <a role="menuitem" href="#" style="height: 38px; padding: 0 12px; border-radius: 6px; color: var(--k-EEF0F4); font-size: 14px; font-weight: 500; text-decoration: none; display: flex; align-items: center">{{ei}}</a>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+        <a href="#" style="padding: 8px 12px; border-radius: 6px; color: var(--k-C4C9D4); font-weight: 500; text-decoration: none; font-size: 14px">Equipes</a>
+        <a href="#" style="padding: 8px 12px; border-radius: 6px; color: var(--k-C4C9D4); font-weight: 500; text-decoration: none; font-size: 14px">Eu</a>
+      </nav>
+      <label style="position: absolute; left: 50%; top: 7px; transform: translateX(-50%); width: 360px; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 6px; background: var(--k-1A1D24); box-sizing: border-box; color: var(--k-9299A8); font-size: 13px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4l3.4 3.4"/></svg>Buscar em tudo</label>
+      <button aria-haspopup="dialog" onClick="{{openNew}}" style="height: 32px; margin-left: auto; padding: 0 14px; border: 0; border-radius: 6px; background: var(--k-EEF0F4); color: var(--k-14161B); font-size: 13px; font-weight: 600">Nova tarefa</button>
+      <div style="position: relative; margin-left: 8px">
+        <button aria-label="Notificações, 1 nova" aria-expanded="{{notifExpanded}}" onClick="{{toggleNotif}}" style="position: relative; width: 36px; height: 32px; border: 0; border-radius: 6px; background: {{notifBg}}; color: var(--k-EEF0F4); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg><span aria-hidden="true" style="position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 4px; background: var(--k-FF6B6B); box-shadow: 0 0 0 2px var(--k-0C0E12)"></span></button>
+        <sc-if value="{{notifOpen}}" hint-placeholder-val="{{ false }}">
+          <div role="dialog" aria-label="Notificações" style="position: absolute; top: 40px; right: 0; width: 400px; background: var(--k-232730); border: 1px solid var(--k-343A47); border-radius: 10px; box-shadow: 0 16px 40px var(--k-shadow); overflow: hidden">
+            <div style="display: flex; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--k-343A47)"><span style="font-weight: 600">Notificações</span><button style="margin-left: auto; border: 0; padding: 0; background: transparent; color: var(--k-7FB0FF); font-size: 12.5px">Marcar todas como lidas</button></div>
+            <div style="display: flex; gap: 10px; padding: 12px 14px; background: var(--k-2A2F3A); border-bottom: 1px solid var(--k-343A47)">
+              <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: var(--k-FF6B6B); flex: none; margin-top: 6px"></span>
+              <div style="flex: 1; min-width: 0; font-size: 13px; line-height: 1.45">Você deu play na <strong>#64173</strong>. Ela saiu do Backlog para <strong>Trabalhando</strong>, e a <strong>#64124</strong> foi para <strong>Pausada</strong> com 0h48 contados.<div style="display: flex; align-items: center; gap: 10px; margin-top: 6px"><span style="color: var(--k-9299A8); font-size: 12px">agora</span><button style="height: 28px; padding: 0 10px; border: 1px solid var(--k-454C5C); border-radius: 6px; background: transparent; color: var(--k-EEF0F4); font-size: 12.5px; font-weight: 600">Desfazer</button></div></div>
+            </div>
+            <a href="FluxoTarefa.dc.html" title="Abrir a #64004 em Comentários" style="display: flex; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--k-343A47); color: inherit; text-decoration: none">
+              <span aria-hidden="true" style="width: 8px; height: 8px; flex: none"></span>
+              <div style="flex: 1; font-size: 13px; line-height: 1.45; color: var(--k-C4C9D4)"><strong style="color: var(--k-EEF0F4)">Rafael</strong> comentou na <strong style="color: var(--k-EEF0F4)">#64004</strong><div style="color: var(--k-9299A8); font-size: 12px; margin-top: 2px">hoje às 10:12 · <span style="color: var(--k-7FB0FF)">Ver comentário</span></div></div>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="stroke: var(--k-9299A8); flex: none; align-self: center"><path d="M9 6l6 6-6 6"/></svg>
+            </a>
+            <div style="display: flex; gap: 10px; padding: 12px 14px">
+              <span aria-hidden="true" style="width: 8px; height: 8px; flex: none"></span>
+              <div style="flex: 1; font-size: 13px; line-height: 1.45; color: var(--k-C4C9D4)"><strong style="color: var(--k-EEF0F4)">#63958</strong> passou da estimativa (4h38 de 4h)<div style="color: var(--k-9299A8); font-size: 12px; margin-top: 2px">hoje às 09:40</div></div>
+            </div>
+          </div>
+        </sc-if>
+      </div>
+      <button aria-label="{{themeLabel}}" title="{{themeLabel}}" aria-pressed="{{themePressed}}" onClick="{{toggleTheme}}" style="margin-left: 4px; width: 36px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--k-EEF0F4); display: flex; align-items: center; justify-content: center; padding: 0"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{themeIcon}}"/></svg></button>
+      <div style="position: relative; margin-left: 8px">
+        <button aria-label="Menu da sua conta" aria-haspopup="menu" aria-expanded="{{userExpanded}}" onClick="{{toggleUser}}" style="width: 32px; height: 32px; padding: 0; border: 0; border-radius: 16px; background: var(--k-3A4050); color: var(--k-FFFFFF); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: {{userRing}}">GT</button>
+        <sc-if value="{{userOpen}}" hint-placeholder-val="{{ false }}">
+          <div role="menu" aria-label="Sua conta" style="position: absolute; top: 40px; right: 0; width: 240px; background: var(--k-232730); border: 1px solid var(--k-343A47); border-radius: 10px; box-shadow: 0 16px 40px var(--k-shadow); padding: 6px">
+            <div style="display: flex; align-items: center; gap: 10px; padding: 8px 8px 10px; border-bottom: 1px solid var(--k-343A47); margin-bottom: 4px"><span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 16px; background: var(--k-3A4050); color: var(--k-FFFFFF); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none">GT</span><div style="min-width: 0"><div style="font-weight: 600">G T</div><div style="font-size: 12px; color: var(--k-9299A8)">Sprint 161 · Trabalhando</div></div></div>
+            <sc-for list="{{userItems}}" as="ui" hint-placeholder-count="4">
+              <button role="menuitem" style="width: 100%; height: 36px; border: 0; border-radius: 6px; background: transparent; color: {{ui.fg}}; font-size: 13.5px; display: flex; align-items: center; gap: 8px; padding: 0 8px; text-align: left">{{ui.label}}<span style="margin-left: auto; font-size: 12px; color: var(--k-9299A8)">{{ui.hint}}</span></button>
+            </sc-for>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+    <div style="height: 1px; background: var(--k-262A33)"></div>
+  </header>
+
+  <div style="flex: 1; min-height: 0; display: flex">
+    <nav aria-label="Configurações da empresa" style="width: 230px; flex: none; border-right: 1px solid var(--k-262A33); padding: 18px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+      <div style="padding: 0 10px 10px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.6px; color: var(--k-6B7282)">CONFIGURAÇÕES DA EMPRESA</div>
+      <sc-for list="{{nav}}" as="nv" hint-placeholder-count="8">
+        <a href="#" aria-current="{{nv.current}}" style="height: 36px; padding: 0 10px; border-radius: 6px; background: {{nv.bg}}; color: {{nv.fg}}; font-size: 13.5px; font-weight: {{nv.weight}}; text-decoration: none; display: flex; align-items: center">{{nv.label}}</a>
+      </sc-for>
+    </nav>
+    <section aria-label="Perfis" style="width: 290px; flex: none; border-right: 1px solid var(--k-262A33); display: flex; flex-direction: column">
+      <div style="display: flex; align-items: center; padding: 18px 16px 12px"><h1 style="margin: 0; font-size: 17px; font-weight: 600">Perfis de permissão</h1></div>
+      <p style="margin: 0; padding: 0 16px 12px; font-size: 12.5px; line-height: 1.45; color: var(--k-9299A8)">Monte o perfil uma vez e vincule a quantas pessoas quiser. Cada pessoa tem um perfil.</p>
+      <div role="listbox" aria-label="Perfis" style="flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px; display: flex; flex-direction: column; gap: 4px">
+        <sc-for list="{{profiles}}" as="pf" hint-placeholder-count="5">
+          <button role="option" aria-selected="{{pf.selected}}" onClick="{{pf.pick}}" style="width: 100%; padding: 10px 12px; border: 1px solid {{pf.border}}; border-radius: 8px; background: {{pf.bg}}; color: var(--k-EEF0F4); text-align: left; display: flex; flex-direction: column; gap: 4px">
+            <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600">{{pf.name}}<span style="display: {{pf.lockDisplay}}; color: var(--k-9299A8)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/></svg></span><span style="margin-left: auto; font-size: 12px; font-weight: 500; color: var(--k-9299A8)">{{pf.people}}</span></span>
+            <span style="font-size: 12px; color: var(--k-9299A8)">{{pf.summary}}</span>
+          </button>
+        </sc-for>
+      </div>
+      <div style="padding: 12px 16px; border-top: 1px solid var(--k-262A33); display: flex; gap: 8px">
+        <button style="flex: 1; height: 34px; border: 1px solid var(--k-343A47); border-radius: 6px; background: transparent; color: var(--k-EEF0F4); font-size: 13px; font-weight: 600">+ Novo perfil</button>
+        <button title="Começa com as permissões do perfil selecionado" style="height: 34px; padding: 0 12px; border: 1px solid var(--k-343A47); border-radius: 6px; background: transparent; color: var(--k-C4C9D4); font-size: 13px">Copiar</button>
+      </div>
+    </section>
+    <section aria-label="Perfil {{selName}}" style="flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative">
+      <div style="padding: 18px 24px 14px; border-bottom: 1px solid var(--k-262A33); display: flex; align-items: flex-start; gap: 16px">
+        <div style="flex: 1; min-width: 0">
+          <div style="display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 20px; font-weight: 600">{{selName}}</h2><span style="display: {{selLockDisplay}}; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 11px; background: var(--k-2B2F39); color: var(--k-C4C9D4); font-size: 12px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/></svg>Fixo: tem todas as permissões</span></div>
+          <div style="margin-top: 4px; font-size: 13px; color: var(--k-9299A8)">{{selDesc}}</div>
+        </div>
+        <div style="flex: none; text-align: right">
+          <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px"><span style="display: flex">
+            <sc-for list="{{selAvatars}}" as="av" hint-placeholder-count="5"><span title="{{av.name}}" style="width: 28px; height: 28px; margin-left: -6px; border-radius: 14px; background: {{av.bg}}; color: var(--k-14161B); font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--k-14161B)">{{av.ini}}</span></sc-for>
+          </span><span style="font-size: 13px; color: var(--k-C4C9D4)">{{selPeople}}</span></div>
+          <button style="margin-top: 8px; height: 30px; padding: 0 12px; border: 1px solid var(--k-343A47); border-radius: 6px; background: transparent; color: var(--k-EEF0F4); font-size: 12.5px; font-weight: 600">Vincular pessoas</button>
+        </div>
+      </div>
+      <div style="flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px 90px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-content: start">
+        <sc-for list="{{groups}}" as="gr" hint-placeholder-count="6">
+          <fieldset style="margin: 0; border: 1px solid var(--k-262A33); border-radius: 10px; padding: 0; min-width: 0; background: var(--k-171A20)">
+            <legend style="position: absolute; width: 1px; height: 1px; overflow: hidden">{{gr.name}}</legend>
+            <div style="display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--k-262A33)"><span aria-hidden="true" style="font-size: 14px; font-weight: 600">{{gr.name}}</span><span style="font-size: 12px; color: var(--k-9299A8)">{{gr.count}}</span><button onClick="{{gr.all}}" disabled="{{locked}}" style="margin-left: auto; border: 0; padding: 0; background: transparent; color: {{gr.allFg}}; font-size: 12px">{{gr.allLabel}}</button></div>
+            <sc-for list="{{gr.items}}" as="pm" hint-placeholder-count="5">
+              <div style="display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: {{pm.bg}}">
+                <div style="flex: 1; min-width: 0"><div style="font-size: 13.5px; color: {{pm.fg}}">{{pm.label}}<span style="display: {{pm.changedDisplay}}; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--k-F5B544)">alterado</span></div><div style="font-size: 12px; color: var(--k-6B7282)">{{pm.hint}}</div></div>
+                <button role="switch" aria-checked="{{pm.checked}}" aria-label="{{pm.label}}" onClick="{{pm.toggle}}" disabled="{{locked}}" style="width: 36px; height: 20px; flex: none; padding: 2px; border: 0; border-radius: 10px; background: {{pm.track}}; opacity: {{pm.opacity}}; display: flex; justify-content: {{pm.knob}}"><span aria-hidden="true" style="width: 16px; height: 16px; border-radius: 8px; background: var(--k-knob)"></span></button>
+              </div>
+            </sc-for>
+            <div style="display: {{gr.noteDisplay}}; padding: 10px 14px; border-top: 1px solid var(--k-262A33); font-size: 12px; line-height: 1.45; color: var(--k-9299A8)">{{gr.note}}</div>
+          </fieldset>
+        </sc-for>
+      </div>
+      <sc-if value="{{dirty}}" hint-placeholder-val="{{ false }}">
+        <div role="status" style="position: absolute; left: 24px; right: 24px; bottom: 18px; display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 18px; border-radius: 10px; background: var(--k-232730); border: 1px solid var(--k-454C5C); box-shadow: 0 12px 30px var(--k-shadow)">
+          <span style="width: 8px; height: 8px; border-radius: 4px; background: var(--k-F5B544)"></span>
+          <span style="font-size: 13.5px"><strong>{{dirtyText}}</strong><span style="color: var(--k-9299A8)"> · {{dirtyImpact}}</span></span>
+          <button onClick="{{discard}}" style="margin-left: auto; height: 34px; padding: 0 12px; border: 0; background: transparent; color: var(--k-C4C9D4); font-size: 13px">Descartar</button>
+          <button onClick="{{save}}" style="height: 34px; padding: 0 16px; border: 0; border-radius: 6px; background: var(--k-EEF0F4); color: var(--k-14161B); font-size: 13px; font-weight: 600">Salvar perfil</button>
+        </div>
+      </sc-if>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sel: 'membro', edits: { 'membro:tempo.others': true, 'membro:quadros.stages': true }, saved: {}, empresaOpen: false, notifOpen: false, userOpen: false }; }
+  renderVals() { return { ...this.baseVals(), ...this.themeVals() }; }
+  themeVals() {
+    const light = !!(this.state || {}).themeLight;
+    return {
+      themeName: light ? 'light' : 'dark',
+      themePressed: light ? 'true' : 'false',
+      themeLabel: light ? 'Mudar para o tema escuro' : 'Mudar para o tema claro',
+      themeIcon: light ? 'M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1z' : 'M8 5.2a2.8 2.8 0 1 0 0 5.6a2.8 2.8 0 1 0 0-5.6zM8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1',
+      toggleTheme: () => this.setState({ themeLight: !light }),
+    };
+  }
+  baseVals() {
+    const s = this.state || {};
+    const catalog = [
+      ['Quadros', [['quadros.create', 'Criar quadros', 'Novo quadro ou sprint'], ['quadros.edit', 'Editar configurações do quadro', 'Nome, datas do sprint, cronômetro'], ['quadros.stages', 'Criar e editar etapas', 'Ex.: Abortada, Revisão; ordem e tipo de tempo'], ['quadros.members', 'Gerenciar membros do quadro', 'Quem participa de cada quadro'], ['quadros.rules', 'Regras do quadro', 'Automação e bloqueios'], ['quadros.archive', 'Arquivar quadros', '']]],
+      ['Tarefas', [['tarefas.create', 'Criar tarefas', ''], ['tarefas.editOthers', 'Editar tarefas de outras pessoas', 'Título, descrição, campos'], ['tarefas.delete', 'Excluir tarefas', 'Fica no histórico'], ['tarefas.reopen', 'Reabrir tarefas entregues', ''], ['tarefas.moveOutside', 'Mover tarefas em quadros dos quais não participa', '']]],
+      ['Tempo', [['tempo.own', 'Ajustar os próprios registros', 'Adicionar ou tirar horas do seu dia'], ['tempo.others', 'Ajustar registros de outras pessoas', ''], ['tempo.justify', 'Justificar dias', ''], ['tempo.see', 'Ver o tempo de outras pessoas', 'Tela Equipes e relatórios de tempo']]],
+      ['Pessoas', [['pessoas.invite', 'Convidar pessoas', ''], ['pessoas.edit', 'Editar pessoas', 'Nome, equipe, horário'], ['pessoas.deactivate', 'Desativar pessoas', ''], ['pessoas.bind', 'Vincular perfis às pessoas', ''], ['pessoas.profiles', 'Gerenciar perfis', 'Esta tela']]],
+      ['Cadastros', [['cad.types', 'Tipos de tarefa', ''], ['cad.tags', 'Tags', ''], ['cad.teams', 'Equipes', ''], ['cad.clients', 'Clientes e projetos', ''], ['cad.reasons', 'Motivos de justificativa', 'Lista do Ajustar › Justificar o dia'], ['cad.calendar', 'Horários e calendário', 'Jornadas, feriados, férias']]],
+      ['Relatórios e integrações', [['rel.team', 'Relatórios da equipe e da empresa', ''], ['int.tokens', 'Tokens de API', ''], ['int.webhooks', 'Webhooks', ''], ['int.rules', 'Regras de automação da empresa', '']]],
+    ];
+    const allKeys = catalog.flatMap(([, items]) => items.map((i) => i[0]));
+    const base = {
+      admin: { name: 'Administrador (P.O.)', desc: 'Faz tudo, inclusive permissões que surgirem em versões novas.', locked: true, grants: allKeys, people: [['GT', 'var(--k-7FA7E8)', 'G T'], ['AL', 'var(--k-E39AB8)', 'Ana Lima']] },
+      gestor: { name: 'Gestor', desc: 'Organiza quadros e acompanha a equipe.', grants: ['quadros.create', 'quadros.edit', 'quadros.stages', 'quadros.members', 'quadros.rules', 'tarefas.create', 'tarefas.editOthers', 'tarefas.reopen', 'tarefas.moveOutside', 'tempo.own', 'tempo.others', 'tempo.justify', 'tempo.see', 'pessoas.invite', 'cad.tags', 'cad.types', 'rel.team'], people: [['RM', 'var(--k-7CC4A8)', 'Rafael Moura'], ['JP', 'var(--k-E8A87C)', 'João Pedro'], ['CS', 'var(--k-C9AB78)', 'Carla Souza']] },
+      membro: { name: 'Membro', desc: 'Trabalha nas tarefas e cuida do próprio tempo.', grants: ['tarefas.create', 'tempo.own', 'tempo.justify'], people: [['BF', 'var(--k-A99BC9)', 'Bruno F.'], ['LM', 'var(--k-84B8A2)', 'Lia M.'], ['TS', 'var(--k-8EA6C9)', 'Tiago S.'], ['MR', 'var(--k-E39AB8)', 'Mara R.'], ['DK', 'var(--k-C9AB78)', 'Davi K.']], extra: 9 },
+      convidado: { name: 'Convidado', desc: 'Cliente ou parceiro: vê o que foi compartilhado e comenta.', grants: [], people: [['VC', 'var(--k-9AA3B5)', 'Vitor C.']] },
+    };
+    const saved = s.saved || {};
+    const edits = s.edits || {};
+    const has = (pid, k) => { const key = pid + ':' + k; if (key in edits) return edits[key]; if (key in saved) return saved[key]; return base[pid].grants.includes(k); };
+    const sel = s.sel || 'membro';
+    const P = base[sel];
+    const locked = !!P.locked;
+    const nPeople = (p) => p.people.length + (p.extra || 0);
+    const pending = Object.keys(edits).filter((k) => k.startsWith(sel + ':'));
+    const setMany = (keys, v) => { const e = { ...edits }; keys.forEach((k) => { const key = sel + ':' + k; const orig = (key in saved) ? saved[key] : P.grants.includes(k); if (v === orig) delete e[key]; else e[key] = v; }); this.setState({ edits: e }); };
+    const nav = ['Pessoas', 'Perfis de permissão', 'Equipes', 'Tipos e tags', 'Clientes e projetos', 'Motivos de justificativa', 'Horários e calendário', 'Integrações'];
+    const empresaOpen = !!s.empresaOpen;
+    return {
+      empresaOpen, empresaExpanded: empresaOpen ? 'true' : 'false', empresaBg: empresaOpen ? 'var(--k-232730)' : 'transparent', empresaRot: empresaOpen ? 'rotate(180deg)' : 'none',
+      toggleEmpresa: () => this.setState({ empresaOpen: !empresaOpen, notifOpen: false, userOpen: false }),
+      empresaItems: ['Projetos', 'Tarefas', 'Clientes', 'Dashboard', 'Relatórios', 'Formulários', 'Portais'],
+      openNew: () => {},
+      notifOpen: !!s.notifOpen, notifExpanded: s.notifOpen ? 'true' : 'false', notifBg: s.notifOpen ? 'var(--k-232730)' : 'transparent',
+      toggleNotif: () => this.setState({ empresaOpen: false, notifOpen: !s.notifOpen, userOpen: false }),
+      userOpen: !!s.userOpen, userExpanded: s.userOpen ? 'true' : 'false', userRing: s.userOpen ? '0 0 0 2px var(--k-0C0E12), 0 0 0 4px var(--k-7FB0FF)' : 'none',
+      toggleUser: () => this.setState({ empresaOpen: false, userOpen: !s.userOpen, notifOpen: false }),
+      userItems: [{ label: 'Meu tempo', hint: '4h52 hoje', fg: 'var(--k-EEF0F4)' }, { label: 'Preferências', hint: '', fg: 'var(--k-EEF0F4)' }, { label: 'Configurações da empresa', hint: '', fg: 'var(--k-EEF0F4)' }, { label: 'Sair', hint: '', fg: 'var(--k-FF8A8A)' }],
+      nav: nav.map((label) => { const cur = label === 'Perfis de permissão'; return { label, current: cur ? 'page' : 'false', bg: cur ? 'var(--k-1F232B)' : 'transparent', fg: cur ? 'var(--k-EEF0F4)' : 'var(--k-C4C9D4)', weight: cur ? 600 : 400 }; }),
+      profiles: Object.entries(base).map(([id, p]) => {
+        const on = allKeys.filter((k) => has(id, k)).length;
+        return { name: p.name, people: nPeople(p) + (nPeople(p) === 1 ? ' pessoa' : ' pessoas'), summary: p.locked ? 'Todas as permissões' : on + ' de ' + allKeys.length + ' permissões', lockDisplay: p.locked ? 'inline-flex' : 'none',
+          selected: id === sel ? 'true' : 'false', bg: id === sel ? 'var(--k-1F232B)' : 'transparent', border: id === sel ? 'var(--k-454C5C)' : 'transparent', pick: () => this.setState({ sel: id }) };
+      }),
+      selName: P.name, selDesc: P.desc, selLockDisplay: locked ? 'inline-flex' : 'none', locked,
+      selAvatars: P.people.map(([ini, bg, name]) => ({ ini, bg, name })), selPeople: nPeople(P) + (nPeople(P) === 1 ? ' pessoa' : ' pessoas'),
+      groups: catalog.map(([name, items]) => {
+        const on = items.filter((i) => has(sel, i[0])).length;
+        const allOn = on === items.length;
+        return {
+          name, count: on + ' de ' + items.length, note: name === 'Quadros' ? 'Admins de um quadro sempre podem editar, criar etapas, gerenciar membros e regras naquele quadro, mesmo com estas chaves desligadas.' : '', noteDisplay: name === 'Quadros' ? 'block' : 'none', allLabel: allOn ? 'Desligar todas' : 'Ligar todas', allFg: locked ? 'var(--k-454C5C)' : 'var(--k-7FB0FF)',
+          all: () => setMany(items.map((i) => i[0]), !allOn),
+          items: items.map(([k, label, hint]) => {
+            const v = has(sel, k);
+            const changed = (sel + ':' + k) in edits;
+            return { label, hint, checked: v ? 'true' : 'false', track: v ? 'var(--k-3DDC97)' : 'var(--k-3A4050)', knob: v ? 'flex-end' : 'flex-start', opacity: locked ? 0.55 : 1,
+              fg: v ? 'var(--k-EEF0F4)' : 'var(--k-9299A8)', bg: changed ? 'color-mix(in srgb, var(--k-F5B544) 6%, transparent)' : 'transparent', changedDisplay: changed ? 'inline' : 'none', toggle: () => setMany([k], !v) };
+          }),
+        };
+      }),
+      dirty: pending.length > 0,
+      dirtyText: pending.length + (pending.length === 1 ? ' mudança não salva' : ' mudanças não salvas'),
+      dirtyImpact: 'vale na hora para as ' + nPeople(P) + ' pessoas com este perfil',
+      discard: () => { const e = { ...edits }; pending.forEach((k) => delete e[k]); this.setState({ edits: e }); },
+      save: () => { const sv = { ...saved }; const e = { ...edits }; pending.forEach((k) => { sv[k] = e[k]; delete e[k]; }); this.setState({ saved: sv, edits: e }); },
+    };
+  }
+}
+</script>
+</body>
+</html>

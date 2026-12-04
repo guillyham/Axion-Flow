@@ -1,0 +1,165 @@
+// Who may do what (spec §23): the one place every command and route asks before it writes.
+// A person may do what their permission profile has switched on (`can` in `@rr/shared`); on a
+// board they administer, also that board's settings, stages, members and rules. The catalogue
+// and the command that checks each key: docs/superpowers/plans/2026-11-28-permission-profiles.md.
+//
+// This is about doing. What an actor can see is decided in the visibility module of `@rr/db`
+// only, and is asked first, so a hidden row is a 404; something seen but not allowed is a 403
+// that names the missing permission (spec §11).
+//
+// The profile is read from the database on every check, inside the command's transaction, so a
+// profile changed a moment ago applies to the very next request, with no logout.
+import {
+  apiTokens,
+  isBoardAdmin,
+  permissionsOfUser,
+  taskAssignees,
+  type Db,
+  type Tx,
+} from '@rr/db';
+import {
+  AppError,
+  can,
+  mayReopenTask,
+  SERVICE_PERMISSIONS,
+  type Actor,
+  type PermissionHolder,
+  type PermissionKey,
+} from '@rr/shared';
+import { and, eq, isNull } from 'drizzle-orm';
+
+type Queryable = Db | Tx;
+
+const NOTHING: PermissionHolder = { isAdministrator: false, permissions: [] };
+const EVERYTHING: PermissionHolder = { isAdministrator: true, permissions: [] };
+
+/** Whether a service actor's token is live and has the `write:all` scope. */
+async function serviceCanWrite(db: Queryable, actor: Actor): Promise<boolean> {
+  // The `Actor` carries no scopes; the token row is the truth, also right after a revoke.
+  const [token] = await db
+    .select({ scopes: apiTokens.scopes })
+    .from(apiTokens)
+    .where(
+      and(
+        eq(apiTokens.id, actor.id),
+        eq(apiTokens.companyId, actor.companyId),
+        eq(apiTokens.kind, 'service'),
+        isNull(apiTokens.revokedAt),
+      ),
+    );
+  return token?.scopes.includes('write:all') ?? false;
+}
+
+/**
+ * What the actor may do: a person, their profile as stored now; a service token with
+ * `write:all`, the board, task and list switches (`SERVICE_PERMISSIONS`); the importer, rules
+ * and the system, everything.
+ */
+export async function permissionsOf(db: Queryable, actor: Actor): Promise<PermissionHolder> {
+  switch (actor.kind) {
+    case 'user': {
+      if (actor.userId === null) return NOTHING;
+      return (await permissionsOfUser(db, actor.companyId, actor.userId)) ?? NOTHING;
+    }
+    case 'service':
+      return (await serviceCanWrite(db, actor))
+        ? { isAdministrator: false, permissions: SERVICE_PERMISSIONS }
+        : NOTHING;
+    case 'importer':
+    case 'rule':
+    case 'system':
+      return EVERYTHING;
+  }
+}
+
+/** Where an action happens, when that changes the answer. */
+export type ActionPlace = {
+  /** The board the action is on: its own admins have its board switches (spec §23). */
+  boardId?: string;
+};
+
+/** Whether the actor may take the action `permission`, at `place` when given. */
+export async function actorCan(
+  db: Queryable,
+  actor: Actor,
+  permission: PermissionKey,
+  place: ActionPlace = {},
+): Promise<boolean> {
+  const holder = await permissionsOf(db, actor);
+  if (can(holder, permission)) return true;
+  if (place.boardId === undefined) return false;
+  const boardAdmin = await isBoardAdmin(db, actor, place.boardId);
+  return can(holder, permission, { isBoardAdmin: boardAdmin });
+}
+
+/** The 403 for a missing permission, naming it (spec §11). */
+export function missingPermission(permission: PermissionKey): AppError {
+  return new AppError('forbidden', 403, { permission }, `Missing permission: ${permission}`);
+}
+
+/**
+ * Throws `forbidden` (403, `details.permission`) unless `actorCan`. Ask it after the visibility
+ * check of whatever the action touches.
+ */
+export async function assertCan(
+  db: Queryable,
+  actor: Actor,
+  permission: PermissionKey,
+  place: ActionPlace = {},
+): Promise<void> {
+  if (!(await actorCan(db, actor, permission, place))) throw missingPermission(permission);
+}
+
+/** Throws `forbidden` unless the actor may take at least one of `permissions`. */
+export async function assertCanAny(
+  db: Queryable,
+  actor: Actor,
+  permissions: readonly PermissionKey[],
+): Promise<void> {
+  const holder = await permissionsOf(db, actor);
+  if (permissions.some((permission) => can(holder, permission))) return;
+  throw missingPermission(permissions[0]!);
+}
+
+/**
+ * Whether the actor counts as a company administrator: a person with the Administrador (P.O.)
+ * profile, or our own code. For the few rules with no switch of their own (plan, decision 6):
+ * choosing a task number, deleting someone else's comment or file, every API token and session,
+ * service tokens. Service tokens never are.
+ */
+export async function isAdministrator(db: Queryable, actor: Actor): Promise<boolean> {
+  if (actor.kind === 'service') return false;
+  return (await permissionsOf(db, actor)).isAdministrator;
+}
+
+/**
+ * Which switch a write on an existing task needs: `tasks.work_on_own` on a task the person is
+ * assigned to or created, `tasks.edit_others` on any other (plan, decision 3).
+ */
+export function taskWritePermission(isOwnTask: boolean): PermissionKey {
+  return isOwnTask ? 'tasks.work_on_own' : 'tasks.edit_others';
+}
+
+/** A creator/board admin alone is not an assignee; only company administrators bypass assignment. */
+export async function assertCanReopenTask(
+  db: Queryable,
+  actor: Actor,
+  taskId: string,
+): Promise<void> {
+  const holder = await permissionsOf(db, actor);
+  if (!can(holder, 'tasks.reopen')) throw missingPermission('tasks.reopen');
+  const assigned = await db
+    .select({ userId: taskAssignees.userId })
+    .from(taskAssignees)
+    .where(eq(taskAssignees.taskId, taskId))
+    // Current read after tasks.move locks the task: an assignment removed meanwhile cannot reopen it.
+    .for('share');
+  if (
+    !mayReopenTask(
+      holder,
+      actor.kind === 'user' ? actor.userId : null,
+      assigned.map((person) => person.userId),
+    )
+  )
+    throw new AppError('forbidden', 403, { reason: 'reopen_requires_assignment' });
+}

@@ -1,0 +1,141 @@
+// One keyboard-help modal for the top bar, rich-text toolbars and the ? key.
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useTranslation } from 'react-i18next';
+import { useModal } from '../components/useModal.js';
+import { SHORTCUTS, matchesAppShortcut } from './shortcuts.js';
+
+const OpenHelp = createContext<() => void>(() => undefined);
+
+export function ShortcutHelpProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const show = useCallback(() => setOpen(true), []);
+  useEffect(() => {
+    const keyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || !matchesAppShortcut(event, 'help')) return;
+      event.preventDefault();
+      show();
+    };
+    document.addEventListener('keydown', keyDown);
+    return () => document.removeEventListener('keydown', keyDown);
+  }, [show]);
+  return (
+    <OpenHelp.Provider value={show}>
+      {children}
+      {open && <ShortcutHelpDialog onClose={() => setOpen(false)} />}
+    </OpenHelp.Provider>
+  );
+}
+
+export function ShortcutHelpButton({
+  className = 'icon-button',
+  preserveSelection = false,
+}: {
+  className?: string;
+  preserveSelection?: boolean;
+}) {
+  const { t } = useTranslation();
+  const show = useContext(OpenHelp);
+  return (
+    <button
+      type="button"
+      className={className}
+      aria-label={t('shortcuts.open')}
+      title={t('shortcuts.open')}
+      onMouseDown={(event) => {
+        if (preserveSelection) event.preventDefault();
+      }}
+      onClick={show}
+    >
+      ?
+    </button>
+  );
+}
+
+function ShortcutHelpDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  const modal = useModal(onClose);
+  const headingId = useId();
+  const keyText = (key: string) => {
+    if (key === 'Mod') return 'Ctrl/⌘';
+    if (key === 'ArrowUp') return '↑';
+    if (key === 'ArrowDown') return '↓';
+    if (key === 'ArrowLeft') return '←';
+    if (key === 'ArrowRight') return '→';
+    if (key === 'Space') return t('shortcuts.space');
+    if (key === 'Escape') return 'Esc';
+    return key.length === 1 ? key.toUpperCase() : key;
+  };
+  return (
+    <dialog
+      ref={modal.ref}
+      className="modal shortcut-help"
+      aria-labelledby={headingId}
+      onCancel={modal.onCancel}
+    >
+      <div className="modal__header">
+        <h2 className="modal__title" id={headingId}>
+          {t('shortcuts.title')}
+        </h2>
+      </div>
+      <div className="modal__body shortcut-help__body">
+        <p>{t('shortcuts.hint')}</p>
+        <section aria-label={t('shortcuts.formatting.title')}>
+          <h3>{t('shortcuts.formatting.title')}</h3>
+          <p>{t('shortcuts.formatting.hint')}</p>
+          <table className="shortcut-help__table">
+            <tbody>
+              {(['heading', 'bold', 'quote', 'bulletList', 'checklist'] as const).map((action) => (
+                <tr key={action}>
+                  <th scope="row">{t(`shortcuts.actions.${action}`)}</th>
+                  <td>
+                    <code>{t(`shortcuts.formatting.examples.${action}`)}</code>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>{t('shortcuts.formatting.note')}</p>
+        </section>
+        {(['app', 'editor', 'navigation'] as const).map((group) => (
+          <section key={group}>
+            <h3>{t(`shortcuts.groups.${group}`)}</h3>
+            <table className="shortcut-help__table">
+              <tbody>
+                {SHORTCUTS.filter((shortcut) => shortcut.group === group).map((shortcut) => (
+                  <tr key={shortcut.id}>
+                    <th scope="row">{t(`shortcuts.actions.${shortcut.id}`)}</th>
+                    <td>
+                      {shortcut.bindings.map((binding) => (
+                        <span className="shortcut-help__binding" key={binding}>
+                          {binding.split('-').map((key, index) => (
+                            <span key={`${key}-${index}`}>
+                              {index > 0 && ' + '}
+                              <kbd>{keyText(key)}</kbd>
+                            </span>
+                          ))}
+                        </span>
+                      ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        ))}
+      </div>
+      <div className="modal__footer">
+        <button className="button" type="button" onClick={onClose}>
+          {t('dialog.close')}
+        </button>
+      </div>
+    </dialog>
+  );
+}

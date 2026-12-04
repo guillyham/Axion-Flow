@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Meu perfil — três opções de layout</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Tokens copied from apps/web/src/styles/tokens.css (Fluxo). */
+:root {
+  --font-sans: 'IBM Plex Sans', system-ui, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+  --text-xs: 11px; --text-sm: 12.5px; --text-md: 13px; --text-base: 14px;
+  --space-1: 2px; --space-2: 4px; --space-3: 6px; --space-4: 8px; --space-5: 10px; --space-6: 12px;
+  --space-7: 14px; --space-8: 20px; --space-9: 24px;
+  --radius-sm: 4px; --radius-md: 6px; --radius-card: 8px; --radius-lg: 10px;
+}
+:root, :root[data-theme='dark'] {
+  --color-bg: #14161b; --color-column: #1a1d24; --color-column-edge: #2e3340; --color-field: #14161b;
+  --color-card: #242831; --color-popover: #232730; --color-popover-edge: #343a47; --color-hover: #2a2f3a;
+  --color-divider: #262a33; --color-input-edge: #3a4050; --color-control-edge: #454c5c; --color-avatar: #454c5c;
+  --color-sidebar: #16181e; --color-subtle: #171a20; --color-pill: #313744;
+  --color-text: #eef0f4; --color-text-soft: #c4c9d4; --color-text-muted: #9299a8; --color-text-off: #5e6678;
+  --color-primary: #eef0f4; --color-on-primary: #14161b; --color-focus: #7fb0ff; --color-urgent: #ff6b6b;
+  --color-on-urgent: #14161b; --color-danger-tint: #3a2328; --color-danger-text: #ff8a8a; --color-live: #3ddc97;
+  --color-info-tint: #22304a; --color-info-text: #a9c7ff;
+  --shadow-1: 0 0 0 transparent; --shadow-2: 0 16px 40px rgba(0,0,0,.5); --shadow-3: 0 16px 40px rgba(0,0,0,.5);
+  --color-backdrop: #0b0c10;
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  --color-bg: #edf0f4; --color-column: #f8f9fb; --color-column-edge: #d0d5dd; --color-field: #ffffff;
+  --color-card: #ffffff; --color-popover: #ffffff; --color-popover-edge: #c4cbd5; --color-hover: #eef1f5;
+  --color-divider: #dce0e6; --color-input-edge: #7a8293; --color-control-edge: #7a8293; --color-avatar: #b5bcc8;
+  --color-sidebar: #fbfcfd; --color-subtle: #f5f7f9; --color-pill: #dce0e7;
+  --color-text: #14161b; --color-text-soft: #3a4150; --color-text-muted: #4f5666; --color-text-off: #7a8192;
+  --color-primary: #14161b; --color-on-primary: #ffffff; --color-focus: #1a4fb8; --color-urgent: #ad2121;
+  --color-on-urgent: #ffffff; --color-danger-tint: #fce4e4; --color-danger-text: #b42626; --color-live: #0a6340;
+  --color-info-tint: #e4edff; --color-info-text: #1d4fb0;
+  --shadow-1: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.1);
+  --shadow-2: 0 4px 6px -2px rgba(16,24,40,.08), 0 12px 24px -4px rgba(16,24,40,.16);
+  --shadow-3: 0 8px 16px -4px rgba(16,24,40,.1), 0 24px 48px -12px rgba(16,24,40,.28);
+  --color-backdrop: #c9ced8;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font-family: var(--font-sans); background: var(--color-bg); color: var(--color-text); font-size: var(--text-base); }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+
+/* ---------- The page around the options ---------- */
+.page-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; padding: 12px 28px;
+  background: var(--color-sidebar); border-bottom: 1px solid var(--color-column-edge); }
+.page-bar h1 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; }
+.page-bar label { display: flex; gap: 6px; align-items: center; color: var(--color-text-soft); font-size: var(--text-md); }
+.option { padding: 28px; border-bottom: 1px solid var(--color-column-edge); }
+.option__head { max-width: 1100px; margin-bottom: 18px; }
+.option__head h2 { margin: 0 0 6px; font-size: 20px; }
+.option__head p { margin: 0; color: var(--color-text-soft); font-size: var(--text-base); line-height: 1.5; }
+.option__head ul { margin: 8px 0 0; padding-left: 18px; color: var(--color-text-muted); font-size: var(--text-md); line-height: 1.6; }
+.stage { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; padding: 32px; border-radius: 12px;
+  background: var(--color-backdrop); }
+.stage__caption { width: 100%; margin: -16px 0 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+
+/* ---------- App parts (dialogs.css, app.css) ---------- */
+.modal { display: flex; flex-direction: column; max-height: 960px; border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-lg); background: var(--color-popover); box-shadow: var(--shadow-3); overflow: hidden; }
+body.short .modal { max-height: 460px; }
+.modal__header { display: flex; align-items: center; gap: 8px; padding: 14px 20px; border-bottom: 1px solid var(--color-divider); flex: none; }
+.modal__title { flex: 1; margin: 0; font-size: 17px; font-weight: 600; }
+.modal__body { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 22px; }
+.modal__footer { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--color-divider); }
+.icon-button { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: var(--radius-md);
+  background: transparent; color: var(--color-text-muted); font-size: 16px; }
+.icon-button:hover { background: var(--color-hover); color: var(--color-text); }
+.button { height: 32px; padding: 0 14px; border: 0; border-radius: var(--radius-md); background: var(--color-primary);
+  color: var(--color-on-primary); font-size: var(--text-md); font-weight: 600; white-space: nowrap; }
+.button--ghost { background: transparent; color: var(--color-text-muted); font-weight: 400; }
+.button--outline { border: 1px solid var(--color-input-edge); background: transparent; color: var(--color-text); }
+.button--small { height: 28px; padding: 0 10px; font-size: var(--text-sm); }
+.button--danger { background: var(--color-urgent); color: var(--color-on-urgent); }
+.button:disabled { opacity: .6; cursor: default; }
+.input, .select { width: 100%; height: 36px; padding: 0 10px; border: 1px solid var(--color-input-edge); border-radius: var(--radius-md);
+  background: var(--color-column); color: var(--color-text); font-size: var(--text-base); }
+.select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%), linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 15px, calc(100% - 11px) 15px; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 30px; }
+.segmented { display: inline-flex; padding: 2px; border: 1px solid var(--color-control-edge); border-radius: var(--radius-md); background: var(--color-column); }
+.segmented__option { height: 30px; padding: 0 12px; border: 0; border-radius: 5px; background: transparent; color: var(--color-text-muted); font-size: var(--text-md); white-space: nowrap; }
+.segmented__option[aria-pressed='true'] { background: var(--color-pill); color: var(--color-text); font-weight: 600; box-shadow: var(--shadow-1); }
+.avatar { display: grid; place-items: center; border-radius: 50%; background: var(--color-avatar); color: var(--color-text); font-weight: 600; flex: none; }
+
+/* ---------- Shared profile parts ---------- */
+.section { display: flex; flex-direction: column; gap: 12px; }
+.section + .section { padding-top: 20px; border-top: 1px solid var(--color-divider); }
+.section__title { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-text-muted); }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field__label { color: var(--color-text-soft); font-size: var(--text-md); }
+.field__label small { color: var(--color-text-muted); font-size: var(--text-md); }
+.hint { margin: 0; color: var(--color-text-muted); font-size: var(--text-sm); line-height: 1.4; }
+.two-up { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+
+/* Photo beside the name and e-mail. */
+.identity { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px 20px; align-items: start; }
+.identity__photo { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 96px; }
+.identity__photo .avatar { width: 72px; height: 72px; font-size: 24px; }
+.photo-link { border: 0; background: none; padding: 0; color: var(--color-text-soft); font-size: var(--text-sm); text-decoration: underline; text-underline-offset: 2px; }
+.identity__fields { display: flex; flex-direction: column; gap: 12px; }
+
+/* A setting as a row: label (and one short hint) left, control right. */
+.setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; }
+.setting__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.setting__label { display: flex; align-items: center; gap: 6px; color: var(--color-text); font-size: var(--text-base); }
+.setting__control { min-width: 0; }
+.setting__control .select { width: 270px; }
+.settings-box { display: flex; flex-direction: column; border: 1px solid var(--color-column-edge); border-radius: var(--radius-card);
+  background: var(--color-card); box-shadow: var(--shadow-1); }
+.settings-box > .setting, .settings-box > .row { padding: 12px 14px; }
+.settings-box > * + * { border-top: 1px solid var(--color-divider); }
+
+/* The small "i" with the long text behind it. */
+.info { position: relative; display: inline-grid; place-items: center; width: 16px; height: 16px; border: 1px solid var(--color-control-edge);
+  border-radius: 50%; background: transparent; color: var(--color-text-muted); font-size: 10px; font-weight: 700; padding: 0; line-height: 1; }
+.info:hover, .info:focus { color: var(--color-text); border-color: var(--color-text-muted); outline: none; }
+.info__pop { display: none; position: absolute; z-index: 3; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); width: 280px; padding: 10px 12px;
+  border: 1px solid var(--color-popover-edge); border-radius: var(--radius-card); background: var(--color-popover); box-shadow: var(--shadow-2);
+  color: var(--color-text-soft); font-size: var(--text-sm); font-weight: 400; line-height: 1.45; text-align: left; }
+.info:hover .info__pop, .info:focus .info__pop { display: block; }
+
+/* A row that opens in place. */
+.row { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: transparent; color: var(--color-text); text-align: left; }
+button.row:hover { background: var(--color-hover); }
+.row__text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.row__chevron { color: var(--color-text-muted); font-size: 18px; }
+
+/* API credentials: masked by default. */
+.secret { display: flex; flex-direction: column; gap: 6px; }
+.secret__line { display: flex; gap: 6px; align-items: center; }
+.secret__value { flex: 1; min-width: 0; height: 34px; display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--color-input-edge);
+  border-radius: var(--radius-md); background: var(--color-column); font-family: var(--font-mono); font-size: 12.5px; color: var(--color-text-soft);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; letter-spacing: .02em; }
+.secret__value.is-masked { letter-spacing: .18em; color: var(--color-text-muted); }
+.copied { color: var(--color-live); font-size: var(--text-sm); }
+.confirm { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--color-urgent); border-radius: var(--radius-card);
+  background: var(--color-danger-tint); }
+.confirm p { margin: 0; color: var(--color-danger-text); font-size: var(--text-md); line-height: 1.4; }
+.confirm__buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.back { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 4px; border: 0; border-radius: var(--radius-md);
+  background: transparent; color: var(--color-text-soft); font-size: var(--text-md); }
+.back:hover { background: var(--color-hover); color: var(--color-text); }
+
+/* ---------- Option B: sections on the left ---------- */
+.split { display: grid; grid-template-columns: 180px minmax(0, 1fr); flex: 1; min-height: 0; }
+.split__nav { display: flex; flex-direction: column; gap: 2px; padding: 14px 8px; border-right: 1px solid var(--color-column-edge); background: var(--color-sidebar); overflow: auto; }
+.split__tab { height: 36px; padding: 0 10px; border: 0; border-radius: var(--radius-card); background: transparent; color: var(--color-text-soft);
+  font-size: var(--text-md); font-weight: 500; text-align: left; }
+.split__tab:hover { background: var(--color-hover); color: var(--color-text); }
+.split__tab[aria-selected='true'] { background: var(--color-pill); color: var(--color-text); font-weight: 600; }
+.split .modal__body { padding: 20px 24px; }
+.pane[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="page-bar">
+  <h1>Meu perfil — três opções de layout</h1>
+  <label><input type="checkbox" id="theme-light"> Tema claro</label>
+  <label><input type="checkbox" id="short"> Janela baixa (460px)</label>
+</div>
+
+<!-- ============================================================ A -->
+<section class="option">
+  <div class="option__head">
+    <h2>A · Seções numa coluna</h2>
+    <p>Tudo numa página só, de cima para baixo: <b>Perfil</b> (foto ao lado do nome e e-mail), <b>Preferências</b> (linhas com rótulo à esquerda e controle à direita) e <b>Segurança e acesso</b> (senha e API). Nada fica escondido.</p>
+    <ul>
+      <li>Mais simples de ler e de achar. As credenciais aparecem mascaradas, com Mostrar e Copiar.</li>
+      <li>É a mais alta das três: numa janela baixa a API fica para baixo da rolagem.</li>
+    </ul>
+  </div>
+  <div class="stage">
+    <div class="modal" style="width: 600px">
+      <div class="modal__header"><h2 class="modal__title">Meu perfil</h2><button class="icon-button" aria-label="Fechar">✕</button></div>
+      <div class="modal__body">
+        <div class="section">
+          <h3 class="section__title">Perfil</h3>
+          <div class="identity">
+            <div class="identity__photo"><span class="avatar">F</span><button class="photo-link">Escolher foto</button></div>
+            <div class="identity__fields">
+              <label class="field"><span class="field__label">Nome <small>(obrigatório)</small></span><input class="input" value="Felipe"></label>
+              <label class="field"><span class="field__label">E-mail</span><input class="input" value="felipe@exemplo.com"></label>
+            </div>
+          </div>
+        </div>
+        <div class="section">
+          <h3 class="section__title">Preferências</h3>
+          <div class="settings-box">
+            <div class="setting"><div class="setting__text"><span class="setting__label">Língua</span></div>
+              <div class="setting__control"><select class="select"><option>Português (Brasil)</option></select></div></div>
+            <div class="setting"><div class="setting__text"><span class="setting__label">Fuso horário</span></div>
+              <div class="setting__control"><select class="select"><option>Fuso da empresa (America/Sao_Paulo)</option></select></div></div>
+            <div class="setting"><div class="setting__text"><span class="setting__label">Ao abrir uma tarefa
+                <button class="info" aria-label="Mais sobre abrir tarefas">i<span class="info__pop">Um clique numa tarefa sempre a abre numa aba. Ctrl+clique ou o botão do meio abrem a tarefa numa nova aba do navegador.</span></button></span>
+                <span class="hint">Ctrl+clique abre numa nova aba do navegador.</span></div>
+              <div class="setting__control"><div class="segmented"><button class="segmented__option" aria-pressed="true">Ir para a aba</button><button class="segmented__option" aria-pressed="false">Continuar aqui</button></div></div></div>
+            <div class="setting"><div class="setting__text"><span class="setting__label">Salvar descrição sozinha
+                <button class="info" aria-label="Mais sobre salvar a descrição">i<span class="info__pop">Enquanto você edita uma descrição, conta a partir da primeira alteração ainda não salva. Concluir sempre salva, e sair da tarefa ou da aba do navegador também.</span></button></span>
+                <span class="hint">Concluir e sair da tarefa sempre salvam.</span></div>
+              <div class="setting__control"><select class="select"><option>A cada 5 minutos</option><option>Só ao concluir</option></select></div></div>
+          </div>
+        </div>
+        <div class="section">
+          <h3 class="section__title">Segurança e acesso</h3>
+          <div class="settings-box">
+            <div class="setting"><div class="setting__text"><span class="setting__label">Senha</span><span class="hint">Pede a senha atual.</span></div>
+              <div class="setting__control"><button class="button button--outline button--small">Redefinir senha</button></div></div>
+            <div class="setting" style="grid-template-columns: 1fr"><div class="setting__text"><span class="setting__label">Credenciais da API</span>
+              <span class="hint">Envie nos cabeçalhos App-Key e User-Token.</span></div>
+              <div data-credentials></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal__footer"><button class="button button--ghost">Cancelar</button><button class="button" disabled>Salvar</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ B -->
+<section class="option">
+  <div class="option__head">
+    <h2>B · Lista de seções à esquerda</h2>
+    <p>Como Configurações da empresa, em pequeno: <b>Perfil</b>, <b>Preferências</b>, <b>Senha</b> e <b>API</b> numa coluna à esquerda; a seção escolhida ao lado. Cada seção é curta, então o modal tem sempre a mesma altura e nunca fica torto.</p>
+    <ul>
+      <li>Mais espaço para cada coisa; a API ganha uma seção só dela. Clique nas seções para ver.</li>
+      <li>Salvar vale para Perfil e Preferências juntos; Senha e API têm seus próprios botões (como hoje). Um clique a mais para chegar à API.</li>
+    </ul>
+  </div>
+  <div class="stage">
+    <div class="modal" style="width: 760px; height: 520px">
+      <div class="modal__header"><h2 class="modal__title">Meu perfil</h2><button class="icon-button" aria-label="Fechar">✕</button></div>
+      <div class="split" data-split>
+        <nav class="split__nav" role="tablist">
+          <button class="split__tab" role="tab" aria-selected="true" data-pane="b-perfil">Perfil</button>
+          <button class="split__tab" role="tab" aria-selected="false" data-pane="b-prefs">Preferências</button>
+          <button class="split__tab" role="tab" aria-selected="false" data-pane="b-senha">Senha</button>
+          <button class="split__tab" role="tab" aria-selected="false" data-pane="b-api">API</button>
+        </nav>
+        <div class="modal__body">
+          <div class="pane section" id="b-perfil">
+            <div class="identity">
+              <div class="identity__photo"><span class="avatar">F</span><button class="photo-link">Escolher foto</button></div>
+              <div class="identity__fields">
+                <label class="field"><span class="field__label">Nome <small>(obrigatório)</small></span><input class="input" value="Felipe"></label>
+                <label class="field"><span class="field__label">E-mail</span><input class="input" value="felipe@exemplo.com"></label>
+                <label class="field"><span class="field__label">Língua</span><select class="select"><option>Português (Brasil)</option></select></label>
+              </div>
+            </div>
+            <p class="hint" style="margin-left: 116px">Foto: PNG, JPEG, WebP ou GIF, até 5 MB.</p>
+          </div>
+          <div class="pane section" id="b-prefs" hidden>
+            <label class="field"><span class="field__label">Fuso horário</span><select class="select"><option>Fuso da empresa (America/Sao_Paulo)</option></select></label>
+            <div class="field"><span class="field__label">Ao abrir uma tarefa</span>
+              <div><div class="segmented"><button class="segmented__option" aria-pressed="true">Ir para a aba da tarefa</button><button class="segmented__option" aria-pressed="false">Abrir a aba e continuar aqui</button></div></div>
+              <p class="hint">Ctrl+clique abre numa nova aba do navegador.</p></div>
+            <label class="field"><span class="field__label">Salvar descrição automaticamente</span><select class="select" style="width: 260px"><option>A cada 5 minutos</option></select>
+              <span class="hint">Concluir e sair da tarefa sempre salvam.</span></label>
+          </div>
+          <div class="pane section" id="b-senha" hidden>
+            <label class="field"><span class="field__label">Senha atual</span><input class="input" type="password"></label>
+            <label class="field"><span class="field__label">Nova senha</span><input class="input" type="password"></label>
+            <label class="field"><span class="field__label">Repita a nova senha</span><input class="input" type="password"></label>
+            <div style="display:flex; justify-content:flex-end"><button class="button">Salvar nova senha</button></div>
+          </div>
+          <div class="pane section" id="b-api" hidden>
+            <p class="hint" style="font-size: var(--text-md)">Para integrações: envie nos cabeçalhos App-Key e User-Token.</p>
+            <div data-credentials></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal__footer"><button class="button button--ghost">Cancelar</button><button class="button" disabled>Salvar</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ C -->
+<section class="option">
+  <div class="option__head">
+    <h2>C · Uma coluna curta, Senha e API abrem no lugar</h2>
+    <p>A tela principal só tem o que se muda no dia a dia: foto, nome, e-mail e as preferências. <b>Senha</b> e <b>Credenciais da API</b> são linhas no fim; um clique abre cada uma no próprio modal, com <b>‹ Meu perfil</b> para voltar (a regra dos modais de configuração).</p>
+    <ul>
+      <li>A mais compacta: cabe numa janela baixa quase sem rolar. Clique em "Credenciais da API" para ver.</li>
+      <li>O token fica um passo mais longe, o que combina com algo que se usa raramente.</li>
+    </ul>
+  </div>
+  <div class="stage">
+    <div class="modal" style="width: 560px" data-in-place>
+      <div class="modal__header">
+        <button class="back" data-back hidden>‹ Meu perfil</button>
+        <h2 class="modal__title" data-title>Meu perfil</h2><button class="icon-button" aria-label="Fechar">✕</button></div>
+      <div class="modal__body" data-main>
+        <div class="identity">
+          <div class="identity__photo"><span class="avatar">F</span><button class="photo-link">Escolher foto</button></div>
+          <div class="identity__fields">
+            <label class="field"><span class="field__label">Nome <small>(obrigatório)</small></span><input class="input" value="Felipe"></label>
+            <label class="field"><span class="field__label">E-mail</span><input class="input" value="felipe@exemplo.com"></label>
+          </div>
+        </div>
+        <div class="two-up">
+          <label class="field"><span class="field__label">Língua</span><select class="select"><option>Português (Brasil)</option></select></label>
+          <label class="field"><span class="field__label">Fuso horário</span><select class="select"><option>Fuso da empresa (São Paulo)</option></select></label>
+        </div>
+        <div class="section" style="gap: 10px">
+          <h3 class="section__title">Preferências</h3>
+          <div class="settings-box">
+            <div class="setting"><div class="setting__text"><span class="setting__label">Ao abrir uma tarefa
+                <button class="info" aria-label="Mais sobre abrir tarefas">i<span class="info__pop">Um clique numa tarefa sempre a abre numa aba. Ctrl+clique ou o botão do meio abrem a tarefa numa nova aba do navegador.</span></button></span></div>
+              <div class="setting__control"><div class="segmented"><button class="segmented__option" aria-pressed="true">Ir para a aba</button><button class="segmented__option" aria-pressed="false">Continuar aqui</button></div></div></div>
+            <div class="setting"><div class="setting__text"><span class="setting__label">Salvar descrição sozinha
+                <button class="info" aria-label="Mais sobre salvar a descrição">i<span class="info__pop">Enquanto você edita uma descrição, conta a partir da primeira alteração ainda não salva. Concluir sempre salva, e sair da tarefa ou da aba do navegador também.</span></button></span></div>
+              <div class="setting__control"><select class="select" style="width: 190px"><option>A cada 5 minutos</option><option>Só ao concluir</option></select></div></div>
+          </div>
+        </div>
+        <div class="settings-box">
+          <button class="row"><span class="row__text"><span>Senha</span><span class="hint">Trocar a sua senha</span></span><span class="row__chevron">›</span></button>
+          <button class="row" data-open="c-api"><span class="row__text"><span>Credenciais da API</span><span class="hint">App Key e token para integrações</span></span><span class="row__chevron">›</span></button>
+        </div>
+      </div>
+      <div class="modal__body" data-sub="c-api" hidden>
+        <p class="hint" style="font-size: var(--text-md)">Para integrações: envie nos cabeçalhos App-Key e User-Token.</p>
+        <div data-credentials></div>
+      </div>
+      <div class="modal__footer" data-main-footer><button class="button button--ghost">Cancelar</button><button class="button" disabled>Salvar</button></div>
+    </div>
+    <p class="stage__caption">Abrir "Credenciais da API" troca o conteúdo do modal; o rodapé some porque a troca de credenciais vale na hora.</p>
+  </div>
+</section>
+
+<template id="credentials">
+  <div class="section" style="gap: 14px">
+    <div class="secret">
+      <span class="field__label">App Key</span>
+      <div class="secret__line">
+        <span class="secret__value is-masked" data-value="9c41e07a2b5d4f8e9a13c6d07b2e45f1">••••••••••••••••••••••••</span>
+        <button class="button button--outline button--small" data-show>Mostrar</button>
+        <button class="button button--outline button--small" data-copy>Copiar</button>
+      </div>
+    </div>
+    <div class="secret">
+      <span class="field__label">Token do usuário</span>
+      <div class="secret__line">
+        <span class="secret__value is-masked" data-value="Qm7vT2xK9pLr4WzN8cHs1YbE6uJd3aFg0VnR5tXo-_k">••••••••••••••••••••••••</span>
+        <button class="button button--outline button--small" data-show>Mostrar</button>
+        <button class="button button--outline button--small" data-copy>Copiar</button>
+      </div>
+    </div>
+    <div data-regenerate-area><button class="button button--outline button--small" data-regenerate>Gerar novas credenciais</button></div>
+  </div>
+</template>
+
+<script>
+  document.getElementById('theme-light').addEventListener('change', (event) => {
+    document.documentElement.dataset.theme = event.target.checked ? 'light' : 'dark';
+  });
+  document.getElementById('short').addEventListener('change', (event) => {
+    document.body.classList.toggle('short', event.target.checked);
+  });
+
+  const template = document.getElementById('credentials');
+  for (const slot of document.querySelectorAll('[data-credentials]')) {
+    slot.replaceWith(template.content.cloneNode(true));
+  }
+
+  document.addEventListener('click', (event) => {
+    const show = event.target.closest('[data-show]');
+    if (show) {
+      const value = show.parentElement.querySelector('.secret__value');
+      const masked = value.classList.toggle('is-masked');
+      value.textContent = masked ? '••••••••••••••••••••••••' : value.dataset.value;
+      show.textContent = masked ? 'Mostrar' : 'Ocultar';
+    }
+    const copy = event.target.closest('[data-copy]');
+    if (copy) {
+      copy.textContent = 'Copiado ✓';
+      setTimeout(() => { copy.textContent = 'Copiar'; }, 1400);
+    }
+    const regenerate = event.target.closest('[data-regenerate]');
+    if (regenerate) {
+      regenerate.parentElement.innerHTML =
+        '<div class="confirm"><p>As credenciais atuais param de funcionar na hora. Integrações que as usam precisarão das novas.</p>' +
+        '<div class="confirm__buttons"><button class="button button--ghost button--small" data-cancel-regenerate>Cancelar</button>' +
+        '<button class="button button--danger button--small" data-cancel-regenerate>Gerar novas</button></div></div>';
+    }
+    const cancel = event.target.closest('[data-cancel-regenerate]');
+    if (cancel) {
+      cancel.closest('[data-regenerate-area]').innerHTML =
+        '<button class="button button--outline button--small" data-regenerate>Gerar novas credenciais</button>';
+    }
+    const tab = event.target.closest('.split__tab');
+    if (tab) {
+      const split = tab.closest('[data-split]');
+      for (const other of split.querySelectorAll('.split__tab')) other.setAttribute('aria-selected', String(other === tab));
+      for (const pane of split.querySelectorAll('.pane')) pane.hidden = pane.id !== tab.dataset.pane;
+    }
+    const open = event.target.closest('[data-open]');
+    if (open) setInPlace(open.closest('[data-in-place]'), open.dataset.open, 'Credenciais da API');
+    const back = event.target.closest('[data-back]');
+    if (back) setInPlace(back.closest('[data-in-place]'), null, 'Meu perfil');
+  });
+
+  function setInPlace(modal, subId, title) {
+    modal.querySelector('[data-main]').hidden = subId !== null;
+    modal.querySelector('[data-main-footer]').hidden = subId !== null;
+    for (const sub of modal.querySelectorAll('[data-sub]')) sub.hidden = sub.dataset.sub !== subId;
+    modal.querySelector('[data-back]').hidden = subId === null;
+    modal.querySelector('[data-title]').textContent = title;
+  }
+</script>
+</body>
+</html>
