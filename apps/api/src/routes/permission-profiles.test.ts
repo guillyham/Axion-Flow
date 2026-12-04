@@ -7,6 +7,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -20,6 +21,7 @@ let db: Db;
 let admin: TestUser;
 let member: TestUser;
 let manager: TestUser;
+let projectId: string;
 const cookies = {} as Record<'admin' | 'member' | 'manager' | 'otherAdmin', string>;
 type Who = keyof typeof cookies;
 
@@ -82,6 +84,7 @@ beforeAll(async () => {
   cookies.member = await loginAs(app, member);
   cookies.manager = await loginAs(app, manager);
   cookies.otherAdmin = await loginAs(app, other.admin);
+  projectId = await createTestProject(db, admin);
 });
 
 afterAll(async () => {
@@ -204,7 +207,7 @@ describe('editing', () => {
         method: 'POST',
         url: '/api/v1/tasks',
         headers: { cookie },
-        payload: { boardId: board.id, title: unique('Visita') },
+        payload: { boardId: board.id, projectId, title: unique('Visita') },
       });
     expect((await create()).statusCode).toBe(201);
 

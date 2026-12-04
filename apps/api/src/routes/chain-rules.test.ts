@@ -8,6 +8,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -30,6 +31,7 @@ let board: any;
 let otherBoard: any;
 let doneId: string;
 let abortedId: string;
+let projectId: string;
 const types = {} as Record<
   'web' | 'mobile' | 'semRegra' | 'outraSemRegra' | 'revisao' | 'teste' | 'semSigla',
   string
@@ -74,7 +76,7 @@ const webRule = () => ({
 });
 
 async function newTask(body: object, boardId: string = board.id): Promise<any> {
-  const res = await call('member', 'POST', '/tasks', { boardId, ...body });
+  const res = await call('member', 'POST', '/tasks', { boardId, projectId, ...body });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   return res.body;
 }
@@ -157,6 +159,7 @@ beforeAll(async () => {
   types.revisao = await typeRow('Revisar o código', 'Revisão');
   types.teste = await typeRow('Testar funcionalidade', 'TESTE');
   types.semSigla = await typeRow('Homologação', null, true);
+  projectId = await createTestProject(db, admin);
 });
 
 afterAll(async () => {

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { lowContrast } from './support/contrast.js';
 import { pickIn } from './support/pickers.js';
-import { getJson, logIn, postJson, seed, typeId } from './support/session.js';
+import { getJson, logIn, postTask, seed, typeId } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/estimate/${name}.png`, import.meta.url));
@@ -41,7 +41,7 @@ async function taskTitled(page: Page, title: string): Promise<Task> {
 }
 
 async function newTaskThroughApi(page: Page, title: string, fields: object): Promise<Task> {
-  return postJson<Task>(page, '/api/v1/tasks', {
+  return postTask<Task>(page, {
     boardId: seed.boardId,
     title,
     typeId: await typeId(page, 'Desenvolvimento'),
@@ -83,6 +83,7 @@ test('the form takes an estimate in hours:minutes; Contínua clears and disables
   await estimate.fill('2:15');
   await expect.poll(() => lowContrast(page), { message: 'contrast, light form' }).toEqual([]);
   await page.screenshot({ path: screenshot('new-task-light') });
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   await expect(form).toHaveCount(0);
 
@@ -101,6 +102,7 @@ test('an ongoing task made in the form shows a striped “contínua” bar and n
   await form.getByRole('textbox', { name: 'Título da tarefa' }).fill('Contínua pelo formulário');
   await pickIn(form, 'Tipo', 'Desenvolvimento');
   await form.getByRole('switch', { name: 'Contínua', exact: true }).check();
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   await expect(form).toHaveCount(0);
 

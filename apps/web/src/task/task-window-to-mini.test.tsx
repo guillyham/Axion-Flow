@@ -15,7 +15,7 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }));
 vi.mock('./TaskScreen.js', () => ({ TaskScreen: () => <p>Tela da tarefa</p> }));
-vi.mock('../task-windows/MiniWindowsProvider.js', () => ({ useMiniWindows: () => miniWindows }));
+vi.mock('../task-windows/miniWindowsContext.js', () => ({ useMiniWindows: () => miniWindows }));
 
 function moveToMiniButton(): HTMLButtonElement | undefined {
   return [...container.querySelectorAll('button')].find(

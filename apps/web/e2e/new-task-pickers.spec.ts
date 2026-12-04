@@ -68,7 +68,12 @@ test('Quadro: newest sprint first, search by number, Enter picks', async ({ page
   // The form's board is the chosen one, with its ✓.
   await expect(optionNamed(list, 'Sprint 161')).toHaveAttribute('aria-selected', 'true');
 
+  // A number finds its sprint. Other specs name boards with a timestamp that can hold the same
+  // digits ("Backlog renomeado 1796384415081" has 150 in it), so only the sprints are counted.
   await search.fill('150');
+  await expect(list.getByRole('option').filter({ hasText: /^Sprint/ })).toHaveText(['Sprint 150']);
+  // The whole name leaves it alone, and Enter picks it.
+  await search.fill('Sprint 150');
   await expect(list.getByRole('option')).toHaveText(['Sprint 150']);
   await page.keyboard.press('Enter');
 
@@ -120,6 +125,8 @@ test('Projeto: projects under a bold row per client; search keeps the headings',
 }) => {
   await logIn(page, seed.userA);
   const form = await openForm(page);
+  // Every task belongs to a project: the empty chip asks for one, it does not offer "none".
+  await expect(pickerField(form, 'Projeto')).toHaveText('Escolha o projeto');
   const { search, list } = await openPicker(form, 'Projeto');
 
   await expect(search).toHaveAttribute(
@@ -152,7 +159,6 @@ test('Projeto: projects under a bold row per client; search keeps the headings',
   await list.getByRole('group', { name: 'Cliente Beta' }).getByRole('option').click();
   await expect(pickerField(form, 'Projeto')).toHaveText('Customização');
 
-  // × empties it again.
-  await form.getByRole('button', { name: 'Limpar o projeto' }).click();
-  await expect(pickerField(form, 'Projeto')).toHaveText('Sem projeto');
+  // A project once picked is changed, never cleared: there is no ×.
+  await expect(form.getByRole('button', { name: 'Limpar o projeto' })).toHaveCount(0);
 });

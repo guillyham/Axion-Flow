@@ -6,6 +6,7 @@ import { asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   loginAs,
   seedCompany,
   type TestApp,
@@ -18,6 +19,7 @@ let db: Db;
 let admin: TestUser;
 let cookie: string;
 let boardId: string;
+let projectId: string;
 let backlog: { id: string };
 let doing: { id: string };
 let review: { id: string };
@@ -48,7 +50,7 @@ async function newStage(name: string, timeBehaviour: string, isAborted = false) 
 
 /** A new task, moved into `stageId`. */
 async function taskIn(stageId: string, title = 'Ajustar o relatório'): Promise<any> {
-  const created = await call('POST', '/tasks', { boardId, title });
+  const created = await call('POST', '/tasks', { boardId, projectId, title });
   expect(created.status).toBe(201);
   const moved = await call('POST', `/tasks/${created.body.number}/move`, { stageId });
   expect(moved.status).toBe(200);
@@ -81,6 +83,7 @@ beforeAll(async () => {
   review = await newStage('Revisão', 'paused');
   delivered = await newStage('Entregue', 'done');
   aborted = await newStage('Abortada', 'done', true);
+  projectId = await createTestProject(db, admin);
 });
 
 afterAll(async () => {
@@ -149,7 +152,11 @@ describe('a finished task is read-only', () => {
   });
 
   test('a task delivered while urgent can still lose its urgency', async () => {
-    const created = await call('POST', '/tasks', { boardId, title: 'Urgente e entregue' });
+    const created = await call('POST', '/tasks', {
+      boardId,
+      projectId,
+      title: 'Urgente e entregue',
+    });
     await call('PATCH', `/tasks/${created.body.number}`, { isUrgent: true });
     await call('POST', `/tasks/${created.body.number}/move`, { stageId: delivered.id });
 

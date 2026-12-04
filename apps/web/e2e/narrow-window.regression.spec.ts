@@ -5,7 +5,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { moveToTopOfColumn } from './support/board.js';
 import { pickIn } from './support/pickers.js';
-import { logIn, people, postJson, seed } from './support/session.js';
+import { logIn, people, postJson, postTask, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -50,7 +50,7 @@ const column = (page: Page, stage: string) =>
  * specs left there, with a title long enough to fill its card.
  */
 async function backlogTask(page: Page): Promise<number> {
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Implementar melhorias nos avisos de envio do painel de pedidos',
   });

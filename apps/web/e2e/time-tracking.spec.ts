@@ -3,7 +3,7 @@
 // without reloading. Then Ajustar tempo on the task screen saves a manual adjustment that shows in
 // the total and in the history.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 async function openBoard(browser: Browser, user: typeof seed.userA, boardId = seed.boardId) {
   const context = await browser.newContext();
@@ -17,7 +17,7 @@ async function openBoard(browser: Browser, user: typeof seed.userA, boardId = se
 }
 
 async function createTask(page: Page, title: string, boardId = seed.boardId): Promise<number> {
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId,
     title,
   });

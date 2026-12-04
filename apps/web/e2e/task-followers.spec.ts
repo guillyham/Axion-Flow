@@ -3,7 +3,7 @@
 // show as chips. The followers API lives on claude/board-teams, not merged yet, so this spec
 // answers its four endpoints itself (page.route) with the shapes that branch serves.
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postTask, seed } from './support/session.js';
 
 type Follower = { userId: string; name: string; followedAt: string };
 
@@ -53,7 +53,7 @@ test('the + lists every active person; a tick follows, an untick stops, and chip
   page,
 }) => {
   await logIn(page, seed.userA);
-  const { number } = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const { number } = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Seguidores pelo resumo',
   });

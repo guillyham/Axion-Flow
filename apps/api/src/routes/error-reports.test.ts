@@ -4,7 +4,7 @@
 // the latest error, and only admins see the registry and change a group's status (404 for the rest).
 import { errorGroups, errorGroupUsers, errorOccurrences, events, type Db } from '@rr/db';
 import { ERROR_OCCURRENCES_KEPT, ERROR_REPORTS_PER_MINUTE } from '@rr/shared';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
@@ -79,6 +79,9 @@ beforeAll(async () => {
   app.get('/api/v1/test-crash/:number', async () => {
     throw new Error('Something broke on a task');
   });
+  app.get('/api/v1/test-failed-query', async () => {
+    await db.execute(sql`select id from table_not_migrated_yet where id = ${'private-value'}`);
+  });
   ({ admin, member } = await seedCompany(db));
   otherMember = await createTestUser(db, admin, { role: 'member', name: 'Outra Pessoa' });
   for (const user of [admin, member, otherMember]) cookies.set(user.id, await loginAs(app, user));
@@ -124,6 +127,22 @@ describe('the API records its own unhandled errors', () => {
     expect(occurrence!.stack).toContain('Something broke inside');
     expect(occurrence!.requestId).toEqual(expect.any(String));
     expect(occurrence!.occurredAt).toEqual(t.clock.now());
+  });
+
+  // Regression (error export of 2026-12-04): a failed query was kept as "Failed query: …" alone,
+  // so nobody could tell a missing table from a broken constraint. The log had the reason; the
+  // registry now keeps it too: the SQLSTATE and names, never the values.
+  test('a failed query keeps the PostgreSQL reason, without the values it was sent', async () => {
+    const res = await call(member, 'GET', '/test-failed-query');
+    expect(res.status).toBe(500);
+
+    const [group] = await allGroups();
+    expect(group!.message).toContain('Failed query: select id from table_not_migrated_yet');
+    expect(group!.message).toContain('PostgreSQL 42P01');
+    const [occurrence] = await occurrencesOf(group!.id);
+    expect(occurrence!.message).toContain('PostgreSQL 42P01');
+    expect(occurrence!.stack).toContain('PostgreSQL 42P01');
+    expect(JSON.stringify([group, occurrence])).not.toContain('private-value');
   });
 
   test('never records the body, a password, a token or a cookie', async () => {

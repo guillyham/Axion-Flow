@@ -10,6 +10,7 @@ import { executeCommand } from '../commands/bus.js';
 import { setMyTaskPriorities } from '../commands/task-priorities.js';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -22,6 +23,7 @@ let app: FastifyInstance;
 let db: Db;
 let admin: TestUser;
 let otherCompanyCookie: string;
+let projectId: string;
 
 beforeAll(async () => {
   t = await buildTestApp();
@@ -29,6 +31,7 @@ beforeAll(async () => {
   ({ admin } = await seedCompany(db));
   const { admin: otherAdmin } = await seedCompany(db, { name: 'Outra Empresa' });
   otherCompanyCookie = await loginAs(app, otherAdmin);
+  projectId = await createTestProject(db, admin);
 });
 
 afterAll(async () => {
@@ -62,6 +65,7 @@ async function managerWithTasks(count: number) {
   for (let index = 0; index < count; index += 1) {
     const task = await call(cookie, 'POST', '/tasks', {
       boardId: board.body.id,
+      projectId,
       title: `Tarefa ${index + 1}`,
       assigneeIds: [user.id],
     });

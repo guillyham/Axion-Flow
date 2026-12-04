@@ -821,6 +821,31 @@ textarea.input {
   max-width: 260px;
 }
 
+/* The whole title of a task whose title is cut short (components/CutTitleHint.tsx): a popover
+   surface, fixed to the screen and placed inside the window, over the board and its windows. */
+.cut-title-hint {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 65;
+  width: max-content;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-popover);
+  box-shadow: var(--shadow-2);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.cut-title-hint__text {
+  display: block;
+  max-width: 320px;
+}
+
 .help-tip[data-open] .help-tip__bubble {
   visibility: visible;
 }

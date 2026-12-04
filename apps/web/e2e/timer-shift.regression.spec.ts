@@ -1,7 +1,7 @@
 // A real saved shift freezes active clocks outside its windows on the board, task and Eu.
 import { expect, test } from '@playwright/test';
 import { weekdays } from '@rr/shared';
-import { getJson, logIn, postJson, seed } from './support/session.js';
+import { getJson, logIn, postJson, postTask, seed } from './support/session.js';
 
 test('play outside a saved shift stays logged and active without counting seconds', async ({
   page,
@@ -47,7 +47,7 @@ test('play outside a saved shift stays logged and active without counting second
     },
   });
   expect(saved.ok()).toBe(true);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: board.id,
     title: `Outside shift ${suffix}`,
     assigneeIds: [user.id],

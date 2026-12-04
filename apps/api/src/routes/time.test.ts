@@ -11,6 +11,7 @@ import { addBoardMember, createBoard, createStage } from '../commands/boards.js'
 import {
   actorFor,
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -29,6 +30,7 @@ let bruno: TestUser;
 let guest: TestUser;
 const cookies = new Map<string, string>();
 let boardId: string;
+let projectId: string;
 let backlogId: string;
 let workingId: string;
 let pausedId: string;
@@ -52,7 +54,12 @@ async function call(
 }
 
 async function newTask(assigneeIds: string[] = []): Promise<number> {
-  const res = await call(admin, 'POST', '/tasks', { boardId, title: 'Uma tarefa', assigneeIds });
+  const res = await call(admin, 'POST', '/tasks', {
+    boardId,
+    projectId,
+    title: 'Uma tarefa',
+    assigneeIds,
+  });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   return res.body.number;
 }
@@ -100,6 +107,7 @@ beforeAll(async () => {
   pausedId = (await run(createStage, { boardId, name: 'Pausado', timeBehaviour: 'paused' })).id;
   doneId = (await run(createStage, { boardId, name: 'Entregue', timeBehaviour: 'done' })).id;
   for (const user of [ana, bruno]) await run(addBoardMember, { boardId, userId: user.id });
+  projectId = await createTestProject(db, admin);
 });
 
 afterAll(async () => {

@@ -2,7 +2,7 @@
 // "0h03 de 12h". A running clock shows the task's total, so play, pause, play carries on from the
 // time counted before, on the board card, the task screen and the Eu list.
 import { expect, test, type Page } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 type Task = { number: number; title: string };
 
@@ -27,7 +27,7 @@ async function workingStageId(page: Page): Promise<string> {
 test('play, pause, play: the clock carries on from the task’s earlier total', async ({ page }) => {
   await logIn(page, seed.userA);
   const { ana } = await people(page);
-  const task = await postJson<Task>(page, '/api/v1/tasks', {
+  const task = await postTask<Task>(page, {
     boardId: seed.boardId,
     title: 'Relógio que continua',
     assigneeIds: [ana.id],

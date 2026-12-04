@@ -1,5 +1,11 @@
 // A task description has one editor; leases expire and stale editors cannot overwrite a successor.
-import { buildTestApp, loginAs, seedCompany, type TestApp } from '../test/helpers.js';
+import {
+  buildTestApp,
+  createTestProject,
+  loginAs,
+  seedCompany,
+  type TestApp,
+} from '../test/helpers.js';
 
 let t: TestApp;
 let first: string;
@@ -37,7 +43,11 @@ beforeAll(async () => {
     method: 'POST',
     url: '/api/v1/tasks',
     headers: { cookie: first },
-    payload: { boardId: board.json().id, title: 'Description lease' },
+    payload: {
+      boardId: board.json().id,
+      projectId: await createTestProject(t.db, admin),
+      title: 'Description lease',
+    },
   });
   number = task.json().number;
 });

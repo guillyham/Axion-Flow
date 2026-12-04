@@ -135,17 +135,19 @@ export async function buildWorld(): Promise<World> {
 
   const board = await newBoard(adminCall, 'Quadro compartilhado', [member.id, guest.id, bot.id]);
   const hiddenBoard = await newBoard(adminCall, 'Quadro do seguidor', []);
-  const followed = await adminCall('POST', '/tasks', {
-    boardId: hiddenBoard.id,
-    title: 'Tarefa seguida',
-  });
-  await adminCall('POST', `/tasks/${followed.number}/followers`, { userId: follower.id });
-
+  // Every task belongs to a project, so the project comes before the first task.
   const client = await adminCall('POST', '/clients', { name: 'Cliente da varredura' });
   const project = await adminCall('POST', '/projects', {
     clientId: client.id,
     name: 'Projeto da varredura',
   });
+  const followed = await adminCall('POST', '/tasks', {
+    boardId: hiddenBoard.id,
+    projectId: project.id,
+    title: 'Tarefa seguida',
+  });
+  await adminCall('POST', `/tasks/${followed.number}/followers`, { userId: follower.id });
+
   const taskType = await adminCall('POST', '/task-types', { name: 'Tipo da varredura' });
   // No route marks a type chainable yet (the importer does); seeded the way followups.test.ts does.
   const [chainableType] = await t.db
@@ -245,6 +247,7 @@ function factories(world: World) {
     async task(opts: { stageId?: string; assigneeIds?: string[] } = {}): Promise<number> {
       const task = await admin('POST', '/tasks', {
         boardId: board.id,
+        projectId: world.projectId,
         title: unique('Tarefa da varredura'),
         ...(opts.assigneeIds ? { assigneeIds: opts.assigneeIds } : {}),
       });
@@ -258,6 +261,7 @@ function factories(world: World) {
     async taskWithFollowup(): Promise<{ number: number; followupId: string }> {
       const task = await admin('POST', '/tasks', {
         boardId: board.id,
+        projectId: world.projectId,
         title: unique('Tarefa com sequência'),
         followups: [{ typeId: world.chainableTypeId }],
       });
@@ -326,6 +330,7 @@ function factories(world: World) {
       await this.plannedRule();
       const task = await admin('POST', '/tasks', {
         boardId: board.id,
+        projectId: world.projectId,
         title: unique('Tarefa planejada'),
         typeId: world.taskTypeId,
       });

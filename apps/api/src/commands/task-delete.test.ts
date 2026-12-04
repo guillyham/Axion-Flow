@@ -128,7 +128,7 @@ describe('deleting a task', () => {
         title: 'Tarefa completa',
         boardName: 'Produto',
         stageName: 'Backlog',
-        projectName: null,
+        projectName: 'Projeto de Teste',
         typeName: 'Revisão',
         assignees: [{ userId: world.member.id, name: world.member.name }],
         createdBy: { userId: world.admin.id, name: world.admin.name },
@@ -163,7 +163,12 @@ describe('deleting a task', () => {
     const next = await world.newTask();
     expect(next.number).toBeGreaterThan(task.number);
     await expect(
-      world.run(createTask, { boardId: world.boardId, title: 'Mesmo número', number: task.number }),
+      world.run(createTask, {
+        boardId: world.boardId,
+        projectId: world.projectId,
+        title: 'Mesmo número',
+        number: task.number,
+      }),
     ).rejects.toMatchObject({ code: 'conflict', status: 409 });
   });
 });

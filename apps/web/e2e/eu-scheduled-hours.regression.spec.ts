@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { defaultWorkSchedule, localDate, weekdays, type WorkDay } from '@rr/shared';
 import { dayLabel, weekDates } from '../src/eu/week.js';
-import { logIn, people, postJson, seed } from './support/session.js';
+import { logIn, people, postJson, postTask, seed } from './support/session.js';
 
 const weekdayOf = (date: string) => weekdays[(new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7];
 const dayColumn = (page: Page, date: string) =>
@@ -47,7 +47,7 @@ test('configured 8h30 targets drive red/green bars, empty days and weekly totals
   const over = working[2]!;
   const empty = working[3]!;
   const off = dates.find((date) => ['saturday', 'sunday'].includes(weekdayOf(date)!))!;
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Configured daily targets',
   });

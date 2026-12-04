@@ -5,7 +5,14 @@ import { newId } from '@rr/shared';
 import type { FastifyInstance } from 'fastify';
 import { createAttachment } from '../commands/attachments.js';
 import { executeCommand } from '../commands/bus.js';
-import { as, buildTestApp, createTestUser, loginAs, seedCompany } from '../test/helpers.js';
+import {
+  as,
+  buildTestApp,
+  createTestProject,
+  createTestUser,
+  loginAs,
+  seedCompany,
+} from '../test/helpers.js';
 import type { TestApp, TestUser } from '../test/helpers.js';
 
 let t: TestApp;
@@ -17,6 +24,8 @@ let outsider: TestUser;
 const cookies = {} as Record<'admin' | 'member' | 'outsider', string>;
 type Who = keyof typeof cookies;
 let board: any;
+/** Every task belongs to a project; the tests' tasks all go into this one. */
+let projectId: string;
 let doneId: string;
 let revisaoType: string;
 
@@ -53,6 +62,7 @@ beforeAll(async () => {
   t = await buildTestApp();
   ({ app, db } = t);
   ({ admin, member } = await seedCompany(db));
+  projectId = await createTestProject(db, admin);
   outsider = await createTestUser(db, admin, { role: 'member', name: 'Fábio de Fora' });
   for (const [who, user] of Object.entries({ admin, member, outsider })) {
     cookies[who as Who] = await loginAs(app, user);
@@ -80,6 +90,7 @@ describe('GET /tasks/:number/log', () => {
   test('lists created, assigned and moved newest first, with who did it', async () => {
     const task = await ok('admin', 'POST', '/tasks', {
       boardId: board.id,
+      projectId,
       title: 'Com histórico',
       assigneeIds: [member.id],
     });
@@ -107,6 +118,7 @@ describe('GET /tasks/:number/log', () => {
   test('pages with limit and cursor', async () => {
     const task = await ok('admin', 'POST', '/tasks', {
       boardId: board.id,
+      projectId,
       title: 'Paginada',
       assigneeIds: [member.id, admin.id],
     });
@@ -125,6 +137,7 @@ describe('GET /tasks/:number/log', () => {
   test('includes files added and comment copies, not what comments say', async () => {
     const main = await ok('admin', 'POST', '/tasks', {
       boardId: board.id,
+      projectId,
       title: 'Principal',
       followups: [{ typeId: revisaoType }],
     });
@@ -181,6 +194,7 @@ describe('GET /tasks/:number/log', () => {
   test('includes the task’s time: play, pause and adjustments (spec §24)', async () => {
     const task = await ok('member', 'POST', '/tasks', {
       boardId: board.id,
+      projectId,
       title: 'Com cronômetro',
       assigneeIds: [member.id],
     });
@@ -202,7 +216,11 @@ describe('GET /tasks/:number/log', () => {
   });
 
   test('answers 404 for a task the reader cannot see, or one that was deleted', async () => {
-    const task = await ok('admin', 'POST', '/tasks', { boardId: board.id, title: 'Some' });
+    const task = await ok('admin', 'POST', '/tasks', {
+      boardId: board.id,
+      projectId,
+      title: 'Some',
+    });
     expect((await call('outsider', 'GET', `/tasks/${task.number}/log`)).status).toBe(404);
 
     expect((await call('admin', 'DELETE', `/tasks/${task.number}`)).status).toBe(204);

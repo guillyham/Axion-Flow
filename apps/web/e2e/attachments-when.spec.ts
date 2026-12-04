@@ -1,11 +1,11 @@
 // Anexos says when a file arrived the way task.dc.html does: "hoje às 10:40" for a file from
 // today, like the comments, not a full date and time ("28/11/2026, 20:53").
 import { expect, test } from '@playwright/test';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postTask, seed } from './support/session.js';
 
 test('a file sent today reads "hoje às hh:mm" in Anexos', async ({ page }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Tarefa com um anexo de hoje',
   });

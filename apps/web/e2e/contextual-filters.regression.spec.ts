@@ -1,6 +1,6 @@
 // Screen-local filters share the Filtros sidebar; only the current screen's controls appear.
 import { expect, test, type Page } from '@playwright/test';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postJson, postTask, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 import { openFilters } from './support/filters.js';
 
@@ -40,7 +40,7 @@ test('quick controls stay visible while advanced filters start collapsed and cle
     name: 'Projeto contextual',
   });
   for (const title of ['Contextual Alpha', 'Contextual Bravo']) {
-    await postJson(page, '/api/v1/tasks', { boardId: seed.boardId, projectId: project.id, title });
+    await postTask(page, { boardId: seed.boardId, projectId: project.id, title });
   }
   await page.goto(`/projetos/${project.id}?tab=tasks`);
   await expect(page.getByRole('complementary', { name: 'Filtros, recolhidos' })).toBeVisible();
@@ -94,11 +94,11 @@ test('the board keeps its open sidebar while Registro and settings start collaps
   const board = await postJson<{ id: string }>(page, '/api/v1/boards', {
     name: 'Quadro contextual',
   });
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: board.id,
     title: 'Achar contextual',
   });
-  await postJson(page, '/api/v1/tasks', { boardId: board.id, title: 'Outra tarefa' });
+  await postTask(page, { boardId: board.id, title: 'Outra tarefa' });
   await page.goto(`/boards/${board.id}`);
   await expect(panel(page).getByRole('group', { name: 'Quais tarefas mostrar' })).toBeVisible();
   const search = panel(page).getByRole('searchbox', { name: 'Buscar na board' });

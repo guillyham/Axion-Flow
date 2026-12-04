@@ -7,6 +7,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -18,6 +19,7 @@ let t: TestApp;
 let app: FastifyInstance;
 let db: Db;
 let admin: TestUser;
+let projectId: string;
 let member: TestUser;
 const cookies = {} as Record<'admin' | 'member' | 'otherAdmin', string>;
 type Who = keyof typeof cookies;
@@ -76,6 +78,7 @@ beforeAll(async () => {
   for (const [who, user] of Object.entries({ admin, member, otherAdmin })) {
     cookies[who as Who] = await loginAs(app, user);
   }
+  projectId = await createTestProject(db, admin);
 });
 
 afterAll(async () => {
@@ -99,7 +102,11 @@ describe('locking a team', () => {
     const { team, board } = await teamWithBoard('Financeiro');
     await call('admin', 'PATCH', `/teams/${team.id}`, { isLocked: true });
 
-    const task = await call('admin', 'POST', '/tasks', { boardId: board.id, title: 'Não entra' });
+    const task = await call('admin', 'POST', '/tasks', {
+      boardId: board.id,
+      projectId,
+      title: 'Não entra',
+    });
     const stage = await call('admin', 'POST', `/boards/${board.id}/stages`, { name: 'Nova' });
 
     expect(task.status).toBe(422);
@@ -121,13 +128,19 @@ describe('locking a team', () => {
       (await call('admin', 'POST', '/boards', { name: 'Outro', teamIds: [team.id] })).status,
     ).toBe(201);
     expect(
-      (await call('admin', 'POST', '/tasks', { boardId: board.id, title: 'Agora entra' })).status,
+      (
+        await call('admin', 'POST', '/tasks', {
+          boardId: board.id,
+          projectId,
+          title: 'Agora entra',
+        })
+      ).status,
     ).toBe(201);
   });
 
   test('tasks already on a locked team’s board can still be worked on', async () => {
     const { team, board } = await teamWithBoard('Compras');
-    const task = await made('/tasks', { boardId: board.id, title: 'Já estava' });
+    const task = await made('/tasks', { boardId: board.id, projectId, title: 'Já estava' });
     await call('admin', 'PATCH', `/teams/${team.id}`, { isLocked: true });
 
     const res = await call('admin', 'PATCH', `/tasks/${task.number}`, { title: 'Já estava, ok' });
@@ -147,7 +160,7 @@ describe('locking a team', () => {
 describe('the teams list', () => {
   test('tells managers whether a team has tasks; members are not told', async () => {
     const busy = await teamWithBoard('Ocupada');
-    await made('/tasks', { boardId: busy.board.id, title: 'Fica' });
+    await made('/tasks', { boardId: busy.board.id, projectId, title: 'Fica' });
     const empty = await teamWithBoard('Livre');
 
     expect((await teamListed('admin', busy.team.id)).hasTasks).toBe(true);
@@ -159,7 +172,7 @@ describe('the teams list', () => {
 describe('DELETE /teams/:id', () => {
   test('a team with a task on any of its boards is a 409, and nothing is written', async () => {
     const { team, board } = await teamWithBoard('Com tarefas');
-    await made('/tasks', { boardId: board.id, title: 'Segura a equipe' });
+    await made('/tasks', { boardId: board.id, projectId, title: 'Segura a equipe' });
 
     const res = await call('admin', 'DELETE', `/teams/${team.id}`);
 

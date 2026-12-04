@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postJson, postTask, seed } from './support/session.js';
 
 type Theme = 'dark' | 'light';
 
@@ -64,7 +64,7 @@ test('the top bar, the strip tools and what they open, dark and light', async ({
   await postJson(page, '/api/v1/teams', { name: 'Desenvolvimento' });
   const numbers: number[] = [];
   for (const title of TAB_TITLES) {
-    const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+    const task = await postTask<{ number: number }>(page, {
       boardId: seed.boardId,
       title,
     });

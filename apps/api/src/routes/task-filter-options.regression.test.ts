@@ -115,7 +115,8 @@ test('a facet ignores itself but narrows the choices of other fields', async () 
     filters: { boardIds: laterBoard },
   });
   expect(ids(later.typeIds)).toEqual([world.testeTypeId]);
-  expect(later.projectIds).toEqual([]);
+  // The later board's only task is in the world's project, so the scope project is not offered.
+  expect(ids(later.projectIds)).toEqual([world.projectId]);
 });
 test('project, table status and table search reuse the result constraints', async () => {
   const response = await options({

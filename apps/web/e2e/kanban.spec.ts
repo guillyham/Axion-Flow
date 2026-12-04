@@ -55,7 +55,7 @@ async function createTask(
   extra: Record<string, unknown> = {},
 ): Promise<number> {
   const res = await page.request.post('/api/v1/tasks', {
-    data: { boardId: seed.boardId, title, ...extra },
+    data: { boardId: seed.boardId, projectId: seed.project.id, title, ...extra },
   });
   expect(res.ok()).toBe(true);
   return ((await res.json()) as { number: number }).number;
@@ -261,6 +261,7 @@ test('Nova tarefa nesta coluna in the ⋯ opens the form on that stage; no + or 
   const form = page.getByRole('dialog', { name: 'Nova tarefa' });
   await form.getByRole('textbox', { name: 'Título da tarefa' }).fill('Criada pelo menu da coluna');
   await pickIn(form, 'Tipo', 'Desenvolvimento');
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   await expect(form).toHaveCount(0);
   await expect(
@@ -275,6 +276,7 @@ test('the top bar Nova tarefa opens the form on the board, in its Backlog', asyn
   await expect(pickerField(form, 'Quadro')).toHaveText(seed.boardName);
   await form.getByRole('textbox', { name: 'Título da tarefa' }).fill('Criada pela barra do topo');
   await pickIn(form, 'Tipo', 'Desenvolvimento');
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   await expect(form).toHaveCount(0);
   await expect(

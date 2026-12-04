@@ -48,7 +48,12 @@ test('an assigned person can reopen, another board member and a creator who is n
   ).toBe(403);
   const created = await world.run(
     createTask,
-    { boardId: world.boardId, title: 'Created, assigned elsewhere', assigneeIds: [world.admin.id] },
+    {
+      boardId: world.boardId,
+      projectId: world.projectId,
+      title: 'Created, assigned elsewhere',
+      assigneeIds: [world.admin.id],
+    },
     world.member,
   );
   await world.run(moveTask, { number: created.number, stageId: world.doneId });

@@ -13,7 +13,7 @@
 // Screenshots go to e2e/screenshots/modal-sizing/ for the side-by-side check.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { postJson, logIn, seed } from './support/session.js';
+import { logIn, postJson, postTask, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 import { setTheme } from './support/prototype-task.js';
 
@@ -139,7 +139,7 @@ test.beforeAll(async ({ browser }) => {
     sprintStartsOn: '2026-11-30',
     sprintEndsOn: '2026-12-11',
   });
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: board.id,
     title: 'Tarefa para os modais',
   });

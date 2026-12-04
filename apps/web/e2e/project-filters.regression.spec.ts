@@ -1,6 +1,6 @@
 // All project columns can filter the full dataset, combine, survive reload, and clear together.
 import { expect, test, type Page } from '@playwright/test';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postJson, postTask, seed } from './support/session.js';
 import { openFilters } from './support/filters.js';
 
 const PREFIX = 'Filtros de projeto e2e';
@@ -35,7 +35,7 @@ test.beforeAll(async ({ browser }) => {
   });
   expect(patch.ok()).toBe(true);
   for (const title of ['Primeira', 'Segunda']) {
-    const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+    const task = await postTask<{ number: number }>(page, {
       boardId: seed.boardId,
       projectId: target.id,
       title: `${PREFIX} ${title}`,

@@ -56,6 +56,7 @@ test('a card created and moved by A appears and changes column for B without rel
   const form = a.page.getByRole('dialog', { name: 'Nova tarefa' });
   await form.getByRole('textbox', { name: 'Título da tarefa' }).fill(title);
   await pickIn(form, 'Tipo', 'Desenvolvimento');
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   const cardA = backlogA.getByRole('article').filter({ hasText: title });
   await expect(cardA).toBeVisible();

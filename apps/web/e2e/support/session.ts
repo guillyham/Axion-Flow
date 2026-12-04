@@ -27,6 +27,14 @@ export async function postJson<T>(page: Page, path: string, data: unknown): Prom
   return (await res.json()) as T;
 }
 
+/**
+ * Creates a task through `POST /api/v1/tasks`, in the seed's project unless `body` names another:
+ * every task belongs to a project (docs/features.md "Projeto obrigatório").
+ */
+export async function postTask<T>(page: Page, body: Record<string, unknown>): Promise<T> {
+  return postJson<T>(page, '/api/v1/tasks', { projectId: seed.project.id, ...body });
+}
+
 /** Ana (userA, admin) and Márcio (userB, member), as the API lists them. */
 export async function people(page: Page): Promise<{ ana: Person; marcio: Person }> {
   const { items } = await getJson<{ items: Person[] }>(page, '/api/v1/users?limit=100');

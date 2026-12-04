@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
-import { getJson, logIn, people, postJson, seed, typeId } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed, typeId } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/${name}.png`, import.meta.url));
@@ -18,7 +18,7 @@ type ChainTask = {
 /** A Desenvolvimento task with Ana assigned and a chain Revisão → Teste, none created yet. */
 async function createChain(page: Page, title: string): Promise<ChainTask> {
   const { ana } = await people(page);
-  return postJson<ChainTask>(page, '/api/v1/tasks', {
+  return postTask<ChainTask>(page, {
     boardId: seed.boardId,
     title,
     typeId: await typeId(page, 'Desenvolvimento'),
@@ -28,9 +28,7 @@ async function createChain(page: Page, title: string): Promise<ChainTask> {
 }
 
 async function createTask(page: Page, title: string): Promise<number> {
-  return (
-    await postJson<{ number: number }>(page, '/api/v1/tasks', { boardId: seed.boardId, title })
-  ).number;
+  return (await postTask<{ number: number }>(page, { boardId: seed.boardId, title })).number;
 }
 
 /** The task's tab, on one of its parts (Descrição, Comentários, Anexos, Registro). */

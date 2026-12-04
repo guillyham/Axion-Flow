@@ -7,7 +7,7 @@
 // l-board.html.
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { logIn, people, postJson, seed } from './support/session.js';
+import { logIn, people, postJson, postTask, seed } from './support/session.js';
 
 type Board = { id: string };
 type Task = { number: number; title: string };
@@ -48,7 +48,7 @@ test.beforeAll(async ({ browser }) => {
   });
   const workedOn = await today(page);
   const task = async (title: string, body: object, workedSeconds: number) => {
-    const made = await postJson<Task>(page, '/api/v1/tasks', {
+    const made = await postTask<Task>(page, {
       boardId,
       title,
       assigneeIds: [ana.id],

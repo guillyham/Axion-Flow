@@ -2,7 +2,7 @@
 // without affecting other people; Simular changes nothing.
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { logIn, postJson, getJson, people, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 import { setTheme } from './support/prototype-task.js';
 
 test('builds, simulates, edits, disables and deletes a personal automation', async ({ page }) => {
@@ -41,7 +41,7 @@ test('builds, simulates, edits, disables and deletes a personal automation', asy
   await expect(saved).toContainText('Nova, ainda não rodou');
   await expect(form.getByRole('status')).toHaveCount(0);
 
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: board.id,
     title: 'Play from a personal rule',
   });
@@ -75,7 +75,7 @@ test('builds, simulates, edits, disables and deletes a personal automation', asy
   await expect(renamedSwitch).toBeEnabled();
   await expect(renamed).toContainText('Desligada');
   await expect(form.getByRole('switch', { name: 'Ligada' })).not.toBeChecked();
-  const second = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const second = await postTask<{ number: number }>(page, {
     boardId: board.id,
     title: 'Disabled rules do not run',
   });

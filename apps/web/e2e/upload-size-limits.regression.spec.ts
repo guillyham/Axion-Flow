@@ -1,6 +1,6 @@
 // Type-specific limits refuse files before sending bytes from every task upload surface.
 import { expect, test, type Locator } from '@playwright/test';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postTask, seed } from './support/session.js';
 
 async function pasteLargeImage(target: Locator) {
   await target.evaluate((element) => {
@@ -18,7 +18,7 @@ test('task attachments, comments and pasted description images show their actual
   page,
 }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Upload limits',
   });

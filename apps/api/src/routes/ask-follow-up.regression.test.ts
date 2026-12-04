@@ -8,17 +8,26 @@ import { indexPendingBatch } from '../search/indexer.js';
 import { enqueueReindex } from '../search/reindex.js';
 import { fakeEmbedder } from '../search/fake-embedder.js';
 import { TEXT_INDEX_VERSION } from '../search/embedding.js';
-import { buildTestApp, loginAs, seedCompany, type TestApp } from '../test/helpers.js';
+import {
+  buildTestApp,
+  createTestProject,
+  loginAs,
+  seedCompany,
+  type TestApp,
+} from '../test/helpers.js';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 
 let t: TestApp;
 let adminCookie: string;
 let memberCookie: string;
 let memberId: string;
+/** Every task belongs to a project; the history's tasks all go into this one. */
+let projectId: string;
 
 beforeEach(async () => {
   t = await buildTestApp();
   const { admin, member } = await seedCompany(t.db);
+  projectId = await createTestProject(t.db, admin);
   adminCookie = await loginAs(t.app, admin);
   memberCookie = await loginAs(t.app, member);
   memberId = member.id;
@@ -61,7 +70,7 @@ async function fiscalAndCancellationHistory() {
   const board = await write('/boards', { name: 'Fiscal', memberIds: [memberId] });
   const hidden = await write('/boards', { name: 'Restrito' });
   const task = (title: string, description: string, boardId = board.id) =>
-    write('/tasks', { boardId, title, description: `<p>${description}</p>` });
+    write('/tasks', { boardId, projectId, title, description: `<p>${description}</p>` });
   const fiscalCancellation = await task(
     'Cancelamento de NFS-e emitida',
     'A nota de serviço emitida pode ser cancelada na prefeitura.',

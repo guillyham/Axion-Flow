@@ -2,12 +2,19 @@
 import { events } from '@rr/db';
 import { weekdays } from '@rr/shared';
 import { eq, sql } from 'drizzle-orm';
-import { buildTestApp, loginAs, seedCompany, type TestApp } from '../test/helpers.js';
+import {
+  buildTestApp,
+  createTestProject,
+  loginAs,
+  seedCompany,
+  type TestApp,
+} from '../test/helpers.js';
 
 let testApp: TestApp;
 let cookie: string;
 let userId: string;
 let boardId: string;
+let projectId: string;
 let number: number;
 let companyId: string;
 
@@ -31,6 +38,7 @@ beforeAll(async () => {
   userId = company.admin.id;
   companyId = company.admin.companyId;
   cookie = await loginAs(testApp.app, company.admin);
+  projectId = await createTestProject(testApp.db, company.admin);
   const board = await call('POST', '/boards', { name: 'Scheduled timers' });
   boardId = board.id;
   await call('POST', `/boards/${boardId}/stages`, {
@@ -53,8 +61,12 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   at('2026-12-02T10:54:00Z'); // Wednesday 07:54 in the company zone.
-  number = (await call('POST', '/tasks', { boardId, title: 'Do not count before the shift' }))
-    .number;
+  const task = await call('POST', '/tasks', {
+    boardId,
+    projectId,
+    title: 'Do not count before the shift',
+  });
+  number = task.number;
 });
 
 test('07:54 play is logged but 07:59 pause saves zero seconds', async () => {

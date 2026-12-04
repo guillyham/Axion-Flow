@@ -5,11 +5,18 @@
 // difference is how the editor writes the same content is not a change: nothing is written and
 // nothing reaches Registro.
 import { descriptionOf } from '../importer/task-details.js';
-import { buildTestApp, loginAs, seedCompany, type TestApp } from '../test/helpers.js';
+import {
+  buildTestApp,
+  createTestProject,
+  loginAs,
+  seedCompany,
+  type TestApp,
+} from '../test/helpers.js';
 
 let t: TestApp;
 let cookie: string;
 let boardId: string;
+let projectId: string;
 const leaseId = '33333333-3333-4333-8333-333333333333';
 
 /** A Runrun.it (Quill) description, as GET /tasks/:id/description answers it. */
@@ -35,7 +42,7 @@ async function newImportedTask(): Promise<number> {
     method: 'POST',
     url: '/api/v1/tasks',
     headers: { cookie },
-    payload: { boardId, title: 'Imported from Runrun.it' },
+    payload: { boardId, projectId, title: 'Imported from Runrun.it' },
   });
   const number: number = task.json().number;
   // Stored exactly as the importer stores it (descriptionOf keeps Quill's structure).
@@ -90,6 +97,7 @@ beforeAll(async () => {
     payload: { name: 'Imported descriptions' },
   });
   boardId = board.json().id;
+  projectId = await createTestProject(t.db, admin);
 });
 afterAll(async () => {
   await t?.close();

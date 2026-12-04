@@ -1,6 +1,12 @@
 // Independent native PostgreSQL sessions verify the source fence; no PGlite concurrency claim.
 import { afterEach, expect, test } from 'vitest';
-import { buildTestApp, seedCompany, loginAs, type TestApp } from '../test/helpers.js';
+import {
+  buildTestApp,
+  createTestProject,
+  seedCompany,
+  loginAs,
+  type TestApp,
+} from '../test/helpers.js';
 import { indexTask } from './indexer.js';
 import { requestTaskIndex, searchDatabase, type SearchDatabase } from './index-store.js';
 import { fakeEmbedder } from './fake-embedder.js';
@@ -15,7 +21,13 @@ test('a separately committed edit while preparing publication discards stale nat
       await t.app.inject({ method: 'POST', url: `/api/v1${path}`, headers: { cookie }, payload })
     ).json();
   const board = await post('/boards', { name: 'Concurrent indexing' }),
-    task = await post('/tasks', { boardId: board.id, title: 'Documento', description: 'Antes' }),
+    projectId = await createTestProject(t.db, admin),
+    task = await post('/tasks', {
+      boardId: board.id,
+      projectId,
+      title: 'Documento',
+      description: 'Antes',
+    }),
     db = searchDatabase(t.db);
   await requestTaskIndex(db, task.id, 1);
   let ready!: () => void, resume!: () => void;

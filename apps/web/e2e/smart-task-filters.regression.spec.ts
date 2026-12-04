@@ -1,6 +1,6 @@
 // Filter choices follow the current task scope, including rows not yet paged into the browser.
 import { expect, test } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed, typeId } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed, typeId } from './support/session.js';
 
 test('Eu hides fixed people fields and offers only boards represented in the current situation', async ({
   page,
@@ -21,7 +21,7 @@ test('Eu hides fixed people fields and offers only boards represented in the cur
     page,
     `/api/v1/boards/${doneBoard.id}`,
   );
-  const complete = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const complete = await postTask<{ number: number }>(page, {
     boardId: doneBoard.id,
     title: 'Finished assignment',
     assigneeIds: [ana.id],
@@ -31,12 +31,12 @@ test('Eu hides fixed people fields and offers only boards represented in the cur
   });
   // Beyond Eu's first 30 rows: options must not depend on the loaded page.
   for (let index = 0; index < 31; index++)
-    await postJson(page, '/api/v1/tasks', {
+    await postTask(page, {
       boardId: seed.boardId,
       title: `Paged scope ${index}`,
       assigneeIds: [ana.id],
     });
-  await postJson(page, '/api/v1/tasks', {
+  await postTask(page, {
     boardId: active.id,
     title: 'Beyond the first page',
     assigneeIds: [ana.id],

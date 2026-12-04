@@ -7,7 +7,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
 import { prototypeLikeTask, setTheme } from './support/prototype-task.js';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postTask, seed } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/composer/${name}.png`, import.meta.url));
@@ -95,7 +95,7 @@ test('with no main task, 📎 and Enviar still sit inside the text box at the ri
   page,
 }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Composer sem principal',
   });

@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postJson, postTask, seed } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/team-capacity-bar/${name}.png`, import.meta.url));
@@ -74,13 +74,13 @@ for (const theme of ['dark', 'light'] as const)
       ['Cabe na semana', 180],
       ['Grande demais', 600],
     ] as const)
-      await postJson(page, '/api/v1/tasks', {
+      await postTask(page, {
         boardId: board.id,
         title,
         estimateMinutes,
         projectId: project.id,
       });
-    const twoHours = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+    const twoHours = await postTask<{ number: number }>(page, {
       boardId: board.id,
       title: 'Duas horas',
       estimateMinutes: 120,
@@ -91,7 +91,7 @@ for (const theme of ['dark', 'light'] as const)
       data: { userId: fits.id, workedOn: '2026-11-02', durationSeconds: 3 * 3600 },
     });
     expect(logged.ok(), await logged.text()).toBe(true);
-    await postJson(page, '/api/v1/tasks', {
+    await postTask(page, {
       boardId: board.id,
       title: 'Nove horas',
       estimateMinutes: 540,

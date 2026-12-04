@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { hasAnyField, idInput, isoDateTime, nameInput, NO_FIELDS_MESSAGE } from './common.js';
+import {
+  hasAnyField,
+  idInput,
+  isoDateTime,
+  nameInput,
+  NO_FIELDS_MESSAGE,
+  requiredIdInput,
+} from './common.js';
 import { pageQuery } from './pagination.js';
 import { taskFilterQuery } from './task-filters.js';
 import { hexColorInput, taskTagResponse } from './tag.js';
@@ -9,6 +16,16 @@ import { multilineTextInput, textInput } from '../text.js';
 export const TASK_NUMBER_MAX = 2_147_483_647;
 
 const taskNumberInBody = z.number().int().positive().max(TASK_NUMBER_MAX);
+
+/** Why a task without a project is refused. */
+export const PROJECT_REQUIRED_MESSAGE = 'Every task belongs to a project';
+
+/**
+ * A task's project, as a request names it. Every task people create belongs to a project, and
+ * none can be taken out of its project (owner decision 2026-12-04, docs/features.md "Projeto
+ * obrigatório"): missing and `null` are refused with `PROJECT_REQUIRED_MESSAGE`.
+ */
+export const taskProjectIdInput = requiredIdInput(PROJECT_REQUIRED_MESSAGE);
 
 /** `/tasks/:number` path parameters: the number people see (#123). */
 export const taskNumberParams = z.object({
@@ -252,7 +269,8 @@ export const taskListQuery = pageQuery.extend({
 });
 
 /**
- * `POST /tasks`. Without `stageId` the task goes to the board's first column: its Backlog, or
+ * What the `tasks.create` command takes; `POST /tasks` takes `createTaskBody`, below, which always
+ * names a project. Without `stageId` the task goes to the board's first column: its Backlog, or
  * the first open column of a board whose Backlog was removed. It is put at the end of its stage. `number` is only for admins and the importer; otherwise the next free one is used.
  * `assigneeIds`: active people of the company who see the board, else 422 `invalid_assignee`.
  * `createdFromNumber`: the task this one is made from ("Criar a partir desta"); 404 if not visible.
@@ -261,12 +279,12 @@ export const taskListQuery = pageQuery.extend({
  * unless sent: since 2026-11-29 a rule is opt-in per task ("Usar tarefas seguintes" in the form),
  * so the importer and the API get only the `followups` they send.
  */
-export const createTaskBody = z
+export const createTaskInput = z
   .strictObject({
     boardId: idInput,
     stageId: idInput.optional(),
     title: taskTitleInput,
-    projectId: idInput.nullable().default(null),
+    projectId: taskProjectIdInput.nullable(),
     typeId: idInput.nullable().default(null),
     desiredStartAt: isoDateTime.nullable().default(null),
     desiredDueAt: isoDateTime.nullable().default(null),
@@ -296,6 +314,13 @@ export const createTaskBody = z
     isOngoing: z.boolean().default(false),
   })
   .refine(notEstimatedAndOngoing, ESTIMATED_AND_ONGOING);
+
+/**
+ * `POST /tasks`: `createTaskInput` with a project always named. Only the app's own creators (a board
+ * automation making a task from one saved without a project) may pass `projectId: null`, and the
+ * `tasks.create` command checks that too.
+ */
+export const createTaskBody = createTaskInput.safeExtend({ projectId: taskProjectIdInput });
 export type CreateTaskBody = z.input<typeof createTaskBody>;
 
 /**
@@ -312,7 +337,8 @@ export const updateTaskBody = z
       .optional(),
     editLeaseId: z.uuid().optional(),
     title: taskTitleInput.optional(),
-    projectId: idInput.nullable().optional(),
+    // Another project, never none: a task is not taken out of its project.
+    projectId: taskProjectIdInput.optional(),
     typeId: idInput.nullable().optional(),
     desiredStartAt: isoDateTime.nullable().optional(),
     desiredDueAt: isoDateTime.nullable().optional(),

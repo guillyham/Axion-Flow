@@ -12,7 +12,14 @@ import { systemActor } from '../commands/companies.js';
 import { createNotifications } from '../commands/notifications.js';
 import type { EventFeed } from '../realtime/feed.js';
 import { createRelay, type LiveConnection, type ServerMessage } from '../realtime/relay.js';
-import { actorFor, buildTestApp, createTestUser, loginAs, seedCompany } from '../test/helpers.js';
+import {
+  actorFor,
+  buildTestApp,
+  createTestProject,
+  createTestUser,
+  loginAs,
+  seedCompany,
+} from '../test/helpers.js';
 import type { TestApp, TestUser } from '../test/helpers.js';
 
 let t: TestApp;
@@ -24,6 +31,8 @@ let colleague: TestUser;
 const cookies = {} as Record<'admin' | 'member' | 'colleague', string>;
 type Who = keyof typeof cookies;
 let board: any;
+/** Every task belongs to a project; the tests' tasks all go into this one. */
+let projectId: string;
 
 type Reply = { status: number; body: any };
 
@@ -43,7 +52,7 @@ async function call(
 }
 
 async function newTask(title: string): Promise<any> {
-  const res = await call('admin', 'POST', '/tasks', { boardId: board.id, title });
+  const res = await call('admin', 'POST', '/tasks', { boardId: board.id, projectId, title });
   expect(res.status).toBe(201);
   return res.body;
 }
@@ -86,6 +95,7 @@ beforeAll(async () => {
   t = await buildTestApp();
   ({ app, db } = t);
   ({ admin, member } = await seedCompany(db));
+  projectId = await createTestProject(db, admin);
   colleague = await createTestUser(db, admin, { role: 'member', name: 'Cora Colega' });
   for (const [who, user] of Object.entries({ admin, member, colleague })) {
     cookies[who as Who] = await loginAs(app, user);

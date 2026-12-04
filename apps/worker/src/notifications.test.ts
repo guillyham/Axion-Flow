@@ -5,6 +5,7 @@
 import { events, notifications, taskComments, taskTypes, users, type Db } from '@rr/db';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -32,6 +33,7 @@ const cookies = {} as Record<'manager' | 'member' | 'colleague' | 'reviewer', st
 type Who = keyof typeof cookies;
 
 let board: any;
+let projectId: string;
 let doneId: string;
 let abortedId: string;
 let revisaoType: string;
@@ -50,7 +52,7 @@ async function call(who: Who, method: 'POST' | 'PATCH' | 'DELETE', path: string,
 }
 
 const newTask = (who: Who, body: object) =>
-  call(who, 'POST', '/tasks', { boardId: board.id, ...body });
+  call(who, 'POST', '/tasks', { boardId: board.id, projectId, ...body });
 const move = (who: Who, number: number, stageId: string) =>
   call(who, 'POST', `/tasks/${number}/move`, { stageId });
 const comment = (who: Who, number: number, body: object) =>
@@ -126,6 +128,8 @@ beforeAll(async () => {
     .values({ companyId: admin.companyId, name: 'Revisão', shortName: 'REV', isChainable: true })
     .returning();
   revisaoType = type!.id;
+
+  projectId = await createTestProject(db, admin);
 
   handler = createNotificationHandler({ db, now: () => HANDLED_AT });
   await newEvents();

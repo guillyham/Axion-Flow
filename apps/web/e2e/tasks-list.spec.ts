@@ -3,7 +3,7 @@
 // once through the API with a word ("Listagem") no other spec uses, so a search for it shows only
 // these: 32 tasks, two delivered, one with time today and in a project of a client.
 import { expect, test, type Page } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 const SEARCH = 'Listagem e2e';
 const TITLES = Array.from(
@@ -40,7 +40,7 @@ async function seedTasks(page: Page): Promise<void> {
     timeBehaviour: 'done',
   });
   for (const title of TITLES) {
-    const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+    const task = await postTask<{ number: number }>(page, {
       boardId: board.id,
       title,
       assigneeIds: [ana.id],

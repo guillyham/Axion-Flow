@@ -1,6 +1,6 @@
 // Reports use real filtered records and produce downloads in both supported formats.
 import { expect, test } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 test('Timesheet exports and Horas por projeto retain filters and show matching totals', async ({
   page,
@@ -14,7 +14,7 @@ test('Timesheet exports and Horas por projeto retain filters and show matching t
     name: 'Projeto dos relatórios',
     clientId: client.id,
   });
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     title: 'Horas de relatório',
     boardId: seed.boardId,
     projectId: project.id,
@@ -38,7 +38,7 @@ test('Timesheet exports and Horas por projeto retain filters and show matching t
     'Cliente dos relatórios',
   );
   await page.goto('/relatorios/planilhas');
-  const longTask = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const longTask = await postTask<{ number: number }>(page, {
     title: 'Descrição extensa para verificar as quebras de linha no relatório. '.repeat(7),
     boardId: seed.boardId,
     projectId: project.id,

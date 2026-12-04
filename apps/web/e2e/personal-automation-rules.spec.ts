@@ -9,7 +9,15 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed, type Person } from './support/session.js';
+import {
+  getJson,
+  logIn,
+  people,
+  type Person,
+  postJson,
+  postTask,
+  seed,
+} from './support/session.js';
 
 type Board = { id: string; stages: Record<string, string> };
 type Task = { id: string; number: number };
@@ -114,7 +122,7 @@ async function isUrgent(page: Page, task: Task): Promise<boolean> {
 }
 
 async function newTask(page: Page, board: Board, body: object = {}): Promise<Task> {
-  return postJson<Task>(page, '/api/v1/tasks', { boardId: board.id, title: 'Tarefa', ...body });
+  return postTask<Task>(page, { boardId: board.id, title: 'Tarefa', ...body });
 }
 
 test.beforeEach(async ({ page }) => {

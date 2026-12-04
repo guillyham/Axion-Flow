@@ -13,7 +13,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
 import { setTheme } from './support/prototype-task.js';
-import { logIn, postJson, seed, typeId } from './support/session.js';
+import { logIn, postJson, postTask, seed, typeId } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/registro-tree/${name}.png`, import.meta.url));
@@ -36,7 +36,7 @@ const move = (page: Page, number: number, stageId: string) =>
 
 /** #main → delivered → #followup created → #main reopened → to Sprint 11 → delivered again. */
 async function redeliveredChain(page: Page, boards: Boards) {
-  const main = await postJson<Task>(page, '/api/v1/tasks', {
+  const main = await postTask<Task>(page, {
     boardId: boards.sprint10.id,
     title: 'Página de preços',
     followups: [{ typeId: await typeId(page, 'Revisão') }, { typeId: await typeId(page, 'Teste') }],

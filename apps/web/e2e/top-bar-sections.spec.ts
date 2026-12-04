@@ -5,7 +5,7 @@
 // sprint-charts.spec.ts. The ⚠ counts a
 // board's urgent and late tasks (board-real-data.regression.spec.ts): 0 on a board of its own.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { logIn, people, postJson, seed } from './support/session.js';
+import { logIn, people, postJson, postTask, seed } from './support/session.js';
 
 async function signedIn(browser: Browser, user: typeof seed.userA): Promise<Page> {
   const context = await browser.newContext();
@@ -143,7 +143,7 @@ test('Gráficos do sprint opens its five charts from the keyboard, and Esc gives
     name: 'Keyboard chart fixture',
     memberIds: [marcio.id],
   });
-  await postJson(admin, '/api/v1/tasks', {
+  await postTask(admin, {
     boardId: board.id,
     title: 'History for keyboard charts',
     estimateMinutes: 60,
@@ -216,7 +216,7 @@ test('the list of all tabs counts them, opens one in a window and closes them al
   const titles = ['Conferir a remessa', 'Responder o cliente'];
   for (let i = 3; i <= 9; i++) titles.push(`Aba a mais número ${i}`);
   for (const title of titles) {
-    const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+    const task = await postTask<{ number: number }>(page, {
       boardId: seed.boardId,
       title,
     });

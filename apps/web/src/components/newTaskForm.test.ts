@@ -129,6 +129,10 @@ describe('canSave', () => {
     expect(canSave({ ...ready, typeId: null })).toBe(false);
   });
 
+  it('does not wait for the project: Criar tarefa says, next to its chip, that one is needed', () => {
+    expect(canSave({ ...ready, projectId: null })).toBe(true);
+  });
+
   it('waits for an estimate it can read; an ongoing task ignores what was typed', () => {
     expect(canSave({ ...ready, estimateText: '1:30' })).toBe(true);
     expect(canSave({ ...ready, estimateText: '1:99' })).toBe(false);
@@ -161,7 +165,7 @@ describe('withStage', () => {
 });
 
 describe('nextForm', () => {
-  it('Criar e começar outra: an empty form on the same board, stage and type', () => {
+  it('Criar e começar outra: an empty form on the same board, stage, type and project', () => {
     const saved: NewTaskForm = {
       ...emptyForm({ boardId: 'board-1', stageId: 'stage-working' }),
       title: 'Primeira',
@@ -177,6 +181,7 @@ describe('nextForm', () => {
     expect(nextForm(saved)).toEqual({
       ...emptyForm({ boardId: 'board-1', stageId: 'stage-working' }),
       typeId: 'type-dev',
+      projectId: 'project-1',
     });
   });
 
@@ -196,6 +201,7 @@ describe('createBody', () => {
     ...emptyForm({ boardId: 'board-1' }),
     title: '  Nova  ',
     typeId: 'type-dev',
+    projectId: 'project-1',
     assigneeIds: ['user-ana'],
   };
 
@@ -204,7 +210,7 @@ describe('createBody', () => {
       boardId: 'board-1',
       title: 'Nova',
       typeId: 'type-dev',
-      projectId: null,
+      projectId: 'project-1',
       description: null,
       assigneeIds: ['user-ana'],
       isUrgent: false,
@@ -254,6 +260,10 @@ describe('createBody', () => {
 
   it('refuses a form with no board: the form cannot be saved without one', () => {
     expect(() => createBody({ ...filled, boardId: null }, undefined)).toThrow();
+  });
+
+  it('refuses a form with no project: every task belongs to one', () => {
+    expect(() => createBody({ ...filled, projectId: null }, undefined)).toThrow();
   });
 
   it('leaves the stage out for the Backlog and the link out when made from nothing', () => {

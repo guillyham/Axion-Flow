@@ -1,12 +1,20 @@
 // Paginated full-text search shares the global search visibility and ranking, beyond its top eight.
-import { buildTestApp, loginAs, seedCompany, type TestApp } from '../test/helpers.js';
+import {
+  buildTestApp,
+  createTestProject,
+  loginAs,
+  seedCompany,
+  type TestApp,
+} from '../test/helpers.js';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 let t: TestApp;
 let cookie: string;
+let projectId: string;
 beforeEach(async () => {
   t = await buildTestApp();
   const { admin } = await seedCompany(t.db);
   cookie = await loginAs(t.app, admin);
+  projectId = await createTestProject(t.db, admin);
 });
 afterEach(async () => t.close());
 async function post(path: string, body: object) {
@@ -27,12 +35,13 @@ test('all matching visible tasks can be paged without duplicates; cursors bind t
   for (let index = 0; index < 11; index += 1) {
     const task = await post('/tasks', {
       boardId: board.id,
+      projectId,
       title: `Paginação especial ${index}`,
       description: '<p>Autenticação federada</p>',
     });
     visible.push(task.number);
   }
-  await post('/tasks', { boardId: hidden.id, title: 'Paginação especial oculta' });
+  await post('/tasks', { boardId: hidden.id, projectId, title: 'Paginação especial oculta' });
   const headers = { 'app-key': bot.credentials.appKey, 'user-token': bot.credentials.userToken };
   const get = (q: string, cursor?: string) =>
     t.app.inject({

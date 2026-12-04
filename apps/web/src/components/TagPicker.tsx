@@ -5,7 +5,9 @@
 // colour, as a new tag in Configurações starts) and puts it on. A task editor may create through
 // its task; other uses still need the settings permission. Cancelar or Esc closes.
 //
-// Keyboard as in SearchPicker: the focus stays in the search box, up/down move the highlight.
+// Keyboard as in SearchPicker: the focus stays in the search box, up/down move the highlight. The
+// list is fixed to the screen beside its button, as SearchPicker's: in the new-task form it had
+// stretched across the whole form (owner, 2026-12-04).
 import type { TaskTagResponse } from '@rr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type KeyboardEvent } from 'react';
@@ -14,9 +16,9 @@ import { api, ApiError } from '../api.js';
 import { useCan } from '../permissions/can.js';
 import { keys, tagsQuery } from '../queries.js';
 import { offersNewTag, tagsToOffer } from '../task/tagOptions.js';
-import { usePopover } from '../task/usePopover.js';
 import { stepHighlight } from './boardSwitcherList.js';
 import { Check, Tag } from './icons.js';
+import { useFixedMenu } from './PopoverMenu.js';
 
 /** A row of the list: a tag, or the NOVO row that creates one named as typed. */
 type Row = { kind: 'tag'; tag: TaskTagResponse } | { kind: 'new'; name: string };
@@ -38,7 +40,7 @@ export function TagPicker({
   chip?: { text: string; className: string };
 }) {
   const { t } = useTranslation();
-  const popover = usePopover();
+  const popover = useFixedMenu({ alignment: 'start' });
   const idPrefix = useId();
   const [query, setQuery] = useState('');
   const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
@@ -127,6 +129,8 @@ export function TagPicker({
       {popover.open && (
         <div
           className="tag-picker__popover search-picker__popover"
+          ref={popover.list}
+          style={popover.placement}
           role="dialog"
           aria-label={t('taskTags.title')}
         >

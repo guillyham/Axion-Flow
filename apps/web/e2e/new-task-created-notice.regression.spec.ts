@@ -17,6 +17,7 @@ async function saveNewTask(page: Page, form: Locator, title: string): Promise<nu
     (response) =>
       response.url().endsWith('/api/v1/tasks') && response.request().method() === 'POST',
   );
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   const { number } = (await (await created).json()) as { number: number };
   await expect(form).toHaveCount(0);

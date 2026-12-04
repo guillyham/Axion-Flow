@@ -4,7 +4,7 @@
 // - a Backlog row's project, type chip and tags (two, then "+N"), loaded with the board's tasks;
 // - a full card's tags, and no zero counts.
 import { expect, test, type Page } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed, typeId } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed, typeId } from './support/session.js';
 
 type Board = { id: string; stages: { id: string; name: string }[] };
 
@@ -28,7 +28,7 @@ test.beforeAll(async ({ browser }) => {
     timeBehaviour: 'counting',
   });
   const task = async (title: string, body: object = {}) =>
-    (await postJson<{ number: number }>(page, '/api/v1/tasks', { boardId, title, ...body })).number;
+    (await postTask<{ number: number }>(page, { boardId, title, ...body })).number;
   numbers.mine = await task('Minha tarefa', { stageId: working.id, assigneeIds: [ana.id] });
   numbers.others = await task('Tarefa do Márcio', {
     stageId: working.id,

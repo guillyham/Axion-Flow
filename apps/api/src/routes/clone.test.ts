@@ -53,7 +53,7 @@ async function call(
 }
 
 async function newTask(body: object, who: Who = 'member'): Promise<any> {
-  const res = await call(who, 'POST', '/tasks', { boardId: board.id, ...body });
+  const res = await call(who, 'POST', '/tasks', { boardId: board.id, projectId, ...body });
   expect(res.status).toBe(201);
   return res.body;
 }

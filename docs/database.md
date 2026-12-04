@@ -433,7 +433,7 @@ ao apagar a tarefa, seu registro temporário é removido em cascata.
 | `board`                      | O quadro em que ela está.                                                                                                             |
 | `stage`                      | A etapa (coluna do quadro) em que ela está.                                                                                           |
 | `stage_kind`                 | O tipo da etapa: "Sem cronômetro", "Cronômetro ligado", "Cronômetro pausado", "Entregue" ou "Abortada".                               |
-| `project`                    | O projeto, ou vazio.                                                                                                                  |
+| `project`                    | O projeto. Vazio só em tarefas gravadas antes de 2026-12-04 ou importadas do Runrun.it sem projeto (e nas que vieram delas por cadeia, regra ou clone): desde então toda tarefa criada aqui tem um. |
 | `client`                     | O cliente do projeto, ou vazio.                                                                                                       |
 | `task_type`                  | O tipo da tarefa (Design, Revisão…), ou vazio.                                                                                        |
 | `is_urgent`                  | "Sim" se está marcada como urgente.                                                                                                   |

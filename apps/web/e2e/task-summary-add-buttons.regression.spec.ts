@@ -3,7 +3,7 @@
 // and pushed its + (Alocar pessoas) out, under the Seguidores label next to it. The + must stay
 // inside Alocados' own cell. Alocados and Seguidores now each have their own line.
 import { expect, test, type Locator } from '@playwright/test';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postTask, seed } from './support/session.js';
 
 async function rightEdge(locator: Locator): Promise<number> {
   const box = await locator.boundingBox();
@@ -14,7 +14,7 @@ async function rightEdge(locator: Locator): Promise<number> {
 test('Alocados keeps its + inside its own cell of the summary line', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Ninguém alocado ainda e2e',
   });
@@ -36,7 +36,7 @@ for (const width of [1440, 1024]) {
     }) => {
       await page.setViewportSize({ width, height: 900 });
       await logIn(page, seed.userA);
-      const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+      const task = await postTask<{ number: number }>(page, {
         boardId: seed.boardId,
         title: `Seguidores sem corte ${surface} ${width}`,
       });

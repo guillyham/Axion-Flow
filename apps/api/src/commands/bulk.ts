@@ -75,7 +75,7 @@ async function checkTarget(db: Db, ctx: CommandContext, action: BulkTaskAction):
       throw new AppError('validation', 400, { issues: [{ path: 'action.stageId', message }] });
     }
   }
-  if (action.kind === 'setProject' && action.projectId !== null) {
+  if (action.kind === 'setProject') {
     await projectIdFor(db, actor, action.projectId);
   }
   if (action.kind === 'setType' && action.typeId !== null) {

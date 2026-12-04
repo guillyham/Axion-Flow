@@ -5,7 +5,7 @@
 // sprint's days can be set in Quadros › ⋯ › Configurações › Geral.
 import { expect, test, type Page } from '@playwright/test';
 import type { BoardChartsResponse } from '@rr/shared';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postJson, postTask, seed } from './support/session.js';
 
 const DAY_MS = 86_400_000;
 
@@ -36,7 +36,7 @@ async function seedSprint(page: Page): Promise<string> {
     ['Ajuste no filtro', 60],
   ] as const) {
     tasks.push(
-      await postJson<Task>(page, '/api/v1/tasks', {
+      await postTask<Task>(page, {
         boardId: board.id,
         title,
         estimateMinutes,
@@ -168,7 +168,7 @@ test('the sprint days, in Configurações › Geral from the board’s ⋯ on Qu
   const board = await postJson<Board>(page, '/api/v1/boards', {
     name: `Sprint datas ${Date.now()}`,
   });
-  await postJson(page, '/api/v1/tasks', { boardId: board.id, title: 'Do sprint' });
+  await postTask(page, { boardId: board.id, title: 'Do sprint' });
   const day = (offset: number) =>
     new Date(Date.now() + offset * DAY_MS).toLocaleDateString('sv-SE', {
       timeZone: 'America/Sao_Paulo',

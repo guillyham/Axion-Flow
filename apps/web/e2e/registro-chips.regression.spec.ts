@@ -3,13 +3,13 @@
 // sidebar's rule loads later, so every Registro chip came out as a short blue-tinted pill and the
 // chosen one could no longer be told from the rest.
 import { expect, test } from '@playwright/test';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postTask, seed } from './support/session.js';
 
 test('Registro’s filter chips are outlined pills, not the board sidebar’s blue chips', async ({
   page,
 }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Tarefa para ver o Registro',
   });

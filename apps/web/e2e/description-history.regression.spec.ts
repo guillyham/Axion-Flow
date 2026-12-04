@@ -1,7 +1,7 @@
 // Both log presentations expand aligned history inline; tree lanes follow the taller rows.
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postJson, postTask, seed } from './support/session.js';
 import { setTheme } from './support/prototype-task.js';
 
 test('description log entries expand aligned before/after lines in Lista and Árvore', async ({
@@ -12,7 +12,7 @@ test('description log entries expand aligned before/after lines in Lista and Ár
     name: 'Description history e2e',
   });
   const before = '<p>Unchanged introduction</p><p>Use the old endpoint.</p><p>Unchanged footer</p>';
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: board.id,
     title: 'Description history',
     description: before,
@@ -89,7 +89,7 @@ test('the creator writing a new description in several saves shows as one "criou
   page,
 }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Written in sittings',
   });

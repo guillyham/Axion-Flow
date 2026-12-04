@@ -130,6 +130,9 @@ function ThisTaskStep({
           assigneeIds={form.assigneeIds}
           onChange={(assigneeIds) => onChange({ assigneeIds })}
         />
+      </div>
+      {/* Contínua beside the hours it stands in for, then the dates (owner's sketch, 2026-12-04). */}
+      <div className="flow-step__row flow-step__row--wraps">
         <HoursField
           className="flow-step__hours"
           aria-label={t('estimate.label')}
@@ -142,35 +145,42 @@ function ThisTaskStep({
           aria-describedby={isInvalid ? problemId : undefined}
           onValueChange={(estimateText) => onChange({ estimateText, isOngoing: false })}
         />
-        <DayChip
-          iso={form.desiredStartAt}
-          field={t('taskScreen.desiredStart')}
-          emptyText={t('taskScreen.noStart')}
-          pickerLabel={t('newTask.pickStart')}
-          variant="big"
-          onChange={(desiredStartAt) => onChange({ desiredStartAt })}
-        />
-        <DayChip
-          iso={form.desiredDueAt}
-          field={t('taskScreen.desiredDue')}
-          emptyText={t('taskScreen.noDue')}
-          pickerLabel={t('newTask.pickDue')}
-          variant="big"
-          onChange={(desiredDueAt) => onChange({ desiredDueAt })}
-        />
+        <Toggle
+          className="flow-step__ongoing"
+          checked={form.isOngoing}
+          onChange={(isOngoing) => onChange({ estimateText: '', isOngoing })}
+        >
+          {t('newTask.flow.ongoing')}
+        </Toggle>
+        {/* Each date says which it is, empty or set: two bare calendars read the same (owner). */}
+        <span className="flow-step__dates">
+          <DayChip
+            iso={form.desiredStartAt}
+            field={t('taskScreen.desiredStart')}
+            emptyText={t('taskScreen.noStart')}
+            pickerLabel={t('newTask.pickStart')}
+            variant="big"
+            emptyCaption={t('newTask.flow.start')}
+            setText={(day) => t('newTask.flow.startOn', { day })}
+            onChange={(desiredStartAt) => onChange({ desiredStartAt })}
+          />
+          <DayChip
+            iso={form.desiredDueAt}
+            field={t('taskScreen.desiredDue')}
+            emptyText={t('taskScreen.noDue')}
+            pickerLabel={t('newTask.pickDue')}
+            variant="big"
+            emptyCaption={t('newTask.flow.due')}
+            setText={(day) => t('newTask.flow.dueOn', { day })}
+            onChange={(desiredDueAt) => onChange({ desiredDueAt })}
+          />
+        </span>
       </div>
       {isInvalid && (
         <span className="error-text" id={problemId}>
           {t('estimate.invalid')}
         </span>
       )}
-      <Toggle
-        className="flow-step__ongoing"
-        checked={form.isOngoing}
-        onChange={(isOngoing) => onChange({ estimateText: '', isOngoing })}
-      >
-        {t('newTask.flow.ongoing')}
-      </Toggle>
       {isTest && <TestApartNote />}
     </Step>
   );

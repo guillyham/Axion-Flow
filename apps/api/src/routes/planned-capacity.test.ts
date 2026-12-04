@@ -113,7 +113,11 @@ test('a rule’s step planned for someone is theirs until the rule creates it, t
     createdTypeId: f.world.revisaoTypeId,
     missingEstimatePolicy: 'create_and_warn',
   });
-  const source = await f.world.run(createTask, { boardId: planning.id, title: 'História' });
+  const source = await f.world.run(createTask, {
+    boardId: planning.id,
+    projectId: f.world.projectId,
+    title: 'História',
+  });
   await f.ok('PUT', `/tasks/${source.number}/planned-estimates/${f.world.revisaoTypeId}`, {
     estimateMinutes: 180,
   });

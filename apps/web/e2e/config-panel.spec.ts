@@ -11,7 +11,7 @@ import { permissionKeyList } from '@rr/shared';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
 import { pickerField } from './support/pickers.js';
-import { getJson, logIn, postJson, seed } from './support/session.js';
+import { getJson, logIn, postJson, postTask, seed } from './support/session.js';
 import { companySettingsButton, openCompanySettings } from './support/settings.js';
 
 const screenshot = (name: string) =>
@@ -116,7 +116,7 @@ test('the panel opens over a task tab and closing it leaves the tab as it was', 
   page,
 }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Tarefa sob o painel e2e',
   });
@@ -420,7 +420,7 @@ test('Equipes: Bloquear stops new tasks on the team boards; Apagar only a team w
     name: 'Quadro da Ocupada e2e',
     teamIds: [busy.id],
   });
-  await postJson(page, '/api/v1/tasks', { boardId: board.id, title: 'Segura a equipe' });
+  await postTask(page, { boardId: board.id, title: 'Segura a equipe' });
   await postJson(page, '/api/v1/teams', { name: 'Vazia e2e' });
   await openBoard(page);
   const panel = await openPanel(page);
@@ -429,7 +429,7 @@ test('Equipes: Bloquear stops new tasks on the team boards; Apagar only a team w
   await row(tab, 'Ocupada e2e').getByRole('button', { name: 'Bloquear Ocupada e2e' }).click();
   await expect(row(tab, 'Ocupada e2e')).toContainText('Bloqueada');
   const refused = await page.request.post('/api/v1/tasks', {
-    data: { boardId: board.id, title: 'Não entra' },
+    data: { boardId: board.id, projectId: seed.project.id, title: 'Não entra' },
   });
   expect(refused.status()).toBe(422);
   expect((await refused.json()).error.code).toBe('team_locked');

@@ -11,7 +11,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { pickerField, pickIn } from './support/pickers.js';
 import { setTheme } from './support/prototype-task.js';
-import { getJson, logIn, people, postJson, seed, typeId } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed, typeId } from './support/session.js';
 
 type Board = { id: string; name: string; stages: { id: string; name: string }[] };
 type Task = {
@@ -114,7 +114,7 @@ async function saveRule(page: Page, world: World): Promise<void> {
 }
 
 async function specTask(page: Page, world: World, title: string): Promise<Task> {
-  return postJson<Task>(page, '/api/v1/tasks', {
+  return postTask<Task>(page, {
     boardId: world.spec.id,
     title,
     typeId: world.specType,
@@ -425,7 +425,7 @@ test('the spec’s chain has no Criar for the steps the rule creates', async ({ 
     },
   });
   expect(put.ok()).toBe(true);
-  const spec = await postJson<Task>(page, '/api/v1/tasks', {
+  const spec = await postTask<Task>(page, {
     boardId: world.spec.id,
     title: 'Especificação com cadeia própria',
     typeId: world.specType,
@@ -588,7 +588,7 @@ test('a plain chain step’s person is assigned when Criar makes its task', asyn
     },
   });
   expect(put.ok()).toBe(true);
-  const main = await postJson<Task>(page, '/api/v1/tasks', {
+  const main = await postTask<Task>(page, {
     boardId: board.id,
     title: 'Com uma seguinte',
     typeId: ownType,

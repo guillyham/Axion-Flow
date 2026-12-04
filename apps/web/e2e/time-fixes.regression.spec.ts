@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { pickIn } from './support/pickers.js';
 import { lowContrast } from './support/contrast.js';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/time-fixes/${name}.png`, import.meta.url));
@@ -67,7 +67,7 @@ test('time boxes put the colon in as digits are typed, and read pasted times', a
   await page.keyboard.press('Escape');
 
   // Tempo trabalhado's Estimativa: two digits are whole hours once the box is left.
-  const task = await postJson<Task>(page, '/api/v1/tasks', {
+  const task = await postTask<Task>(page, {
     boardId: seed.boardId,
     title: 'Caixas de horas',
     estimateMinutes: 30,
@@ -98,7 +98,7 @@ test('time boxes put the colon in as digits are typed, and read pasted times', a
 
   // Eu > Ajustar horas: ADICIONAR.
   const { ana } = await people(page);
-  const mine = await postJson<Task>(page, '/api/v1/tasks', {
+  const mine = await postTask<Task>(page, {
     boardId: seed.boardId,
     title: 'Caixa de horas no Eu',
     assigneeIds: [ana.id],
@@ -126,7 +126,7 @@ for (const theme of ['dark', 'light'] as const) {
     await setTheme(page, theme);
     const { ana } = await people(page);
     // The newest task with the soonest date sits first in the list, right under its top edge.
-    const task = await postJson<Task>(page, '/api/v1/tasks', {
+    const task = await postTask<Task>(page, {
       boardId: seed.boardId,
       title: `Etapas completas ${theme}`,
       assigneeIds: [ana.id],
@@ -155,7 +155,7 @@ for (const theme of ['dark', 'light'] as const) {
   test(`the Tempo week fills each day's column with its hours (${theme})`, async ({ page }) => {
     await logIn(page, seed.userA);
     await setTheme(page, theme);
-    const task = await postJson<Task>(page, '/api/v1/tasks', {
+    const task = await postTask<Task>(page, {
       boardId: seed.boardId,
       title: `Coluna do dia ${theme}`,
     });
@@ -175,7 +175,7 @@ for (const theme of ['dark', 'light'] as const) {
   }) => {
     await logIn(page, seed.userA);
     await setTheme(page, theme);
-    const task = await postJson<Task>(page, '/api/v1/tasks', {
+    const task = await postTask<Task>(page, {
       boardId: seed.boardId,
       title: `Passou da estimativa ${theme}`,
       estimateMinutes: 300,

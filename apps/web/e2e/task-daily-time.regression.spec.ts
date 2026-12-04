@@ -1,14 +1,14 @@
 // Ajustar tempo shows recorded workdays as well as the separate manual-adjustment audit history.
 import { expect, test } from '@playwright/test';
 import { localDate } from '@rr/shared';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 test('daily timer and adjustment totals stay visible and refresh after applying an adjustment', async ({
   page,
 }) => {
   await logIn(page, seed.userA);
   const { ana } = await people(page);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Tempo por dia e2e',
     assigneeIds: [ana.id],
@@ -58,7 +58,7 @@ test('daily timer and adjustment totals stay visible and refresh after applying 
 
 test('a task without recorded time shows a clear empty daily history', async ({ page }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Sem tempo por dia e2e',
   });
@@ -76,7 +76,7 @@ test('adjusts the person who recorded a past day and caps an oversized subtracti
 }) => {
   await logIn(page, seed.userA);
   const { ana, marcio } = await people(page);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Zerar o dia de outra pessoa e2e',
   });
@@ -130,7 +130,7 @@ test('imported time is separate from the timer and negative adjustments keep the
   page,
 }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Importado por dia e2e',
   });

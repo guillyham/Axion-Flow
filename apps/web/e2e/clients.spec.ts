@@ -3,7 +3,7 @@
 // The clients are made once through the API with a word ("Pasta") no other spec uses: 27 clients,
 // one inactive, one with a project whose task has an estimate and time.
 import { expect, test, type Page } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 const SEARCH = 'Pasta e2e';
 const NAMES = Array.from(
@@ -45,7 +45,7 @@ async function seedClients(page: Page): Promise<void> {
       name: 'Pasta e2e',
       memberIds: [ana.id],
     });
-    const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+    const task = await postTask<{ number: number }>(page, {
       boardId: board.id,
       projectId: project.id,
       title: 'Pasta e2e tarefa',

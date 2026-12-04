@@ -360,12 +360,18 @@ button.eu-priority {
   border: 0;
   background: transparent;
   color: var(--color-text);
+  /* A link to the task now (TaskRow.tsx), drawn as the title it was. */
+  text-decoration: none;
   font-size: var(--text-heading);
   font-weight: var(--weight-semibold);
   text-align: left;
   display: flex;
   align-items: baseline;
   gap: var(--space-4);
+}
+
+.eu-row__title:hover .eu-row__name {
+  text-decoration: underline;
 }
 
 .eu-row__number {

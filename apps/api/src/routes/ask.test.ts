@@ -14,6 +14,7 @@ import {
   type TestApp,
   type TestUser,
   actorFor,
+  createTestProject,
 } from '../test/helpers.js';
 import { answerHistoryQuestion } from '../search/ask-answer.js';
 import type { TaskSearchHit } from '../search/task-search-signal.js';
@@ -24,19 +25,23 @@ let admin: TestUser;
 let member: TestUser;
 let cookie: string;
 let memberCookie: string;
+/** Every task belongs to a project; tasks made without naming one go into this one. */
+let defaultProjectId: string;
 beforeEach(async () => {
   t = await buildTestApp();
   ({ admin, member } = await seedCompany(t.db));
+  defaultProjectId = await createTestProject(t.db, admin);
   cookie = await loginAs(t.app, admin);
   memberCookie = await loginAs(t.app, member);
 });
 afterEach(async () => t.close());
 async function write(method: 'POST' | 'PATCH', path: string, body: object) {
+  const isNewTask = method === 'POST' && path === '/tasks';
   const response = await t.app.inject({
     method,
     url: `/api/v1${path}`,
     headers: { cookie },
-    payload: body,
+    payload: isNewTask ? { projectId: defaultProjectId, ...body } : body,
   });
   expect(response.statusCode).toBeLessThan(300);
   return response.json();

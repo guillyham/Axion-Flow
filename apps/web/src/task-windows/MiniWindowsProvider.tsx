@@ -7,16 +7,7 @@
 // anywhere (a link, the search, a comment) brings the window forward instead, unless the task
 // also has a tab (task/TaskNavigationGuard.tsx).
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Me } from '../api.js';
 import { activeTab } from '../components/TabStrip.js';
@@ -24,6 +15,7 @@ import { openTaskTab, usePreferences } from '../preferences.js';
 import { keys, meQuery } from '../queries.js';
 import { focusBack } from './focusBack.js';
 import { MiniTaskWindow } from './MiniTaskWindow.js';
+import { MiniWindowsContext } from './miniWindowsContext.js';
 import { useMiniWindowsLayer } from './miniWindowsLayer.js';
 import {
   loadMiniWindows,
@@ -42,17 +34,6 @@ import {
   type Viewport,
   type WindowRect,
 } from './miniWindows.js';
-
-type MiniWindows = {
-  /** Opens the task's mini window, or brings back the one it has. */
-  openMiniWindow: (number: number) => void;
-  /** False on a narrow screen, where mini windows are not shown: hide the ways to open one. */
-  isAvailable: boolean;
-  /** The tasks in a mini window on this screen (none on a narrow one, where they are hidden). */
-  miniWindowNumbers: readonly number[];
-};
-
-const MiniWindowsContext = createContext<MiniWindows | null>(null);
 
 function currentViewport(): Viewport {
   return { width: window.innerWidth, height: window.innerHeight };
@@ -163,15 +144,4 @@ export function MiniWindowsProvider({ children }: { children: ReactNode }) {
       )}
     </MiniWindowsContext.Provider>
   );
-}
-
-/** The mini windows, or null outside the signed-in layout (unit tests of single components). */
-export function useMiniWindowsIfAny(): MiniWindows | null {
-  return useContext(MiniWindowsContext);
-}
-
-export function useMiniWindows(): MiniWindows {
-  const miniWindows = useContext(MiniWindowsContext);
-  if (!miniWindows) throw new Error('useMiniWindows needs a MiniWindowsProvider');
-  return miniWindows;
 }

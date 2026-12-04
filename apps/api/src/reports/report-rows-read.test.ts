@@ -2,8 +2,9 @@
 // entry of the period. Reading every entry made a year of a company of 80,000 tasks take 5.6 s
 // and a month of 800,000 tasks 8 s (docs/reports/2026-12-03-scale-simulation.md, section D).
 // Raw inserts: the commands are not what is tested here.
-import { timeEntries, type Db } from '@rr/db';
+import { tasks, timeEntries, type Db } from '@rr/db';
 import { newId } from '@rr/shared';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { buildTestApp, loginAs, seedCompany, type TestApp } from '../test/helpers.js';
 
@@ -55,8 +56,10 @@ beforeAll(async () => {
   const boardId = (await post('/boards', { name: 'Quadro' })).id;
   const taskIds = [
     (await post('/tasks', { boardId, projectId, title: 'Com projeto' })).id,
-    (await post('/tasks', { boardId, title: 'Sem projeto' })).id,
+    (await post('/tasks', { boardId, projectId, title: 'Sem projeto' })).id,
   ];
+  // Every new task belongs to a project; older data and imports may still have none.
+  await t.db.update(tasks).set({ projectId: null }).where(eq(tasks.id, taskIds[1]!));
   // Two people's worth of groups at most: one person, one project and none.
   await t.db.insert(timeEntries).values(
     Array.from({ length: ENTRIES }, (_, index) => ({

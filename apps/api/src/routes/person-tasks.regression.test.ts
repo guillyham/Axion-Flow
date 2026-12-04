@@ -2,6 +2,7 @@
 import { newId } from '@rr/shared';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -56,6 +57,7 @@ beforeAll(async () => {
   });
   sharedBoardId = shared.id;
   const hidden = await create('/boards', { name: 'Profile private' });
+  const projectId = await createTestProject(t.db, subject);
   for (const [board, isVisible] of [
     [shared, true],
     [hidden, false],
@@ -67,6 +69,7 @@ beforeAll(async () => {
     for (const state of ['open', 'open', 'done']) {
       const task = await create('/tasks', {
         boardId: board.id,
+        projectId,
         title: `Profile ${isVisible ? 'shared' : 'secret'} ${state}`,
         assigneeIds: [subject.id],
       });

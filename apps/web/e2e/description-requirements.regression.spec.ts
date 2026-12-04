@@ -1,7 +1,7 @@
 // Configure a text requirement in the real UI and watch the board's blocked counter update live.
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 test('description requirements block delivery and the live counter excludes finished work', async ({
   page,
@@ -23,18 +23,18 @@ test('description requirements block delivery and the live counter excludes fini
     isAborted: true,
   });
   for (const stageId of [done.id, aborted.id]) {
-    const finished = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+    const finished = await postTask<{ number: number }>(page, {
       boardId: board.id,
       title: 'History without required text',
     });
     await postJson(page, `/api/v1/tasks/${finished.number}/move`, { stageId });
   }
-  const missing = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const missing = await postTask<{ number: number }>(page, {
     boardId: board.id,
     title: 'Needs changelog',
     assigneeIds: [marcio.id],
   });
-  await postJson(page, '/api/v1/tasks', {
+  await postTask(page, {
     boardId: board.id,
     title: 'Already has changelog',
     description: '<h2>== CHANGELOG ==</h2>',

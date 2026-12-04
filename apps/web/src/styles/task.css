@@ -1358,7 +1358,7 @@
 }
 
 .tag-picker__popover {
-  min-width: 260px;
+  width: 300px;
 }
 
 .tag-picker__dot {
@@ -1495,6 +1495,8 @@
 
 .day-chip__calendar {
   display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--color-text-muted);
 }
 

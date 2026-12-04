@@ -10,7 +10,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
 import { optionNamed, pickIn, pickerField } from './support/pickers.js';
-import { getJson, logIn, postJson, seed, typeId } from './support/session.js';
+import { getJson, logIn, postJson, postTask, seed, typeId } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/modals/${name}.png`, import.meta.url));
@@ -271,6 +271,7 @@ test('the new-task form’s Fluxo uses the rule’s chain once “Seguir a autom
   }
   await setTheme(page, 'dark');
 
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   await expect(form).toHaveCount(0);
   const created = (await tasksOnBoard(page)).find((task) => task.title === title)!;
@@ -297,6 +298,7 @@ test('by default the new-task form creates the task without the rule’s chain',
     'aria-checked',
     'false',
   );
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   await expect(form).toHaveCount(0);
 
@@ -321,6 +323,7 @@ test('delivering offers [REVISÃO] …; delivering that follow-up to Abortada of
   await form.getByRole('textbox', { name: 'Título da tarefa' }).fill(title);
   await pickIn(form, 'Tipo', 'Implementação Web');
   await form.getByRole('switch', { name: 'Seguir a automação' }).click();
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   await expect(form).toHaveCount(0);
   const task = (await tasksOnBoard(page)).find((item) => item.title === title)!;
@@ -363,7 +366,7 @@ test('delivering offers [REVISÃO] …; delivering that follow-up to Abortada of
 test('the board switcher over a task tab lists only boards, not Automações', async ({ page }) => {
   await logIn(page, seed.userA);
   const title = 'Relatório mensal de contratos';
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: board.id,
     title,
   });

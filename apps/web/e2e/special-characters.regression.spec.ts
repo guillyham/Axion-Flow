@@ -24,6 +24,7 @@ test('an accented title typed in the form is found on its card by a search witho
     .getByRole('textbox', { name: 'Título da tarefa' })
     .fill(`  ${title.normalize('NFD')} `);
   await pickIn(form, 'Tipo', 'Desenvolvimento');
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   await expect(form).toHaveCount(0);
 

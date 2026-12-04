@@ -19,6 +19,15 @@ export const idInput = z
   .max(64)
   .overwrite((value) => value.toUpperCase());
 
+/** `idInput` for an id that must be sent: `message` is the error when it is missing or null. */
+export function requiredIdInput(message: string) {
+  return z
+    .string({ error: (issue) => (issue.input == null ? message : undefined) })
+    .min(1)
+    .max(64)
+    .overwrite((value) => value.toUpperCase());
+}
+
 /** `/:id` path parameters. */
 export const idParams = z.object({ id: idInput });
 

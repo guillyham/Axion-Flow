@@ -4,13 +4,20 @@
 import { events, taskFollowups, taskTypes, type Db } from '@rr/db';
 import { asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { buildTestApp, loginAs, seedCompany, type TestApp } from '../test/helpers.js';
+import {
+  buildTestApp,
+  createTestProject,
+  loginAs,
+  seedCompany,
+  type TestApp,
+} from '../test/helpers.js';
 
 let t: TestApp;
 let app: FastifyInstance;
 let db: Db;
 let cookie: string;
 let board: any;
+let projectId: string;
 let backlogId: string;
 let doneId: string;
 let abortedId: string;
@@ -41,6 +48,7 @@ const create = (followupId: string) => ok('POST', `/followups/${followupId}/crea
 const chained = (title: string) =>
   ok('POST', '/tasks', {
     boardId: board.id,
+    projectId,
     title,
     followups: [{ typeId: types.revisao, maxDurationMinutes: 60 }, { typeId: types.teste }],
   });
@@ -89,6 +97,7 @@ beforeAll(async () => {
     .returning();
   types.revisao = rows[0]!.id;
   types.teste = rows[1]!.id;
+  projectId = await createTestProject(db, admin);
 });
 
 afterAll(async () => {

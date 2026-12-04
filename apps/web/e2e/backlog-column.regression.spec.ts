@@ -4,7 +4,7 @@
 // like any column once its tasks have moved out. A board keeps one open column, where new tasks
 // land when nobody picks a column.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { getJson, logIn, postJson, seed } from './support/session.js';
+import { getJson, logIn, postJson, postTask, seed } from './support/session.js';
 
 type Stage = { id: string; name: string; isFixed: boolean; timeBehaviour: string };
 type Board = { id: string; stages: Stage[] };
@@ -92,7 +92,7 @@ test('the Backlog is removed once its tasks have moved out, and new tasks go to 
     ['Entregue', 'done'],
   ]);
   const [backlog, doing] = board.stages;
-  const waiting = await postJson<{ number: number; stageId: string }>(page, '/api/v1/tasks', {
+  const waiting = await postTask<{ number: number; stageId: string }>(page, {
     boardId: board.id,
     title: 'Tarefa na fila',
   });
@@ -122,7 +122,7 @@ test('the Backlog is removed once its tasks have moved out, and new tasks go to 
   ]);
 
   // Without a Backlog, a task created without a column lands in the board's first one.
-  const next = await postJson<{ stageId: string }>(page, '/api/v1/tasks', {
+  const next = await postTask<{ stageId: string }>(page, {
     boardId: board.id,
     title: 'Tarefa sem coluna',
   });

@@ -2,7 +2,7 @@
 // topic, and evidence expanded inline, in both themes.
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { logIn, postJson, seed, people } from './support/session.js';
+import { logIn, people, postJson, postTask, seed } from './support/session.js';
 
 const screenshot = (theme: string) =>
   fileURLToPath(new URL(`./screenshots/ask-history/${theme}.png`, import.meta.url));
@@ -18,18 +18,18 @@ test('the assistant lists matching tasks, keeps the topic for a follow-up and ex
 }) => {
   await logIn(page, seed.userA);
   const { marcio } = await people(page);
-  const sso = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const sso = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Implementar login por SSO corporativo',
     description: '<p>Login SSO autentica colaboradores com o provedor corporativo.</p>',
     assigneeIds: [marcio.id],
   });
-  await postJson(page, '/api/v1/tasks', {
+  await postTask(page, {
     boardId: seed.boardId,
     title: 'SSO: renovação de tokens do login',
   });
   for (const title of ['Enviar observações na NFS-e', 'Corrigir rejeição da NFSe']) {
-    await postJson(page, '/api/v1/tasks', {
+    await postTask(page, {
       boardId: seed.boardId,
       title,
       description:
@@ -87,7 +87,7 @@ test('the assistant lists matching tasks, keeps the topic for a follow-up and ex
 
 test('Perguntar in the search hands the typed question to the assistant', async ({ page }) => {
   await logIn(page, seed.userA);
-  await postJson(page, '/api/v1/tasks', {
+  await postTask(page, {
     boardId: seed.boardId,
     title: 'Exportar relatório de horas em planilha',
   });
@@ -105,7 +105,7 @@ test("a person's comment answers a question, and the answer says whose comment i
   page,
 }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Ajustes do build 11',
   });
@@ -138,7 +138,7 @@ test('a follow-up with words of its own narrows the earlier answer, and can ask 
 }) => {
   await logIn(page, seed.userA);
   const task = (title: string) =>
-    postJson<{ number: number }>(page, '/api/v1/tasks', { boardId: seed.boardId, title });
+    postTask<{ number: number }>(page, { boardId: seed.boardId, title });
   await task('Ajustar o boleto do Zetaflex');
   const zetaflexCancellation = await task('Cancelamento do boleto do Zetaflex');
   const otherCancellation = await task('Cancelamento do pedido Ômega');
@@ -179,12 +179,12 @@ test('a question naming a person and a sprint lists their tasks there and says h
 }) => {
   await logIn(page, seed.userA);
   const { marcio } = await people(page);
-  const theirs = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const theirs = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Conferir o fechamento do caixa',
     assigneeIds: [marcio.id],
   });
-  await postJson(page, '/api/v1/tasks', {
+  await postTask(page, {
     boardId: seed.boardId,
     title: 'Tarefa de outra pessoa no caixa',
   });
@@ -207,7 +207,7 @@ test('a question about hours answers the total and who worked most', async ({ pa
   await page.request.patch('/api/v1/me/preferences', { data: { theme: 'light' } });
   await page.reload();
   const { marcio } = await people(page);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Conciliar os boletos do convênio',
   });
@@ -239,7 +239,7 @@ test('"Ver mais" adds the next tasks, and a quick follow-up refines the answer',
   await page.reload();
   const board = await postJson<{ id: string }>(page, '/api/v1/boards', { name: 'Conciliações' });
   for (let index = 1; index <= 10; index++) {
-    await postJson(page, '/api/v1/tasks', { boardId: board.id, title: `Conciliar lote ${index}` });
+    await postTask(page, { boardId: board.id, title: `Conciliar lote ${index}` });
   }
   await page
     .getByRole('banner')

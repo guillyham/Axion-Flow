@@ -6,6 +6,7 @@ import { asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -34,6 +35,7 @@ let privateBoard: any;
 let doneId: string;
 let devType: string;
 let revisaoType: string;
+let projectId: string;
 
 type Reply = { status: number; body: any };
 
@@ -53,7 +55,11 @@ async function call(
 }
 
 async function newTask(body: object, who: Who = 'member', boardId?: string): Promise<any> {
-  const res = await call(who, 'POST', '/tasks', { boardId: boardId ?? board.id, ...body });
+  const res = await call(who, 'POST', '/tasks', {
+    boardId: boardId ?? board.id,
+    projectId,
+    ...body,
+  });
   expect(res.status).toBe(201);
   return res.body;
 }
@@ -144,6 +150,7 @@ beforeAll(async () => {
   };
   devType = await typeRow('Desenvolvimento', 'DEV', false);
   revisaoType = await typeRow('Revisão', 'REVISÃO', true);
+  projectId = await createTestProject(db, admin);
 });
 
 afterAll(async () => {

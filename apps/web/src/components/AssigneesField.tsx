@@ -1,6 +1,8 @@
 // Alocados in the new-task form's first step: a field that shows who the task goes to ("Ninguém
 // ainda" when nobody) and opens the board's people to tick, with a search on top. Any number of
-// people (plan Decision 1), kept in the order they were ticked.
+// people (plan Decision 1), kept in the order they were ticked. The list is fixed to the screen
+// beside the field (useScreenPlacement): the Fluxo column clipped it and squeezed the names
+// (owner, 2026-12-04).
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +10,7 @@ import { meQuery, usersQuery } from '../queries.js';
 import { Avatar } from '../task/Avatar.js';
 import { usePopover } from '../task/usePopover.js';
 import { ChevronDown } from './icons.js';
+import { useScreenPlacement } from './useScreenPlacement.js';
 import { PeopleChecklist } from './PeopleChecklist.js';
 
 export function AssigneesField({
@@ -26,6 +29,7 @@ export function AssigneesField({
 }) {
   const { t } = useTranslation();
   const popover = usePopover();
+  const listPlacement = useScreenPlacement(popover.open, popover.button, { alignment: 'start' });
   const valueId = useId();
   const [search, setSearch] = useState('');
   const me = useQuery(meQuery);
@@ -68,7 +72,11 @@ export function AssigneesField({
         <ChevronDown />
       </button>
       {popover.open && (
-        <div className="assignees-field__popover">
+        <div
+          className="assignees-field__popover"
+          ref={listPlacement.list}
+          style={listPlacement.placement}
+        >
           <input
             type="search"
             className="input assignees-field__search"

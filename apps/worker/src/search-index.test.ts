@@ -2,7 +2,13 @@
 import { events } from '@rr/db';
 import { eq } from 'drizzle-orm';
 import type { StoredEvent } from '@rr/shared';
-import { buildTestApp, seedCompany, loginAs, type TestApp } from '@rr/api/src/test/helpers.js';
+import {
+  buildTestApp,
+  createTestProject,
+  seedCompany,
+  loginAs,
+  type TestApp,
+} from '@rr/api/src/test/helpers.js';
 import { searchDatabase } from '@rr/api/src/search/index-store.js';
 import { indexPendingBatch } from '@rr/api/src/search/indexer.js';
 import { fakeEmbedder } from '@rr/api/src/search/fake-embedder.js';
@@ -19,7 +25,13 @@ test('replays queue one task, stage fields stay out, and deleted work cannot be 
       await t.app.inject({ method: 'POST', url: `/api/v1${path}`, headers: { cookie }, payload })
     ).json();
   const board = await write('/boards', { name: 'Outbox search' }),
-    task = await write('/tasks', { boardId: board.id, title: 'Documento', description: 'Visível' });
+    projectId = await createTestProject(t.db, admin),
+    task = await write('/tasks', {
+      boardId: board.id,
+      projectId,
+      title: 'Documento',
+      description: 'Visível',
+    });
   const [created] = await t.db.select().from(events).where(eq(events.entityId, task.id));
   const event = created as StoredEvent,
     handler = createSearchIndexHandler({ db: t.db }),
@@ -76,7 +88,11 @@ test('creating, editing or deleting a comment queues its task for reindexing', a
         method: 'POST',
         url: '/api/v1/tasks',
         headers: { cookie },
-        payload: { boardId: board.id, title: 'Documento' },
+        payload: {
+          boardId: board.id,
+          projectId: await createTestProject(t.db, admin),
+          title: 'Documento',
+        },
       })
     ).json();
   const handler = createSearchIndexHandler({ db: t.db }),

@@ -1,12 +1,15 @@
 // One task of an Eu list (eu.html): priority number (the drag handle in "Tarefas para mim"),
-// number and title (opens its tab), type and where it lives, play and time, estimate bar, stage,
+// number and title (a link to the task, so "Ao abrir uma tarefa" decides between going to its tab
+// and staying on Eu, as on a board: task/TaskNavigationGuard.tsx), type and where it lives, play and time, estimate bar, stage,
 // due date, small counts and the ✓ that delivers it. The estimate is the task's own; the time
 // comes from its board (eu/taskTimes.ts) and the counts from eu/taskCounts.ts.
 import type { StageResponse, TaskResponse, TaskTypeResponse } from '@rr/shared';
 import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core';
+import { Link } from '@tanstack/react-router';
 import type { CSSProperties, Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, CommentBubble, Pause, Paperclip, Play } from '../components/icons.js';
+import { useCutTitleHint } from '../components/CutTitleHint.js';
 import { stripeStyle, TypeChip } from '../components/TaskCardParts.js';
 import type { TaskCounts } from './taskCounts.js';
 import type { TaskTime } from './taskTimes.js';
@@ -33,7 +36,6 @@ export type TaskRowProps = {
   due: Due | null;
   isRunning: boolean;
   canDeliver: boolean;
-  onOpen: () => void;
   onTogglePlay: () => void;
   onDeliver: () => void;
   handle?: PriorityHandle;
@@ -44,6 +46,10 @@ export type TaskRowProps = {
 export function TaskRow(props: TaskRowProps) {
   const { task, type, path, isRunning, rowRef, rowStyle } = props;
   const { t } = useTranslation();
+  // One line with "…" (eu.css): the name span is what cuts the title.
+  const titleHint = useCutTitleHint<HTMLAnchorElement>(task.title, (link) =>
+    link.querySelector<HTMLElement>('.eu-row__name'),
+  );
   return (
     <div
       role="listitem"
@@ -54,11 +60,13 @@ export function TaskRow(props: TaskRowProps) {
     >
       <PriorityNumber {...props} />
       <div className="eu-row__task">
-        <button
-          type="button"
+        <Link
+          ref={titleHint.anchor}
+          to="/tasks/$number"
+          params={{ number: String(task.number) }}
           className="eu-row__title"
           title={t('eu.openInTab')}
-          onClick={props.onOpen}
+          {...titleHint.hoverProps}
         >
           <span className="eu-row__number">#{task.number}</span>
           <span className="eu-row__name">{task.title}</span>
@@ -67,7 +75,8 @@ export function TaskRow(props: TaskRowProps) {
               {t('eu.urgent')}
             </span>
           )}
-        </button>
+        </Link>
+        {titleHint.hint}
         <div className="eu-row__meta">
           {type && <TypeChip type={type} />}
           <span className="eu-row__path">{path}</span>

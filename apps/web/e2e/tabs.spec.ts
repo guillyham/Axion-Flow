@@ -64,6 +64,7 @@ test('task tabs open in click order, survive a reload and close to a neighbour',
   const form = page.getByRole('dialog', { name: 'Nova tarefa' });
   await form.getByRole('textbox', { name: 'Título da tarefa' }).fill(secondTitle);
   await pickIn(form, 'Tipo', 'Desenvolvimento');
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   await expect(form).toHaveCount(0);
 
@@ -133,7 +134,7 @@ test('many tabs keep the current one in view and are all listed behind the count
   const numbers: number[] = [];
   for (let i = 1; i <= 8; i++) {
     const res = await page.request.post('/api/v1/tasks', {
-      data: { boardId: seed.boardId, title: `Aba da lista ${i}` },
+      data: { boardId: seed.boardId, projectId: seed.project.id, title: `Aba da lista ${i}` },
     });
     expect(res.ok()).toBe(true);
     numbers.push(((await res.json()) as { number: number }).number);

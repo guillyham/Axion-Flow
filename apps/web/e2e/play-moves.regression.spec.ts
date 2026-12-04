@@ -4,7 +4,7 @@
 // on another person's screen too. Every play button (board, task screen, Eu) calls the same
 // `/timer/start`, whose rules the API tests cover (play-moves.regression.test.ts).
 import { expect, test, type Page } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 type Task = { number: number; title: string };
 
@@ -17,7 +17,7 @@ async function stageId(page: Page, name: string): Promise<string> {
 }
 
 async function newTask(page: Page, title: string, assigneeIds: string[] = []): Promise<Task> {
-  return postJson<Task>(page, '/api/v1/tasks', { boardId: seed.boardId, title, assigneeIds });
+  return postTask<Task>(page, { boardId: seed.boardId, title, assigneeIds });
 }
 
 /**

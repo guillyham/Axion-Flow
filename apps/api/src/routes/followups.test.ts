@@ -6,6 +6,7 @@ import { asc, count, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -25,6 +26,8 @@ const cookies = {} as Record<'admin' | 'manager' | 'member' | 'guest' | 'outside
 type Who = keyof typeof cookies;
 
 let board: any;
+/** Every task belongs to a project; the tests' tasks all go into this one. */
+let projectId: string;
 let backlogId: string;
 let doingId: string;
 let doneId: string;
@@ -62,7 +65,7 @@ async function eventsOf(entityId: string): Promise<StoredEvent[]> {
 }
 
 async function newTask(body: object, who: Who = 'member'): Promise<any> {
-  const res = await call(who, 'POST', '/tasks', { boardId: board.id, ...body });
+  const res = await call(who, 'POST', '/tasks', { boardId: board.id, projectId, ...body });
   expect(res.status).toBe(201);
   return res.body;
 }
@@ -87,6 +90,7 @@ beforeAll(async () => {
   t = await buildTestApp();
   ({ app, db } = t);
   ({ admin, member } = await seedCompany(db));
+  projectId = await createTestProject(db, admin);
   manager = await createTestUser(db, admin, { role: 'manager', name: 'Gabi Gestora' });
   guest = await createTestUser(db, admin, { role: 'guest', name: 'Caio Convidado' });
   outsider = await createTestUser(db, admin, { role: 'member', name: 'Fábio de Fora' });
@@ -207,6 +211,7 @@ describe('the chain on create', () => {
     const before = await taskCount();
     const res = await call('member', 'POST', '/tasks', {
       boardId: board.id,
+      projectId,
       title: 'Errada',
       followups: [{ typeId: types.revisao }, { typeId: types.avulsa }],
     });
@@ -219,6 +224,7 @@ describe('the chain on create', () => {
   test('an unknown type in followups → 422 invalid_followup', async () => {
     const res = await call('member', 'POST', '/tasks', {
       boardId: board.id,
+      projectId,
       title: 'Errada',
       followups: [{ typeId: '01J0000000000000000000000Z' }],
     });
@@ -239,6 +245,7 @@ describe('the chain on create', () => {
     });
     const res = await call('member', 'POST', '/tasks', {
       boardId: board.id,
+      projectId,
       title: 'Errada',
       followups,
     });

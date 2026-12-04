@@ -51,10 +51,11 @@ test('both dates are set from the first step and saved with the task', async ({ 
 
   const due = form.getByRole('button', { name: /^Entrega desejada: 22\// });
   const start = form.getByRole('button', { name: /^Início desejado: 12\// });
-  await expect(due).toContainText(/^22\//);
-  await expect(start).toContainText(/^12\//);
+  await expect(due).toContainText(/^Entrega 22\//);
+  await expect(start).toContainText(/^Início 12\//);
   await page.screenshot({ path: screenshot('new-task-dates-set') });
 
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   await expect(form).toHaveCount(0);
   const task = await taskTitled(page, 'Datas pela linha');
@@ -81,6 +82,7 @@ test('a set date is cleared with “Tirar a data”, and the task saves without 
     .click();
   await expect(form.getByRole('button', { name: DUE })).toBeVisible();
 
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   await expect(form).toHaveCount(0);
   expect((await taskTitled(page, 'Sem entrega no fim')).desiredDueAt).toBeNull();

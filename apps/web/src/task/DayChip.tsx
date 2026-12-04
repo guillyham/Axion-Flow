@@ -16,6 +16,7 @@ export function DayChip({
   setText,
   pickerLabel,
   variant,
+  emptyCaption,
   isReadOnly = false,
   onChange,
 }: {
@@ -29,6 +30,8 @@ export function DayChip({
   pickerLabel: string;
   /** `big`: the bold day under "Entrega"; `link`: the small line under it ("Definir início"). */
   variant: 'big' | 'link';
+  /** A big chip's short name beside its calendar while empty ("Início"), where no heading says it. */
+  emptyCaption?: string;
   isReadOnly?: boolean;
   onChange: (iso: string | null) => void;
 }) {
@@ -38,7 +41,7 @@ export function DayChip({
   const day = iso === null ? null : dayChip(iso);
   const text = day === null ? emptyText : (setText?.(day) ?? day);
   const showsCalendar = day === null && variant === 'big';
-  const content = showsCalendar ? <CalendarHint /> : text;
+  const content = showsCalendar ? <CalendarHint caption={emptyCaption} /> : text;
   // "Entrega desejada: sem data. Definir" when empty, "…: 30/11, seg. Trocar" when set.
   const label =
     day === null
@@ -92,11 +95,12 @@ export function DayChip({
   );
 }
 
-/** The empty day's mark: a calendar, muted, in the day's own slot. */
-function CalendarHint() {
+/** The empty day's mark: a calendar, muted, in the day's own slot, and the date's name if given. */
+function CalendarHint({ caption }: { caption?: string }) {
   return (
     <span className="day-chip__calendar">
       <Calendar />
+      {caption}
     </span>
   );
 }

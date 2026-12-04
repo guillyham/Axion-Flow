@@ -1,7 +1,9 @@
 // What the new-task form holds (docs/design/new-task/new-task.html, approved by the owner
 // 2026-12-04; spec §22 and §26), how it starts (empty on a board and stage, or filled from a task
 // for "Criar a partir desta"), when it can be saved, and the `POST /tasks` body it sends. Kept
-// apart from the dialog so the rules can be tested alone.
+// apart from the dialog so the rules can be tested alone. Every task belongs to a project (owner
+// decision 2026-12-04, docs/features.md "Projeto obrigatório"): the dialog refuses to create one
+// without, saying so by the project chip, so `canSave` does not wait for it.
 //
 // The board's rule for the task's type gives the chain (§22, since 2026-11-28), and only when
 // "Seguir a automação" is on (opt-in per task, off by default since 2026-11-29; `applyChainRule`).
@@ -151,8 +153,8 @@ export function withType(
 }
 
 /**
- * "Criar e começar outra": the form again, empty, on the same board, column and type, and with
- * "Seguir a automação" as it was.
+ * "Criar e começar outra": the form again, empty, on the same board, column, type and project,
+ * and with "Seguir a automação" as it was.
  */
 export function nextForm(saved: NewTaskForm): NewTaskForm {
   return {
@@ -160,6 +162,7 @@ export function nextForm(saved: NewTaskForm): NewTaskForm {
     boardId: saved.boardId,
     stageId: saved.stageId,
     typeId: saved.typeId,
+    projectId: saved.projectId,
     usesChainRule: saved.usesChainRule,
   };
 }
@@ -171,6 +174,7 @@ export function createBody(
   chain: readonly RuleStep[] = [],
 ): CreateTaskBody {
   if (form.boardId === null) throw new Error('A new task needs a board');
+  if (form.projectId === null) throw new Error('A new task needs a project');
   const description = form.description.trim() === '' ? null : form.description;
   const estimate = estimateChanges(form.estimateText, form.isOngoing);
   if (estimate === null) throw new Error('The estimate typed cannot be read');

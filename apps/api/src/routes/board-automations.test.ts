@@ -33,6 +33,7 @@ type Reply = { status: number; body: any };
 const spec = { boardId: '', planningId: '', deliveredId: '' };
 let sprintId = '';
 let olderSprintId = '';
+let projectId = '';
 const types = { spec: '', web: '', review: '', test: '', other: '' };
 
 async function call(
@@ -96,6 +97,8 @@ beforeAll(async () => {
     ['other', 'Correção'],
   ] as const)
     types[key] = (await ok('admin', 'POST', '/task-types', { name })).id;
+  const client = await ok('admin', 'POST', '/clients', { name: 'Cliente Exemplo' });
+  projectId = (await ok('admin', 'POST', '/projects', { clientId: client.id, name: 'Portal' })).id;
 
   spec.boardId = (
     await ok('admin', 'POST', '/boards', { name: 'Especificação', memberIds: [member.id] })
@@ -252,6 +255,7 @@ describe('Simular', () => {
   test('Simular with a task still needs the created type', async () => {
     const task = await ok('member', 'POST', '/tasks', {
       boardId: spec.boardId,
+      projectId,
       title: 'Sem tipo criado',
       typeId: types.spec,
     });
@@ -265,6 +269,7 @@ describe('Simular', () => {
   test('with a task: its planned hours, and what the rule would come to', async () => {
     const task = await ok('member', 'POST', '/tasks', {
       boardId: spec.boardId,
+      projectId,
       title: 'Cadastro de lembretes',
       typeId: types.spec,
     });
@@ -305,11 +310,13 @@ describe('Planejamento', () => {
     await ok('admin', 'POST', `/boards/${spec.boardId}/automations`, rule());
     const specTask = await ok('member', 'POST', '/tasks', {
       boardId: spec.boardId,
+      projectId,
       title: 'Com planejamento',
       typeId: types.spec,
     });
     const otherTask = await ok('member', 'POST', '/tasks', {
       boardId: spec.boardId,
+      projectId,
       title: 'Sem planejamento',
       typeId: types.other,
     });
@@ -338,6 +345,7 @@ describe('Planejamento', () => {
     await ok('admin', 'POST', `/boards/${spec.boardId}/automations`, rule());
     const task = await ok('member', 'POST', '/tasks', {
       boardId: spec.boardId,
+      projectId,
       title: 'Horas da planning',
       typeId: types.spec,
     });
@@ -363,6 +371,7 @@ describe('Planejamento', () => {
     await ok('admin', 'POST', `/boards/${spec.boardId}/automations`, rule());
     const task = await ok('member', 'POST', '/tasks', {
       boardId: spec.boardId,
+      projectId,
       title: 'Tipo errado',
       typeId: types.spec,
     });
@@ -382,6 +391,7 @@ describe('Planejamento', () => {
     await ok('admin', 'POST', `/boards/${spec.boardId}/automations`, rule());
     const task = await ok('admin', 'POST', '/tasks', {
       boardId: spec.boardId,
+      projectId,
       title: 'Só seguindo',
       typeId: types.spec,
     });
@@ -406,6 +416,7 @@ describe('Planejamento’s board', () => {
     const saved = await ok('admin', 'POST', `/boards/${spec.boardId}/automations`, rule());
     const task = await ok('member', 'POST', '/tasks', {
       boardId: spec.boardId,
+      projectId,
       title,
       typeId: types.spec,
     });
@@ -487,6 +498,7 @@ describe('Planejamento’s board', () => {
     expect((await call('member', 'PUT', path, { boardId: hidden.id })).status).toBe(404);
     const otherType = await ok('member', 'POST', '/tasks', {
       boardId: spec.boardId,
+      projectId,
       title: 'Sem regra',
       typeId: types.other,
     });
@@ -553,6 +565,7 @@ describe('Planejamento’s people', () => {
     const saved = await ok('admin', 'POST', `/boards/${spec.boardId}/automations`, rule());
     const task = await ok('member', 'POST', '/tasks', {
       boardId: spec.boardId,
+      projectId,
       title,
       typeId: types.spec,
     });
@@ -769,6 +782,7 @@ describe('the Registro after a run', () => {
     const saved = await ok('admin', 'POST', `/boards/${spec.boardId}/automations`, rule());
     const source = await ok('member', 'POST', '/tasks', {
       boardId: spec.boardId,
+      projectId,
       title: 'Registro nos dois lados',
       typeId: types.spec,
     });
@@ -816,4 +830,53 @@ describe('the Registro after a run', () => {
       },
     });
   });
+
+  test('the new task takes the source task’s project', async () => {
+    const saved = await ok('admin', 'POST', `/boards/${spec.boardId}/automations`, rule());
+    const source = await ok('member', 'POST', '/tasks', {
+      boardId: spec.boardId,
+      projectId,
+      title: 'Leva o projeto',
+      typeId: types.spec,
+    });
+
+    const createdId = await deliverAndRun(saved.id, source);
+
+    const [created] = await db.select().from(tasks).where(eq(tasks.id, createdId));
+    expect(created!.projectId).toBe(projectId);
+  });
+
+  test('a source task saved without a project still makes its task, without one', async () => {
+    const saved = await ok('admin', 'POST', `/boards/${spec.boardId}/automations`, rule());
+    const source = await ok('member', 'POST', '/tasks', {
+      boardId: spec.boardId,
+      projectId,
+      title: 'Antiga, sem projeto',
+      typeId: types.spec,
+    });
+    // As older data and the Runrun.it import leave some tasks.
+    await db.update(tasks).set({ projectId: null }).where(eq(tasks.id, source.id));
+
+    const createdId = await deliverAndRun(saved.id, source);
+
+    const [created] = await db.select().from(tasks).where(eq(tasks.id, createdId));
+    expect(created!.projectId).toBeNull();
+  });
 });
+
+/** Delivers the task and runs the rule on it, as the worker would; the created task's id. */
+async function deliverAndRun(ruleId: string, task: { id: string; number: number }) {
+  await ok('member', 'POST', `/tasks/${task.number}/move`, { stageId: spec.deliveredId });
+  const [moved] = await db
+    .select()
+    .from(events)
+    .where(and(eq(events.entityId, task.id), eq(events.type, 'task.moved')));
+  const { result } = await executeCommand(
+    db,
+    { actor: userActor(admin), now: t.clock.now(), causationId: moved!.id, automationId: ruleId },
+    applyBoardAutomation,
+    { automationId: ruleId, taskId: task.id, triggerEventId: moved!.id },
+  );
+  expect(result?.createdTaskId).toBeTruthy();
+  return result!.createdTaskId!;
+}

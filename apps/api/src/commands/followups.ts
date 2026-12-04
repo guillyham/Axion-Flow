@@ -35,7 +35,8 @@ import {
 
 /**
  * Creates the task of one chain item. Input: `{ id }` (the item). The task is titled
- * `[SHORTNAME] <main number> - <main title>`, carries the item's type, goes to the end of the
+ * `[SHORTNAME] <main number> - <main title>`, carries the item's type and the main task's project
+ * (none when the main task has none), goes to the end of the
  * first column of the main task's board (its Backlog, or its first open column once the Backlog
  * was removed, as for any new task), with `main_task_id` set. It is assigned to the person
  * Planejamento picked for the step, if any and if they may still be assigned on that board;
@@ -67,7 +68,13 @@ export const createFollowup = defineCommand({
       .where(itemOfCompany);
     if (!seen) throw new AppError('not_found', 404);
     const [main] = await tx
-      .select({ id: tasks.id, boardId: tasks.boardId, number: tasks.number, title: tasks.title })
+      .select({
+        id: tasks.id,
+        boardId: tasks.boardId,
+        projectId: tasks.projectId,
+        number: tasks.number,
+        title: tasks.title,
+      })
       .from(tasks)
       .where(eq(tasks.id, seen.mainTaskId))
       .for('share');
@@ -129,7 +136,9 @@ export const createFollowup = defineCommand({
       title: item.plannedTitle ?? followupTitle(type, main),
       boardId: board.id,
       stageId: firstStage.id,
-      projectId: null,
+      // A follow-up is part of its main task's work, in its project; a main task saved without one
+      // (older data, the import) still gets its follow-up, without one (docs/features.md).
+      projectId: main.projectId,
       typeId: type.id,
       position: positionBetween(lower, null),
       enteredStageAt: ctx.now,

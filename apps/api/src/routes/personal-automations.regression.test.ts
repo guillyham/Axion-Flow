@@ -8,6 +8,7 @@ import { applyPersonalAutomation } from '../commands/personal-automation-apply.j
 import { userActor } from '../commands/users.js';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -18,6 +19,7 @@ import {
 let testApp: TestApp;
 let cookies: Record<string, string>;
 let boardId: string;
+let projectId: string;
 let doneId: string;
 let memberId: string;
 let workingId: string;
@@ -68,6 +70,7 @@ async function save(who: string, body = rule()) {
 async function task() {
   const response = await call('member', 'POST', '/tasks', {
     boardId,
+    projectId,
     title: 'Personal automation task',
   });
   expect(response.statusCode, response.body).toBe(201);
@@ -98,6 +101,7 @@ beforeAll(async () => {
     memberIds: [member.id],
   });
   boardId = board.json().id;
+  projectId = await createTestProject(testApp.db, admin);
   for (const [name, timeBehaviour, isAborted] of [
     ['Trabalhando', 'counting', false],
     ['Pausado', 'paused', false],
@@ -331,7 +335,7 @@ describe('Simular', () => {
   test('a task the person cannot see is not found', async () => {
     const hidden = (await call('admin', 'POST', '/boards', { name: 'Hidden for Simular' })).json();
     const secret = (
-      await call('admin', 'POST', '/tasks', { boardId: hidden.id, title: 'Secret' })
+      await call('admin', 'POST', '/tasks', { boardId: hidden.id, projectId, title: 'Secret' })
     ).json();
     const response = await simulate('member', { taskNumber: secret.number, rule: rule() });
     expect(response.statusCode).toBe(404);
@@ -352,7 +356,11 @@ test('the list shows how often each rule ran in the last 30 days and its latest 
     await call('admin', 'POST', '/boards', { name: 'Elsewhere', memberIds: [memberId] })
   ).json();
   const second = (
-    await call('member', 'POST', '/tasks', { boardId: elsewhere.id, title: 'Elsewhere task' })
+    await call('member', 'POST', '/tasks', {
+      boardId: elsewhere.id,
+      projectId,
+      title: 'Elsewhere task',
+    })
   ).json();
   const ctx = { actor: userActor(memberUser), now: new Date() };
   for (const created of [first, second])

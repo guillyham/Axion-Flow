@@ -1,6 +1,8 @@
 // The board filters that came with tags and clients, and the urgent filter behind the board's ⚠
 // (plan 2026-11-28-board-paging, filters on the server): `tagIds`, `clientIds` and `urgent` on
 // `GET /tasks` and `GET /boards/:id/task-counts`, each keeping only the tasks that match.
+import { tasks } from '@rr/db';
+import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { buildTestApp, loginAs, seedCompany, type TestApp } from '../test/helpers.js';
 
@@ -46,13 +48,28 @@ beforeAll(async () => {
   const project = await ok('POST', '/projects', { clientId, name: 'Projeto A' });
   const otherProject = await ok('POST', '/projects', { clientId: otherClientId, name: 'B' });
 
-  const tagged = await ok('POST', '/tasks', { boardId, title: 'Com boleto', isUrgent: true });
+  const tagged = await ok('POST', '/tasks', {
+    boardId,
+    projectId: otherProject.id,
+    title: 'Com boleto',
+    isUrgent: true,
+  });
   await ok('PUT', `/tasks/${tagged.number}/tags`, { tagIds: [tagId] });
-  const otherTagged = await ok('POST', '/tasks', { boardId, title: 'Com apk' });
+  const otherTagged = await ok('POST', '/tasks', {
+    boardId,
+    projectId: otherProject.id,
+    title: 'Com apk',
+  });
   await ok('PUT', `/tasks/${otherTagged.number}/tags`, { tagIds: [otherTagId] });
   await ok('POST', '/tasks', { boardId, title: 'Do cliente A', projectId: project.id });
   await ok('POST', '/tasks', { boardId, title: 'Do cliente B', projectId: otherProject.id });
-  await ok('POST', '/tasks', { boardId, title: 'Sem nada' });
+  const bare = await ok('POST', '/tasks', {
+    boardId,
+    projectId: otherProject.id,
+    title: 'Sem nada',
+  });
+  // Every new task belongs to a project; older data and imports may still have none.
+  await t.db.update(tasks).set({ projectId: null }).where(eq(tasks.id, bare.id));
 });
 
 afterAll(async () => {

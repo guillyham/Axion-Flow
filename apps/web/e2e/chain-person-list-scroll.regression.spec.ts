@@ -3,7 +3,7 @@
 // below the fold could not be picked. The list must stay inside the window and scroll inside to
 // its last person. Runs on the isolated e2e server and its throwaway database.
 import { expect, test } from '@playwright/test';
-import { getJson, logIn, postJson, seed, typeId } from './support/session.js';
+import { getJson, logIn, postJson, postTask, seed, typeId } from './support/session.js';
 
 type Board = { id: string };
 type Task = { number: number };
@@ -47,7 +47,7 @@ test('a step’s Quem faz list opening upwards stays in the window and scrolls t
     },
   });
   expect(put.ok()).toBe(true);
-  const main = await postJson<Task>(page, '/api/v1/tasks', {
+  const main = await postTask<Task>(page, {
     boardId: board.id,
     title: 'Quem faz numa janela baixa',
     typeId: ownType,

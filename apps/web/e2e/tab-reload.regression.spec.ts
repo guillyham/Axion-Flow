@@ -18,7 +18,7 @@ test('a task tab opened right before a reload is still there after it', async ({
 
   const title = 'Aberta antes de recarregar';
   const created = await page.request.post('/api/v1/tasks', {
-    data: { boardId: seed.boardId, title },
+    data: { boardId: seed.boardId, projectId: seed.project.id, title },
   });
   expect(created.ok()).toBe(true);
   const { number } = (await created.json()) as { number: number };

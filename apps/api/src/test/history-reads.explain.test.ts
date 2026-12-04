@@ -43,7 +43,9 @@ async function sprintWithHistory() {
   });
   const created = [];
   for (const title of ['Integração de pagamento', 'Tela de login', 'Relatório mensal'])
-    created.push(await world.run(createTask, { boardId: board.id, title }));
+    created.push(
+      await world.run(createTask, { boardId: board.id, projectId: world.projectId, title }),
+    );
   await world.run(moveTask, { number: created[0]!.number, stageId: done.id });
   await world.run(moveTask, {
     number: created[2]!.number,

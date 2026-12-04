@@ -2,12 +2,12 @@
 // docs/live-updates.md). Each test opens the screen in one browser, changes something there or in
 // another person's browser, and expects the screen to show it with no reload.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 type Task = { number: number; title: string };
 
 async function newTask(page: Page, title: string, assigneeIds: string[]): Promise<Task> {
-  return postJson<Task>(page, '/api/v1/tasks', { boardId: seed.boardId, title, assigneeIds });
+  return postTask<Task>(page, { boardId: seed.boardId, title, assigneeIds });
 }
 
 async function patchJson(page: Page, path: string, data: unknown): Promise<void> {

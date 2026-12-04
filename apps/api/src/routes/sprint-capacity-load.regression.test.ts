@@ -42,7 +42,13 @@ async function fixture() {
     return created.board.id as string;
   };
   const task = (boardId: string, estimateMinutes: number | null, title = 'Tarefa') =>
-    world.run(createTask, { boardId, title, estimateMinutes, assigneeIds: [person.id] });
+    world.run(createTask, {
+      boardId,
+      projectId: world.projectId,
+      title,
+      estimateMinutes,
+      assigneeIds: [person.id],
+    });
   const worked = (number: number, workedOn: string, minutes: number) =>
     ok('POST', `/tasks/${number}/time-entries`, {
       userId: person.id,

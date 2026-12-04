@@ -9,7 +9,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { addChip, chip, chipGroup } from './support/chips.js';
 import { lowContrast } from './support/contrast.js';
-import { logIn, people, postJson, seed } from './support/session.js';
+import { logIn, people, postJson, postTask, seed } from './support/session.js';
 
 type Board = { id: string; name: string; stages: { id: string }[] };
 
@@ -119,7 +119,7 @@ test('Bloquear puts a lock on the card and the board refuses new tasks', async (
   await page.getByRole('switch', { name: 'Mostrar bloqueados' }).check();
   await expect(card(page, 'Trancado e2e').getByRole('img', { name: 'Bloqueado' })).toBeVisible();
   const refused = await page.request.post('/api/v1/tasks', {
-    data: { boardId: board.id, title: 'Não entra' },
+    data: { boardId: board.id, projectId: seed.project.id, title: 'Não entra' },
   });
   expect(refused.status()).toBe(422);
   expect((await refused.json()).error.code).toBe('board_locked');
@@ -132,7 +132,7 @@ test('Bloquear puts a lock on the card and the board refuses new tasks', async (
 test('Apagar is disabled while the board has tasks, and deletes an empty one', async ({ page }) => {
   await openQuadros(page);
   const busy = await boardWithMarcio(page, 'Ocupado e2e');
-  await postJson(page, '/api/v1/tasks', { boardId: busy.id, title: 'Fica aqui' });
+  await postTask(page, { boardId: busy.id, title: 'Fica aqui' });
   await boardWithMarcio(page, 'Vazio e2e');
   await page.reload();
 

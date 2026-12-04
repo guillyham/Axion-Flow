@@ -6,7 +6,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
-import { logIn, people, postJson, seed } from './support/session.js';
+import { logIn, people, postTask, seed } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/v2/${name}.png`, import.meta.url));
@@ -27,7 +27,7 @@ async function notifyAna(browser: Browser, anaId: string): Promise<void> {
   const context = await browser.newContext();
   const page = await context.newPage();
   await logIn(page, seed.userB);
-  await postJson(page, '/api/v1/tasks', {
+  await postTask(page, {
     boardId: seed.boardId,
     title: 'Revisar o contrato de agendamento',
     assigneeIds: [anaId],
@@ -47,7 +47,7 @@ test('top bar and tab strip, dark and light, for the prototype comparison', asyn
   const { ana } = await people(page);
   const numbers: number[] = [];
   for (const title of TAB_TITLES) {
-    const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+    const task = await postTask<{ number: number }>(page, {
       boardId: seed.boardId,
       title,
     });

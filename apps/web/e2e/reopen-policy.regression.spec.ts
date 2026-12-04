@@ -1,12 +1,12 @@
 // Reopening ownership, destination choice for closed boards, and delivered tasks' read-only clocks.
 import { expect, test, type Page } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 import { fileURLToPath } from 'node:url';
 
 type Board = { id: string; stages: { id: string; timeBehaviour: string }[] };
 async function finish(page: Page, assigneeIds: string[], title: string, boardId = seed.boardId) {
   const board = await getJson<Board>(page, `/api/v1/boards/${boardId}`);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId,
     title,
     assigneeIds,

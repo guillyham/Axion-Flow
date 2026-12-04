@@ -65,6 +65,11 @@ export type E2eSeed = {
   bigBoard: BigBoardSeed;
   /** A sprint as the Runrun.it import leaves it (imported-sprint.ts). */
   importedSprint: ImportedSprintSeed;
+  /**
+   * The project specs put their tasks in when the project does not matter: every task belongs to
+   * one (docs/features.md "Projeto obrigatório"). `postTask` (session.ts) uses it.
+   */
+  project: { id: string; name: string };
 };
 
 const webOrigin = process.env.RR_E2E_WEB_ORIGIN ?? 'http://localhost:5174';
@@ -211,9 +216,10 @@ async function main(): Promise<void> {
     const client = await call(app, adminCookie, 'POST', '/api/v1/clients', {
       name: 'Produto Exemplo',
     });
+    const projectName = 'V7.1 build 2';
     const project = await call(app, adminCookie, 'POST', '/api/v1/projects', {
       clientId: client.id,
-      name: 'V7.1 build 2',
+      name: projectName,
     });
     await call(app, adminCookie, 'POST', '/api/v1/tasks', {
       boardId: board.id,
@@ -243,6 +249,7 @@ async function main(): Promise<void> {
       userB: { username: member.username, password: member.password, name: member.name },
       bigBoard,
       importedSprint,
+      project: { id: project.id, name: projectName },
     };
     console.log(`RR_E2E_READY ${JSON.stringify(seed)}`);
   } catch (error) {

@@ -9,8 +9,10 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp, type AppDeps } from '../app.js';
 import { SESSION_COOKIE } from '../auth/sessions.js';
 import { executeCommand, type CommandContext } from '../commands/bus.js';
+import { createClient } from '../commands/clients.js';
 import { createCompany, systemActor } from '../commands/companies.js';
 import { GuardRegistry } from '../commands/guards.js';
+import { createProject } from '../commands/projects.js';
 import { createUser, userActor } from '../commands/users.js';
 
 export const testConfig: Config = {
@@ -206,6 +208,27 @@ export async function seedCompany(
   const admin = await createUserAs(db, system, { role: 'admin', name: 'Ana Admin' });
   const member = await createTestUser(db, admin, { role: 'member', name: 'Márcio Membro' });
   return { company, admin, member };
+}
+
+/**
+ * A client and a project in `admin`'s company, created through commands, for the tasks a test
+ * makes: every task belongs to a project (docs/features.md "Projeto obrigatório"). Returns the
+ * project's id.
+ */
+export async function createTestProject(
+  db: Db,
+  admin: TestUser,
+  name = 'Projeto de Teste',
+): Promise<string> {
+  const context = { actor: actorFor(admin), now: new Date() };
+  const { result: client } = await executeCommand(db, context, createClient, {
+    name: `Cliente de ${name}`,
+  });
+  const { result: project } = await executeCommand(db, context, createProject, {
+    clientId: client.id,
+    name,
+  });
+  return project.id;
 }
 
 /**

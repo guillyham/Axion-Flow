@@ -12,6 +12,7 @@ import type { TaskHandle } from '../board/useSortableTask.js';
 import { ownWrites } from '../live/ownWrites.js';
 import { keys } from '../queries.js';
 import { initials } from './AppShell.js';
+import { useCutTitleHint } from './CutTitleHint.js';
 import { PersonPhoto } from './PersonPhoto.js';
 import { usePhotoUrls } from './usePhotoUrl.js';
 import { useOpenInWindowOnce } from '../task/taskOpening.js';
@@ -60,19 +61,26 @@ export function DragHandle({ handle }: { handle: TaskHandle }) {
 
 /**
  * The title opens the task in a tab, going there or staying on the board as the person chose
- * (task/taskNavigation.ts): a real link, so middle-click and copy-link work.
+ * (task/taskNavigation.ts): a real link, so middle-click and copy-link work. Cut to the card's or
+ * row's lines, it shows its whole text on hover (CutTitleHint.tsx); the heading around it clips.
  */
 export function TaskLink({ task }: { task: TaskResponse }) {
+  const titleHint = useCutTitleHint<HTMLAnchorElement>(task.title, (link) => link.parentElement);
   return (
-    <Link
-      to="/tasks/$number"
-      params={{ number: String(task.number) }}
-      className="task-link"
-      // The browser's own link dragging would steal the pointer from the card's drag.
-      draggable={false}
-    >
-      {task.title}
-    </Link>
+    <>
+      <Link
+        ref={titleHint.anchor}
+        to="/tasks/$number"
+        params={{ number: String(task.number) }}
+        className="task-link"
+        // The browser's own link dragging would steal the pointer from the card's drag.
+        draggable={false}
+        {...titleHint.hoverProps}
+      >
+        {task.title}
+      </Link>
+      {titleHint.hint}
+    </>
   );
 }
 

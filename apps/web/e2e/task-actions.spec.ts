@@ -57,7 +57,7 @@ async function createTask(
   extra: Record<string, unknown> = {},
 ): Promise<number> {
   const res = await page.request.post('/api/v1/tasks', {
-    data: { boardId: seed.boardId, title, ...extra },
+    data: { boardId: seed.boardId, projectId: seed.project.id, title, ...extra },
   });
   expect(res.ok()).toBe(true);
   return ((await res.json()) as { number: number }).number;
@@ -157,6 +157,7 @@ test('the new-task form creates a task with two people where it was opened', asy
   await expectAaContrast(page, 'new-task form (dark)');
   await page.screenshot({ path: screenshot('new-task-form') });
 
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   await expect(form).toHaveCount(0);
 

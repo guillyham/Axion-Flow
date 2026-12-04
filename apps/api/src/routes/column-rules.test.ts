@@ -9,6 +9,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   loginAs,
   seedCompany,
   type TestApp,
@@ -25,6 +26,8 @@ type Who = keyof typeof cookies;
 type Reply = { status: number; body: any };
 
 let boardId: string;
+/** Every task belongs to a project; the tests' tasks all go into this one. */
+let projectId: string;
 let backlog: { id: string };
 let doing: { id: string };
 let delivered: { id: string };
@@ -72,7 +75,12 @@ async function newBoard(name: string, stages: [string, string][]) {
 
 /** A new task on the board, in the Backlog, created by the member. */
 async function newTask(fields: object = {}, onBoard = boardId): Promise<any> {
-  return ok('member', 'POST', '/tasks', { boardId: onBoard, title: 'Migrar a tabela', ...fields });
+  return ok('member', 'POST', '/tasks', {
+    boardId: onBoard,
+    projectId,
+    title: 'Migrar a tabela',
+    ...fields,
+  });
 }
 
 /** Attaches a file to the task the way a browser's FormData sends it. */
@@ -126,6 +134,7 @@ beforeAll(async () => {
   t = await buildTestApp();
   ({ app, db } = t);
   ({ admin, member } = await seedCompany(db));
+  projectId = await createTestProject(db, admin);
   cookies = { admin: await loginAs(app, admin), member: await loginAs(app, member) };
   const board = await newBoard('Sprint 161', [
     ['Fazendo', 'counting'],
@@ -413,6 +422,7 @@ describe('moving without meeting the rules', () => {
     const [rule] = await setRules([{ ...sqlOnDelivered(), stageId: doing.id }]);
     const task = await ok('admin', 'POST', '/tasks', {
       boardId,
+      projectId,
       title: 'Tocar sem o anexo',
       assigneeIds: [admin.id],
     });

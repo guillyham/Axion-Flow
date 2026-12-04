@@ -8,7 +8,7 @@
 // - "+ Nova coluna" adds a column before Entregue;
 // - the comment count on a card is the task's real one.
 import { expect, test, type Page } from '@playwright/test';
-import { logIn, people, postJson, seed, typeId, type Person } from './support/session.js';
+import { logIn, people, type Person, postJson, postTask, seed, typeId } from './support/session.js';
 
 type Board = { id: string; stages: { id: string; name: string }[] };
 
@@ -50,7 +50,7 @@ test.beforeAll(async ({ browser }) => {
     clientId: client.id,
     name: 'Projeto dos filtros',
   });
-  const anaTask = await postJson<{ number: number }>(adminPage, '/api/v1/tasks', {
+  const anaTask = await postTask<{ number: number }>(adminPage, {
     boardId,
     stageId: working.id,
     title: TITLES.ana,
@@ -59,7 +59,7 @@ test.beforeAll(async ({ browser }) => {
     typeId: await typeId(adminPage, 'Desenvolvimento'),
     desiredDueAt: nextWeek(),
   });
-  await postJson(adminPage, '/api/v1/tasks', { boardId, title: TITLES.backlog });
+  await postTask(adminPage, { boardId, title: TITLES.backlog });
   for (const body of ['Primeiro comentário', 'Segundo comentário']) {
     await postJson(adminPage, `/api/v1/tasks/${anaTask.number}/comments`, { body });
   }
@@ -68,7 +68,7 @@ test.beforeAll(async ({ browser }) => {
   // Márcio makes his own task, so "Criada por" has two people to tell apart.
   const marcioPage = await browser.newPage();
   await logIn(marcioPage, seed.userB);
-  await postJson(marcioPage, '/api/v1/tasks', {
+  await postTask(marcioPage, {
     boardId,
     stageId: working.id,
     title: TITLES.marcio,

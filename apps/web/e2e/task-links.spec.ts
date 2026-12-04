@@ -5,7 +5,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { setTheme } from './support/prototype-task.js';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/task-links/${name}.png`, import.meta.url));
@@ -78,7 +78,7 @@ test.beforeAll(async ({ browser }) => {
     name: `Diretoria ${run}`,
   });
   const create = (title: string, data: object = {}) =>
-    postJson<Task>(page, '/api/v1/tasks', { boardId: seed.boardId, title, ...data });
+    postTask<Task>(page, { boardId: seed.boardId, title, ...data });
   numbers = {
     api: (await create(titles.api, { assigneeIds: [marcio.id] })).number,
     param: (await create(titles.param)).number,

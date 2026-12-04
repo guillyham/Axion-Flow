@@ -1,7 +1,7 @@
 // The new-task form's left column, what the task is (docs/design/new-task/new-task.html): the
-// title, large and without a box or label, with the urgent flag beside it; the chips (Tipo,
-// Projeto, tags, Seguidor); the description editor, where images can be pasted; and the files.
-import type { TaskTypeResponse } from '@rr/shared';
+// title, large and without a box or label, with the urgent flag beside it; the tags and Seguidor
+// (Tipo and Projeto are on the header's line); the description editor, where images can be
+// pasted; and the files.
 import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RichTextEditor } from '../richText/RichTextEditor.js';
@@ -13,10 +13,8 @@ import type { NewTaskForm } from './newTaskForm.js';
 
 export function NewTaskWrite({
   form,
-  types,
   titleInput,
   onChange,
-  onTypeChange,
   files,
   onFilesChange,
   onTooLarge,
@@ -24,10 +22,8 @@ export function NewTaskWrite({
   onImagesPendingChange,
 }: {
   form: NewTaskForm;
-  types: readonly TaskTypeResponse[];
   titleInput: RefObject<HTMLInputElement | null>;
   onChange: (changes: Partial<NewTaskForm>) => void;
-  onTypeChange: (typeId: string) => void;
   files: readonly File[];
   onFilesChange: (files: File[]) => void;
   onTooLarge: (file: File) => void;
@@ -60,7 +56,7 @@ export function NewTaskWrite({
           <Flag filled={form.isUrgent} size={16} />
         </button>
       </div>
-      <NewTaskChips form={form} types={types} onChange={onChange} onTypeChange={onTypeChange} />
+      <NewTaskChips form={form} onChange={onChange} />
       <RichTextEditor
         className="new-task__description"
         label={t('newTask.description')}

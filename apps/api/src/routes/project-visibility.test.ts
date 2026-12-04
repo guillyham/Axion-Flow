@@ -299,7 +299,12 @@ describe('the tasks of a project someone cannot see', () => {
 
   test('cannot be put into it by someone who does not see it', async () => {
     const project = await restrictedProject();
-    const task = await ok('member', 'POST', '/tasks', { boardId, title: 'Pintar portão' });
+    const open = await newProject();
+    const task = await ok('member', 'POST', '/tasks', {
+      boardId,
+      title: 'Pintar portão',
+      projectId: open.id,
+    });
 
     const moved = await call('member', 'PATCH', `/tasks/${task.number}`, {
       projectId: project.id,

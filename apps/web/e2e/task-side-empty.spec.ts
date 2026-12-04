@@ -1,14 +1,14 @@
-// The task screen's details column when fields are empty: no project, no type, no due day, nobody
-// assigned, no tags, no followers. Empty values read as calm placeholders where the filled ones
-// sit ("Sem projeto", "Sem tipo", a calendar for Início and Entrega), and every action stays reachable
-// by keyboard.
+// The task screen's details column when fields are empty: no type, no due day, nobody assigned, no
+// tags, no followers. Every task has a project (docs/features.md "Projeto obrigatório"), so the
+// empty task has the seed's. Empty values read as calm placeholders where the filled ones sit
+// ("Sem tipo", a calendar for Início and Entrega), and every action stays reachable by keyboard.
 // Screenshots of the empty and the filled state, tab and window, dark and light, at 1440×900, in
 // e2e/screenshots/empty-states/.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
 import { prototypeLikeTask, setTheme } from './support/prototype-task.js';
-import { getJson, logIn, postJson, seed } from './support/session.js';
+import { getJson, logIn, postTask, seed } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/empty-states/${name}.png`, import.meta.url));
@@ -22,9 +22,9 @@ async function box(locator: Locator): Promise<Box> {
 }
 
 async function createEmptyTask(page: Page): Promise<number> {
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
-    title: 'Tarefa sem projeto, sem entrega, sem ninguém',
+    title: 'Tarefa sem tipo, sem entrega, sem ninguém',
   });
   return task.number;
 }
@@ -79,9 +79,9 @@ test('the empty values sit on the same lines as the filled ones', async ({ page 
   await logIn(page, seed.userA);
   const summary = await openDetails(page, await createEmptyTask(page), 'tab');
 
-  // "Sem projeto", "Sem tipo" and Tags' lone + start at the same left edge, under each other.
+  // The project, "Sem tipo" and Tags' lone + start at the same left edge, under each other.
   const project = await box(
-    summary.getByRole('group', { name: 'Projeto' }).getByText('Sem projeto'),
+    summary.getByRole('group', { name: 'Projeto' }).locator('.task-summary__project'),
   );
   const type = await box(summary.getByRole('group', { name: 'Tipo' }).getByText('Sem tipo'));
   const tagAdd = await box(summary.getByRole('button', { name: 'Adicionar tag' }));
@@ -114,7 +114,7 @@ test('an empty due day shows a calendar icon and is set from there by keyboard',
   const start = summary.getByRole('button', { name: 'Início desejado: sem data. Definir' });
   await expect(start).toHaveText('');
   await expect(start.locator('.day-chip__calendar')).toBeVisible();
-  await expect(summary.getByRole('group', { name: 'Projeto' })).toContainText('Sem projeto');
+  await expect(summary.getByRole('group', { name: 'Projeto' })).toContainText(seed.project.name);
 
   await due.focus();
   await page.keyboard.press('Enter');

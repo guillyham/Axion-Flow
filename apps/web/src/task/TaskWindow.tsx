@@ -11,7 +11,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { parseTaskNumber } from '../routes/task.js';
 import { Close, MiniWindowIcon, TabIcon } from '../components/icons.js';
-import { useMiniWindows } from '../task-windows/MiniWindowsProvider.js';
+import { useMiniWindows } from '../task-windows/miniWindowsContext.js';
 import { TaskScreen } from './TaskScreen.js';
 
 export type TaskWindowSearch = { task?: number };

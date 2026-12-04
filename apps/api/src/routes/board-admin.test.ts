@@ -10,6 +10,7 @@ import { moveTask } from '../commands/tasks.js';
 import {
   actorFor,
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -23,6 +24,7 @@ let db: Db;
 let admin: TestUser;
 let adminCookie: string;
 let otherCompanyCookie: string;
+let projectId: string;
 
 beforeAll(async () => {
   t = await buildTestApp();
@@ -31,6 +33,7 @@ beforeAll(async () => {
   const { admin: otherAdmin } = await seedCompany(db, { name: 'Outra Empresa' });
   adminCookie = await loginAs(app, admin);
   otherCompanyCookie = await loginAs(app, otherAdmin);
+  projectId = await createTestProject(db, admin);
 });
 
 afterAll(async () => {
@@ -99,7 +102,7 @@ describe('Bloquear / Desbloquear', () => {
     const boardId = await newBoard('Trancado');
     await call(adminCookie, 'PATCH', `/boards/${boardId}`, { isLocked: true });
 
-    const task = await call(adminCookie, 'POST', '/tasks', { boardId, title: 'Nova' });
+    const task = await call(adminCookie, 'POST', '/tasks', { boardId, projectId, title: 'Nova' });
     const column = await call(adminCookie, 'POST', `/boards/${boardId}/stages`, {
       name: 'Trabalhando',
     });
@@ -113,7 +116,11 @@ describe('Bloquear / Desbloquear', () => {
   test('a locked board refuses a clone made into it and a task moved into it', async () => {
     const lockedId = await newBoard('Destino trancado');
     const openId = await newBoard('Origem aberta');
-    const task = await call(adminCookie, 'POST', '/tasks', { boardId: openId, title: 'Origem' });
+    const task = await call(adminCookie, 'POST', '/tasks', {
+      boardId: openId,
+      projectId,
+      title: 'Origem',
+    });
     const lockedBoard = await call(adminCookie, 'GET', `/boards/${lockedId}`);
     const lockedBacklogId = lockedBoard.body.stages[0].id;
     await call(adminCookie, 'PATCH', `/boards/${lockedId}`, { isLocked: true });
@@ -135,7 +142,11 @@ describe('Bloquear / Desbloquear', () => {
 
   test('the tasks already on a locked board can still be moved and edited', async () => {
     const boardId = await newBoard('Trancado com tarefa');
-    const task = await call(adminCookie, 'POST', '/tasks', { boardId, title: 'Já existia' });
+    const task = await call(adminCookie, 'POST', '/tasks', {
+      boardId,
+      projectId,
+      title: 'Já existia',
+    });
     const done = await call(adminCookie, 'POST', `/boards/${boardId}/stages`, {
       name: 'Entregue',
       timeBehaviour: 'done',
@@ -158,7 +169,7 @@ describe('Bloquear / Desbloquear', () => {
     await call(adminCookie, 'PATCH', `/boards/${boardId}`, { isLocked: true });
 
     const unlocked = await call(adminCookie, 'PATCH', `/boards/${boardId}`, { isLocked: false });
-    const task = await call(adminCookie, 'POST', '/tasks', { boardId, title: 'Voltou' });
+    const task = await call(adminCookie, 'POST', '/tasks', { boardId, projectId, title: 'Voltou' });
 
     expect(unlocked.body.isLocked).toBe(false);
     expect(task.status).toBe(201);
@@ -254,7 +265,7 @@ describe('Apagar', () => {
 
   test('a board that still has tasks is not deleted (409)', async () => {
     const boardId = await newBoard('Com tarefa');
-    await call(adminCookie, 'POST', '/tasks', { boardId, title: 'Ainda aqui' });
+    await call(adminCookie, 'POST', '/tasks', { boardId, projectId, title: 'Ainda aqui' });
 
     const res = await call(adminCookie, 'DELETE', `/boards/${boardId}`);
 
@@ -328,7 +339,7 @@ describe('Criar novo and the list', () => {
     const { user, cookie } = await person('member');
     const emptyId = await newBoard('Lista vazia', [user]);
     const busyId = await newBoard('Lista ocupada', [user]);
-    await call(adminCookie, 'POST', '/tasks', { boardId: busyId, title: 'Uma' });
+    await call(adminCookie, 'POST', '/tasks', { boardId: busyId, projectId, title: 'Uma' });
     await call(adminCookie, 'PATCH', `/boards/${emptyId}`, { isLocked: true });
 
     const asAdmin = await call(adminCookie, 'GET', '/boards?limit=100');

@@ -7,6 +7,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -57,6 +58,7 @@ async function eventsOfType(taskId: string, type: string): Promise<StoredEvent[]
 
 /** A board only Ana (the admin) sees, with a task to follow and one nobody follows. */
 let hiddenBoard: any;
+let projectId: string;
 let followed: any;
 let notFollowed: any;
 
@@ -77,8 +79,17 @@ beforeAll(async () => {
   cookies.bystander = await loginAs(app, people.bystander);
 
   hiddenBoard = await made('/boards', { name: 'Sprint privado' });
-  followed = await made('/tasks', { boardId: hiddenBoard.id, title: 'Tarefa seguida zq7' });
-  notFollowed = await made('/tasks', { boardId: hiddenBoard.id, title: 'Outra secreta zq7' });
+  projectId = await createTestProject(db, admin);
+  followed = await made('/tasks', {
+    boardId: hiddenBoard.id,
+    projectId,
+    title: 'Tarefa seguida zq7',
+  });
+  notFollowed = await made('/tasks', {
+    boardId: hiddenBoard.id,
+    projectId,
+    title: 'Outra secreta zq7',
+  });
   await made(`/tasks/${followed.number}/followers`, { userId: people.follower.id });
 });
 
@@ -88,7 +99,7 @@ afterAll(async () => {
 
 describe('following a task', () => {
   test('adding a follower answers who, records task.follower_added, and lists them', async () => {
-    const task = await made('/tasks', { boardId: hiddenBoard.id, title: 'Para seguir' });
+    const task = await made('/tasks', { boardId: hiddenBoard.id, projectId, title: 'Para seguir' });
 
     const added = await call('admin', 'POST', `/tasks/${task.number}/followers`, {
       userId: people.bystander.id,
@@ -134,7 +145,7 @@ describe('following a task', () => {
   });
 
   test('removing a follower records task.follower_removed; someone not following is 404', async () => {
-    const task = await made('/tasks', { boardId: hiddenBoard.id, title: 'Para deixar' });
+    const task = await made('/tasks', { boardId: hiddenBoard.id, projectId, title: 'Para deixar' });
     await made(`/tasks/${task.number}/followers`, { userId: people.bystander.id });
 
     const removed = await call(
@@ -199,7 +210,7 @@ describe('a follower of a task on a board they cannot see', () => {
   });
 
   test('may stop following, and then the task is hidden again', async () => {
-    const task = await made('/tasks', { boardId: hiddenBoard.id, title: 'Até logo' });
+    const task = await made('/tasks', { boardId: hiddenBoard.id, projectId, title: 'Até logo' });
     await made(`/tasks/${task.number}/followers`, { userId: people.follower.id });
     expect((await call('follower', 'GET', `/tasks/${task.number}`)).status).toBe(200);
 

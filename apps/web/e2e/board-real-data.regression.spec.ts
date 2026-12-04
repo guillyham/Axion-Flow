@@ -11,7 +11,7 @@
 // On boards of their own, so the tasks other specs make do not get in the way.
 import { expect, test, type Page } from '@playwright/test';
 import { pickerField } from './support/pickers.js';
-import { logIn, postJson, seed, typeId } from './support/session.js';
+import { logIn, postJson, postTask, seed, typeId } from './support/session.js';
 
 type Board = { id: string; name: string; stages: { id: string; name: string }[] };
 
@@ -77,7 +77,7 @@ test.beforeAll(async ({ browser }) => {
   });
   const tag = await postJson<{ id: string }>(page, '/api/v1/tags', { name: TAG });
   const task = async (boardId: string, title: string, body: object = {}) =>
-    (await postJson<{ number: number }>(page, '/api/v1/tasks', { boardId, title, ...body })).number;
+    (await postTask<{ number: number }>(page, { boardId, title, ...body })).number;
 
   urgentNumber = await task(main.id, TITLES.urgentTagged, {
     stageId: working,
@@ -190,7 +190,7 @@ for (const layout of ['column-light', 'column-dark', 'backlog'] as const) {
       ),
     );
     const title = `Collapsible pills ${layout}`;
-    const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+    const task = await postTask<{ number: number }>(page, {
       boardId: main.id,
       title,
       typeId: await typeId(page, 'Analisar requisitos'),

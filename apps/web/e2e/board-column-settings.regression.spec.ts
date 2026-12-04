@@ -4,7 +4,7 @@
 // has "Editar coluna" (a modal: name and type; only the name on the Backlog), and Automações warns
 // when a board with rules has no column to deliver to (spec §19, changed 2026-11-29).
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { getJson, logIn, postJson, seed, typeId } from './support/session.js';
+import { getJson, logIn, postJson, postTask, seed, typeId } from './support/session.js';
 
 type Stage = { id: string; name: string; timeBehaviour: string; isAborted: boolean };
 type Board = { id: string; name: string; stages: Stage[] };
@@ -28,7 +28,7 @@ async function stagesOf(page: Page, boardId: string): Promise<Stage[]> {
 
 /** A task of the rule's type, given the rule's chain, in the board's Backlog. */
 async function newChainedTask(page: Page, boardId: string, title: string): Promise<number> {
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId,
     title,
     typeId: await typeId(page, 'Implementação Web'),

@@ -5,7 +5,7 @@
 // the windows themselves. Screenshots, dark and light, in e2e/screenshots/mini-window-side-panel/.
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { getJson, logIn, postJson, seed } from './support/session.js';
+import { getJson, logIn, postTask, seed } from './support/session.js';
 
 const TITLE = 'Painel lateral da mini janela e2e';
 /** Wide enough for the details column beside the description (MiniTaskWindow STACKED_WIDTH). */
@@ -19,7 +19,7 @@ const miniWindow = (page: Page, number: number) =>
 
 /** A task, shown in one wide mini window (the windows are kept in this browser, per person). */
 async function openWideMiniWindow(page: Page): Promise<number> {
-  const { number } = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const { number } = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: TITLE,
   });

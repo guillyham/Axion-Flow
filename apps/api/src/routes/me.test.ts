@@ -11,6 +11,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -24,6 +25,9 @@ let db: Db;
 let admin: TestUser;
 let otherAdmin: TestUser;
 const cookies = {} as Record<'admin' | 'otherAdmin', string>;
+/** Every task belongs to a project: one per company. */
+let projectId: string;
+let otherProjectId: string;
 
 beforeAll(async () => {
   t = await buildTestApp();
@@ -32,6 +36,8 @@ beforeAll(async () => {
   ({ admin: otherAdmin } = await seedCompany(db, { name: 'Outra Empresa' }));
   cookies.admin = await loginAs(app, admin);
   cookies.otherAdmin = await loginAs(app, otherAdmin);
+  projectId = await createTestProject(db, admin);
+  otherProjectId = await createTestProject(db, otherAdmin);
 });
 
 afterAll(async () => {
@@ -65,7 +71,11 @@ async function newManager(): Promise<{ user: TestUser; cookie: string }> {
 async function boardWithTask(cookie: string, name: string): Promise<{ board: any; task: any }> {
   const board = await call(cookie, 'POST', '/boards', { name });
   expect(board.status).toBe(201);
-  const task = await call(cookie, 'POST', '/tasks', { boardId: board.body.id, title: name });
+  const task = await call(cookie, 'POST', '/tasks', {
+    boardId: board.body.id,
+    projectId: cookie === cookies.otherAdmin ? otherProjectId : projectId,
+    title: name,
+  });
   expect(task.status).toBe(201);
   return { board: board.body, task: task.body };
 }

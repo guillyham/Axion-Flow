@@ -5,6 +5,7 @@ import { hashPassword } from '../auth/passwords.js';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -96,7 +97,13 @@ test('the bot reads only its board tasks through the existing API and cannot wri
     .from(users)
     .where(eq(users.id, admin.id));
   const elevated = await newBot({ profileId: owner!.profileId });
-  const write = await request('POST', '/tasks', { title: 'Blocked' }, credentials(elevated));
+  const projectId = await createTestProject(t.db, admin);
+  const write = await request(
+    'POST',
+    '/tasks',
+    { title: 'Blocked', projectId },
+    credentials(elevated),
+  );
   expect(write.statusCode).toBe(403);
   const bot = await newBot();
   const own = (
@@ -104,10 +111,18 @@ test('the bot reads only its board tasks through the existing API and cannot wri
   ).json();
   const hidden = (await request('POST', '/boards', { name: 'Hidden board' })).json();
   const task = (
-    await request('POST', '/tasks', { title: 'Visible integration task', boardId: own.id })
+    await request('POST', '/tasks', {
+      title: 'Visible integration task',
+      boardId: own.id,
+      projectId,
+    })
   ).json();
   const secret = (
-    await request('POST', '/tasks', { title: 'Hidden integration task', boardId: hidden.id })
+    await request('POST', '/tasks', {
+      title: 'Hidden integration task',
+      boardId: hidden.id,
+      projectId,
+    })
   ).json();
   expect(
     (await request('GET', `/tasks/${task.number}`, undefined, credentials(bot))).statusCode,

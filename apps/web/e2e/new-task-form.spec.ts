@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { lowContrast } from './support/contrast.js';
 import { pickIn, pickerField } from './support/pickers.js';
-import { getJson, logIn, people, postJson, seed, typeId } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed, typeId } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/new-task/${name}.png`, import.meta.url));
@@ -24,6 +24,7 @@ type Task = {
   number: number;
   title: string;
   typeId: string | null;
+  projectId: string | null;
   isUrgent: boolean;
   estimateMinutes: number | null;
   description: string | null;
@@ -258,6 +259,7 @@ test('the chain’s steps go with the task, each with its person and hours', asy
   await form.getByRole('textbox', { name: 'Horas de Testar funcionalidade' }).blur();
   await expect(form.getByText('À parte (teste)')).toBeVisible();
 
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('textbox', { name: 'Título da tarefa' }).press('Control+Enter');
   await expect(form).toHaveCount(0);
   await expect(page.getByText(/^Tarefa #\d+ criada\.$/)).toBeVisible();
@@ -296,12 +298,43 @@ test('without the automation the task is created alone; another board’s rule o
   await expect(form.getByRole('button', { name: 'Ver em Automações' })).toBeVisible();
 
   await pickIn(form, 'Tipo', 'Implementação Web');
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa' }).click();
   await expect(form).toHaveCount(0);
   expect((await taskTitled(page, 'Sem seguir o fluxo')).chain.followups).toEqual([]);
 });
 
-test('Criar e começar outra keeps the form open, cleared, on the same board and type', async ({
+test('Criar tarefa without a project is refused, with the reason beside the project chip', async ({
+  page,
+}) => {
+  await logIn(page, seed.userA);
+  const form = await openForm(page);
+  const title = form.getByRole('textbox', { name: 'Título da tarefa' });
+  await title.fill('Ainda sem projeto');
+  await chooseType(form, 'Revisar o código');
+  const chip = pickerField(form, 'Projeto');
+  await expect(chip).toHaveText('Escolha o projeto');
+  await expect(chip).toHaveAttribute('data-empty', 'true');
+
+  await form.getByRole('button', { name: 'Criar tarefa' }).click();
+  await title.press('Control+Enter');
+
+  const reason = form.getByRole('alert').filter({ hasText: 'Escolha o projeto da tarefa' });
+  await expect(reason).toHaveText('Escolha o projeto da tarefa para criá-la.');
+  await expect(form).toBeVisible();
+  const box = (await chip.boundingBox())!;
+  const reasonBox = (await reason.boundingBox())!;
+  expect(Math.abs(reasonBox.y + reasonBox.height / 2 - (box.y + box.height / 2))).toBeLessThan(4);
+  await page.screenshot({ path: screenshot('project-required') });
+
+  await pickIn(form, 'Projeto', seed.project.name);
+  await expect(reason).toHaveCount(0);
+  await form.getByRole('button', { name: 'Criar tarefa' }).click();
+  await expect(form).toHaveCount(0);
+  expect((await taskTitled(page, 'Ainda sem projeto')).projectId).toBe(seed.project.id);
+});
+
+test('Criar e começar outra keeps the form open, cleared, on the same board, type and project', async ({
   page,
 }) => {
   await logIn(page, seed.userA);
@@ -312,6 +345,7 @@ test('Criar e começar outra keeps the form open, cleared, on the same board and
   await chooseType(form, 'Revisar o código');
   await form.getByRole('textbox', { name: 'Descrição' }).click();
   await page.keyboard.type('Só na primeira');
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar e começar outra' }).click();
 
   await expect(form.getByText(/^Tarefa #\d+ criada\.$/)).toBeVisible();
@@ -321,6 +355,7 @@ test('Criar e começar outra keeps the form open, cleared, on the same board and
   await expect(title).toBeFocused();
   await expect(pickerField(form, 'Tipo')).toHaveText('Revisar o código');
   await expect(pickerField(form, 'Quadro')).toHaveText(BOARD_NAME);
+  await expect(pickerField(form, 'Projeto')).toHaveText(seed.project.name);
   await expect(form.getByRole('textbox', { name: 'Descrição' })).toHaveText('');
 
   await title.fill('Segunda da série');
@@ -342,6 +377,7 @@ test('the flag beside the title makes the new task urgent', async ({ page }) => 
   await expect(flag).toHaveAttribute('aria-pressed', 'false');
   await flag.click();
   await expect(flag).toHaveAttribute('aria-pressed', 'true');
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa' }).click();
   await expect(form).toHaveCount(0);
 
@@ -381,6 +417,7 @@ test('files, both dates and the column go with the new task', async ({ page }) =
   await expectAaContrast(page, 'new-task form with files and dates (dark)');
   await page.screenshot({ path: screenshot('files-dates') });
 
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa' }).click();
   await expect(form).toHaveCount(0);
 
@@ -424,6 +461,7 @@ test('a rich-text description saves and shows the same on the task screen', asyn
   await colors.getByRole('textbox', { name: 'Cor hexadecimal' }).fill('#B91C1C');
   await colors.getByRole('button', { name: 'Aplicar', exact: true }).click();
   await expect(editor.locator('h2')).toHaveText('Objetivo');
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa' }).click();
   await expect(form).toHaveCount(0);
 
@@ -449,7 +487,7 @@ test('no script survives in a description: not saved, not run on the task screen
   const attack =
     '<p>oi</p><script>window.__pwned = 1</script>' +
     '<p><img src="x" onerror="window.__pwned = 2"><a href="javascript:window.__pwned = 3">clique</a></p>';
-  const created = await postJson<{ number: number; description: string }>(page, '/api/v1/tasks', {
+  const created = await postTask<{ number: number; description: string }>(page, {
     boardId: seed.boardId,
     title: 'Tentativa de script',
     description: attack,
@@ -467,4 +505,126 @@ test('no script survives in a description: not saved, not run on the task screen
     page.locator('script:not([src]):not([type])').filter({ hasText: '__pwned' }),
   ).toHaveCount(0);
   await expect(shown.locator('img')).toHaveCount(0);
+});
+
+/** Whether the browser shows `list` at its last row, not something drawn over or clipping it. */
+async function lastRowShows(list: Locator): Promise<boolean> {
+  return list.evaluate((element) => {
+    const rows = element.querySelectorAll('label');
+    const last = rows[rows.length - 1]!;
+    last.scrollIntoView({ block: 'nearest' });
+    const box = last.getBoundingClientRect();
+    const seen = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return seen !== null && element.contains(seen);
+  });
+}
+
+// The owner saw the people lists of the Fluxo column cut by the column's edge (2026-12-04), names
+// wrapping in a list narrower than its field's neighbours. Each list is fixed to the screen beside
+// its field, whole and wide enough for a name and its free hours.
+test('the Fluxo people lists open whole over the form, not cut by the column (regression)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await logIn(page, seed.userA);
+  const form = await openForm(page);
+  await chooseType(form, 'Implementação');
+  await form.getByRole('switch', { name: 'Seguir a automação' }).click();
+
+  // Where the steps come from is in the (?) beside Fluxo, not a paragraph (owner, 2026-12-04).
+  await expect(form.getByText('Cada passo é oferecido quando o anterior é entregue.')).toBeHidden();
+  await form.getByRole('button', { name: 'Ajuda: Fluxo' }).hover();
+  await expect(page.getByRole('tooltip', { name: /Automação do quadro para/ })).toBeVisible();
+
+  await form.getByRole('button', { name: /^Alocados/ }).click();
+  const assignees = form.locator('.assignees-field__popover');
+  await expect(assignees.getByRole('checkbox').first()).toBeVisible();
+  expect((await assignees.boundingBox())!.width).toBeGreaterThanOrEqual(320);
+  expect(await lastRowShows(assignees)).toBe(true);
+  await page.keyboard.press('Escape');
+
+  await form.getByRole('button', { name: 'Quem faz Testar funcionalidade: ninguém ainda' }).click();
+  const stepPeople = form.locator('.flow-person__menu');
+  await expect(stepPeople.getByRole('radio').first()).toBeVisible();
+  expect(await lastRowShows(stepPeople)).toBe(true);
+});
+
+/** A CSS colour token's value as the browser draws it, to compare with a computed colour. */
+async function tokenColour(page: Page, token: string): Promise<string> {
+  return page.evaluate((name) => {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const drawn = getComputedStyle(probe).color;
+    probe.remove();
+    return drawn;
+  }, token);
+}
+
+// The owner's look for the first step and the chips (2026-12-04): the two dates say which is
+// which, Contínua sits beside the hours it replaces, the project chip is orange as the type's is
+// its colour, and Tag opens its list beside the chip like every other picker.
+test('step 1 names its dates and keeps Contínua beside the hours', async ({ page }) => {
+  await logIn(page, seed.userA);
+  const form = await openForm(page);
+  await chooseType(form, 'Implementação');
+
+  const step = form.locator('.flow-step').first();
+  await expect(step.getByRole('button', { name: /^Início desejado/ })).toContainText('Início');
+  await expect(step.getByRole('button', { name: /^Entrega desejada/ })).toContainText('Entrega');
+  // Hours, Contínua and both dates on one row (owner's sketch, 2026-12-04).
+  const middle = async (locator: Locator) => {
+    const box = (await locator.boundingBox())!;
+    return box.y + box.height / 2;
+  };
+  const row = await middle(step.getByRole('textbox', { name: 'Estimativa' }));
+  expect(Math.abs((await middle(step.getByText('Contínua'))) - row)).toBeLessThan(6);
+  expect(
+    Math.abs((await middle(step.getByRole('button', { name: /^Início/ }))) - row),
+  ).toBeLessThan(6);
+  expect(
+    Math.abs((await middle(step.getByRole('button', { name: /^Entrega/ }))) - row),
+  ).toBeLessThan(6);
+});
+
+// The owner's sketch (2026-12-04): Tipo "no projeto" Projeto read on the header's line, after
+// "Nova tarefa em quadro / etapa"; the line under the title keeps Tag and Seguidor.
+test('the type and the project sit on the header line, after the board and column', async ({
+  page,
+}) => {
+  await logIn(page, seed.userA);
+  const form = await openForm(page);
+
+  const header = form.locator('.new-task__head');
+  await expect(header.getByRole('combobox', { name: /^Tipo/ })).toBeVisible();
+  await expect(header.getByRole('combobox', { name: /^Projeto/ })).toBeVisible();
+  await expect(header.getByText('no projeto')).toBeVisible();
+  const board = (await header.getByRole('combobox', { name: /^Quadro/ }).boundingBox())!;
+  const type = (await header.getByRole('combobox', { name: /^Tipo/ }).boundingBox())!;
+  expect(type.x).toBeGreaterThan(board.x + board.width);
+  expect(Math.abs(type.y + type.height / 2 - (board.y + board.height / 2))).toBeLessThan(6);
+  await expect(
+    form.locator('.new-task-chips').getByRole('button', { name: 'Adicionar tag' }),
+  ).toBeVisible();
+});
+
+test('the project chip is orange and Tag opens its list beside the chip', async ({ page }) => {
+  await logIn(page, seed.userA);
+  const form = await openForm(page);
+
+  const project = form.getByRole('combobox', { name: /^Projeto/ });
+  const orange = await tokenColour(page, '--color-rich-orange');
+  expect(await project.evaluate((element) => getComputedStyle(element).borderTopColor)).toBe(
+    orange,
+  );
+
+  const tagChip = form.getByRole('button', { name: 'Adicionar tag' });
+  await tagChip.click();
+  const list = page.getByRole('dialog', { name: 'Tags' });
+  await expect(list).toBeVisible();
+  const chipBox = (await tagChip.boundingBox())!;
+  const listBox = (await list.boundingBox())!;
+  expect(listBox.width).toBeLessThanOrEqual(400);
+  expect(Math.abs(listBox.x - chipBox.x)).toBeLessThan(40);
+  expect(listBox.y).toBeGreaterThan(chipBox.y);
 });

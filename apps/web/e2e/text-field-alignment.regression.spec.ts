@@ -1,12 +1,12 @@
 // Multiline fields use the app's typeface and give each typed line enough room and padding.
 import { expect, test } from '@playwright/test';
-import { getJson, logIn, postJson, seed } from './support/session.js';
+import { getJson, logIn, postJson, postTask, seed } from './support/session.js';
 
 test('the reopening reason uses the same font as the form and displays both lines without clipping', async ({
   page,
 }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Motivo com duas linhas e2e',
   });

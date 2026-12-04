@@ -5,6 +5,7 @@ import {
   seedCompany,
   loginAs,
   actorFor,
+  createTestProject,
   type TestApp,
   type TestUser,
 } from '../test/helpers.js';
@@ -13,18 +14,22 @@ import { createHybridSignal } from './hybrid-signal.js';
 import { parseSearchQuery } from '@rr/shared';
 import type { MeaningCandidate } from './meaning-signal.js';
 let t: TestApp, admin: TestUser, member: TestUser, cookie: string;
+/** Every task belongs to a project; the fixture's tasks all go into this one. */
+let projectId: string;
 beforeEach(async () => {
   t = await buildTestApp();
   ({ admin, member } = await seedCompany(t.db));
+  projectId = await createTestProject(t.db, admin);
   cookie = await loginAs(t.app, admin);
 });
 afterEach(async () => t.close());
 async function write(method: 'POST' | 'DELETE', path: string, payload?: object) {
+  const isNewTask = method === 'POST' && path === '/tasks';
   const response = await t.app.inject({
     method,
     url: `/api/v1${path}`,
     headers: { cookie },
-    payload,
+    payload: isNewTask ? { projectId, ...payload } : payload,
   });
   expect(response.statusCode, response.body).toBeLessThan(300);
   return response.body ? response.json() : null;

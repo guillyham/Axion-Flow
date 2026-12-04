@@ -21,6 +21,7 @@ import {
 } from '@rr/db';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -55,6 +56,7 @@ const sprint161 = { boardId: '', deliveredId: '' };
 let sprint162Id = '';
 const types = { spec: '', web: '', review: '', test: '' };
 let lastSeq = 0;
+let projectId: string;
 
 async function call(
   who: Who,
@@ -117,6 +119,7 @@ const saveRule = async (boardId: string, body: BoardAutomationBody, who: Who = '
 async function specTask(title = 'Cadastro de lembretes por agendamento') {
   return ok('planner', 'POST', '/tasks', {
     boardId: spec.boardId,
+    projectId,
     stageId: spec.planningId,
     title,
     typeId: types.spec,
@@ -221,6 +224,7 @@ beforeAll(async () => {
     createPersonalAutomationHandler({ db, now: () => HANDLED_AT }),
     createBoardAutomationHandler({ db, now: () => HANDLED_AT }),
   ];
+  projectId = await createTestProject(db, admin);
 });
 
 afterAll(async () => {
@@ -356,6 +360,7 @@ describe('planning hours on the spec, then delivery', () => {
     const ruleId = await saveRule(spec.boardId, specRule());
     const other = await ok('planner', 'POST', '/tasks', {
       boardId: spec.boardId,
+      projectId,
       title: 'Uma correção',
       typeId: types.web,
     });
@@ -481,6 +486,7 @@ describe('who the rule acts as', () => {
     await ok('admin', 'DELETE', `/boards/${target.id}/members/${follower.id}`);
     const source = await ok('planner', 'POST', '/tasks', {
       boardId: own.id,
+      projectId,
       title: 'Erro no login',
     });
 
@@ -533,6 +539,7 @@ describe('loop protection', () => {
     );
     const first = await ok('planner', 'POST', '/tasks', {
       boardId: spec.boardId,
+      projectId,
       title: 'Vai e volta',
     });
 
@@ -565,7 +572,7 @@ describe('loop protection', () => {
         ),
       );
     }
-    await ok('planner', 'POST', '/tasks', { boardId: boards[0]!.id, title: 'Corrente' });
+    await ok('planner', 'POST', '/tasks', { boardId: boards[0]!.id, projectId, title: 'Corrente' });
 
     await dispatch();
 

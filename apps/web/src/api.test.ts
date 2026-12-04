@@ -51,7 +51,12 @@ describe('api', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    await api.createTask({ boardId: 'b1', stageId: 's1', title: 'Revisão – ação 🚀' });
+    await api.createTask({
+      boardId: 'b1',
+      stageId: 's1',
+      projectId: 'p1',
+      title: 'Revisão – ação 🚀',
+    });
 
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe('/api/v1/tasks');
@@ -60,6 +65,7 @@ describe('api', () => {
     expect(JSON.parse(String(init?.body))).toEqual({
       boardId: 'b1',
       stageId: 's1',
+      projectId: 'p1',
       title: 'Revisão – ação 🚀',
     });
   });

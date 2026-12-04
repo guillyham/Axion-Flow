@@ -78,7 +78,7 @@ test('switching "Criar tarefas" off takes "Nova tarefa" away from the people bou
   await expect(newTask).toHaveCount(0);
   // …and the server refuses the action, naming the switch.
   const refused = await theirs.request.post('/api/v1/tasks', {
-    data: { boardId: seed.boardId, title: 'Não pode e2e' },
+    data: { boardId: seed.boardId, projectId: seed.project.id, title: 'Não pode e2e' },
   });
   expect(refused.status()).toBe(403);
   expect((await refused.json()).error.details).toEqual({ permission: 'tasks.create' });

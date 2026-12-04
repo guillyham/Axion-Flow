@@ -52,7 +52,11 @@ export const DATE_FIELDS: Partial<Record<BulkActionId, { start: boolean; due: bo
   setBothDates: { start: true, due: true },
 };
 
-/** What the action's dialog asks for. `null` ids and dates mean "none" (clears it). */
+/**
+ * What the action's dialog asks for. `null` dates and type mean "none" (clears it); `null` project
+ * means none picked yet, since a task is never taken out of its project (docs/features.md
+ * "Projeto obrigatório").
+ */
 export type BulkInput = {
   boardId: string;
   stageId: string;
@@ -74,6 +78,19 @@ export const emptyBulkInput: BulkInput = {
   typeId: null,
   isUrgent: true,
 };
+
+/** Whether the action has what it needs to be sent; `backlogId` is the target board's Backlog. */
+export function isBulkInputReady(
+  action: BulkActionId,
+  input: BulkInput,
+  backlogId: string | null,
+): boolean {
+  if (action === 'move')
+    return input.boardId !== '' && (input.stageId !== '' || backlogId !== null);
+  if (action === 'addAssignees' || action === 'removeAssignees') return input.userIds.length > 0;
+  if (action === 'setProject') return input.projectId !== null;
+  return true;
+}
 
 export function bulkActionBody(id: BulkActionId, input: BulkInput): BulkTaskAction {
   switch (id) {
@@ -97,6 +114,7 @@ export function bulkActionBody(id: BulkActionId, input: BulkInput): BulkTaskActi
         desiredDueAt: input.desiredDueAt,
       };
     case 'setProject':
+      if (input.projectId === null) throw new Error('Pick the project to move the tasks to');
       return { kind: 'setProject', projectId: input.projectId };
     case 'setType':
       return { kind: 'setType', typeId: input.typeId };

@@ -123,7 +123,12 @@ beforeAll(async () => {
     projectId: projectIds.customizada,
     estimateMinutes: 45,
   });
-  numbers.e = await task(board.id, 'Sem projeto', { assigneeIds: [admin.id] });
+  numbers.e = await task(board.id, 'Sem projeto', {
+    projectId: projectIds.produto,
+    assigneeIds: [admin.id],
+  });
+  // Every new task belongs to a project; E stands for older or imported data, which may have none.
+  await db.update(tasks).set({ projectId: null }).where(eq(tasks.number, numbers.e));
   const hiddenBoard = await created(adminCookie, '/boards', { name: 'Diretoria' });
   numbers.f = await task(hiddenBoard.id, 'Plano secreto', {
     projectId: projectIds.build2,

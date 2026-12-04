@@ -7,6 +7,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -22,6 +23,8 @@ let member: TestUser;
 const cookies = {} as Record<'admin' | 'manager' | 'member' | 'guest' | 'otherAdmin', string>;
 type Who = keyof typeof cookies;
 let board: any;
+/** Every task belongs to a project; the tests' tasks all go into this one. */
+let projectId: string;
 
 type Reply = { status: number; body: any };
 
@@ -56,7 +59,7 @@ async function newTag(name: string, color: string | null = null): Promise<any> {
 }
 
 async function newTask(title: string): Promise<any> {
-  const res = await call('member', 'POST', '/tasks', { boardId: board.id, title });
+  const res = await call('member', 'POST', '/tasks', { boardId: board.id, projectId, title });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   return res.body;
 }
@@ -65,6 +68,7 @@ beforeAll(async () => {
   t = await buildTestApp();
   ({ app, db } = t);
   ({ admin, member } = await seedCompany(db));
+  projectId = await createTestProject(db, admin);
   const manager = await createTestUser(db, admin, { role: 'manager', name: 'Gabi Gestora' });
   const guest = await createTestUser(db, admin, { role: 'guest', name: 'Caio Convidado' });
   const { admin: otherAdmin } = await seedCompany(db, { name: 'Outra Empresa' });

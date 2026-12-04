@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { lowContrast } from './support/contrast.js';
 import { optionNamed, pickerField } from './support/pickers.js';
-import { getJson, logIn, postJson, seed } from './support/session.js';
+import { getJson, logIn, postJson, postTask, seed } from './support/session.js';
 
 const CLIENT = 'Cliente Ajustável e2e';
 const OTHER_CLIENT = 'Outro Ajustável e2e';
@@ -62,7 +62,7 @@ test.beforeAll(async ({ browser }) => {
       name: PROJECT,
     });
     projectId = project.id;
-    await postJson(page, '/api/v1/tasks', {
+    await postTask(page, {
       boardId: seed.boardId,
       projectId,
       title: 'Ajustável e2e tarefa aberta',

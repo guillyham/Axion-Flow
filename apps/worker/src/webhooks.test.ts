@@ -49,9 +49,15 @@ async function fixture(visible = true, lowerCaseOwner = false) {
     botUserId: lowerCaseOwner ? bot.id.toLowerCase() : bot.id,
     eventTypes: ['task.created', 'task.updated'],
   });
+  const customer = await api('POST', '/clients', { name: 'Webhook client' });
+  const taskProject = await api('POST', '/projects', {
+    clientId: customer.id,
+    name: 'Webhook project',
+  });
   t.clock.advance(1);
   const task = await api('POST', '/tasks', {
     boardId: board.id,
+    projectId: taskProject.id,
     title: 'Webhook task',
     description: '<p>Descrição visível ao bot.</p>',
   });

@@ -4,12 +4,12 @@
 // order is covered by eu-priorities.spec.ts. Perfis de permissão is a tab of the
 // Configurações panel now; config-panel.spec.ts covers it.
 import { expect, test, type Page } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postTask, seed } from './support/session.js';
 
 type Task = { number: number; title: string };
 
 async function newTask(page: Page, data: Record<string, unknown>): Promise<Task> {
-  return postJson<Task>(page, '/api/v1/tasks', { boardId: seed.boardId, ...data });
+  return postTask<Task>(page, { boardId: seed.boardId, ...data });
 }
 
 function euList(page: Page, name: string) {
@@ -82,9 +82,7 @@ test.describe('Eu', () => {
 
     await page.goto('/eu');
     const forMe = euList(page, 'Tarefas para mim');
-    await expect(
-      forMe.getByRole('button', { name: `#${mine.number} ${mine.title}` }),
-    ).toBeVisible();
+    await expect(forMe.getByRole('link', { name: `#${mine.number} ${mine.title}` })).toBeVisible();
     await expect(forMe.getByText(fromMarcio.title)).toBeVisible();
     await expect(forMe.getByText(forMarcio.title)).toHaveCount(0);
 
@@ -101,6 +99,8 @@ test.describe('Eu', () => {
     await expect(created.getByText(forMarcio.title)).toHaveCount(0);
   });
 
+  // The title follows "Ao abrir uma tarefa" (eu-task-open-preference.regression.spec.ts covers
+  // both choices); with the default it goes to the task's tab.
   test('a title opens its tab; ✓ delivers the task and it leaves "Abertas"', async ({ page }) => {
     await logIn(page, seed.userA);
     const { ana } = await people(page);
@@ -108,7 +108,8 @@ test.describe('Eu', () => {
     await page.goto('/eu');
     const forMe = euList(page, 'Tarefas para mim');
 
-    await forMe.getByRole('button', { name: `#${task.number} ${task.title}` }).click();
+    await forMe.getByRole('link', { name: `#${task.number} ${task.title}` }).click();
+    await expect(page).toHaveURL(new RegExp(`/tasks/${task.number}$`));
     await expect
       .poll(
         async () =>
@@ -116,6 +117,7 @@ test.describe('Eu', () => {
             .preferences.taskTabs,
       )
       .toContain(task.number);
+    await page.goto('/eu');
 
     await forMe.getByRole('button', { name: `Entregar a tarefa ${task.number}` }).click();
     await expect(forMe.getByText(task.title)).toHaveCount(0);

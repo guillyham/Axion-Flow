@@ -9,7 +9,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/modals/${name}.png`, import.meta.url));
@@ -65,7 +65,7 @@ async function drag(page: Page, from: Locator, number: number, to: Locator): Pro
 }
 
 async function newTask(page: Page, title: string): Promise<number> {
-  const { number } = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const { number } = await postTask<{ number: number }>(page, {
     boardId: board.id,
     title,
   });

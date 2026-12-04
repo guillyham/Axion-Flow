@@ -6,7 +6,7 @@
 // Screenshots in e2e/screenshots/capacity-occupancy/.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postJson, postTask, seed } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/capacity-occupancy/${name}.png`, import.meta.url));
@@ -106,7 +106,7 @@ for (const theme of ['dark', 'light'] as const)
         timeBehaviour: 'done',
       }));
     const task = (boardId: string, title: string, estimateMinutes: number | null) =>
-      postJson<{ number: number }>(page, '/api/v1/tasks', {
+      postTask<{ number: number }>(page, {
         boardId,
         title,
         estimateMinutes,
@@ -142,7 +142,7 @@ for (const theme of ['dark', 'light'] as const)
     await task(sprintB.id, 'Tarefa do sprint B', 600);
     // An unassigned Backlog task that fits: 4 h more makes the sprint 88%. Its "[REVISÃO]" shows
     // as a chip.
-    const suggested = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+    const suggested = await postTask<{ number: number }>(page, {
       boardId: sprintA.id,
       title: '[REVISÃO] Sugestão de 4 horas',
       estimateMinutes: 240,

@@ -9,7 +9,7 @@ import { and, eq } from 'drizzle-orm';
 import { executeCommand } from '../commands/bus.js';
 import { createBoard } from '../commands/boards.js';
 import { createTask } from '../commands/tasks.js';
-import { as, seedCompany, type TestUser } from '../test/helpers.js';
+import { as, createTestProject, seedCompany, type TestUser } from '../test/helpers.js';
 import { cleanStoredText } from './clean-stored-text.js';
 
 let db: Db;
@@ -37,6 +37,7 @@ async function storeDirtyText() {
   const { board } = result;
   const { result: task } = await executeCommand(db, as(admin), createTask, {
     boardId: board.id,
+    projectId: await createTestProject(db, admin),
     title: 'Nota',
   });
   await db

@@ -8,7 +8,7 @@
 // Screenshots, dark and light, in e2e/screenshots/task-open-preference/.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 /** Named to come last on Equipes, after the two teams below, so the page has to scroll to it. */
 const TEAM = 'Zz Abrir tarefas e2e';
@@ -60,7 +60,7 @@ async function seedViews(page: Page): Promise<void> {
   });
   const task = async (title: string, extra: Record<string, unknown> = {}) =>
     (
-      await postJson<{ number: number }>(page, '/api/v1/tasks', {
+      await postTask<{ number: number }>(page, {
         boardId: board.id,
         title,
         ...extra,

@@ -5,6 +5,7 @@ import { companyDelivery } from './company-topic.js';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -31,6 +32,7 @@ type Who = keyof typeof cookies;
 
 /** Created by the manager, with the member on it. */
 let board: any;
+let projectId: string;
 let doing: any;
 
 const clients: Client[] = [];
@@ -94,6 +96,7 @@ beforeAll(async () => {
   board = await call('manager', 'POST', '/boards', { name: 'Produção' });
   doing = await call('manager', 'POST', `/boards/${board.id}/stages`, { name: 'Fazendo' });
   await call('manager', 'POST', `/boards/${board.id}/members`, { userId: member.id });
+  projectId = await createTestProject(db, admin);
 });
 
 afterAll(async () => {
@@ -107,7 +110,11 @@ describe('the company topic', () => {
     const byOutsider = await onCompanyTopic('outsider');
     const byOtherCompany = await onCompanyTopic('otherAdmin');
 
-    const task = await call('manager', 'POST', '/tasks', { boardId: board.id, title: 'Mover' });
+    const task = await call('manager', 'POST', '/tasks', {
+      boardId: board.id,
+      projectId,
+      title: 'Mover',
+    });
     await call('manager', 'POST', `/tasks/${task.number}/move`, { stageId: doing.id });
     await flush(byMember, byOutsider, byOtherCompany);
 
@@ -129,7 +136,11 @@ describe('the company topic', () => {
   });
 
   it('tells who sees the task that started a board rule that the rule ran, with that task', async () => {
-    const task = await call('manager', 'POST', '/tasks', { boardId: board.id, title: 'Regra' });
+    const task = await call('manager', 'POST', '/tasks', {
+      boardId: board.id,
+      projectId,
+      title: 'Regra',
+    });
     const event = {
       id: newId(),
       companyId: admin.companyId,
@@ -151,7 +162,11 @@ describe('the company topic', () => {
 
   it('says a comment changed on its task, and never sends its text', async () => {
     const byMember = await onCompanyTopic('member');
-    const task = await call('manager', 'POST', '/tasks', { boardId: board.id, title: 'Comentar' });
+    const task = await call('manager', 'POST', '/tasks', {
+      boardId: board.id,
+      projectId,
+      title: 'Comentar',
+    });
     const comment = await call('manager', 'POST', `/tasks/${task.number}/comments`, {
       body: 'Texto que não viaja',
     });
@@ -169,7 +184,11 @@ describe('the company topic', () => {
   it('tells who saw a deleted task’s board that it is gone', async () => {
     const byMember = await onCompanyTopic('member');
     const byOutsider = await onCompanyTopic('outsider');
-    const task = await call('manager', 'POST', '/tasks', { boardId: board.id, title: 'Apagar' });
+    const task = await call('manager', 'POST', '/tasks', {
+      boardId: board.id,
+      projectId,
+      title: 'Apagar',
+    });
     await call('manager', 'DELETE', `/tasks/${task.number}`);
     await flush(byMember, byOutsider);
 
@@ -206,7 +225,11 @@ describe('the company topic', () => {
   it('tells only the person whose task order changed', async () => {
     const byMember = await onCompanyTopic('member');
     const byManager = await onCompanyTopic('manager');
-    const task = await call('member', 'POST', '/tasks', { boardId: board.id, title: 'Minha vez' });
+    const task = await call('member', 'POST', '/tasks', {
+      boardId: board.id,
+      projectId,
+      title: 'Minha vez',
+    });
     await call('member', 'PUT', '/me/task-priorities', { taskNumbers: [task.number] });
     await flush(byMember, byManager);
 

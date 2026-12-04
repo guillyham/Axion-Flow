@@ -2,7 +2,7 @@
 // Márcio's bell lights up with "Ana adicionou você como seguidor de #N", with no reload. The
 // worker writes the notification (apps/worker/src/notifications.ts) and the live socket brings it.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postTask, seed } from './support/session.js';
 
 async function signedIn(browser: Browser, user: typeof seed.userA): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
@@ -24,7 +24,7 @@ test('Ana adds Márcio as a follower and his bell shows it live', async ({ brows
   const bell = marcio.getByRole('banner').getByRole('button', { name: /^Notificações/ });
   await expect(bell).toHaveAccessibleName('Notificações');
 
-  const task = await postJson<{ number: number }>(ana, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(ana, {
     boardId: seed.boardId,
     title: 'Tarefa com seguidor avisado',
   });

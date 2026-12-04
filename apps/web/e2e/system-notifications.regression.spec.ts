@@ -6,7 +6,7 @@
 // Playwright grants the permission (the browser's own prompt cannot be clicked), and an init
 // script records each `new Notification(…)`: a headless browser has no notification centre to look at.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postTask, seed } from './support/session.js';
 
 type ShownNotification = { title: string; body: string; tag: string };
 
@@ -92,7 +92,7 @@ test('with Notificações do sistema on, a new notification reaches the system a
 
   // He goes to another window; Ana assigns him a task.
   await lookAway(marcioPage);
-  const task = await postJson<{ number: number }>(ana, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(ana, {
     boardId: seed.boardId,
     title: 'Conferir notas fiscais de dezembro',
     assigneeIds: [marcio.id],
@@ -134,7 +134,7 @@ test('while Notificações do sistema is off, a new notification only lights the
   await expect(marcioPage.locator('.shell')).toHaveAttribute('data-live', 'live');
   await lookAway(marcioPage);
 
-  await postJson(ana, '/api/v1/tasks', {
+  await postTask(ana, {
     boardId: seed.boardId,
     title: 'Tarefa sem aviso do sistema',
     assigneeIds: [marcio.id],

@@ -21,7 +21,7 @@ test('the task summary names the task’s board, and the name opens that board',
 
   const title = 'Em qual quadro estou';
   const created = await page.request.post('/api/v1/tasks', {
-    data: { boardId: seed.boardId, title },
+    data: { boardId: seed.boardId, projectId: seed.project.id, title },
   });
   expect(created.ok()).toBe(true);
   const { number } = (await created.json()) as { number: number };

@@ -5,6 +5,7 @@ import { asc, count, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -32,6 +33,8 @@ type Who = keyof typeof cookies;
 let board: any;
 /** Created by the admin, with nobody on it: only the admin sees it. */
 let hiddenBoard: any;
+/** Every task belongs to a project; the company's projects are visible to all its people. */
+let projectId: string;
 
 type Reply = { status: number; body: any };
 
@@ -72,7 +75,7 @@ async function eventsOf(entityId: string): Promise<StoredEvent[]> {
 }
 
 async function newTask(body: object, who: Who = 'member'): Promise<any> {
-  const res = await call(who, 'POST', '/tasks', body);
+  const res = await call(who, 'POST', '/tasks', { projectId, ...body });
   expect(res.status).toBe(201);
   return res.body;
 }
@@ -114,6 +117,7 @@ beforeAll(async () => {
   }
   hiddenBoard = (await call('admin', 'POST', '/boards', { name: 'Particular' })).body;
   expect(hiddenBoard.id).toBeDefined();
+  projectId = await createTestProject(db, admin);
 });
 
 afterAll(async () => {
@@ -275,6 +279,7 @@ describe('description and assignees', () => {
       const res = await writing(0, () =>
         call('member', 'POST', '/tasks', {
           boardId: board.id,
+          projectId,
           title: 'Não pode',
           assigneeIds: [member.id, userId],
         }),
@@ -294,7 +299,12 @@ describe('description and assignees', () => {
   test('an inactive person cannot be assigned', async () => {
     const away = await createTestUser(db, admin, { role: 'admin', isActive: false });
     const res = await writing(0, () =>
-      call('member', 'POST', '/tasks', { boardId: board.id, title: 'X', assigneeIds: [away.id] }),
+      call('member', 'POST', '/tasks', {
+        boardId: board.id,
+        projectId,
+        title: 'X',
+        assigneeIds: [away.id],
+      }),
     );
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe('invalid_assignee');
@@ -304,7 +314,7 @@ describe('description and assignees', () => {
     const many = Array.from({ length: 21 }, () => member.id);
     for (const assigneeIds of [many, [member.id, member.id]]) {
       const res = await writing(0, () =>
-        call('member', 'POST', '/tasks', { boardId: board.id, title: 'X', assigneeIds }),
+        call('member', 'POST', '/tasks', { boardId: board.id, projectId, title: 'X', assigneeIds }),
       );
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('validation');
@@ -331,6 +341,7 @@ describe('created from another task', () => {
       const res = await writing(0, () =>
         call('member', 'POST', '/tasks', {
           boardId: board.id,
+          projectId,
           title: 'Não',
           createdFromNumber: number,
         }),

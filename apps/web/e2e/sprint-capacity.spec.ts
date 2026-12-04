@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { pickIn } from './support/pickers.js';
 import { fileURLToPath } from 'node:url';
-import { logIn, postJson, people, getJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 import type { BoardCapacityResponse } from '@rr/shared';
 import { openCompanySettings } from './support/settings.js';
 
@@ -47,7 +47,7 @@ test('team types are editable in settings and over-allocation only warns in assi
   );
   expect(saved.taskTypeIds).toHaveLength(1);
   await page.keyboard.press('Escape');
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: board.id,
     title: 'Capacity warning',
     estimateMinutes: 6000,
@@ -149,7 +149,7 @@ for (const theme of ['dark', 'light'] as const)
         })
       ).ok(),
     ).toBe(true);
-    const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+    const task = await postTask<{ number: number }>(page, {
       boardId: board.id,
       title: `Suggested ${theme}`,
       projectId: project.id,
@@ -281,7 +281,7 @@ test('a QA participant left out of the sprint capacity is listed apart', async (
     data: { userIds: [developer.id, felipe.id] },
   });
   expect(participants.ok()).toBe(true);
-  await postJson(page, '/api/v1/tasks', {
+  await postTask(page, {
     boardId: board.id,
     title: 'Testar o login',
     estimateMinutes: 600,

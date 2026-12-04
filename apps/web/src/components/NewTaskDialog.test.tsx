@@ -120,6 +120,8 @@ const board = {
   allowedBoardActions: ['boards.manage_rules'],
 } as unknown as BoardDetailResponse;
 
+const portal = { id: 'project-portal', name: 'Portal', clientId: 'client-1', isClosed: false };
+
 let container: HTMLDivElement;
 let root: Root;
 let client: QueryClient;
@@ -148,7 +150,7 @@ beforeEach(() => {
     name: rafael.name,
     profile: { permissions: ['tasks.create'] },
   } as never);
-  vi.mocked(api.projects).mockResolvedValue([]);
+  vi.mocked(api.projects).mockResolvedValue([portal] as never);
   vi.mocked(api.clients).mockResolvedValue([]);
   vi.mocked(api.tags).mockResolvedValue([]);
   vi.mocked(api.followablePeople).mockResolvedValue([ana, rafael] as never);
@@ -236,6 +238,16 @@ async function chooseType(name: string) {
   await type_(search, name);
   await press(search, 'Enter');
 }
+
+async function chooseProject(name: string) {
+  await click(container.querySelector('.new-task-chip--project')!);
+  const option = [...document.querySelectorAll('[role="option"]')].find(
+    (each) => each.textContent === name,
+  )!;
+  await click(option);
+}
+
+const projectMessage = () => container.querySelector('.new-task-chips__missing')?.textContent;
 
 test('the header says where the task goes: the board and its column, as two pickers', async () => {
   await open(DOING);
@@ -363,11 +375,14 @@ test('Ctrl+Enter creates the task with each step’s person and hours, then adds
   )!;
   await click(followAna.querySelector('input')!);
 
+  await chooseProject('Portal');
+
   await press(title, 'Enter', { ctrlKey: true });
 
   expect(api.createTask).toHaveBeenCalledWith(
     expect.objectContaining({
       boardId: SPRINT,
+      projectId: portal.id,
       title: 'Cadastro de descontos',
       typeId: web.id,
       estimateMinutes: 480,
@@ -380,4 +395,39 @@ test('Ctrl+Enter creates the task with each step’s person and hours, then adds
   );
   expect(api.addTaskFollower).toHaveBeenCalledWith(64001, ana.id);
   expect(onCreated).toHaveBeenCalled();
+});
+
+test('the project chip has no "no project" choice and no × to clear it', async () => {
+  await open();
+  const chip = container.querySelector('.new-task-chip--project')!;
+  expect(chip.hasAttribute('data-empty')).toBe(true);
+  expect(chip.textContent).toBe('Escolha o projeto');
+
+  await chooseProject('Portal');
+
+  expect(chip.textContent).toBe('Portal');
+  expect(container.querySelector('[aria-label="Limpar o projeto"]')).toBeNull();
+  const options = [...document.querySelectorAll('[role="option"]')].map((each) => each.textContent);
+  expect(options).not.toContain('Sem projeto');
+});
+
+test('Criar tarefa and Ctrl+Enter refuse a task without a project, and say so by its chip', async () => {
+  await open();
+  const title = byLabel<HTMLInputElement>('Título da tarefa');
+  await type_(title, 'Cadastro de descontos');
+  await chooseType('Reunião');
+  const create = [...container.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Criar tarefa',
+  )!;
+
+  await click(create);
+  await press(title, 'Enter', { ctrlKey: true });
+
+  expect(api.createTask).not.toHaveBeenCalled();
+  expect(projectMessage()).toBe('Escolha o projeto da tarefa para criá-la.');
+
+  await chooseProject('Portal');
+  expect(projectMessage()).toBeUndefined();
+  await click(create);
+  expect(api.createTask).toHaveBeenCalledWith(expect.objectContaining({ projectId: portal.id }));
 });

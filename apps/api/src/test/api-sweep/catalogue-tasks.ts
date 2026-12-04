@@ -52,7 +52,10 @@ export const taskRoutes: RouteCase[] = [
   route(
     'POST /api/v1/tasks',
     [api('routes/boards-tasks.test.ts'), api('routes/tasks-a1.test.ts')],
-    async (w) => ({ url: '/tasks', payload: { boardId: w.board.id, title: unique('Tarefa') } }),
+    async (w) => ({
+      url: '/tasks',
+      payload: { boardId: w.board.id, projectId: w.projectId, title: unique('Tarefa') },
+    }),
     outcomes('201 201 403 404 403 404'),
   ),
   route(

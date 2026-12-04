@@ -3,7 +3,7 @@
 // control on screen; when the task's owner ticks "pode editar" for them, their controls appear
 // live and saving works; unticking hides them again. The follower cannot see the task's board.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 const password = 'uma-senha-longa-e2e';
 
@@ -22,7 +22,7 @@ async function followedTask(page: Page, browser: Browser, name: string): Promise
     name: `Quadro fechado ${stamp}`,
   });
   const title = `Tarefa seguida ${stamp}`;
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: board.id,
     title,
   });

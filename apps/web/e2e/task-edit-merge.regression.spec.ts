@@ -1,6 +1,6 @@
 // Exclusive description editing, with independent field merges and safe handoff after saving.
 import { expect, test, type Page } from '@playwright/test';
-import { getJson, logIn, postJson, seed } from './support/session.js';
+import { getJson, logIn, postTask, seed } from './support/session.js';
 
 const original = '<p>Unchanged introduction</p><p>original-value</p><p>Unchanged footer</p>';
 /**
@@ -51,7 +51,7 @@ test('two people editing independent task fields merge automatically', async ({
   browser,
 }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Merge independent fields',
     description: original,
@@ -113,7 +113,7 @@ test('another user cannot edit until Concluir has saved and released the descrip
   browser,
 }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'One editor at a time',
     description: original,
@@ -165,7 +165,7 @@ test('another user cannot edit until Concluir has saved and released the descrip
 
 test('closing the editing tab releases its lock for the other user', async ({ page, browser }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Release on close',
     description: original,

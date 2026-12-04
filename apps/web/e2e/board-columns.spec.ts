@@ -7,7 +7,7 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 type Stage = { id: string; name: string };
 type Board = { id: string; stages: Stage[] };
@@ -40,7 +40,7 @@ test.beforeAll(async ({ browser }) => {
     stageIds[name] = stage.id;
   }
   await postJson(page, `/api/v1/boards/${boardId}/members`, { userId: marcio.id });
-  await postJson(page, '/api/v1/tasks', {
+  await postTask(page, {
     boardId,
     stageId: stageIds.Fazer,
     title: 'Ajustar o layout do boleto',

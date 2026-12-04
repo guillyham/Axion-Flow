@@ -8,6 +8,7 @@ import { and, asc, count, eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -32,6 +33,9 @@ let doneId: string;
 let otherBoard: any;
 let otherStageId: string;
 let privateBoard: any;
+/** Every task belongs to a project: new tasks start in this one... */
+let startingProjectId: string;
+/** ...so that setProject has another one to move them to. */
 let projectId: string;
 let devType: string;
 let revisaoType: string;
@@ -53,7 +57,11 @@ async function bulk(numbers: number[], action: object, who: Who = 'member'): Pro
 }
 
 async function newTask(body: object, who: Who = 'member'): Promise<any> {
-  const res = await call(who, 'POST', '/tasks', { boardId: board.id, ...body });
+  const res = await call(who, 'POST', '/tasks', {
+    boardId: board.id,
+    projectId: startingProjectId,
+    ...body,
+  });
   expect(res.status).toBe(201);
   return res.body;
 }
@@ -92,6 +100,7 @@ beforeAll(async () => {
   t = await buildTestApp();
   ({ app, db } = t);
   ({ admin, member } = await seedCompany(db));
+  startingProjectId = await createTestProject(db, admin);
   colleague = await createTestUser(db, admin, { role: 'member', name: 'Cora Colega' });
   helper = await createTestUser(db, admin, { role: 'member', name: 'Hugo Ajudante' });
   guest = await createTestUser(db, admin, { role: 'guest', name: 'Caio Convidado' });
@@ -438,9 +447,9 @@ describe('fields', () => {
       expect(updates).toHaveLength(3);
     }
 
+    // Every task belongs to a project (owner decision 2026-12-04): clearing it is refused.
     const cleared = await bulk(numbers, { kind: 'setProject', projectId: null });
-    expect(cleared.body.changed).toEqual(numbers);
-    expect((await taskByNumber(numbers[0])).projectId).toBeNull();
+    expect(cleared.status).toBe(400);
   });
 
   test('a project the actor cannot see → 404 for the whole request', async () => {

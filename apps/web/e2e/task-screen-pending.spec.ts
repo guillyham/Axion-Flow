@@ -6,7 +6,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { lowContrast } from './support/contrast.js';
 import { setTheme } from './support/prototype-task.js';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postTask, seed } from './support/session.js';
 
 /** Each popover's button, and the popover's name. */
 const CONTROLS = [
@@ -15,7 +15,7 @@ const CONTROLS = [
 ] as const;
 
 async function createTask(page: Page, title: string): Promise<number> {
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title,
   });

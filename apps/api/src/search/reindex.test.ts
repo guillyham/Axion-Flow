@@ -1,7 +1,13 @@
 // Checkpoint commits survive interruption; later saves use the independent outbox queue.
 import { TEXT_INDEX_VERSION } from './embedding.js';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { buildTestApp, seedCompany, loginAs, type TestApp } from '../test/helpers.js';
+import {
+  buildTestApp,
+  createTestProject,
+  seedCompany,
+  loginAs,
+  type TestApp,
+} from '../test/helpers.js';
 import { enqueueReindex, reindex } from './reindex.js';
 import { searchDatabase } from './index-store.js';
 import { fakeEmbedder } from './fake-embedder.js';
@@ -15,9 +21,11 @@ beforeEach(async () => {
       await t.app.inject({ method: 'POST', url: `/api/v1${path}`, headers: { cookie }, payload })
     ).json();
   const board = await request('/boards', { name: 'Reindex' });
+  const projectId = await createTestProject(t.db, admin);
   for (let i = 0; i < 5; i++)
     await request('/tasks', {
       boardId: board.id,
+      projectId,
       title: `Tarefa ${i}`,
       description: 'Informação sintética',
     });

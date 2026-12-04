@@ -58,6 +58,37 @@ that choice. The next task's title is `[TAG] <main task number> - <main task tit
 the main task again after it was reopened starts a new round of the same steps. On a follow-up,
 a comment can be copied to the main task with its attachments.
 
+### Projeto obrigatório
+
+Every task belongs to a project (owner decision, 2026-12-04), wherever it is created:
+
+- **Nova tarefa**: the project chip starts empty, orange and dashed ("Escolha o projeto"). **Criar
+  tarefa** and Ctrl+Enter refuse to create the task until a project is picked and say so beside
+  the chip ("Escolha o projeto da tarefa para criá-la."). There is no "Sem projeto" choice and no ×
+  to clear it. **Criar e começar outra** keeps the project for the next task.
+- **The task screen** and the bulk **Projeto** action move a task to another project; neither
+  offers "Sem projeto".
+- **The API**: `POST /api/v1/tasks` needs `projectId`; `PATCH /api/v1/tasks/:number` with
+  `projectId: null` and the bulk `setProject` with `projectId: null` are refused. Each answers 400
+  `validation` on `projectId`, "Every task belongs to a project".
+- **Tasks made from another task take its project**: a follow-up takes its main task's, a task
+  created by **Criar em outro quadro** takes its source task's, and **Clonar** keeps the
+  original's. **Criar a partir desta** opens the form with the task's project, which the person may
+  change.
+- **When that task has no project** (saved before this rule, or imported), the follow-up, the
+  automation's task or the clone is still created, without a project, like the task it comes
+  from. A follow-up the person asked for that never appears, or an automation that quietly stopped
+  on older tasks, would surprise more than a task that keeps its source's "no project"; anyone can
+  give it one from the task screen.
+- **Personal automations** never create tasks or change a task's project, so nothing changes for
+  them.
+- **The Runrun.it importer** is the one exception: imports are history, so a task Runrun.it had
+  without a project is imported without one.
+
+Tasks saved without a project before 2026-12-04 or by the importer stay as they are: nothing
+rewrites them, their other fields can still be changed, the task screen reads "Sem projeto" until
+someone picks one, and reports show their project empty.
+
 ## Time tracking, schedules and holidays
 
 People press play on a task; a person has only one task counting at a time, and starting another

@@ -5,7 +5,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { searchColumn } from './support/board.js';
-import { logIn, people, postJson, seed } from './support/session.js';
+import { logIn, people, postTask, seed } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/v2/${name}.png`, import.meta.url));
@@ -77,7 +77,7 @@ test('the bell shows a new notification live and opens its task, marking it read
   await marcio.keyboard.press('Escape');
 
   // Ana assigns Márcio: his bell lights up without a reload.
-  const task = await postJson<{ number: number }>(ana, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(ana, {
     boardId: seed.boardId,
     title: 'Tarefa avisada pelo sino',
     assigneeIds: [marcioPerson.id],
@@ -99,7 +99,7 @@ test('the bell shows a new notification live and opens its task, marking it read
   await expect(bell).toHaveAccessibleName('Notificações');
 
   // "Marcar todas como lidas" clears every unread one.
-  await postJson(ana, '/api/v1/tasks', {
+  await postTask(ana, {
     boardId: seed.boardId,
     title: 'Outra tarefa avisada',
     assigneeIds: [marcioPerson.id],
@@ -121,12 +121,12 @@ test('"Só as minhas" shows only my tasks on the board and is remembered', async
   // holds more than its first 30 cards by now, and new ones go at its end.
   const mine = 'Minhas e2e: só do Márcio';
   const others = 'Minhas e2e: de ninguém';
-  await postJson(ana, '/api/v1/tasks', {
+  await postTask(ana, {
     boardId: seed.boardId,
     title: mine,
     assigneeIds: [marcioPerson.id],
   });
-  await postJson(ana, '/api/v1/tasks', { boardId: seed.boardId, title: others });
+  await postTask(ana, { boardId: seed.boardId, title: others });
 
   await openBoard(marcio);
   await searchColumn(marcio, 'Backlog', 'Minhas e2e');

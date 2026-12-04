@@ -1,7 +1,7 @@
 // Highlight text must contrast with its own background, including legacy marks in the dark theme.
 import { expect, test, type Locator } from '@playwright/test';
 import { contrastRatio } from '../src/theme/contrast.js';
-import { getJson, logIn, postJson, seed } from './support/session.js';
+import { getJson, logIn, postTask, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
 function hex(value: string) {
@@ -30,7 +30,7 @@ test('legacy yellow highlights are readable in the dark theme without editing or
 }) => {
   await logIn(page, seed.userA);
   await page.request.patch('/api/v1/me/preferences', { data: { theme: 'dark' } });
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Legacy highlight contrast',
     description: '<p><mark>Informações</mark></p>',
@@ -46,7 +46,7 @@ test('all palette highlights adapt across themes, including coloured links, with
   page,
 }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number; description: string }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number; description: string }>(page, {
     boardId: seed.boardId,
     title: 'Nested highlight contrast',
     description: ['yellow', 'green', 'blue', 'pink']
@@ -81,7 +81,7 @@ test('custom picker colours preserve selection, contrast while editing, save and
   page,
 }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Custom highlight picker',
     description: '<p><span style="color:var(--color-rich-blue)">Informações</span></p>',

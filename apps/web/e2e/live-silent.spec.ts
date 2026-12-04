@@ -4,7 +4,7 @@
 // reloads the whole task instead, and loses all of that. Each test marks the task screen's element:
 // a screen drawn again would be a new element without the mark.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { logIn, people, postJson, seed } from './support/session.js';
+import { logIn, people, postJson, postTask, seed } from './support/session.js';
 
 type Task = { number: number; title: string };
 
@@ -30,7 +30,7 @@ async function marcioOnTask(browser: Browser, task: Task) {
 
 async function taskForMarcio(page: Page, title: string): Promise<Task> {
   const { marcio } = await people(page);
-  return postJson<Task>(page, '/api/v1/tasks', {
+  return postTask<Task>(page, {
     boardId: seed.boardId,
     title,
     assigneeIds: [marcio.id],

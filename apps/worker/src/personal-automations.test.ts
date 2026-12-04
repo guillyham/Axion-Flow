@@ -18,6 +18,7 @@ import {
 } from '@rr/db';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -49,6 +50,7 @@ const cookies = {} as Record<'admin' | 'owner' | 'colleague', string>;
 type Who = keyof typeof cookies;
 
 let boardId: string;
+let projectId: string;
 let workingId: string;
 let pausedId: string;
 let doneId: string;
@@ -108,7 +110,7 @@ const rule = (
 });
 const save = (who: Who, body: PersonalAutomationBody) => ok(who, 'POST', '/me/automations', body);
 const newTask = (who: Who, body: object = {}) =>
-  ok(who, 'POST', '/tasks', { boardId, title: 'Tarefa', ...body });
+  ok(who, 'POST', '/tasks', { boardId, projectId, title: 'Tarefa', ...body });
 const move = (who: Who, number: number, stageId: string) =>
   ok(who, 'POST', `/tasks/${number}/move`, { stageId });
 const addTag = (tagId: string) => ({ kind: 'add_tags' as const, tagIds: [tagId] });
@@ -181,6 +183,7 @@ beforeAll(async () => {
   tagIds = [];
   for (const name of ['Começou', 'Pausou', 'Terminou', 'Outra'])
     tagIds.push((await ok('admin', 'POST', '/tags', { name })).id);
+  projectId = await createTestProject(db, admin);
 
   handler = createPersonalAutomationHandler({ db, now: () => HANDLED_AT });
 });

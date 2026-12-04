@@ -5,7 +5,7 @@
 // editing session is one Registro entry, and an imported description's first edit shows only the
 // line that changed. The browser's clock is fast-forwarded instead of waiting minutes.
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { getJson, logIn, postJson, seed } from './support/session.js';
+import { getJson, logIn, postTask, seed } from './support/session.js';
 
 /** Runrun.it's list as the importer stores it: no paragraph inside each item. */
 const imported =
@@ -22,7 +22,7 @@ async function setAutosave(page: Page, minutes: number | null) {
 
 /** A new task with the imported description, open on its page, with its saves being counted. */
 async function openImportedTask(page: Page, title: string) {
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title,
     description: imported,

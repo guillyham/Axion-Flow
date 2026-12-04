@@ -3,7 +3,12 @@
 // each as its own command, so one task's refusal never stops the others.
 import { z } from 'zod';
 import { hasAnyField, idInput, isoDateTime, NO_FIELDS_MESSAGE } from './common.js';
-import { nextFollowupResponse, TASK_NUMBER_MAX, taskAssigneeIdsInput } from './task.js';
+import {
+  nextFollowupResponse,
+  TASK_NUMBER_MAX,
+  taskAssigneeIdsInput,
+  taskProjectIdInput,
+} from './task.js';
 
 /** The most tasks one bulk request may name. */
 export const MAX_BULK_TASKS = 500;
@@ -37,7 +42,7 @@ export const bulkTaskAction = z.union([
   z.strictObject({ kind: z.literal('removeAssignees'), userIds: someAssigneeIds }),
   z.strictObject({ kind: z.literal('clearAssignees') }),
   setDatesAction,
-  z.strictObject({ kind: z.literal('setProject'), projectId: idInput.nullable() }),
+  z.strictObject({ kind: z.literal('setProject'), projectId: taskProjectIdInput }),
   z.strictObject({ kind: z.literal('setType'), typeId: idInput.nullable() }),
   z.strictObject({ kind: z.literal('setUrgent'), isUrgent: z.boolean() }),
   z.strictObject({ kind: z.literal('delete') }),

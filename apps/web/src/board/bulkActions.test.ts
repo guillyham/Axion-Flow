@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bulkActionBody, emptyBulkInput } from './bulkActions.js';
+import { bulkActionBody, emptyBulkInput, isBulkInputReady } from './bulkActions.js';
 
 describe('bulkActionBody', () => {
   it('sends the actions that need nothing more as they are', () => {
@@ -39,7 +39,7 @@ describe('bulkActionBody', () => {
     });
   });
 
-  it('sets or clears the project and the type', () => {
+  it('sets the project, or sets or clears the type', () => {
     expect(bulkActionBody('setProject', { ...emptyBulkInput, projectId: 'p1' })).toEqual({
       kind: 'setProject',
       projectId: 'p1',
@@ -47,10 +47,42 @@ describe('bulkActionBody', () => {
     expect(bulkActionBody('setType', emptyBulkInput)).toEqual({ kind: 'setType', typeId: null });
   });
 
+  it('never takes the project away: every task belongs to one', () => {
+    expect(() => bulkActionBody('setProject', emptyBulkInput)).toThrow();
+  });
+
   it('marks or unmarks urgent', () => {
     expect(bulkActionBody('setUrgent', { ...emptyBulkInput, isUrgent: false })).toEqual({
       kind: 'setUrgent',
       isUrgent: false,
     });
+  });
+});
+
+describe('isBulkInputReady', () => {
+  it('moves once a board and a column are picked; the Backlog stands in for the column', () => {
+    expect(isBulkInputReady('move', emptyBulkInput, null)).toBe(false);
+    expect(isBulkInputReady('move', { ...emptyBulkInput, boardId: 'b1' }, null)).toBe(false);
+    expect(isBulkInputReady('move', { ...emptyBulkInput, boardId: 'b1' }, 'backlog')).toBe(true);
+    expect(
+      isBulkInputReady('move', { ...emptyBulkInput, boardId: 'b1', stageId: 's1' }, null),
+    ).toBe(true);
+  });
+
+  it('adds or removes people once someone is picked', () => {
+    expect(isBulkInputReady('addAssignees', emptyBulkInput, null)).toBe(false);
+    expect(isBulkInputReady('removeAssignees', { ...emptyBulkInput, userIds: ['u1'] }, null)).toBe(
+      true,
+    );
+  });
+
+  it('sets the project only once one is picked: there is no "Sem projeto"', () => {
+    expect(isBulkInputReady('setProject', emptyBulkInput, null)).toBe(false);
+    expect(isBulkInputReady('setProject', { ...emptyBulkInput, projectId: 'p1' }, null)).toBe(true);
+  });
+
+  it('needs nothing more for the other actions', () => {
+    expect(isBulkInputReady('delete', emptyBulkInput, null)).toBe(true);
+    expect(isBulkInputReady('setType', emptyBulkInput, null)).toBe(true);
   });
 });

@@ -2,7 +2,7 @@
 // Implementação Web > Teste, and the column's cards follow it; the order is remembered for the
 // board's next column.
 import { expect, test, type Page } from '@playwright/test';
-import { logIn, postJson, seed, typeId } from './support/session.js';
+import { logIn, postJson, postTask, seed, typeId } from './support/session.js';
 
 type Board = { id: string; stages: { id: string; name: string }[] };
 
@@ -13,7 +13,7 @@ async function newTask(
   type: string,
   isUrgent = false,
 ): Promise<void> {
-  await postJson(page, '/api/v1/tasks', {
+  await postTask(page, {
     boardId,
     title,
     typeId: await typeId(page, type),

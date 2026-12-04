@@ -1,6 +1,6 @@
 // One search narrows the whole board, including unloaded tasks and collapsed done columns.
 import { expect, test } from '@playwright/test';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postJson, postTask, seed } from './support/session.js';
 
 test('one board search finds tasks across stages and beyond the loaded page', async ({ page }) => {
   await logIn(page, seed.userA);
@@ -14,14 +14,14 @@ test('one board search finds tasks across stages and beyond the loaded page', as
     timeBehaviour: 'done',
   });
   for (let index = 0; index < 31; index++) {
-    await postJson(page, '/api/v1/tasks', { boardId: board.id, title: `Outra tarefa ${index}` });
+    await postTask(page, { boardId: board.id, title: `Outra tarefa ${index}` });
   }
   for (const [title, stageId] of [
     ['Unificada backlog', undefined],
     ['Unificada trabalhando', working.id],
     ['Unificada entregue', done.id],
   ] as const) {
-    const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+    const task = await postTask<{ number: number }>(page, {
       boardId: board.id,
       title,
     });

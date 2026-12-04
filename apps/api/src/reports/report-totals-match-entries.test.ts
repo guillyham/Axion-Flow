@@ -80,20 +80,21 @@ beforeAll(async () => {
     .insert(boardMembers)
     .values({ boardId: shared, userId: manager.id, companyId: admin.companyId });
 
-  const task = async (boardId: string, projectId?: string) =>
-    (
-      await post(admin, '/tasks', {
-        boardId,
-        title: `Tarefa ${newId()}`,
-        ...(projectId ? { projectId } : {}),
-      })
-    ).id as string;
+  const task = async (boardId: string, projectId: string) =>
+    (await post(admin, '/tasks', { boardId, projectId, title: `Tarefa ${newId()}` })).id as string;
+  // Stands for older data or an import, which may have no project: the app itself makes every
+  // task in a project (owner decision 2026-12-04), so the project is taken off in the database.
+  const taskWithoutProject = async (boardId: string) => {
+    const taskId = await task(boardId, alfaProject);
+    await t.db.update(tasks).set({ projectId: null }).where(eq(tasks.id, taskId));
+    return taskId;
+  };
   const mainTask = await task(shared, alfaProject);
   const taskIds = [
     mainTask,
     await task(shared, betaProject),
     await task(shared, secondAlfaProject),
-    await task(shared),
+    await taskWithoutProject(shared),
     await task(hidden, alfaProject),
     await task(hidden, betaProject),
   ];

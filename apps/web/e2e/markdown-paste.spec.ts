@@ -69,6 +69,7 @@ test('Markdown pasted into a new task becomes headings, a list and a checklist, 
   await pastePlainText(editor, SAMPLE);
   await expectSampleFormatted(editor);
   await page.screenshot({ path: screenshot('new-task-form') });
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   await expect(form).toHaveCount(0);
 

@@ -3,7 +3,7 @@
 // projeto. The projects are made once, through the API, with a word ("Portfólio") no other spec
 // uses, so a search for it shows only these.
 import { expect, test, type Page } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 const CLIENT = 'Cliente Portfólio e2e';
 const SEARCH = 'Portfólio e2e';
@@ -76,7 +76,7 @@ async function seedProjects(page: Page): Promise<void> {
     timeBehaviour: 'done',
   });
   const task = (title: string, extra: Record<string, unknown> = {}) =>
-    postJson<{ number: number }>(page, '/api/v1/tasks', {
+    postTask<{ number: number }>(page, {
       boardId: board.id,
       projectId: main.id,
       title,

@@ -1,11 +1,11 @@
 // Pasted images and their point comments belong inside the description, at the paste position.
 import { expect, test } from '@playwright/test';
-import { getJson, logIn, postJson, seed } from './support/session.js';
+import { getJson, logIn, postTask, seed } from './support/session.js';
 import { pickIn } from './support/pickers.js';
 
 test('keeps and resizes a pasted image between its surrounding text', async ({ page }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Imagem dentro da descrição',
     description: '<p>Antes depois</p>',
@@ -93,6 +93,7 @@ test('a new-task description keeps its pasted image after task creation', async 
     );
   });
   await expect(editor.locator('.inline-task-image img')).toBeVisible();
+  await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   await expect(form).toHaveCount(0);
   const { items } = await getJson<{ items: { number: number; description: string }[] }>(

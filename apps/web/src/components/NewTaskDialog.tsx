@@ -47,6 +47,7 @@ import {
   type NewTaskForm,
   type NewTaskPreset,
 } from './newTaskForm.js';
+import { NewTaskKind } from './NewTaskChips.js';
 import { NewTaskHeader } from './NewTaskHeader.js';
 import { NewTaskWrite } from './NewTaskWrite.js';
 import { chainOfType } from './ruleChain.js';
@@ -127,6 +128,8 @@ function NewTaskFormDialog({
   // "Tarefa #12 criada." after Criar e começar outra, or what failed after the task was created.
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // Creating was refused for want of a project; the chip says so until one is picked.
+  const [isMissingProject, setIsMissingProject] = useState(false);
   const saving = useSaveNewTask();
   const showNotice = useShowNotice();
 
@@ -174,6 +177,11 @@ function NewTaskFormDialog({
   const save = (andNew: boolean) => {
     if (!isReady) return;
     setNotice(null);
+    // Every task belongs to a project (docs/features.md "Projeto obrigatório").
+    if (form.projectId === null) {
+      setIsMissingProject(true);
+      return;
+    }
     const chain = chainOfType(flow.rules, form.typeId);
     const followers = form.followerIds.map((id) => ({
       id,
@@ -241,14 +249,21 @@ function NewTaskFormDialog({
           onBoardChange={changeBoard}
           onStageChange={(stageId) => setForm((current) => withStage(current, stageId))}
           onClose={onClose}
+          kind={
+            <NewTaskKind
+              form={form}
+              types={types}
+              onChange={change}
+              onTypeChange={changeType}
+              isMissingProject={isMissingProject}
+            />
+          }
         />
         <div className="new-task__body">
           <NewTaskWrite
             form={form}
-            types={types}
             titleInput={titleInput}
             onChange={change}
-            onTypeChange={changeType}
             files={files}
             onFilesChange={setFiles}
             onTooLarge={refuseTooLarge}

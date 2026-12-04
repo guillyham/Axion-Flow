@@ -5,7 +5,7 @@
 // "Adicionar alocados" and in the new-task form's Alocados.
 import { expect, test, type Page } from '@playwright/test';
 import { pickIn } from './support/pickers.js';
-import { logIn, people, postJson, seed } from './support/session.js';
+import { logIn, people, postJson, postTask, seed } from './support/session.js';
 
 const stamp = Date.now().toString(36);
 const boardName = `Alocados de quem vê e2e ${stamp}`;
@@ -24,7 +24,7 @@ test.beforeAll(async ({ browser }) => {
   await postJson(page, `/api/v1/boards/${boardId}/members`, { userId: marcio.id, isAdmin: true });
   const removed = await page.request.delete(`/api/v1/boards/${boardId}/members/${ana.id}`);
   expect(removed.status(), 'Ana off the people list').toBe(204);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId,
     title: taskTitle,
   });

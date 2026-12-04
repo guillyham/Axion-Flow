@@ -8,7 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
-import { logIn, people, postJson, seed, typeId } from './support/session.js';
+import { logIn, people, postJson, postTask, seed, typeId } from './support/session.js';
 
 type Board = { id: string; stages: { id: string; name: string; timeBehaviour: string }[] };
 
@@ -107,7 +107,7 @@ test.beforeAll(async ({ browser }) => {
     ],
   };
   for (const { stage, comments = 0, ...body } of tasks) {
-    const made = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+    const made = await postTask<{ number: number }>(page, {
       boardId,
       ...(stage && { stageId: stageIds[stage] }),
       ...body,

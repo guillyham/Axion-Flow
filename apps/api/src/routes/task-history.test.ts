@@ -4,7 +4,13 @@
 import { events, taskTypes, type Db } from '@rr/db';
 import { count } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { buildTestApp, createTestUser, loginAs, seedCompany } from '../test/helpers.js';
+import {
+  buildTestApp,
+  createTestProject,
+  createTestUser,
+  loginAs,
+  seedCompany,
+} from '../test/helpers.js';
 import type { TestApp, TestUser } from '../test/helpers.js';
 
 let t: TestApp;
@@ -18,6 +24,7 @@ type Who = keyof typeof cookies;
 let sprint10: any;
 let sprint11: any;
 let hidden: any;
+let projectId: string;
 let revisaoType: string;
 let testeType: string;
 
@@ -89,6 +96,7 @@ beforeAll(async () => {
     .returning();
   revisaoType = types[0]!.id;
   testeType = types[1]!.id;
+  projectId = await createTestProject(db, admin);
 });
 
 afterAll(async () => {
@@ -99,6 +107,7 @@ describe('GET /tasks/:number/history', () => {
   test('without chain, it is the task alone, oldest first, each entry tagged with its task', async () => {
     const task = await ok('admin', 'POST', '/tasks', {
       boardId: sprint10.id,
+      projectId,
       title: 'Sozinha',
       assigneeIds: [member.id],
     });
@@ -126,7 +135,11 @@ describe('GET /tasks/:number/history', () => {
   });
 
   test('names the stages and boards the moves went through, with what kind of stage each is', async () => {
-    const task = await ok('admin', 'POST', '/tasks', { boardId: sprint10.id, title: 'Etapas' });
+    const task = await ok('admin', 'POST', '/tasks', {
+      boardId: sprint10.id,
+      projectId,
+      title: 'Etapas',
+    });
     await ok('admin', 'POST', `/tasks/${task.number}/move`, { stageId: sprint10.doneId });
 
     const history = await historyOf('member', task.number);
@@ -148,6 +161,7 @@ describe('GET /tasks/:number/history', () => {
   test('draws the redelivery: delivered, follow-up created, reopened, moved to another board, delivered again', async () => {
     const main = await ok('admin', 'POST', '/tasks', {
       boardId: sprint10.id,
+      projectId,
       title: 'Página de preços',
       followups: [{ typeId: revisaoType }, { typeId: testeType }],
     });
@@ -224,6 +238,7 @@ describe('GET /tasks/:number/history', () => {
   test('a second round’s follow-up branches from the main task, after the first round', async () => {
     const main = await ok('admin', 'POST', '/tasks', {
       boardId: sprint10.id,
+      projectId,
       title: 'Duas rodadas',
       followups: [{ typeId: revisaoType }],
     });
@@ -250,6 +265,7 @@ describe('GET /tasks/:number/history', () => {
   test('offers the first follow-up still to be created, from the delivered task', async () => {
     const main = await ok('admin', 'POST', '/tasks', {
       boardId: sprint10.id,
+      projectId,
       title: 'Esperando revisão',
       followups: [{ typeId: revisaoType }],
     });
@@ -270,6 +286,7 @@ describe('GET /tasks/:number/history', () => {
   test('leaves out a follow-up the reader cannot see, and its events', async () => {
     const main = await ok('admin', 'POST', '/tasks', {
       boardId: sprint10.id,
+      projectId,
       title: 'Com segredo',
       followups: [{ typeId: revisaoType }],
     });
@@ -293,7 +310,11 @@ describe('GET /tasks/:number/history', () => {
   });
 
   test('keeps the kind of a stage on a board the reader cannot see, but not its name', async () => {
-    const task = await ok('admin', 'POST', '/tasks', { boardId: hidden.id, title: 'Mudou' });
+    const task = await ok('admin', 'POST', '/tasks', {
+      boardId: hidden.id,
+      projectId,
+      title: 'Mudou',
+    });
     await ok('admin', 'POST', `/tasks/${task.number}/move`, { stageId: hidden.doneId });
     await ok('admin', 'POST', `/tasks/${task.number}/move`, { stageId: hidden.backlogId });
     await moveToBoard(task.number, sprint10);
@@ -310,13 +331,21 @@ describe('GET /tasks/:number/history', () => {
   });
 
   test('answers 404 for a task the reader cannot see', async () => {
-    const task = await ok('admin', 'POST', '/tasks', { boardId: sprint10.id, title: 'Fechada' });
+    const task = await ok('admin', 'POST', '/tasks', {
+      boardId: sprint10.id,
+      projectId,
+      title: 'Fechada',
+    });
 
     expect((await call('outsider', 'GET', `/tasks/${task.number}/history`)).status).toBe(404);
   });
 
   test('writes no event', async () => {
-    const task = await ok('admin', 'POST', '/tasks', { boardId: sprint10.id, title: 'Lida' });
+    const task = await ok('admin', 'POST', '/tasks', {
+      boardId: sprint10.id,
+      projectId,
+      title: 'Lida',
+    });
     const before = await eventCount();
 
     await historyOf('member', task.number);

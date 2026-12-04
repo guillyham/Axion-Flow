@@ -34,10 +34,11 @@ import {
 } from '@rr/db';
 import {
   AppError,
-  createTaskBody,
+  createTaskInput,
   moveTaskBody,
   newId,
   positionBetween,
+  PROJECT_REQUIRED_MESSAGE,
   TASK_NUMBER_MAX,
   updateTaskBody,
   type Actor,
@@ -300,20 +301,52 @@ export async function projectIdFor(tx: Db | Tx, actor: Actor, projectId: string)
   return project.id;
 }
 
+/** Whether `wanted` names `projectId`, ids compared in any case. */
+function isSameProject(projectId: string | null, wanted: string): boolean {
+  return projectId !== null && wanted.toUpperCase() === projectId.toUpperCase();
+}
+
 /**
  * The project a task edit asks for, checked like `projectIdFor`, except that the task's own project
  * sent back unchanged is no change and needs no check: a restricted project hides itself, not the
  * tasks in it (visibility.ts), so whoever edits such a task may keep it there without seeing it.
+ * There is no "no project" to ask for: `updateTaskBody` refuses `null`.
  */
 async function projectIdAfterEdit(
   tx: Tx,
   actor: Actor,
   currentProjectId: string | null,
-  wanted: string | null | undefined,
-): Promise<string | null | undefined> {
-  if (wanted == null) return wanted;
-  if (currentProjectId !== null && wanted.toUpperCase() === currentProjectId.toUpperCase()) {
-    return currentProjectId;
+  wanted: string | undefined,
+): Promise<string | undefined> {
+  if (wanted === undefined) return undefined;
+  if (isSameProject(currentProjectId, wanted)) return currentProjectId!;
+  return projectIdFor(tx, actor, wanted);
+}
+
+/**
+ * The project of a new task. Every task belongs to a project (owner decision 2026-12-04,
+ * docs/features.md "Projeto obrigatório"). The one exception is a task the app makes from a task
+ * saved without a project (a board automation's "Criar em outro quadro"), which takes that task's
+ * "none" rather than not being made. The project of the task it is made from needs no check, as
+ * in `projectIdAfterEdit`: a restricted project hides itself, not its tasks.
+ */
+async function projectIdOfNewTask(
+  tx: Tx,
+  actor: Actor,
+  wanted: string | null,
+  createdFrom: TaskRow | null,
+): Promise<string | null> {
+  if (wanted === null) {
+    if (createdFrom !== null && createdFrom.projectId === null) return null;
+    throw new AppError(
+      'validation',
+      400,
+      { issues: [{ path: 'projectId', message: PROJECT_REQUIRED_MESSAGE }] },
+      PROJECT_REQUIRED_MESSAGE,
+    );
+  }
+  if (createdFrom !== null && isSameProject(createdFrom.projectId, wanted)) {
+    return createdFrom.projectId;
   }
   return projectIdFor(tx, actor, wanted);
 }
@@ -598,7 +631,7 @@ async function assertChainable(tx: Tx, actor: Actor, typeIds: string[]) {
 }
 
 /**
- * Creates a task at the end of a stage. Input: `{ boardId, stageId?, title, projectId?, typeId?,
+ * Creates a task at the end of a stage. Input: `{ boardId, stageId?, title, projectId, typeId?,
  * desiredStartAt?, desiredDueAt?, isUrgent?, number?, description?, assigneeIds?,
  * createdFromNumber?, followups?, applyChainRule?, estimateMinutes?, isOngoing? }` (an estimate
  * or ongoing, not both); without `stageId`, the board's first column (its Backlog, while it has
@@ -610,7 +643,7 @@ async function assertChainable(tx: Tx, actor: Actor, typeIds: string[]) {
  * and the importer. Guard point `task.create`: the guards get the whole new task (a `TaskRow`).
  *
  * Board, stage, project, type or `createdFromNumber` task not visible → `not_found`; a stage of
- * another board → `validation`; a number already in use → `conflict`; someone who may not be
+ * another board, or no project (`projectIdOfNewTask`) → `validation`; a number already in use → `conflict`; someone who may not be
  * assigned → `invalid_assignee`; without a rule, a `followups` type that does not chain →
  * `invalid_followup`.
  * Emits `task.created` (with the chain in `after.followups` when there is one, and
@@ -618,7 +651,7 @@ async function assertChainable(tx: Tx, actor: Actor, typeIds: string[]) {
  */
 export const createTask = defineCommand({
   name: 'tasks.create',
-  input: createTaskBody,
+  input: createTaskInput,
   guardPoint: 'task.create',
   async run(tx, ctx, input, io) {
     const { actor } = ctx;
@@ -629,13 +662,12 @@ export const createTask = defineCommand({
     }
     const { board, stage } = await lockTargetStage(tx, actor, input.boardId, input.stageId);
 
-    const projectId =
-      input.projectId === null ? null : await projectIdFor(tx, actor, input.projectId);
-    const typeId = input.typeId === null ? null : await typeIdFor(tx, actor, input.typeId);
     const createdFrom =
       input.createdFromNumber === undefined
         ? null
         : await visibleTaskByNumber(tx, actor, input.createdFromNumber);
+    const projectId = await projectIdOfNewTask(tx, actor, input.projectId, createdFrom);
+    const typeId = input.typeId === null ? null : await typeIdFor(tx, actor, input.typeId);
     await assertCanBeAssigned(tx, actor, board.id, input.assigneeIds);
     // A chain step's person is checked the same way now, and again when its task is created.
     await assertCanBeAssigned(tx, actor, board.id, plannedAssigneesOf(input.followupDetails));

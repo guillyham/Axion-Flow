@@ -8,6 +8,7 @@ import { createBoard, createStage } from '../commands/boards.js';
 import {
   actorFor,
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -26,6 +27,8 @@ let stageId: string;
 let reviewTypeId: string;
 let webTypeId: string;
 let testTypeId: string;
+/** Every task belongs to a project; the tests' tasks all go into this one. */
+let projectId: string;
 
 type Reply = { status: number; body: any };
 
@@ -40,7 +43,7 @@ async function post(who: TestUser, path: string, payload: unknown): Promise<Repl
 }
 
 async function newTask(title: string, typeId: string | null, isUrgent = false): Promise<number> {
-  const res = await post(admin, '/tasks', { boardId, title, typeId, isUrgent });
+  const res = await post(admin, '/tasks', { boardId, projectId, title, typeId, isUrgent });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   const moved = await post(admin, `/tasks/${res.body.number}/move`, { stageId });
   expect(moved.status, JSON.stringify(moved.body)).toBe(200);
@@ -66,6 +69,7 @@ beforeAll(async () => {
   ({ app, db } = t);
   const seeded = await seedCompany(db);
   admin = seeded.admin;
+  projectId = await createTestProject(db, admin);
   outsider = await createTestUser(db, admin, { name: 'Fora do Quadro' });
   for (const user of [admin, outsider]) cookies.set(user.id, await loginAs(app, user));
 

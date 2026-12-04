@@ -2,7 +2,7 @@
 // first rows. The field is centred with a transform, which makes it a stacking layer of its own at
 // level 0, and the tab strip comes later in the page, so its tabs were painted over the results.
 import { expect, test } from '@playwright/test';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postTask, seed } from './support/session.js';
 
 test('the search results are drawn over the open task tabs', async ({ page }) => {
   await logIn(page, seed.userA);
@@ -10,7 +10,7 @@ test('the search results are drawn over the open task tabs', async ({ page }) =>
   const opened: { number: number; title: string }[] = [];
   for (let index = 1; index <= 6; index++) {
     opened.push(
-      await postJson(page, '/api/v1/tasks', {
+      await postTask(page, {
         boardId: seed.boardId,
         title: `Busca por cima das abas ${index}`,
       }),

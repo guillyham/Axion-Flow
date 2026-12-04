@@ -8,13 +8,15 @@ import { addBoardMember, createBoard, createStage } from '../commands/boards.js'
 import { createComment } from '../commands/comments.js';
 import { createFollowup } from '../commands/followups.js';
 import { createTask, moveTask } from '../commands/tasks.js';
-import { actorFor, seedCompany, type TestUser } from './helpers.js';
+import { actorFor, createTestProject, seedCompany, type TestUser } from './helpers.js';
 
 export type TaskWorld = {
   db: Db;
   admin: TestUser;
   member: TestUser;
   boardId: string;
+  /** The project `newTask` puts tasks in: every task belongs to one. */
+  projectId: string;
   backlogId: string;
   doneId: string;
   revisaoTypeId: string;
@@ -53,14 +55,17 @@ export async function createTaskWorld(db: Db): Promise<TaskWorld> {
   const revisaoTypeId = typeRows[0]!.id;
   const testeTypeId = typeRows[1]!.id;
 
+  const projectId = await createTestProject(db, admin);
+
   const newTask = (input: Record<string, unknown> = {}) =>
-    run(createTask, { boardId: board.id, title: 'Uma tarefa', ...input });
+    run(createTask, { boardId: board.id, projectId, title: 'Uma tarefa', ...input });
 
   return {
     db,
     admin,
     member,
     boardId: board.id,
+    projectId,
     backlogId: stages[0]!.id,
     doneId: done.id,
     revisaoTypeId,

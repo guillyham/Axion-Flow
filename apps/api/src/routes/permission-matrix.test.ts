@@ -10,6 +10,7 @@ import { newId, permissionKeyList, type PermissionKey } from '@rr/shared';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -30,6 +31,8 @@ let boardId: string;
 let backlogId: string;
 let workingId: string;
 let deliveredId: string;
+/** Every task belongs to a project; the matrix's tasks all go into this one. */
+let taskProjectId: string;
 
 type Reply = { status: number; body: any };
 
@@ -68,6 +71,7 @@ const unique = (prefix: string) => `${prefix} ${++sequence}`;
 async function adminTask(opts: { own?: boolean; stageId?: string } = {}): Promise<number> {
   const task = await asAdmin('POST', '/tasks', {
     boardId,
+    projectId: taskProjectId,
     title: unique('Tarefa'),
     ...(opts.own ? { assigneeIds: [probe.id] } : {}),
   });
@@ -134,7 +138,7 @@ const rows: { permission: PermissionKey; action: () => Promise<Action> }[] = [
     action: async () => ({
       method: 'POST',
       path: '/tasks',
-      payload: { boardId, title: unique('Nova') },
+      payload: { boardId, projectId: taskProjectId, title: unique('Nova') },
     }),
   },
   {
@@ -258,6 +262,7 @@ beforeAll(async () => {
   t = await buildTestApp();
   app = t.app;
   ({ admin } = await seedCompany(t.db));
+  taskProjectId = await createTestProject(t.db, admin);
   probe = await createTestUser(t.db, admin, { role: 'member', name: 'Sonda' });
   adminCookie = await loginAs(app, admin);
   probeCookie = await loginAs(app, probe);
@@ -361,11 +366,10 @@ describe('a follower × a task on a board they cannot see', () => {
     follower = await loginAs(app, person);
     const hidden = await asAdmin('POST', '/boards', { name: unique('Quadro fechado') });
     hiddenBoardId = hidden.id;
-    number = (await asAdmin('POST', '/tasks', { boardId: hiddenBoardId, title: 'Seguida mx9' }))
-      .number;
-    hiddenTaskNumber = (
-      await asAdmin('POST', '/tasks', { boardId: hiddenBoardId, title: 'Escondida mx9' })
-    ).number;
+    const onHiddenBoard = (title: string) =>
+      asAdmin('POST', '/tasks', { boardId: hiddenBoardId, projectId: taskProjectId, title });
+    number = (await onHiddenBoard('Seguida mx9')).number;
+    hiddenTaskNumber = (await onHiddenBoard('Escondida mx9')).number;
     await asAdmin('POST', `/tasks/${number}/followers`, { userId: followerId });
   });
 
@@ -502,6 +506,7 @@ describe('editing a task and granting "pode editar" × who the person is to the 
     });
     const created = await call(cookies.owner, 'POST', '/tasks', {
       boardId: closed.id,
+      projectId: taskProjectId,
       title: 'Da dona',
     });
     number = created.body.number;

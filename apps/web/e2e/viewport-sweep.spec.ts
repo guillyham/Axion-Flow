@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { moveToTopOfColumn } from './support/board.js';
 import { layoutProblems } from './support/layout-problems.js';
 import { pickerField } from './support/pickers.js';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
 const VIEWPORTS = [
@@ -461,7 +461,7 @@ async function seedTasks(page: Page): Promise<number> {
   const { ana } = await people(page);
   const workedOn = await today(page);
   const task = async (title: string, estimateMinutes: number, workedSeconds: number) => {
-    const made = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+    const made = await postTask<{ number: number }>(page, {
       boardId: seed.boardId,
       title,
       assigneeIds: [ana.id],
@@ -512,7 +512,7 @@ async function seedSprint(page: Page): Promise<string> {
     data: { userIds: [ana.id] },
   });
   expect(participants.ok()).toBe(true);
-  await postJson(page, '/api/v1/tasks', {
+  await postTask(page, {
     boardId: board.id,
     title: LONG_TITLE,
     assigneeIds: [ana.id],

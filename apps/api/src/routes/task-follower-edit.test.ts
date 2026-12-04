@@ -8,6 +8,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -59,6 +60,8 @@ async function eventsOfType(taskId: string, type: string): Promise<StoredEvent[]
 
 /** A board where Carla (creator) and Otto (onBoard) are members and Bruno is its admin. */
 let board: any;
+/** Every task belongs to a project; the tests' tasks all go into this one. */
+let projectId: string;
 /** Carla's task, followed by Fábio (no grant) and Gil (granted in beforeAll). */
 let task: any;
 
@@ -68,6 +71,7 @@ beforeAll(async () => {
   t = await buildTestApp();
   ({ app, db } = t);
   ({ admin } = await seedCompany(db));
+  projectId = await createTestProject(db, admin);
   people.creator = await createTestUser(db, admin, { role: 'member', name: 'Carla Criadora' });
   people.boardAdmin = await createTestUser(db, admin, { role: 'manager', name: 'Bruno Admin' });
   people.onBoard = await createTestUser(db, admin, { role: 'member', name: 'Otto No Quadro' });
@@ -84,7 +88,11 @@ beforeAll(async () => {
   await made(`/boards/${board.id}/members`, { userId: people.creator.id });
   await made(`/boards/${board.id}/members`, { userId: people.onBoard.id });
   await made(`/boards/${board.id}/members`, { userId: people.boardAdmin.id, isAdmin: true });
-  task = await made('/tasks', { boardId: board.id, title: 'Tarefa da Carla' }, 'creator');
+  task = await made(
+    '/tasks',
+    { boardId: board.id, projectId, title: 'Tarefa da Carla' },
+    'creator',
+  );
   await made(`/tasks/${task.number}/followers`, { userId: people.follower.id });
   await made(`/tasks/${task.number}/followers`, { userId: people.granted.id });
   const granted = await call('admin', 'PATCH', grantPath(people.granted.id), { canEdit: true });
@@ -140,7 +148,11 @@ describe('the followers list', () => {
 describe('giving and taking "pode editar"', () => {
   test('granting answers the follower and records task.follower_edit_granted', async () => {
     const someone = await createTestUser(db, admin, { role: 'member', name: 'Nina Nova' });
-    const fresh = await made('/tasks', { boardId: board.id, title: 'Outra da Carla' }, 'creator');
+    const fresh = await made(
+      '/tasks',
+      { boardId: board.id, projectId, title: 'Outra da Carla' },
+      'creator',
+    );
     await made(`/tasks/${fresh.number}/followers`, { userId: someone.id });
 
     const res = await call('creator', 'PATCH', grantPath(someone.id, fresh.number), {
@@ -161,7 +173,11 @@ describe('giving and taking "pode editar"', () => {
 
   test('revoking records task.follower_edit_revoked; the same value again records nothing', async () => {
     const someone = await createTestUser(db, admin, { role: 'member', name: 'Rui Revogado' });
-    const fresh = await made('/tasks', { boardId: board.id, title: 'Mais uma' }, 'creator');
+    const fresh = await made(
+      '/tasks',
+      { boardId: board.id, projectId, title: 'Mais uma' },
+      'creator',
+    );
     await made(`/tasks/${fresh.number}/followers`, { userId: someone.id });
     await call('boardAdmin', 'PATCH', grantPath(someone.id, fresh.number), { canEdit: true });
 

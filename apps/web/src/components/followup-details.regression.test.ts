@@ -8,7 +8,12 @@ const chain = [
 ];
 
 test('an untouched follow-up title is not sent, so the server writes it with the main task number', () => {
-  const form = { ...emptyForm({ boardId: 'board' }), title: 'Ship it', usesChainRule: true };
+  const form = {
+    ...emptyForm({ boardId: 'board' }),
+    projectId: 'project',
+    title: 'Ship it',
+    usesChainRule: true,
+  };
 
   expect(createBody(form, undefined, chain).followupDetails).toEqual([
     { typeId: 'review', maxDurationMinutes: 60 },
@@ -20,6 +25,7 @@ test('an untouched follow-up title is not sent, so the server writes it with the
 test('typed follow-up titles and durations are sent', () => {
   const form = {
     ...emptyForm({ boardId: 'board' }),
+    projectId: 'project',
     title: 'Changed',
     usesChainRule: true,
     followupDetails: { review: { title: 'Read carefully', maxDurationMinutes: 95 } },
@@ -42,6 +48,7 @@ test('a default title strips the prefixes of a main task that is itself a follow
 test('follow-up hours and minutes survive creation without losing the typed text', () => {
   const form = {
     ...emptyForm({ boardId: 'board' }),
+    projectId: 'project',
     title: 'Ship',
     typeId: 'type',
     usesChainRule: true,
@@ -70,6 +77,7 @@ test('the person picked for a step goes with it; a step left to nobody sends no 
   ];
   const form = {
     ...emptyForm({ boardId: 'board' }),
+    projectId: 'project',
     title: 'Ship',
     typeId: 'type',
     usesChainRule: true,

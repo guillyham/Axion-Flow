@@ -15,7 +15,12 @@ const miniWindow = (page: Page, number: number) =>
 
 async function createTask(page: Page, title: string): Promise<number> {
   const response = await page.request.post('/api/v1/tasks', {
-    data: { boardId: seed.boardId, title, typeId: await typeId(page, 'Desenvolvimento') },
+    data: {
+      boardId: seed.boardId,
+      projectId: seed.project.id,
+      title,
+      typeId: await typeId(page, 'Desenvolvimento'),
+    },
   });
   expect(response.ok()).toBe(true);
   return ((await response.json()) as { number: number }).number;

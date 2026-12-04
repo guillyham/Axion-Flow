@@ -7,6 +7,7 @@ import { deliverTask } from '../commands/deliver.js';
 import {
   as,
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -28,6 +29,8 @@ let deliveredBoletoTask: any;
 let descriptionOnlyTask: any;
 let privateTask: any;
 let pixTask: any;
+/** Every task belongs to a project; the tests' tasks all go into this one. */
+let projectId: string;
 
 type Reply = { status: number; body: any };
 
@@ -48,7 +51,7 @@ async function search(who: Who, query: string): Promise<any> {
 }
 
 async function newTask(boardId: string, fields: object): Promise<any> {
-  const res = await call('admin', 'POST', '/tasks', { boardId, ...fields });
+  const res = await call('admin', 'POST', '/tasks', { boardId, projectId, ...fields });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   return res.body;
 }
@@ -59,6 +62,7 @@ beforeAll(async () => {
   t = await buildTestApp();
   ({ app, db } = t);
   ({ admin, member } = await seedCompany(db));
+  projectId = await createTestProject(db, admin);
   const guest = await createTestUser(db, admin, { role: 'guest', name: 'Caio Convidado' });
   const { admin: otherAdmin } = await seedCompany(db, { name: 'Outra Empresa' });
   for (const [who, user] of Object.entries({ admin, member, guest, otherAdmin })) {

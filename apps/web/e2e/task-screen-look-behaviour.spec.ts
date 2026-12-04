@@ -4,7 +4,7 @@
 // description saves by itself with "Salvo há …", and the top row copies the link. Projeto, Quadro
 // and Tipo in the summary: task-summary-layout.spec.ts.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 type Task = {
   number: number;
@@ -28,9 +28,7 @@ function dayOfThisMonth(day: number): { button: string; chip: string } {
 }
 
 async function createTask(page: Page, title: string): Promise<number> {
-  return (
-    await postJson<{ number: number }>(page, '/api/v1/tasks', { boardId: seed.boardId, title })
-  ).number;
+  return (await postTask<{ number: number }>(page, { boardId: seed.boardId, title })).number;
 }
 
 async function readTask(page: Page, number: number): Promise<Task> {
@@ -229,7 +227,7 @@ test('the top row copies the task link, and opens the task in its window from th
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await logIn(page, seed.userA);
   const { ana } = await people(page);
-  const number = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const number = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Copiar o link',
     assigneeIds: [ana.id],

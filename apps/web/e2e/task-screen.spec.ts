@@ -44,6 +44,7 @@ async function createTask(page: Page, title: string, assigneeId: string): Promis
   const res = await page.request.post('/api/v1/tasks', {
     data: {
       boardId: seed.boardId,
+      projectId: seed.project.id,
       title,
       typeId: await typeId(page, 'Desenvolvimento'),
       assigneeIds: [assigneeId],

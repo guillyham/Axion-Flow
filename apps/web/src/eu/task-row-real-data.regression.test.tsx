@@ -3,12 +3,24 @@
 // (#64186 had 0h33 counted of 12h), and no comment count: the row read stubs. It now shows the
 // task's own estimate and comments, and the time its board counts.
 import type { TaskResponse } from '@rr/shared';
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeAll, describe, expect, test } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import '../i18n/index.js';
 import { taskCountsOf } from './taskCounts.js';
 import { TaskRow, type TaskRowProps } from './TaskRow.js';
+
+// The title is a router link; outside a router it is drawn as a plain link to the task.
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, to, params, ...rest }: Record<string, unknown>) => {
+    const number = (params as { number?: string } | undefined)?.number ?? '';
+    return (
+      <a href={(to as string).replace('$number', number)} {...rest}>
+        {children as ReactNode}
+      </a>
+    );
+  },
+}));
 
 let root: Root | undefined;
 let container: HTMLElement;
@@ -49,7 +61,6 @@ function show(props: Partial<TaskRowProps>) {
     due: null,
     isRunning: false,
     canDeliver: false,
-    onOpen: noop,
     onTogglePlay: noop,
     onDeliver: noop,
     ...props,

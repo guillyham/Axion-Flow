@@ -2,17 +2,20 @@
 // owner 2026-12-04): the form is built around the board's automations, and this task is the first
 // step of the flow its type follows. Before a type, "Qual o trabalho?" (NewTaskTypeChooser). After:
 // the switch that makes the task follow the board's chain rule (opt-in per task, owner 2026-11-29),
-// where the rule comes from, the steps (NewTaskSteps) and the hours Capacidade will count
-// (NewTaskHours). Board admins open Automações over the form, which keeps everything typed.
+// where the rule comes from (in the (?) beside Fluxo, owner 2026-12-04), the steps (NewTaskSteps)
+// and the hours Capacidade will count (NewTaskHours). Board admins open Automações over the form,
+// from the link at the column's foot, which keeps everything typed.
 import type {
   BoardAutomationResponse,
   BoardDetailResponse,
   ChainRuleResponse,
   TaskTypeResponse,
 } from '@rr/shared';
-import { Trans, useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { useOpenBoardSettings } from '../board-settings/BoardSettingsDialog.js';
 import { canOnBoard } from '../permissions/can.js';
+import { HelpTip } from './HelpTip.js';
 import { estimateChanges } from '../task/estimate.js';
 import { Bolt } from './icons.js';
 import { flowOfType, hoursSummary, otherBoardSteps } from './newTaskFlowRules.js';
@@ -75,24 +78,17 @@ export function NewTaskFlow({
           <Bolt />
         </span>
         <h3 className="flow__title">{t('newTask.flow.title')}</h3>
+        <HelpTip
+          field={t('newTask.flow.title')}
+          text={ruleExplanation(type.name, hasRule, board, t)}
+        />
+        <span className="flow__head-gap" />
         <FollowSwitch
           isOn={form.usesChainRule && hasRule}
           isDisabled={!hasRule}
           onChange={(usesChainRule) => onChange({ usesChainRule })}
         />
       </div>
-      <p className="flow__rule">
-        {hasRule ? (
-          <Trans
-            i18nKey="newTask.flow.rule"
-            values={{ type: type.name }}
-            components={{ b: <strong /> }}
-          />
-        ) : (
-          t('newTask.flow.noRule')
-        )}{' '}
-        {board && <RuleSource board={board} />}
-      </p>
       {hasRule && !form.usesChainRule && (
         <p className="flow__off">{t('newTask.flow.off', { count: ruleChain.length })}</p>
       )}
@@ -109,6 +105,7 @@ export function NewTaskFlow({
         hasNextSteps={shownChain.length > 0}
         isSprint={board?.isSprint ?? false}
       />
+      {board && canOnBoard(board, 'boards.manage_rules') && <OpenAutomations boardId={board.id} />}
     </aside>
   );
 }
@@ -145,16 +142,31 @@ function FollowSwitch({
  * settings over the form, which stays open below with everything typed; saving a rule there
  * updates the flow here.
  */
-function RuleSource({ board }: { board: BoardDetailResponse }) {
+/**
+ * What the (?) beside Fluxo says: where the steps come from, and for someone who cannot change the
+ * board's automations, who can.
+ */
+function ruleExplanation(
+  typeName: string,
+  hasRule: boolean,
+  board: BoardDetailResponse | undefined,
+  t: TFunction,
+): string {
+  const rule = hasRule ? t('newTask.flow.rule', { type: typeName }) : t('newTask.flow.noRule');
+  if (!board || canOnBoard(board, 'boards.manage_rules')) return rule;
+  return `${rule} ${t('newTask.flow.askAdmin')}`;
+}
+
+/** "Ver em Automações", for board admins: opens Automações over the form. */
+function OpenAutomations({ boardId }: { boardId: string }) {
   const { t } = useTranslation();
   const openSettings = useOpenBoardSettings();
-  if (!canOnBoard(board, 'boards.manage_rules')) return <>{t('newTask.flow.askAdmin')}</>;
   return (
     <button
       type="button"
       className="link-button flow__automations"
       aria-haspopup="dialog"
-      onClick={() => openSettings(board.id, 'automations')}
+      onClick={() => openSettings(boardId, 'automations')}
     >
       {t('newTask.flow.openAutomations')}
     </button>

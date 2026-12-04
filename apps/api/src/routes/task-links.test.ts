@@ -3,7 +3,13 @@
 import { tasks, type Db } from '@rr/db';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { buildTestApp, loginAs, seedCompany, type TestApp } from '../test/helpers.js';
+import {
+  buildTestApp,
+  createTestProject,
+  loginAs,
+  seedCompany,
+  type TestApp,
+} from '../test/helpers.js';
 
 let t: TestApp;
 let app: FastifyInstance;
@@ -14,6 +20,7 @@ type Who = keyof typeof cookies;
 /** Tasks by title: on the shared board unless the name says "secret" (a board the member is not on). */
 const numbers = {} as Record<string, number>;
 let sharedBoardId: string;
+let projectId: string;
 
 async function call(who: Who, path: string): Promise<{ status: number; body: any }> {
   const res = await app.inject({
@@ -35,6 +42,11 @@ async function post(who: Who, path: string, payload: object): Promise<any> {
   return res.json();
 }
 
+/** A task made by the admin, in the test project (every task belongs to a project). */
+async function newTask(payload: object): Promise<any> {
+  return post('admin', '/tasks', { projectId, ...payload });
+}
+
 const titlesOf = (body: any) => body.items.map((item: any) => item.title);
 
 beforeAll(async () => {
@@ -45,30 +57,27 @@ beforeAll(async () => {
   cookies.admin = await loginAs(app, admin);
   cookies.member = await loginAs(app, member);
   cookies.otherAdmin = await loginAs(app, otherAdmin);
+  projectId = await createTestProject(db, admin);
 
   const shared = await post('admin', '/boards', { name: 'Produto' });
   await post('admin', `/boards/${shared.id}/members`, { userId: member.id });
   const secret = await post('admin', '/boards', { name: 'Diretoria' });
   for (const title of ['Transferência de Cadastros - API', 'Transferência de Cadastros - Param']) {
-    numbers[title] = (await post('admin', '/tasks', { boardId: shared.id, title })).number;
+    numbers[title] = (await newTask({ boardId: shared.id, title })).number;
   }
-  numbers.secret = (
-    await post('admin', '/tasks', { boardId: secret.id, title: 'Transferência secreta' })
-  ).number;
+  numbers.secret = (await newTask({ boardId: secret.id, title: 'Transferência secreta' })).number;
 
   // For the filters: a second board the member is on, a closed task, and one assigned to them.
   sharedBoardId = shared.id;
   const sprint = await post('admin', '/boards', { name: 'Sprint 2' });
   await post('admin', `/boards/${sprint.id}/members`, { userId: member.id });
   numbers.otherBoard = (
-    await post('admin', '/tasks', { boardId: sprint.id, title: 'Filtro em outro quadro' })
+    await newTask({ boardId: sprint.id, title: 'Filtro em outro quadro' })
   ).number;
-  numbers.closed = (
-    await post('admin', '/tasks', { boardId: shared.id, title: 'Filtro já entregue' })
-  ).number;
+  numbers.closed = (await newTask({ boardId: shared.id, title: 'Filtro já entregue' })).number;
   await db.update(tasks).set({ isClosed: true }).where(eq(tasks.number, numbers.closed!));
   numbers.mine = (
-    await post('admin', '/tasks', {
+    await newTask({
       boardId: shared.id,
       title: 'Filtro com o membro',
       assigneeIds: [member.id],

@@ -58,6 +58,7 @@ async function fixture() {
   const secretTask = await api('POST', '/tasks', {
     boardId: hidden.id,
     title: 'Autenticação especial oculta',
+    projectId: project.id,
     description: '<p>Não revelar este trecho.</p>',
   });
   await api('PATCH', `/tasks/${task.number}`, { title: 'Autenticação especial MCP revisada' });

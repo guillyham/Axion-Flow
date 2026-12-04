@@ -51,9 +51,17 @@ async function show(dragged: number[]) {
       </QueryClientProvider>,
     );
   });
-  // The saved order arrives a moment after the first render.
+  // The saved order arrives a moment after the first render, and the screen shows it a moment
+  // after the cache has it: wait until it is on the screen, not for one timer tick, which under the
+  // full suite's load was sometimes too soon (main, 2026-12-04: the drag then saved without the
+  // task that was not loaded).
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await vi.waitFor(() => {
+      const saved = client.getQueryData<{ taskNumbers: number[] }>(euKeys.priorities);
+      if (saved === undefined || shownOrder() !== saved.taskNumbers.join(',')) {
+        throw new Error('saved order not shown yet');
+      }
+    });
   });
 }
 

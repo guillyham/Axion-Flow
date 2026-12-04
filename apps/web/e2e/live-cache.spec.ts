@@ -4,12 +4,12 @@
 // change. Each test changes something in another person's browser and expects it on screen with
 // no reload.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { logIn, people, postJson, seed } from './support/session.js';
+import { logIn, people, postTask, seed } from './support/session.js';
 
 type Task = { number: number; title: string };
 
 async function newTask(page: Page, title: string, assigneeIds: string[]): Promise<Task> {
-  return postJson<Task>(page, '/api/v1/tasks', { boardId: seed.boardId, title, assigneeIds });
+  return postTask<Task>(page, { boardId: seed.boardId, title, assigneeIds });
 }
 
 async function rename(page: Page, task: Task, title: string): Promise<void> {

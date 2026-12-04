@@ -1,6 +1,6 @@
 // Opening a teammate from Equipes uses that person's tasks and the viewer's access rules.
 import { expect, test, type Page } from '@playwright/test';
-import { logIn, people, postJson, seed } from './support/session.js';
+import { logIn, people, postJson, postTask, seed } from './support/session.js';
 
 async function setup(page: Page) {
   await logIn(page, seed.userA);
@@ -23,7 +23,7 @@ async function setup(page: Page) {
     [shared, `${prefix} visível`],
     [hidden, `${prefix} sigilosa`],
   ] as const) {
-    const task = await postJson<{ number: number; title: string }>(page, '/api/v1/tasks', {
+    const task = await postTask<{ number: number; title: string }>(page, {
       boardId: board.id,
       title,
       assigneeIds: [ana.id],

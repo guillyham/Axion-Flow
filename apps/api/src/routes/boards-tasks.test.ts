@@ -4,6 +4,7 @@ import { asc, count, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -14,7 +15,11 @@ import {
 const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
 test('a stale task save returns 409 with the saved values and leaves both texts available', async () => {
-  const created = await call('manager', 'POST', '/tasks', { boardId: board.id, title: 'Original' });
+  const created = await call('manager', 'POST', '/tasks', {
+    boardId: board.id,
+    projectId,
+    title: 'Original',
+  });
   expect(created.status).toBe(201);
   const version = created.body.version;
   expect(typeof version).toBe('string');
@@ -59,6 +64,9 @@ let board: any;
 let backlog: any;
 let doing: any;
 let done: any;
+/** Every task belongs to a project: one in the main company, one in the other. */
+let projectId: string;
+let otherProjectId: string;
 
 type Reply = { status: number; body: any };
 
@@ -137,8 +145,13 @@ async function newStage(boardId: string, body: object, who: Caller = 'manager'):
   return res.body;
 }
 
+/** The project a caller's new tasks go to: the one in the caller's own company. */
+function projectFor(who: Caller): string {
+  return who === 'otherAdmin' ? otherProjectId : projectId;
+}
+
 async function newTask(body: object, who: Caller = 'member'): Promise<any> {
-  const res = await call(who, 'POST', '/tasks', body);
+  const res = await call(who, 'POST', '/tasks', { projectId: projectFor(who), ...body });
   expect(res.status).toBe(201);
   return res.body;
 }
@@ -208,6 +221,8 @@ beforeAll(async () => {
   backlog = board.stages[0];
   doing = await newStage(board.id, { name: 'Trabalhando', timeBehaviour: 'counting' });
   done = await newStage(board.id, { name: 'Concluído', timeBehaviour: 'done' });
+  projectId = await createTestProject(db, admin);
+  otherProjectId = await createTestProject(db, otherAdmin);
 });
 
 afterAll(async () => {
@@ -954,7 +969,7 @@ describe('tasks', () => {
       title: 'Primeira',
       boardId: board.id,
       stageId: backlog.id,
-      projectId: null,
+      projectId,
       typeId: null,
       desiredStartAt: null,
       desiredDueAt: null,
@@ -969,6 +984,7 @@ describe('tasks', () => {
       for (const who of ['manager', 'member'] as const) {
         const res = await call(who, 'POST', '/tasks', {
           boardId: board.id,
+          projectId,
           title: 'Com número',
           number: explicit,
         });
@@ -983,7 +999,12 @@ describe('tasks', () => {
 
     // A number that is taken is a conflict; the next free one comes after the highest.
     const taken = await writing(0, () =>
-      call('admin', 'POST', '/tasks', { boardId: board.id, title: 'Repetida', number: explicit }),
+      call('admin', 'POST', '/tasks', {
+        boardId: board.id,
+        projectId,
+        title: 'Repetida',
+        number: explicit,
+      }),
     );
     expect(taken.status).toBe(409);
     expect(taken.body.error.code).toBe('conflict');
@@ -1011,7 +1032,7 @@ describe('tasks', () => {
         isClosed: false,
         createdBy: member.id,
         title: 'Primeira',
-        projectId: null,
+        projectId,
         typeId: null,
         desiredStartAt: null,
         desiredDueAt: null,
@@ -1040,7 +1061,11 @@ describe('tasks', () => {
     const b = await newBoard('Simultâneas');
     const replies = await Promise.all(
       Array.from({ length: 10 }, (_, i) =>
-        call('manager', 'POST', '/tasks', { boardId: b.id, title: `Ao mesmo tempo ${i}` }),
+        call('manager', 'POST', '/tasks', {
+          boardId: b.id,
+          projectId,
+          title: `Ao mesmo tempo ${i}`,
+        }),
       ),
     );
     expect(replies.map((r) => r.status)).toEqual(Array(10).fill(201));
@@ -1097,6 +1122,7 @@ describe('tasks', () => {
       // A stage of another board.
       const wrong = await call('admin', 'POST', '/tasks', {
         boardId: b.id,
+        projectId,
         stageId: doing.id,
         title: 'Errada',
       });
@@ -1112,7 +1138,7 @@ describe('tasks', () => {
         { title: 'Sem quadro' },
       ];
       for (const body of bodies) {
-        expect((await call('admin', 'POST', '/tasks', body)).status).toBe(400);
+        expect((await call('admin', 'POST', '/tasks', { projectId, ...body })).status).toBe(400);
       }
       for (const body of [
         { boardId: newId(), title: 'X' },
@@ -1120,7 +1146,7 @@ describe('tasks', () => {
         { boardId: b.id, title: 'X', projectId: newId() },
         { boardId: b.id, title: 'X', typeId: newId() },
       ]) {
-        expect((await call('admin', 'POST', '/tasks', body)).status).toBe(404);
+        expect((await call('admin', 'POST', '/tasks', { projectId, ...body })).status).toBe(404);
       }
     });
   });
@@ -1185,18 +1211,15 @@ describe('tasks', () => {
     });
     expect(event.actorId).toBe(member.id);
 
-    await writing(1, () =>
+    // Every task belongs to a project, so the project cannot be taken away.
+    const cleared = await writing(0, () =>
       call('member', 'PATCH', path, { projectId: null, title: 'Sem projeto' }),
     );
-    event = await lastEventOf(created.id);
-    expect(event.payload).toEqual({
-      before: { projectId: project.id, title: 'Com tudo' },
-      after: { projectId: null, title: 'Sem projeto' },
-    });
+    expect(cleared.status).toBe(400);
 
     // Nothing new: nothing written.
     const same = await writing(0, () =>
-      call('member', 'PATCH', path, { title: 'Sem projeto', projectId: null, isUrgent: false }),
+      call('member', 'PATCH', path, { title: 'Com tudo', projectId: project.id, isUrgent: false }),
     );
     expect(same.status).toBe(200);
     expect(same.body.updatedAt).toBe((await call('member', 'GET', path)).body.updatedAt);
@@ -1481,7 +1504,13 @@ describe('tasks', () => {
       }
       // Nor can it be used as a neighbour, or its board as a place to create.
       expect(
-        (await call('outsider', 'POST', '/tasks', { boardId: board.id, title: 'Entrei' })).status,
+        (
+          await call('outsider', 'POST', '/tasks', {
+            boardId: board.id,
+            projectId,
+            title: 'Entrei',
+          })
+        ).status,
       ).toBe(404);
     });
 
@@ -1503,7 +1532,7 @@ describe('tasks', () => {
     expect((await listAll('guest', `/tasks?boardId=${board.id}`)).length).toBeGreaterThan(0);
     await writing(0, async () => {
       const attempts: ['POST' | 'PATCH', string, object][] = [
-        ['POST', '/tasks', { boardId: board.id, title: 'Do convidado' }],
+        ['POST', '/tasks', { boardId: board.id, projectId, title: 'Do convidado' }],
         ['PATCH', `/tasks/${task.number}`, { title: 'Mudei' }],
         ['POST', `/tasks/${task.number}/move`, { stageId: doing.id }],
       ];
@@ -1526,7 +1555,8 @@ describe('tasks', () => {
     expect((await call(readOnly, 'GET', `/tasks/${task.number}`)).status).toBe(200);
     await writing(0, async () => {
       expect(
-        (await call(readOnly, 'POST', '/tasks', { boardId: board.id, title: 'Não' })).status,
+        (await call(readOnly, 'POST', '/tasks', { boardId: board.id, projectId, title: 'Não' }))
+          .status,
       ).toBe(403);
       expect(
         (await call(readOnly, 'PATCH', `/tasks/${task.number}`, { title: 'Não' })).status,
@@ -1537,12 +1567,19 @@ describe('tasks', () => {
       // Without read:all nothing exists.
       expect((await call(writeOnly, 'GET', `/tasks/${task.number}`)).status).toBe(404);
       expect(
-        (await call(writeOnly, 'POST', '/tasks', { boardId: board.id, title: 'Não' })).status,
+        (await call(writeOnly, 'POST', '/tasks', { boardId: board.id, projectId, title: 'Não' }))
+          .status,
       ).toBe(404);
       // Choosing the number is for admins and the importer.
       expect(
-        (await call(readWrite, 'POST', '/tasks', { boardId: board.id, title: 'N', number: 77_777 }))
-          .status,
+        (
+          await call(readWrite, 'POST', '/tasks', {
+            boardId: board.id,
+            projectId,
+            title: 'N',
+            number: 77_777,
+          })
+        ).status,
       ).toBe(403);
     });
     const moved = await call(readWrite, 'POST', `/tasks/${task.number}/move`, {
@@ -1564,7 +1601,11 @@ describe('board rules (guards)', () => {
       .where(eq(taskCounters.companyId, admin.companyId));
 
     const res = await writing(0, () =>
-      call('member', 'POST', '/tasks', { boardId: board.id, title: 'Entrega [bloquear]' }),
+      call('member', 'POST', '/tasks', {
+        boardId: board.id,
+        projectId,
+        title: 'Entrega [bloquear]',
+      }),
     );
     expect(res.status).toBe(422);
     expect(res.body.error).toEqual({

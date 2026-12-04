@@ -1,7 +1,7 @@
 // Real settings persistence and project export controls on an isolated migrated database.
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postJson, postTask, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 import { PROJECT_TASKS_PAGE_SIZE } from '@rr/shared';
 
@@ -81,7 +81,7 @@ test('project tasks export selected rows or all matching rows across pages', asy
     clientId: client.id,
   });
   for (let i = 0; i < 26; i++)
-    await postJson(page, '/api/v1/tasks', {
+    await postTask(page, {
       boardId: seed.boardId,
       projectId: project.id,
       title: `Export browser row ${i}`,

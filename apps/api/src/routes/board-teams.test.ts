@@ -7,6 +7,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -68,11 +69,14 @@ async function sees(who: Who, boardId: string): Promise<boolean> {
 
 let web: any;
 let mobile: any;
+/** Every task belongs to a project; the tests' tasks all go into this one. */
+let projectId: string;
 
 beforeAll(async () => {
   t = await buildTestApp();
   ({ app, db } = t);
   ({ admin } = await seedCompany(db));
+  projectId = await createTestProject(db, admin);
   people.webMember = await createTestUser(db, admin, { role: 'member', name: 'Wesley Web' });
   people.mobileMember = await createTestUser(db, admin, { role: 'member', name: 'Mara Mobile' });
   people.plainMember = await createTestUser(db, admin, {
@@ -244,7 +248,11 @@ describe('a board shared by several teams', () => {
     const board = await made('/boards', { name: 'Sprint 170', teamIds: [web.id, shared.id] });
     await call('admin', 'PATCH', `/teams/${shared.id}`, { isLocked: true });
 
-    const res = await call('admin', 'POST', '/tasks', { boardId: board.id, title: 'Nova' });
+    const res = await call('admin', 'POST', '/tasks', {
+      boardId: board.id,
+      projectId,
+      title: 'Nova',
+    });
 
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe('team_locked');
@@ -297,11 +305,13 @@ describe('GET /boards/:id/people: who a task on the board can be assigned to', (
 
     const allowed = await call('admin', 'POST', '/tasks', {
       boardId: board.id,
+      projectId,
       title: 'Para a equipe',
       assigneeIds: [people.webMember.id, admin.id],
     });
     const refused = await call('admin', 'POST', '/tasks', {
       boardId: board.id,
+      projectId,
       title: 'Para quem não vê',
       assigneeIds: [people.mobileMember.id],
     });

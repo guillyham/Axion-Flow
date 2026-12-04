@@ -4,7 +4,7 @@
 // stage stepper and a drag out of a done column on the board ask the reason; Registro shows it.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { findInColumn } from './support/board.js';
-import { getJson, logIn, postJson, seed } from './support/session.js';
+import { getJson, logIn, postJson, postTask, seed } from './support/session.js';
 
 type Stage = { id: string; name: string; timeBehaviour: string };
 type Task = { number: number; stageId: string; isLocked: boolean };
@@ -19,7 +19,7 @@ async function stageId(page: Page, name: string): Promise<string> {
 
 /** A new task of the seeded board, delivered (in Entregue). */
 async function deliveredTask(page: Page, title: string): Promise<number> {
-  const { number } = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const { number } = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title,
     description: '<p>O que foi entregue</p>',

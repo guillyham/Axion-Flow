@@ -12,7 +12,7 @@ import { closeTaskTab, openTaskTab, usePreferences } from '../preferences.js';
 import { keys, meQuery, taskQuery } from '../queries.js';
 import { TaskScreen } from '../task/TaskScreen.js';
 import { NotFoundScreen } from './not-found.js';
-import { useMiniWindows } from '../task-windows/MiniWindowsProvider.js';
+import { useMiniWindows } from '../task-windows/miniWindowsContext.js';
 
 /** The task number in the URL, or `null` when it is not a positive whole number. */
 export function parseTaskNumber(raw: string): number | null {

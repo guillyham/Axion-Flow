@@ -207,6 +207,9 @@ async function createOnTarget(
     const created = await runNestedCommandForResult(tx, ctx, createTask, {
       boardId: evaluation.target.id,
       title: evaluation.task.title,
+      // The new task carries on the source task's work, in its project; a source saved without one
+      // makes a task without one, rather than none at all (docs/features.md "Projeto obrigatório").
+      projectId: evaluation.task.projectId,
       typeId: rule.createdTypeId,
       createdFromNumber: evaluation.task.number,
       applyChainRule: true,

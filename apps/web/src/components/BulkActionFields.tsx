@@ -102,7 +102,10 @@ function ProjectField({ input, onChange }: InputProps) {
         value={input.projectId ?? ''}
         onChange={(event) => onChange({ projectId: event.target.value || null })}
       >
-        <option value="">{t('taskScreen.noProject')}</option>
+        {/* A placeholder, not a choice: a task is never taken out of its project. */}
+        <option value="" disabled>
+          {t('newTask.projectPlaceholder')}
+        </option>
         {pickable(projects.data ?? [], isClosedProject, input.projectId).map((project) => (
           <option key={project.id} value={project.id}>
             {project.name}

@@ -6,6 +6,7 @@ import { OVERVIEW_LIST_LIMIT } from '@rr/shared';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -22,6 +23,8 @@ let rafael: TestUser;
 let adminCookie: string;
 let felipeCookie: string;
 let teamId: string;
+/** Every task belongs to a project; the tests' tasks all go into this one. */
+let projectId: string;
 const numbers = {} as Record<'working' | 'urgentLate' | 'delivered' | 'own' | 'hidden', number>;
 
 type Reply = { status: number; body: any };
@@ -51,6 +54,7 @@ beforeAll(async () => {
   t = await buildTestApp();
   ({ app, db } = t);
   ({ admin } = await seedCompany(db));
+  projectId = await createTestProject(db, admin);
   felipe = await createTestUser(db, admin, { role: 'member', name: 'Felipe' });
   rafael = await createTestUser(db, admin, { role: 'member', name: 'Rafael Exemplo' });
   adminCookie = await loginAs(app, admin);
@@ -78,7 +82,7 @@ beforeAll(async () => {
 
   // Felipe asks Rafael for two tasks; Rafael is working on one of them.
   const task = (title: string, extra: Record<string, unknown>) =>
-    created(felipeCookie, '/tasks', { boardId: board.id, title, ...extra });
+    created(felipeCookie, '/tasks', { boardId: board.id, projectId, title, ...extra });
   const workingTask = await task('Operação', { assigneeIds: [rafael.id], projectId: project.id });
   await call(felipeCookie, 'POST', `/tasks/${workingTask.number}/move`, { stageId: working.id });
   numbers.working = workingTask.number;
@@ -101,6 +105,7 @@ beforeAll(async () => {
   });
   const hidden = await created(adminCookie, '/tasks', {
     boardId: hiddenBoard.id,
+    projectId,
     title: 'Plano secreto',
     assigneeIds: [rafael.id],
   });
@@ -203,6 +208,7 @@ test('a list stops at the first 50 tasks by number; its count still says how man
   for (let index = 0; index < OVERVIEW_LIST_LIMIT + 2; index++) {
     const task = await created(adminCookie, '/tasks', {
       boardId: board.id,
+      projectId,
       title: `Chamado ${index}`,
       assigneeIds: [bia.id],
       isUrgent: index < 3,

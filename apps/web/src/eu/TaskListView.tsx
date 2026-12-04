@@ -18,7 +18,6 @@ import { taskCountsOf } from './taskCounts.js';
 import { useTaskTimes } from './taskTimes.js';
 import { useTimerActions } from '../time/useTimer.js';
 import { useRunningTaskNumber } from './timeData.js';
-import { openTaskTab, usePreferences } from '../preferences.js';
 import { boardsQuery, projectsQuery, taskTypesQuery } from '../queries.js';
 import { deliveryStage } from '../task/stages.js';
 import { ListPicker, plainGroups } from './ListPicker.js';
@@ -192,7 +191,6 @@ function useRows(
   const pendingCounts = usePendingTaskCounts();
   const running = useRunningTaskNumber();
   const timer = useTimerActions();
-  const { preferences, update } = usePreferences();
   const deliver = useDeliverTask();
 
   return tasks.map((task) => {
@@ -211,8 +209,6 @@ function useRows(
       due: dueOf(task, today, deliveredStageIds),
       isRunning,
       canDeliver: delivery !== null && !isDelivered(task, deliveredStageIds) && !deliver.isPending,
-      // Opens its tab in the strip; the person stays on Eu (eu.dc.html).
-      onOpen: () => update({ taskTabs: openTaskTab(preferences.taskTabs, task.number, null) }),
       onTogglePlay: () => (isRunning ? timer.pause(task.number) : timer.start(task.number)),
       onDeliver: () => delivery && deliver.mutate({ number: task.number, stageId: delivery.id }),
     };

@@ -1,9 +1,10 @@
 // The new-task form's header (docs/design/new-task/new-task.html): "Nova tarefa em [quadro] /
 // [etapa]", the place the task goes as two pickers, then ×. The board picker offers the boards
 // that take new tasks (newTaskBoards.ts); the column picker, the chosen board's columns, its
-// Backlog first. "Criar a partir da #N" says so before the place.
+// Backlog first. "Criar a partir da #N" says so before the place. After the place, on the same
+// line, what the task is: Tipo "no projeto" Projeto (`kind`, NewTaskKind; owner's sketch 2026-12-04).
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useId } from 'react';
+import { useEffect, useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { boardQuery, boardsQuery } from '../queries.js';
 import { BoardIcon, Close } from './icons.js';
@@ -19,6 +20,7 @@ export function NewTaskHeader({
   onBoardChange,
   onStageChange,
   onClose,
+  kind,
 }: {
   boardId: string | null;
   /** null: the board's Backlog, its first column. */
@@ -28,6 +30,8 @@ export function NewTaskHeader({
   onBoardChange: (boardId: string | null) => void;
   onStageChange: (stageId: string) => void;
   onClose: () => void;
+  /** Tipo "no projeto" Projeto, shown after the place. */
+  kind: ReactNode;
 }) {
   const { t } = useTranslation();
   const boardLabelId = useId();
@@ -58,6 +62,7 @@ export function NewTaskHeader({
           onStageChange={onStageChange}
         />
       </div>
+      {kind}
       <button
         type="button"
         className="icon-button new-task__close"

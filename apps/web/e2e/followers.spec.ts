@@ -3,7 +3,7 @@
 // stays out of reach (404 through the API). The follower is added through the API here: the
 // Seguidores picker on the task screen has its own spec.
 import { expect, test } from '@playwright/test';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postJson, postTask, seed } from './support/session.js';
 
 const password = 'uma-senha-longa-e2e';
 const stamp = Date.now().toString(36);
@@ -25,7 +25,7 @@ test('a member follows a task on a board they cannot see, opens it from Eu › Q
   );
   const boardName = `Quadro fechado e2e ${stamp}`;
   const board = await postJson<{ id: string }>(page, '/api/v1/boards', { name: boardName });
-  const task = await postJson<{ number: number; title: string }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number; title: string }>(page, {
     boardId: board.id,
     title: `Tarefa seguida e2e ${stamp}`,
   });

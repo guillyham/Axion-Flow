@@ -10,7 +10,7 @@ import { createContext, useContext } from 'react';
 import type { Me } from '../api.js';
 import { closeTaskTab, usePreferences } from '../preferences.js';
 import { keys } from '../queries.js';
-import { useMiniWindowsIfAny } from '../task-windows/MiniWindowsProvider.js';
+import { useMiniWindowsIfAny } from '../task-windows/miniWindowsContext.js';
 import { whereTaskIsOpen, type OpenTaskPlace } from './openTaskPlaces.js';
 
 /** Opens a task's window over the current view; null on views that have none. */

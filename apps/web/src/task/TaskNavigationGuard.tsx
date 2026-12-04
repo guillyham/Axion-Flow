@@ -11,7 +11,7 @@ import { activeTab } from '../components/TabStrip.js';
 import { announceTabArrival } from '../components/tabArrival.js';
 import { openTaskTab, usePreferences } from '../preferences.js';
 import { keys } from '../queries.js';
-import { useMiniWindows } from '../task-windows/MiniWindowsProvider.js';
+import { useMiniWindows } from '../task-windows/miniWindowsContext.js';
 import { taskNumberOfPath } from './openTaskPlaces.js';
 import { taskNavigationOutcome } from './taskNavigation.js';
 

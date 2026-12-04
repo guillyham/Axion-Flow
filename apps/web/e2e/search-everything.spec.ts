@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postTask, seed } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/search/${name}.png`, import.meta.url));
@@ -17,7 +17,7 @@ async function newTask(
   title: string,
   fields: object = {},
 ): Promise<{ number: number; title: string }> {
-  return postJson(page, '/api/v1/tasks', { boardId: seed.boardId, title, ...fields });
+  return postTask(page, { boardId: seed.boardId, title, ...fields });
 }
 
 test.beforeEach(async ({ page }) => {

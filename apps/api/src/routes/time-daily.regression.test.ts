@@ -3,6 +3,7 @@ import { timeEntries } from '@rr/db';
 import { newId } from '@rr/shared';
 import {
   buildTestApp,
+  createTestProject,
   loginAs,
   seedCompany,
   type TestApp,
@@ -16,6 +17,7 @@ let adminCookie: string;
 let memberCookie: string;
 let otherCookie: string;
 let boardId: string;
+let projectId: string;
 
 async function call(cookie: string, method: 'GET' | 'POST', path: string, payload?: object) {
   return t.app.inject({
@@ -34,7 +36,12 @@ function at(iso: string) {
   t.clock.advance(Date.parse(iso) - t.clock.now().getTime());
 }
 async function task(onBoard = boardId) {
-  return post('/tasks', { boardId: onBoard, title: 'Tempo diário', assigneeIds: [admin.id] });
+  return post('/tasks', {
+    boardId: onBoard,
+    projectId,
+    title: 'Tempo diário',
+    assigneeIds: [admin.id],
+  });
 }
 async function days(number: number, cookie = adminCookie) {
   const response = await call(cookie, 'GET', `/tasks/${number}/time/days`);
@@ -49,6 +56,7 @@ beforeAll(async () => {
   otherCookie = await loginAs(t.app, (await seedCompany(t.db, { name: 'Outra empresa' })).admin);
   boardId = (await post('/boards', { name: 'Tempo por dia', memberIds: [member.id] })).id;
   await post(`/boards/${boardId}/stages`, { name: 'Trabalhando', timeBehaviour: 'counting' });
+  projectId = await createTestProject(t.db, admin);
 });
 afterAll(async () => {
   await t?.close();

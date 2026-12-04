@@ -6,6 +6,7 @@ import { localDate, newId, type BoardChartsResponse } from '@rr/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -34,6 +35,8 @@ let db: Db;
 let admin: TestUser;
 let adminCookie: string;
 let outsiderCookie: string;
+/** Every task belongs to a project; the tests' tasks all go into this one. */
+let projectId: string;
 
 type Reply = { status: number; body: any };
 
@@ -86,6 +89,7 @@ beforeAll(async () => {
   db = t.db;
   const seeded = await seedCompany(db);
   admin = seeded.admin;
+  projectId = await createTestProject(db, admin);
   const outsider = await createTestUser(db, admin, { role: 'member', name: 'Otto de Fora' });
   adminCookie = await loginAs(t.app, admin);
   outsiderCookie = await loginAs(t.app, outsider);
@@ -108,15 +112,17 @@ describe('GET /boards/:id/charts', () => {
     // Day 1: three tasks, two estimated.
     const first = await made('/tasks', {
       boardId: board.id,
+      projectId,
       title: 'Primeira',
       estimateMinutes: 120,
     });
     const second = await made('/tasks', {
       boardId: board.id,
+      projectId,
       title: 'Segunda',
       estimateMinutes: 60,
     });
-    const third = await made('/tasks', { boardId: board.id, title: 'Terceira' });
+    const third = await made('/tasks', { boardId: board.id, projectId, title: 'Terceira' });
     // Day 2: the first starts and is delivered; the second's estimate grows.
     t.clock.advance(DAY_MS);
     await made(`/tasks/${first.number}/move`, { stageId: board.doing });
@@ -126,7 +132,7 @@ describe('GET /boards/:id/charts', () => {
     // Day 3: the first is reopened, a fourth task arrives, the third goes to another board.
     t.clock.advance(DAY_MS);
     await made(`/tasks/${first.number}/move`, { stageId: board.doing });
-    await made('/tasks', { boardId: board.id, title: 'Quarta', estimateMinutes: 30 });
+    await made('/tasks', { boardId: board.id, projectId, title: 'Quarta', estimateMinutes: 30 });
     await made('/tasks/bulk', {
       numbers: [third.number],
       action: { kind: 'move', boardId: other.id, stageId: other.backlog },
@@ -170,12 +176,14 @@ describe('GET /boards/:id/charts', () => {
     const due = new Date(today.getTime() + 5 * DAY_MS).toISOString();
     await made('/tasks', {
       boardId: board.id,
+      projectId,
       title: 'Com datas',
       desiredStartAt: start,
       desiredDueAt: due,
     });
     await made('/tasks', {
       boardId: board.id,
+      projectId,
       title: 'Também',
       desiredStartAt: start,
       desiredDueAt: due,
@@ -256,7 +264,7 @@ describe('GET /boards/:id/charts', () => {
   it('covers the sprint dates set on the board, and only them', async () => {
     resetAtMidday();
     const board = await sprintBoard('Sprint 40');
-    await made('/tasks', { boardId: board.id, title: 'Do sprint' });
+    await made('/tasks', { boardId: board.id, projectId, title: 'Do sprint' });
     const day = dayFromNow;
 
     const updated = await made(
@@ -291,7 +299,7 @@ describe('GET /boards/:id/charts', () => {
   it('ends a locked board with open tasks on the day it was locked', async () => {
     resetAtMidday();
     const board = await sprintBoard('Sprint 42');
-    await made('/tasks', { boardId: board.id, title: 'Ficou aberta' });
+    await made('/tasks', { boardId: board.id, projectId, title: 'Ficou aberta' });
     t.clock.advance(DAY_MS);
     await made(`/boards/${board.id}`, { isLocked: true }, 'PATCH');
     t.clock.advance(3 * DAY_MS);

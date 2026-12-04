@@ -8,7 +8,7 @@
 // Screenshots in e2e/screenshots/capacity-balance/.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { logIn, postJson, seed, typeId } from './support/session.js';
+import { logIn, postJson, postTask, seed, typeId } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/capacity-balance/${name}.png`, import.meta.url));
@@ -132,7 +132,7 @@ for (const theme of ['dark', 'light'] as const)
     const chainedReview = await typeId(page, 'Revisão');
     await team(page, `Qualidade ${stamp}`, [tavares], [testing!]);
     const task = (title: string, input: Record<string, unknown>) =>
-      postJson(page, '/api/v1/tasks', {
+      postTask(page, {
         boardId: board.id,
         projectId: project.id,
         title,
@@ -181,7 +181,7 @@ for (const theme of ['dark', 'light'] as const)
       createdTypeId: chainedReview,
       missingEstimatePolicy: 'create_and_warn',
     });
-    const story = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+    const story = await postTask<{ number: number }>(page, {
       boardId: planning.id,
       projectId: project.id,
       title: 'História planejada',

@@ -3,7 +3,7 @@
 // delivered main task, urgent, with a due day, a description, two people's comments (one with an
 // image, one copied to the main task) and a log. Also the theme switch those specs use.
 import { expect, type Browser, type Page } from '@playwright/test';
-import { getJson, logIn, people, postJson, seed, typeId } from './session.js';
+import { getJson, logIn, people, postJson, postTask, seed, typeId } from './session.js';
 
 type ChainTask = {
   number: number;
@@ -44,7 +44,7 @@ async function commentAsMarcio(browser: Browser, number: number, body: string): 
 /** The Revisão follow-up of a delivered main task, filled in as in the prototype. */
 export async function prototypeLikeTask(page: Page, browser: Browser): Promise<number> {
   const { ana, marcio } = await people(page);
-  const main = await postJson<ChainTask>(page, '/api/v1/tasks', {
+  const main = await postTask<ChainTask>(page, {
     boardId: seed.boardId,
     title: 'Melhorias em Lembretes de Agendamento',
     typeId: await typeId(page, 'Desenvolvimento'),

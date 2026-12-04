@@ -5,6 +5,7 @@
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -25,6 +26,8 @@ let backlogId: string;
 let doingId: string;
 let doneId: string;
 let abortedId: string;
+/** Every task belongs to a project; the tests' tasks all go into this one. */
+let projectId: string;
 
 type Reply = { status: number; body: any };
 
@@ -46,7 +49,12 @@ async function ok(who: Who, method: 'GET' | 'POST', path: string, payload?: obje
 
 /** A task in the Backlog, then moved to `stageId` (if given), one minute of the clock later. */
 async function taskIn(stageId: string | null, extra: object = {}): Promise<number> {
-  const task = await ok('member', 'POST', '/tasks', { boardId, title: 'Tarefa', ...extra });
+  const task = await ok('member', 'POST', '/tasks', {
+    boardId,
+    projectId,
+    title: 'Tarefa',
+    ...extra,
+  });
   t.clock.advance(60_000);
   if (stageId !== null) await ok('member', 'POST', `/tasks/${task.number}/move`, { stageId });
   return task.number;
@@ -67,6 +75,7 @@ beforeAll(async () => {
   t = await buildTestApp();
   app = t.app;
   ({ admin, member } = await seedCompany(t.db));
+  projectId = await createTestProject(t.db, admin);
   outsider = await createTestUser(t.db, admin, { role: 'member', name: 'Fábio de Fora' });
   for (const [who, user] of Object.entries({ admin, member, outsider })) {
     cookies[who as Who] = await loginAs(app, user);

@@ -1,13 +1,15 @@
 // Who does a step of the chain once it is created (a person per step, owner 2026-12-03): in the
 // new-task form a field with the person's avatar and name, or a dashed "Ninguém ainda", that opens
 // the people who may be assigned on the board ("Ninguém ainda" first). One person per step; the
-// form sends the pick with the task (`followupDetails[].plannedAssigneeId`).
+// form sends the pick with the task (`followupDetails[].plannedAssigneeId`). The list is fixed to
+// the screen beside the field, like Alocados' (AssigneesField.tsx), so the column does not cut it.
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { boardPeopleQuery, usersQuery } from '../queries.js';
 import { assignablePeople } from '../task/assignees.js';
 import { Avatar } from '../task/Avatar.js';
 import { usePopover } from '../task/usePopover.js';
+import { useScreenPlacement } from './useScreenPlacement.js';
 
 export function NewTaskStepPerson({
   boardId,
@@ -23,6 +25,9 @@ export function NewTaskStepPerson({
 }) {
   const { t } = useTranslation();
   const picker = usePopover();
+  const listPlacement = useScreenPlacement<HTMLFieldSetElement>(picker.open, picker.button, {
+    alignment: 'start',
+  });
   const users = useQuery(usersQuery);
   const seeing = useQuery(boardPeopleQuery(boardId));
   const offered = assignablePeople(
@@ -62,7 +67,11 @@ export function NewTaskStepPerson({
         )}
       </button>
       {picker.open && (
-        <fieldset className="people-menu flow-person__menu">
+        <fieldset
+          className="people-menu flow-person__menu"
+          ref={listPlacement.list}
+          style={listPlacement.placement}
+        >
           <legend className="visually-hidden">
             {t('newTask.flow.choosePerson', { type: typeName })}
           </legend>

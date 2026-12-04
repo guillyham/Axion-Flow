@@ -4,13 +4,20 @@ import { events, type Db } from '@rr/db';
 import type { StoredEvent } from '@rr/shared';
 import { asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { buildTestApp, loginAs, seedCompany, type TestApp } from '../test/helpers.js';
+import {
+  buildTestApp,
+  createTestProject,
+  loginAs,
+  seedCompany,
+  type TestApp,
+} from '../test/helpers.js';
 
 let t: TestApp;
 let app: FastifyInstance;
 let db: Db;
 let cookie: string;
 let boardId: string;
+let projectId: string;
 
 type Reply = { status: number; body: any };
 
@@ -25,7 +32,7 @@ async function call(method: 'POST' | 'PATCH' | 'GET', path: string, payload?: ob
 }
 
 async function newTask(fields: object = {}): Promise<any> {
-  const res = await call('POST', '/tasks', { boardId, title: 'Tarefa', ...fields });
+  const res = await call('POST', '/tasks', { boardId, projectId, title: 'Tarefa', ...fields });
   expect(res.status).toBe(201);
   return res.body;
 }
@@ -45,6 +52,7 @@ beforeAll(async () => {
   const { admin } = await seedCompany(db);
   cookie = await loginAs(app, admin);
   boardId = (await call('POST', '/boards', { name: 'Produto' })).body.id;
+  projectId = await createTestProject(db, admin);
 });
 
 afterAll(async () => {
@@ -80,7 +88,7 @@ describe('creating a task', () => {
     ['a negative estimate', { estimateMinutes: -30 }],
     ['an estimate in fractions of a minute', { estimateMinutes: 12.5 }],
   ])('%s is refused with 400', async (_case, fields) => {
-    const res = await call('POST', '/tasks', { boardId, title: 'Errada', ...fields });
+    const res = await call('POST', '/tasks', { boardId, projectId, title: 'Errada', ...fields });
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('validation');

@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postTask, seed } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/not-found/${name}.png`, import.meta.url));
@@ -26,7 +26,7 @@ async function setPreferences(page: Page, preferences: Record<string, unknown>):
 /** A task on the seeded board, which only its members (not Paula) see. */
 async function taskOnTheSeededBoard(page: Page): Promise<number> {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Conferir notas fiscais de novembro',
   });

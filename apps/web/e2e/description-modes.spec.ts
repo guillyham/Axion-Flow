@@ -3,7 +3,7 @@
 // ticked while reading. Switching modes never moves the page.
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { getJson, logIn, postJson, seed } from './support/session.js';
+import { getJson, logIn, postTask, seed } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/description-modes/${name}.png`, import.meta.url));
@@ -15,7 +15,7 @@ const CHECKLIST =
   '</ul>';
 
 async function createTask(page: Page, title: string, description: string): Promise<number> {
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title,
     description,

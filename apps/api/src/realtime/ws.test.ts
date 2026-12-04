@@ -4,6 +4,7 @@ import { and, count, eq, isNotNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
+  createTestProject,
   createTestUser,
   loginAs,
   seedCompany,
@@ -27,6 +28,9 @@ const REVOKE_WITHIN_MS = 2000;
 let t: TestApp;
 let app: FastifyInstance;
 let db: Db;
+/** Every task belongs to a project: one per company. */
+let projectId: string;
+let otherProjectId: string;
 /** `ws://127.0.0.1:<port>` of the main app. */
 let base: string;
 
@@ -137,15 +141,25 @@ beforeAll(async () => {
   for (const [who, user] of Object.entries({ admin, manager, member, outsider, otherAdmin })) {
     cookies[who as Who] = await loginAs(app, user);
   }
+  projectId = await createTestProject(db, admin);
+  otherProjectId = await createTestProject(db, otherAdmin);
 
   board = await created('manager', '/boards', { name: 'Produção' });
   backlog = board.stages[0];
   doing = await created('manager', `/boards/${board.id}/stages`, { name: 'Fazendo' });
   await created('manager', `/boards/${board.id}/members`, { userId: member.id });
-  task = await created('manager', '/tasks', { boardId: board.id, title: 'Revisão – ação 🚀' });
+  task = await created('manager', '/tasks', {
+    boardId: board.id,
+    projectId,
+    title: 'Revisão – ação 🚀',
+  });
 
   const markerBoard = await created('admin', '/boards', { name: 'Marcador' });
-  markerTask = await created('admin', '/tasks', { boardId: markerBoard.id, title: 'Marcador' });
+  markerTask = await created('admin', '/tasks', {
+    boardId: markerBoard.id,
+    projectId,
+    title: 'Marcador',
+  });
   watcher = await connect(base, { cookie: cookies.admin });
   expect((await watcher.subscribe(`board:${markerBoard.id}`)).op).toBe('subscribed');
 });
@@ -470,7 +484,11 @@ describe('GET /api/v1/live', () => {
   it('sends a move to another board on both boards, so the card leaves the old one live', async () => {
     const support = await created('manager', '/boards', { name: 'Suporte' });
     await created('manager', `/boards/${support.id}/members`, { userId: member.id });
-    const leaving = await created('manager', '/tasks', { boardId: board.id, title: 'Vai embora' });
+    const leaving = await created('manager', '/tasks', {
+      boardId: board.id,
+      projectId,
+      title: 'Vai embora',
+    });
     await flush();
     const oldBoard = await connect(base, { cookie: cookies.member });
     const newBoard = await connect(base, { cookie: cookies.member });
@@ -496,6 +514,7 @@ describe('GET /api/v1/live', () => {
     const theirBoard = await created('otherAdmin', '/boards', { name: 'Deles' });
     const theirTask = await created('otherAdmin', '/tasks', {
       boardId: theirBoard.id,
+      projectId: otherProjectId,
       title: 'Tarefa da outra empresa',
     });
     // Numbers count per company, so both companies have this number.
@@ -629,6 +648,7 @@ describe('followers', () => {
     const hiddenBoard = await created('admin', '/boards', { name: `Privado ${newId()}` });
     const followed = await created('admin', '/tasks', {
       boardId: hiddenBoard.id,
+      projectId,
       title: 'Seguida ao vivo',
     });
     const client = await connect(base, { cookie: cookies.outsider });
@@ -725,8 +745,9 @@ describe('revoked credentials', () => {
   });
 
   it('sends play and pause to the task’s board and task topics, so cards and the timer tick', async () => {
-    const number = (await created('manager', '/tasks', { boardId: board.id, title: 'Cronômetro' }))
-      .number;
+    const number = (
+      await created('manager', '/tasks', { boardId: board.id, projectId, title: 'Cronômetro' })
+    ).number;
     const byBoard = await connect(base, { cookie: cookies.manager });
     const boardTopic = `board:${board.id}`;
     expect((await byBoard.subscribe(boardTopic)).op).toBe('subscribed');

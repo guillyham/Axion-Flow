@@ -8,7 +8,7 @@ import { expect, test, type Browser, type Locator, type Page } from '@playwright
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
 import { pickIn } from './support/pickers.js';
-import { getJson, logIn, people, postJson, seed } from './support/session.js';
+import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 const TEAM = 'Desenvolvimento Mobile e2e';
 /** In the team with nothing in progress anywhere: Ana works on other specs' tasks too. */
@@ -75,7 +75,7 @@ async function seedTeam(page: Page, browser: Browser): Promise<void> {
   const asRenata = await renataContext.newPage();
   await logIn(asRenata, REQUESTER);
   const task = (title: string, extra: Record<string, unknown> = {}) =>
-    postJson<{ number: number }>(asRenata, '/api/v1/tasks', {
+    postTask<{ number: number }>(asRenata, {
       boardId: board.id,
       title,
       assigneeIds: [bruno.id],

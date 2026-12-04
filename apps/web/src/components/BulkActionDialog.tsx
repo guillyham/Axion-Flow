@@ -9,6 +9,7 @@ import { api } from '../api.js';
 import {
   bulkActionBody,
   emptyBulkInput,
+  isBulkInputReady,
   type BulkActionId,
   type BulkInput,
 } from '../board/bulkActions.js';
@@ -22,14 +23,6 @@ import { useModal } from './useModal.js';
  * says the action (`bulk.<id>.confirm`); the others' button says "Aplicar".
  */
 const CONFIRM_ONLY: ReadonlySet<BulkActionId> = new Set(['deliver', 'clearAssignees', 'delete']);
-
-/** Whether the action has what it needs to be sent. */
-function isReady(action: BulkActionId, input: BulkInput, backlogId: string | null): boolean {
-  if (action === 'move')
-    return input.boardId !== '' && (input.stageId !== '' || backlogId !== null);
-  if (action === 'addAssignees' || action === 'removeAssignees') return input.userIds.length > 0;
-  return true;
-}
 
 export function BulkActionDialog({
   action,
@@ -102,7 +95,7 @@ export function BulkActionDialog({
         <button
           type="button"
           className={action === 'delete' ? 'button button--danger' : 'button'}
-          disabled={run.isPending || !isReady(action, input, backlogId)}
+          disabled={run.isPending || !isBulkInputReady(action, input, backlogId)}
           onClick={() => run.mutate()}
         >
           {confirmLabel}

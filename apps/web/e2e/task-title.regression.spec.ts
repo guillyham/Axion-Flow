@@ -1,6 +1,6 @@
 // Long task titles occupy one line until expanded, in the task page and board window.
 import { expect, test, type Locator } from '@playwright/test';
-import { getJson, logIn, postJson, seed } from './support/session.js';
+import { getJson, logIn, postJson, postTask, seed } from './support/session.js';
 
 async function titleLayout(title: Locator) {
   return title.evaluate((element) => ({
@@ -14,7 +14,7 @@ test('long task titles collapse to one line, expand on click and retain editing'
 }) => {
   await logIn(page, seed.userA);
   const title = '[REVISÃO] API para redefinição de senha '.repeat(12).trim();
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title,
   });
@@ -57,7 +57,7 @@ test('finished tasks reveal long titles without granting edit access, including 
 }) => {
   await logIn(page, seed.userA);
   const title = '[REVISÃO] Título de uma tarefa finalizada '.repeat(10).trim();
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title,
   });

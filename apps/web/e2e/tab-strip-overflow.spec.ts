@@ -4,7 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { findInColumn } from './support/board.js';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postTask, seed } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/tab-strip/${name}.png`, import.meta.url));
@@ -23,7 +23,7 @@ async function createTasks(page: Page, prefix: string, count: number): Promise<C
   const created: Created[] = [];
   for (let i = 1; i <= count; i++) {
     const title = `${prefix} número ${i}`;
-    created.push(await postJson<Created>(page, '/api/v1/tasks', { boardId: seed.boardId, title }));
+    created.push(await postTask<Created>(page, { boardId: seed.boardId, title }));
   }
   return created;
 }

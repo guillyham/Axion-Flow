@@ -11,7 +11,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { contrastRatio } from '../src/theme/contrast.js';
 import { lowContrast } from './support/contrast.js';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, postJson, postTask, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
 type Theme = 'dark' | 'light';
@@ -121,7 +121,7 @@ test('every main screen in light and dark, for the side-by-side check', async ({
     '[REVISÃO] Melhorias em Lembretes de Agendamento',
     'Ajustar serviço de NF-e',
   ]) {
-    const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+    const task = await postTask<{ number: number }>(page, {
       boardId: seed.boardId,
       title,
     });

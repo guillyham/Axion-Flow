@@ -1,6 +1,6 @@
 // Screenshots pasted into tasks/comments, and point comments kept after reload and resizing.
 import { expect, test, type Locator } from '@playwright/test';
-import { getJson, logIn, postJson, seed } from './support/session.js';
+import { getJson, logIn, postTask, seed } from './support/session.js';
 
 async function pasteScreenshot(target: Locator) {
   await target.evaluate(async (element) => {
@@ -30,7 +30,7 @@ test('a comment can consist only of a pasted image with a simple image preview',
   page,
 }) => {
   await logIn(page, seed.userA);
-  const task = await postJson<{ number: number }>(page, '/api/v1/tasks', {
+  const task = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title: 'Comentário com captura',
   });

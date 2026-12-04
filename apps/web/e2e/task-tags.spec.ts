@@ -4,15 +4,13 @@
 // closes. Anyone who may edit the task gets the NOVO row there; creating tags anywhere else (the
 // Configurações list) still needs "Tags" in Cadastros (`lists.tags`), and the server refuses others.
 import { expect, test, type Page } from '@playwright/test';
-import { getJson, logIn, postJson, seed } from './support/session.js';
+import { getJson, logIn, postJson, postTask, seed } from './support/session.js';
 
 type TaskTags = { tags: { id: string; name: string }[] };
 type Tag = { id: string; name: string; color: string | null; isArchived: boolean };
 
 async function createTask(page: Page, title: string): Promise<number> {
-  return (
-    await postJson<{ number: number }>(page, '/api/v1/tasks', { boardId: seed.boardId, title })
-  ).number;
+  return (await postTask<{ number: number }>(page, { boardId: seed.boardId, title })).number;
 }
 
 async function tagNamesOn(page: Page, number: number): Promise<string[]> {

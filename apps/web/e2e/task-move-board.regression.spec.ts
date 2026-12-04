@@ -58,7 +58,7 @@ test('a stage change on the task screen moves the card on the board tab and on a
 
   const title = 'Movida pela tela da tarefa';
   const created = await mover.request.post('/api/v1/tasks', {
-    data: { boardId: seed.boardId, title },
+    data: { boardId: seed.boardId, projectId: seed.project.id, title },
   });
   expect(created.ok()).toBe(true);
   const { number } = (await created.json()) as { number: number };

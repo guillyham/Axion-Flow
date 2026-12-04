@@ -5,7 +5,7 @@
 // and the header no longer has its own "Abrir em janela" icon (the ⋯ menu still has it).
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { optionNamed } from './support/pickers.js';
-import { getJson, logIn, postJson, seed, typeId } from './support/session.js';
+import { getJson, logIn, postJson, postTask, seed, typeId } from './support/session.js';
 
 const screenshot = (name: string) => `e2e/screenshots/task-summary-layout/${name}.png`;
 
@@ -18,9 +18,7 @@ type Task = {
 };
 
 async function createTask(page: Page, title: string): Promise<number> {
-  return (
-    await postJson<{ number: number }>(page, '/api/v1/tasks', { boardId: seed.boardId, title })
-  ).number;
+  return (await postTask<{ number: number }>(page, { boardId: seed.boardId, title })).number;
 }
 
 async function readTask(page: Page, number: number): Promise<Task> {
@@ -77,7 +75,7 @@ test('the summary reads Projeto, Quadro, Tipo, Tags from the top, then the rest 
     await expect(button).toBeVisible();
     await expect(button).toHaveAttribute('title', `Alterar ${field}`);
   }
-  await expect(summary.getByRole('group', { name: 'Projeto' })).toContainText('Sem projeto');
+  await expect(summary.getByRole('group', { name: 'Projeto' })).toContainText(seed.project.name);
   await expect(summary.getByRole('group', { name: 'Tipo' })).toContainText('Sem tipo');
 
   // Entrega and Início share a line; Seguidores is on its own line below Alocados.
@@ -94,26 +92,29 @@ test('Projeto: the summary’s button opens the searchable picker, and the pick 
   page,
 }) => {
   await logIn(page, seed.userA);
+  const { items: clients } = await getJson<{ items: { id: string }[] }>(page, '/api/v1/clients');
+  // Named apart on each run, so a retry finds one project of that name.
+  const otherName = `Resumo e2e ${Date.now()}`;
+  const other = await postJson<{ id: string }>(page, '/api/v1/projects', {
+    clientId: clients[0]!.id,
+    name: otherName,
+  });
   const number = await createTask(page, 'Projeto pelo resumo');
   const { summary } = await openTab(page, number);
 
+  // The task's project is chosen; there is no "Sem projeto" to take it off (every task has one).
   const { button, search, list } = await openPicker(page, summary, 'Projeto');
-  await search.fill('v7.1');
-  await optionNamed(list, 'V7.1 build 2').click();
-  await expect(list).toHaveCount(0);
-  await expect(button).toBeFocused();
-  await expect(summary.getByRole('group', { name: 'Projeto' })).toContainText('V7.1 build 2');
-  await expect.poll(async () => (await readTask(page, number)).projectId).not.toBeNull();
-
-  // "Sem projeto", on top of the list, takes the project off again.
-  const again = await openPicker(page, summary, 'Projeto');
-  await expect(again.list.getByRole('option', { name: 'V7.1 build 2' })).toHaveAttribute(
+  await expect(list.getByRole('option', { name: seed.project.name })).toHaveAttribute(
     'aria-selected',
     'true',
   );
-  await again.list.getByRole('option', { name: 'Sem projeto' }).click();
-  await expect(summary.getByRole('group', { name: 'Projeto' })).toContainText('Sem projeto');
-  await expect.poll(async () => (await readTask(page, number)).projectId).toBeNull();
+  await expect(list.getByRole('option', { name: 'Sem projeto' })).toHaveCount(0);
+  await search.fill('resumo');
+  await optionNamed(list, otherName).click();
+  await expect(list).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await expect(summary.getByRole('group', { name: 'Projeto' })).toContainText(otherName);
+  await expect.poll(async () => (await readTask(page, number)).projectId).toBe(other.id);
 });
 
 test('Tipo: the summary’s button opens the searchable picker, and the pick is saved', async ({
@@ -228,7 +229,7 @@ test('screenshots of the new layout in both themes', async ({ page }) => {
   await logIn(page, seed.userA);
   const number = await createTask(page, 'Resumo nos dois temas');
   await page.request.patch(`/api/v1/tasks/${number}`, {
-    data: { projectId: null, typeId: await typeId(page, 'Revisão') },
+    data: { typeId: await typeId(page, 'Revisão') },
   });
   for (const theme of ['dark', 'light'] as const) {
     await page.request.patch('/api/v1/me/preferences', { data: { theme } });

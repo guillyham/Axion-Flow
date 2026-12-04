@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
-import { logIn, people, postJson, seed } from './support/session.js';
+import { logIn, people, postTask, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
 const screenshot = (name: string) =>
@@ -51,7 +51,7 @@ test('Eu and Perfis, dark and light, every state', async ({ page }) => {
   await logIn(page, seed.userA);
   const { ana } = await people(page);
   for (const task of TASKS) {
-    await postJson(page, '/api/v1/tasks', {
+    await postTask(page, {
       boardId: seed.boardId,
       title: task.title,
       assigneeIds: [ana.id],
