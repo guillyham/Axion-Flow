@@ -2,15 +2,17 @@
 //
 // The user asked that we never bombard Runrun.it: this client only sends GET, one request at a
 // time, waits `pauseMs` between requests, and stops for good at the first 429 (rate limited),
-// so a run never pushes on after Runrun.it has said "slow down". The default pause (1 s) keeps
-// a run near 60 requests a minute, under Runrun.it's limit of 100.
+// so a run never pushes on after Runrun.it has said "slow down". The default pause (0.5 s), plus
+// each request's own time, keeps a run near Runrun.it's limit of 100 requests a minute; the owner
+// set it after a trial run (2026-12-04) showed 1 s was slower than needed. Going over that limit
+// costs only a stop: the run resumes where it stopped.
 //
 // The App-Key and User-Token go only into the request headers: no message, error or log line
 // built here contains them.
 
 export const RUNRUNIT_API_URL = 'https://runrun.it/api/v1.0';
 
-const DEFAULT_PAUSE_MS = 1_000;
+const DEFAULT_PAUSE_MS = 500;
 const REQUEST_TIMEOUT_MS = 60_000;
 
 export type RunrunitClientOptions = {

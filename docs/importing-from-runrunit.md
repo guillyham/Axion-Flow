@@ -1,8 +1,9 @@
 # Importing from Runrun.it
 
 Axion Flow can bring an existing [Runrun.it](https://runrun.it/) account over through Runrun.it's
-own API, using an administrator's App-Key and User-Token. It reads only: GET requests, one a
-second, and it stops at the first 429 (rate limit) answer.
+own API, using an administrator's App-Key and User-Token. It reads only: GET requests, one at a
+time with half a second between them (near Runrun.it's limit of 100 a minute), and it stops at
+the first 429 (rate limit) answer; run it again to continue.
 
 ## What it imports
 

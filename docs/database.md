@@ -2,28 +2,16 @@
 
 PostgreSQL (17 ou mais recente) é o único servidor. O perfil Docker opcional `with-postgres` usa
 `pgvector/pgvector:pg17`; `with-mysql` continua como alias de compatibilidade, sem iniciar MySQL.
-A instalação normal usa PostgreSQL externo e um papel restrito às visões. A migração
-`0001_baseline` mantém os nomes e colunas das visões que já existiam; `0002_task_search` cria a
-busca; `0003_personal_automations_sprint_participants` acrescenta as automações pessoais e os
-participantes de sprint, com `report_personal_automations`, `report_sprint_participants` e a nova
-`report_sprint_capacity`; `0007_sprint_capacity_load` faz essa visão contar só o trabalho do
-período de cada sprint; `0008_personal_automation_rules` acrescenta
-`report_personal_automation_runs`; `0009_board_automation_rules` acrescenta as regras de quadro
-"Criar em outro quadro" e o Planejamento, com `report_board_automations`,
-`report_board_automation_runs` e `report_planned_estimates`; `0010_planned_targets` acrescenta o
-quadro escolhido na própria tarefa, com `report_planned_targets`; `0011_task_type_work_kind`
-acrescenta o tipo de trabalho de cada tipo de tarefa, com `report_task_types`. São 37 visões.
-`0012_ids_collate_c` passa os identificadores para a ordenação C (ver
-[Índices da busca](#índices-da-busca)) e recria as visões iguais, com os mesmos grants;
-`0013_events_task_board_index` acrescenta um índice aos eventos;
-`0015_sprint_participant_counted` acrescenta `sprint_participants.is_counted_in_capacity` e a
-coluna de mesmo nome em `report_sprint_participants`; `0016_planned_assignees` acrescenta a pessoa
-planejada para cada etapa, em `report_planned_estimates` e `report_task_followups` (execute
-`pnpm report-reader` de novo: as duas visões são recriadas); `0017_custom_reports` acrescenta os
-relatórios personalizados (Empresa › Relatórios › Personalizados), com `report_custom_reports` e
-`report_custom_report_runs`: são 39 visões. Os números de migrações antigas abaixo
-são referências históricas ao arquivo MySQL, que não é executado. O banco antigo não é atualizado
-nem removido automaticamente: a instalação nova recebe a reimportação depois do merge.
+A instalação normal usa PostgreSQL externo e um papel restrito às visões. Uma instalação nova cria
+o banco inteiro com `packages/db/migrations/0000_baseline.sql`: cada tabela já nasce com suas
+colunas, tipos, índices e restrições finais, junto com as 39 visões `report_*`. Bancos criados antes
+de 2026-12-04 passaram pela cadeia antiga de migrações (`0001_baseline` … `0017_custom_reports`,
+guardada em `packages/db/migrations-retired-chain/`) e chegam exatamente ao mesmo esquema, com as
+colunas na mesma ordem; quem desenvolve encontra os detalhes em
+[development.md](development.md#migrations). Os números de migrações citados abaixo são
+referências históricas, à cadeia antiga do PostgreSQL ou ao arquivo MySQL, que não é executado.
+O banco MySQL antigo não é atualizado nem removido automaticamente: a instalação nova recebe a
+reimportação depois do merge.
 
 `pnpm export:public` copia somente código rastreado; nunca lê o banco, `.data/` ou credenciais.
 
@@ -211,7 +199,7 @@ execução fica "Sem quadro de destino" e avisa.
 | `set_by`, `set_at` | Quem escolheu por último e quando, no fuso da empresa |
 | `task_id`, `automation_id`, `target_board_id`, `company_id` | Chaves para relacionamentos |
 
-### Capacidade dos sprints (MySQL 0052 e 0054; PostgreSQL `0001_baseline` e `0003`)
+### Capacidade dos sprints (MySQL 0052 e 0054; PostgreSQL `0000_baseline`)
 
 `boards.is_sprint` ativa o cálculo apenas nos quadros escolhidos, com início e fim obrigatórios.
 Quadros existentes continuam desativados, mesmo se já tinham datas. Nenhuma estimativa histórica
@@ -1195,9 +1183,12 @@ A visão de férias/folgas usa `generate_series` e não tem mais o limite histó
 
 ### Para desenvolvedores
 
-- As visões são criadas em migrações (a instalação inicial é `0001_baseline.sql`). Toda mudança de
+- As visões são criadas em migrações (a instalação inicial é `0000_baseline.sql`). Toda mudança de
   esquema que acrescente ou mude algo que as pessoas contariam atualiza a visão correspondente
   numa migração, no mesmo branch, e este documento.
+- Uma migração não altera tabela, enum ou visão que outra migração ainda não lançada criou: a
+  mudança vai na própria migração que criou (`migration-patches.regression.test.ts`; ver
+  [development.md](development.md#migrations)).
 - Uma visão nova precisa da sua linha `GRANT SELECT` em `packages/db/sql/report-reader.sql`
   (`report-reader.test.ts` falha sem ela) e da sua seção aqui.
 - Os testes de `packages/db/src/report-views.test.ts` montam uma pequena empresa e leem cada
@@ -1392,7 +1383,7 @@ de 3 a 6 vezes mais rápidos que pela ICU. Numa planilha, um id digitado em min�
 mais a linha; use o id como a visão o mostra (ou `upper(...)`). A API converte ids recebidos para
 maiúsculas. Nomes, títulos, e-mails e usuários continuam em `rr_ci`.
 
-### Integrações: bots e webhooks (arquivo MySQL `0055_bot_users_webhooks`; PostgreSQL `0001_baseline`)
+### Integrações: bots e webhooks (arquivo MySQL `0055_bot_users_webhooks`; PostgreSQL `0000_baseline`)
 
 `users.is_bot` identifica contas de integração. Não têm senha, não entram com sessão do navegador,
 não escrevem pela API e não entram nas listas de pessoas ou na capacidade do sprint.
@@ -1452,8 +1443,8 @@ As visões `report_*` e os privilégios do leitor de planilhas permanecem os mes
 
 ### Índice de busca local
 
-A migração `0002_task_search` acrescenta três tabelas técnicas, sem alterar as 29 visões de
-planilhas nem conceder acesso às tabelas-base ao leitor de relatórios:
+A busca tem três tabelas técnicas (na cadeia antiga, `0002_task_search`), fora das visões de
+planilhas e sem acesso do leitor de relatórios às tabelas-base:
 
 | Tabela | Finalidade e campos principais |
 | --- | --- |

@@ -30,6 +30,8 @@ COPY --chown=node:node packages/shared/src packages/shared/src
 COPY --chown=node:node packages/shared/tsconfig.json packages/shared/
 COPY --chown=node:node packages/db/src packages/db/src
 COPY --chown=node:node packages/db/migrations packages/db/migrations
+# Databases created before the 2026-12-04 squash finish this chain first (retired-chain.ts).
+COPY --chown=node:node packages/db/migrations-retired-chain packages/db/migrations-retired-chain
 COPY --chown=node:node packages/db/sql packages/db/sql
 COPY --chown=node:node packages/db/tsconfig.json packages/db/
 COPY --chown=node:node apps/mcp/src apps/mcp/src

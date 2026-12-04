@@ -1,6 +1,8 @@
-// Migration 0012_ids_collate_c on a database that already has data: a company migrated up to
-// 0005, filled, then migrated again. Ids must change to the "C" collation while the rows, the
-// foreign keys, the running-timer rule, the report views and their grants stay as they were.
+// Migration 0012_ids_collate_c of the retired chain on a database that already has data: a
+// company migrated up to 0011, filled, then migrated again. Ids must change to the "C" collation
+// while the rows, the foreign keys, the running-timer rule, the report views and their grants stay
+// as they were. New databases get "C" ids from 0000_baseline.sql; this still runs for a database
+// created before the squash and stopped before 0012 (retired-chain.ts).
 import { randomBytes } from 'node:crypto';
 import { cp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -9,8 +11,8 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client } from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createDb, type Db } from './client.js';
-import { migrationsFolder } from './migrate.js';
 import { insertBuiltInProfiles } from './permission-profiles.js';
+import { retiredChainFolder } from './retired-chain.js';
 import {
   boardStages,
   boards,
@@ -125,22 +127,22 @@ async function countForeignKeys(): Promise<number> {
   return Number(result.rows[0]!.count);
 }
 
-/** The migrations folder as it was before 0012: the same files, the journal cut before it. */
+/** The retired chain as it was before 0012: the same files, the journal cut before it. */
 async function copyEarlierMigrations(): Promise<string> {
   return copyMigrationsCut(earlierMigrations.path, 0);
 }
 
 /**
- * The migrations folder up to 0012 itself. Later migrations add their own foreign keys and
+ * The retired chain up to 0012 itself. Later migrations add their own foreign keys and
  * recreate views, so "after" is 0012's result alone, not today's schema.
  */
 async function copyMigrationsThroughIt(): Promise<string> {
   return copyMigrationsCut(migrationsThroughIt.path, 1);
 }
 
-/** A copy of the migrations whose journal ends `extra` entries after 0012's place. */
+/** A copy of the retired chain whose journal ends `extra` entries after 0012's place. */
 async function copyMigrationsCut(path: string, extra: 0 | 1): Promise<string> {
-  await cp(migrationsFolder, path, { recursive: true });
+  await cp(retiredChainFolder, path, { recursive: true });
   const journalPath = join(path, 'meta', '_journal.json');
   const journal = JSON.parse(await readFile(journalPath, 'utf8')) as {
     entries: { tag: string }[];

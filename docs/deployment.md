@@ -25,9 +25,12 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT ALL ON SCHEMA public TO rr_migrator;
 ```
 
-Run migrations as `rr_migrator`, with `MIGRATOR_DATABASE_URL`. The fresh `0001_baseline` installs
-trusted `unaccent`/`pg_trgm`, ICU `rr_ci`, tables, generated text-search indexes, read-only
-calculation functions and all 29 report views. MySQL migrations are archived and never run.
+Run migrations as `rr_migrator`, with `MIGRATOR_DATABASE_URL`. The fresh `0000_baseline` installs
+trusted `unaccent`/`pg_trgm`, ICU `rr_ci`, every table in its final form, generated text-search
+indexes, read-only calculation functions and all 39 report views. MySQL migrations are archived and
+never run. A database created before 2026-12-04 finishes the retired PostgreSQL chain it started
+on (`packages/db/migrations-retired-chain/`, in both images) and then skips the baseline
+([development.md](development.md#migrations)).
 Creating extensions/ICU may require administrator help under managed-host restrictions.
 
 After migration, as `rr_migrator` in `rr`:
@@ -88,7 +91,7 @@ responsibilities. No production import, Docker run or TLS deployment has been pe
 ## Enabling local meaning search
 
 1. Install pgvector on PostgreSQL **17 or newer**, then `CREATE EXTENSION vector` as an administrator before
-   migration. The baseline and `0002_task_search` create the real `vector(384)` column and cosine
+   migration. The baseline creates the real `vector(384)` column and cosine
    HNSW index. If adding vector to an already migrated installation, the table owner runs
    `SELECT rr_enable_task_vectors()` first. A normal subsequent reindex needs only projection DML.
 2. Deploy API/worker from the same revision. Their images use Node's Debian/glibc base for the

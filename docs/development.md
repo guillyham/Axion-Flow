@@ -75,7 +75,7 @@ set `RR_WRITE_REPORTS=true` to save a fresh report (the database-port benchmark 
 | Search and history answers           | `apps/api/src/search/`, `apps/api/src/routes/ask.ts`                                                          |
 | MCP tools                            | `apps/mcp/`                                                                                                   |
 | Importer                             | `apps/api/src/importer/` (synthetic Runrun.it answers in `fixtures/`)                                         |
-| Schema and migrations                | `packages/db/src/schema/`, `packages/db/migrations/` (fresh installs start at `0001_baseline.sql`)            |
+| Schema and migrations                | `packages/db/src/schema/`, `packages/db/migrations/` (fresh installs start at `0000_baseline.sql`)            |
 | Report views                         | the `report_*` views in `packages/db/migrations/`; documented in `docs/database.md`                           |
 | Screens                              | `apps/web/src/routes/`, `components/`, one folder per area (`task/`, `eu/`, …)                                |
 | UI text, theme                       | `apps/web/src/i18n/pt-BR.json`, `apps/web/src/styles/tokens.css`                                              |
@@ -98,3 +98,57 @@ Change `packages/db/src/schema/`, then write the next migration
 (`pnpm --filter @rr/db drizzle-kit generate` drafts it) and apply it with
 `pnpm --filter @rr/db migrate`. Anything people would report on also updates the matching
 `report_*` view in the same migration and its entry in [database.md](database.md).
+
+## Migrations
+
+A new database runs `packages/db/migrations/0000_baseline.sql`, then every migration after it.
+The baseline creates each table with its final columns, types, collations, indexes, constraints
+and privileges, and the functions and `report_*` views; nothing in it creates a table one way and
+alters it later.
+
+### The retired chain
+
+Until 2026-12-04 the schema grew through `0001_baseline` … `0017_custom_reports` (there is no
+`0014`), and later files altered tables that earlier ones had just created (`events.automation_id`,
+the ids' collation, columns added to the automation and planning tables). They were squashed into
+the baseline and kept unchanged, with their journal, in `packages/db/migrations-retired-chain/`.
+`baseline-equals-retired-chain.regression.test.ts` builds one database each way and compares a
+description of both schemas (`schema-description.ts`: columns in order, types, defaults,
+collations, constraints, indexes, enums, views, functions, comments, owners and grants).
+
+Databases created before the squash keep working:
+
+- **One that finished the chain**, like the development database (`pnpm dev` had migrated it to
+  `0017`), recorded `0017`'s journal time last. The baseline carries that same time, and Drizzle's
+  migrator applies only migrations dated later than the last one a database has, so it skips the
+  baseline; later migrations reach it as they reach new databases. Its `__drizzle_migrations`
+  keeps the chain's sixteen rows, where a new database has one row for the baseline.
+- **One stopped partway** (at `0010_planned_targets`, say) is finished first: `runMigrations` sees
+  a last migration older than the chain's end and applies the rest of the retired chain
+  (`retired-chain.ts`), then skips the baseline as above. Nothing is applied twice, because
+  Drizzle skips the retired migrations the database already has, and nothing is lost. The files
+  stay for this instead of refusing such a database: the regression test needs them anyway.
+- Two differences remain, neither one read by anything. Views of a database that ran the chain
+  print a few `IN` lists another way (`= ANY (ARRAY[('a'::varchar)::text, …])` rather than
+  `= ANY ((ARRAY['a'::varchar, …])::text[])`), because `0012_ids_collate_c` rebuilt every view from
+  PostgreSQL's printed copy; they mean the same and print the same once read back again. With
+  pgvector installed, `task_search_chunks.embedding` (added by `rr_enable_task_vectors()`) is the
+  last column of a new database, but comes before `comment_id` on one that ran the chain with
+  pgvector.
+
+Never edit the retired chain or the baseline: an installed database never runs a migration twice,
+so an edit reaches new databases only.
+
+### Adding a migration
+
+Write it after the baseline, with a journal time later than the last entry
+(`migration-journal-order.regression.test.ts`). Until a release ships it, a table, enum or view a
+migration created is changed by editing that migration, not by another file
+(`migration-patches.regression.test.ts`; the release line is `LAST_RELEASED_MIGRATION` there,
+today the baseline, and moves to a release's last migration when the release ships). A database
+never runs a migration twice, so one that already applied the migration you edit would miss the
+change: `runMigrations` refuses it instead, naming the migration (`edited-migrations.ts`). Rebuild
+your development database (it holds test data; back up and remove `.data/postgres`), or apply the
+change to it by hand and update its row in `__drizzle_migrations` to the file's new hash. Line
+endings are not edits (git checks the files out with CRLF on Windows). The retired chain's rows are
+not checked, nor the baseline on a database that ran the retired chain.

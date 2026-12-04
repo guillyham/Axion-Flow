@@ -32,7 +32,7 @@ test('fresh PostgreSQL baseline contains all report views and domain functions a
       const views = await client.query(
         "SELECT viewname FROM pg_views WHERE schemaname='public' AND viewname LIKE 'report_%'",
       );
-      // 37 from the baseline and earlier migrations, plus 0017_custom_reports's two.
+      // The 39 report views of 0000_baseline.sql; a migration that adds one raises this number.
       expect(views.rowCount).toBe(39);
       expect(
         (

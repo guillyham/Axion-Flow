@@ -25,7 +25,7 @@ function commentPattern(spelling: string): string {
   return spelling.length >= PREFIX_MIN ? escaped : `${escaped}\\M`;
 }
 
-// The generated text search columns are not in the Drizzle schema (0001_baseline.sql).
+// The generated text search columns are not in the Drizzle schema (0000_baseline.sql).
 const titleSearch = sql`${tasks}.${sql.identifier('title_search')}`;
 const descriptionSearch = sql`${tasks}.${sql.identifier('description_search')}`;
 

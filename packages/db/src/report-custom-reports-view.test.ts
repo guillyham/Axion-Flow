@@ -1,4 +1,4 @@
-// The readable layer of Relatórios › Personalizados (migration 0017, docs/database.md):
+// The readable layer of Relatórios › Personalizados (0000_baseline.sql, docs/database.md):
 // `report_custom_reports`, one row per saved report, and `report_custom_report_runs`, one row per
 // run, read the way a spreadsheet reads them, as plain values.
 import { newId } from '@rr/shared';

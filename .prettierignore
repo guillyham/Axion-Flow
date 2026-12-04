@@ -1,5 +1,6 @@
 pnpm-lock.yaml
 docs/
 packages/db/migrations/
+packages/db/migrations-retired-chain/
 .data/
 .claude/worktrees/

@@ -349,6 +349,10 @@ The working rules you are most likely to run into:
 - Keep the database readable: full English snake_case names, the unit in duration names
   (`…_minutes`), and words instead of codes. If people would report on what you changed, update
   its `report_*` view in a migration and its entry in [`docs/database.md`](docs/database.md).
+- A new database is built by one baseline, `packages/db/migrations/0000_baseline.sql`, which
+  creates every table right the first time. Until a release ships a migration, change what it
+  created by editing it, not with another migration; databases made before the 2026-12-04 squash
+  finish the retired chain on their own ([migrations](docs/development.md#migrations)).
 - Write code someone else can follow: full-word names, one job per function and per file, and
   comments that say why. Follow the patterns already there. UI text goes through i18next, in
   pt-BR first.

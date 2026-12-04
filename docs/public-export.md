@@ -56,9 +56,17 @@ name, phone or email, or a real response from the Runrun.it cache in `.data/runr
 fixture, a test or a design mock.
 
 AI working notes are an owner choice: `CLAUDE.md`, `AGENTS.md`, `.agents/`, `.codex/` and
-`docs/superpowers/` are kept by default. Add `--drop-ai-notes` to omit them. If omitted, update
-any README links to those notes in the public copy before its first commit. Internal handoffs,
+`docs/superpowers/` are kept by default. Add `--drop-ai-notes` to omit them. Internal handoffs,
 task prompts and audit reports are never exported, regardless of that choice.
+
+## Links and formatting
+
+The copy needs no hand edits. A Markdown line that links to a file the copy leaves out (an AI
+note, a private folder) is dropped, and the export prints each one; so in our docs such a link
+sits on a line of its own, a sentence or a table row, and the text around it still reads without
+it (`scripts/public-doc-links.ts`). Files that lost a line are reformatted, and the export fails
+when any copied file would fail the `prettier --check .` that the public CI runs
+(`scripts/public-format.ts`).
 
 Before publication, review the exported files and licenses, confirm the copyright holder and
 the Axion Flow name/trademark, enable GitHub private vulnerability reporting, and make the

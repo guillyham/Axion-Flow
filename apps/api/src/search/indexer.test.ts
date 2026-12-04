@@ -11,25 +11,27 @@ import { indexTask, indexPendingBatch } from './indexer.js';
 import { indexVersion, type Embedder } from './embedding.js';
 let pg: PGlite, db: SearchDatabase;
 const embedder = fakeEmbedder();
+/**
+ * The search tables, their indexes and the vector switch exactly as the baseline creates them.
+ * The tables they point at (companies, tasks, people, comments) are small stand-ins below.
+ */
+async function baselineSearchStatements(): Promise<string> {
+  const baseline = await readFile(
+    new URL('../../../../packages/db/migrations/0000_baseline.sql', import.meta.url),
+    'utf8',
+  );
+  return baseline
+    .split('--> statement-breakpoint')
+    .filter((statement) => /task_search_|rr_enable_task_vectors/.test(statement))
+    .join('\n');
+}
 beforeEach(async () => {
   pg = new PGlite({ extensions: { vector, pg_trgm } });
+  // The baseline's folding function, as the comment passages' content_folded column needs it.
   await pg.exec(
-    `CREATE EXTENSION vector; CREATE TABLE companies(id char(26) PRIMARY KEY); INSERT INTO companies VALUES('company'); CREATE TABLE tasks(id char(26) PRIMARY KEY,company_id char(26) REFERENCES companies(id),title text,description text); INSERT INTO tasks VALUES('task','company','Pix','Pagamento recorrente');`,
+    `CREATE EXTENSION vector; CREATE EXTENSION pg_trgm; CREATE FUNCTION rr_fold(value text) RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT lower(value) $$; CREATE TABLE companies(id char(26) PRIMARY KEY); INSERT INTO companies VALUES('company'); CREATE TABLE tasks(id char(26) PRIMARY KEY,company_id char(26) REFERENCES companies(id),title text,description text); INSERT INTO tasks VALUES('task','company','Pix','Pagamento recorrente'); CREATE TABLE users(id char(26) PRIMARY KEY,name text,is_bot boolean NOT NULL DEFAULT false); INSERT INTO users VALUES('ana','Ana',false),('robot','Robô',true); CREATE TABLE task_comments(id char(26) PRIMARY KEY,task_id char(26) REFERENCES tasks(id),author_id char(26) REFERENCES users(id),body text,created_at timestamptz(3) NOT NULL DEFAULT now());`,
   );
-  const migration = await readFile(
-    new URL('../../../../packages/db/migrations/0002_task_search.sql', import.meta.url),
-    'utf8',
-  );
-  await pg.exec(migration.replaceAll('COLLATE rr_ci', ''));
-  // Comment search (0005) needs people, comments and the baseline's folding function.
-  await pg.exec(
-    `CREATE EXTENSION pg_trgm; CREATE FUNCTION rr_fold(value text) RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT lower(value) $$; CREATE TABLE users(id char(26) PRIMARY KEY,name text,is_bot boolean NOT NULL DEFAULT false); INSERT INTO users VALUES('ana','Ana',false),('robot','Robô',true); CREATE TABLE task_comments(id char(26) PRIMARY KEY,task_id char(26) REFERENCES tasks(id),author_id char(26) REFERENCES users(id),body text,created_at timestamptz(3) NOT NULL DEFAULT now());`,
-  );
-  const commentMigration = await readFile(
-    new URL('../../../../packages/db/migrations/0005_comment_search.sql', import.meta.url),
-    'utf8',
-  );
-  await pg.exec(commentMigration.replaceAll('COLLATE rr_ci', ''));
+  await pg.exec(await baselineSearchStatements());
   const query: SearchSql['query'] = async (text, values) => pg.query(text, values);
   db = {
     query,

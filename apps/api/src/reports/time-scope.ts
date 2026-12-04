@@ -18,7 +18,7 @@ import { and, eq, gte, inArray, isNotNull, isNull, lte, not, or, type SQL } from
 
 /**
  * A timer still running: its saved duration means nothing yet, it is split per day from its start.
- * `running_user_id` is set exactly on those (a timer with no end, 0001_baseline.sql), and its
+ * `running_user_id` is set exactly on those (a timer with no end, 0000_baseline.sql), and its
  * unique index finds the few running ones; testing `source` and `ended_at` read every time entry
  * of the company to find them (the scale report, the company-wide screens).
  */

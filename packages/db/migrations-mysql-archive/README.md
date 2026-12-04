@@ -6,7 +6,7 @@ capacity, report metadata refresh, sprint participants). The bot/webhook migrati
 on a branch cut before those and never ran on any database; it is kept as `0055` so the numbers
 stay unique. Its snapshot does not include the `0051`–`0054` tables.
 Nothing here is executed, imported or compiled by the PostgreSQL application or test suite.
-New databases use only `../migrations/0001_baseline.sql`.
+New databases use only `../migrations/0000_baseline.sql`.
 
 `testing/` preserves engine-specific incremental-migration, MySQL bootstrap and old server tests.
 Their old imports/fixtures describe the retired MySQL engine, so they are historical references,
