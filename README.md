@@ -386,15 +386,15 @@ the tracked files without history and leaves out what
 
 ## Documentation
 
-| Read this                                                                 | For                                                                  |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| [Features in detail](docs/features.md)                                    | each feature, screen by screen, and its rules                        |
-| [Self-hosting](docs/self-hosting.md)                                      | the full production install, HTTPS, backups, upgrades, checklist     |
-| [PostgreSQL deployment](docs/deployment.md)                               | database roles and grants, TLS, restore tests, meaning search setup  |
-| [Database for spreadsheets](docs/database.md)                             | the `report_*` views, column by column, with example queries (pt-BR) |
-| [Search and Perguntar](docs/history-search.md)                            | how questions are answered, the local model, reindexing              |
-| [Integrations](docs/integrations.md)                                      | API reference, API credentials, bot accounts, webhooks               |
-| [MCP](docs/mcp.md)                                                        | connecting Claude Code or Codex to the read-only tools               |
-| [Importing from Runrun.it](docs/importing-from-runrunit.md)               | the importer, on a dev checkout or a server                          |
-| [Development](docs/development.md)                                        | local database, tests, code map, adding routes and migrations        |
-| [Live updates](docs/live-updates.md), [Reports](docs/reports.md)          | how screens stay current; the time reports                           |
+| Read this                                                        | For                                                                  |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------- |
+| [Features in detail](docs/features.md)                           | each feature, screen by screen, and its rules                        |
+| [Self-hosting](docs/self-hosting.md)                             | the full production install, HTTPS, backups, upgrades, checklist     |
+| [PostgreSQL deployment](docs/deployment.md)                      | database roles and grants, TLS, restore tests, meaning search setup  |
+| [Database for spreadsheets](docs/database.md)                    | the `report_*` views, column by column, with example queries (pt-BR) |
+| [Search and Perguntar](docs/history-search.md)                   | how questions are answered, the local model, reindexing              |
+| [Integrations](docs/integrations.md)                             | API reference, API credentials, bot accounts, webhooks               |
+| [MCP](docs/mcp.md)                                               | connecting Claude Code or Codex to the read-only tools               |
+| [Importing from Runrun.it](docs/importing-from-runrunit.md)      | the importer, on a dev checkout or a server                          |
+| [Development](docs/development.md)                               | local database, tests, code map, adding routes and migrations        |
+| [Live updates](docs/live-updates.md), [Reports](docs/reports.md) | how screens stay current; the time reports                           |
