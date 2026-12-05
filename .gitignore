@@ -15,3 +15,6 @@ apps/web/playwright-report/
 
 # Local data of `pnpm dev` (PostgreSQL data, historical MySQL folder, session secret)
 .data/
+
+# The maintainer's private working files (history, notes, dev data); never published
+local_data/
