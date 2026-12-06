@@ -395,6 +395,7 @@ test('all tables are present and instants use millisecond timestamptz', async ()
     'task_followers',
     'task_followups',
     'task_planned_estimates',
+    'task_planned_projects',
     'task_planned_targets',
     'task_search_chunks',
     'task_search_reindex',

@@ -13,7 +13,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client } from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createDb } from './client.js';
-import { runMigrations } from './migrate.js';
+import { migrationsFolder, runMigrations } from './migrate.js';
 import { retiredChainFolder } from './retired-chain.js';
 import { describeSchema } from './schema-description.js';
 import { useTempDir } from './temp-dirs-vitest.js';
@@ -95,6 +95,18 @@ async function retiredChainLength(): Promise<number> {
   return journal.entries.length;
 }
 
+/**
+ * The journal times of the migrations after the baseline: an old database skips the baseline and
+ * applies each of these once, as a new database does.
+ */
+async function laterMigrationTimes(): Promise<string[]> {
+  const journalPath = join(migrationsFolder, 'meta', '_journal.json');
+  const journal = JSON.parse(await readFile(journalPath, 'utf8')) as {
+    entries: { when: number }[];
+  };
+  return journal.entries.slice(1).map((entry) => String(entry.when));
+}
+
 let finishedChainTimesBefore: string[];
 
 beforeAll(async () => {
@@ -140,11 +152,11 @@ test('a new database built from the baseline has exactly the schema of the retir
   expect(fresh).toEqual(retired);
 });
 
-test('a database that finished the retired chain applies nothing again', async () => {
+test('a database that finished the retired chain applies nothing again, only the later migrations', async () => {
   const timesAfter = await appliedMigrationTimes(await connect(databases.finishedChain));
 
   expect(finishedChainTimesBefore).toHaveLength(await retiredChainLength());
-  expect(timesAfter).toEqual(finishedChainTimesBefore);
+  expect(timesAfter).toEqual([...finishedChainTimesBefore, ...(await laterMigrationTimes())]);
 });
 
 test('a database stopped partway through the retired chain finishes it and keeps its rows', async () => {
@@ -152,7 +164,9 @@ test('a database stopped partway through the retired chain finishes it and keeps
   const times = await appliedMigrationTimes(stopped);
   const company = await stopped.query('SELECT name FROM companies WHERE id = $1', [companyId]);
 
-  expect(times).toHaveLength(await retiredChainLength());
+  const later = await laterMigrationTimes();
+  expect(times).toHaveLength((await retiredChainLength()) + later.length);
+  expect(times.slice(times.length - later.length)).toEqual(later);
   expect(new Set(times).size).toBe(times.length);
   expect(company.rows).toEqual([{ name: 'Agência Fluxo' }]);
   expect(await describeSchema(stopped)).toEqual(

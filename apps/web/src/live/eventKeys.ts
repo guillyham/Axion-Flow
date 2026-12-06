@@ -149,10 +149,14 @@ function placementOnBoards(event: LiveEvent): QueryFilters[] {
   return [...boardIdsOf(event).map(boardItself), ...boardsOf(event, keys.boardTime)];
 }
 
-/** Hours, destination and person agreed for the tasks a board rule will create from this one. */
+/**
+ * Hours, destination, project and person agreed for the tasks a board rule will create from this
+ * one.
+ */
 const PLANNING_EVENTS = new Set([
   'task.planned_estimate_set',
   'task.planned_target_set',
+  'task.planned_project_set',
   'task.planned_assignee_set',
 ]);
 

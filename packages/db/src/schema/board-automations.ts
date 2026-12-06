@@ -19,6 +19,7 @@ import {
   unique,
 } from 'drizzle-orm/pg-core';
 import { boards, boardStages } from './boards.js';
+import { projects } from './clients.js';
 import { at, ciVarchar, id, timestamps, ulid } from './columns.js';
 import { companyId, users } from './org.js';
 import { tasks, taskTypes } from './tasks.js';
@@ -199,5 +200,37 @@ export const taskPlannedTargets = pgTable(
     primaryKey({ columns: [table.taskId, table.automationId] }),
     index('task_planned_targets_automation_id_idx').on(table.automationId),
     index('task_planned_targets_target_board_id_idx').on(table.targetBoardId),
+  ],
+);
+
+/**
+ * Planejamento's project: the project the task a board rule creates from this one goes into,
+ * chosen on the task (owner request 2026-12-06: the Especificação task lives in one project, its
+ * Dev work in another). One row per task and rule; no row means the source task's own project.
+ * Once the rule has created its task the row no longer changes. Removing the rule or the project
+ * removes the choice. Changed by `tasks.setPlannedProject` (`task.planned_project_set`).
+ */
+export const taskPlannedProjects = pgTable(
+  'task_planned_projects',
+  {
+    companyId: companyId(),
+    taskId: ulid('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    automationId: ulid('automation_id')
+      .notNull()
+      .references(() => boardAutomations.id, { onDelete: 'cascade' }),
+    projectId: ulid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    setBy: ulid('set_by')
+      .notNull()
+      .references(() => users.id),
+    setAt: at('set_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.taskId, table.automationId] }),
+    index('task_planned_projects_automation_id_idx').on(table.automationId),
+    index('task_planned_projects_project_id_idx').on(table.projectId),
   ],
 );

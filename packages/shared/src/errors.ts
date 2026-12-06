@@ -43,6 +43,8 @@ export const appErrorCodes = [
   'invalid_planned_type',
   'invalid_planned_target',
   'planned_target_locked',
+  'invalid_planned_project',
+  'planned_project_locked',
   'planned_estimate_locked',
   'custom_reports_unavailable',
   'report_query_failed',
@@ -98,7 +100,9 @@ export type AppErrorCode = (typeof appErrorCodes)[number];
  * no board rule of the task creates; `details.taskTypeId`), invalid_planned_target 422 (a board
  * chosen in Planejamento for a rule that does not apply to the task, or the rule's own board),
  * planned_target_locked 409 (the rule already created its task from this one: where it went is a
- * record now), planned_estimate_locked 409 (the same for the Planejamento hours of a type that rule
+ * record now), invalid_planned_project 422 (a project chosen in Planejamento for a rule that does
+ * not apply to the task), planned_project_locked 409 (the same lock for the project chosen there),
+ * planned_estimate_locked 409 (the same for the Planejamento hours of a type that rule
  * created: the created task's estimate came from them; `details.taskTypeId`),
  * custom_reports_unavailable 409 (Relatórios › Personalizados cannot run SQL on this server;
  * `details.reason`: `not_configured`, no REPORT_READER_DATABASE_URL; `several_companies`, the
@@ -156,6 +160,8 @@ export const appErrorStatus = {
   invalid_planned_type: 422,
   invalid_planned_target: 422,
   planned_target_locked: 409,
+  invalid_planned_project: 422,
+  planned_project_locked: 409,
   planned_estimate_locked: 409,
   custom_reports_unavailable: 409,
   report_query_failed: 422,
@@ -207,6 +213,8 @@ const defaultMessages: Record<AppErrorCode, string> = {
   invalid_planned_type: 'No rule of this task creates a task of this type',
   invalid_planned_target: 'This board cannot be chosen for this rule on this task',
   planned_target_locked: 'The rule already created its task from this one',
+  invalid_planned_project: 'No rule of this task creates a task whose project could be chosen',
+  planned_project_locked: 'The rule already created its task in its project',
   planned_estimate_locked: 'The rule already created its task with these hours',
   custom_reports_unavailable: 'Custom reports cannot run SQL on this server',
   report_query_failed: 'The database refused the report’s SQL',

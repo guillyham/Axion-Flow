@@ -5,14 +5,17 @@
 // chain, never free text (owner answer 5, 2026-12-03). Whoever may edit the task may fill them in,
 // the same as Estimativa; every change goes to the Registro. Once the rule has created its task,
 // that rule's hours and people are a record, like where it went (owner, 2026-12-03). The person
-// command is in planned-assignees.ts; both write the same step row through `saveStep`.
+// command is in planned-assignees.ts; both write the same step row through `saveStep`. Each group
+// also carries the board and project chosen on the task (planned-targets.ts, planned-projects.ts).
 import {
   activePeopleWhoSeeBoard,
   boardAutomationRuns,
   boardAutomations,
   boards,
   canSeeTask,
+  projects,
   taskPlannedEstimates,
+  taskPlannedProjects,
   tasks,
   users,
   type Tx,
@@ -102,13 +105,22 @@ export async function assignablePeopleOn(tx: Tx, companyId: string, boardId: str
     .orderBy(asc(users.name), asc(users.id));
 }
 
-/** The task the rule's latest run created from `taskId`, while it still exists. */
+/**
+ * The task the rule's latest run created from `taskId`, while it still exists: where it went, and
+ * the project it is in.
+ */
 async function latestCreatedTask(tx: Tx, automationId: string, taskId: string) {
   const [run] = await tx
-    .select({ id: tasks.id, number: tasks.number, boardName: boards.name })
+    .select({
+      id: tasks.id,
+      number: tasks.number,
+      boardName: boards.name,
+      projectName: projects.name,
+    })
     .from(boardAutomationRuns)
     .innerJoin(tasks, eq(tasks.id, boardAutomationRuns.createdTaskId))
     .leftJoin(boards, eq(boards.id, boardAutomationRuns.targetBoardId))
+    .leftJoin(projects, eq(projects.id, tasks.projectId))
     .where(
       and(
         eq(boardAutomationRuns.automationId, automationId),
@@ -138,10 +150,25 @@ export async function taskCreatedByRule(
   return { number: isVisible ? created.number : null, boardName: created.boardName };
 }
 
+/** The project chosen on the task for the rule's task, with its name; null for the task's own. */
+async function chosenProjectOf(tx: Tx, taskId: string, automationId: string) {
+  const [chosen] = await tx
+    .select({ id: projects.id, name: projects.name })
+    .from(taskPlannedProjects)
+    .innerJoin(projects, eq(projects.id, taskPlannedProjects.projectId))
+    .where(
+      and(
+        eq(taskPlannedProjects.taskId, taskId),
+        eq(taskPlannedProjects.automationId, automationId),
+      ),
+    );
+  return chosen ?? null;
+}
+
 /**
  * One group per rule that applies: where it goes today (the board chosen on the task, else the
- * rule's target), the task it already created if any, who may be picked for it, and its rows, with
- * their hours and people and, once created, their tasks.
+ * rule's target), the project chosen for its task, the task it already created if any, who may be
+ * picked for it, and its rows, with their hours and people and, once created, their tasks.
  */
 async function planningGroups(tx: Tx, actor: Actor, task: TaskRow, now: Date) {
   const steps = await plannedStepsOf(tx, task.id);
@@ -165,9 +192,11 @@ async function planningGroups(tx: Tx, actor: Actor, task: TaskRow, now: Date) {
       target,
       ruleTarget,
       chosenBoardId,
+      chosenProject: await chosenProjectOf(tx, task.id, rule.id),
       createdTask: created && {
         number: isCreatedVisible ? created.number : null,
         boardName: created.boardName,
+        projectName: created.projectName,
       },
       assignablePeople: await assignablePeopleOn(tx, task.companyId, target?.id ?? null),
       rows: rows.map((row) => ({

@@ -7,7 +7,8 @@
 // board resolved ("sprint atual" or a fixed board, or the board chosen on the task's Planejamento)
 // and the saver's permission to create there checked again. Then the task is created through
 // `tasks.create` (so every check, the target board's chain rule and the `task.created` event are
-// the usual ones): the rule's type, the source's title, linked by "Criada a partir de", its
+// the usual ones): the rule's type, the source's title, the project chosen in Planejamento or else
+// the source's (its follow-ups copy it from there), linked by "Criada a partir de", its
 // estimate and each chain step's duration taken from Planejamento. It is assigned to the person
 // Planejamento picked for it, and each chain step keeps its own person for when its task is
 // created; the rule's own "Responsáveis" is nobody, so a picked person always wins (owner,
@@ -16,6 +17,7 @@
 import {
   activePeopleWhoSeeBoard,
   boardAutomationRuns,
+  canSee,
   canSeeTask,
   events,
   notifications,
@@ -41,6 +43,7 @@ import { defineCommand, type CommandContext, type Emit } from './bus.js';
 import { isLostRace } from './lost-race.js';
 import { runNestedCommandForResult } from './nested-command.js';
 import { plannedStepsOf, stepOf } from './planned-estimates.js';
+import { chosenProjectId } from './planned-projects.js';
 import { createTask, type TaskRow } from './tasks.js';
 
 /** A row of the rule with the hours and person Planejamento has for it (null: none). */
@@ -203,13 +206,21 @@ async function createOnTarget(
     evaluation.rows,
   );
   const [createdRow, ...chain] = rows;
+  // The project chosen on the source task's Planejamento; without one the new task carries on the
+  // source task's work, in its project. The rule acts as its saver, who must see that project too:
+  // one they do not see is somewhere they may not create, as a board they may not use is (and
+  // `tasks.create` would otherwise answer not_found, read as "does not see the task").
+  const chosenProject = await chosenProjectId(tx, evaluation.task.id, rule.id);
+  if (chosenProject !== null && !(await canSee('project', tx, ctx.actor, chosenProject))) {
+    return { reason: 'not_allowed' };
+  }
   try {
     const created = await runNestedCommandForResult(tx, ctx, createTask, {
       boardId: evaluation.target.id,
       title: evaluation.task.title,
-      // The new task carries on the source task's work, in its project; a source saved without one
-      // makes a task without one, rather than none at all (docs/features.md "Projeto obrigatório").
-      projectId: evaluation.task.projectId,
+      // A source saved without a project and with no project chosen makes a task without one,
+      // rather than none at all (docs/features.md "Projeto obrigatório").
+      projectId: chosenProject ?? evaluation.task.projectId,
       typeId: rule.createdTypeId,
       createdFromNumber: evaluation.task.number,
       applyChainRule: true,

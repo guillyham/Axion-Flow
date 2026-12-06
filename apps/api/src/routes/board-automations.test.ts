@@ -522,6 +522,7 @@ describe('Planejamento’s board', () => {
     expect(planning.groups[0].createdTask).toEqual({
       number: created[0]!.number,
       boardName: 'Sprint 150',
+      projectName: 'Portal',
     });
     const refused = await call('member', 'PUT', path, { boardId: null });
     expect(refused.status).toBe(409);
@@ -557,6 +558,218 @@ describe('Planejamento’s board', () => {
       },
     );
     expect(refused.status).toBe(403);
+  });
+});
+
+describe('Planejamento’s project', () => {
+  let webProjectId = '';
+  let hiddenProjectId = '';
+
+  beforeAll(async () => {
+    const client = await ok('admin', 'POST', '/clients', { name: 'Cliente da Web' });
+    webProjectId = (
+      await ok('admin', 'POST', '/projects', { clientId: client.id, name: 'web build 01' })
+    ).id;
+    hiddenProjectId = (
+      await ok('admin', 'POST', '/projects', { clientId: client.id, name: 'Diretoria' })
+    ).id;
+    await ok('admin', 'PATCH', `/projects/${hiddenProjectId}`, {
+      isVisibleToEveryone: false,
+      viewerUserIds: [admin.id],
+    });
+  });
+
+  async function plannedTask(title: string) {
+    const saved = await ok('admin', 'POST', `/boards/${spec.boardId}/automations`, rule());
+    const task = await ok('member', 'POST', '/tasks', {
+      boardId: spec.boardId,
+      projectId,
+      title,
+      typeId: types.spec,
+    });
+    return { ruleId: saved.id as string, task };
+  }
+
+  /** Delivers the task and runs the rule on it, as the worker would; the created task's id. */
+  async function deliverAndRunRule(ruleId: string, task: { id: string; number: number }) {
+    await ok('member', 'POST', `/tasks/${task.number}/move`, { stageId: spec.deliveredId });
+    const [moved] = await db
+      .select()
+      .from(events)
+      .where(and(eq(events.entityId, task.id), eq(events.type, 'task.moved')));
+    const { result } = await executeCommand(
+      db,
+      { actor: userActor(admin), now: t.clock.now(), causationId: moved!.id, automationId: ruleId },
+      applyBoardAutomation,
+      { automationId: ruleId, taskId: task.id, triggerEventId: moved!.id },
+    );
+    return result!.createdTaskId!;
+  }
+
+  const projectPath = (number: number, ruleId: string) =>
+    `/tasks/${number}/planned-projects/${ruleId}`;
+
+  test('a task chooses the project of the rule’s task, and gives the choice back to its own', async () => {
+    const { ruleId, task } = await plannedTask('Projeto da web');
+    const before = await ok('member', 'GET', `/tasks/${task.number}/planning`);
+    expect(before.groups[0].chosenProject).toBeNull();
+
+    const chosen = await ok('member', 'PUT', projectPath(task.number, ruleId), {
+      projectId: webProjectId,
+    });
+    expect(chosen.groups[0].chosenProject).toEqual({ id: webProjectId, name: 'web build 01' });
+
+    const back = await ok('member', 'PUT', projectPath(task.number, ruleId), { projectId: null });
+    expect(back.groups[0].chosenProject).toBeNull();
+    const log = await ok('member', 'GET', `/tasks/${task.number}/log`);
+    const changes = log.items
+      .filter((entry: { type: string }) => entry.type === 'task.planned_project_set')
+      .map((entry: { data: object }) => entry.data);
+    expect(changes).toEqual([
+      {
+        automationId: ruleId,
+        before: webProjectId,
+        after: null,
+        automationName: 'Especificação pronta → Sprint',
+        beforeProjectName: 'web build 01',
+        afterProjectName: null,
+      },
+      {
+        automationId: ruleId,
+        before: null,
+        after: webProjectId,
+        automationName: 'Especificação pronta → Sprint',
+        beforeProjectName: null,
+        afterProjectName: 'web build 01',
+      },
+    ]);
+  });
+
+  test('choosing the same project again changes nothing and writes nothing', async () => {
+    const { ruleId, task } = await plannedTask('Mesmo projeto');
+    await ok('member', 'PUT', projectPath(task.number, ruleId), { projectId: webProjectId });
+    await ok('member', 'PUT', projectPath(task.number, ruleId), { projectId: webProjectId });
+    await ok('member', 'PUT', projectPath(task.number, ruleId), { projectId: null });
+    await ok('member', 'PUT', projectPath(task.number, ruleId), { projectId: null });
+
+    const written = await db
+      .select()
+      .from(events)
+      .where(and(eq(events.entityId, task.id), eq(events.type, 'task.planned_project_set')));
+    expect(written).toHaveLength(2);
+  });
+
+  test('a project out of sight answers 404; a rule that does not act on the task is refused', async () => {
+    const { ruleId, task } = await plannedTask('Projeto escondido');
+
+    const hidden = await call('member', 'PUT', projectPath(task.number, ruleId), {
+      projectId: hiddenProjectId,
+    });
+    expect(hidden.status).toBe(404);
+    const otherType = await ok('member', 'POST', '/tasks', {
+      boardId: spec.boardId,
+      projectId,
+      title: 'Sem regra',
+      typeId: types.other,
+    });
+    const noRule = await call('member', 'PUT', projectPath(otherType.number, ruleId), {
+      projectId: webProjectId,
+    });
+    expect(noRule.status).toBe(422);
+    expect(noRule.body.error.code).toBe('invalid_planned_project');
+  });
+
+  test('a follower may not choose', async () => {
+    const { ruleId, task } = await plannedTask('Seguidor não escolhe projeto');
+    await ok('member', 'POST', `/tasks/${task.number}/followers`, { userId: outsider.id });
+
+    const refused = await call('outsider', 'PUT', projectPath(task.number, ruleId), {
+      projectId: webProjectId,
+    });
+    expect(refused.status).toBe(403);
+  });
+
+  test('the rule’s task takes the chosen project, and its next steps take it from their main task', async () => {
+    const { ruleId, task } = await plannedTask('Dev no projeto da web');
+    await ok('member', 'PUT', projectPath(task.number, ruleId), { projectId: webProjectId });
+
+    const createdId = await deliverAndRunRule(ruleId, task);
+
+    const [created] = await db.select().from(tasks).where(eq(tasks.id, createdId));
+    expect(created!.projectId).toBe(webProjectId);
+    const createdTask = await ok('member', 'GET', `/tasks/${created!.number}`);
+    const [review, testStep] = createdTask.chain.followups;
+    const reviewTask = await ok('member', 'POST', `/followups/${review.id}/create`);
+    const testTask = await ok('member', 'POST', `/followups/${testStep.id}/create`);
+    expect(reviewTask.projectId).toBe(webProjectId);
+    expect(testTask.projectId).toBe(webProjectId);
+  });
+
+  test('a project chosen that the rule’s saver cannot see makes the run create nothing, as not allowed', async () => {
+    // The member becomes an admin of the board, saves the rule, and so is who it acts as; the
+    // project is one only the company admin sees.
+    await ok('admin', 'DELETE', `/boards/${spec.boardId}/members/${member.id}`);
+    await ok('admin', 'POST', `/boards/${spec.boardId}/members`, {
+      userId: member.id,
+      isAdmin: true,
+    });
+    try {
+      const saved = await ok('member', 'POST', `/boards/${spec.boardId}/automations`, rule());
+      const task = await ok('admin', 'POST', '/tasks', {
+        boardId: spec.boardId,
+        projectId,
+        title: 'Projeto que a regra não vê',
+        typeId: types.spec,
+      });
+      await ok('admin', 'PUT', projectPath(task.number, saved.id), {
+        projectId: hiddenProjectId,
+      });
+      await ok('admin', 'POST', `/tasks/${task.number}/move`, { stageId: spec.deliveredId });
+      const [moved] = await db
+        .select()
+        .from(events)
+        .where(and(eq(events.entityId, task.id), eq(events.type, 'task.moved')));
+
+      const { result } = await executeCommand(
+        db,
+        {
+          actor: userActor(member),
+          now: t.clock.now(),
+          causationId: moved!.id,
+          automationId: saved.id,
+        },
+        applyBoardAutomation,
+        { automationId: saved.id, taskId: task.id, triggerEventId: moved!.id },
+      );
+
+      expect(result).toEqual({ createdTaskId: null, reason: 'not_allowed' });
+    } finally {
+      await ok('admin', 'DELETE', `/boards/${spec.boardId}/members/${member.id}`);
+      await ok('admin', 'POST', `/boards/${spec.boardId}/members`, { userId: member.id });
+    }
+  });
+
+  test('without a choice the rule’s task stays in the source task’s project', async () => {
+    const { ruleId, task } = await plannedTask('Fica no projeto de origem');
+
+    const createdId = await deliverAndRunRule(ruleId, task);
+
+    const [created] = await db.select().from(tasks).where(eq(tasks.id, createdId));
+    expect(created!.projectId).toBe(projectId);
+  });
+
+  test('once the rule created its task, the project it went to is a record that no longer changes', async () => {
+    const { ruleId, task } = await plannedTask('Projeto já usado');
+    await ok('member', 'PUT', projectPath(task.number, ruleId), { projectId: webProjectId });
+    await deliverAndRunRule(ruleId, task);
+
+    const planning = await ok('member', 'GET', `/tasks/${task.number}/planning`);
+    expect(planning.groups[0].createdTask).toMatchObject({ projectName: 'web build 01' });
+    const refused = await call('member', 'PUT', projectPath(task.number, ruleId), {
+      projectId: null,
+    });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe('planned_project_locked');
   });
 });
 

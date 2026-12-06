@@ -182,6 +182,45 @@ describe('logSentence', () => {
     });
   });
 
+  it('says which project someone chose for a rule’s task in Planejamento, or gave back', () => {
+    const chosen = entry('task.planned_project_set', {
+      automationId: 'r1',
+      before: null,
+      after: 'p1',
+      automationName: 'Especificação pronta → Sprint',
+      beforeProjectName: null,
+      afterProjectName: 'web build 01',
+    });
+    expect(logSentence(chosen, context)).toEqual({
+      key: 'plannedProjectSet',
+      values: { rule: 'Especificação pronta → Sprint', project: 'web build 01' },
+    });
+    const back = entry('task.planned_project_set', {
+      automationId: 'r1',
+      before: 'p1',
+      after: null,
+      automationName: 'Especificação pronta → Sprint',
+      beforeProjectName: 'web build 01',
+      afterProjectName: null,
+    });
+    expect(logSentence(back, context)).toEqual({
+      key: 'plannedProjectCleared',
+      values: { rule: 'Especificação pronta → Sprint' },
+    });
+    const hidden = entry('task.planned_project_set', {
+      automationId: 'r1',
+      before: null,
+      after: 'p2',
+      automationName: 'Especificação pronta → Sprint',
+      beforeProjectName: null,
+      afterProjectName: null,
+    });
+    expect(logSentence(hidden, context)).toEqual({
+      key: 'plannedProjectSetRemovedProject',
+      values: { rule: 'Especificação pronta → Sprint' },
+    });
+  });
+
   it('says the task was created, and from which task when it was made from one', () => {
     expect(logSentence(entry('task.created', {}), context)).toEqual({ key: 'created' });
     expect(logSentence(entry('task.created', {}), { ...context, createdFromNumber: 7 })).toEqual({

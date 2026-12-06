@@ -4,7 +4,7 @@ import { createTestDb } from './testing.js';
 const expected = JSON.parse(
   readFileSync(new URL('./report-columns.fixture.json', import.meta.url), 'utf8'),
 ) as Record<string, string[]>;
-test('all 39 report views keep their exact column order and produce valid PostgreSQL execution plans', async () => {
+test('all 40 report views keep their exact column order and produce valid PostgreSQL execution plans', async () => {
   const test = await createTestDb();
   try {
     const columns = await test.db.$client.query<{ table_name: string; column_name: string }>(

@@ -433,6 +433,13 @@ export const api = {
       `/tasks/${number}/planned-targets/${encodeURIComponent(automationId)}`,
       { boardId },
     ),
+  /** The project of the task one rule creates, for this task only; null gives it back to its own. */
+  setPlannedProject: (number: number, automationId: string, projectId: string | null) =>
+    request<TaskPlanningResponse>(
+      'PUT',
+      `/tasks/${number}/planned-projects/${encodeURIComponent(automationId)}`,
+      { projectId },
+    ),
   integrationBots: () => request<{ items: BotResponse[] }>('GET', '/integrations/bots'),
   createIntegrationBot: (body: { name: string; profileId?: string }) =>
     request<CreatedBotResponse>('POST', '/integrations/bots', body),

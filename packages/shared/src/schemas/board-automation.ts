@@ -229,6 +229,13 @@ export const plannedTargetBody = z.strictObject({ boardId: idInput.nullable() })
 export type PlannedTargetBody = z.infer<typeof plannedTargetBody>;
 
 /**
+ * `PUT /tasks/:number/planned-projects/:automationId`: the project of the task this task's rule
+ * creates, chosen for this task only; null goes back to this task's own project.
+ */
+export const plannedProjectBody = z.strictObject({ projectId: idInput.nullable() });
+export type PlannedProjectBody = z.infer<typeof plannedProjectBody>;
+
+/**
  * `GET /tasks/:number/planning`: the Planejamento section. One group per board rule that applies
  * to the task (its board, its type); empty when none does, and the panel then hides the section.
  */
@@ -245,12 +252,22 @@ export const taskPlanningResponse = z.object({
       /** The board chosen on this task instead of the rule's target; null when it keeps the rule's. */
       chosenBoardId: z.string().nullable(),
       /**
-       * The task this rule already created from this one (its latest run), and where. From then
-       * on "Vai para" is a record and no longer changes. `number` is null when the person does not
-       * see that task; null as a whole while the rule has created nothing (or its task was deleted).
+       * The project chosen on this task for the task the rule creates; null when it takes this
+       * task's own project.
+       */
+      chosenProject: z.object({ id: z.string(), name: z.string() }).nullable(),
+      /**
+       * The task this rule already created from this one (its latest run), where, and in which
+       * project (the one it is in now; null without one). From then on "Vai para" and "Projeto" are
+       * a record and no longer change. `number` is null when the person does not see that task;
+       * null as a whole while the rule has created nothing (or its task was deleted).
        */
       createdTask: z
-        .object({ number: z.number().int().nullable(), boardName: z.string().nullable() })
+        .object({
+          number: z.number().int().nullable(),
+          boardName: z.string().nullable(),
+          projectName: z.string().nullable(),
+        })
         .nullable(),
       /**
        * Who may be picked for its rows: the people who may be assigned on the board it goes to

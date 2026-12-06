@@ -43,6 +43,7 @@ export {
   boardAutomations,
   boardAutomationRuns,
   taskPlannedEstimates,
+  taskPlannedProjects,
   taskPlannedTargets,
 } from './board-automations.js';
 export {
