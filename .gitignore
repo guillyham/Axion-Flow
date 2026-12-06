@@ -18,3 +18,5 @@ apps/web/playwright-report/
 
 # The maintainer's private working files (history, notes, dev data); never published
 local_data/
+# Points Claude at the private working rules in local_data
+CLAUDE.local.md
