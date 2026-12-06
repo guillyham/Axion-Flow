@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 // Tarefas encadeadas with Planejamento merged in (owner's combined design, 2026-12-03): on a task a
-// "Criar em outro quadro" rule acts on, "Vai para" under the heading, one row per step (the task's
+// "Criar em outro quadro" rule acts on, "Vai para" and "Projeto" under the heading, one row per step (the task's
 // own chain, then the rule's steps it does not list), each with where it is created, its person
 // and its hours; the foot with who agreed them, when, and the total; the lock once the rule has
 // created its task. Plain chain steps keep Criar and get a person too. A task no rule acts on looks
 // as before. Requests are mocked; nothing reaches the network.
 import type {
+  ClientResponse,
+  ProjectResponse,
   BoardCapacityResponse,
   BoardListItemResponse,
   BoardDetailResponse,
@@ -26,6 +28,9 @@ vi.mock('../api.js', () => ({
     taskPlanning: vi.fn(),
     setPlannedEstimate: vi.fn(),
     setPlannedTarget: vi.fn(),
+    setPlannedProject: vi.fn(),
+    projects: vi.fn(),
+    clients: vi.fn(),
     setPlannedAssignee: vi.fn(),
     setFollowupPlannedAssignee: vi.fn(),
     visibleTaskLinks: vi.fn(),
@@ -55,6 +60,9 @@ const TEST_MEDIUM = '01JTYPE000000000000TSTMED0';
 const SPEC_BOARD = '01JBOARD0000000000000SPEC0';
 const SPRINT_161 = '01JBOARD000000000000SPR161';
 const SPRINT_162 = '01JBOARD000000000000SPR162';
+const PROJECT_123 = '01JPROJ00000000000000PR123';
+const WEB_BUILD = '01JPROJ0000000000000WEB001';
+const OLD_PROJECT = '01JPROJ0000000000000OLD001';
 const felipe = { id: '01JUSER0000000000000FELIPE', name: 'Felipe Lima' };
 const rafael = { id: '01JUSER0000000000000RAFAEL', name: 'Rafael Dias' };
 
@@ -80,6 +88,7 @@ const specTask = {
   number: 64228,
   title: '123',
   boardId: SPEC_BOARD,
+  projectId: PROJECT_123,
   canEdit: true,
   canOpenBoard: true,
   isLocked: false,
@@ -125,6 +134,7 @@ function planningWith(
         target: sprint161,
         ruleTarget: sprint161,
         chosenBoardId: null,
+        chosenProject: null,
         createdTask: null,
         assignablePeople: [felipe, rafael],
         rows: [
@@ -164,6 +174,15 @@ beforeEach(() => {
     { ...rafael, isActive: true },
   ] as UserResponse[]);
   vi.mocked(api.boardPeople).mockResolvedValue({ userIds: [felipe.id, rafael.id] });
+  vi.mocked(api.clients).mockResolvedValue([
+    { id: 'c1', name: 'Agência' },
+    { id: 'c2', name: 'Loja' },
+  ] as ClientResponse[]);
+  vi.mocked(api.projects).mockResolvedValue([
+    { id: PROJECT_123, name: '123', clientId: 'c1', isClosed: false },
+    { id: WEB_BUILD, name: 'web build 01', clientId: 'c2', isClosed: false },
+    { id: OLD_PROJECT, name: 'Encerrado', clientId: 'c2', isClosed: true },
+  ] as ProjectResponse[]);
   // Not a sprint unless a test says so: the picker then shows no Disponível hours.
   vi.mocked(api.board).mockResolvedValue({ isSprint: false } as BoardDetailResponse);
   container = document.createElement('div');
@@ -209,6 +228,8 @@ function steps() {
 const hours = (type: string) =>
   container.querySelector<HTMLInputElement>(`input[aria-label="Horas de ${type}"]`)!;
 const goesTo = () => container.querySelector<HTMLSelectElement>('.planning__target select')!;
+const projectSelect = () =>
+  container.querySelector<HTMLSelectElement>('.planning__target--project select')!;
 const personButton = (type: string) =>
   container.querySelector<HTMLButtonElement>(`button[aria-label^="Quem faz ${type}:"]`)!;
 
@@ -425,7 +446,8 @@ test('once the rule created its task, the steps are a record: tasks, people and 
   const created = planningWith([120, 60, 90]);
   created.groups[0] = {
     ...created.groups[0]!,
-    createdTask: { number: 64229, boardName: 'Sprint 161' },
+    chosenProject: { id: WEB_BUILD, name: 'web build 01' },
+    createdTask: { number: 64229, boardName: 'Sprint 161', projectName: 'web build 01' },
   };
   created.groups[0].rows[0] = {
     ...created.groups[0].rows[0]!,
@@ -444,9 +466,9 @@ test('once the rule created its task, the steps are a record: tasks, people and 
   await show(noChainTask);
 
   expect(container.querySelector('select')).toBeNull();
-  expect(container.querySelector('.planning__went')!.textContent).toBe(
-    'Foi para Sprint 161: #64229',
-  );
+  expect(
+    [...container.querySelectorAll('.planning__went')].map((line) => line.textContent),
+  ).toEqual(['Foi para Sprint 161: #64229', 'Foi para o projeto web build 01']);
   expect(container.querySelector('input')).toBeNull();
   expect(container.querySelector('.chain__person-button')).toBeNull();
   expect(steps()).toEqual([
@@ -475,6 +497,59 @@ test('someone who may not edit the task reads the plan as text', async () => {
   expect(container.querySelector('select')).toBeNull();
   expect(container.querySelector('.chain__person-button')).toBeNull();
   expect(container.textContent).toContain('Vai para a sprint atual: Sprint 161');
+  expect(container.textContent).toContain('Vai para o projeto 123');
+});
+
+test('the rule’s task may go to another project than this task’s, and back', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([120, 60, null]));
+  const chosen = planningWith([120, 60, null]);
+  chosen.groups[0] = {
+    ...chosen.groups[0]!,
+    chosenProject: { id: WEB_BUILD, name: 'web build 01' },
+  };
+  vi.mocked(api.setPlannedProject).mockResolvedValueOnce(chosen);
+  vi.mocked(api.setPlannedProject).mockResolvedValueOnce(planningWith([120, 60, null]));
+  await show(noChainTask);
+
+  // This task's own project comes first; a closed project is not offered, and there is no
+  // "Sem projeto". Each client's projects sit under its name.
+  expect(projectSelect().selectedOptions[0]!.textContent).toBe('Projeto desta tarefa (123)');
+  expect([...projectSelect().options].map((option) => option.textContent)).toEqual([
+    'Projeto desta tarefa (123)',
+    'web build 01',
+  ]);
+  expect(projectSelect().querySelector('optgroup')!.label).toBe('Loja');
+  await act(async () => {
+    projectSelect().value = WEB_BUILD;
+    projectSelect().dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await settle();
+
+  expect(api.setPlannedProject).toHaveBeenCalledWith(64233, 'r1', WEB_BUILD);
+  expect(projectSelect().value).toBe(WEB_BUILD);
+  expect(container.textContent).toContain('Escolhido só para esta tarefa; as Tarefas seguintes');
+
+  await act(async () => {
+    projectSelect().value = '';
+    projectSelect().dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await settle();
+  expect(api.setPlannedProject).toHaveBeenLastCalledWith(64233, 'r1', null);
+});
+
+test('someone who may not edit the task reads the project chosen as text', async () => {
+  const chosen = { ...planningWith([120, 60, null]), canEdit: false };
+  chosen.groups[0] = {
+    ...chosen.groups[0]!,
+    chosenProject: { id: WEB_BUILD, name: 'web build 01' },
+  };
+  vi.mocked(api.taskPlanning).mockResolvedValue(chosen);
+  await show({ ...noChainTask, canEdit: false } as TaskResponse);
+
+  expect(container.querySelector('select')).toBeNull();
+  expect(container.textContent).toContain(
+    'Vai para o projeto web build 01, escolhido nesta tarefa',
+  );
 });
 
 test('a task no rule acts on looks as before: no Vai para, no foot, every pending step offers Criar', async () => {

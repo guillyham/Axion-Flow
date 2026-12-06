@@ -256,6 +256,18 @@ function plannedTargetSet(data: Data): LogSentence {
   return { key: 'plannedTargetSet', values: { rule, board } };
 }
 
+/**
+ * A project chosen on the task's Planejamento for the task one rule creates, or the choice given
+ * back to the task's own project. The API adds the names; a project removed since has none left.
+ */
+function plannedProjectSet(data: Data): LogSentence {
+  const rule = text(data.automationName);
+  if (data.after === null) return { key: 'plannedProjectCleared', values: { rule } };
+  const project = text(data.afterProjectName);
+  if (project === '') return { key: 'plannedProjectSetRemovedProject', values: { rule } };
+  return { key: 'plannedProjectSet', values: { rule, project } };
+}
+
 /** The person an event's `after` names (`{ after: { userId } }`). */
 function personAfter(data: Data, context: LogContext): string {
   return context.personName(text(((data.after ?? {}) as Data).userId));
@@ -277,6 +289,8 @@ export function logSentence(entry: TaskLogEntryResponse, context: LogContext): L
       return plannedEstimateSet(data, context);
     case 'task.planned_target_set':
       return plannedTargetSet(data);
+    case 'task.planned_project_set':
+      return plannedProjectSet(data);
     case 'task.planned_assignee_set':
       return plannedPerson(data, context, 'plannedAssignee');
     case 'followup.planned_assignee_set':

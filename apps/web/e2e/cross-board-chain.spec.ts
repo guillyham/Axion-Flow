@@ -3,7 +3,7 @@
 // Criar em outro quadro; the planning types the hours into the spec's Planejamento; delivering the
 // spec makes the worker create the task on the current sprint with its hours; delivering that task
 // offers the next one with its own planned hours. A task may also choose another board for itself
-// in Planejamento. Then the two ways it can fall short: a missing estimate (created anyway, marked
+// in Planejamento, and another project for the task the rule creates. Then the two ways it can fall short: a missing estimate (created anyway, marked
 // and announced) and no current sprint (nothing created, announced). Each step may also name who
 // will do it, and its task is created with that person assigned. Everything runs on the isolated
 // e2e server and its throwaway database.
@@ -19,6 +19,8 @@ type Task = {
   number: number;
   title: string;
   boardId: string;
+  projectId: string | null;
+  chain: { followups: { id: string }[] };
   estimateMinutes: number | null;
   assignees: { id: string }[];
   createdFrom: { number: number } | null;
@@ -326,6 +328,52 @@ test('a task may send its new task to another board than the rule’s', async ({
   await expect(page.getByLabel('Vai para', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: /^Horas de / })).toHaveCount(0);
   await expect(page.locator('.planning__hours-text')).toHaveText(['02:00']);
+});
+
+test('a task may put the task the rule creates in another project; its next steps follow', async ({
+  page,
+}) => {
+  const world = await worldFor(page, 'projeto');
+  await saveRule(page, world);
+  const client = await postJson<{ id: string }>(page, '/api/v1/clients', {
+    name: 'Cliente projeto',
+  });
+  const web = await postJson<{ id: string; name: string }>(page, '/api/v1/projects', {
+    clientId: client.id,
+    name: 'web build projeto',
+  });
+  const spec = await specTask(page, world, 'Dev em outro projeto');
+
+  await page.goto(`/tasks/${spec.number}`);
+  const project = page.getByRole('combobox', { name: 'Projeto', exact: true });
+  await expect(project).toHaveValue('');
+  await expect(project.locator('option:checked')).toHaveText(
+    `Projeto desta tarefa (${seed.project.name})`,
+  );
+  await project.selectOption({ label: web.name });
+  await expect(page.getByText('as Tarefas seguintes da tarefa criada vão junto')).toBeVisible();
+
+  await move(page, spec.number, stageId(world.spec, 'Entregue'));
+
+  const ran = await ranFrom(page, spec.number);
+  expect(ran.data).toMatchObject({ outcome: 'created' });
+  const created = await getJson<Task>(page, `/api/v1/tasks/${ran.data.createdTaskNumber}`);
+  expect(created.projectId).toBe(web.id);
+  const review = await postJson<Task>(
+    page,
+    `/api/v1/followups/${created.chain.followups[0]!.id}/create`,
+    {},
+  );
+  expect(review.projectId).toBe(web.id);
+
+  // From then on the spec's Projeto is a record, no longer a choice.
+  await page.reload();
+  await expect(page.getByText(`Foi para o projeto ${web.name}`)).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Projeto', exact: true })).toHaveCount(0);
+  const log = await getJson<{ items: LogEntry[] }>(page, `/api/v1/tasks/${spec.number}/log`);
+  expect(log.items.find((entry) => entry.type === 'task.planned_project_set')?.data).toMatchObject({
+    afterProjectName: web.name,
+  });
 });
 
 test('with no current sprint nothing is created, and who delivered is told', async ({ page }) => {

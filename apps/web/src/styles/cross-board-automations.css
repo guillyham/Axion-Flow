@@ -303,6 +303,8 @@
 }
 
 .planning__target label {
+  /* Wide enough for "Vai para", so its select and Projeto's start at the same place. */
+  min-width: 4.5em;
   color: var(--color-text-muted);
 }
 
@@ -313,6 +315,11 @@
 
 .planning__target-select {
   width: 100%;
+}
+
+/* "Projeto" right under "Vai para": the two rows read as one block. */
+.planning__target:has(+ .planning__target--project) {
+  margin-bottom: var(--space-3);
 }
 
 .planning__target-note {

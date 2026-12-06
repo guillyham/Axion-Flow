@@ -348,6 +348,7 @@ describe('queries a live event refreshes', () => {
     for (const type of [
       'task.planned_estimate_set',
       'task.planned_target_set',
+      'task.planned_project_set',
       'task.planned_assignee_set',
     ]) {
       expect(refreshedBy(event(type, 'task', onTask)), type).toEqual(

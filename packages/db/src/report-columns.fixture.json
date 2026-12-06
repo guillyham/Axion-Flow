@@ -295,6 +295,21 @@
     "planned_assignee_id",
     "company_id"
   ],
+  "report_planned_projects": [
+    "company",
+    "board",
+    "task_number",
+    "task_title",
+    "automation",
+    "source_project",
+    "chosen_project",
+    "set_by",
+    "set_at",
+    "task_id",
+    "automation_id",
+    "project_id",
+    "company_id"
+  ],
   "report_planned_targets": [
     "company",
     "board",

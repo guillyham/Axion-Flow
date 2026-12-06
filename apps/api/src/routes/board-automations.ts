@@ -1,8 +1,8 @@
 // Configurações do quadro › Automações › Criar em outro quadro, and the task's Planejamento
 // (docs/design/automations/cross-board-chain.md). The rules are read by everyone who sees the
 // board and changed by its admins (`boards.manage_rules`); the worker runs them
-// (apps/worker/src/board-automations.ts). Planejamento (its hours and people, and the board
-// chosen for the task) is read by whoever sees the task and changed by whoever may edit it.
+// (apps/worker/src/board-automations.ts). Planejamento (its hours and people, and the board and
+// project chosen for the task) is read by whoever sees the task and changed by whoever may edit it.
 import { assertCanSee, boardAutomations, users, type Db, type Tx } from '@rr/db';
 import {
   AppError,
@@ -15,6 +15,7 @@ import {
   idParams,
   plannedAssigneeBody,
   plannedEstimateBody,
+  plannedProjectBody,
   plannedTargetBody,
   taskNumberParams,
   taskPlanningResponse,
@@ -42,6 +43,7 @@ import {
 import { executeCommand } from '../commands/bus.js';
 import { readTaskPlanning, setPlannedEstimate } from '../commands/planned-estimates.js';
 import { setPlannedAssignee } from '../commands/planned-assignees.js';
+import { setPlannedProject } from '../commands/planned-projects.js';
 import { setPlannedTarget } from '../commands/planned-targets.js';
 import { visibleTaskByNumber } from '../commands/tasks.js';
 import { errorResponse } from '../http/errors.js';
@@ -393,6 +395,28 @@ export const boardAutomationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (ap
         number: request.params.number,
         automationId: request.params.automationId,
         boardId: request.body.boardId,
+      });
+      return db.transaction((tx) => readTaskPlanning(tx, actor, request.params.number, now()));
+    },
+  );
+
+  // The project of the task one rule creates, for this task only; null gives it back to this
+  // task's own project. Answers the whole section again.
+  app.put(
+    '/tasks/:number/planned-projects/:automationId',
+    {
+      schema: {
+        params: taskNumberParams.extend({ automationId: idInput }),
+        body: plannedProjectBody,
+        response: { 200: taskPlanningResponse, ...errors },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      await executeCommand(db, { actor, now: now() }, setPlannedProject, {
+        number: request.params.number,
+        automationId: request.params.automationId,
+        projectId: request.body.projectId,
       });
       return db.transaction((tx) => readTaskPlanning(tx, actor, request.params.number, now()));
     },

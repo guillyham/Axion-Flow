@@ -72,8 +72,8 @@ Every task belongs to a project (owner decision, 2026-12-04), wherever it is cre
   `projectId: null` and the bulk `setProject` with `projectId: null` are refused. Each answers 400
   `validation` on `projectId`, "Every task belongs to a project".
 - **Tasks made from another task take its project**: a follow-up takes its main task's, a task
-  created by **Criar em outro quadro** takes its source task's, and **Clonar** keeps the
-  original's. **Criar a partir desta** opens the form with the task's project, which the person may
+  created by **Criar em outro quadro** takes its source task's unless the source chose another in
+  its "Projeto" (see Cross-board rules below), and **Clonar** keeps the original's. **Criar a partir desta** opens the form with the task's project, which the person may
   change.
 - **When that task has no project** (saved before this rule, or imported), the follow-up, the
   automation's task or the clone is still created, without a project, like the task it comes
@@ -148,14 +148,24 @@ follow-up chain.
 
 Its estimate, and each follow-up's, come from the source task's **Planejamento**: the hours
 agreed per type, shown on the task panel only where a rule applies. Planejamento's "Vai para" lets
-one task go to another board than the rule's; the rule's target stays the default. Once the rule
-has created the task, those fields become a record of where it went and with what estimate. A
-missing estimate either creates anyway and warns, or creates nothing and warns.
+one task go to another board than the rule's; the rule's target stays the default. Beside it,
+"Projeto" (owner request 2026-12-06) lets the task put the created task in another project than
+its own, for example a specification in project "123" whose Dev work belongs to "web build 01". It
+starts at the task's own project and lists the projects the task screen's Projeto picker offers,
+under their client, without "Sem projeto". The created task's follow-ups (Revisão, Teste) copy
+their main task's project, so they follow the choice. Whoever may edit the task may change both;
+anyone else reads them as text ("Vai para o projeto web build 01, escolhido nesta tarefa"). Each
+change goes to the Registro. The rule runs as its saver, so a project chosen that the saver cannot
+see makes the run create nothing and warn, as a board they may not create on does ("quem a salvou
+não pode criar tarefas lá"). Once the rule
+has created the task, those fields become a record of where it went ("Foi para o projeto web build
+01"), in which project and with what estimate, and changing them answers 409. A missing estimate
+either creates anyway and warns, or creates nothing and warns.
 
 The worker runs each rule as the person who last saved it; a rule never runs for an event it
 caused, and a chain of rules stops at 3. The API is `/api/v1/boards/:id/automations`,
 `/api/v1/board-automations/:id`, `/api/v1/tasks/:number/planning`, `…/planned-estimates/:typeId`
-and `…/planned-targets/:automationId`. The design is in
+`…/planned-targets/:automationId` and `…/planned-projects/:automationId`. The design is in
 [cross-board-chain.md](design/automations/cross-board-chain.md).
 
 ## Reopening finished tasks

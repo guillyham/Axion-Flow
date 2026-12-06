@@ -199,6 +199,31 @@ execução fica "Sem quadro de destino" e avisa.
 | `set_by`, `set_at` | Quem escolheu por último e quando, no fuso da empresa |
 | `task_id`, `automation_id`, `target_board_id`, `company_id` | Chaves para relacionamentos |
 
+#### Projeto escolhido na tarefa (PostgreSQL `0001_task_planned_projects`)
+
+A tarefa criada pela regra entra no projeto da tarefa de origem, mas a origem pode escolher outro
+projeto só para ela, em Tarefas encadeadas ("Projeto", ao lado do "Vai para"): por exemplo uma
+especificação do projeto "123" cujo Dev pertence ao "web build 01". `task_planned_projects` guarda
+essa escolha, uma linha por tarefa e regra (`project_id`, `set_by`, `set_at`); sem linha vale o
+projeto da própria tarefa. Cada mudança gera o evento `task.planned_project_set`. As Tarefas
+seguintes da tarefa criada (Revisão, Teste) copiam o projeto dela, então seguem a escolha. Depois
+que a regra cria a tarefa, a escolha não muda mais (409 `planned_project_locked`) e Tarefas
+encadeadas mostra "Foi para o projeto …". Apagar a regra ou o projeto apaga a escolha. É uma tabela
+nova, e não uma coluna em `task_planned_targets`, porque as duas escolhas são feitas em separado e
+uma linha ali quer dizer "outro quadro".
+
+`report_planned_projects` tem uma linha por tarefa que escolheu outro projeto:
+
+| Coluna | Conteúdo |
+| --- | --- |
+| `company`, `board` | Nomes da empresa e do quadro da tarefa |
+| `task_number`, `task_title` | A tarefa que escolheu |
+| `automation` | A regra |
+| `source_project` | O projeto da própria tarefa, que a regra usaria sozinha (vazio se não tem) |
+| `chosen_project` | O projeto escolhido para a tarefa que a regra cria |
+| `set_by`, `set_at` | Quem escolheu por último e quando, no fuso da empresa |
+| `task_id`, `automation_id`, `project_id`, `company_id` | Chaves para relacionamentos |
+
 ### Capacidade dos sprints (MySQL 0052 e 0054; PostgreSQL `0000_baseline`)
 
 `boards.is_sprint` ativa o cálculo apenas nos quadros escolhidos, com início e fim obrigatórios.

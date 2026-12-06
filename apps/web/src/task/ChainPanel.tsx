@@ -7,7 +7,7 @@
 //
 // It also holds what the Planejamento section did before the two merged (owner's combined design,
 // 2026-12-03; docs/design/automations/cross-board-chain.md): on a task a "Criar em outro quadro"
-// rule acts on, "Vai para" sits under the heading, and the tasks the rule will create are steps
+// rule acts on, "Vai para" and "Projeto" sit under the heading, and the tasks the rule will create are steps
 // with their person and the hours planning poker agreed (ChainRuleItem.tsx), in order: the task's
 // own chain steps, then the rule's steps that chain does not list. The foot says who agreed the
 // hours and when, and their total. A task no rule acts on looks as it did before.
@@ -67,6 +67,7 @@ export function ChainPanel({ task, creatingFollowupId, onCreate }: Props) {
           key={group.automationId}
           taskNumber={task.number}
           sourceBoardId={task.boardId}
+          sourceProjectId={task.projectId}
           group={group}
           canEdit={canEditPlanning}
           showsName={groups.length > 1}

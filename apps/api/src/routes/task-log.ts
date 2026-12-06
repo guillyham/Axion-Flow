@@ -8,7 +8,7 @@
 // change "appears in the task's Registro with who and when"). What people write in comments is not in it (§21). Files and comments are
 // found through `events.task_id`, read from the payload, so their history stays in the log once
 // they are deleted (spec §28).
-import { boardAutomations, boards, events, tasks, users, type Db } from '@rr/db';
+import { boardAutomations, boards, events, projects, tasks, users, type Db } from '@rr/db';
 import {
   pageOf,
   pageQuery,
@@ -96,11 +96,12 @@ function attachmentEntry(row: EventRow) {
   return { type: row.type, data: { attachmentId: row.entityId } };
 }
 
-/** The board rules these rows name, and the tasks and boards their runs and choices name. */
+/** The board rules these rows name, and the tasks, boards and projects their runs and choices name. */
 type BoardRuleNames = {
   rules: Map<string, { name: string; boardName: string }>;
   taskNumbers: Map<string, number>;
   boardNames: Map<string, string>;
+  projectNames: Map<string, string>;
 };
 
 /**
@@ -112,6 +113,7 @@ async function boardRuleNames(db: Db, rows: EventRow[]): Promise<BoardRuleNames>
   const ruleIds = new Set<string>();
   const taskIds = new Set<string>();
   const boardIds = new Set<string>();
+  const projectIds = new Set<string>();
   for (const row of rows) {
     if (row.automationId !== null && row.type === 'task.created') ruleIds.add(row.automationId);
     if (row.type === 'task.planned_target_set') {
@@ -121,13 +123,25 @@ async function boardRuleNames(db: Db, rows: EventRow[]): Promise<BoardRuleNames>
       if (payload.after !== null) boardIds.add(payload.after);
       continue;
     }
+    if (row.type === 'task.planned_project_set') {
+      const payload = row.payload as EventPayload<'task.planned_project_set'>;
+      ruleIds.add(payload.automationId);
+      if (payload.before !== null) projectIds.add(payload.before);
+      if (payload.after !== null) projectIds.add(payload.after);
+      continue;
+    }
     if (row.type !== 'board_automation.ran') continue;
     const payload = row.payload as EventPayload<'board_automation.ran'>;
     ruleIds.add(row.entityId);
     if (payload.createdTaskId !== null) taskIds.add(payload.createdTaskId);
     if (payload.targetBoardId !== null) boardIds.add(payload.targetBoardId);
   }
-  const names: BoardRuleNames = { rules: new Map(), taskNumbers: new Map(), boardNames: new Map() };
+  const names: BoardRuleNames = {
+    rules: new Map(),
+    taskNumbers: new Map(),
+    boardNames: new Map(),
+    projectNames: new Map(),
+  };
   if (ruleIds.size > 0) {
     const found = await db
       .select({ id: boardAutomations.id, name: boardAutomations.name, boardName: boards.name })
@@ -149,6 +163,13 @@ async function boardRuleNames(db: Db, rows: EventRow[]): Promise<BoardRuleNames>
       .from(boards)
       .where(inArray(boards.id, [...boardIds]));
     for (const board of found) names.boardNames.set(board.id, board.name);
+  }
+  if (projectIds.size > 0) {
+    const found = await db
+      .select({ id: projects.id, name: projects.name })
+      .from(projects)
+      .where(inArray(projects.id, [...projectIds]));
+    for (const project of found) names.projectNames.set(project.id, project.name);
   }
   return names;
 }
@@ -190,10 +211,27 @@ function plannedTargetEntry(row: EventRow, names: BoardRuleNames) {
   };
 }
 
+/** A project chosen in Planejamento for one rule's task, with the rule's and the projects' names. */
+function plannedProjectEntry(row: EventRow, names: BoardRuleNames) {
+  const payload = row.payload as EventPayload<'task.planned_project_set'>;
+  const projectName = (projectId: string | null) =>
+    projectId === null ? null : (names.projectNames.get(projectId) ?? null);
+  return {
+    type: row.type,
+    data: {
+      ...payload,
+      automationName: names.rules.get(payload.automationId)?.name ?? null,
+      beforeProjectName: projectName(payload.before),
+      afterProjectName: projectName(payload.after),
+    },
+  };
+}
+
 /** The type and data an event shows in the log. */
 function entryOf(row: EventRow, numberOf: Map<string, number>, names: BoardRuleNames) {
   if (row.type === 'board_automation.ran') return boardRuleRunEntry(row, names);
   if (row.type === 'task.planned_target_set') return plannedTargetEntry(row, names);
+  if (row.type === 'task.planned_project_set') return plannedProjectEntry(row, names);
   if (row.type === 'task.created' && row.automationId !== null) {
     const rule = names.rules.get(row.automationId);
     // A task a board rule created: the sentence names the rule and its board.

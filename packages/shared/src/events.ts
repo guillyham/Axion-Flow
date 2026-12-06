@@ -898,6 +898,15 @@ export const eventPayloads = {
     before: id.nullable(),
     after: id.nullable(),
   }),
+  /**
+   * Planejamento: the project of the task a board rule creates from this one, chosen instead of
+   * this task's own project, changed, or given back to it (null). Entity: the task.
+   */
+  'task.planned_project_set': z.strictObject({
+    automationId: id,
+    before: id.nullable(),
+    after: id.nullable(),
+  }),
   /** The task's tags were replaced (spec §20): every tag id before and after, sorted. */
   'task.tags_set': z.strictObject({
     before: z.array(id),
