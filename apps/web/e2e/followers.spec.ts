@@ -32,12 +32,10 @@ test('a member follows a task on a board they cannot see, opens it from Eu › Q
   await theirs.goto('/eu');
   await theirs.getByRole('tab', { name: /^Que sigo/ }).click();
   const followed = theirs.getByRole('list', { name: 'Que sigo' });
-  // A title in Eu puts the task in the tab strip; the strip opens it.
-  await followed.getByRole('button', { name: `#${task.number} ${task.title}` }).click();
-  await theirs
-    .getByRole('navigation', { name: 'Quadro e tarefas abertas' })
-    .getByRole('link', { name: `#${task.number} ${task.title}` })
-    .click();
+  // A title in Eu is a link that follows "Ao abrir uma tarefa"; with the default it goes to the
+  // task's tab (eu-task-open-preference.regression.spec.ts covers both choices).
+  await followed.getByRole('link', { name: `#${task.number} ${task.title}` }).click();
+  await expect(theirs).toHaveURL(new RegExp(`/tasks/${task.number}$`));
 
   const summary = theirs.getByRole('region', { name: 'Resumo da tarefa' });
   await expect(summary).toContainText(boardName);
