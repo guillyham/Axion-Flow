@@ -395,6 +395,16 @@ do intervalo, como faz o relatório do sistema.
 - **Nada de senhas.** Nenhuma visão tem senhas, sessões ou tokens de API, e o usuário das
   planilhas não consegue ler as tabelas onde eles ficam.
 
+> **O usuário das planilhas lê os dados da empresa inteira.** As visões não seguem a visibilidade
+> de projetos do aplicativo: quem tem a senha lê todas as tarefas de todos os projetos, inclusive
+> os restritos, com descrições, comentários, horas lançadas, justificativas, folgas, o histórico
+> completo e o e-mail de cada pessoa. Dê a senha só a quem já pode ver tudo isso no aplicativo
+> (normalmente a direção e quem administra a empresa), guarde-a num gerenciador de senhas, nunca
+> numa planilha compartilhada, e troque-a (rodando `pnpm report-reader` de novo) quando alguém que
+> a conhecia sai. Quem deve ver só uma parte usa os relatórios do aplicativo, que seguem a
+> visibilidade de cada pessoa. Os relatórios personalizados (SQL) usam esse mesmo usuário: a
+> permissão **Relatórios personalizados (SQL)** também dá a leitura da empresa inteira.
+
 ## Conectar uma planilha
 
 Peça a quem administra o banco (veja [abaixo](#para-quem-administra-o-banco)) o **servidor**, a
@@ -623,7 +633,9 @@ Comentários apagados, e os de tarefas apagadas, não estão mais no banco.
 ### `report_task_history` — uma linha por acontecimento numa tarefa
 
 O mesmo histórico da aba Registro, em palavras. Vem da tabela `events`, que guarda para sempre
-tudo o que aconteceu.
+tudo o que aconteceu. O banco garante isso: desde a migração `0002_events_permanent`, gatilhos
+recusam apagar ou esvaziar `events` e mudar qualquer coluna de um evento, exceto `dispatched_at`
+(quando o worker o processou), seja qual for o usuário.
 
 | Coluna           | O que é                                                                                                                                     |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1167,8 +1179,9 @@ ORDER BY starts_on;
 ### Criar o usuário das planilhas
 
 O comando cria ou atualiza um papel PostgreSQL com SELECT apenas nas visões `report_*` (39). Requer um
-administrador que possa criar papéis, conceder privilégios e acessar as visões; não use a conta
-de execução do aplicativo. As senhas abaixo são exemplos, forneça valores reais pelo ambiente:
+superusuário do PostgreSQL (normalmente `postgres`): só ele pode dar ao papel o limite de arquivos
+temporários (veja [Limites](#limites)). Não use a conta de execução do aplicativo. As senhas abaixo
+são exemplos, forneça valores reais pelo ambiente:
 
 ```powershell
 $env:DATABASE_URL = 'postgresql://administrador:senha@servidor:5432/rr?sslmode=verify-full'
@@ -1177,8 +1190,9 @@ pnpm report-reader
 ```
 
 `REPORT_READER_PASSWORD` exige 12 caracteres. `REPORT_READER_USER` é opcional (padrão
-`rr_report_reader`). Não existe `REPORT_READER_HOST`: restrinja rede e TLS em `pg_hba.conf`.
-Executar novamente troca a senha e atualiza os grants. O comando recusa assumir um papel
+`rr_report_reader`). Não existe `REPORT_READER_HOST`: restrinja rede e TLS em `pg_hba.conf`
+(exemplo em [deployment.md](deployment.md#network-access-and-tls)).
+Executar novamente troca a senha e atualiza os grants e os limites. O comando recusa assumir um papel
 existente que não tenha sido criado por ele. O SQL de grants fica em
 `packages/db/sql/report-reader.sql`; o CLI cria o papel e preenche o identificador com segurança.
 
@@ -1197,6 +1211,44 @@ $env:REPORT_READER_DATABASE_URL = 'postgresql://rr_report_reader:senha@servidor:
 Nunca use ali o usuário do aplicativo: a API confere antes de cada execução e recusa um papel com
 mais poderes que o das planilhas. Os limites (só leitura, uma consulta, 30 segundos, 10.000 linhas)
 estão em [`docs/reports.md`](reports.md#personalizados-custom-sql-reports).
+
+### Limites
+
+Uma planilha pesada ou um relatório personalizado mal escrito não deve encher a memória ou o disco
+de um servidor pequeno (2 CPUs, 4 GB) nem ocupar todas as conexões. `pnpm report-reader` dá ao
+papel das planilhas (constantes em `packages/db/src/report-reader.ts`):
+
+| Limite                                       | Valor | O que faz                                                                                |
+| -------------------------------------------- | ----- | ---------------------------------------------------------------------------------------- |
+| `CONNECTION LIMIT`                           | 10    | Conexões ao mesmo tempo; os relatórios personalizados usam até 4 por processo da API     |
+| `statement_timeout`                          | 60 s  | Uma consulta que passa disso para                                                        |
+| `work_mem`                                   | 16 MB | Memória de cada ordenação ou junção antes de usar o disco                                |
+| `temp_file_limit`                            | 1 GB  | Disco de arquivos temporários por sessão; a consulta que passa disso para                |
+| `idle_in_transaction_session_timeout`        | 10 min | Fecha a sessão que deixou uma transação aberta e parada, que atrasaria a limpeza do banco |
+
+Um papel criado antes desses limites não os tem: rode `pnpm report-reader` de novo. Os relatórios
+personalizados recusam um papel sem `temp_file_limit` (`reader_too_powerful`).
+
+O que eles não seguram, porque o PostgreSQL não oferece como:
+
+- **`work_mem` é um ajuste de cada sessão.** Só um superusuário muda `temp_file_limit`, mas
+  qualquer papel pode aumentar o próprio `work_mem` e o próprio `statement_timeout` (`SET`
+  numa conexão de planilha). Os relatórios personalizados fixam `work_mem` em cada execução e
+  recusam, antes de rodar, SQL que cite `set_config` ou uma função que roda SQL escrito em texto
+  (`query_to_xml`, `ts_stat`…); numa conexão direta de planilha isso não tem como ser impedido.
+- **Nem toda memória passa por `work_mem`.** Funções como `repeat`, `string_agg` ou `array_agg`
+  sobre muitas linhas montam valores grandes na memória. O tempo limite e o tamanho máximo do
+  resultado dos relatórios personalizados (64 MB) seguram a maioria dos casos, não todos.
+
+Por isso, dê a senha das planilhas e a permissão **Relatórios personalizados (SQL)** só a quem pode
+ver tudo (veja o aviso em [Como as visões funcionam](#como-as-visões-funcionam)): o que sobra é um
+risco de alguém de confiança travar o banco por engano, não de alguém de fora. No Linux, uma
+consulta que passa da memória livre faz o kernel matar um processo do PostgreSQL, e o PostgreSQL
+então reinicia e derruba todas as conexões. O PostgreSQL recomenda `vm.overcommit_memory = 2`
+([Linux Memory Overcommit](https://www.postgresql.org/docs/current/kernel-resources.html#LINUX-MEMORY-OVERCOMMIT))
+para que a consulta termine com "out of memory" em vez disso; o ajuste vale para todos os
+programas do servidor, então teste depois que a API, o worker e a busca sobem e funcionam. Se o
+uso de planilhas for pesado, uma réplica só de leitura para elas tira o risco do servidor principal.
 
 ### Fuso horário
 

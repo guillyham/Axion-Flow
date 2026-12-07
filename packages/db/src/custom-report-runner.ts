@@ -18,6 +18,11 @@
 //   inside the SQL text.
 // - The connection is thrown away afterwards, so nothing the SQL set (a setting, an advisory lock)
 //   outlives the run.
+// - Memory and disk: each run sets `work_mem` to the reporting role's safe value, and a role
+//   without a `temp_file_limit` (which only a superuser can set or lift) is refused. Any role may
+//   raise its own `work_mem`, and PostgreSQL offers no way to forbid that, so SQL naming
+//   `set_config`, or a function that runs SQL written as text (where the name could hide), is
+//   refused before it runs. What remains is in docs/database.md, "Limites".
 import {
   AppError,
   type CustomReportAvailability,
@@ -28,6 +33,7 @@ import {
   type ReportQueryFailedDetails,
 } from '@rr/shared';
 import { DatabaseError, Pool, types, type FieldDef, type PoolClient, type QueryConfig } from 'pg';
+import { REPORT_READER_SETTINGS } from './report-reader.js';
 
 export type CustomReportRunnerOptions = {
   /** REPORT_READER_DATABASE_URL: the reporting role's login. */
@@ -142,11 +148,14 @@ function unavailable(reason: Exclude<CustomReportAvailability, 'ready'>): AppErr
 
 /**
  * Whether the logged-in role can do more than the reporting role should: anything a superuser or
- * role administrator can, read the app's tables, or create objects. Then the URL is the wrong one.
+ * role administrator can, read the app's tables, create objects, or write temporary files without
+ * limit (a role made before `pnpm report-reader` set one: run it again). Then the URL is the wrong
+ * one.
  */
 const TOO_POWERFUL = `
   SELECT role.rolsuper OR role.rolcreaterole OR role.rolcreatedb OR role.rolbypassrls
       OR role.rolreplication
+      OR current_setting('temp_file_limit') = '-1'
       OR has_schema_privilege('public', 'CREATE')
       OR COALESCE(has_table_privilege(to_regclass('public.users'), 'SELECT'), false)
       OR COALESCE(has_table_privilege(to_regclass('public.events'), 'SELECT'), false)
@@ -178,6 +187,35 @@ function isConnectionProblem(error: DatabaseError): boolean {
 }
 
 const QUERY_CANCELED = '57014';
+
+/**
+ * Functions a report may not call: `set_config` changes the session's settings (`work_mem` above
+ * all), and the others run SQL written inside a string, where `set_config` could be spelled in
+ * pieces. A function is called by its name, written plainly, in double quotes or as a Unicode
+ * escape (`U&"…"`); the first two are found below and the third is refused outright.
+ */
+const REFUSED_FUNCTIONS = [
+  'set_config',
+  'query_to_xml',
+  'query_to_xml_and_xmlschema',
+  'query_to_xmlschema',
+  'ts_stat',
+  'ts_rewrite',
+];
+const REFUSED_FUNCTION_NAME = new RegExp(`\\b(${REFUSED_FUNCTIONS.join('|')})\\b`);
+const UNICODE_ESCAPED_NAME = /u&"/;
+
+/** The function name the SQL may not use, or `undefined` when it uses none. */
+function refusedFunctionIn(sql: string): string | undefined {
+  const text = sql.toLowerCase();
+  if (UNICODE_ESCAPED_NAME.test(text)) return 'U&"…"';
+  return REFUSED_FUNCTION_NAME.exec(text.replaceAll('"', ''))?.[1];
+}
+
+/** A refusal of ours, worded like PostgreSQL's, for SQL that names a refused function. */
+function refusedFunction(name: string): ReportQueryFailedDetails {
+  return { message: `${name} cannot be used in a custom report`, sqlState: '42501' };
+}
 
 function textBytes(row: CustomReportCell[]): number {
   let bytes = 0;
@@ -219,6 +257,7 @@ export function createCustomReportRunner(options: CustomReportRunnerOptions): Cu
       await client.query('BEGIN READ ONLY');
       const { rows } = await client.query<{ is_too_powerful: boolean }>(TOO_POWERFUL);
       if (rows[0]?.is_too_powerful !== false) throw unavailable('reader_too_powerful');
+      await client.query(`SET LOCAL work_mem = '${REPORT_READER_SETTINGS.work_mem}'`);
       return client;
     } catch (error) {
       client.release(true);
@@ -258,6 +297,10 @@ export function createCustomReportRunner(options: CustomReportRunnerOptions): Cu
     rowLimit: number,
     params: CustomReportParameter[] = [],
   ): Promise<CustomReportRun> {
+    const refusedName = refusedFunctionIn(sql);
+    if (refusedName !== undefined) {
+      return { outcome: 'failed', failure: refusedFunction(refusedName), durationMilliseconds: 0 };
+    }
     const client = await openReadOnly();
     const started = performance.now();
     const elapsed = () => Math.round(performance.now() - started);

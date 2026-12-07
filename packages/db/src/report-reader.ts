@@ -8,6 +8,20 @@ export const REPORT_READER_SQL_PATH = fileURLToPath(
 export const DEFAULT_REPORT_READER_USER = 'rr_report_reader';
 export const MIN_REPORT_READER_PASSWORD_LENGTH = 12;
 export type ReportReaderOptions = { databaseUrl: string; password: string; user?: string };
+/**
+ * What one spreadsheet or custom-report session may use, so a heavy query cannot fill the memory
+ * or the disk of a small server (2 CPUs, 4 GB) or take every connection. The app's custom reports
+ * use at most four connections per API process; the rest are for spreadsheets. temp_file_limit
+ * can be changed only by a superuser, so the role cannot lift it; the others it can raise for its
+ * own session (docs/database.md, "Limites").
+ */
+export const REPORT_READER_CONNECTION_LIMIT = 10;
+export const REPORT_READER_SETTINGS = {
+  statement_timeout: '60s',
+  work_mem: '16MB',
+  temp_file_limit: '1GB',
+  idle_in_transaction_session_timeout: '10min',
+} as const;
 export function reportReaderStatements(script = readFileSync(REPORT_READER_SQL_PATH, 'utf8')) {
   return script
     .split('\n')
@@ -63,6 +77,11 @@ export async function setUpReportReader(options: ReportReaderOptions): Promise<v
       `GRANT CONNECT ON DATABASE ${escapeIdentifier(database)} TO ${identifier}`,
     );
     await connection.query(`ALTER ROLE ${identifier} SET default_transaction_read_only=on`);
+    await connection.query(
+      `ALTER ROLE ${identifier} CONNECTION LIMIT ${REPORT_READER_CONNECTION_LIMIT}`,
+    );
+    for (const [setting, value] of Object.entries(REPORT_READER_SETTINGS))
+      await connection.query(`ALTER ROLE ${identifier} SET ${setting} = ${escapeLiteral(value)}`);
     await connection.query('COMMIT');
   } catch (error) {
     await connection.query('ROLLBACK');
@@ -84,7 +103,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`The report reader ${user} can now read the report_* views.`);
   } catch {
     console.error(
-      'Report reader setup failed. Check the dedicated role name, password length and administrator privileges.',
+      'Report reader setup failed. Check the dedicated role name, the password length, and that DATABASE_URL logs in as a superuser (the temporary-file limit needs one).',
     );
     process.exitCode = 1;
   }
