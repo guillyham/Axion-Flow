@@ -23,7 +23,12 @@ import { changedFields } from './changes.js';
 import { assertAdministratorRemains, assertMayBind, bindToProfile } from './permission-profiles.js';
 import { assertCan } from './permissions.js';
 import { pickProfileFields, readProfileFields } from './profile-fields.js';
-import { deleteMembership, insertMembership, lockVisibleTeam } from './teams.js';
+import {
+  assertMayPutInTeam,
+  deleteMembership,
+  insertMembership,
+  lockVisibleTeam,
+} from './teams.js';
 import { takenError } from './users.js';
 
 type Changes = z.output<typeof updateUserBody>;
@@ -143,7 +148,9 @@ async function assignProfile(
 
 /**
  * Puts the person in exactly `teamIds`: the same `team.member_added` and `team.member_removed`
- * as Equipes writes, one per team that changed. A team the actor cannot see → `not_found`.
+ * as Equipes writes, one per team that changed. A team the actor cannot see → `not_found`; joining a
+ * team follows Equipes' rule (`assertMayPutInTeam`): 403 `cannot_add_self_to_team` or
+ * `team_opens_unadministered_work`.
  * Teams are locked in id order, so two edits at once cannot wait on each other.
  */
 async function setTeams(
@@ -167,6 +174,7 @@ async function setTeams(
     if (isWanted === isMember) continue;
     const team = await lockVisibleTeam(tx, ctx.actor, teamId);
     if (isWanted) {
+      await assertMayPutInTeam(tx, ctx.actor, team.id, person.id);
       await insertMembership(tx, ctx, io, team, {
         teamId: team.id,
         userId: person.id,
@@ -181,7 +189,8 @@ async function setTeams(
 
 /**
  * Changes a person. Input: `{ id, changes }` (`updateUserBody`). A person the actor cannot see,
- * or a profile or team that is not theirs → `not_found`; a missing switch → 403 naming it; a
+ * or a profile or team that is not theirs → `not_found`; a missing switch → 403 naming it; a team
+ * the actor may not put the person in → 403 (`assertMayPutInTeam`); a
  * username or email taken → `conflict`; deactivating oneself → `cannot_deactivate_self`; leaving
  * the company with no active Administrador → `last_administrator`; a profile only an
  * administrator may give (`assertMayBind`) → `administrator_only` (403). Returns the person's id.

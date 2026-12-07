@@ -62,11 +62,28 @@
  * `board_members.is_admin`; service tokens with `read:all` and `write:all`; our own code.
  * Guests never.
  *
+ * Administering what a team opens (`administersEverythingTeamOpens`): a team opens its boards and
+ * its chosen projects to its people, so putting somebody in it is deciding who sees them. Besides
+ * an Administrador, only who administers every one of those boards (as above) and, when it opens
+ * any project, manages projects (`seesEveryProject`: projects have no admins of their own, and
+ * those who manage them choose who sees each one) may do it (owner decision, 2026-12-07).
+ *
  * Something the actor cannot see must look exactly like something that does not exist:
  * `assertCanSee` throws `not_found` (404), never `forbidden`.
  */
 import { AppError, can, type Actor } from '@rr/shared';
-import { and, eq, exists, inArray, isNull, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+  type SQLWrapper,
+} from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { queryRows, type Db, type Tx } from './client.js';
 import { permissionsOfUser } from './permission-profiles.js';
@@ -1106,6 +1123,41 @@ export function administeredBoardIds(db: Queryable, actor: Actor): SQL {
  */
 export function canAdminBoard(db: Queryable, actor: Actor, boardId: string): Promise<boolean> {
   return isTrue(db, isAmong(boardId, administeredBoardIds(db, actor)));
+}
+
+/**
+ * Whether the actor administers every board open to the team (`board_teams`) and, if the team was
+ * chosen for any project (`project_viewer_teams`), manages projects: what putting a person in the
+ * team opens to that person (see the top of this file).
+ */
+export function administersEverythingTeamOpens(
+  db: Queryable,
+  actor: Actor,
+  teamId: string,
+): Promise<boolean> {
+  const boardsNotAdministered = db
+    .select({ id: boardTeams.boardId })
+    .from(boardTeams)
+    .where(
+      all(
+        eq(boardTeams.teamId, teamId),
+        eq(boardTeams.companyId, actor.companyId),
+        notInArray(boardTeams.boardId, administeredBoardIds(db, actor)),
+      ),
+    );
+  const projectsOfTeam = db
+    .select({ id: projectViewerTeams.projectId })
+    .from(projectViewerTeams)
+    .where(
+      all(eq(projectViewerTeams.teamId, teamId), eq(projectViewerTeams.companyId, actor.companyId)),
+    );
+  const managesProjects = userOf(actor)
+    ? seesEveryProject(db, actor)
+    : companyWide(db, actor, 'admin');
+  return isTrue(
+    db,
+    sql`not ${exists(boardsNotAdministered)} and (not ${exists(projectsOfTeam)} or ${managesProjects})`,
+  );
 }
 
 /** Day explanations are personal: only their author may read or save them. */

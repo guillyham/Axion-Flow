@@ -18,8 +18,17 @@ export function useListSave<TInput, TResult>(
   });
 }
 
-/** The refusals of Usuários people can understand and fix, each with its own sentence. */
-const PEOPLE_REFUSALS = ['last_administrator', 'cannot_deactivate_self'] as const;
+/**
+ * The refusals of Usuários and Equipes people can understand and act on, each with its own
+ * sentence. The last two are who may put whom in a team: only an Administrador joins a team
+ * themself, and adding anybody needs administering every board and project the team opens.
+ */
+const PEOPLE_REFUSALS = [
+  'last_administrator',
+  'cannot_deactivate_self',
+  'cannot_add_self_to_team',
+  'team_opens_unadministered_work',
+] as const;
 
 /** What to tell the person when a save failed. */
 export function saveErrorText(t: TFunction, error: Error): string {

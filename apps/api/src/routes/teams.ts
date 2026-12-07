@@ -176,7 +176,10 @@ export const teamRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
     },
   );
 
-  // `lists.teams`. 404 for a team or a user the actor cannot see; 409 if already a member.
+  // `lists.teams`. 404 for a team or a user the actor cannot see; 403 `cannot_add_self_to_team`
+  // (only an Administrador joins a team themself) or `team_opens_unadministered_work` (the actor is
+  // not board admin of every board the team opens, or it opens projects and they do not manage
+  // projects); 409 if already a member.
   app.post(
     '/teams/:id/members',
     {

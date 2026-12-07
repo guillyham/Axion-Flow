@@ -26,6 +26,8 @@ export const appErrorCodes = [
   'profile_in_use',
   'last_administrator',
   'cannot_deactivate_self',
+  'cannot_add_self_to_team',
+  'team_opens_unadministered_work',
   'cannot_track_time',
   'time_below_zero',
   'not_manual_entry',
@@ -82,7 +84,9 @@ export type AppErrorCode = (typeof appErrorCodes)[number];
  * cannot be edited or deleted), profile_in_use 409 (deleting a profile people are bound to),
  * last_administrator 422 (moving the company's last active Administrador to another profile, or
  * deactivating them), cannot_deactivate_self 422 (Configurações › Usuários: nobody deactivates
- * their own account),
+ * their own account), cannot_add_self_to_team 403 (putting oneself in a team: only an
+ * Administrador may), team_opens_unadministered_work 403 (putting a person in a team that opens a
+ * board the actor is not board admin of, or a project while the actor does not manage projects),
  * cannot_track_time 422 (play on a task assigned only to other people), time_below_zero 422 (an
  * adjustment that would take someone's time on a task below zero for the day, spec §24),
  * not_manual_entry 422 (editing or deleting time the timer or the importer recorded),
@@ -147,6 +151,8 @@ export const appErrorStatus = {
   profile_in_use: 409,
   last_administrator: 422,
   cannot_deactivate_self: 422,
+  cannot_add_self_to_team: 403,
+  team_opens_unadministered_work: 403,
   cannot_track_time: 422,
   time_below_zero: 422,
   not_manual_entry: 422,
@@ -201,6 +207,9 @@ const defaultMessages: Record<AppErrorCode, string> = {
   profile_in_use: 'People are bound to this profile',
   last_administrator: 'The company must keep at least one Administrador',
   cannot_deactivate_self: 'You cannot deactivate your own account',
+  cannot_add_self_to_team: 'Only an Administrador can add themself to a team',
+  team_opens_unadministered_work:
+    'Adding people to this team needs being admin of all its boards and managing projects',
   cannot_track_time: 'Only the task’s assignees can track time on it',
   time_below_zero: 'This would take the time on the task below zero for the day',
   not_manual_entry: 'Only time added by hand can be changed; adjust it instead',
