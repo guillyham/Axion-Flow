@@ -388,8 +388,9 @@ there on purpose:
 - `.pnpmfile.cjs` leaves out Vite's optional Lightning CSS engine, which the app doesn't use. Keep
   it enabled. The `pnpm.overrides` in `package.json` likewise drop TanStack's bot detector, which
   only server-side rendering needs.
-- `vendor/` holds three small MIT packages of our own. Two adapt JSZip's raw compression and
-  Fastify's static file listing to fflate and fast-glob. The third, `vendor/text-only-sharp`,
+- `vendor/` holds four small MIT packages of our own. Three adapt JSZip's raw compression,
+  Fastify's static file listing and exceljs's archive file listing (`vendor/archive-file-glob`,
+  instead of glob 7) to fflate and fast-glob. The fourth, `vendor/text-only-sharp`,
   stands in for the image library the search runtime imports but never uses, and refuses to
   process images. Docker builds include them and the install hook. Upstream code and license
   files are not relabeled.
