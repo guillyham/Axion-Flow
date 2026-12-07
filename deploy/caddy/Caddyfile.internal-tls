@@ -1,0 +1,14 @@
+# HTTPS in front of Axion Flow without a domain (docker-compose.caddy.yml): Caddy signs a
+# certificate for the server's address with an authority of its own. Browsers warn that they do
+# not know that authority until it is accepted or installed (docs/self-hosting.md). HTTPS is
+# needed even so: production sign-in cookies travel over HTTPS only.
+# RR_SITE_ADDRESS (in .env, written by install.sh) is the server's IP address.
+{
+	# Browsers send no server name when they open an IP address; this picks the certificate.
+	default_sni {$RR_SITE_ADDRESS}
+}
+
+https://{$RR_SITE_ADDRESS} {
+	tls internal
+	reverse_proxy web:8080
+}

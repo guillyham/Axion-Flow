@@ -200,6 +200,8 @@ export type LiveSession = {
   id: string;
   expiresAt: Date;
   user: { id: string; companyId: string; role: 'admin' | 'manager' | 'member' | 'guest' };
+  /** The installer's `admin`: only the people routes answer it (auth/setup-account.ts). */
+  isSetupAccount: boolean;
   /** An administrator reset the password: the person must choose a new one first. */
   mustChangePassword: boolean;
 };
@@ -224,6 +226,7 @@ export async function findLiveSession(
       role: users.role,
       isActive: users.isActive,
       isBot: users.isBot,
+      isSetupAccount: users.isSetupAccount,
       mustChangePassword: users.isPasswordChangeRequired,
     })
     .from(sessions)
@@ -243,6 +246,7 @@ export async function findLiveSession(
     id: row.id,
     expiresAt: row.expiresAt,
     user: { id: row.userId, companyId: row.companyId, role: row.role },
+    isSetupAccount: row.isSetupAccount,
     mustChangePassword: row.mustChangePassword,
   };
 }

@@ -103,6 +103,16 @@ test('RR_SECRETS_KEY is 64 hex characters (32 bytes), and optional', () => {
   expect(loadConfig({ ...validEnv, RR_SECRETS_KEY: '' }).secretsKey).toBeNull();
 });
 
+// Regression (2026-12-07): docker-compose.yml passes `${RR_SECRETS_KEY:-}`, an empty value, when
+// .env leaves the key out. The owner decided the key is optional (only e-mail, bot and API
+// credentials and webhooks need it), so an empty value must load as "not set", not fail the
+// 64-hex rule and stop the API and the worker from starting.
+test('an empty RR_SECRETS_KEY, as Compose passes for an unset key, loads as not set', () => {
+  const config = loadConfig({ ...validEnv, NODE_ENV: 'production', RR_SECRETS_KEY: '' });
+
+  expect(config.secretsKey).toBeNull();
+});
+
 test('a malformed RR_SECRETS_KEY is refused without showing its value', () => {
   const message = errorMessage({ ...validEnv, RR_SECRETS_KEY: 'too-short-secret' });
 

@@ -673,6 +673,12 @@
     "toLight": "Mudar para o tema claro",
     "toDark": "Mudar para o tema escuro"
   },
+  "initialAdmin": {
+    "alert": "Usuário admin não foi deletado ainda!",
+    "setupTitle": "Primeiro acesso",
+    "setupIntro": "Este usuário admin só cadastra pessoas. Crie o seu próprio usuário com o perfil Administrador (P.O.) e uma senha, e depois exclua este admin: aqui mesmo, ou entrando com o seu usuário.",
+    "logout": "Sair"
+  },
   "live": {
     "label": "Conexão ao vivo",
     "connecting": "Conectando…",
@@ -2818,6 +2824,10 @@
       "deactivateOf": "Desativar {{name}}",
       "reactivate": "Reativar",
       "reactivateOf": "Reativar {{name}}",
+      "deleteSetupAccount": "Excluir",
+      "deleteSetupAccountOf": "Excluir {{name}} de vez",
+      "confirmDeleteSetupAccount": "Confirmar exclusão",
+      "deleteSetupAccountHint": "Exclui de vez o usuário admin da instalação. Não pode ser desfeito.",
       "access": {
         "title": "Acesso",
         "hint": "Se a senha de {{name}} se perdeu ou pode ter vazado: defina uma senha temporária, ou só encerre as sessões abertas.",
@@ -2838,6 +2848,8 @@
         "usernameTaken": "Já existe alguém com esse usuário.",
         "emailTaken": "Já existe alguém com esse e-mail.",
         "last_administrator": "A empresa precisa de pelo menos um Administrador ativo.",
+        "not_setup_account": "Só o usuário admin da instalação pode ser excluído; as outras pessoas são desativadas.",
+        "setup_account_in_use": "O usuário admin tem registros próprios e não pode ser excluído; desative-o.",
         "cannot_deactivate_self": "Você não pode desativar a sua própria conta.",
         "cannot_add_self_to_team": "Só um Administrador pode colocar a si mesmo em uma equipe.",
         "team_opens_unadministered_work": "Para colocar pessoas nesta equipe, é preciso ser administrador de todos os quadros dela e poder gerenciar projetos, ou ser Administrador."
@@ -3088,6 +3100,7 @@
           "task-details": "Uma tarefa por vez: é a parte demorada.",
           "comments": "Uma tarefa por vez: é a parte demorada."
         },
+        "imported_zero": "nenhum importado ainda",
         "imported_one": "{{count}} já importado",
         "imported_other": "{{count}} já importados",
         "neededBy": "Necessário para {{stages}}",
@@ -3101,12 +3114,14 @@
         "boardSelectorsPlaceholder": "Sprint 150..161, 576515",
         "passwordTitle": "Acesso das pessoas importadas",
         "initialPassword": "Senha inicial das pessoas importadas",
+        "initialPasswordHint_zero": "Opcional, sem tamanho mínimo. Vai para quem chega sem senha, que a troca por uma sua no primeiro acesso. Quem já tem senha continua com a dela. Não fica salva para a próxima importação.",
         "initialPasswordHint_one": "Opcional, com pelo menos {{count}} caractere. Vai para quem chega sem senha, que a troca por uma sua no primeiro acesso. Quem já tem senha continua com a dela. Não fica salva para a próxima importação.",
         "initialPasswordHint_other": "Opcional, com pelo menos {{count}} caracteres. Vai para quem chega sem senha, que a troca por uma sua no primeiro acesso. Quem já tem senha continua com a dela. Não fica salva para a próxima importação.",
         "initialPasswordOff": "Ligue Pessoas em O que importar para dar uma senha inicial.",
         "sideLabel": "Andamento e início da importação",
         "actionTitle": "Importar agora",
         "choice": {
+          "stages_zero": "nenhuma etapa",
           "stages_one": "{{count}} etapa",
           "stages_other": "{{count}} etapas",
           "allBoards": "todos os quadros",
@@ -3123,6 +3138,7 @@
         "chooseStage": "Escolha pelo menos uma coisa para importar.",
         "fillCredentials": "Preencha o App Key e o Token do usuário.",
         "fillBoards": "Diga quais quadros importar.",
+        "shortPassword_zero": "A senha inicial não pode ficar vazia.",
         "shortPassword_one": "A senha inicial precisa de pelo menos {{count}} caractere.",
         "shortPassword_other": "A senha inicial precisa de pelo menos {{count}} caracteres.",
         "busy": "Uma importação está em andamento. Espere ela terminar ou clique em Parar."
@@ -3150,6 +3166,7 @@
         "requests": "Pedidos ao Runrun.it: {{fetched}}",
         "cached": "Respostas reaproveitadas: {{cached}}",
         "secondsLeft": "Faltam no máximo cerca de {{time}}",
+        "minutes_zero": "0 minutos",
         "minutes_one": "{{count}} minuto",
         "minutes_other": "{{count}} minutos",
         "hours": "{{hours}} h {{minutes}} min",

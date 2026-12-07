@@ -1,9 +1,10 @@
 # Production: migrate, api, worker, web. NOT YET VERIFIED: written on a machine without Docker;
 # build and run it at deployment (see README, "Self-host on a server").
 #
-# External PostgreSQL is the default; --profile with-postgres enables the optional trial server. Values come
+# External PostgreSQL is the default; --profile with-postgres enables the optional trial server.
+# (docker-compose.bundled-postgres.yml runs PostgreSQL in Compose for production.) Values come
 # from the shell or a `.env` next to this file:
-#   DATABASE_URL, PUBLIC_URL, RR_SECRETS_KEY (required); COMPANY_TIMEZONE, WEB_PORT,
+#   DATABASE_URL, PUBLIC_URL (required); RR_SECRETS_KEY, COMPANY_TIMEZONE, WEB_PORT,
 #   WEB_BIND_ADDRESS (optional: 127.0.0.1 by default, for an HTTPS proxy on the same machine),
 #   MIGRATOR_DATABASE_URL (optional: the migrator user, see docs/deployment.md; DATABASE_URL
 #   when unset), REPORT_READER_DATABASE_URL (optional: the spreadsheet user, for Relatórios ›
@@ -30,9 +31,12 @@ x-database: &database
 # it, and nothing reads it.)
 x-app: &app
   PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL, the address people open the app at}
-  # Encrypts the SMTP password, profile API credentials and webhook secrets; keep it with the
-  # database backups.
-  RR_SECRETS_KEY: ${RR_SECRETS_KEY:?set RR_SECRETS_KEY, 64 hex characters (openssl rand -hex 32)}
+  # Optional: encrypts the SMTP password, bot and API credentials and webhook secrets. Without it
+  # the app runs and those features say the key is missing; it can be added later. Keep it apart
+  # from the database backups.
+  RR_SECRETS_KEY: ${RR_SECRETS_KEY:-}
+  # After a key change: the old key(s), so secrets saved under them still open (docs/deployment.md).
+  RR_SECRETS_KEY_PREVIOUS: ${RR_SECRETS_KEY_PREVIOUS:-}
   RR_FILES_DIR: /var/lib/rr/files
   RR_MODELS_DIR: /var/lib/rr/models
   RR_MODELS_OFFLINE: ${RR_MODELS_OFFLINE:-false}
@@ -112,16 +116,23 @@ services:
     pids_limit: 128
 
   api:
+    # Built here by migrate, never on a registry: without this, pull and up try Docker Hub first
+    # and print "pull access denied for rr-api".
     image: rr-api
+    pull_policy: never
     environment:
       <<: [*database, *app]
       # Custom SQL reports log in as the read-only spreadsheet user, never as DATABASE_URL's user.
       REPORT_READER_DATABASE_URL: ${REPORT_READER_DATABASE_URL:-}
       HOST: 0.0.0.0
       PORT: '3000'
+      # Configurações › Importar keeps the Runrun.it import's cache and progress here, so an import
+      # resumes after the container is recreated.
+      RR_RUNRUNIT_DIR: /var/lib/rr/runrunit
     volumes:
       - rr-files:/var/lib/rr/files
       - rr-models:/var/lib/rr/models
+      - rr-runrunit:/var/lib/rr/runrunit
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -206,3 +217,6 @@ volumes:
   rr-files:
   rr-postgres:
   rr-models:
+  # The Runrun.it import's cache and progress (RR_RUNRUNIT_DIR of the api). Not in the backups: an
+  # import fetches it again.
+  rr-runrunit:

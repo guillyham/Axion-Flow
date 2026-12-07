@@ -10,6 +10,7 @@ import {
   DEFAULT_GRANTS,
   isPermissionKey,
   newId,
+  SETUP_ACCOUNT_PERMISSIONS,
   type BuiltInRole,
   type PermissionHolder,
 } from '@rr/shared';
@@ -97,18 +98,31 @@ export async function permissionsOfUser(
   db: Queryable,
   companyId: string,
   userId: string,
-): Promise<(PermissionHolder & { profileId: string; profileName: string }) | null> {
+): Promise<
+  (PermissionHolder & { profileId: string; profileName: string; isSetupAccount: boolean }) | null
+> {
   const [row] = await db
     .select({
       profileId: permissionProfiles.id,
       profileName: permissionProfiles.name,
       builtInRole: permissionProfiles.builtInRole,
       isReadOnly: permissionProfiles.isReadOnly,
+      isSetupAccount: users.isSetupAccount,
     })
     .from(users)
     .innerJoin(permissionProfiles, eq(permissionProfiles.id, users.profileId))
     .where(and(eq(users.id, userId), eq(users.companyId, companyId)));
   if (!row) return null;
+  // The installer's admin: Administrador on paper, people management only in fact.
+  if (row.isSetupAccount) {
+    return {
+      profileId: row.profileId,
+      profileName: row.profileName,
+      isAdministrator: false,
+      isSetupAccount: true,
+      permissions: [...SETUP_ACCOUNT_PERMISSIONS],
+    };
+  }
   const isAdministrator = row.builtInRole === 'admin';
   const permissions =
     isAdministrator || row.isReadOnly ? [] : await grantsOfProfile(db, row.profileId);
@@ -116,6 +130,7 @@ export async function permissionsOfUser(
     profileId: row.profileId,
     profileName: row.profileName,
     isAdministrator,
+    isSetupAccount: false,
     permissions: permissions.filter(isPermissionKey),
   };
 }

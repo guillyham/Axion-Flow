@@ -41,9 +41,10 @@ COPY --chown=node:node apps/mcp/src apps/mcp/src
 COPY --chown=node:node apps/mcp/tsconfig.json apps/mcp/
 COPY --chown=node:node apps/api/src apps/api/src
 COPY --chown=node:node apps/api/tsconfig.json apps/api/
-# Uploaded files (RR_FILES_DIR in docker-compose.yml). Created here so a new volume mounted on it
-# starts out owned by the user the API runs as.
-RUN mkdir -p /var/lib/rr/files /var/lib/rr/models && chown node:node /var/lib/rr/files /var/lib/rr/models
+# Uploaded files, the search model and the Runrun.it import (RR_FILES_DIR, RR_MODELS_DIR and
+# RR_RUNRUNIT_DIR in docker-compose.yml). Created here so a new volume mounted on one starts out
+# owned by the user the API runs as.
+RUN mkdir -p /var/lib/rr/files /var/lib/rr/models /var/lib/rr/runrunit \n  && chown node:node /var/lib/rr/files /var/lib/rr/models /var/lib/rr/runrunit
 USER node
 WORKDIR /app/apps/api
 EXPOSE 3000

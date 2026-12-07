@@ -311,6 +311,10 @@ export type Me = {
   preferences: UserPreferences;
   /** Meu perfil's photo; null: the avatar shows the initials. */
   photoUrl: string | null;
+  /** install.sh's `admin` setup account still exists: the top bar's "!" (InitialAdminAlert). */
+  setupAccountExists: boolean;
+  /** This is that setup account: the app shows only Usuários (setup/SetupAccountScreen.tsx). */
+  isSetupAccount: boolean;
   /**
    * An administrator gave a temporary password: the person must choose their own first
    * (routes/password-change.tsx); until then the server refuses everything else.
@@ -758,6 +762,8 @@ export const api = {
   /** Name, username, email, profile, teams, or deactivated / reactivated (`isActive`). */
   updateUser: (id: string, body: UpdateUserBody) =>
     request<UserResponse>('PATCH', `/users/${encodeURIComponent(id)}`, body),
+  /** Excluir: only install.sh's `admin` setup account is ever deleted (204). */
+  deleteSetupAccount: (id: string) => request<void>('DELETE', `/users/${encodeURIComponent(id)}`),
   /**
    * Redefinir senha (administrators): a temporary password the person must change at their next
    * login; every session of theirs ends.

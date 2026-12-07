@@ -15,6 +15,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildApp } from '@rr/api/src/app.js';
 import { FileStore } from '@rr/api/src/files/store.js';
+import { createSetupAccount } from '@rr/api/src/initial-admin.js';
 import { fakeRunrunitFetch } from '@rr/api/src/importer/fake-runrunit.js';
 import { seedCompany, testConfig, type TestUser } from '@rr/api/src/test/helpers.js';
 import { setUpReportReader, taskTypes } from '@rr/db';
@@ -247,6 +248,13 @@ async function main(): Promise<void> {
     const importedSprint = await seedImportedSprint(testDb.db, admin, (method, url, payload) =>
       call(app, adminCookie, method, url, payload),
     );
+
+    // install.sh's `admin` / `admin`, in a company of its own so its "!" shows in no other spec
+    // (setup-account.spec.ts deletes it).
+    await createSetupAccount(testDb.db, {
+      company: 'Empresa da instalação',
+      timezone: 'America/Sao_Paulo',
+    });
 
     await app.listen({ host: '127.0.0.1', port: 0 });
     const address = app.server.address();

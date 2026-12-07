@@ -160,6 +160,7 @@ describe('users', () => {
       role: 'member',
       profileId: expect.stringMatching(ULID),
       isActive: true,
+      isSetupAccount: false,
       locale: 'pt-BR',
       timeZone: null,
       photoUrl: null,
@@ -254,6 +255,7 @@ describe('users', () => {
           'email',
           'id',
           'isActive',
+          'isSetupAccount',
           'locale',
           'name',
           'photoUrl',
@@ -766,7 +768,7 @@ describe('OpenAPI', () => {
     const doc = res.json();
     const expected: Record<string, string[]> = {
       '/api/v1/users': ['get', 'post'],
-      '/api/v1/users/{id}': ['get', 'patch'],
+      '/api/v1/users/{id}': ['delete', 'get', 'patch'],
       '/api/v1/teams': ['get', 'post'],
       '/api/v1/teams/{id}/members': ['post'],
       '/api/v1/clients': ['get', 'post'],

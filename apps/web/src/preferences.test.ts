@@ -76,6 +76,8 @@ const me: Me = {
   role: 'member',
   profile: { id: 'membro', name: 'Membro', isAdministrator: false, permissions: [] },
   photoUrl: null,
+  setupAccountExists: false,
+  isSetupAccount: false,
   mustChangePassword: false,
   preferences: {
     theme: 'dark',

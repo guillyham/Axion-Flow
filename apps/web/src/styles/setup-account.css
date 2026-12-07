@@ -1,0 +1,33 @@
+/* install.sh's `admin` setup account (setup/SetupAccountScreen.tsx): the top bar, then
+   Configurações › Usuários as a page on a raised panel, with a border and a shadow in both themes. */
+
+.setup-account__brand {
+  cursor: default;
+}
+
+.setup-account__alert {
+  cursor: default;
+}
+
+.setup-account__main {
+  width: min(1440px, calc(100vw - 2 * var(--task-window-margin)));
+  margin: var(--space-8) auto;
+}
+
+.setup-account__title {
+  margin: 0 0 var(--space-3);
+  font-size: 20px;
+}
+
+.setup-account__intro {
+  max-width: 72ch;
+  margin: 0 0 var(--space-6);
+  color: var(--color-text-soft);
+}
+
+.setup-account__panel {
+  border: 1px solid var(--color-popover-edge);
+  border-radius: 12px;
+  background: var(--color-popover);
+  box-shadow: var(--shadow-3);
+}

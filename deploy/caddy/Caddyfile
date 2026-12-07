@@ -1,0 +1,10 @@
+# HTTPS in front of Axion Flow for a domain (docker-compose.caddy.yml): Caddy gets and renews a
+# Let's Encrypt certificate by itself. The domain must point at this server, with ports 80 and
+# 443 open. RR_SITE_ADDRESS (in .env, written by install.sh) is the domain.
+{$RR_SITE_ADDRESS} {
+	# Browsers use HTTPS only for this address from now on (one year). Add includeSubDomains only
+	# when every subdomain of this name serves HTTPS.
+	header Strict-Transport-Security "max-age=31536000"
+	# nginx in the web container: the app and its API, WebSocket upgrades included.
+	reverse_proxy web:8080
+}

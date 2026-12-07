@@ -89,8 +89,12 @@ it, and you can download it as a Postman collection. Bot accounts read through t
 send signed events to other systems, and seven read-only MCP tools let assistants such as Claude
 Code or Codex look up the tasks a bot can see.
 
-If you are coming from Runrun.it, an importer copies people, teams, clients, projects, boards,
-tasks and comments through Runrun.it's API, and you can stop and resume it. A compatibility API,
+If you are coming from Runrun.it, an administrator brings people, teams, clients, projects,
+boards, tasks and comments over in **Configurações › Importar**: they type a Runrun.it
+administrator's App Key and Token do usuário (used for that run only, never saved), switch on what
+to bring, and may give the imported people a Senha inicial they change at their first sign-in. The
+import can be stopped and resumed; `pnpm import:runrunit` does the same from the command line. A
+compatibility API,
 so that old Runrun.it integrations would only need a new base URL, is planned but not built; its
 path, `/api/v1.0`, is reserved.
 
@@ -145,8 +149,36 @@ localhost. It is for trying things out, not for production;
 
 ## Install it on a server
 
-This is the short version. [`docs/self-hosting.md`](docs/self-hosting.md) has every step in full,
-the HTTPS proxy settings and a checklist for the first deployment.
+One command, on a Linux server with Docker Engine and its compose plugin (2 CPUs, 4 GB RAM and
+10 GB free disk are enough):
+
+```bash
+git clone https://github.com/guillyham/Axion-Flow.git /opt/axion-flow
+cd /opt/axion-flow
+./install.sh
+```
+
+It checks the server, writes `.env` with fresh secrets (readable only by you), starts PostgreSQL,
+the app and Caddy for HTTPS in Compose, waits until everything answers, and ends with
+**Sistema está pronto para o uso**, the link and the first login: user `admin`, password `admin`.
+Anyone could guess that one, so `admin` can only manage users: sign in, create your own
+administrator, then delete `admin` with **Excluir** on its row (or in the database); until then
+the top bar shows a **!**. Coming from Runrun.it? Sign in as your administrator and bring people
+and work over in **Configurações › Importar** ([details](docs/importing-from-runrunit.md)). Keep a
+copy of `.env` in the company's password manager.
+
+Without a domain the link is `https://<the server's IP>` with a certificate of the installation's
+own (the browser warns once). `./install.sh --domain tasks.example.com` gets a real certificate
+instead, `--own-proxy https://…` leaves HTTPS to a proxy you already run, and
+`--backup-recipient age1…` installs the nightly encrypted backup; `./install.sh --help` lists
+everything. Later, `./install.sh upgrade` backs up, pulls, rebuilds and migrates, and
+`./install.sh backup` runs a backup now. [`docs/self-hosting.md`](docs/self-hosting.md#install-with-one-command)
+says what it does, step by step.
+
+### Step by step, with your own PostgreSQL
+
+This is the short version of installing by hand. [`docs/self-hosting.md`](docs/self-hosting.md)
+has every step in full, the HTTPS proxy settings and a checklist for the first deployment.
 
 You need a Linux server with Docker Engine and the compose plugin (2 CPUs and 4 GB RAM are enough
 to start), a domain name for HTTPS, and PostgreSQL 17 or newer with UTF8, ICU, `unaccent` and
@@ -158,7 +190,8 @@ without it, search works on words only.
    administrator install `vector`.
 2. **Get the code and write `.env`.** Clone the repository and create `.env` next to
    `docker-compose.yml` (`chmod 600 .env`). It needs at least `DATABASE_URL`,
-   `MIGRATOR_DATABASE_URL`, `PUBLIC_URL` (https) and `RR_SECRETS_KEY`; see
+   `MIGRATOR_DATABASE_URL` and `PUBLIC_URL` (https). Add `RR_SECRETS_KEY` for e-mail, bots and
+   API credentials, and webhooks; it can also be added later. See
    [Environment variables](#environment-variables).
 3. **Start it.**
 
@@ -182,8 +215,9 @@ without it, search works on words only.
    `Strict-Transport-Security` ([the Caddyfile](docs/self-hosting.md#5-https-in-front)). nginx's
    port is plain HTTP, so it listens on loopback only; set `WEB_BIND_ADDRESS=0.0.0.0` only for a
    proxy on another machine, and firewall the port to that machine. Then sign in as the admin,
-   set up e-mail in **Configurações › E-mail**, and add people and teams, or
-   [import them from Runrun.it](docs/importing-from-runrunit.md).
+   set up e-mail in **Configurações › E-mail**, and import people, teams and work from Runrun.it
+   in **Configurações › Importar** ([details](docs/importing-from-runrunit.md)), or add people
+   and teams by hand.
 
 If people want spreadsheets, create the
 [read-only spreadsheet user](docs/self-hosting.md#6-spreadsheets-optional). After importing a
@@ -219,38 +253,72 @@ included), how to make the key, and the monthly restore check: decrypt on anothe
 restore into a scratch database and run the integrity check on it
 ([`docs/deployment.md`](docs/deployment.md#backups-and-recovery)).
 
+### Step by step, with the bundled PostgreSQL
+
+What `install.sh` does, by hand: PostgreSQL in Compose too, for one server without a database of its own (2
+CPUs and 4 GB RAM): `docker-compose.bundled-postgres.yml` adds PostgreSQL 17 with pgvector,
+creates the `rr_migrator` and `rr` roles with the grants of
+[`docs/deployment.md`](docs/deployment.md) on the first start, never publishes the database on a
+host port, and sets memory limits for every container.
+[`docs/self-hosting.md`](docs/self-hosting.md#the-bundled-postgresql) has every step: the `.env`
+(generated with `openssl rand`), memory settings, spreadsheets through an SSH tunnel, backups,
+restore and upgrades.
+
+1. **Get the code and write `.env`** with `COMPOSE_FILE`, three database passwords and the usual
+   secrets ([the generating command](docs/self-hosting.md#env-for-the-bundled-postgresql)). Keep a
+   copy of `.env` in the company's password manager.
+2. **Start it and create the first admin**, as in the steps above:
+
+   ```bash
+   docker compose up -d --build
+   docker compose run --rm api node --import tsx src/seed-admin.ts --company "Example Company" --username admin --name "Admin Name"
+   ```
+
+3. **Put HTTPS in front**, as in the steps above, or add `docker-compose.caddy.yml` to
+   `COMPOSE_FILE` as `install.sh` does.
+4. **Install the nightly encrypted backup** (`deploy/backup.sh`, run from cron) and try a restore
+   on another machine ([backups](docs/self-hosting.md#backups-of-the-bundled-postgresql)).
+
 ## Environment variables
 
 `pnpm dev` reads `.env` and fills in what is missing, `docker compose` reads the `.env` next to
 `docker-compose.yml`, and everything else reads only the process environment.
 [`.env.example`](.env.example) has comments for each one.
 
-| Variable                     | Needed                   | Meaning                                                                                                                                                                              |
-| ---------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`               | yes (not for `pnpm dev`) | `postgresql://user:password@host:port/database`, PostgreSQL 17+; URL-encode `@ : / #` in passwords                                                                                   |
-| `MIGRATOR_DATABASE_URL`      | compose, recommended     | the schema-changing user for `migrate`; `DATABASE_URL` when unset                                                                                                                    |
-| `PUBLIC_URL`                 | yes (not for `pnpm dev`) | the address people open the app at; https in production                                                                                                                              |
-| `RR_SECRETS_KEY`             | yes in compose           | 64 hex characters (`openssl rand -hex 32`); encrypts stored secrets. Keep it with the backups                                                                                        |
-| `RR_SECRETS_KEY_PREVIOUS`    | no                       | after a key change: the old key(s), comma-separated, so values they encrypted still open; new ones use `RR_SECRETS_KEY` ([deployment](docs/deployment.md))                           |
-| `COMPANY_TIMEZONE`           | no                       | IANA zone for schedules and reports (default `America/Sao_Paulo`)                                                                                                                    |
-| `NODE_ENV`                   | no                       | `production` makes cookies HTTPS-only (compose sets it); an https `PUBLIC_URL` does too, whatever this says                                                                          |
-| `PORT`, `HOST`               | no                       | where the API listens (default `3000`, `0.0.0.0`)                                                                                                                                    |
-| `TRUST_PROXY`                | no                       | proxies whose `X-Forwarded-For` the API believes (default `loopback,uniquelocal`, the bundled nginx); `none` trusts no proxy ([self-hosting](docs/self-hosting.md#5-https-in-front)) |
-| `WEB_PORT`                   | no                       | compose: the host port of the web container (default `8080`)                                                                                                                         |
-| `WEB_BIND_ADDRESS`           | no                       | compose: the address that port listens on (default `127.0.0.1`); `0.0.0.0` only for a proxy on another machine                                                                       |
-| `RR_FILES_DIR`               | no                       | uploaded files (default `.data/files`; compose uses the `rr-files` volume)                                                                                                           |
-| `RR_MODELS_DIR`              | no                       | the local search model's cache (default `.data/models`; compose uses the `rr-models` volume)                                                                                         |
-| `RR_MODELS_OFFLINE`          | no                       | `true` forbids model downloads once the cache is filled                                                                                                                              |
-| `RR_WEBHOOKS_ALLOW_PRIVATE`  | no                       | worker only: `true` allows webhooks to private or local addresses. Leave `false` in production                                                                                       |
-| `RR_SMTP_ALLOW_PRIVATE`      | no                       | API: `true` lets the SMTP gateway of Configurações › E-mail be on a private or local address (a relay on your network); default `false`                                              |
-| `RR_UPLOADS_PER_HOUR`        | no                       | files one person may upload in an hour (default `60`); past that, uploads answer 429 until the next hour                                                                             |
-| `RR_UPLOADS_COMPANY_MAX_MB`  | no                       | the most the company's attachments may take, in MB (default `20480`, 20 GB); `0` for no limit. Past it, uploads answer 413                                                           |
-| `RUNRUNIT_APP_KEY`           | for the importer         | an admin's Runrun.it App-Key                                                                                                                                                         |
-| `RUNRUNIT_USER_TOKEN`        | for the importer         | that admin's User-Token                                                                                                                                                              |
-| `RR_RUNRUNIT_DIR`            | no                       | the Runrun.it import's cache and progress, for Configurações › Importar (API) and `pnpm import:runrunit` (default `.data/runrunit`)                                                  |
-| `REPORT_READER_PASSWORD`     | for `report-reader`      | the spreadsheet user's password (12+ characters); `REPORT_READER_USER` its name; network access is in pg_hba.conf                                                                    |
-| `REPORT_READER_DATABASE_URL` | for custom reports       | the spreadsheet user's URL; Relatórios › Personalizados runs people's SQL as it ([`docs/reports.md`](docs/reports.md))                                                               |
-| `RR_BUILD`                   | no                       | the web build's name, recorded with browser error reports (a Docker build arg)                                                                                                       |
+| Variable                     | Needed                                        | Meaning                                                                                                                                                                              |
+| ---------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`               | yes (not for `pnpm dev`)                      | `postgresql://user:password@host:port/database`, PostgreSQL 17+; URL-encode `@ : / #` in passwords                                                                                   |
+| `MIGRATOR_DATABASE_URL`      | compose, recommended                          | the schema-changing user for `migrate`; `DATABASE_URL` when unset                                                                                                                    |
+| `PUBLIC_URL`                 | yes (not for `pnpm dev`)                      | the address people open the app at; https in production                                                                                                                              |
+| `RR_SECRETS_KEY`             | for e-mail, bots/API credentials and webhooks | 64 hex characters (`openssl rand -hex 32`); encrypts the secrets those features store. Can be set later. Keep it apart from the backups                                              |
+| `RR_SECRETS_KEY_PREVIOUS`    | no                                            | after a key change: the old key(s), comma-separated, so values they encrypted still open; new ones use `RR_SECRETS_KEY` ([deployment](docs/deployment.md))                           |
+| `COMPANY_TIMEZONE`           | no                                            | IANA zone for schedules and reports (default `America/Sao_Paulo`)                                                                                                                    |
+| `NODE_ENV`                   | no                                            | `production` makes cookies HTTPS-only (compose sets it); an https `PUBLIC_URL` does too, whatever this says                                                                          |
+| `PORT`, `HOST`               | no                                            | where the API listens (default `3000`, `0.0.0.0`)                                                                                                                                    |
+| `TRUST_PROXY`                | no                                            | proxies whose `X-Forwarded-For` the API believes (default `loopback,uniquelocal`, the bundled nginx); `none` trusts no proxy ([self-hosting](docs/self-hosting.md#5-https-in-front)) |
+| `WEB_PORT`                   | no                                            | compose: the host port of the web container (default `8080`)                                                                                                                         |
+| `WEB_BIND_ADDRESS`           | no                                            | compose: the address that port listens on (default `127.0.0.1`); `0.0.0.0` only for a proxy on another machine                                                                       |
+| `RR_FILES_DIR`               | no                                            | uploaded files (default `.data/files`; compose uses the `rr-files` volume)                                                                                                           |
+| `RR_MODELS_DIR`              | no                                            | the local search model's cache (default `.data/models`; compose uses the `rr-models` volume)                                                                                         |
+| `RR_MODELS_OFFLINE`          | no                                            | `true` forbids model downloads once the cache is filled                                                                                                                              |
+| `RR_WEBHOOKS_ALLOW_PRIVATE`  | no                                            | worker only: `true` allows webhooks to private or local addresses. Leave `false` in production                                                                                       |
+| `RR_SMTP_ALLOW_PRIVATE`      | no                                            | API: `true` lets the SMTP gateway of Configurações › E-mail be on a private or local address (a relay on your network); default `false`                                              |
+| `RR_UPLOADS_PER_HOUR`        | no                                            | files one person may upload in an hour (default `60`); past that, uploads answer 429 until the next hour                                                                             |
+| `RR_UPLOADS_COMPANY_MAX_MB`  | no                                            | the most the company's attachments may take, in MB (default `20480`, 20 GB); `0` for no limit. Past it, uploads answer 413                                                           |
+| `RUNRUNIT_APP_KEY`           | for `pnpm import:runrunit`                    | an admin's Runrun.it App-Key, for the command-line importer only: Configurações › Importar asks for it in its form and never saves it                                                |
+| `RUNRUNIT_USER_TOKEN`        | for `pnpm import:runrunit`                    | that admin's User-Token, likewise for the command line only                                                                                                                          |
+| `RR_RUNRUNIT_DIR`            | no                                            | the Runrun.it import's cache and progress, shared by Configurações › Importar and `pnpm import:runrunit` (default `.data/runrunit`; compose uses the `rr-runrunit` volume)           |
+| `REPORT_READER_PASSWORD`     | for `report-reader`                           | the spreadsheet user's password (12+ characters); `REPORT_READER_USER` its name; network access is in pg_hba.conf                                                                    |
+| `REPORT_READER_DATABASE_URL` | for custom reports                            | the spreadsheet user's URL; Relatórios › Personalizados runs people's SQL as it ([`docs/reports.md`](docs/reports.md))                                                               |
+| `RR_BUILD`                   | no                                            | the web build's name, recorded with browser error reports (a Docker build arg)                                                                                                       |
+
+The [bundled PostgreSQL](#step-by-step-with-the-bundled-postgresql) adds
+`COMPOSE_FILE` (both compose files), `RR_DB_ADMIN_PASSWORD`, `RR_DB_MIGRATOR_PASSWORD` and
+`RR_DB_APP_PASSWORD` (the database's passwords, used on its first start), and optionally
+`RR_COMPOSE_SUBNET` and `RR_DB_ADDRESS` (the Compose network and the database's fixed address on
+it, for the spreadsheet tunnel). `install.sh` with Caddy adds `RR_SITE_ADDRESS` (the domain or
+the server's IP address) and `RR_CADDY_CONFIG` (`Caddyfile` for a domain,
+`Caddyfile.internal-tls` for an address).
 
 The local trial adds `POSTGRES_PASSWORD`, `RR_DOCKER_NODE_ENV`, `RR_TRIAL_BOOTSTRAP` and
 `RR_TRIAL_ADMIN_PASSWORD`; remove them for production. Development and tests use
@@ -401,15 +469,15 @@ the tracked files without history and leaves out what
 
 ## Documentation
 
-| Read this                                                        | For                                                                  |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------- |
-| [Features in detail](docs/features.md)                           | each feature, screen by screen, and its rules                        |
-| [Self-hosting](docs/self-hosting.md)                             | the full production install, HTTPS, backups, upgrades, checklist     |
-| [PostgreSQL deployment](docs/deployment.md)                      | database roles and grants, TLS, restore tests, meaning search setup  |
-| [Database for spreadsheets](docs/database.md)                    | the `report_*` views, column by column, with example queries (pt-BR) |
-| [Search and Perguntar](docs/history-search.md)                   | how questions are answered, the local model, reindexing              |
-| [Integrations](docs/integrations.md)                             | API reference, API credentials, bot accounts, webhooks               |
-| [MCP](docs/mcp.md)                                               | connecting Claude Code or Codex to the read-only tools               |
-| [Importing from Runrun.it](docs/importing-from-runrunit.md)      | the importer, on a dev checkout or a server                          |
-| [Development](docs/development.md)                               | local database, tests, code map, adding routes and migrations        |
-| [Live updates](docs/live-updates.md), [Reports](docs/reports.md) | how screens stay current; the time reports                           |
+| Read this                                                        | For                                                                                                 |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [Features in detail](docs/features.md)                           | each feature, screen by screen, and its rules                                                       |
+| [Self-hosting](docs/self-hosting.md)                             | the full production install, HTTPS, backups, upgrades, checklist                                    |
+| [PostgreSQL deployment](docs/deployment.md)                      | database roles and grants, TLS, restore tests, meaning search setup                                 |
+| [Database for spreadsheets](docs/database.md)                    | the `report_*` views, column by column, with example queries (pt-BR)                                |
+| [Search and Perguntar](docs/history-search.md)                   | how questions are answered, the local model, reindexing                                             |
+| [Integrations](docs/integrations.md)                             | API reference, API credentials, bot accounts, webhooks                                              |
+| [MCP](docs/mcp.md)                                               | connecting Claude Code or Codex to the read-only tools                                              |
+| [Importing from Runrun.it](docs/importing-from-runrunit.md)      | the import in Configurações › Importar, and the command-line importer on a dev checkout or a server |
+| [Development](docs/development.md)                               | local database, tests, code map, adding routes and migrations                                       |
+| [Live updates](docs/live-updates.md), [Reports](docs/reports.md) | how screens stay current; the time reports                                                          |

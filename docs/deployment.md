@@ -6,6 +6,11 @@ PostgreSQL 17 or newer is the only server; the app refuses anything older at sta
 publishing a database port. The development-only trial uses an owner account; production uses
 the separate roles below. Docker builds and deployment remain unverified on this workstation.
 
+For production with PostgreSQL in Compose too, `docker-compose.bundled-postgres.yml` creates
+these roles and grants by itself (`deploy/postgres/`), never publishes the database port and
+replaces the TLS setup below with the Compose network and an SSH tunnel
+([self-hosting.md](self-hosting.md#the-bundled-postgresql)).
+
 ## Initial setup
 
 As the server administrator, create passwords through your secret manager or interactive psql

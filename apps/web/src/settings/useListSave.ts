@@ -25,6 +25,8 @@ export function useListSave<TInput, TResult>(
  */
 const PEOPLE_REFUSALS = [
   'last_administrator',
+  'not_setup_account',
+  'setup_account_in_use',
   'cannot_deactivate_self',
   'cannot_add_self_to_team',
   'team_opens_unadministered_work',
@@ -33,9 +35,9 @@ const PEOPLE_REFUSALS = [
 /** What to tell the person when a save failed. */
 export function saveErrorText(t: TFunction, error: Error): string {
   if (!(error instanceof ApiError)) return t('settings.saveFailed', { message: error.message });
-  if (error.status === 409) return t(takenKey(error.details));
   const refusal = PEOPLE_REFUSALS.find((code) => code === error.code);
   if (refusal) return t(`settings.users.errors.${refusal}`);
+  if (error.status === 409) return t(takenKey(error.details));
   return t('settings.saveFailed', { message: error.message });
 }
 

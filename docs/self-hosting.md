@@ -6,9 +6,12 @@ first deployment. Database roles, grants, TLS and restore tests are in
 [`deployment.md`](deployment.md).
 
 Everything runs from `docker-compose.yml`: four containers (`migrate`, `api`, `worker`, `web`)
-and volumes for uploaded files and the local search model. **External PostgreSQL is the
+and volumes for uploaded files, the local search model and the Runrun.it import's progress
+(`rr-runrunit`, so an import resumes after the API is recreated). **External PostgreSQL is the
 default**: provide a PostgreSQL server, version 17 or newer (17 and 18 are tested), on the same
 machine or elsewhere. The optional `with-postgres` profile is meant for a local trial.
+To run PostgreSQL in Compose too, in production, see
+[the bundled PostgreSQL](#the-bundled-postgresql).
 
 > The Docker files were written and reviewed on machines without Docker and have not been built
 > in production yet. Do the first deployment on a test server and go through the checklist at
@@ -16,6 +19,7 @@ machine or elsewhere. The optional `with-postgres` profile is meant for a local 
 
 ## Contents
 
+- [Install with one command](#install-with-one-command)
 - [1. What you need](#1-what-you-need)
 - [2. Prepare PostgreSQL](#2-prepare-postgresql)
 - [3. Get the code and write `.env`](#3-get-the-code-and-write-env)
@@ -26,7 +30,85 @@ machine or elsewhere. The optional `with-postgres` profile is meant for a local 
 - [Backups](#backups)
 - [Updating](#updating)
 - [First-deployment checklist](#first-deployment-checklist)
+- [The bundled PostgreSQL](#the-bundled-postgresql)
 - [The local trial](#the-local-trial)
+
+## Install with one command
+
+On a fresh Linux server with Docker Engine and its compose plugin:
+
+```bash
+git clone https://github.com/guillyham/Axion-Flow.git /opt/axion-flow
+cd /opt/axion-flow
+./install.sh
+```
+
+`install.sh` asks nothing. In order, it:
+
+1. **Checks the server**: Docker answers (it never installs Docker itself: it says how, and
+   stops), Compose 2.20 or newer, about 4 GB of memory and 10 GB free where Docker keeps its data.
+2. **Writes `.env`** next to `docker-compose.yml`, readable by you only, with every secret drawn
+   from `/dev/urandom`: the three database passwords and `RR_SECRETS_KEY`
+   (`--no-secrets-key` leaves it out: no e-mail, bot or API credentials and webhooks until it is
+   added). It never overwrites an existing `.env`.
+3. **Starts everything** with the bundled PostgreSQL ([below](#the-bundled-postgresql)) and Caddy
+   for HTTPS (`docker-compose.caddy.yml`), then waits until the API is healthy. If something does
+   not start, it shows each container's state and which `docker compose logs …` to read; run it
+   again after fixing, it carries on.
+4. **Creates the company and its first administrator, `admin` / `admin`**
+   (`apps/api/src/initial-admin.ts`, only in an empty database). Everyone can guess that, so
+   `admin` is the *setup account* (`users.is_setup_account`): it sees **Configurações › Usuários**
+   and nothing else, and the API answers it on the people routes only. For as long as it exists
+   the top bar shows a **!** ("Usuário admin não foi deletado ainda!") to the people who manage
+   users. Sign in as `admin`, create your own user with the **Administrador (P.O.)** profile and a
+   password, then delete `admin` with **Excluir** (then **Confirmar exclusão**) on its own page,
+   or from your administrator's login. It is the one person ever deleted: everyone else is
+   deactivated. The history keeps what it did, and a `user.deleted` event says who it was.
+   **Excluir** needs another active Administrador. In the database instead (no history entry),
+   as the `rr` role, in one transaction:
+
+   ```sql
+   BEGIN;
+   DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE is_setup_account);
+   DELETE FROM user_work_schedules WHERE user_id IN (SELECT id FROM users WHERE is_setup_account);
+   DELETE FROM user_time_off WHERE user_id IN (SELECT id FROM users WHERE is_setup_account);
+   DELETE FROM team_members WHERE user_id IN (SELECT id FROM users WHERE is_setup_account);
+   UPDATE notifications SET actor_id = NULL
+     WHERE actor_id IN (SELECT id FROM users WHERE is_setup_account);
+   DELETE FROM notifications WHERE user_id IN (SELECT id FROM users WHERE is_setup_account);
+   DELETE FROM users WHERE is_setup_account;
+   COMMIT;
+   ```
+5. Prints **Sistema está pronto para o uso**, the link, the first login, where `.env` is, and the
+   commands to upgrade, back up and restore.
+
+**HTTPS.** Production sign-in cookies travel over HTTPS only, so there is always HTTPS:
+
+- Without options, the link is `https://<the server's IP>` (`--address` names it when the
+  detected one is wrong). Caddy signs a certificate with an authority of its own, and browsers
+  warn once that they do not know it. To stop the warning, install that authority's certificate
+  on the company's computers: `docker compose exec caddy cat /data/caddy/pki/authorities/local/root.crt`.
+- `--domain tasks.example.com`: a domain that points at the server, with ports 80 and 443 open;
+  Caddy gets and renews a Let's Encrypt certificate, and sends `Strict-Transport-Security`.
+- `--own-proxy https://tasks.example.com`: no Caddy; your proxy serves that address and forwards
+  to `127.0.0.1:8080` as in [section 5](#5-https-in-front).
+
+**Backups.** `--backup-recipient age1…` (the public half of a key made on your own computer,
+["The backup key, once"](#backups)) installs `deploy/backup.sh` for root's cron at 02:30
+([backups of the bundled PostgreSQL](#backups-of-the-bundled-postgresql)); it needs `age` on the
+server (`sudo apt install age`). The private key stays in the password manager, never on the
+server. Add it later with `./install.sh upgrade --skip-backup --backup-recipient age1…`.
+
+**Afterwards.**
+
+```bash
+./install.sh upgrade   # backup first, then git pull, rebuild and migrate
+./install.sh backup    # an encrypted backup now
+```
+
+Run again without arguments, it sees `.env` and offers to upgrade instead. `upgrade` refuses to
+go on without a backup unless `--skip-backup` says so. Restoring is by hand, on purpose:
+[restore](#restore).
 
 ## 1. What you need
 
@@ -90,9 +172,11 @@ MIGRATOR_DATABASE_URL=postgresql://rr_migrator:migrator-password@host.docker.int
 # The address people open. Must be https: with an https address the session cookie is HTTPS-only.
 PUBLIC_URL=https://tasks.example.com
 
-# openssl rand -hex 32   (exactly 64 hex characters). Encrypts the SMTP password, profile API
-# credentials and webhook secrets. Keep a copy in the password manager, apart from the backups:
-# if it changes or is lost, those cannot be read.
+# openssl rand -hex 32   (exactly 64 hex characters). Optional: needed only for e-mail, bots and
+# API credentials, and webhooks, whose secrets it encrypts; without it those features say the key
+# is missing, and it can be added later. Keep a copy in the password manager, apart from the
+# backups: if it is lost after secrets were saved, those cannot be read. To change it, see
+# RR_SECRETS_KEY_PREVIOUS in docs/deployment.md.
 RR_SECRETS_KEY=
 
 COMPANY_TIMEZONE=America/Sao_Paulo
@@ -182,8 +266,9 @@ further failure, up to 15 minutes. A successful login clears the username's coun
 restart of the API clears every count. The screen tells the person how long to wait.
 
 Then, logged in as the admin: **Configurações › E-mail** for the SMTP server (notification
-e-mails), then people and teams, or the [Runrun.it import](importing-from-runrunit.md) if you
-are coming from Runrun.it.
+e-mails), then **Configurações › Importar** if you are coming from Runrun.it
+([the import](importing-from-runrunit.md): people, teams and work, stopped and resumed as
+needed), or people and teams by hand.
 
 ## 6. Spreadsheets (optional)
 
@@ -228,8 +313,8 @@ administra o banco"), and open 5432 only to the addresses that need it.
 ## Backups
 
 Every night, back up the database **and** the files volume together (rows name the files),
-encrypted, outside the app folder, and copied off the server. The model cache can be downloaded
-again instead.
+encrypted, outside the app folder, and copied off the server. The model cache and the Runrun.it
+import's cache can be downloaded again instead.
 
 Keep the secrets apart from the backups. The database holds the SMTP password, API credentials
 and webhook secrets encrypted with `RR_SECRETS_KEY`: a dump stored next to `.env` gives both
@@ -325,6 +410,334 @@ itself; stop old workers before replacing a model version ([history-search.md](h
 - [ ] Reboot the server: everything comes back by itself.
 - [ ] Restore last night's encrypted backup on another machine, with the key from the password
       manager, and run the integrity report on it.
+
+## The bundled PostgreSQL
+
+Everything in Compose, PostgreSQL included, on one server: the way to go when nobody runs a
+PostgreSQL server for you. `docker-compose.bundled-postgres.yml` adds a `db` service
+(PostgreSQL 17 with pgvector, so search also finds tasks by meaning) to the four containers above,
+and changes those to use it. Sections 1 to 6 still apply, except section 2 (nothing to install)
+and the backup script, which are replaced by what follows. The external-PostgreSQL install stays
+the default and is unchanged.
+
+> Like the rest of the Docker setup, this was written and reviewed on machines without Docker:
+> the role and grant scripts are tested against a real PostgreSQL 17, but the containers have
+> never been started together. Deploy it to a test server first and go through the checklist at
+> the end of this section.
+
+What it does differently:
+
+- **The roles of [`deployment.md`](deployment.md) are made for you.** On the first start, with an
+  empty data volume, `deploy/postgres/initdb/10-axion-flow.sh` creates `rr_migrator` (owns the
+  database and its schema; `migrate` logs in as it), `rr` (the api and the worker: rows only) and
+  the `rr` database, and installs `vector`. After every `migrate`, the one-shot `db-grants`
+  container gives `rr` its grants again (`deploy/postgres/grant-runtime-role.sql`): read and write
+  rows, never change the schema, and on `events` only add rows and set `dispatched_at`. The api and
+  the worker start only after it succeeded. Nothing creates a person: the first admin comes from
+  `seed-admin.ts`, as before, and the trial administrator can never be created (the bundled file
+  switches the trial off and forces production mode, whatever `.env` says).
+- **The database is never published on a host port.** It listens on the Compose network only,
+  and `deploy/postgres/pg_hba.conf` replaces the image's own rules, which let any role in from any
+  address: the app's roles and the spreadsheet reader from the Compose network, the `postgres`
+  administrator only on the database container's own socket and loopback, SCRAM passwords always.
+- **No TLS between the containers.** The TLS advice of [section 2](#2-prepare-postgresql)
+  protects connections that cross a network. Here they never leave the server: container to
+  container, through Docker's bridge in the kernel's memory. The only way in from outside is an
+  SSH tunnel, which SSH encrypts. If the database ever moves to another machine, use the external
+  install with TLS instead.
+- **Memory limits for every container**, so the database, the api, the worker and nginx cannot
+  starve each other on 4 GB ([below](#memory-and-connections)).
+
+### `.env` for the bundled PostgreSQL
+
+Clone the code as in [section 3](#3-get-the-code-and-write-env), then let the server generate the
+secrets straight into `.env`, so they never appear on screen or in the shell's history:
+
+```bash
+cd /opt/axion-flow
+umask 077
+admin_password=$(openssl rand -hex 32)
+migrator_password=$(openssl rand -hex 32)
+app_password=$(openssl rand -hex 32)
+cat >.env <<EOF
+# Read docker-compose.yml and the bundled PostgreSQL together, in every docker compose command.
+COMPOSE_FILE=docker-compose.yml:docker-compose.bundled-postgres.yml
+
+# The database's passwords (hex, so they need no URL encoding). The first start creates the
+# roles with them; changing them here later does not change them in the database.
+RR_DB_ADMIN_PASSWORD=${admin_password}
+RR_DB_MIGRATOR_PASSWORD=${migrator_password}
+RR_DB_APP_PASSWORD=${app_password}
+
+# docker-compose.yml asks for these two; the bundled file builds the same URLs itself.
+DATABASE_URL=postgresql://rr:${app_password}@db:5432/rr
+MIGRATOR_DATABASE_URL=postgresql://rr_migrator:${migrator_password}@db:5432/rr
+
+# Only for e-mail, bots and API credentials, and webhooks; leave it out if you use none of them
+# (it can be added later; to change it, see RR_SECRETS_KEY_PREVIOUS in docs/deployment.md).
+RR_SECRETS_KEY=$(openssl rand -hex 32)
+
+PUBLIC_URL=https://tasks.example.com
+COMPANY_TIMEZONE=America/Sao_Paulo
+WEB_PORT=8080
+WEB_BIND_ADDRESS=127.0.0.1
+EOF
+unset admin_password migrator_password app_password
+```
+
+Change `PUBLIC_URL` to the real address, then put a copy of the whole `.env` in the company's
+password manager, apart from the backups: a restore needs the same `RR_SECRETS_KEY`, if one is
+set.
+
+Two optional lines, read before the first start: `RR_COMPOSE_SUBNET` (default `172.29.57.0/24`)
+and `RR_DB_ADDRESS` (default `172.29.57.10`), the Compose network and the database's fixed address
+on it, which the spreadsheet tunnel uses. Change both together only if another network on the
+server already uses that range (`ip route`); after the first start, a change needs
+`docker compose down` and `up` again.
+
+### Start it and make the first admin
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+`db` starts and becomes healthy (the first time, `docker compose logs db` says
+`Axion Flow: roles rr_migrator and rr and database rr created.`), `migrate` and `db-grants` run
+and exit 0, then `api`, `worker` and `web` start. Then create the company and its first admin
+exactly as in [section 4](#4-start-it):
+
+```bash
+docker compose run --rm api node --import tsx src/seed-admin.ts --company "Example Company" --username admin --name "Admin Name"
+```
+
+HTTPS in front is [section 5](#5-https-in-front), unchanged, or Caddy in Compose as
+[`install.sh`](#install-with-one-command) sets it up: add `docker-compose.caddy.yml` to the end of
+`COMPOSE_FILE`, with `RR_SITE_ADDRESS` (the domain) and `RR_CADDY_CONFIG=Caddyfile` in `.env`.
+
+### Memory and connections
+
+The limits, for 2 CPUs and 4 GB with everything on the server:
+
+| Container           | Memory  | Why                                                                                                   |
+| ------------------- | ------- | ----------------------------------------------------------------------------------------------------- |
+| `db`                | 1.75 GB | 1 GB of shared buffers, plus up to 50 connections, maintenance and autovacuum memory                  |
+| `api`               | 768 MB  | Node and the local search model (about 130 MB of weights) for search questions                        |
+| `worker`            | 768 MB  | the same model, indexing tasks                                                                        |
+| `web`               | 128 MB  | nginx serving the built files: tens of MB in use                                                      |
+| `caddy`             | 96 MB   | HTTPS in front, when `install.sh` adds it: tens of MB in use                                          |
+| `migrate`           | 512 MB  | runs only before the app starts                                                                       |
+| `db-grants`         | 64 MB   | `psql`, for a second, before the app starts                                                           |
+| **left for Linux**  | ~500 MB | 4 GB minus the first five: the kernel, Docker, SSH, the nightly backup                                  |
+
+PostgreSQL's settings, on the `db` command line in `docker-compose.bundled-postgres.yml`:
+
+- `shared_buffers=1GB`: PostgreSQL's own cache, a quarter of the machine's memory, the usual
+  starting point.
+- `effective_cache_size=1536MB`: only the planner's guess of how much of the database is cached.
+  The container's 1.75 GB limit also caps the kernel's page cache for its files, so it is
+  1 GB of shared buffers plus what that limit leaves, not the 2.5 GB a server without the app
+  would use.
+- `work_mem=12MB`: memory per sort or hash, so one query may use a few of these; 12 MB keeps
+  many connections inside the limit. The spreadsheet reader gets 16 MB through its own role.
+- `max_connections=50`: the api uses up to 8 connections plus 4 for custom reports, the worker
+  8, spreadsheets 10 (the reader's own limit), backups and maintenance a few: about 35 at the
+  busiest. Each allowed connection costs memory, so not the default 100.
+- `maintenance_work_mem=128MB` and `autovacuum_work_mem=64MB`: index builds and vacuum, without
+  letting each autovacuum worker take 128 MB.
+- `max_parallel_workers_per_gather=1`: two CPUs shared with the app; one helper per query.
+- `random_page_cost=1.1`: SSD storage. On spinning disks, remove that line.
+- `shm_size: 256m`: room in `/dev/shm` for parallel queries (Docker gives 64 MB).
+
+A container that reaches its limit is restarted alone; `docker compose ps` shows the restarts
+and `docker inspect --format '{{.State.OOMKilled}}' <container>` says whether memory was the cause.
+On a bigger server, or to change a limit, put the changes in your own file (for example
+`docker-compose.local.yml` with `services: api: mem_limit: 1g`) and add it to the end of
+`COMPOSE_FILE`, so `git pull` never conflicts with your edits.
+
+### Spreadsheets through an SSH tunnel
+
+The read-only spreadsheet user works as in [section 6](#6-spreadsheets-optional), with what it
+shows: read the warning there first. Creating it needs the `postgres` administrator, which may
+log in over TCP only from inside the database container, so the setup runs in that container's
+network:
+
+```bash
+cd /opt/axion-flow
+read -rsp 'RR_DB_ADMIN_PASSWORD from .env: ' admin_password && echo
+read -rsp 'A new password for the spreadsheet user (openssl rand -hex 32): ' REPORT_READER_PASSWORD && echo
+export REPORT_READER_PASSWORD
+DATABASE_URL="postgresql://postgres:${admin_password}@127.0.0.1:5432/rr" \
+  docker run --rm --network "container:$(docker compose ps -q db)" -w /app/packages/db \
+  -e DATABASE_URL -e REPORT_READER_PASSWORD rr-api node --import tsx src/report-reader.ts
+unset admin_password REPORT_READER_PASSWORD
+```
+
+Keep the default name `rr_report_reader`: `pg_hba.conf` lets only that name in. For
+**Relatórios › Personalizados**, add the same password to `.env` and restart the api:
+
+```ini
+# `password`: the spreadsheet user's password, as set above.
+REPORT_READER_DATABASE_URL=postgresql://rr_report_reader:password@db:5432/rr
+```
+
+People's spreadsheets reach the database through an SSH tunnel, never an open port. Make an
+account on the server that can do nothing but that tunnel:
+
+```bash
+sudo adduser --disabled-password --gecos '' --shell /usr/sbin/nologin axion-reports
+sudo install -d -m 700 -o axion-reports -g axion-reports ~axion-reports/.ssh
+# Each person's SSH public key, one per line; remove a line to take the access away.
+sudo nano ~axion-reports/.ssh/authorized_keys
+sudo chown axion-reports:axion-reports ~axion-reports/.ssh/authorized_keys
+```
+
+and limit it in `/etc/ssh/sshd_config.d/axion-reports.conf` (then `sudo sshd -t` and
+`sudo systemctl reload ssh`):
+
+```text
+Match User axion-reports
+    AllowTcpForwarding local
+    PermitOpen 172.29.57.10:5432
+    PermitTTY no
+    X11Forwarding no
+    AllowAgentForwarding no
+    ForceCommand /usr/sbin/nologin
+```
+
+On the person's computer (OpenSSH comes with Windows, macOS and Linux), while the spreadsheet is
+in use:
+
+```bash
+ssh -N -L 127.0.0.1:5433:172.29.57.10:5432 axion-reports@tasks.example.com
+```
+
+The spreadsheet then connects to host `127.0.0.1`, port `5433`, database `rr`, user
+`rr_report_reader`, without SSL (the tunnel encrypts). [`database.md`](database.md) ("Para quem
+administra o banco") has the rest of what to hand out.
+
+### Backups of the bundled PostgreSQL
+
+The same rules as [Backups](#backups): every night, the database and the files together,
+encrypted with an age public key whose private half lives only in the password manager, never
+next to `.env`. Make the key once as described there ("The backup key, once"), then install
+`deploy/backup.sh` outside the app folder (so a `git pull` never changes what root runs) and run
+it from cron:
+
+```bash
+sudo install -d -m 700 /etc/axion-flow /var/backups/axion-flow
+echo 'age1…the public key…' | sudo tee /etc/axion-flow/backup-recipient.txt >/dev/null
+sudo apt install age
+sudo install -m 700 -o root -g root /opt/axion-flow/deploy/backup.sh /usr/local/sbin/axion-flow-backup
+echo '30 2 * * * root /usr/local/sbin/axion-flow-backup >>/var/log/axion-flow-backup.log 2>&1' |
+  sudo tee /etc/cron.d/axion-flow-backup >/dev/null
+sudo /usr/local/sbin/axion-flow-backup   # once now, to see it work
+ls -l /var/backups/axion-flow
+```
+
+Each night it writes `rr-<date>.dump.age` (`pg_dump --format=custom`, run inside `db`) and
+`rr-files-<date>.tgz.age` (the `rr-files` volume, read through `api`), each piped straight into
+`age`: nothing unencrypted touches the disk, and a failed step leaves no file that looks like a
+backup. It keeps two weeks; copy `/var/backups/axion-flow` off the server every night (another
+machine, an object storage bucket), the files are already encrypted. Not in it: `.env` (the
+password manager), the model cache (downloaded again) and the roles (the first start makes them
+again from `.env`). When an update changes `deploy/backup.sh`, run the `install` line again.
+
+### Restore
+
+On a new server, or after losing the volumes, as a user that may run `docker`:
+
+1. Install Docker and `age`, clone the code into `/opt/axion-flow` and check out the version that
+   made the backup (or a later one).
+2. Write `.env` from the copy in the password manager. `RR_SECRETS_KEY`, if set, must be the same
+   one; the database passwords may be new.
+3. Start only the database, on its empty volume, and wait until `docker compose ps db` says
+   `healthy`:
+
+   ```bash
+   docker compose up -d db
+   ```
+
+4. Put the backup key on the server for as long as the restore takes, readable by root only:
+
+   ```bash
+   sudo install -m 600 /dev/null /root/axion-flow-backup.key
+   sudo nano /root/axion-flow-backup.key   # paste it from the password manager
+   ```
+
+5. Restore the database. `--no-privileges` leaves out the grants, which name roles the new server
+   may not have yet (the spreadsheet reader); `db-grants` gives the app's back on the next start:
+
+   ```bash
+   sudo age --decrypt --identity /root/axion-flow-backup.key rr-2026-12-07.dump.age |
+     docker compose exec -T --user postgres db pg_restore --dbname=rr --no-privileges --single-transaction --exit-on-error
+   ```
+
+6. Restore the files:
+
+   ```bash
+   sudo age --decrypt --identity /root/axion-flow-backup.key rr-files-2026-12-07.tgz.age |
+     docker compose run --rm --no-deps -T api tar --extract --gzip --file=- --directory=/var/lib/rr/files
+   ```
+
+7. Delete the key and start everything; `migrate` brings an older backup up to date:
+
+   ```bash
+   sudo shred -u /root/axion-flow-backup.key
+   docker compose up -d
+   ```
+
+8. If people used spreadsheets, create the spreadsheet user again
+   ([above](#spreadsheets-through-an-ssh-tunnel)), with the password `.env` names.
+9. Run the read-only integrity check on what you restored:
+
+   ```bash
+   docker compose run --rm --no-deps -w /app/packages/db api node --import tsx src/integrity-check.ts
+   ```
+
+To restore over an install that still runs, take a backup of its current state first, then
+`docker compose down` and remove its two volumes (`docker volume ls` shows their names, such as
+`axion-flow_rr-database` and `axion-flow_rr-files`; `docker volume rm` deletes them for good),
+and follow the steps from 3. The monthly restore check is the same steps on another machine,
+never the production server.
+
+### Upgrades
+
+```bash
+cd /opt/axion-flow
+sudo /usr/local/sbin/axion-flow-backup
+git pull
+docker compose up -d --build
+```
+
+The database's image changes only with a release that says so. A new PostgreSQL 17 build restarts
+on the same data; a new major version (18) needs a dump and a restore, which that release will
+describe. Never change the `db` image's version by hand.
+
+### Changing a database password
+
+The first start is the only time the passwords in `.env` reach the database. To change one, set
+it in PostgreSQL (it asks for the new password twice), then in `.env`, then restart:
+
+```bash
+docker compose exec --user postgres db psql --dbname=rr --command='\password rr'
+docker compose up -d
+```
+
+(`rr` is `RR_DB_APP_PASSWORD`, `rr_migrator` is `RR_DB_MIGRATOR_PASSWORD`, `postgres` is
+`RR_DB_ADMIN_PASSWORD`.) Update the copy in the password manager too.
+
+### Checklist for the bundled PostgreSQL
+
+Besides the [first-deployment checklist](#first-deployment-checklist):
+
+- [ ] `docker compose ps`: `db` is healthy; `migrate` and `db-grants` exited 0.
+- [ ] `sudo ss -ltnp | grep 5432` on the server shows nothing: no host port.
+- [ ] `docker compose exec --user postgres db psql --dbname=rr --command='\dp events'` shows `rr`
+      with `ar` and `dispatched_at` with `w`: add and read, and update only that column.
+- [ ] `docker stats --no-stream` shows each container under its limit after a working day.
+- [ ] The nightly backup wrote both files, and the restore above works on another machine.
+- [ ] A spreadsheet connects through the SSH tunnel, and `axion-reports` cannot open a shell.
 
 ## The local trial
 

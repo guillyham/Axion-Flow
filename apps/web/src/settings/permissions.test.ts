@@ -21,6 +21,8 @@ function me(
     },
     preferences: {} as Me['preferences'],
     photoUrl: null,
+    setupAccountExists: false,
+    isSetupAccount: false,
     mustChangePassword: false,
   };
 }

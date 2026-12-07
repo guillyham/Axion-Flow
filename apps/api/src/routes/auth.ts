@@ -25,6 +25,7 @@ import {
 } from '../auth/sessions.js';
 import { executeCommand } from '../commands/bus.js';
 import { errorResponse } from '../http/errors.js';
+import { setupAccountExists } from '../initial-admin.js';
 import { PUBLIC } from '../http/openapi.js';
 import { preferencesResponse, visiblePreferences } from './me.js';
 
@@ -48,6 +49,13 @@ export const meResponse = z.object({
   preferences: preferencesResponse,
   /** Meu perfil's photo for the top bar's avatar; null: the initials. */
   photoUrl: z.string().nullable(),
+  /**
+   * The install's `admin` / `admin` setup account still exists (initial-admin.ts): the top bar
+   * shows an alert. Only for people who can deactivate users; false for everyone else.
+   */
+  setupAccountExists: z.boolean(),
+  /** This is the setup account: the app shows only Configurações › Usuários (auth/setup-account.ts). */
+  isSetupAccount: z.boolean(),
   /**
    * An administrator gave the person a temporary password: until they choose their own
    * (`POST /me/password`), every other request of their session gets 403 `password_change_required`.
@@ -176,8 +184,18 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, co
         isAdministrator: holder.isAdministrator,
         permissions: expandPermissions(holder),
       };
+      const accountToDelete =
+        profile.permissions.includes('people.deactivate') &&
+        (await setupAccountExists(db, actor.companyId));
       const { avatarFileKey, ...fields } = user;
-      return { ...fields, profile, preferences, photoUrl: photoUrlOf(user.id, avatarFileKey) };
+      return {
+        ...fields,
+        profile,
+        preferences,
+        photoUrl: photoUrlOf(user.id, avatarFileKey),
+        setupAccountExists: accountToDelete,
+        isSetupAccount: holder.isSetupAccount,
+      };
     },
   );
 };

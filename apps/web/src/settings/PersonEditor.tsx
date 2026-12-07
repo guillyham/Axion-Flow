@@ -44,6 +44,8 @@ export function PersonEditor({
   mayEdit,
   mayBind,
   mayToggleActive,
+  mayDelete = false,
+  onDeleted,
   mayManageAccess,
   onBack,
 }: {
@@ -54,6 +56,13 @@ export function PersonEditor({
   mayBind: boolean;
   /** Desativar or Reativar: `people.deactivate`, and never on oneself. */
   mayToggleActive: boolean;
+  /**
+   * Excluir: only install.sh's `admin` setup account (`person.isSetupAccount`), for whoever has
+   * `people.deactivate`, itself included (owner, 2026-12-07).
+   */
+  mayDelete?: boolean;
+  /** After Excluir: back to the list, or to the login when one deleted oneself. */
+  onDeleted?: () => void;
   /** Acesso (Redefinir senha, Encerrar sessões): administrators, and never on oneself. */
   mayManageAccess: boolean;
   /** Back to the list. */
@@ -88,6 +97,9 @@ export function PersonEditor({
     () => api.updateUser(person.id, { isActive: !person.isActive }),
     PEOPLE_REFRESH,
   );
+  // Excluir asks once more in place (Confirmar exclusão), then deletes for good.
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const remove = useListSave(() => api.deleteSetupAccount(person.id), PEOPLE_REFRESH);
   const set = (fields: Partial<PersonDraft>) => setDraft({ ...draft, ...fields });
   const canSave =
     (hasPersonChanges || week.changedDays !== null) &&
@@ -103,23 +115,46 @@ export function PersonEditor({
       avatarName={person.name}
       photoUrl={person.photoUrl}
       canSave={canSave}
-      error={save.error ?? activate.error}
+      error={save.error ?? activate.error ?? remove.error}
       onSubmit={() => save.mutate(undefined, { onSuccess: onBack })}
       extraAction={
-        mayToggleActive && (
-          <button
-            type="button"
-            className={
-              person.isActive
-                ? 'button button--outline person-editor__deactivate'
-                : 'button button--outline'
-            }
-            disabled={activate.isPending}
-            onClick={() => activate.mutate(undefined, { onSuccess: onBack })}
-          >
-            {person.isActive ? t('settings.users.deactivate') : t('settings.users.reactivate')}
-          </button>
-        )
+        <>
+          {mayDelete && (
+            <button
+              type="button"
+              className="button button--outline person-editor__deactivate"
+              aria-label={
+                confirmingDelete
+                  ? undefined
+                  : t('settings.users.deleteSetupAccountOf', { name: person.name })
+              }
+              title={t('settings.users.deleteSetupAccountHint')}
+              disabled={remove.isPending}
+              onClick={() => {
+                if (!confirmingDelete) return setConfirmingDelete(true);
+                remove.mutate(undefined, { onSuccess: onDeleted ?? onBack });
+              }}
+            >
+              {confirmingDelete
+                ? t('settings.users.confirmDeleteSetupAccount')
+                : t('settings.users.deleteSetupAccount')}
+            </button>
+          )}
+          {mayToggleActive && (
+            <button
+              type="button"
+              className={
+                person.isActive
+                  ? 'button button--outline person-editor__deactivate'
+                  : 'button button--outline'
+              }
+              disabled={activate.isPending}
+              onClick={() => activate.mutate(undefined, { onSuccess: onBack })}
+            >
+              {person.isActive ? t('settings.users.deactivate') : t('settings.users.reactivate')}
+            </button>
+          )}
+        </>
       }
       onBack={onBack}
       afterForm={

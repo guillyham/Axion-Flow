@@ -1,5 +1,14 @@
 import { ciVarchar as varchar } from './columns.js';
-import { boolean, jsonb as json, pgEnum, pgTable, primaryKey, unique } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  jsonb as json,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  unique,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
 import { at, id, timestamps, ulid } from './columns.js';
 
 export const companies = pgTable('companies', {
@@ -96,6 +105,12 @@ export const users = pgTable(
     isActive: boolean('is_active').notNull().default(true),
     /** Integration identity, authenticated only with its encrypted profile API pair. */
     isBot: boolean('is_bot').notNull().default(false),
+    /**
+     * The installer's `admin` / `admin` (apps/api/src/initial-admin.ts, owner 2026-12-07): it only
+     * manages people, until an administrator of the company's own deletes it. The one person who
+     * is ever deleted; at most one per company.
+     */
+    isSetupAccount: boolean('is_setup_account').notNull().default(false),
     locale: varchar('locale', { length: 16 }).notNull().default('pt-BR'),
     /**
      * The person's settings (`UserPreferences` of `@rr/shared`), written only by
@@ -125,6 +140,9 @@ export const users = pgTable(
   (t) => [
     unique('users_company_email_unique').on(t.companyId, t.email),
     unique('users_username_unique').on(t.username),
+    uniqueIndex('users_setup_account_unique')
+      .on(t.companyId)
+      .where(sql`${t.isSetupAccount}`),
   ],
 );
 

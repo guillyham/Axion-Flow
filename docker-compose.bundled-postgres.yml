@@ -1,0 +1,184 @@
+# Production with the bundled PostgreSQL: the database runs in Compose next to migrate, api,
+# worker and web, all on one small server (2 CPUs, 4 GB RAM). NOT YET VERIFIED: written on a
+# machine without Docker; deploy it to a test server first (docs/self-hosting.md, "The bundled
+# PostgreSQL").
+#
+# It is read together with docker-compose.yml, through this line in .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.bundled-postgres.yml
+# so every `docker compose` command in the app folder uses both files.
+#
+# An override file rather than a profile of docker-compose.yml, because the bundled database
+# changes the other services too, whatever .env says: migrate, api and worker get URLs that point
+# at `db`, production mode and the trial switched off, wait for the runtime grants, and get
+# memory limits that fit everything in 4 GB. A profile can only add services.
+#
+# .env holds RR_DB_ADMIN_PASSWORD, RR_DB_MIGRATOR_PASSWORD and RR_DB_APP_PASSWORD
+# (openssl rand -hex 32), besides what docker-compose.yml needs. The roles and grants are those of
+# docs/deployment.md, made by deploy/postgres/ on the first start.
+#
+# Memory, 4 GB in all: db 1.75 GB (1 GB of it shared_buffers), api and worker 768 MB each (each
+# holds the local search model), web 128 MB, and Caddy 96 MB when install.sh adds it
+# (docker-compose.caddy.yml): 3.5 GB, which leaves the kernel, Docker and SSH about 500 MB.
+# A container that reaches its limit is restarted alone.
+# src/docker-compose.regression.test.ts (apps/api) checks these rules.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+services:
+  db:
+    # The image of the local trial (pgvector 0.8.7 on PostgreSQL 17), pinned by digest. A new
+    # PostgreSQL major version needs a dump and restore, never just a new image here.
+    image: pgvector/pgvector:0.8.7-pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    # Sized for 4 GB shared with the app (docs/self-hosting.md, "Memory and connections").
+    command:
+      - postgres
+      # Only deploy/postgres/pg_hba.conf: the Compose network, SCRAM passwords.
+      - --hba_file=/etc/axion-flow-db/pg_hba.conf
+      # Every address of the container, which is on the Compose network only: no port is
+      # published on the host.
+      - --listen_addresses=*
+      - --password_encryption=scram-sha-256
+      # api 8 + 4 for custom reports, worker 8, spreadsheets 10, backups and maintenance: about
+      # 35 at the busiest, so 50 leaves room without the memory 100 would reserve.
+      - --max_connections=50
+      - --shared_buffers=1GB
+      # The planner's guess of what is cached: shared_buffers plus the page cache this
+      # container's limit leaves it, not the whole machine's memory.
+      - --effective_cache_size=1536MB
+      # Per sort or hash, per query: 12 MB × a few per query × 50 connections stays in the limit.
+      - --work_mem=12MB
+      - --maintenance_work_mem=128MB
+      # Autovacuum workers would otherwise each take maintenance_work_mem.
+      - --autovacuum_work_mem=64MB
+      # Two CPUs shared with the app: at most one helper process per query.
+      - --max_parallel_workers_per_gather=1
+      # SSD storage: random reads cost little more than sequential ones.
+      - --random_page_cost=1.1
+    environment:
+      # The superuser's password, for `pnpm report-reader` (the first start sets it).
+      POSTGRES_PASSWORD: ${RR_DB_ADMIN_PASSWORD:?set RR_DB_ADMIN_PASSWORD (openssl rand -hex 32)}
+      # Read only by deploy/postgres/initdb on the first start, to create the roles.
+      RR_DB_MIGRATOR_PASSWORD: ${RR_DB_MIGRATOR_PASSWORD:?set RR_DB_MIGRATOR_PASSWORD (openssl rand -hex 32)}
+      RR_DB_APP_PASSWORD: ${RR_DB_APP_PASSWORD:?set RR_DB_APP_PASSWORD (openssl rand -hex 32)}
+    volumes:
+      - rr-database:/var/lib/postgresql/data
+      - ./deploy/postgres:/etc/axion-flow-db:ro
+      - ./deploy/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    networks:
+      default:
+        # A fixed address, so an SSH tunnel for spreadsheets always finds it.
+        ipv4_address: ${RR_DB_ADDRESS:-172.29.57.10}
+    healthcheck:
+      # 127.0.0.1 answers only once the first start's setup is done and the server is up.
+      test: ['CMD-SHELL', 'pg_isready --host=127.0.0.1 --username=postgres --dbname=rr']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+    # Time to finish a checkpoint and stop cleanly instead of recovering on the next start.
+    stop_grace_period: 60s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *logging
+    # The image's entrypoint prepares the data folder as root, then switches to the postgres user.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    # Parallel queries share memory through /dev/shm; Docker's default is 64 MB.
+    shm_size: 256m
+    mem_limit: 1792m
+    cpus: '1.5'
+    pids_limit: 256
+
+  migrate:
+    environment:
+      # The schema owner, on the bundled server, whatever MIGRATOR_DATABASE_URL in .env says.
+      DATABASE_URL: postgresql://rr_migrator:${RR_DB_MIGRATOR_PASSWORD:?set RR_DB_MIGRATOR_PASSWORD}@db:5432/rr
+      NODE_ENV: production
+      # Production never creates the trial administrator.
+      RR_TRIAL_BOOTSTRAP: 'false'
+      RR_TRIAL_ADMIN_PASSWORD: ''
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # One shot, after every migrate: the runtime role's grants (deploy/postgres/grant-runtime-role.sql),
+  # as the migrator, in one transaction. api and worker start only if it succeeded.
+  db-grants:
+    image: pgvector/pgvector:0.8.7-pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    user: postgres
+    entrypoint: ['psql']
+    command:
+      - --no-psqlrc
+      - --single-transaction
+      - --set=ON_ERROR_STOP=1
+      - --set=database=rr
+      - --set=app_role=rr
+      - --file=/etc/axion-flow-db/grant-runtime-role.sql
+    environment:
+      PGHOST: db
+      PGDATABASE: rr
+      PGUSER: rr_migrator
+      PGPASSWORD: ${RR_DB_MIGRATOR_PASSWORD:?set RR_DB_MIGRATOR_PASSWORD}
+    volumes:
+      - ./deploy/postgres:/etc/axion-flow-db:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: 'no'
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *logging
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    mem_limit: 64m
+    cpus: '0.25'
+    pids_limit: 16
+
+  api:
+    environment:
+      # The runtime role, on the bundled server, whatever DATABASE_URL in .env says.
+      DATABASE_URL: postgresql://rr:${RR_DB_APP_PASSWORD:?set RR_DB_APP_PASSWORD}@db:5432/rr
+      NODE_ENV: production
+    depends_on:
+      db-grants:
+        condition: service_completed_successfully
+    mem_limit: 768m
+
+  worker:
+    environment:
+      DATABASE_URL: postgresql://rr:${RR_DB_APP_PASSWORD:?set RR_DB_APP_PASSWORD}@db:5432/rr
+      NODE_ENV: production
+    depends_on:
+      db-grants:
+        condition: service_completed_successfully
+    mem_limit: 768m
+
+  web:
+    # nginx serves the built files and proxies the API: tens of MB in use.
+    mem_limit: 128m
+
+networks:
+  default:
+    ipam:
+      config:
+        # Fixed, for the database's fixed address. Change both in .env if another network on
+        # this server already uses it.
+        - subnet: ${RR_COMPOSE_SUBNET:-172.29.57.0/24}
+
+volumes:
+  # The database's files. Back it up with `pg_dump` (deploy/backup.sh), not by copying the volume.
+  rr-database:

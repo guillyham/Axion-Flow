@@ -2,11 +2,14 @@
 // that run the tests.
 // - Regression: the shared environment once left RR_SECRETS_KEY out, so a Docker install could not
 //   save the SMTP password or a profile's API credentials (README, "Self-host on a server").
+// - Regression (owner, 2026-12-07): RR_SECRETS_KEY is optional. An install without e-mail, bot or
+//   API credentials and webhooks must start without it, so compose passes it but never requires it.
 // - Hardening for a small VM that also runs PostgreSQL: loopback-only web port, resource limits,
 //   read-only containers without capabilities, rotated logs, images pinned by digest, production
 //   dependencies only, and each container gets only the secrets it uses.
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import { parseTrialBootstrap } from './deployment-bootstrap.js';
 
 const root = new URL('../../../', import.meta.url);
 // Normalized to LF: a Windows checkout has CRLF line endings.
@@ -74,9 +77,32 @@ const EVERY_SERVICE = ['postgres', ...APP_SERVICES] as const;
 const DIGEST = /@sha256:[0-9a-f]{64}$/;
 
 describe('environment and secrets', () => {
-  test('the API and the worker require RR_SECRETS_KEY, so compose refuses to start without it', () => {
+  test('the API and the worker get RR_SECRETS_KEY when .env sets it', () => {
     for (const name of ['api', 'worker']) expect(environmentOf(name)).toContain('RR_SECRETS_KEY');
-    expect(compose).toMatch(/^\s+RR_SECRETS_KEY: \$\{RR_SECRETS_KEY:\?.+\}$/m);
+  });
+
+  test('compose starts without RR_SECRETS_KEY: it is passed, empty when unset, never required', () => {
+    expect(composeKeys).toMatch(/^\s+RR_SECRETS_KEY: \$\{RR_SECRETS_KEY:-\}$/m);
+    expect(composeKeys).not.toMatch(/RR_SECRETS_KEY:\?/);
+    const bundled = readFileSync(new URL('docker-compose.bundled-postgres.yml', root), 'utf8');
+    expect(bundled).not.toMatch(/RR_SECRETS_KEY:\?/);
+  });
+
+  test('a key change works in compose: the previous key is passed, empty when unset', () => {
+    for (const name of ['api', 'worker']) {
+      expect(environmentOf(name)).toContain('RR_SECRETS_KEY_PREVIOUS');
+    }
+    expect(composeKeys).toMatch(/^\s+RR_SECRETS_KEY_PREVIOUS: \$\{RR_SECRETS_KEY_PREVIOUS:-\}$/m);
+  });
+
+  test('an import started in Configurações › Importar resumes after the API is recreated', () => {
+    // RR_RUNRUNIT_DIR holds its progress: a named volume, created by the image for its user.
+    const api = service('api');
+    expect(api).toMatch(/\n\s+RR_RUNRUNIT_DIR: \/var\/lib\/rr\/runrunit\n/);
+    expect(api).toMatch(/\n\s+- rr-runrunit:\/var\/lib\/rr\/runrunit\n/);
+    expect(composeKeys).toMatch(/^volumes:[\s\S]*\n {2}rr-runrunit:\n/m);
+    expect(dockerfiles.api).toMatch(/mkdir -p [^\n]*\/var\/lib\/rr\/runrunit/);
+    expect(dockerfiles.api).toMatch(/chown node:node [^\n]*\/var\/lib\/rr\/runrunit/);
   });
 
   test('each container gets only the secrets it uses', () => {
@@ -184,6 +210,14 @@ describe('images', () => {
     expect(postgresImage).toMatch(DIGEST);
   });
 
+  test('the API image, built here by migrate, is never pulled from a registry', () => {
+    // Found on a real install: `compose pull --ignore-buildable` still tried Docker Hub for
+    // rr-api (api has no build section of its own) and failed with "pull access denied".
+    expect(service('migrate')).toMatch(/build:[\s\S]*image: rr-api\n/);
+    expect(service('api')).not.toMatch(/build:/);
+    expect(service('api')).toMatch(/image: rr-api\n\s+pull_policy: never\n/);
+  });
+
   test('nginx is a current stable release (1.30 or later)', () => {
     const nginx = /^FROM nginxinc\/nginx-unprivileged:(\d+)\.(\d+)\.\d+-alpine@/m.exec(
       dockerfiles.web,
@@ -214,5 +248,207 @@ describe('images', () => {
 
   test('the API image includes the read-only spreadsheet role grant script', () => {
     expect(dockerfiles.api).toContain('packages/db/sql packages/db/sql');
+  });
+});
+
+// The bundled PostgreSQL for production (docker-compose.bundled-postgres.yml, read together with
+// docker-compose.yml): what it must never do, whatever .env says. The SQL it runs is checked on
+// a real server in packages/db/src/bundled-postgres-roles.test.ts.
+describe('bundled PostgreSQL', () => {
+  const readRootFile = (path: string) =>
+    readFileSync(new URL(path, root), 'utf8').replace(/\r\n/g, '\n');
+  const bundled = readRootFile('docker-compose.bundled-postgres.yml');
+  const bundledKeys = bundled.replace(/^[ \t]*#.*\n/gm, '');
+  const pgHba = readRootFile('deploy/postgres/pg_hba.conf');
+  const pgHbaRules = pgHba.split('\n').filter((line) => line.trim() && !line.startsWith('#'));
+  const firstStart = readRootFile('deploy/postgres/initdb/10-axion-flow.sh');
+  const runtimeGrants = readRootFile('deploy/postgres/grant-runtime-role.sql');
+  const backup = readRootFile('deploy/backup.sh');
+  // install.sh puts Caddy in front for HTTPS, on the same server.
+  const caddyKeys = readRootFile('docker-compose.caddy.yml').replace(/^[ \t]*#.*\n/gm, '');
+  const caddyService = /\n {2}caddy:\n((?: {4}.*\n|\n)+)/.exec(caddyKeys)![1]!;
+
+  /** A service's block in the bundled file, or '' when the file does not change that service. */
+  function bundledService(name: string): string {
+    const start = bundledKeys.indexOf(`\n  ${name}:\n`);
+    if (start < 0) return '';
+    const rest = bundledKeys.slice(start + 1);
+    const end = rest.slice(1).search(/\n {2}[a-z-]+:\n|\n[a-z]/);
+    return end < 0 ? rest : rest.slice(0, end + 1);
+  }
+
+  function bundledEnvironment(name: string): string {
+    return /\n {4}environment:\n((?: {6}.*\n)+)/.exec(bundledService(name))?.[1] ?? '';
+  }
+
+  /** The memory limit a service runs with: the bundled file's, else docker-compose.yml's. */
+  function runningMemoryLimit(name: string): number {
+    const block = name === 'caddy' ? caddyService : bundledService(name);
+    const found = /\n {4}mem_limit: (\S+)/.exec(block);
+    return found ? mebibytes(found[1]!) : memoryLimitOf(name);
+  }
+
+  /** A `--name=value` setting of the database server's command line. */
+  function serverSetting(name: string): string {
+    const found = new RegExp(`\\n {6}- --${name}=(\\S+)\\n`).exec(bundledService('db'));
+    expect(found, `db: --${name}`).not.toBeNull();
+    return found![1]!;
+  }
+
+  test('runs the trial’s PostgreSQL 17 image with pgvector, pinned to the same digest', () => {
+    const image = (name: string) => /\n {4}image: (\S+)/.exec(bundledService(name))?.[1];
+    const trialImage = /image: (\S+)/.exec(service('postgres'))![1]!;
+    expect(image('db')).toBe(trialImage);
+    expect(image('db-grants')).toBe(trialImage);
+    expect(trialImage).toMatch(DIGEST);
+  });
+
+  test('never publishes the database on a host port', () => {
+    expect(bundledKeys).not.toMatch(/\n {4}(ports|network_mode):/);
+    // docker-compose.yml publishes nothing but the web port either.
+    expect(composeKeys.match(/\n {4}ports:/g)).toHaveLength(1);
+    expect(serverSetting('listen_addresses')).toBe('*');
+  });
+
+  test('points every app container at the bundled server, with its own role', () => {
+    expect(bundledEnvironment('migrate')).toContain(
+      'DATABASE_URL: postgresql://rr_migrator:${RR_DB_MIGRATOR_PASSWORD:?',
+    );
+    for (const name of ['api', 'worker'])
+      expect(bundledEnvironment(name), name).toContain(
+        'DATABASE_URL: postgresql://rr:${RR_DB_APP_PASSWORD:?',
+      );
+    for (const name of ['migrate', 'api', 'worker'])
+      expect(bundledEnvironment(name), name).toMatch(
+        /DATABASE_URL: postgresql:\/\/[^\n@]+@db:5432\/rr\n/,
+      );
+  });
+
+  test('never bootstraps the trial and always runs in production', () => {
+    const migrate = bundledEnvironment('migrate');
+    expect(migrate).toContain("RR_TRIAL_BOOTSTRAP: 'false'");
+    expect(migrate).toContain("RR_TRIAL_ADMIN_PASSWORD: ''");
+    for (const name of ['migrate', 'api', 'worker'])
+      expect(bundledEnvironment(name), name).toContain('NODE_ENV: production');
+    expect(bundled).not.toContain('trial-admin');
+    // The database's own scripts make roles, never a person or a company.
+    for (const text of [firstStart, runtimeGrants]) expect(text).not.toMatch(/trial|INSERT INTO/i);
+  });
+
+  test('the trial bootstrap refuses the bundled server even when switched on', () => {
+    const asked = {
+      RR_TRIAL_BOOTSTRAP: 'true',
+      RR_TRIAL_ADMIN_PASSWORD: 'a-long-enough-password',
+      NODE_ENV: 'development',
+      DATABASE_URL: 'postgresql://rr_migrator:password@db:5432/rr',
+    };
+    expect(() => parseTrialBootstrap(asked)).toThrow(/local development Compose database/);
+  });
+
+  test('the app starts only after the runtime role got its narrow grants', () => {
+    const grants = bundledService('db-grants');
+    expect(grants).toContain('--file=/etc/axion-flow-db/grant-runtime-role.sql');
+    expect(grants).toContain('--single-transaction');
+    expect(grants).toContain('PGUSER: rr_migrator');
+    expect(grants).toMatch(/migrate:\n\s+condition: service_completed_successfully/);
+    for (const name of ['api', 'worker'])
+      expect(bundledService(name), name).toMatch(
+        /db-grants:\n\s+condition: service_completed_successfully/,
+      );
+    expect(bundledService('migrate')).toMatch(/db:\n\s+condition: service_healthy/);
+  });
+
+  test('the runtime role gets rows only, and on events only new rows and dispatched_at', () => {
+    expect(runtimeGrants).toMatch(/^REVOKE UPDATE, DELETE, TRUNCATE ON events FROM :"app_role";$/m);
+    expect(runtimeGrants).toMatch(/^GRANT UPDATE \(dispatched_at\) ON events TO :"app_role";$/m);
+    expect(runtimeGrants.indexOf('REVOKE UPDATE')).toBeLessThan(
+      runtimeGrants.indexOf('GRANT UPDATE (dispatched_at)'),
+    );
+    expect(runtimeGrants).not.toMatch(/GRANT (ALL|CREATE|TRUNCATE|TEMPORARY)/);
+  });
+
+  test('lets each role in only from where it works, with SCRAM passwords', () => {
+    expect(bundledService('db')).toContain('--hba_file=/etc/axion-flow-db/pg_hba.conf');
+    expect(serverSetting('password_encryption')).toBe('scram-sha-256');
+    for (const rule of pgHbaRules) {
+      expect(rule).toMatch(/\s(peer|scram-sha-256)$/);
+      expect(rule).not.toMatch(/0\.0\.0\.0\/0|::\/0|\sall\s+(scram|peer)/);
+    }
+    expect(pgHbaRules).toEqual([
+      expect.stringMatching(/^local\s+all\s+postgres\s+peer$/),
+      expect.stringMatching(/^host\s+rr\s+postgres\s+127\.0\.0\.1\/32\s+scram-sha-256$/),
+      expect.stringMatching(
+        /^host\s+rr\s+rr,rr_migrator,rr_report_reader\s+samenet\s+scram-sha-256$/,
+      ),
+    ]);
+  });
+
+  test('the first start reads the passwords from .env without putting them on a command line', () => {
+    expect(bundledEnvironment('db')).toContain(
+      'RR_DB_MIGRATOR_PASSWORD: ${RR_DB_MIGRATOR_PASSWORD:?',
+    );
+    expect(bundledEnvironment('db')).toContain('RR_DB_APP_PASSWORD: ${RR_DB_APP_PASSWORD:?');
+    expect(firstStart).toContain('\\getenv migrator_password RR_DB_MIGRATOR_PASSWORD');
+    expect(firstStart).toContain('\\getenv app_password RR_DB_APP_PASSWORD');
+    expect(firstStart).not.toMatch(/--set=\w*password/);
+    expect(bundledService('db')).toContain(
+      './deploy/postgres/initdb:/docker-entrypoint-initdb.d:ro',
+    );
+  });
+
+  test('PostgreSQL is tuned for 4 GB shared with the app', () => {
+    expect(serverSetting('shared_buffers')).toBe('1GB');
+    const workMem = Number(/^(\d+)MB$/.exec(serverSetting('work_mem'))![1]);
+    expect(workMem).toBeGreaterThanOrEqual(8);
+    expect(workMem).toBeLessThanOrEqual(16);
+    expect(Number(serverSetting('max_connections'))).toBeLessThanOrEqual(60);
+    // shared_buffers, plus connections, maintenance and autovacuum, inside its own limit.
+    expect(runningMemoryLimit('db')).toBeGreaterThanOrEqual(1024 + 512);
+  });
+
+  test('memory limits keep the database, api, worker and nginx from starving each other', () => {
+    for (const name of ['db', 'db-grants']) {
+      const block = bundledService(name);
+      expect(block, name).toMatch(/\n {4}mem_limit: \d+[mg]\n/);
+      expect(block, name).toMatch(/\n {4}cpus: '?\d+(\.\d+)?'?\n/);
+      expect(block, name).toMatch(/\n {4}pids_limit: \d+\n/);
+    }
+    const running = ['db', 'api', 'worker', 'web', 'caddy'].map(runningMemoryLimit);
+    // At least 512 MB of the 4 GB stay with the kernel, Docker, the HTTPS proxy and SSH.
+    expect(running.reduce((sum, limit) => sum + limit, 0)).toBeLessThanOrEqual(4096 - 512);
+  });
+
+  test.each(['db', 'db-grants'])('%s cannot gain privileges and rotates its logs', (name) => {
+    const block = bundledService(name);
+    expect(block).toMatch(/security_opt:\n\s+- no-new-privileges:true/);
+    expect(block).toMatch(/cap_drop:\n\s+- ALL/);
+    expect(block).toMatch(/\n {4}logging: \*logging\n/);
+  });
+
+  test('Caddy publishes only HTTP and HTTPS, pinned, hardened and limited', () => {
+    expect(caddyService).toMatch(/^ {4}image: caddy:\d+\.\d+\.\d+-alpine@sha256:[0-9a-f]{64}\n/m);
+    const ports = [...caddyService.matchAll(/^ {6}- '(\d+:\d+(?:\/udp)?)'$/gm)].map(
+      (found) => found[1],
+    );
+    expect(ports).toEqual(['80:80', '443:443', '443:443/udp']);
+    expect(caddyService).toMatch(/security_opt:\n\s+- no-new-privileges:true/);
+    expect(caddyService).toMatch(/cap_drop:\n\s+- ALL/);
+    expect(caddyService).toMatch(/cap_add:\n\s+- NET_BIND_SERVICE\n {4}[a-z]/);
+    expect(caddyService).toMatch(/\n {4}read_only: true\n/);
+    expect(caddyService).toMatch(/\n {4}logging: \*logging\n/);
+    expect(caddyService).toMatch(/\n {4}pids_limit: \d+\n/);
+    expect(caddyService).toContain(
+      './deploy/caddy/${RR_CADDY_CONFIG:-Caddyfile}:/etc/caddy/Caddyfile:ro',
+    );
+  });
+
+  test('the nightly backup never writes the database or the files unencrypted', () => {
+    expect(backup).toContain('set -euo pipefail');
+    expect(backup).toContain('umask 077');
+    expect(backup).toMatch(/pg_dump --format=custom rr \|\n\s+age --encrypt --recipients-file/);
+    expect(backup).toMatch(/tar --create [^\n]+ \|\n\s+age --encrypt --recipients-file/);
+    // Every file it writes comes out of age.
+    for (const line of backup.split('\n').filter((text) => />"\$/.test(text)))
+      expect(line).toMatch(/^\s+age --encrypt/);
   });
 });

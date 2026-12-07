@@ -30,6 +30,7 @@ import './styles/board-list.css';
 import './styles/board-filters.css';
 import './styles/kanban.css';
 import './styles/topbar.css';
+import './styles/setup-account.css';
 import './styles/assistant.css';
 import './styles/eu.css';
 import './styles/perfis.css';

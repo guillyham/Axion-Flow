@@ -24,6 +24,7 @@ import { canManageCompanySettings } from '../settings/permissions.js';
 import { useTheme } from '../theme/theme.js';
 import { BoardStripTools } from './BoardStripTools.js';
 import { Gear, Moon, Plus, Sun } from './icons.js';
+import { InitialAdminAlert } from './InitialAdminAlert.js';
 import { NewTaskLauncher } from './NewTaskLauncher.js';
 import { PersonPhoto } from './PersonPhoto.js';
 import { SearchEverything } from './SearchEverything.js';
@@ -197,6 +198,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           <SearchEverything />
           <div className="topbar__end">
             {isConnectionLost(live) && <LiveIndicator status={live} />}
+            <InitialAdminAlert me={me} />
             <NewTaskLauncher className="button topbar__new-task">
               <Plus />
               <span className="topbar__new-task-text">{t('task.new')}</span>

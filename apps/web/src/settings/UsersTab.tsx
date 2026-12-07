@@ -5,10 +5,11 @@
 // come back; not as a modal over the panel (owner, 2026-12-03). "Adicionar usuário"
 // (`people.invite`) opens the same form empty (NewPersonEditor.tsx). Desativar and Reativar, in the
 // person editor, need `people.deactivate`. People are never deleted, since tasks and history point at
-// them: a deactivated person cannot log in and leaves the pickers. The server checks every
-// change; this only hides what it would refuse.
+// them: a deactivated person cannot log in and leaves the pickers. The one exception is install.sh's
+// `admin` setup account, which Excluir deletes for good (owner, 2026-12-07), also from itself. The
+// server checks every change; this only hides what it would refuse.
 import type { TeamResponse, UserResponse } from '@rr/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SelectBox } from '../components/SelectBox.js';
@@ -40,6 +41,7 @@ export function UsersTab() {
   const mayDeactivate = useCan('people.deactivate');
   const [teamFilter, setTeamFilter] = useState<TeamFilter>('all');
   const [view, setView] = useState<UsersView>({ kind: 'list' });
+  const queryClient = useQueryClient();
   if (!users.data || !teams.data) return <TabState error={users.error ?? teams.error} />;
 
   const people = peopleInTeamFilter([...users.data].sort(byName), teams.data, teamFilter);
@@ -99,6 +101,16 @@ export function UsersTab() {
           mayEdit={mayEdit}
           mayBind={mayBind}
           mayToggleActive={mayDeactivate && openPerson.id !== me.data?.id}
+          mayDelete={mayDeactivate && openPerson.isSetupAccount}
+          onDeleted={
+            openPerson.id === me.data?.id
+              ? () => {
+                  // Its sessions went with it: back to the login, nothing kept.
+                  queryClient.clear();
+                  window.location.assign('/login');
+                }
+              : backToList
+          }
           mayManageAccess={
             me.data?.profile.isAdministrator === true && openPerson.id !== me.data.id
           }

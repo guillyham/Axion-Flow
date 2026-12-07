@@ -519,6 +519,18 @@ export const eventPayloads = {
     before: z.strictObject({ fileKey: id.nullable() }),
     after: z.strictObject({ fileKey: id.nullable() }),
   }),
+  /**
+   * install.sh made this person its `admin` / `admin`: only people management, until deleted
+   * (apps/api/src/initial-admin.ts). Entity: the user. Written once, by the system.
+   */
+  'user.setup_account_marked': z.strictObject({}),
+  /**
+   * The installer's `admin` deleted for good (commands/setup-account.ts): the one person ever
+   * deleted, so `before` keeps who it was for the history that still names its id.
+   */
+  'user.deleted': z.strictObject({
+    before: z.strictObject({ username: importedUserFields.username, name }),
+  }),
   /** Meu perfil › Redefinir senha: the person changed their own password. Never the password or its hash. */
   'user.password_changed': z.strictObject({}),
   /** One private API pair was issued. Never include either credential, hash or ciphertext. */

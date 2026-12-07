@@ -121,15 +121,14 @@ export const liveRoutes: FastifyPluginAsync<RouteDeps & { live?: LiveOptions }> 
   ): Promise<{ actor: Actor; credential: LiveCredential; tokenScopes: string[] | null } | null> {
     if (presented.kind === 'session') {
       const session = await findLiveSession(db, presented.value, now());
-      // Like every other route (auth/plugin.ts), nothing until a temporary password is replaced.
-      if (session?.mustChangePassword) return null;
-      return (
-        session && {
-          actor: userActor(session.user),
-          credential: { kind: 'session', id: session.id },
-          tokenScopes: null,
-        }
-      );
+      // Like every other route (auth/plugin.ts), nothing until a temporary password is replaced;
+      // and the installer's admin only manages people: no company feed (auth/setup-account.ts).
+      if (!session || session.mustChangePassword || session.isSetupAccount) return null;
+      return {
+        actor: userActor(session.user),
+        credential: { kind: 'session', id: session.id },
+        tokenScopes: null,
+      };
     }
     const token = await findLiveApiToken(db, presented.value);
     return (
