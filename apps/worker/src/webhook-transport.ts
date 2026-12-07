@@ -1,4 +1,6 @@
 // Resolve once per attempt, refuse non-public destinations, and connect only to that pinned answer.
+// Each attempt is signed over its timestamp and the exact body (docs/integrations.md, Verifying),
+// so a receiver that checks the timestamp refuses a copy replayed later.
 import { createHmac } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
@@ -37,11 +39,19 @@ export async function resolveWebhookTarget(value: string, options: WebhookNetwor
   return { url, ...pinned };
 }
 
+/** The signature header's value: HMAC-SHA256 over `<timestamp>.<body>`, in hex. */
+export function webhookSignature(secret: string, timestamp: string, body: string): string {
+  return `sha256=${createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex')}`;
+}
+
 export async function sendWebhook(
   options: WebhookNetworkOptions & {
     url: string;
     body: string;
     secret: string;
+    /** The delivery being attempted; the same on every retry of it. */
+    deliveryId: string;
+    now?: () => Date;
     timeoutMs?: number;
   },
 ): Promise<{ statusCode: number }> {
@@ -49,7 +59,9 @@ export async function sendWebhook(
   const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
   const target = await resolveWebhookTarget(options.url, { ...options, signal });
   signal.throwIfAborted();
-  const signature = `sha256=${createHmac('sha256', options.secret).update(options.body).digest('hex')}`;
+  // Whole seconds since 1970, as most receivers' clocks and libraries compare them.
+  const timestamp = String(Math.floor((options.now?.() ?? new Date()).getTime() / 1000));
+  const signature = webhookSignature(options.secret, timestamp, options.body);
   return new Promise((resolve, reject) => {
     const request = target.url.protocol === 'https:' ? httpsRequest : httpRequest;
     const outgoing = request(
@@ -61,6 +73,8 @@ export async function sendWebhook(
           'Content-Type': 'application/json',
           'Content-Length': Buffer.byteLength(options.body),
           'X-AxionFlow-Signature': signature,
+          'X-AxionFlow-Timestamp': timestamp,
+          'X-AxionFlow-Delivery': options.deliveryId,
           'User-Agent': 'AxionFlow-Webhooks/1',
         },
         // Preserve the hostname for Host/TLS verification; never let HTTP resolve it again.

@@ -12,6 +12,7 @@ import type {
   UpdateCustomReportBody,
   WebhookResponse,
   CreatedWebhookResponse,
+  UpdatedWebhookResponse,
   WebhookDeliveryResponse,
   WebhookBotChoicesResponse,
 } from '@rr/shared';
@@ -459,7 +460,12 @@ export const api = {
   updateIntegrationWebhook: (
     id: string,
     body: Partial<Pick<WebhookResponse, 'name' | 'url' | 'botUserId' | 'eventTypes' | 'isActive'>>,
-  ) => request<WebhookResponse>('PATCH', `/integrations/webhooks/${encodeURIComponent(id)}`, body),
+  ) =>
+    request<UpdatedWebhookResponse>(
+      'PATCH',
+      `/integrations/webhooks/${encodeURIComponent(id)}`,
+      body,
+    ),
   webhookDeliveries: (id: string, cursor?: string) =>
     request<Page<WebhookDeliveryResponse>>(
       'GET',

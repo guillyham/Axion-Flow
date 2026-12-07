@@ -15,10 +15,10 @@ import {
   pageOf,
   pageQuery,
   updateWebhookBody,
+  updatedWebhookResponse,
   webhookBotChoicesResponse,
   webhookDeliveryResponse,
   webhookListResponse,
-  webhookResponse,
 } from '@rr/shared';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -112,18 +112,23 @@ export const webhookRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
       schema: {
         params: idParams,
         body: updateWebhookBody,
-        response: { 200: webhookResponse, ...errors },
+        response: { 200: updatedWebhookResponse, ...errors },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const actor = requireActor(request);
-      await executeCommand(db, { actor, now: now() }, updateWebhook(config.nodeEnv), {
-        id: request.params.id,
-        changes: request.body,
-      });
+      const { result } = await executeCommand(
+        db,
+        { actor, now: now() },
+        updateWebhook(config.secretsKey, config.nodeEnv),
+        { id: request.params.id, changes: request.body },
+      );
       const [hook] = await list(actor.companyId, request.params.id);
       if (!hook) throw new AppError('not_found', 404);
-      return hook;
+      if (result.signingSecret === undefined) return hook;
+      // A new URL got a new signing secret: shown here once, like at creation.
+      reply.header('Cache-Control', 'no-store');
+      return { ...hook, signingSecret: result.signingSecret };
     },
   );
   app.delete(
@@ -133,7 +138,7 @@ export const webhookRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
       await executeCommand(
         db,
         { actor: requireActor(request), now: now() },
-        updateWebhook(config.nodeEnv),
+        updateWebhook(config.secretsKey, config.nodeEnv),
         { id: request.params.id, changes: { isActive: false } },
       );
       return reply.code(204).send(null);

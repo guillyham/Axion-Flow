@@ -1,4 +1,6 @@
 // Webhook configuration is audited without copying signing secrets or URL query tokens into events.
+// A signing secret belongs to the receiver it was shown for: moving a webhook to another URL makes
+// a new one, returned once, so the old receiver cannot sign messages the new one would trust.
 import { createHash, randomBytes } from 'node:crypto';
 import { canSeeWebhook, webhooks, webhookDeliveries } from '@rr/db';
 import {
@@ -22,6 +24,10 @@ const badUrl = () =>
     issues: [{ path: 'url', message: 'Use HTTPS; localhost HTTP is limited to development' }],
   });
 
+function newSigningSecret(): string {
+  return randomBytes(32).toString('base64url');
+}
+
 export function createWebhook(secretsKey: string | null, nodeEnv: string) {
   return defineCommand({
     name: 'integrations.createWebhook',
@@ -31,7 +37,7 @@ export function createWebhook(secretsKey: string | null, nodeEnv: string) {
       if (!secretsKey) throw new AppError('secrets_key_missing', 503);
       if (!webhookUrlAllowed(input.url, nodeEnv)) throw badUrl();
       const bot = await assertMayDeliverAs(tx, ctx.actor, input.botUserId);
-      const signingSecret = randomBytes(32).toString('base64url');
+      const signingSecret = newSigningSecret();
       const id = newId();
       await tx.insert(webhooks).values({
         id,
@@ -62,11 +68,14 @@ export function createWebhook(secretsKey: string | null, nodeEnv: string) {
   });
 }
 
-export function updateWebhook(nodeEnv: string) {
+/** The webhook after the change; `signingSecret` only when a URL change made a new one. */
+export type UpdatedWebhook = typeof webhooks.$inferSelect & { signingSecret?: string };
+
+export function updateWebhook(secretsKey: string | null, nodeEnv: string) {
   return defineCommand({
     name: 'integrations.updateWebhook',
     input: z.strictObject({ id: idInput, changes: updateWebhookBody }),
-    async run(tx, ctx, input, io) {
+    async run(tx, ctx, input, io): Promise<UpdatedWebhook> {
       if (!(await canSeeWebhook(tx, ctx.actor, input.id))) throw new AppError('not_found', 404);
       await assertCan(tx, ctx.actor, 'integrations.webhooks');
       const [current] = await tx
@@ -96,22 +105,36 @@ export function updateWebhook(nodeEnv: string) {
           after[key] = changes[key];
         }
       }
+      let signingSecret: string | undefined;
+      const rotated: { signingSecretEncrypted?: string } = {};
       if (changes.url !== undefined && changes.url !== current.url) {
+        if (!secretsKey) throw new AppError('secrets_key_missing', 503);
         before.destinationHash = destinationHash(current.url);
         after.destinationHash = destinationHash(changes.url);
+        signingSecret = newSigningSecret();
+        rotated.signingSecretEncrypted = encryptSecret(signingSecret, secretsKey);
       }
       if (!Object.keys(after).length) return current;
       await tx
         .update(webhooks)
-        .set({ ...changes, updatedAt: ctx.now })
+        .set({ ...changes, ...rotated, updatedAt: ctx.now })
         .where(eq(webhooks.id, current.id));
       io.emit({
         type: 'webhook.updated',
         entityType: 'webhook',
         entityId: current.id,
-        payload: { before, after },
+        payload: {
+          before,
+          after,
+          ...(signingSecret === undefined ? {} : { signingSecretRotated: true }),
+        },
       });
-      return { ...current, ...changes };
+      return {
+        ...current,
+        ...changes,
+        ...rotated,
+        ...(signingSecret === undefined ? {} : { signingSecret }),
+      };
     },
   });
 }

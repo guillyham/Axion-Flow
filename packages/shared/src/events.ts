@@ -406,13 +406,17 @@ export const eventPayloads = {
     isActive: z.boolean(),
     destinationHash: z.string().length(64),
   }),
-  'webhook.updated': updated({
-    name,
-    botUserId: id,
-    eventTypes: z.array(z.string()),
-    isActive: z.boolean(),
-    destinationHash: z.string().length(64),
-  }),
+  'webhook.updated': updated(
+    {
+      name,
+      botUserId: id,
+      eventTypes: z.array(z.string()),
+      isActive: z.boolean(),
+      destinationHash: z.string().length(64),
+    },
+    // A URL change made a new signing secret (never the secret itself).
+    { signingSecretRotated: z.literal(true).optional() },
+  ),
   'webhook.delivery_queued': z.strictObject({ deliveryId: id, eventId: id }),
   'webhook.delivery_updated': updated(
     {

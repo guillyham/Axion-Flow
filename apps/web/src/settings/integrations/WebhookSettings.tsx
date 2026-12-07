@@ -113,10 +113,8 @@ function WebhookForm({ existing, onClose }: { existing?: WebhookResponse; onClos
   const save = useMutation({
     mutationFn: async () => {
       const body = { name, url, botUserId, eventTypes };
-      if (existing) {
-        await api.updateIntegrationWebhook(existing.id, body);
-        return null;
-      }
+      // A new URL comes back with a new signing secret, shown once like at creation.
+      if (existing) return (await api.updateIntegrationWebhook(existing.id, body)).signingSecret;
       return (await api.createIntegrationWebhook(body)).signingSecret;
     },
     onSuccess: (value) => {
