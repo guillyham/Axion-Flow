@@ -4,29 +4,48 @@
 # External PostgreSQL is the default; --profile with-postgres enables the optional trial server. Values come
 # from the shell or a `.env` next to this file:
 #   DATABASE_URL, SESSION_SECRET, PUBLIC_URL, RR_SECRETS_KEY (required); COMPANY_TIMEZONE, WEB_PORT,
+#   WEB_BIND_ADDRESS (optional: 127.0.0.1 by default, for an HTTPS proxy on the same machine),
 #   MIGRATOR_DATABASE_URL (optional: the migrator user, see docs/deployment.md; DATABASE_URL
 #   when unset), REPORT_READER_DATABASE_URL (optional: the spreadsheet user, for Relatórios ›
 #   Personalizados; see docs/reports.md).
 # Uploaded files are kept in the `rr-files` volume (back it up with the database).
 #
 #   docker compose up -d --build
+#
+# Sized for a 2-core, 4 GB server that also runs PostgreSQL: the limits of api, worker and web add
+# up to about 2.3 GB, which leaves PostgreSQL and the system the rest. Every container drops all
+# Linux capabilities, cannot gain privileges, and keeps its logs to 50 MB; the app containers run
+# read-only and write only to /tmp (in memory) and their volumes.
+# src/docker-compose.regression.test.ts (apps/api) checks these rules.
 
-x-env: &env
+# Each container gets only the variables, and so the secrets, it uses.
+# What every app container uses: the database and the company's time zone.
+x-database: &database
   DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL, like postgresql://rr:password@db-host:5432/rr}
+  COMPANY_TIMEZONE: ${COMPANY_TIMEZONE:-America/Sao_Paulo}
+  NODE_ENV: ${RR_DOCKER_NODE_ENV:-production}
+
+# What the api and the worker use besides (the migrator needs none of it). SESSION_SECRET and
+# PUBLIC_URL are required by the configuration both of them load.
+x-app: &app
   SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET, at least 32 random characters}
   PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL, the address people open the app at}
-  # Encrypts the SMTP password and profile API credentials; keep it with the database backups.
+  # Encrypts the SMTP password, profile API credentials and webhook secrets; keep it with the
+  # database backups.
   RR_SECRETS_KEY: ${RR_SECRETS_KEY:?set RR_SECRETS_KEY, 64 hex characters (openssl rand -hex 32)}
-  COMPANY_TIMEZONE: ${COMPANY_TIMEZONE:-America/Sao_Paulo}
-  # Custom SQL reports log in as the read-only spreadsheet user, never as DATABASE_URL's user.
-  REPORT_READER_DATABASE_URL: ${REPORT_READER_DATABASE_URL:-}
-  NODE_ENV: ${RR_DOCKER_NODE_ENV:-production}
+  RR_FILES_DIR: /var/lib/rr/files
   RR_MODELS_DIR: /var/lib/rr/models
   RR_MODELS_OFFLINE: ${RR_MODELS_OFFLINE:-false}
 
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
 services:
   postgres:
-    image: pgvector/pgvector:pg17
+    image: pgvector/pgvector:0.8.7-pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
     profiles: [with-postgres, with-mysql]
     environment:
       POSTGRES_DB: rr
@@ -41,6 +60,22 @@ services:
       retries: 30
       start_period: 20s
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # The image's entrypoint prepares the data folder as root, then switches to the postgres user.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    logging: *logging
+    mem_limit: 1g
+    cpus: '1.5'
+    pids_limit: 256
+
   # One shot: brings the database up to date, then exits. Exits non-zero (and api and worker do
   # not start) when the server is not PostgreSQL 17 with UTF8 and ICU.
   migrate:
@@ -51,7 +86,7 @@ services:
     working_dir: /app/apps/api
     command: ['node', '--import', 'tsx', 'src/migrate-deployment.ts']
     environment:
-      <<: *env
+      <<: *database
       # Migrations need DDL; the app's own user should not have it (docs/deployment.md).
       DATABASE_URL: ${MIGRATOR_DATABASE_URL:-${DATABASE_URL}}
       RR_TRIAL_BOOTSTRAP: ${RR_TRIAL_BOOTSTRAP:-false}
@@ -64,14 +99,26 @@ services:
     # For PostgreSQL on the Docker host itself, use host.docker.internal in DATABASE_URL.
     extra_hosts:
       - 'host.docker.internal:host-gateway'
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *logging
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    mem_limit: 512m
+    cpus: '1.0'
+    pids_limit: 128
 
   api:
     image: rr-api
     environment:
-      <<: *env
+      <<: [*database, *app]
+      # Custom SQL reports log in as the read-only spreadsheet user, never as DATABASE_URL's user.
+      REPORT_READER_DATABASE_URL: ${REPORT_READER_DATABASE_URL:-}
       HOST: 0.0.0.0
       PORT: '3000'
-      RR_FILES_DIR: /var/lib/rr/files
     volumes:
       - rr-files:/var/lib/rr/files
       - rr-models:/var/lib/rr/models
@@ -81,6 +128,18 @@ services:
     restart: unless-stopped
     extra_hosts:
       - 'host.docker.internal:host-gateway'
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *logging
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    # Holds the local search model (about 130 MB of weights) for query embeddings.
+    mem_limit: 1g
+    cpus: '1.5'
+    pids_limit: 256
 
   worker:
     build:
@@ -88,8 +147,7 @@ services:
       dockerfile: apps/worker/Dockerfile
     image: rr-worker
     environment:
-      <<: *env
-      RR_FILES_DIR: /var/lib/rr/files
+      <<: [*database, *app]
       RR_WEBHOOKS_ALLOW_PRIVATE: ${RR_WEBHOOKS_ALLOW_PRIVATE:-false}
     # The same files as the api: it removes the files of deleted tasks, comments and attachments.
     volumes:
@@ -103,18 +161,45 @@ services:
     stop_grace_period: 40s
     extra_hosts:
       - 'host.docker.internal:host-gateway'
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *logging
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    # Indexes tasks for search with the same local model as the api.
+    mem_limit: 1g
+    cpus: '1.0'
+    pids_limit: 256
 
   web:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
     image: rr-web
+    # Plain HTTP: published on loopback for the HTTPS proxy on this machine. Set WEB_BIND_ADDRESS
+    # to 0.0.0.0 only for a proxy on another machine, and firewall the port to that machine
+    # (docs/self-hosting.md, "HTTPS in front").
     ports:
-      - '${WEB_BIND_ADDRESS:-0.0.0.0}:${WEB_PORT:-8080}:8080'
+      - '${WEB_BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-8080}:8080'
     depends_on:
       api:
         condition: service_healthy
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *logging
+    read_only: true
+    # nginx keeps its pid file and buffered request bodies here (the image's nginx.conf).
+    tmpfs:
+      - /tmp:size=64m
+    mem_limit: 256m
+    cpus: '0.5'
+    pids_limit: 64
 
 volumes:
   # Attachments (RR_FILES_DIR of the api and the worker).

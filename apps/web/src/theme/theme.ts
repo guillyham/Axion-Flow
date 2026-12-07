@@ -1,6 +1,7 @@
 // Dark or light, saved per person (§25). The saved preference lives on the server; a copy in
-// localStorage lets the inline script in index.html set `data-theme` before the first paint, so a
-// light-theme person never sees a dark frame. Keep that script in step with THEME_STORAGE_KEY.
+// localStorage lets public/theme-init.js (loaded first by index.html) set `data-theme` before the
+// first paint, so a light-theme person never sees a dark frame. Keep that script in step with
+// THEME_STORAGE_KEY.
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { writeStorage } from '../browserStorage.js';
@@ -28,7 +29,7 @@ export function useTheme(): { theme: ThemeName; toggle(): void } {
   const theme = preferences.theme;
 
   useEffect(() => {
-    // Until `me` arrives the preferences are defaults: keep what index.html set from localStorage.
+    // Until `me` arrives the preferences are defaults: keep what theme-init.js set.
     if (loaded) applyTheme(theme);
   }, [loaded, theme]);
 

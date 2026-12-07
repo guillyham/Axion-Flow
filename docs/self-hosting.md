@@ -72,8 +72,10 @@ SESSION_SECRET=
 RR_SECRETS_KEY=
 
 COMPANY_TIMEZONE=America/Sao_Paulo
-# The host port nginx is published on; the HTTPS proxy talks to it.
+# The host port nginx is published on; the HTTPS proxy talks to it. It is plain HTTP, so it
+# listens on loopback only; 0.0.0.0 is for a proxy on another machine (see "HTTPS in front").
 WEB_PORT=8080
+WEB_BIND_ADDRESS=127.0.0.1
 ```
 
 A password with `@`, `:`, `/` or `#` must be URL-encoded in the two URLs. Every variable is listed
@@ -92,6 +94,14 @@ it succeeded, and `web` once the API is healthy. When something does not start,
 major version, a non-UTF8 database, a missing variable. `curl http://localhost:8080/healthz`
 answers once nginx is up.
 
+The containers are sized for 2 CPUs and 4 GB with PostgreSQL on the same machine: `api` and
+`worker` may use 1 GB each, `web` 256 MB, which leaves PostgreSQL and the system the rest. On a
+bigger server, raise `mem_limit` and `cpus` in `docker-compose.yml`. A container that reaches its
+limit is restarted, and `docker compose ps` shows it. The app containers run read-only, without
+Linux capabilities, and each gets only the secrets it uses; their logs are rotated at 5 × 10 MB.
+The base images are pinned by digest, so `docker compose up --build` always builds from the same
+images; updating one is a change to its Dockerfile.
+
 Create the company and its first admin (it asks for the password):
 
 ```bash
@@ -107,14 +117,28 @@ renews the certificate by itself; `/etc/caddy/Caddyfile`:
 
 ```
 tasks.example.com {
+	# Browsers use HTTPS only for this address from now on (one year), even if someone types
+	# http:// or a network tries to strip TLS. Add includeSubDomains only when every subdomain
+	# of this name serves HTTPS.
+	header Strict-Transport-Security "max-age=31536000"
 	reverse_proxy 127.0.0.1:8080
 }
 ```
 
+`web` sends the other security headers itself (Content-Security-Policy, `X-Frame-Options`,
+`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`), throttles sign-in attempts
+per address, and never names its version. It takes the client's address from the proxy's
+`X-Forwarded-For` only when the proxy connects from loopback or a private network.
+
 Another proxy (nginx, a load balancer) must pass WebSocket upgrades on `/api/v1/live`, keep the
-`Host` header, and allow request bodies of at least **26 MB** on attachment uploads. Docker
-publishes `WEB_PORT` past `ufw`, so close it at the provider's firewall and leave only 80 and 443
-open.
+`Host` header, set `X-Forwarded-For` to the client's address, send `Strict-Transport-Security`,
+and allow request bodies of at least **26 MB** on attachment uploads.
+
+nginx's port is plain HTTP, so Compose publishes it on `127.0.0.1` only (`WEB_BIND_ADDRESS`): the
+proxy on the same machine reaches it, nothing else does. Docker publishes ports past `ufw`, so
+for a proxy on **another machine** set `WEB_BIND_ADDRESS=0.0.0.0` (or the server's private
+address) and allow `WEB_PORT` from that proxy only, at the provider's firewall or in the
+`DOCKER-USER` iptables chain. Leave only 80 and 443 open to everyone else.
 
 **Client addresses.** The API learns who is connecting from `X-Forwarded-For`, and believes it
 only from the proxies named in `TRUST_PROXY`: by default `loopback,uniquelocal`, the private
@@ -187,6 +211,9 @@ itself; stop old workers before replacing a model version ([history-search.md](h
 
 - [ ] `docker compose ps`: `migrate` exited 0; `api`, `worker` and `web` are up and healthy.
 - [ ] Log in over HTTPS; the session survives a reload.
+- [ ] `curl -sI https://tasks.example.com` shows `Strict-Transport-Security` and
+      `Content-Security-Policy`, and no nginx version in `Server`.
+- [ ] From another machine, `http://<server>:8080` does not answer.
 - [ ] Open the same board in two browsers: a card moved in one moves in the other (the WebSocket
       gets through the proxy).
 - [ ] Attach a 20 MB file to a task and download it again (body limits, files volume).

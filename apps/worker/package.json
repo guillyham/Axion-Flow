@@ -12,9 +12,7 @@
     "@rr/db": "workspace:*",
     "@rr/shared": "workspace:*",
     "drizzle-orm": "0.45.4",
-    "ipaddr.js": "2.5.0"
-  },
-  "devDependencies": {
+    "ipaddr.js": "2.5.0",
     "tsx": "4.23.15"
   },
   "license": "MIT"
