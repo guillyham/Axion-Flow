@@ -29,6 +29,7 @@ test('parses a valid env', () => {
     nodeEnv: 'test',
     filesDir: '.data/files',
     secretsKey: null,
+    previousSecretsKeys: [],
     reportReaderDatabaseUrl: null,
     trustedProxies: ['loopback', 'uniquelocal'],
     smtpAllowPrivate: false,

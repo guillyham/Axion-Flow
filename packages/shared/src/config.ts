@@ -17,6 +17,11 @@ export type Config = {
    */
   secretsKey: string | null;
   /**
+   * RR_SECRETS_KEY_PREVIOUS: keys that were RR_SECRETS_KEY before a key change, comma-separated.
+   * They only decrypt values they wrote; everything saved from now on uses `secretsKey`.
+   */
+  previousSecretsKeys: string[];
+  /**
    * How Relatórios › Personalizados connects to run people's SQL: as the read-only reporting role
    * (`pnpm report-reader`, docs/database.md), never as the app's own user. Null when unset, and
    * then custom reports can be saved but not run (the screen explains how to set it up).
@@ -137,6 +142,14 @@ const envSchema = z.object({
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, 'must be 64 hexadecimal characters (openssl rand -hex 32)')
     .optional(),
+  RR_SECRETS_KEY_PREVIOUS: z
+    .string()
+    .transform((v) => v.split(',').map((key) => key.trim()))
+    .refine(
+      (keys) => keys.every((key) => /^[0-9a-fA-F]{64}$/.test(key)),
+      'must be one or more keys of 64 hexadecimal characters, comma-separated',
+    )
+    .optional(),
   REPORT_READER_DATABASE_URL: z
     .string()
     .refine((v) => hasProtocol(v, ['postgres:', 'postgresql:']), 'must be a postgresql:// URL')
@@ -199,6 +212,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     nodeEnv: e.NODE_ENV,
     filesDir: e.RR_FILES_DIR,
     secretsKey: e.RR_SECRETS_KEY ?? null,
+    previousSecretsKeys: e.RR_SECRETS_KEY_PREVIOUS ?? [],
     reportReaderDatabaseUrl: e.REPORT_READER_DATABASE_URL ?? null,
     trustedProxies: e.TRUST_PROXY,
     smtpAllowPrivate: e.RR_SMTP_ALLOW_PRIVATE,

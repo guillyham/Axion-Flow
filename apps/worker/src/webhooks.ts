@@ -13,7 +13,7 @@ import {
   finishWebhookAttempt,
   webhookClaimable,
 } from '@rr/api/src/commands/webhook-deliveries.js';
-import { decryptSecret } from '@rr/api/src/secrets.js';
+import { decryptSecret, secretContext } from '@rr/api/src/secrets.js';
 import type { WebhookProject } from '@rr/api/src/webhooks/project-entity.js';
 import type { DispatcherLogger, EventHandler } from './outbox.js';
 import { sendWebhook, withinWebhookDeadline } from './webhook-transport.js';
@@ -128,7 +128,12 @@ export async function deliverNextWebhook(options: WebhookDeliveryOptions): Promi
           actor: { kind: event.actorType, id: event.actorId },
           ...projected,
         });
-        const secret = decryptSecret(hook.signingSecretEncrypted, options.config.secretsKey);
+        const secret = decryptSecret(
+          hook.signingSecretEncrypted,
+          options.config.secretsKey,
+          secretContext.webhookSigningSecret(hook.id),
+          options.config.previousSecretsKeys,
+        );
         phase = 'delivery';
         const response = await withinWebhookDeadline(
           (options.send ?? sendWebhook)({

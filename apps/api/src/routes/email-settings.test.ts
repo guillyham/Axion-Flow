@@ -142,7 +142,7 @@ describe('saving', () => {
       .where(eq(companyEmailSettings.companyId, admin.companyId));
     const [first] = await savedEvents(admin.companyId);
 
-    expect(row!.smtpPasswordEncrypted).toMatch(/^v1\./);
+    expect(row!.smtpPasswordEncrypted).toMatch(/^v2\./);
     expect(row!.smtpPasswordEncrypted).not.toContain(SMTP_PASSWORD);
     expect(first!.payload).toMatchObject({ isFirstSave: true, password: 'changed' });
     expect(JSON.stringify(first!.payload)).not.toContain(SMTP_PASSWORD);

@@ -13,7 +13,7 @@ import {
 } from '@rr/shared';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { encryptSecret } from '../secrets.js';
+import { encryptSecret, secretContext } from '../secrets.js';
 import { defineCommand } from './bus.js';
 import { assertCan } from './permissions.js';
 import { assertMayDeliverAs } from './webhook-bots.js';
@@ -37,14 +37,18 @@ export function createWebhook(secretsKey: string | null, nodeEnv: string) {
       if (!secretsKey) throw new AppError('secrets_key_missing', 503);
       if (!webhookUrlAllowed(input.url, nodeEnv)) throw badUrl();
       const bot = await assertMayDeliverAs(tx, ctx.actor, input.botUserId);
-      const signingSecret = newSigningSecret();
       const id = newId();
+      const signingSecret = newSigningSecret();
       await tx.insert(webhooks).values({
         id,
         companyId: ctx.actor.companyId,
         ...input,
         botUserId: bot.id,
-        signingSecretEncrypted: encryptSecret(signingSecret, secretsKey),
+        signingSecretEncrypted: encryptSecret(
+          signingSecret,
+          secretsKey,
+          secretContext.webhookSigningSecret(id),
+        ),
         isActive: true,
         createdAt: ctx.now,
         updatedAt: ctx.now,
@@ -112,7 +116,11 @@ export function updateWebhook(secretsKey: string | null, nodeEnv: string) {
         before.destinationHash = destinationHash(current.url);
         after.destinationHash = destinationHash(changes.url);
         signingSecret = newSigningSecret();
-        rotated.signingSecretEncrypted = encryptSecret(signingSecret, secretsKey);
+        rotated.signingSecretEncrypted = encryptSecret(
+          signingSecret,
+          secretsKey,
+          secretContext.webhookSigningSecret(current.id),
+        );
       }
       if (!Object.keys(after).length) return current;
       await tx

@@ -2,7 +2,7 @@
 // webhook to another URL makes a new secret, shown once in that answer; the old receiver's secret
 // no longer signs anything. A rename or a pause keeps the secret.
 import { events, webhooks } from '@rr/db';
-import { decryptSecret } from '../secrets.js';
+import { decryptSecret, secretContext } from '../secrets.js';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { buildTestApp, loginAs, seedCompany, type TestApp } from '../test/helpers.js';
@@ -27,7 +27,11 @@ async function request(method: 'GET' | 'POST' | 'PATCH', path: string, payload?:
 
 async function storedSecret(id: string): Promise<string> {
   const [row] = await t.db.select().from(webhooks).where(eq(webhooks.id, id));
-  return decryptSecret(row!.signingSecretEncrypted, t.config.secretsKey!);
+  return decryptSecret(
+    row!.signingSecretEncrypted,
+    t.config.secretsKey!,
+    secretContext.webhookSigningSecret(id),
+  );
 }
 
 async function newWebhook() {

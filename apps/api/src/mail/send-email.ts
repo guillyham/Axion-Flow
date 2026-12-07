@@ -21,7 +21,7 @@ import {
   type HostLookup,
   type PinnedAddress,
 } from '../net/public-address.js';
-import { decryptSecret, SecretUnreadableError } from '../secrets.js';
+import { decryptSecret, secretContext, SecretUnreadableError } from '../secrets.js';
 import { smtpProblem } from './smtp-problem.js';
 
 export type EmailMessage = { to: string; subject: string; text: string; html?: string };
@@ -30,7 +30,7 @@ export type SendEmailResult = TestEmailResponse;
 
 export type SendEmailDeps = {
   db: Db;
-  config: Pick<Config, 'secretsKey' | 'smtpAllowPrivate'>;
+  config: Pick<Config, 'secretsKey' | 'previousSecretsKeys' | 'smtpAllowPrivate'>;
   /** Tests only: answers DNS instead of the system resolver. */
   lookup?: HostLookup;
 };
@@ -65,7 +65,12 @@ function transportOptions(row: EmailSettingsRow, pinned: PinnedAddress, password
 function readPassword(row: EmailSettingsRow, config: SendEmailDeps['config']): string | null {
   if (row.smtpPasswordEncrypted === null) return null;
   if (config.secretsKey === null) throw new SecretUnreadableError('RR_SECRETS_KEY is not set');
-  return decryptSecret(row.smtpPasswordEncrypted, config.secretsKey);
+  return decryptSecret(
+    row.smtpPasswordEncrypted,
+    config.secretsKey,
+    secretContext.smtpPassword(row.companyId),
+    config.previousSecretsKeys,
+  );
 }
 
 /**
