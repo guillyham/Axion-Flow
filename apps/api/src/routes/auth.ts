@@ -48,6 +48,11 @@ export const meResponse = z.object({
   preferences: preferencesResponse,
   /** Meu perfil's photo for the top bar's avatar; null: the initials. */
   photoUrl: z.string().nullable(),
+  /**
+   * An administrator gave the person a temporary password: until they choose their own
+   * (`POST /me/password`), every other request of their session gets 403 `password_change_required`.
+   */
+  mustChangePassword: z.boolean(),
 });
 
 const noContent = z.null().describe('No content');
@@ -119,7 +124,10 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, co
   // Ends the session of the cookie and clears the cookie. Always 204, logged in or not.
   app.post(
     '/auth/logout',
-    { schema: { security: PUBLIC, response: { 204: noContent } } },
+    {
+      config: { allowedDuringPasswordChange: true },
+      schema: { security: PUBLIC, response: { 204: noContent } },
+    },
     async (request, reply) => {
       const auth = request.auth;
       if (auth?.session) {
@@ -135,7 +143,10 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, co
 
   app.get(
     '/auth/me',
-    { schema: { response: { 200: meResponse, 401: errorResponse, 403: errorResponse } } },
+    {
+      config: { allowedDuringPasswordChange: true },
+      schema: { response: { 200: meResponse, 401: errorResponse, 403: errorResponse } },
+    },
     async (request) => {
       const actor = requireUser(request);
       const [user] = await db
@@ -147,6 +158,7 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, co
           role: users.role,
           preferences: users.preferences,
           avatarFileKey: users.avatarFileKey,
+          mustChangePassword: users.isPasswordChangeRequired,
         })
         .from(users)
         .where(eq(users.id, actor.userId));

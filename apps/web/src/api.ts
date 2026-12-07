@@ -157,6 +157,7 @@ import type {
   UpdateTaskTypeBody,
   UpdateUserBody,
   ChangePasswordBody,
+  TemporaryPasswordBody,
   MyProfileResponse,
   UpdateMyProfileBody,
   UserPreferences,
@@ -305,6 +306,11 @@ export type Me = {
   preferences: UserPreferences;
   /** Meu perfil's photo; null: the avatar shows the initials. */
   photoUrl: string | null;
+  /**
+   * An administrator gave a temporary password: the person must choose their own first
+   * (routes/password-change.tsx); until then the server refuses everything else.
+   */
+  mustChangePassword: boolean;
 };
 
 /**
@@ -742,6 +748,15 @@ export const api = {
   /** Name, username, email, profile, teams, or deactivated / reactivated (`isActive`). */
   updateUser: (id: string, body: UpdateUserBody) =>
     request<UserResponse>('PATCH', `/users/${encodeURIComponent(id)}`, body),
+  /**
+   * Redefinir senha (administrators): a temporary password the person must change at their next
+   * login; every session of theirs ends.
+   */
+  setTemporaryPassword: (id: string, body: TemporaryPasswordBody) =>
+    request<void>('POST', `/users/${encodeURIComponent(id)}/temporary-password`, body),
+  /** Encerrar sessões (administrators): signs the person out everywhere, password unchanged. */
+  endUserSessions: (id: string) =>
+    request<void>('DELETE', `/users/${encodeURIComponent(id)}/sessions`),
   /** The person's week, Monday first (`isDefault`: never set, 8 hours Monday to Friday). */
   workSchedule: (userId: string) =>
     request<WorkScheduleResponse>('GET', `/users/${encodeURIComponent(userId)}/work-schedule`),

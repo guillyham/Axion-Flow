@@ -1,8 +1,15 @@
 // Browser sessions: the `rr_session` cookie holds a random token; the `sessions` row holds its
 // SHA-256. A session lasts 30 days and slides: a request made with fewer than 15 days left pushes
-// the end to 30 days from that request.
+// the end to 30 days from that request. However often it is used, it never lasts more than 90 days
+// from the login (the absolute lifetime), so a stolen cookie that is kept busy still runs out.
+//
+// A session also ends early: at logout, when the person changes their password (their other
+// sessions), and for every session of the person when an administrator sets or resets their
+// password, ends their sessions, deactivates them or gives them another profile
+// (`revokeSessionsOf`, session-revocation.ts). Each end is a `session.revoked`, which also closes the session's live
+// socket at once (realtime/relay.ts).
 import { sessions, users, type Db } from '@rr/db';
-import { AppError, newId, type Config } from '@rr/shared';
+import { AppError, newId, servesHttps, type Config } from '@rr/shared';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand, executeCommand } from '../commands/bus.js';
@@ -14,16 +21,27 @@ export const SESSION_COOKIE = 'rr_session';
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** A session with less than this left is extended by the request that uses it. */
 export const SESSION_RENEW_BELOW_MS = 15 * 24 * 60 * 60 * 1000;
+/** No session lasts longer than this from its login, however often it is used. */
+export const SESSION_ABSOLUTE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
-/** Options for `reply.setCookie(SESSION_COOKIE, token, …)`. */
-export function sessionCookieOptions(config: Config) {
+/**
+ * Options for `reply.setCookie(SESSION_COOKIE, token, …)`; `lifetimeMs` is how long the session
+ * has left. The cookie is `Secure` in production and whenever PUBLIC_URL is https, whatever
+ * NODE_ENV says: only a plain-http development address leaves it off, where a browser would drop it.
+ */
+export function sessionCookieOptions(config: Config, lifetimeMs: number = SESSION_TTL_MS) {
   return {
     path: '/',
     httpOnly: true,
     sameSite: 'lax' as const,
-    secure: config.nodeEnv === 'production',
-    maxAge: SESSION_TTL_MS / 1000,
+    secure: config.nodeEnv === 'production' || servesHttps(config),
+    maxAge: Math.floor(lifetimeMs / 1000),
   };
+}
+
+/** When a session opened at `createdAt` ends at the latest, used or not. */
+function absoluteEndOf(createdAt: Date): number {
+  return createdAt.getTime() + SESSION_ABSOLUTE_TTL_MS;
 }
 
 const id = z.string().min(1).max(64);
@@ -68,8 +86,10 @@ export const createSessionCommand = defineCommand({
 
 /**
  * `sessions.extend`: the sliding expiry. Runs as the session's user. Moves `expiresAt` to 30 days
- * from now and emits `session.updated`, but only when fewer than 15 days are left; otherwise it
- * changes nothing and emits nothing. A missing, revoked or expired session → `not_found`.
+ * from now, or to the absolute end (90 days from the login) when that comes first, and emits
+ * `session.updated`, but only when fewer than 15 days are left and the end actually moves;
+ * otherwise it changes nothing and emits nothing. A missing, revoked or expired session →
+ * `not_found`.
  */
 export const extendSession = defineCommand({
   name: 'sessions.extend',
@@ -91,8 +111,12 @@ export const extendSession = defineCommand({
     if (session.expiresAt.getTime() - ctx.now.getTime() >= SESSION_RENEW_BELOW_MS) {
       return { expiresAt: session.expiresAt, extended: false };
     }
+    const slidingEnd = ctx.now.getTime() + SESSION_TTL_MS;
+    const expiresAt = new Date(Math.min(slidingEnd, absoluteEndOf(session.createdAt)));
+    if (expiresAt.getTime() <= session.expiresAt.getTime()) {
+      return { expiresAt: session.expiresAt, extended: false };
+    }
 
-    const expiresAt = new Date(ctx.now.getTime() + SESSION_TTL_MS);
     await tx
       .update(sessions)
       .set({ expiresAt, updatedAt: ctx.now })
@@ -176,9 +200,14 @@ export type LiveSession = {
   id: string;
   expiresAt: Date;
   user: { id: string; companyId: string; role: 'admin' | 'manager' | 'member' | 'guest' };
+  /** An administrator reset the password: the person must choose a new one first. */
+  mustChangePassword: boolean;
 };
 
-/** The session a cookie token belongs to, if it is not revoked, not expired and its user is active. */
+/**
+ * The session a cookie token belongs to, if it is not revoked, not expired, not past its absolute
+ * lifetime, and its user is active.
+ */
 export async function findLiveSession(
   db: Db,
   token: string,
@@ -188,12 +217,14 @@ export async function findLiveSession(
     .select({
       id: sessions.id,
       expiresAt: sessions.expiresAt,
+      createdAt: sessions.createdAt,
       revokedAt: sessions.revokedAt,
       userId: users.id,
       companyId: users.companyId,
       role: users.role,
       isActive: users.isActive,
       isBot: users.isBot,
+      mustChangePassword: users.isPasswordChangeRequired,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -203,7 +234,8 @@ export async function findLiveSession(
     row.revokedAt !== null ||
     !row.isActive ||
     row.isBot ||
-    row.expiresAt.getTime() <= now.getTime()
+    row.expiresAt.getTime() <= now.getTime() ||
+    absoluteEndOf(row.createdAt) <= now.getTime()
   ) {
     return null;
   }
@@ -211,5 +243,6 @@ export async function findLiveSession(
     id: row.id,
     expiresAt: row.expiresAt,
     user: { id: row.userId, companyId: row.companyId, role: row.role },
+    mustChangePassword: row.mustChangePassword,
   };
 }

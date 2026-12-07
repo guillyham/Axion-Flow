@@ -17,7 +17,6 @@ import { createUser, userActor } from '../commands/users.js';
 
 export const testConfig: Config = {
   databaseUrl: 'postgresql://unused-in-tests@127.0.0.1:1/unused',
-  sessionSecret: 'test-session-secret-0123456789-abcdefghij',
   publicUrl: 'http://localhost:5173',
   port: 3000,
   companyTimezone: 'America/Sao_Paulo',
@@ -61,6 +60,8 @@ export type TestApp = {
 export async function buildTestApp(
   opts: {
     nodeEnv?: Config['nodeEnv'];
+    /** PUBLIC_URL; default `testConfig.publicUrl` (plain http on localhost). */
+    publicUrl?: string;
     db?: Db;
     secretsKey?: string | null;
     /** The reporting role's URL, so custom reports can run (REPORT_READER_DATABASE_URL). */
@@ -73,6 +74,7 @@ export async function buildTestApp(
   const config: Config = {
     ...testConfig,
     nodeEnv: opts.nodeEnv ?? 'test',
+    publicUrl: opts.publicUrl ?? testConfig.publicUrl,
     filesDir,
     ...(opts.secretsKey === undefined ? {} : { secretsKey: opts.secretsKey }),
     ...(opts.reportReaderDatabaseUrl === undefined

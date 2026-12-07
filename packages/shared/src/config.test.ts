@@ -1,8 +1,7 @@
-import { loadConfig } from './config.js';
+import { loadConfig, servesHttps } from './config.js';
 
 const validEnv = {
   DATABASE_URL: 'postgresql://rr:rr@localhost:5432/rr',
-  SESSION_SECRET: 'x'.repeat(32),
   PUBLIC_URL: 'http://localhost:5173',
   NODE_ENV: 'test',
 };
@@ -22,7 +21,6 @@ test('parses a valid env', () => {
   expect(c.companyTimezone).toBe('America/Sao_Paulo');
   expect(c).toEqual({
     databaseUrl: 'postgresql://rr:rr@localhost:5432/rr',
-    sessionSecret: 'x'.repeat(32),
     publicUrl: 'http://localhost:5173',
     port: 3000,
     companyTimezone: 'America/Sao_Paulo',
@@ -124,17 +122,21 @@ test('reads process.env when called without arguments', () => {
   }
 });
 
-test('rejects a short SESSION_SECRET naming the variable', () => {
-  expect(() => loadConfig({ ...validEnv, SESSION_SECRET: 'short' })).toThrow(/SESSION_SECRET/);
+test('SESSION_SECRET is no longer needed, and an older .env that still sets it keeps working', () => {
+  // Sessions are random tokens stored as SHA-256 hashes: nothing is signed with a secret.
+  expect(() => loadConfig(validEnv)).not.toThrow();
+  const withOldSecret = loadConfig({ ...validEnv, SESSION_SECRET: 'short' });
+  expect(withOldSecret).toEqual(loadConfig(validEnv));
+  expect(JSON.stringify(withOldSecret)).not.toContain('short');
 });
 
 test('never prints a value in the error', () => {
   const message = errorMessage({
     ...validEnv,
-    SESSION_SECRET: 'hunter2-secret',
+    RR_SECRETS_KEY: 'hunter2-secret',
     DATABASE_URL: 'mysql://rr:dbpassword@localhost/rr',
   });
-  expect(message).toMatch(/SESSION_SECRET/);
+  expect(message).toMatch(/RR_SECRETS_KEY/);
   expect(message).toMatch(/DATABASE_URL/);
   expect(message).not.toMatch(/hunter2-secret/);
   expect(message).not.toMatch(/dbpassword/);
@@ -144,7 +146,16 @@ test('lists every invalid variable in one error', () => {
   const message = errorMessage({ ...validEnv, DATABASE_URL: undefined, PUBLIC_URL: undefined });
   expect(message).toMatch(/DATABASE_URL/);
   expect(message).toMatch(/PUBLIC_URL/);
-  expect(message).not.toMatch(/SESSION_SECRET/);
+  expect(message).not.toMatch(/NODE_ENV/);
+});
+
+test('an https PUBLIC_URL is a real deployment whatever NODE_ENV says', () => {
+  for (const NODE_ENV of ['development', 'test', 'production']) {
+    expect(
+      servesHttps(loadConfig({ ...validEnv, NODE_ENV, PUBLIC_URL: 'https://tarefas.example' })),
+    ).toBe(true);
+  }
+  expect(servesHttps(loadConfig({ ...validEnv, NODE_ENV: 'development' }))).toBe(false);
 });
 
 test.each([

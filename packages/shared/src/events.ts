@@ -482,6 +482,11 @@ export const eventPayloads = {
    */
   'user.password_set': z.strictObject({}),
   /**
+   * Configurações › Usuários › Redefinir senha: an administrator gave the person a temporary
+   * password, which they must change at their next login. Never the password or its hash.
+   */
+  'user.password_reset': z.strictObject({}),
+  /**
    * Configurações › Usuários (name, username, email, deactivated or reactivated, the profile
    * fields), Meu perfil (the person's own name, email, language and profile fields), and cleaning
    * stored text (apps/api/src/maintenance/clean-stored-text.ts). Older rows hold only `name`.

@@ -9,7 +9,6 @@
 // Exits non-zero on any failure, and always stops what it started. Never connects to any PostgreSQL
 // server other than the one it starts.
 import { spawn, type ChildProcess } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { createDb, events, runMigrations } from '@rr/db';
@@ -134,7 +133,6 @@ async function main(): Promise<void> {
   const base = `http://127.0.0.1:${port}`;
   const env = {
     DATABASE_URL: postgres.url,
-    SESSION_SECRET: randomBytes(32).toString('hex'),
     PUBLIC_URL: base,
     PORT: String(port),
     HOST: '127.0.0.1',

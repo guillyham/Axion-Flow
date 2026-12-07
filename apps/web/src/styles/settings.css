@@ -1204,6 +1204,35 @@
   gap: var(--space-2);
 }
 
+/* ---------- Acesso: Redefinir senha and Encerrar sessões (PersonAccessSection.tsx) ---------- */
+.person-access__reset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 32rem;
+}
+
+.person-access__reset p {
+  margin: 0;
+}
+
+.person-access__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.person-access__note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.person-access__done {
+  margin: 0;
+  color: var(--color-text-soft);
+}
+
 /* ---------- One person's small calendar (PersonCalendar.tsx) ---------- */
 .person-calendar {
   display: flex;

@@ -81,12 +81,7 @@ describe('environment and secrets', () => {
 
   test('each container gets only the secrets it uses', () => {
     const api = environmentOf('api');
-    for (const secret of [
-      'DATABASE_URL',
-      'SESSION_SECRET',
-      'RR_SECRETS_KEY',
-      'REPORT_READER_DATABASE_URL',
-    ])
+    for (const secret of ['DATABASE_URL', 'RR_SECRETS_KEY', 'REPORT_READER_DATABASE_URL'])
       expect(api, `api: ${secret}`).toContain(secret);
 
     // Webhook signing needs the key; custom reports run only in the API.
@@ -97,7 +92,7 @@ describe('environment and secrets', () => {
     // The migrator applies the schema: no session, encryption or reporting secrets.
     const migrate = environmentOf('migrate');
     expect(migrate).toContain('DATABASE_URL');
-    for (const secret of ['SESSION_SECRET', 'RR_SECRETS_KEY', 'REPORT_READER_DATABASE_URL'])
+    for (const secret of ['RR_SECRETS_KEY', 'REPORT_READER_DATABASE_URL'])
       expect(migrate, `migrate: ${secret}`).not.toContain(secret);
 
     // nginx needs none.

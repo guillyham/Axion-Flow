@@ -99,6 +99,9 @@ export function UsersTab() {
           mayEdit={mayEdit}
           mayBind={mayBind}
           mayToggleActive={mayDeactivate && openPerson.id !== me.data?.id}
+          mayManageAccess={
+            me.data?.profile.isAdministrator === true && openPerson.id !== me.data.id
+          }
           onBack={backToList}
         />
       )}

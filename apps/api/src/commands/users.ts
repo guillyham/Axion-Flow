@@ -1,4 +1,4 @@
-import { assertCanSee, duplicateEntryKey, users } from '@rr/db';
+import { assertCanSee, duplicateEntryKey, users, type Tx } from '@rr/db';
 import {
   actorRoles,
   AppError,
@@ -15,6 +15,7 @@ import {
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { hashPassword, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../auth/passwords.js';
+import { revokeSessionsOf } from '../auth/session-revocation.js';
 import { defineCommand } from './bus.js';
 import { assertMayBind, newPersonProfile, type BindableProfile } from './permission-profiles.js';
 import { assertCan, isAdministrator } from './permissions.js';
@@ -117,44 +118,95 @@ export const createUser = defineCommand({
   },
 });
 
+const passwordInput = z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH);
+
+/**
+ * The person an administrator sets a password for or signs out, locked: only administrators of
+ * the person's company (by their profile, `isAdministrator`) and the system may. Anyone else →
+ * `forbidden`; a person of another company → `not_found`; a bot (which has no password or
+ * session) → `forbidden`.
+ */
+async function lockPersonForAdministrator(tx: Tx, actor: Actor, userId: string) {
+  const allowed =
+    (actor.kind === 'system' || actor.kind === 'user') && (await isAdministrator(tx, actor));
+  if (!allowed) throw new AppError('forbidden', 403);
+
+  const [row] = await tx
+    .select({ id: users.id, isBot: users.isBot })
+    .from(users)
+    .where(and(eq(users.id, userId), eq(users.companyId, actor.companyId)))
+    .for('update');
+  if (!row) throw new AppError('not_found', 404);
+  if (row.isBot) throw new AppError('forbidden', 403, undefined, 'Bots cannot have passwords');
+  return row;
+}
+
 /**
  * Sets a person's password, so they can log in (people imported from Runrun.it come without one).
- * Allowed for administrators of the person's company (by their profile, `isAdministrator`), and
- * for the system (`pnpm dev:test-logins`).
+ * Allowed for administrators of the person's company, and for the system (`pnpm dev:test-logins`)
+ * (`lockPersonForAdministrator`).
  * Input: `{ userId, password }`; the password is hashed while the input is parsed, and the
- * `user.password_set` event holds neither it nor the hash. A person of another company →
- * `not_found`.
+ * `user.password_set` event holds neither it nor the hash. Every session of the person ends: one
+ * opened with the old password must not outlive it.
  */
 export const setPassword = defineCommand({
   name: 'users.setPassword',
   input: z
-    .strictObject({
-      userId: idInput,
-      password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
-    })
+    .strictObject({ userId: idInput, password: passwordInput })
     .transform(async ({ userId, password }) => ({
       userId,
       passwordHash: await hashPassword(password),
     })),
   async run(tx, ctx, input, io): Promise<void> {
-    const { actor } = ctx;
-    const allowed =
-      (actor.kind === 'system' || actor.kind === 'user') && (await isAdministrator(tx, actor));
-    if (!allowed) throw new AppError('forbidden', 403);
-
-    const [row] = await tx
-      .select({ id: users.id, isBot: users.isBot })
-      .from(users)
-      .where(and(eq(users.id, input.userId), eq(users.companyId, actor.companyId)))
-      .for('update');
-    if (!row) throw new AppError('not_found', 404);
-    if (row.isBot) throw new AppError('forbidden', 403, undefined, 'Bots cannot have passwords');
-
+    const row = await lockPersonForAdministrator(tx, ctx.actor, input.userId);
     await tx
       .update(users)
       .set({ passwordHash: input.passwordHash, updatedAt: ctx.now })
       .where(eq(users.id, row.id));
     io.emit({ type: 'user.password_set', entityType: 'user', entityId: row.id, payload: {} });
+    await revokeSessionsOf(tx, ctx.now, io, row.id);
+  },
+});
+
+/**
+ * Configurações › Usuários › Redefinir senha (owner decision 2026-12-07: recovery is an
+ * administrator's reset, there is no email): gives the person a temporary password, ends every one
+ * of their sessions, and makes them choose their own password at their next login
+ * (`is_password_change_required`, cleared by `users.changeOwnPassword`). Who may: as `setPassword`.
+ * Input: `{ userId, password }`, hashed while the input is parsed. Emits `user.password_reset`,
+ * which holds neither the password nor its hash, and a `session.revoked` per ended session.
+ */
+export const resetPassword = defineCommand({
+  name: 'users.resetPassword',
+  input: z
+    .strictObject({ userId: idInput, password: passwordInput })
+    .transform(async ({ userId, password }) => ({
+      userId,
+      passwordHash: await hashPassword(password),
+    })),
+  async run(tx, ctx, input, io): Promise<void> {
+    const row = await lockPersonForAdministrator(tx, ctx.actor, input.userId);
+    await tx
+      .update(users)
+      .set({ passwordHash: input.passwordHash, isPasswordChangeRequired: true, updatedAt: ctx.now })
+      .where(eq(users.id, row.id));
+    io.emit({ type: 'user.password_reset', entityType: 'user', entityId: row.id, payload: {} });
+    await revokeSessionsOf(tx, ctx.now, io, row.id);
+  },
+});
+
+/**
+ * Configurações › Usuários › Encerrar sessões: signs the person out everywhere (a lost laptop, a
+ * cookie that may have leaked) and leaves their password as it is. Who may: as `setPassword`.
+ * Input: `{ userId }`. Emits a `session.revoked` per session that was still open; none open →
+ * nothing changes.
+ */
+export const endSessions = defineCommand({
+  name: 'users.endSessions',
+  input: z.strictObject({ userId: idInput }),
+  async run(tx, ctx, input, io): Promise<void> {
+    const row = await lockPersonForAdministrator(tx, ctx.actor, input.userId);
+    await revokeSessionsOf(tx, ctx.now, io, row.id);
   },
 });
 

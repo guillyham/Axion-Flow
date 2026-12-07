@@ -115,6 +115,12 @@ export const users = pgTable(
     /** The photo's type (`image/png`, `image/jpeg`, `image/webp`, `image/gif`), sent back when it is shown. */
     avatarContentType: varchar('avatar_content_type', { length: 32 }),
     ...timestamps(),
+    /**
+     * An administrator gave the person a temporary password (Configurações › Usuários › Redefinir
+     * senha): until they choose their own, their session can do nothing else. Cleared by
+     * `users.changeOwnPassword`. Added after the baseline (0003), so it comes after the timestamps.
+     */
+    isPasswordChangeRequired: boolean('is_password_change_required').notNull().default(false),
   },
   (t) => [
     unique('users_company_email_unique').on(t.companyId, t.email),
