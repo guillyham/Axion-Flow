@@ -1,10 +1,12 @@
 // The login screen: username and password (there is no email login, decided 2026-11-28). As the
 // user sketched it (2026-11-29): an image fills the screen, and a panel down the right side holds
 // the brand at the top and the form under it. On a narrow screen the panel takes the whole width.
-// The error stays inside the form and is read out by screen readers.
+// The error stays inside the form and is read out by screen readers; after many failed logins it
+// says how long to wait.
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useId, useState, type FormEvent } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api.js';
 import { LogoMark, LogoWordmark } from '../brand/Logo.js';
@@ -31,11 +33,7 @@ export function LoginScreen() {
       queryClient.removeQueries({ queryKey: keys.me });
       await navigate({ to: '/boards' });
     } catch (e) {
-      setError(
-        e instanceof ApiError && (e.code === 'unauthenticated' || e.code === 'validation')
-          ? t('login.invalid')
-          : t('login.failed'),
-      );
+      setError(loginErrorMessage(e, t));
       setBusy(false);
     }
   };
@@ -87,6 +85,25 @@ export function LoginScreen() {
       </div>
     </main>
   );
+}
+
+/**
+ * What the form says when the login fails. After many failed logins the server answers 429 with
+ * the wait in `details.retryAfterSeconds`: the person is told how many minutes, or a few seconds.
+ */
+function loginErrorMessage(error: unknown, t: TFunction): string {
+  if (!(error instanceof ApiError)) return t('login.failed');
+  if (error.code === 'unauthenticated' || error.code === 'validation') return t('login.invalid');
+  if (error.code !== 'rate_limited') return t('login.failed');
+  const waitSeconds = retryAfterSecondsOf(error);
+  if (waitSeconds < 60) return t('login.tooManyAttemptsSoon');
+  return t('login.tooManyAttempts', { count: Math.ceil(waitSeconds / 60) });
+}
+
+function retryAfterSecondsOf(error: ApiError): number {
+  const details = error.details as { retryAfterSeconds?: unknown } | undefined;
+  const seconds = details?.retryAfterSeconds;
+  return typeof seconds === 'number' ? seconds : 0;
 }
 
 /** The Axion Flow mark and wordmark, large, with what the app is for underneath. */

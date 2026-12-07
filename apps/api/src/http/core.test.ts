@@ -121,7 +121,7 @@ describe('OpenAPI', () => {
     const login = doc.paths['/api/v1/auth/login'].post;
     const body = login.requestBody.content['application/json'].schema;
     expect(Object.keys(body.properties).sort()).toEqual(['password', 'username']);
-    expect(Object.keys(login.responses).sort()).toEqual(['204', '400', '401']);
+    expect(Object.keys(login.responses).sort()).toEqual(['204', '400', '401', '429']);
     // A 204 has no body.
     expect(login.responses['204'].content).toBeUndefined();
 

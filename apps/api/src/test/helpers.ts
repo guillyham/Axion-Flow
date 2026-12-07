@@ -28,6 +28,9 @@ export const testConfig: Config = {
   secretsKey: '0123456789abcdef'.repeat(4),
   // Custom reports cannot run unless a test gives the reporting role's URL (buildTestApp).
   reportReaderDatabaseUrl: null,
+  // The default of TRUST_PROXY. `app.inject` connects from 127.0.0.1, so a test can give the
+  // client's address in X-Forwarded-For, or pass `remoteAddress` to connect from elsewhere.
+  trustedProxies: ['loopback', 'uniquelocal'],
 };
 
 /**

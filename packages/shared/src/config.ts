@@ -22,6 +22,13 @@ export type Config = {
    * then custom reports can be saved but not run (the screen explains how to set it up).
    */
   reportReaderDatabaseUrl: string | null;
+  /**
+   * The proxies whose X-Forwarded-For the API believes (TRUST_PROXY): addresses, networks such as
+   * `172.18.0.0/16`, or the names `loopback`, `linklocal` and `uniquelocal` (the private networks,
+   * where Docker puts the bundled nginx). Empty: no proxy is trusted, and the client is the address
+   * of the connection. Default `loopback` and `uniquelocal`.
+   */
+  trustedProxies: string[];
 };
 
 function hasProtocol(value: string, protocols: readonly string[]): boolean {
@@ -42,6 +49,41 @@ function isTimeZone(value: string): boolean {
 }
 
 const required = { error: 'is required' };
+
+const PROXY_NETWORK_NAMES = ['loopback', 'linklocal', 'uniquelocal'];
+
+function isIpv4(value: string): boolean {
+  const parts = value.split('.');
+  return parts.length === 4 && parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255);
+}
+
+function isIpv6(value: string): boolean {
+  return value.includes(':') && /^[0-9a-fA-F:.]+$/.test(value);
+}
+
+/**
+ * One TRUST_PROXY entry: a network name, an address, or a network no wider than /8 (IPv4) or /7
+ * (IPv6, the size of `uniquelocal`). Wider networks, up to `0.0.0.0/0`, would let any client on
+ * the internet choose the address the API sees.
+ */
+function isTrustedProxyEntry(entry: string): boolean {
+  if (PROXY_NETWORK_NAMES.includes(entry)) return true;
+  const [address = '', prefix, ...extra] = entry.split('/');
+  if (extra.length > 0) return false;
+  if (prefix !== undefined && !/^\d{1,3}$/.test(prefix)) return false;
+  const prefixLength = prefix === undefined ? undefined : Number(prefix);
+  if (isIpv4(address))
+    return prefixLength === undefined || (prefixLength >= 8 && prefixLength <= 32);
+  if (isIpv6(address))
+    return prefixLength === undefined || (prefixLength >= 7 && prefixLength <= 128);
+  return false;
+}
+
+/** TRUST_PROXY as a list; `none` is the empty list. */
+function trustedProxyList(value: string): string[] {
+  if (value.trim() === 'none') return [];
+  return value.split(',').map((entry) => entry.trim());
+}
 
 // Keys are the environment variable names. Messages never include the value (secrets end up in logs).
 const envSchema = z.object({
@@ -78,6 +120,15 @@ const envSchema = z.object({
     .string()
     .refine((v) => hasProtocol(v, ['postgres:', 'postgresql:']), 'must be a postgresql:// URL')
     .optional(),
+  TRUST_PROXY: z
+    .string()
+    .default('loopback,uniquelocal')
+    .transform(trustedProxyList)
+    .refine(
+      (entries) => entries.every(isTrustedProxyEntry),
+      'must be none, or a comma-separated list of proxy addresses or networks (like ' +
+        '172.18.0.0/16, at most /8 wide) or the names loopback, linklocal and uniquelocal',
+    ),
 });
 
 type EnvName = keyof typeof envSchema.shape;
@@ -122,5 +173,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     filesDir: e.RR_FILES_DIR,
     secretsKey: e.RR_SECRETS_KEY ?? null,
     reportReaderDatabaseUrl: e.REPORT_READER_DATABASE_URL ?? null,
+    trustedProxies: e.TRUST_PROXY,
   };
 }

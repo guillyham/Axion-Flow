@@ -119,6 +119,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   };
 
   const app = Fastify({
+    // The client address (request.ip: login throttle, logs) comes from X-Forwarded-For only for
+    // the hops that are trusted proxies (TRUST_PROXY; default the private networks, where the
+    // bundled nginx runs). A client connecting from anywhere else is its own address, whatever
+    // header it sends.
+    trustProxy: deps.config.trustedProxies.length > 0 ? deps.config.trustedProxies : false,
     logger:
       deps.config.nodeEnv === 'test'
         ? false

@@ -30,8 +30,28 @@ test('parses a valid env', () => {
     filesDir: '.data/files',
     secretsKey: null,
     reportReaderDatabaseUrl: null,
+    trustedProxies: ['loopback', 'uniquelocal'],
   });
 });
+
+test('TRUST_PROXY names the proxies whose X-Forwarded-For is believed; private networks by default', () => {
+  expect(loadConfig(validEnv).trustedProxies).toEqual(['loopback', 'uniquelocal']);
+  expect(
+    loadConfig({ ...validEnv, TRUST_PROXY: ' 172.18.0.0/16 , 10.1.2.3,fd00::/8 ' }).trustedProxies,
+  ).toEqual(['172.18.0.0/16', '10.1.2.3', 'fd00::/8']);
+  expect(loadConfig({ ...validEnv, TRUST_PROXY: 'loopback' }).trustedProxies).toEqual(['loopback']);
+});
+
+test('TRUST_PROXY=none trusts no proxy: the address of the connection is the client', () => {
+  expect(loadConfig({ ...validEnv, TRUST_PROXY: 'none' }).trustedProxies).toEqual([]);
+});
+
+test.each(['true', '*', 'all', '0.0.0.0/0,10.0.0.0/8', '::/0', 'proxy.example.com', '10.0.0.0/8,'])(
+  'TRUST_PROXY=%s is refused: it would trust any client or names no address',
+  (value) => {
+    expect(errorMessage({ ...validEnv, TRUST_PROXY: value })).toMatch(/- TRUST_PROXY: /);
+  },
+);
 
 test('REPORT_READER_DATABASE_URL is how custom reports log in, optional', () => {
   const url = 'postgresql://rr_report_reader:pw@localhost:5432/rr';

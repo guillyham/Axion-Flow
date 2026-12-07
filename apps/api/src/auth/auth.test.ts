@@ -223,6 +223,9 @@ describe('login', () => {
 
   test('unknown username takes about as long as a wrong password', async () => {
     const timeLogin = async (username: string) => {
+      // Hours apart, so the failed-login pauses (login-throttle.ts) are over and every attempt
+      // checks the password.
+      t.clock.advance(3 * 60 * 60 * 1000);
       const start = performance.now();
       await login(username, 'not the password');
       return performance.now() - start;

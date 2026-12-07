@@ -681,7 +681,11 @@
     "submit": "Entrar",
     "submitting": "Entrando…",
     "invalid": "Usuário ou senha inválidos.",
-    "failed": "Não foi possível entrar. Tente de novo."
+    "failed": "Não foi possível entrar. Tente de novo.",
+    "tooManyAttempts_zero": "Muitas tentativas sem sucesso. Tente de novo em instantes.",
+    "tooManyAttempts_one": "Muitas tentativas sem sucesso. Tente de novo em {{count}} minuto.",
+    "tooManyAttempts_other": "Muitas tentativas sem sucesso. Tente de novo em {{count}} minutos.",
+    "tooManyAttemptsSoon": "Muitas tentativas de entrar agora. Aguarde alguns segundos e tente de novo."
   },
   "boards": {
     "title": "Quadros",
