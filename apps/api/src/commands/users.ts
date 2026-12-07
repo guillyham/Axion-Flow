@@ -62,8 +62,10 @@ export function userActor(user: { id: string; companyId: string; role: Role }): 
  * `profileId` the person gets the built-in profile of their role. Choosing a profile, or any role
  * but member or guest, also needs `people.bind_profiles`; the role must agree with the profile
  * (`assertRoleFitsProfile`); and only an administrator creates an administrator (`assertMayBind`,
- * hardening 2026-12-07). Without a password the user exists but cannot log in. The
- * password is hashed while the input is parsed, before the transaction opens; only the hash goes
+ * hardening 2026-12-07). Without a password the user exists but cannot log in.
+ * `isPasswordChangeRequired` makes the person choose their own password at their first login, as
+ * after `users.resetPassword`: Adicionar usuário sets it, since the administrator who typed the
+ * initial password knows it (owner decision 2026-12-07). The password is hashed while the input is parsed, before the transaction opens; only the hash goes
  * any further. A username taken in any company, or an email taken in this one →
  * `AppError('conflict', 409)` saying which.
  */
@@ -79,6 +81,7 @@ export const createUser = defineCommand({
       password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH).optional(),
       isActive: z.boolean().default(true),
       locale: z.string().min(1).max(16).default('pt-BR'),
+      isPasswordChangeRequired: z.boolean().default(false),
     })
     .transform(async ({ password, email, ...rest }) => ({
       ...rest,
@@ -93,16 +96,20 @@ export const createUser = defineCommand({
     const choosesProfile = input.profileId !== undefined || !INVITED_ROLES.includes(input.role);
     if (choosesProfile) await assertCan(tx, actor, 'people.bind_profiles');
 
-    const { passwordHash, profileId: chosenProfileId, ...rest } = input;
+    const { passwordHash, isPasswordChangeRequired, profileId: chosenProfileId, ...rest } = input;
     const profile = await newPersonProfile(tx, actor, rest.role, chosenProfileId);
     assertRoleFitsProfile(rest.role, profile);
     await assertMayBind(tx, actor, profile, []);
     const fields = { ...rest, profileId: profile.id };
     const user = { id: newId(), companyId: actor.companyId, ...fields };
     try {
-      await tx
-        .insert(users)
-        .values({ ...user, passwordHash, createdAt: ctx.now, updatedAt: ctx.now });
+      await tx.insert(users).values({
+        ...user,
+        passwordHash,
+        isPasswordChangeRequired,
+        createdAt: ctx.now,
+        updatedAt: ctx.now,
+      });
     } catch (error) {
       const takenKey = duplicateEntryKey(error);
       if (takenKey !== null) throw takenError(takenKey);

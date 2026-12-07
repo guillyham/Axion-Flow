@@ -9,7 +9,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
-import { logIn, postJson, seed } from './support/session.js';
+import { createPerson, logIn, postJson, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
 const screenshot = (name: string) =>
@@ -40,7 +40,7 @@ async function expectIconButton(button: Locator, word: string): Promise<void> {
 /** A person with four teams, the made-up teams' names and the person's. */
 async function personWithFourTeams(page: Page) {
   const suffix = Date.now().toString(36);
-  const person = await postJson<{ id: string; name: string }>(page, '/api/v1/users', {
+  const person = await createPerson<{ id: string; name: string }>(page, {
     username: `quatro-equipes-${suffix}`,
     name: `Quatro Equipes ${suffix}`,
     email: `quatro-equipes-${suffix}@example.com`,

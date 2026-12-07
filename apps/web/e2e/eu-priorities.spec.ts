@@ -2,7 +2,7 @@
 // and the order is still there after a reload (the owner's report, 2026-12-03: it was lost). A
 // person of its own, so no other spec's list is reordered.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { getJson, logIn, postJson, postTask, seed } from './support/session.js';
+import { createPerson, getJson, logIn, postJson, postTask, seed } from './support/session.js';
 
 type Task = { number: number; title: string };
 
@@ -15,7 +15,7 @@ async function personWithThreeTasks(page: Page) {
     name: `Prioridades ${suffix}`,
   };
   await logIn(page, seed.userA);
-  const created = await postJson<{ id: string }>(page, '/api/v1/users', {
+  const created = await createPerson<{ id: string }>(page, {
     ...person,
     role: 'member',
   });

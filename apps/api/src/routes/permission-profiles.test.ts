@@ -370,12 +370,14 @@ test('a new person may be created on a chosen profile; otherwise they get their 
     name: 'Estagiária',
     role: 'member',
     profileId: profile.id,
+    password: 'senha-inicial-123',
   });
   expect(chosen.profileId).toBe(profile.id);
   const plain = await ok('admin', 'POST', '/users', {
     username: `gestora-${newId().toLowerCase()}`,
     name: 'Gestora',
     role: 'manager',
+    password: 'senha-inicial-123',
   });
   expect(plain.profileId).toBe((await builtIn('manager')).id);
   const [event] = await eventsOf(chosen.id, 'user.created');

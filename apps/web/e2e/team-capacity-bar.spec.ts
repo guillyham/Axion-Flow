@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
-import { logIn, postJson, postTask, seed } from './support/session.js';
+import { createPerson, logIn, postJson, postTask, seed } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/team-capacity-bar/${name}.png`, import.meta.url));
@@ -28,7 +28,7 @@ const hourEveryDay = {
 type Person = { id: string; name: string };
 
 async function newPerson(page: Page, name: string, stamp: string): Promise<Person> {
-  return postJson<Person>(page, '/api/v1/users', {
+  return createPerson<Person>(page, {
     username: `${name.toLowerCase().replaceAll(' ', '-')}-${stamp}`,
     name: `${name} ${stamp}`,
     role: 'member',

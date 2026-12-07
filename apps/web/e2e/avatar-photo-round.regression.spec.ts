@@ -2,7 +2,7 @@
 // square photo where everyone else has a round avatar. The photo fills the round avatar and is
 // cropped to its circle, like the initials it replaces.
 import { expect, test } from '@playwright/test';
-import { logIn, postJson, postTask, seed } from './support/session.js';
+import { createPerson, logIn, postJson, postTask, seed } from './support/session.js';
 
 /** A 16×16 orange PNG. */
 const PHOTO = Buffer.from(
@@ -18,7 +18,7 @@ test('an assignee photo on a board card is round, like the avatar it sits in', a
     name: `Foto Redonda ${suffix}`,
   };
   await logIn(page, seed.userA);
-  const created = await postJson<{ id: string }>(page, '/api/v1/users', {
+  const created = await createPerson<{ id: string }>(page, {
     ...person,
     role: 'member',
   });

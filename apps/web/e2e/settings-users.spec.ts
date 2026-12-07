@@ -13,7 +13,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 import { fileURLToPath } from 'node:url';
 import { addChip, chip, chipGroup } from './support/chips.js';
 import { lowContrast } from './support/contrast.js';
-import { logIn, postJson, seed } from './support/session.js';
+import { createPerson, logIn, postJson, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
 const screenshot = (name: string) =>
@@ -130,6 +130,12 @@ test('Adicionar usuário opens the person editor empty, with teams and Jornada',
   const usernameBox = editor.getByRole('textbox', { name: 'Usuário da nova pessoa' });
   await expect(usernameBox).toHaveValue('nova');
   await usernameBox.fill(`nova-e2e-${suffix}`);
+  // The initial password is required: Salvar waits for its eight characters.
+  const passwordBox = editor.getByLabel('Senha inicial da nova pessoa');
+  await expect(editor.getByText('Pelo menos 8 caracteres.', { exact: false })).toBeVisible();
+  await passwordBox.fill('1234567');
+  await expect(editor.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
+  await passwordBox.fill(password);
   await addChip(chipGroup(editor, 'Equipes'), 'Adicionar equipe', team.name);
   // The week starts as the default one; Saturday mornings too.
   const week = editor.getByRole('group', { name: `Jornada de ${name}` });
@@ -202,7 +208,7 @@ test('Jornada in one line: the days and one shift; Ajustar um dia opens the tabl
   const suffix = Date.now().toString(36);
   const name = `Linha e2e ${suffix}`;
   await logIn(page, seed.userA);
-  await postJson(page, '/api/v1/users', { username: `linha-e2e-${suffix}`, name, role: 'member' });
+  await createPerson(page, { username: `linha-e2e-${suffix}`, name, role: 'member' });
   const tab = await openTab(await openPanel(page), 'Usuários');
 
   await row(tab, name)
@@ -261,7 +267,7 @@ test('the team filter beside the search shows only that team’s people', async 
   const team = await postJson<{ id: string; name: string }>(page, '/api/v1/teams', {
     name: `Filtro e2e ${suffix}`,
   });
-  const member = await postJson<{ id: string; name: string }>(page, '/api/v1/users', {
+  const member = await createPerson<{ id: string; name: string }>(page, {
     username: `filtro-e2e-${suffix}`,
     name: `Filtrada e2e ${suffix}`,
     role: 'member',
@@ -294,7 +300,7 @@ test('the person editor reads well in dark and light', async ({ page }) => {
   const team = await postJson<{ id: string; name: string }>(page, '/api/v1/teams', {
     name: `Retrato e2e ${suffix}`,
   });
-  const person = await postJson<{ id: string }>(page, '/api/v1/users', {
+  const person = await createPerson<{ id: string }>(page, {
     username: `retrato-e2e-${suffix}`,
     name,
     email: `retrato-e2e-${suffix}@example.com`,
@@ -375,7 +381,7 @@ test('Perfis: Novo perfil and Copiar above the list; the people and Vincular on 
 
 test('Usuários and Equipes’ dual list read well in dark and light', async ({ page }) => {
   await logIn(page, seed.userA);
-  const inactive = await postJson<{ id: string }>(page, '/api/v1/users', {
+  const inactive = await createPerson<{ id: string }>(page, {
     username: `inativa-e2e-${Date.now().toString(36)}`,
     name: 'Inativa e2e',
     role: 'member',

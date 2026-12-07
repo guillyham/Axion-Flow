@@ -8,7 +8,15 @@ import { expect, test, type Browser, type Locator, type Page } from '@playwright
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
 import { pickIn } from './support/pickers.js';
-import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
+import {
+  createPerson,
+  getJson,
+  logIn,
+  people,
+  postJson,
+  postTask,
+  seed,
+} from './support/session.js';
 
 const TEAM = 'Desenvolvimento Mobile e2e';
 /** In the team with nothing in progress anywhere: Ana works on other specs' tasks too. */
@@ -40,8 +48,8 @@ async function setTheme(page: Page, theme: 'dark' | 'light'): Promise<void> {
  */
 async function seedTeam(page: Page, browser: Browser): Promise<void> {
   const { ana, marcio } = await people(page);
-  const newMember = (person: object) =>
-    postJson<{ id: string }>(page, '/api/v1/users', { ...person, role: 'member' });
+  const newMember = (person: { username: string; name: string; password?: string }) =>
+    createPerson<{ id: string }>(page, { ...person, role: 'member' });
   const carla = await newMember(NEWCOMER);
   const renata = await newMember(REQUESTER);
   const bruno = await newMember(WORKER);

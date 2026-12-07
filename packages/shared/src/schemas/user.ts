@@ -32,7 +32,8 @@ export type UserResponse = z.infer<typeof userResponse>;
 
 /**
  * `POST /users`. The username (what the person logs in with) and the optional email are trimmed
- * and lower-cased. Without a password the user exists but cannot log in.
+ * and lower-cased. The initial password is required (owner decision 2026-12-07); the person
+ * chooses their own at their first login, since the administrator who typed it knows it.
  */
 export const createUserBody = z.strictObject({
   username: usernameInput,
@@ -41,7 +42,7 @@ export const createUserBody = z.strictObject({
   role: z.enum(actorRoles),
   /** Default: the built-in profile of `role`. Choosing one also needs `people.bind_profiles`. */
   profileId: idInput.optional(),
-  password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH).optional(),
+  password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
   isActive: z.boolean().optional(),
   locale: z.string().min(1).max(16).optional(),
 });

@@ -1,7 +1,7 @@
 // Real settings persistence and project export controls on an isolated migrated database.
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { logIn, postJson, postTask, seed } from './support/session.js';
+import { createPerson, logIn, postJson, postTask, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 import { PROJECT_TASKS_PAGE_SIZE } from '@rr/shared';
 
@@ -9,7 +9,7 @@ test('company and individual holidays save independently and remain visible afte
   page,
 }) => {
   await logIn(page, seed.userA);
-  const person = await postJson<{ id: string }>(page, '/api/v1/users', {
+  const person = await createPerson<{ id: string }>(page, {
     name: 'Calendar person',
     username: `calendar-${Date.now()}`,
     role: 'member',

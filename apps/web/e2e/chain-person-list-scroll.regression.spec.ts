@@ -3,7 +3,15 @@
 // below the fold could not be picked. The list must stay inside the window and scroll inside to
 // its last person. Runs on the isolated e2e server and its throwaway database.
 import { expect, test } from '@playwright/test';
-import { getJson, logIn, postJson, postTask, seed, typeId } from './support/session.js';
+import {
+  createPerson,
+  getJson,
+  logIn,
+  postJson,
+  postTask,
+  seed,
+  typeId,
+} from './support/session.js';
 
 type Board = { id: string };
 type Task = { number: number };
@@ -26,7 +34,7 @@ test('a step’s Quem faz list opening upwards stays in the window and scrolls t
   const added: { id: string }[] = [];
   for (let index = 1; index <= 10; index += 1) {
     added.push(
-      await postJson<{ id: string }>(page, '/api/v1/users', {
+      await createPerson<{ id: string }>(page, {
         username: `lista-curta-${index}-${stamp}`,
         name: `Pessoa ${index} ${stamp}`,
         role: 'member',

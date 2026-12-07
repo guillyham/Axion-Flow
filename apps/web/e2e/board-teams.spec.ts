@@ -7,7 +7,7 @@ import { expect, test, type Browser, type Locator, type Page } from '@playwright
 import { fileURLToPath } from 'node:url';
 import { addChip, chip, chipGroup } from './support/chips.js';
 import { lowContrast } from './support/contrast.js';
-import { logIn, postJson, seed } from './support/session.js';
+import { createPerson, logIn, postJson, seed } from './support/session.js';
 
 const password = 'uma-senha-longa-e2e';
 const stamp = Date.now().toString(36);
@@ -23,7 +23,7 @@ async function memberOfNewTeam(
   teamName: string,
   personName: string,
 ): Promise<{ team: { id: string }; person: Person }> {
-  const person = await postJson<Person>(admin, '/api/v1/users', {
+  const person = await createPerson<Person>(admin, {
     username: `equipes-e2e-${personName.toLowerCase()}-${stamp}`,
     name: `${personName} e2e`,
     role: 'member',

@@ -57,7 +57,7 @@ export type NewPersonForm = {
   username: string;
   /** Empty: no email (people log in with the username). */
   email: string;
-  /** Empty: no password yet, so the person cannot log in until one is set. */
+  /** The initial password: required, and replaced by the person at their first login. */
   password: string;
   /** Empty: the Membro profile. */
   profileId: string;
@@ -78,9 +78,9 @@ export function newPersonBody(
     name: form.name.trim(),
     username: form.username.trim(),
     role: chosen?.builtInRole ?? 'member',
+    password: form.password,
   };
   if (form.email.trim() !== '') body.email = form.email.trim();
-  if (form.password !== '') body.password = form.password;
   if (chosen && chosen.builtInRole === null) body.profileId = chosen.id;
   return body;
 }

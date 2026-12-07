@@ -27,6 +27,41 @@ export async function postJson<T>(page: Page, path: string, data: unknown): Prom
   return (await res.json()) as T;
 }
 
+/** The password of people a spec adds without saying which. */
+export const PERSON_PASSWORD = 'pessoa-e2e-senha';
+
+/**
+ * Adds a person as Adicionar usuário does (`POST /api/v1/users`), then, as they would at their
+ * first login, replaces the initial password with `password` (PERSON_PASSWORD when not given): the
+ * initial one is temporary (owner decision 2026-12-07), and a spec signs in as people who already
+ * chose theirs. That sign-in runs in a context of its own, so `page` stays as whoever added them.
+ */
+export async function createPerson<T>(
+  page: Page,
+  person: { username: string; password?: string } & Record<string, unknown>,
+): Promise<T> {
+  const password = person.password ?? PERSON_PASSWORD;
+  const initialPassword = `inicial-${password}`;
+  const created = await postJson<T>(page, '/api/v1/users', {
+    ...person,
+    password: initialPassword,
+  });
+  const ownContext = await page.context().browser()!.newContext();
+  try {
+    const login = await ownContext.request.post('/api/v1/auth/login', {
+      data: { username: person.username, password: initialPassword },
+    });
+    expect(login.status(), `first login of ${person.username}`).toBe(204);
+    const chosen = await ownContext.request.post('/api/v1/me/password', {
+      data: { currentPassword: initialPassword, newPassword: password },
+    });
+    expect(chosen.status(), `${person.username} chooses a password`).toBe(204);
+  } finally {
+    await ownContext.close();
+  }
+  return created;
+}
+
 /**
  * Creates a task through `POST /api/v1/tasks`, in the seed's project unless `body` names another:
  * every task belongs to a project (docs/features.md "Projeto obrigatório").

@@ -2,7 +2,15 @@
 import { test, expect } from '@playwright/test';
 import { pickIn } from './support/pickers.js';
 import { fileURLToPath } from 'node:url';
-import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
+import {
+  createPerson,
+  getJson,
+  logIn,
+  people,
+  postJson,
+  postTask,
+  seed,
+} from './support/session.js';
 import type { BoardCapacityResponse } from '@rr/shared';
 import { openCompanySettings } from './support/settings.js';
 
@@ -89,17 +97,13 @@ for (const theme of ['dark', 'light'] as const)
     // Dedicated participants keep other specs' saved schedules from changing these expected hours.
     const password = 'uma-senha-longa-e2e';
     const stamp = Date.now().toString(36);
-    const manager = await postJson<{ id: string; username: string; name: string }>(
-      page,
-      '/api/v1/users',
-      {
-        username: `capacity-manager-${theme}-${stamp}`,
-        name: `Capacity manager ${theme}`,
-        role: 'admin',
-        password,
-      },
-    );
-    const marcio = await postJson<{ id: string; name: string }>(page, '/api/v1/users', {
+    const manager = await createPerson<{ id: string; username: string; name: string }>(page, {
+      username: `capacity-manager-${theme}-${stamp}`,
+      name: `Capacity manager ${theme}`,
+      role: 'admin',
+      password,
+    });
+    const marcio = await createPerson<{ id: string; name: string }>(page, {
       username: `capacity-member-${theme}-${stamp}`,
       name: `Capacity member ${theme}`,
       role: 'member',
@@ -259,7 +263,7 @@ test('a QA participant left out of the sprint capacity is listed apart', async (
   const password = 'uma-senha-longa-e2e';
   const stamp = Date.now().toString(36);
   const newPerson = (name: string, role: string) =>
-    postJson<{ id: string; username: string; name: string }>(page, '/api/v1/users', {
+    createPerson<{ id: string; username: string; name: string }>(page, {
       username: `counted-${name.toLowerCase()}-${stamp}`,
       name: `${name} ${stamp}`,
       role,

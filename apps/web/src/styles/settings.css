@@ -1198,6 +1198,13 @@
   width: 100%;
 }
 
+/* A field's rule, under it (Adicionar usuário's initial password). */
+.person-editor__hint {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  color: var(--color-text-muted);
+}
+
 .person-editor__time-zone .profile-field {
   display: flex;
   flex-direction: column;

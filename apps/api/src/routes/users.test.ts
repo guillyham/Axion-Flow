@@ -301,7 +301,12 @@ describe('every role × every action', () => {
       request: async () => ({
         method: 'POST',
         path: '/users',
-        body: { username: `nova-${newId().toLowerCase()}`, name: 'Nova', role: 'member' },
+        body: {
+          username: `nova-${newId().toLowerCase()}`,
+          name: 'Nova',
+          role: 'member',
+          password: 'senha-inicial-123',
+        },
       }),
     },
     {

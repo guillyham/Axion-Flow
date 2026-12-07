@@ -2805,7 +2805,7 @@
       "optional": "opcional",
       "password": "Senha inicial",
       "newPassword": "Senha inicial da nova pessoa",
-      "passwordHint": "Sem senha, a pessoa só entra depois que alguém definir uma.",
+      "passwordRule": "Pelo menos {{count}} caracteres. No primeiro acesso, a pessoa troca por uma senha só dela.",
       "profile": "Perfil",
       "newProfile": "Perfil da nova pessoa",
       "profileOf": "Perfil de {{name}}",

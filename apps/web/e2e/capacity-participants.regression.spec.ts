@@ -1,7 +1,7 @@
 // Sprint staffing is independent of board access and updates other open capacity panels live.
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { logIn, people, postJson, seed } from './support/session.js';
+import { createPerson, logIn, people, postJson, seed } from './support/session.js';
 
 test('participants can be added and removed inline without removing their board access', async ({
   page,
@@ -10,16 +10,12 @@ test('participants can be added and removed inline without removing their board 
   await logIn(page, seed.userA);
   const { marcio } = await people(page);
   const password = 'uma-senha-longa-e2e';
-  const observer = await postJson<{ id: string; username: string; name: string }>(
-    page,
-    '/api/v1/users',
-    {
-      name: 'Product observer',
-      username: 'product-observer',
-      role: 'member',
-      password,
-    },
-  );
+  const observer = await createPerson<{ id: string; username: string; name: string }>(page, {
+    name: 'Product observer',
+    username: 'product-observer',
+    role: 'member',
+    password,
+  });
   const team = await postJson<{ id: string }>(page, '/api/v1/teams', { name: 'Product observers' });
   await postJson(page, `/api/v1/teams/${team.id}/members`, { userId: observer.id });
   const board = await postJson<{ id: string }>(page, '/api/v1/boards', {

@@ -1353,7 +1353,8 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   `worksHereSince`: o histórico não muda.
 - `users.is_password_change_required` (criada em `0003_password_change_required.sql`): `true`
   depois que um administrador deu uma senha temporária à pessoa em Configurações › Usuários ›
-  Acesso (evento `user.password_reset`, sem a senha); volta a `false` quando ela escolhe a sua
+  Acesso (evento `user.password_reset`, sem a senha), e para quem acabou de ser criado em
+  Adicionar usuário, cuja senha inicial é obrigatória (evento `user.created`); volta a `false` quando ela escolhe a sua
   (`user.password_changed`). Enquanto for `true`, a sessão dela só serve para trocar a senha. Não
   aparece em nenhuma visão `report_*`: é um estado da conta, não algo que se conta numa planilha.
 - `users.is_setup_account` (criada em `0004_setup_account.sql`): `true` só no usuário `admin`

@@ -118,7 +118,9 @@ export const userRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
     },
     async (request, reply) => {
       const actor = requireActor(request);
-      const { result } = await executeCommand(db, { actor, now: now() }, createUser, request.body);
+      // Whoever typed the initial password knows it: the person chooses their own at first login.
+      const input = { ...request.body, isPasswordChangeRequired: true };
+      const { result } = await executeCommand(db, { actor, now: now() }, createUser, input);
       const [user] = await selectUsers(db).where(eq(users.id, result.id));
       return reply.code(201).send(toResponse(user!));
     },

@@ -3,6 +3,7 @@
 // with Excluir, after which the "!" is gone. The e2e server seeds it in a company of its own
 // (support/api-server.ts), so no other spec ever sees its "!".
 import { test, expect, type Page } from '@playwright/test';
+import { createPerson } from './support/session.js';
 
 const ALERT = 'Usuário admin não foi deletado ainda!';
 const owner = { username: 'dona.instalacao', password: 'a senha da dona', name: 'Dona da Empresa' };
@@ -45,10 +46,8 @@ test('the setup account sees only Usuários, makes an administrator, then delete
     items: { id: string; builtInRole: string | null }[];
   };
   const administrador = profiles.items.find((profile) => profile.builtInRole === 'admin')!;
-  const created = await page.request.post('/api/v1/users', {
-    data: { ...owner, role: 'admin', profileId: administrador.id },
-  });
-  expect(created.status(), await created.text()).toBe(201);
+  // Then the owner signs in and replaces the initial password, as at any first login.
+  await createPerson(page, { ...owner, role: 'admin', profileId: administrador.id });
 
   // The new administrator sees the "!" while admin exists.
   const ownerContext = await browser.newContext();

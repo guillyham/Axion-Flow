@@ -54,10 +54,15 @@ describe('newPersonBody', () => {
 
   it('a built-in profile gives its role and is not sent (it is the role’s default)', () => {
     const body = newPersonBody(
-      { name: ' Bia ', username: 'bia', email: '', password: '', profileId: 'gestor' },
+      { name: ' Bia ', username: 'bia', email: '', password: 'senha-inicial', profileId: 'gestor' },
       profiles,
     );
-    expect(body).toEqual({ name: 'Bia', username: 'bia', role: 'manager' });
+    expect(body).toEqual({
+      name: 'Bia',
+      username: 'bia',
+      role: 'manager',
+      password: 'senha-inicial',
+    });
   });
 
   it('a profile of the company’s own is sent, with the Membro role', () => {
@@ -83,7 +88,7 @@ describe('newPersonBody', () => {
 
   it('no profile chosen: a Membro', () => {
     const body = newPersonBody(
-      { name: 'Davi', username: 'davi', email: '', password: '', profileId: '' },
+      { name: 'Davi', username: 'davi', email: '', password: 'senha-inicial', profileId: '' },
       profiles,
     );
     expect(body.role).toBe('member');

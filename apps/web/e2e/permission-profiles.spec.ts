@@ -6,7 +6,7 @@
 // The person and the profile are made here, so the seed's people keep their profiles for the
 // specs that run alongside.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { logIn, postJson, seed } from './support/session.js';
+import { createPerson, logIn, postJson, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
 const password = 'uma-senha-longa-e2e';
@@ -14,11 +14,12 @@ const password = 'uma-senha-longa-e2e';
 /** A member made for this spec, with a password, on the seed's board. */
 async function newPerson(admin: Page): Promise<{ id: string; username: string; name: string }> {
   const username = `perfis-e2e-${Date.now().toString(36)}`;
-  const person = await postJson<{ id: string; username: string; name: string }>(
-    admin,
-    '/api/v1/users',
-    { username, name: 'Pessoa Perfis e2e', role: 'member', password },
-  );
+  const person = await createPerson<{ id: string; username: string; name: string }>(admin, {
+    username,
+    name: 'Pessoa Perfis e2e',
+    role: 'member',
+    password,
+  });
   await postJson(admin, `/api/v1/boards/${seed.boardId}/members`, { userId: person.id });
   return person;
 }

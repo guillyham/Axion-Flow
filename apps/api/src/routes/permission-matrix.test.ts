@@ -196,6 +196,7 @@ const rows: { permission: PermissionKey; action: () => Promise<Action> }[] = [
         username: `convite-${newId().toLowerCase()}`,
         name: 'Convidada',
         role: 'member',
+        password: 'senha-inicial-123',
       },
     }),
   },
@@ -502,7 +503,12 @@ describe('every switch × what only an administrator may do', () => {
       action: async () => ({
         method: 'POST',
         path: '/users',
-        payload: { username: `admin-${newId().toLowerCase()}`, name: 'Nova', role: 'admin' },
+        payload: {
+          username: `admin-${newId().toLowerCase()}`,
+          name: 'Nova',
+          role: 'admin',
+          password: 'senha-inicial-123',
+        },
       }),
     },
     {

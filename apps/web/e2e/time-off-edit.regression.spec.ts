@@ -2,7 +2,7 @@
 // neither removed nor edited: Remover and the row's Salvar did nothing. Both save at once, on
 // their own, and survive a reload.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { logIn, postJson, seed } from './support/session.js';
+import { createPerson, logIn, postJson, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
 /** `day` of this month, as the API takes it (YYYY-MM-DD). */
@@ -32,7 +32,7 @@ test('a Férias e folgas period is edited and removed from the person editor', a
   const suffix = Date.now().toString(36);
   const name = `Folga e2e ${suffix}`;
   await logIn(page, seed.userA);
-  const person = await postJson<{ id: string }>(page, '/api/v1/users', {
+  const person = await createPerson<{ id: string }>(page, {
     username: `folga-e2e-${suffix}`,
     name,
     role: 'member',

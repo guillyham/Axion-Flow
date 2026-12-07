@@ -308,7 +308,9 @@ administra o banco"), and open 5432 only to the addresses that need it.
   everywhere and must choose their own at the next login) or **Encerrar sessões** (signed out
   everywhere, password unchanged). Deactivating a person, or giving them another permission
   profile, also signs them out everywhere at once, open live connections included. An
-  administrator who has lost their own password asks another one, so keep at least two.
+  administrator who has lost their own password asks another one, so keep at least two. A
+  person added in **Adicionar usuário** gets an initial password (required, at least 8
+  characters) and, likewise, chooses their own at the first login.
 
 ## Backups
 

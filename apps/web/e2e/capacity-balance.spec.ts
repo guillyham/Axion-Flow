@@ -8,7 +8,7 @@
 // Screenshots in e2e/screenshots/capacity-balance/.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { logIn, postJson, postTask, seed, typeId } from './support/session.js';
+import { createPerson, logIn, postJson, postTask, seed, typeId } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/capacity-balance/${name}.png`, import.meta.url));
@@ -21,7 +21,7 @@ async function ok(response: Promise<{ ok(): boolean; text(): Promise<string> }>)
 type Person = { id: string; name: string; username: string };
 
 async function person(page: Page, stamp: string, name: string, role = 'member') {
-  return postJson<Person>(page, '/api/v1/users', {
+  return createPerson<Person>(page, {
     username: `balance-${name.toLowerCase()}-${stamp}`,
     name: `${name} ${stamp}`,
     role,

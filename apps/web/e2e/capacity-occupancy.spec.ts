@@ -6,7 +6,7 @@
 // Screenshots in e2e/screenshots/capacity-occupancy/.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { logIn, postJson, postTask, seed } from './support/session.js';
+import { createPerson, logIn, postJson, postTask, seed } from './support/session.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/capacity-occupancy/${name}.png`, import.meta.url));
@@ -53,17 +53,13 @@ for (const theme of ['dark', 'light'] as const)
     const stamp = `${theme}-${Date.now().toString(36)}`;
     const password = 'uma-senha-longa-e2e';
     // A person of their own, so other specs' schedules and tasks never change these hours.
-    const manager = await postJson<{ id: string; username: string; name: string }>(
-      page,
-      '/api/v1/users',
-      {
-        username: `occupancy-manager-${stamp}`,
-        name: `Occupancy manager ${theme}`,
-        role: 'admin',
-        password,
-      },
-    );
-    const felipe = await postJson<{ id: string; name: string }>(page, '/api/v1/users', {
+    const manager = await createPerson<{ id: string; username: string; name: string }>(page, {
+      username: `occupancy-manager-${stamp}`,
+      name: `Occupancy manager ${theme}`,
+      role: 'admin',
+      password,
+    });
+    const felipe = await createPerson<{ id: string; name: string }>(page, {
       username: `occupancy-felipe-${stamp}`,
       name: `Felipe ${theme}`,
       role: 'member',

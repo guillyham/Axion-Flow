@@ -45,7 +45,13 @@ export const companyRoutes: RouteCase[] = [
     [api('routes/org.test.ts'), api('routes/users.test.ts')],
     async () => {
       const username = unique('pessoa-varredura').replace(' ', '-');
-      return { url: '/users', payload: { username, name: 'Pessoa Nova', role: 'member' } };
+      const payload = {
+        username,
+        name: 'Pessoa Nova',
+        role: 'member',
+        password: 'senha-inicial-123',
+      };
+      return { url: '/users', payload };
     },
     outcomes('201 403 403 403 403 201'),
   ),

@@ -1,7 +1,7 @@
 // Capacity stays discoverable before a sprint has work, and settings actions leave the close button clear.
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { logIn, postJson, seed } from './support/session.js';
+import { createPerson, logIn, postJson, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
 test('the company holiday action leaves room for the settings close button', async ({ page }) => {
@@ -61,7 +61,7 @@ test('new boards offer sprint dates and empty charts still show capacity', async
 test('Equipes can open capacity even when the person has no current sprint', async ({ page }) => {
   await logIn(page, seed.userA);
   const stamp = Date.now().toString(36);
-  const person = await postJson<{ id: string; name: string }>(page, '/api/v1/users', {
+  const person = await createPerson<{ id: string; name: string }>(page, {
     username: `capacity-empty-${stamp}`,
     name: `Capacity empty ${stamp}`,
     role: 'member',

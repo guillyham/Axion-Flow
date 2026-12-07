@@ -8,7 +8,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
-import { logIn, postJson, seed } from './support/session.js';
+import { createPerson, logIn, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
 const screenshot = (name: string) =>
@@ -129,7 +129,7 @@ test("a person's schedule and a vacation are saved and shown again after a reloa
   const suffix = Date.now().toString(36);
   const name = `Jornada e2e ${suffix}`;
   await logIn(page, seed.userA);
-  await postJson(page, '/api/v1/users', {
+  await createPerson(page, {
     username: `jornada-e2e-${suffix}`,
     name,
     role: 'member',

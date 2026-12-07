@@ -1,7 +1,7 @@
 // A real saved shift freezes active clocks outside its windows on the board, task and Eu.
 import { expect, test } from '@playwright/test';
 import { weekdays } from '@rr/shared';
-import { getJson, logIn, postJson, postTask, seed } from './support/session.js';
+import { createPerson, getJson, logIn, postJson, postTask, seed } from './support/session.js';
 
 test('play outside a saved shift stays logged and active without counting seconds', async ({
   page,
@@ -13,7 +13,7 @@ test('play outside a saved shift stays logged and active without counting second
     password: 'timer-shift-test-123',
     name: `Shift user ${suffix}`,
   };
-  const user = await postJson<{ id: string }>(page, '/api/v1/users', {
+  const user = await createPerson<{ id: string }>(page, {
     ...account,
     role: 'member',
   });

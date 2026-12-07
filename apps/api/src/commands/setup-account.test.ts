@@ -24,6 +24,8 @@ let setupCookie: string;
 let administratorProfileId: string;
 
 const owner = { username: 'dona', password: 'a senha da dona' };
+/** What the setup account types in Adicionar usuário; the owner then chooses `owner.password`. */
+const ownerInitialPassword = 'senha inicial da dona';
 
 beforeAll(async () => {
   ({ db, drop } = await createTestDb());
@@ -88,7 +90,8 @@ describe('the setup account', () => {
 
   test('makes the company’s own administrator, but never changes its own profile', async () => {
     const created = await call(setupCookie, 'POST', '/users', {
-      ...owner,
+      username: owner.username,
+      password: ownerInitialPassword,
       name: 'Dona',
       role: 'admin',
       profileId: administratorProfileId,
@@ -102,6 +105,14 @@ describe('the setup account', () => {
       profileId: memberProfileId,
     });
     expect(own.statusCode).toBe(403);
+
+    // The initial password is temporary: the owner chooses their own at the first login.
+    const firstCookie = await loginAs(t.app, { ...owner, password: ownerInitialPassword });
+    const chosen = await call(firstCookie, 'POST', '/me/password', {
+      currentPassword: ownerInitialPassword,
+      newPassword: owner.password,
+    });
+    expect(chosen.statusCode, chosen.body).toBe(204);
 
     const ownerCookie = await loginAs(t.app, owner);
     expect((await call(ownerCookie, 'GET', '/boards')).statusCode).toBe(200);
@@ -186,6 +197,7 @@ describe('the setup account', () => {
       username: 'admin',
       name: 'Outro admin',
       role: 'member',
+      password: 'senha-inicial-123',
     });
     expect(again.statusCode, again.body).toBe(201);
     expect(again.json().isSetupAccount).toBe(false);

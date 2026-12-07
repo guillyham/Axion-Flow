@@ -8,7 +8,7 @@
 // as people cross it.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { logIn, postJson, seed } from './support/session.js';
+import { createPerson, logIn, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
 const screenshot = (name: string) =>
@@ -44,7 +44,7 @@ test('Redefinir senha: the person is signed out and must choose a new password',
   const username = `recuperacao-e2e-${suffix}`;
   const name = `Rita Recuperação ${suffix}`;
   await logIn(page, seed.userA);
-  await postJson(page, '/api/v1/users', {
+  await createPerson(page, {
     username,
     name,
     role: 'member',
@@ -93,7 +93,7 @@ test('Encerrar sessões signs the person out and keeps their password', async ({
   const username = `sessoes-e2e-${suffix}`;
   const name = `Sérgio Sessões ${suffix}`;
   await logIn(page, seed.userA);
-  await postJson(page, '/api/v1/users', {
+  await createPerson(page, {
     username,
     name,
     role: 'member',

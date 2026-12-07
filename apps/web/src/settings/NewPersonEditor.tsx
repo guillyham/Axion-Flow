@@ -1,14 +1,15 @@
 // Nova pessoa: "Adicionar usuário" in Configurações › Usuários opens the person editor empty, in
 // place of the list (owner choice U3, 2026-12-03), so adding someone looks like editing them: name,
 // username (it follows the name until typed), email, initial password and profile, then the teams
-// and Jornada. Férias e folgas come once the person exists, when they are opened.
+// and Jornada. The initial password is required, with its minimum length written under it, and the
+// person replaces it at their first login (owner decision 2026-12-07). Férias e folgas come once the person exists, when they are opened.
 //
 // Inviting needs `people.invite`; teams and Jornada need `people.edit` too, so they show only to
 // those who may set them. The server takes a new person in one request and their teams and week in
 // two more; if one of those fails, Salvar tries again without making the person twice.
 import type { PermissionProfileResponse, TeamResponse, UserResponse } from '@rr/shared';
-import { usernamesFromName } from '@rr/shared';
-import { useRef, useState } from 'react';
+import { PASSWORD_MIN_LENGTH, usernamesFromName } from '@rr/shared';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
 import { SelectBox } from '../components/SelectBox.js';
@@ -42,6 +43,7 @@ export function NewPersonEditor({
   onBack: () => void;
 }) {
   const { t } = useTranslation();
+  const passwordRuleId = useId();
   const [form, setForm] = useState(EMPTY_FORM);
   // Until the username is typed, it follows the name ("Ana Souza" → "ana.souza").
   const [isUsernameTyped, setIsUsernameTyped] = useState(false);
@@ -62,6 +64,7 @@ export function NewPersonEditor({
   const canSave =
     filled.name.trim() !== '' &&
     filled.username.trim() !== '' &&
+    form.password.length >= PASSWORD_MIN_LENGTH &&
     !week.hasProblems &&
     !save.isPending;
 
@@ -107,16 +110,21 @@ export function NewPersonEditor({
               onChange={(event) => set({ email: event.target.value })}
             />
           </Field>
-          <Field label={`${t('settings.users.password')} (${t('settings.users.optional')})`}>
+          <Field label={t('settings.users.password')}>
             <input
               className="input"
               type="password"
+              required
+              minLength={PASSWORD_MIN_LENGTH}
               aria-label={t('settings.users.newPassword')}
-              title={t('settings.users.passwordHint')}
+              aria-describedby={passwordRuleId}
               autoComplete="new-password"
               value={form.password}
               onChange={(event) => set({ password: event.target.value })}
             />
+            <span id={passwordRuleId} className="person-editor__hint">
+              {t('settings.users.passwordRule', { count: PASSWORD_MIN_LENGTH })}
+            </span>
           </Field>
           {profiles.length > 0 && (
             <Field label={t('settings.users.profile')}>

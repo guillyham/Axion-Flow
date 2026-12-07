@@ -3,7 +3,15 @@
 // control on screen; when the task's owner ticks "pode editar" for them, their controls appear
 // live and saving works; unticking hides them again. The follower cannot see the task's board.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
+import {
+  createPerson,
+  getJson,
+  logIn,
+  people,
+  postJson,
+  postTask,
+  seed,
+} from './support/session.js';
 
 const password = 'uma-senha-longa-e2e';
 
@@ -13,11 +21,12 @@ type Setup = { owner: Page; follower: Page; number: number; title: string; follo
 async function followedTask(page: Page, browser: Browser, name: string): Promise<Setup> {
   const stamp = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   await logIn(page, seed.userA);
-  const person = await postJson<{ id: string; username: string; name: string }>(
-    page,
-    '/api/v1/users',
-    { username: `edita-e2e-${stamp}`, name: `${name} ${stamp}`, role: 'member', password },
-  );
+  const person = await createPerson<{ id: string; username: string; name: string }>(page, {
+    username: `edita-e2e-${stamp}`,
+    name: `${name} ${stamp}`,
+    role: 'member',
+    password,
+  });
   const board = await postJson<{ id: string }>(page, '/api/v1/boards', {
     name: `Quadro fechado ${stamp}`,
   });

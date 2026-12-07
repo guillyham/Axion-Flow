@@ -191,7 +191,12 @@ describe('users', () => {
   test('an admin creates a user without an email', async () => {
     const username = `sem-email-${newId().toLowerCase()}`;
     const { status, body } = await writing(1, () =>
-      call('admin', 'POST', '/users', { username, name: 'Sem Email', role: 'member' }),
+      call('admin', 'POST', '/users', {
+        username,
+        name: 'Sem Email',
+        role: 'member',
+        password: 'senha-inicial-123',
+      }),
     );
     expect(status).toBe(201);
     expect(body).toMatchObject({ username, email: null });
@@ -205,6 +210,7 @@ describe('users', () => {
           username: `x-${newId().toLowerCase()}`,
           name: 'Não entra',
           role: 'member',
+          password: 'senha-inicial-123',
         }),
       );
       expect(status).toBe(403);
@@ -214,7 +220,12 @@ describe('users', () => {
 
   test('a taken username or email → 409; a bad body → 400', async () => {
     const takenUsername = await writing(0, () =>
-      call('admin', 'POST', '/users', { username: member.username, name: 'Cópia', role: 'member' }),
+      call('admin', 'POST', '/users', {
+        username: member.username,
+        name: 'Cópia',
+        role: 'member',
+        password: 'senha-inicial-123',
+      }),
     );
     expect(takenUsername.status).toBe(409);
     const takenEmail = await writing(0, () =>
@@ -223,16 +234,24 @@ describe('users', () => {
         email: member.email,
         name: 'Cópia',
         role: 'member',
+        password: 'senha-inicial-123',
       }),
     );
     expect(takenEmail.status).toBe(409);
     for (const payload of [
-      { name: 'X', role: 'member' },
-      { username: 'com espaço', name: 'X', role: 'member' },
-      { username: 'ana@example.com', name: 'X', role: 'member' },
-      { username: 'novo', email: 'sem-arroba', name: 'X', role: 'member' },
-      { username: 'novo', name: 'X', role: 'dono' },
+      { name: 'X', role: 'member', password: 'senha-inicial-123' },
+      { username: 'com espaço', name: 'X', role: 'member', password: 'senha-inicial-123' },
+      { username: 'ana@example.com', name: 'X', role: 'member', password: 'senha-inicial-123' },
+      {
+        username: 'novo',
+        email: 'sem-arroba',
+        name: 'X',
+        role: 'member',
+        password: 'senha-inicial-123',
+      },
+      { username: 'novo', name: 'X', role: 'dono', password: 'senha-inicial-123' },
       { username: 'novo', name: 'X', role: 'member', passwordHash: 'x' },
+      { username: 'novo', name: 'X', role: 'member' },
     ]) {
       const bad = await writing(0, () => call('admin', 'POST', '/users', payload));
       expect(bad.status).toBe(400);
@@ -756,7 +775,12 @@ describe('service tokens', () => {
     expect(event).toMatchObject({ type: 'client.created', actorType: 'service' });
     // Creating users stays with admins.
     const user = await writing(0, () =>
-      call(writer, 'POST', '/users', { username: 'robo', name: 'Robô', role: 'member' }),
+      call(writer, 'POST', '/users', {
+        username: 'robo',
+        name: 'Robô',
+        role: 'member',
+        password: 'senha-inicial-123',
+      }),
     );
     expect(user.status).toBe(403);
   });

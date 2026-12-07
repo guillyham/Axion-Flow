@@ -8,7 +8,15 @@
 // Screenshots, dark and light, in e2e/screenshots/task-open-preference/.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
+import {
+  createPerson,
+  getJson,
+  logIn,
+  people,
+  postJson,
+  postTask,
+  seed,
+} from './support/session.js';
 
 /** Named to come last on Equipes, after the two teams below, so the page has to scroll to it. */
 const TEAM = 'Zz Abrir tarefas e2e';
@@ -46,7 +54,7 @@ async function createTeam(page: Page, name: string, memberIds: string[]): Promis
  */
 async function seedViews(page: Page): Promise<void> {
   const { ana, marcio } = await people(page);
-  const lia = await postJson<{ id: string }>(page, '/api/v1/users', { ...WORKER, role: 'member' });
+  const lia = await createPerson<{ id: string }>(page, { ...WORKER, role: 'member' });
   const memberIds = [ana.id, marcio.id, lia.id];
   for (const name of TEAMS_ABOVE) await createTeam(page, name, memberIds);
   const teamId = await createTeam(page, TEAM, memberIds);

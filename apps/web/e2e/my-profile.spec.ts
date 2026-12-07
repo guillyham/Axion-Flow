@@ -10,7 +10,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
-import { logIn, postJson, seed } from './support/session.js';
+import { createPerson, logIn, seed } from './support/session.js';
 import { companySettingsButton, openCompanySettings } from './support/settings.js';
 
 const screenshot = (name: string) =>
@@ -43,7 +43,7 @@ async function logInAsNewPerson(page: Page, label: string): Promise<NewPerson> {
     name: `Pessoa ${label} ${suffix}`,
   };
   await logIn(page, seed.userA);
-  await postJson(page, '/api/v1/users', { ...person, role: 'member' });
+  await createPerson(page, { ...person, role: 'member' });
   await page.request.post('/api/v1/auth/logout');
   await logIn(page, person);
   return person;
