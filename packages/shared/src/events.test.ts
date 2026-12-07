@@ -13,6 +13,7 @@ test('the foundation catalogue has a payload schema for every event type', () =>
       'company.holiday_updated',
       'company.holiday_removed',
       'user.password_set',
+      'user.password_reset',
       'user.password_changed',
       'user.photo_changed',
       'user.updated',

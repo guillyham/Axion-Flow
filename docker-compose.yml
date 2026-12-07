@@ -3,7 +3,7 @@
 #
 # External PostgreSQL is the default; --profile with-postgres enables the optional trial server. Values come
 # from the shell or a `.env` next to this file:
-#   DATABASE_URL, SESSION_SECRET, PUBLIC_URL, RR_SECRETS_KEY (required); COMPANY_TIMEZONE, WEB_PORT,
+#   DATABASE_URL, PUBLIC_URL, RR_SECRETS_KEY (required); COMPANY_TIMEZONE, WEB_PORT,
 #   WEB_BIND_ADDRESS (optional: 127.0.0.1 by default, for an HTTPS proxy on the same machine),
 #   MIGRATOR_DATABASE_URL (optional: the migrator user, see docs/deployment.md; DATABASE_URL
 #   when unset), REPORT_READER_DATABASE_URL (optional: the spreadsheet user, for Relatórios ›
@@ -25,10 +25,10 @@ x-database: &database
   COMPANY_TIMEZONE: ${COMPANY_TIMEZONE:-America/Sao_Paulo}
   NODE_ENV: ${RR_DOCKER_NODE_ENV:-production}
 
-# What the api and the worker use besides (the migrator needs none of it). SESSION_SECRET and
-# PUBLIC_URL are required by the configuration both of them load.
+# What the api and the worker use besides (the migrator needs none of it). PUBLIC_URL is required
+# by the configuration both of them load. (SESSION_SECRET is no longer used: an old `.env` may keep
+# it, and nothing reads it.)
 x-app: &app
-  SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET, at least 32 random characters}
   PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL, the address people open the app at}
   # Encrypts the SMTP password, profile API credentials and webhook secrets; keep it with the
   # database backups.

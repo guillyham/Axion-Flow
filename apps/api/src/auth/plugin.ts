@@ -7,6 +7,9 @@
 //   are required; Authorization takes precedence, then the pair, then a session cookie.
 // - otherwise the `rr_session` cookie.
 //
+// Before any of that, a request that would change something with the cookie must come from the
+// app's own pages (request-origin.ts): another site's page gets 403 `cross_origin_request`.
+//
 // Every request reads the database, so a logout, a revoked token or a deactivated user takes
 // effect on the very next request. A request without valid credentials is not refused here:
 // `request.actor` stays null and the route decides (`requireActor`).
@@ -14,7 +17,9 @@
 // Once the request is authenticated, before its body is validated, this plugin also refuses what
 // the credential may never do, whatever the route: an API token acting beyond its scopes
 // (token-scopes.ts), anything but a browser session on a route marked `requiresBrowserSession`,
-// and a bot or read-only profile changing data.
+// a session whose person must first replace a temporary password (403 `password_change_required`,
+// except on the routes marked `allowedDuringPasswordChange`), and a bot or read-only profile
+// changing data.
 import { permissionProfiles, users, type Db } from '@rr/db';
 import { and, eq } from 'drizzle-orm';
 import { AppError, type Actor, type Config } from '@rr/shared';
@@ -29,6 +34,7 @@ import {
   SESSION_RENEW_BELOW_MS,
   sessionCookieOptions,
 } from './sessions.js';
+import { assertNotCrossOriginWrite } from './request-origin.js';
 import { missingScope, SAFE_METHODS } from './token-scopes.js';
 import { findLiveApiToken, type LiveApiToken } from './tokens.js';
 import { findProfileApiUser } from './profile-credentials.js';
@@ -36,7 +42,8 @@ import { findProfileApiUser } from './profile-credentials.js';
 /** How the request authenticated. One of session, token or profileCredentials is set. */
 export type RequestAuth = {
   actor: Actor;
-  session: { id: string } | null;
+  /** `mustChangePassword`: an administrator reset the password, and the person has not changed it. */
+  session: { id: string; mustChangePassword: boolean } | null;
   token: { id: string; kind: 'personal' | 'service'; scopes: string[] } | null;
   profileCredentials?: { userId: string };
 };
@@ -51,6 +58,11 @@ declare module 'fastify' {
      * leaked credential cannot make itself a successor that outlives its revocation.
      */
     requiresBrowserSession?: boolean;
+    /**
+     * What a person who must replace a temporary password may still do: read who they are, change
+     * the password, sign out. Every other route refuses their session until then.
+     */
+    allowedDuringPasswordChange?: boolean;
   }
   interface FastifyRequest {
     /** Who is making the request, or null when it carries no valid credentials. */
@@ -90,6 +102,12 @@ export const authPlugin = fp<AuthPluginOptions>(
       if (request.routeOptions.config.requiresBrowserSession === true && auth.session === null) {
         throw new AppError('session_required', 403);
       }
+      if (
+        auth.session?.mustChangePassword === true &&
+        request.routeOptions.config.allowedDuringPasswordChange !== true
+      ) {
+        throw new AppError('password_change_required', 403);
+      }
       if (auth.token === null) return;
       const scope = missingScope(auth.token.scopes, request.method);
       if (scope !== null) {
@@ -124,6 +142,7 @@ export const authPlugin = fp<AuthPluginOptions>(
     });
 
     app.addHook('onRequest', async (request, reply) => {
+      assertNotCrossOriginWrite(request, config.publicUrl);
       const header = request.headers.authorization;
       if (header !== undefined) {
         const bearer = bearerToken(header);
@@ -171,8 +190,10 @@ export const authPlugin = fp<AuthPluginOptions>(
             sessionId: session.id,
           });
           // The browser's copy would otherwise run out on the original date.
-          if (result.extended)
-            reply.setCookie(SESSION_COOKIE, cookie, sessionCookieOptions(config));
+          if (result.extended) {
+            const lifetimeMs = result.expiresAt.getTime() - at.getTime();
+            reply.setCookie(SESSION_COOKIE, cookie, sessionCookieOptions(config, lifetimeMs));
+          }
         } catch (error) {
           // Logged out between the lookup and the extension: not authenticated after all.
           if (error instanceof AppError && error.code === 'not_found') return;
@@ -180,7 +201,11 @@ export const authPlugin = fp<AuthPluginOptions>(
         }
       }
 
-      request.auth = { actor, session: { id: session.id }, token: null };
+      request.auth = {
+        actor,
+        session: { id: session.id, mustChangePassword: session.mustChangePassword },
+        token: null,
+      };
       request.actor = actor;
     });
   },

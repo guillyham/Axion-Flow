@@ -3,7 +3,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { canUseBotMcp } from '@rr/db';
 import { createAxionMcpServer } from '@rr/mcp/server';
 import { ApiReadError, MCP_RESPONSE_BYTES_MAX, type ReadOnlyApi } from '@rr/mcp/api-client';
-import { AppError } from '@rr/shared';
+import { AppError, servesHttps } from '@rr/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { RouteDeps } from '../app.js';
@@ -47,9 +47,12 @@ export const mcpRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, con
         throw new AppError('forbidden', 403);
       }
       const local = ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
+      // Local host names are accepted only on a plain-http development install: never in
+      // production, nor on an https PUBLIC_URL whatever NODE_ENV says (a trial .env reused).
+      const isLocalDevelopment = config.nodeEnv !== 'production' && !servesHttps(config);
       if (
         (origin && origin !== publicUrl.origin) ||
-        (hostname !== publicUrl.hostname && !(config.nodeEnv !== 'production' && local))
+        (hostname !== publicUrl.hostname && !(isLocalDevelopment && local))
       )
         throw new AppError('forbidden', 403);
       const headers = {

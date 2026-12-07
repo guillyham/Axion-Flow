@@ -5,20 +5,24 @@ import {
   idParams,
   pageOf,
   pageQuery,
+  temporaryPasswordBody,
   updateUserBody,
   userResponse,
   type UserResponse,
 } from '@rr/shared';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
 import type { RouteDeps } from '../app.js';
 import { requireActor } from '../auth/plugin.js';
 import { executeCommand } from '../commands/bus.js';
 import { profileColumns, profileResponseOf } from '../commands/profile-fields.js';
 import { updateUser } from '../commands/user-edit.js';
-import { createUser } from '../commands/users.js';
+import { createUser, endSessions, resetPassword } from '../commands/users.js';
 import { errorResponse } from '../http/errors.js';
 import { afterCursor, pageResponse, parsePage } from '../http/pagination.js';
+
+const noContent = z.null().describe('No content');
 
 type UserRow = Awaited<ReturnType<ReturnType<typeof selectUsers>['execute']>>[number];
 
@@ -149,6 +153,53 @@ export const userRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
       });
       const [user] = await selectUsers(db).where(eq(users.id, request.params.id));
       return toResponse(user!);
+    },
+  );
+
+  // Configurações › Usuários › Redefinir senha, for administrators (403 for everybody else): the
+  // person gets the temporary password, is signed out everywhere, and must choose their own at
+  // their next login. Only from a browser session: an API token cannot take over an account.
+  app.post(
+    '/users/:id/temporary-password',
+    {
+      config: { requiresBrowserSession: true },
+      schema: {
+        params: idParams,
+        body: temporaryPasswordBody,
+        response: {
+          204: noContent,
+          400: errorResponse,
+          401: errorResponse,
+          403: errorResponse,
+          404: errorResponse,
+        },
+      },
+    },
+    async (request, reply) => {
+      const actor = requireActor(request);
+      await executeCommand(db, { actor, now: now() }, resetPassword, {
+        userId: request.params.id,
+        password: request.body.password,
+      });
+      return reply.code(204).send(null);
+    },
+  );
+
+  // Configurações › Usuários › Encerrar sessões, for administrators: signs the person out
+  // everywhere, password unchanged. Only from a browser session, like the reset.
+  app.delete(
+    '/users/:id/sessions',
+    {
+      config: { requiresBrowserSession: true },
+      schema: {
+        params: idParams,
+        response: { 204: noContent, 401: errorResponse, 403: errorResponse, 404: errorResponse },
+      },
+    },
+    async (request, reply) => {
+      const actor = requireActor(request);
+      await executeCommand(db, { actor, now: now() }, endSessions, { userId: request.params.id });
+      return reply.code(204).send(null);
     },
   );
 };

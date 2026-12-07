@@ -10,7 +10,7 @@ export {
   descriptionEditResponse,
 } from './schemas/description-edit.js';
 export type { DescriptionEditResponse } from './schemas/description-edit.js';
-export { loadConfig } from './config.js';
+export { loadConfig, servesHttps } from './config.js';
 export type { Config } from './config.js';
 export { AppError, appErrorCodes, appErrorStatus } from './errors.js';
 export type { AppErrorCode } from './errors.js';
@@ -45,6 +45,7 @@ export type { Page, PageQuery, PageQueryInput } from './schemas/pagination.js';
 export { idInput, idParams, nameInput } from './schemas/common.js';
 export {
   changePasswordBody,
+  temporaryPasswordBody,
   createUserBody,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -54,6 +55,7 @@ export {
 } from './schemas/user.js';
 export type {
   ChangePasswordBody,
+  TemporaryPasswordBody,
   CreateUserBody,
   UpdateUserBody,
   UserResponse,

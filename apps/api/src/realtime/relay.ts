@@ -29,6 +29,10 @@
 // - `session.revoked` / `api_token.revoked` close the connections of that session or token with
 //   4401. Every api process tails the table, so every process closes its own. They are never
 //   sent to anyone. As a safety net every connection's credential is looked up again on a timer.
+// - A person deactivated or moved to another profile (`user.updated`, `user.profile_assigned`)
+//   has their sessions ended by the same command, which closes those sockets as above; their
+//   other connections (API tokens, profile pairs) are looked up again at once rather than at the
+//   next timer, so they close, or act with the new role, straight away.
 import { canSee, notifications, type Db } from '@rr/db';
 import type { Actor, EventPayload, NotificationResponse, StoredEvent } from '@rr/shared';
 import { eq } from 'drizzle-orm';
@@ -112,6 +116,9 @@ export type RelayOptions = {
   revalidateMs?: number;
   onError?: (error: unknown) => void;
 };
+
+/** Events after which the person's own connections are looked up again at once. */
+const IDENTITY_EVENTS = new Set(['user.updated', 'user.profile_assigned']);
 
 /** Events after which open screens read permissions again (spec §23: no logout needed). */
 const PERMISSION_EVENTS = new Set([
@@ -257,6 +264,30 @@ export function createRelay({ db, feed, revalidateMs = 60_000, onError }: RelayO
     }
   }
 
+  /** Looks the connection's credential up again: keeps it with the actor now, or drops it. */
+  async function revalidate(connection: LiveConnection): Promise<void> {
+    try {
+      const actor = await connection.revalidate();
+      // Gone while the question was out.
+      if (!connections.has(connection)) return;
+      if (actor === null) drop(connection);
+      else connection.actor = actor;
+    } catch (error) {
+      // The database did not answer: the connection stays, and so does the next try.
+      report(error);
+    }
+  }
+
+  /** Looks up again, at once, every connection of the person an event is about. */
+  async function revalidatePerson(event: StoredEvent): Promise<void> {
+    const personId = event.entityId.toUpperCase();
+    for (const connection of [...connections.keys()]) {
+      const { actor } = connection;
+      if (actor.companyId !== event.companyId || actor.userId?.toUpperCase() !== personId) continue;
+      await revalidate(connection);
+    }
+  }
+
   /** Events are relayed one after the other, so every socket gets them in feed order. */
   let queue: Promise<void> = Promise.resolve();
   const stopFeed = feed.subscribe((event) => {
@@ -266,6 +297,9 @@ export function createRelay({ db, feed, revalidateMs = 60_000, onError }: RelayO
         drop(connection);
       }
       return;
+    }
+    if (IDENTITY_EVENTS.has(event.type)) {
+      queue = queue.then(() => revalidatePerson(event)).catch(report);
     }
     queue = queue.then(() => relayOnCompanyTopic(event)).catch(report);
     if (event.type === 'notification.created') {
@@ -297,14 +331,7 @@ export function createRelay({ db, feed, revalidateMs = 60_000, onError }: RelayO
   async function revalidateAll(): Promise<void> {
     for (const connection of [...connections.keys()]) {
       if (!connections.has(connection)) continue;
-      try {
-        const actor = await connection.revalidate();
-        if (actor === null) drop(connection);
-        else connection.actor = actor;
-      } catch (error) {
-        // The database did not answer: the connection stays, and so does the next try.
-        report(error);
-      }
+      await revalidate(connection);
     }
   }
   const timer = setInterval(() => {

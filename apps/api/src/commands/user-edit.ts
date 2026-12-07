@@ -6,6 +6,11 @@
 //
 // Guard rules (user request 2026-11-29): nobody deactivates themself, and the company always
 // keeps at least one active Administrador (the same `last_administrator` rule as Perfis, §23).
+//
+// Deactivating a person ends every one of their sessions (and so closes their live sockets) at
+// once, so reactivating them later never brings an old session back. A new profile does the same
+// (bindToProfile).
+
 import {
   assertCanSee,
   builtInProfileId,
@@ -18,6 +23,7 @@ import {
 import { AppError, idInput, updateUserBody, type Actor, type PermissionKey } from '@rr/shared';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { revokeSessionsOf } from '../auth/session-revocation.js';
 import { defineCommand, type CommandContext, type CommandIO } from './bus.js';
 import { changedFields } from './changes.js';
 import { assertAdministratorRemains, assertMayBind, bindToProfile } from './permission-profiles.js';
@@ -210,6 +216,9 @@ export const updateUser = defineCommand({
     const { changes } = input;
     await assertGuardRules(tx, actor, person, changes);
     await writeFields(tx, ctx, io, person, changes);
+    if (changes.isActive === false && person.isActive) {
+      await revokeSessionsOf(tx, ctx.now, io, person.id);
+    }
     if (changes.profileId !== undefined) {
       await assignProfile(tx, ctx, io, person, changes.profileId);
     }

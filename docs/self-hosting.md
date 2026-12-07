@@ -22,6 +22,7 @@ machine or elsewhere. The optional `with-postgres` profile is meant for a local 
 - [4. Start it](#4-start-it)
 - [5. HTTPS in front](#5-https-in-front)
 - [6. Spreadsheets (optional)](#6-spreadsheets-optional)
+- [Sign-in and sessions](#sign-in-and-sessions)
 - [Backups](#backups)
 - [Updating](#updating)
 - [First-deployment checklist](#first-deployment-checklist)
@@ -86,11 +87,9 @@ below are placeholders:
 DATABASE_URL=postgresql://rr:app-password@host.docker.internal:5432/rr?sslmode=verify-full&sslrootcert=/run/rr-db-ca/ca.crt
 MIGRATOR_DATABASE_URL=postgresql://rr_migrator:migrator-password@host.docker.internal:5432/rr?sslmode=verify-full&sslrootcert=/run/rr-db-ca/ca.crt
 
-# The address people open. Must be https: production cookies are HTTPS-only.
+# The address people open. Must be https: with an https address the session cookie is HTTPS-only.
 PUBLIC_URL=https://tasks.example.com
 
-# openssl rand -hex 32   (at least 32 characters)
-SESSION_SECRET=
 # openssl rand -hex 32   (exactly 64 hex characters). Encrypts the SMTP password, profile API
 # credentials and webhook secrets. Keep a copy in the password manager, apart from the backups:
 # if it changes or is lost, those cannot be read.
@@ -104,7 +103,9 @@ WEB_BIND_ADDRESS=127.0.0.1
 ```
 
 A password with `@`, `:`, `/` or `#` must be URL-encoded in the two URLs. Every variable is listed
-in the [README](../README.md#environment-variables).
+in the [README](../README.md#environment-variables). Older versions also asked for
+`SESSION_SECRET`; nothing reads it any more (a session is a random token, stored only as a hash),
+so an existing `.env` may keep it or drop it.
 
 ## 4. Start it
 
@@ -204,6 +205,25 @@ Run it again after upgrading from a version without those limits.
 
 Then hand out the connection details as [`database.md`](database.md) describes ("Para quem
 administra o banco"), and open 5432 only to the addresses that need it.
+
+## Sign-in and sessions
+
+- **A session** is a random token in an `HttpOnly`, `SameSite=Lax` cookie; the database keeps only
+  its SHA-256. The cookie is `Secure` whenever `PUBLIC_URL` is https, and always in production. A
+  session lasts 30 days and is extended while it is used, but never beyond **90 days from the
+  login**: then the person logs in again, however active they were.
+- **Changes come only from the app's own pages.** A request that changes something with the
+  session cookie and an `Origin` other than `PUBLIC_URL` (or the address it was sent to) gets
+  403 `cross_origin_request`, even from another subdomain of your domain. API tokens and
+  App-Key / User-Token pairs are not affected. If the app is reached at more than one address,
+  set `PUBLIC_URL` to the one people use.
+- **Lost or leaked password.** There is no e-mail reset: an administrator opens the person in
+  **Configurações › Usuários** and, under **Acesso**, either **Redefinir senha** (a temporary
+  password, typed or generated there, to pass on by a safe channel; the person is signed out
+  everywhere and must choose their own at the next login) or **Encerrar sessões** (signed out
+  everywhere, password unchanged). Deactivating a person, or giving them another permission
+  profile, also signs them out everywhere at once, open live connections included. An
+  administrator who has lost their own password asks another one, so keep at least two.
 
 ## Backups
 

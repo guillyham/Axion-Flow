@@ -69,7 +69,7 @@ tasks between Trabalhando and Pausada, for example).
 | `notification.read`                                                                                     | the notification's person                    |
 | `error_group.updated`                                                                                   | who may open Configurações › Erros           |
 | `custom_report.*` (created, updated, deleted)                                                           | who may open custom reports (`reports.custom`) |
-| `*.imported`, `session.*`, `api_token.*`, `user.password_set`, `user.preferences_updated`, `notification.created` (comes as `notification`), `custom_report_run.recorded` | nobody                                       |
+| `*.imported`, `session.*`, `api_token.*`, `user.password_set`, `user.password_reset`, `user.preferences_updated`, `notification.created` (comes as `notification`), `custom_report_run.recorded` | nobody                                       |
 
 ## Which keys each event refreshes
 

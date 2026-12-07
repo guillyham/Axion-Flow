@@ -11,7 +11,6 @@ export async function initTrial(directory: string) {
       `POSTGRES_PASSWORD=${password}`,
       `DATABASE_URL=postgresql://rr:${password}@postgres:5432/rr`,
       `MIGRATOR_DATABASE_URL=postgresql://rr:${password}@postgres:5432/rr`,
-      `SESSION_SECRET=${randomBytes(32).toString('hex')}`,
       `RR_SECRETS_KEY=${randomBytes(32).toString('hex')}`,
       'PUBLIC_URL=http://localhost:8080',
       'WEB_PORT=8080',

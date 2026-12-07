@@ -593,6 +593,8 @@
       "forbidden": "Você não tem permissão para isso.",
       "token_scope_missing": "O token de API não tem o escopo para isso: read:all para ler, write:all para criar, mudar ou apagar.",
       "session_required": "Isso só pode ser feito no sistema web, com login: tokens de API e o par App-Key / User-Token não podem.",
+      "password_change_required": "Escolha uma nova senha antes de continuar.",
+      "cross_origin_request": "Pedido recusado: ele não veio das páginas do Axion Flow. Recarregue a página e tente de novo.",
       "not_found": "Não encontrado: pode ter sido apagado, ou você não tem acesso.",
       "conflict": "Isso já existe ou acabou de mudar. Recarregue e tente de novo.",
       "blocked": "Uma regra do quadro não deixou.",
@@ -626,6 +628,7 @@
       "task_edit_expired": "Sua sessão de edição expirou. Abra o editor novamente.",
       "rate_limited": "Muitos pedidos em pouco tempo. Tente de novo em um minuto.",
       "wrong_current_password": "A senha atual não está certa.",
+      "password_unchanged": "A nova senha precisa ser diferente da atual.",
       "not_an_image": "A foto precisa ser uma imagem PNG, JPEG, WebP ou GIF.",
       "internal": "Algo deu errado no servidor. Tente de novo.",
       "network": "Sem conexão com o servidor. Confira a internet e tente de novo.",
@@ -687,6 +690,22 @@
     "tooManyAttempts_one": "Muitas tentativas sem sucesso. Tente de novo em {{count}} minuto.",
     "tooManyAttempts_other": "Muitas tentativas sem sucesso. Tente de novo em {{count}} minutos.",
     "tooManyAttemptsSoon": "Muitas tentativas de entrar agora. Aguarde alguns segundos e tente de novo."
+  },
+  "passwordChange": {
+    "title": "Escolha uma nova senha",
+    "subtitle": "Um administrador definiu uma senha temporária para você. Antes de continuar, escolha a sua.",
+    "current": "Senha temporária",
+    "new": "Nova senha",
+    "again": "Repita a nova senha",
+    "submit": "Salvar e continuar",
+    "submitting": "Salvando…",
+    "logout": "Sair",
+    "failed": "Não foi possível salvar a nova senha. Tente de novo.",
+    "problems": {
+      "currentMissing": "Digite a senha temporária que você recebeu.",
+      "tooShort": "A nova senha precisa de pelo menos {{count}} caracteres.",
+      "mismatch": "As duas novas senhas não são iguais."
+    }
   },
   "boards": {
     "title": "Quadros",
@@ -2781,6 +2800,22 @@
       "deactivateOf": "Desativar {{name}}",
       "reactivate": "Reativar",
       "reactivateOf": "Reativar {{name}}",
+      "access": {
+        "title": "Acesso",
+        "hint": "Se a senha de {{name}} se perdeu ou pode ter vazado: defina uma senha temporária, ou só encerre as sessões abertas.",
+        "resetPassword": "Redefinir senha",
+        "temporaryPassword": "Senha temporária",
+        "temporaryPasswordOf": "Senha temporária de {{name}}",
+        "temporaryPasswordHint": "Passe a senha para {{name}} por um canal seguro. No próximo login, {{name}} terá de escolher outra.",
+        "generate": "Gerar senha",
+        "setTemporaryPassword": "Definir senha temporária",
+        "tooShort": "A senha temporária precisa de pelo menos {{count}} caracteres.",
+        "passwordReset": "Senha temporária definida. {{name}} saiu de todos os aparelhos e vai escolher uma nova senha no próximo login.",
+        "endSessions": "Encerrar sessões",
+        "endSessionsOf": "Encerrar as sessões de {{name}}",
+        "sessionsEnded": "Sessões encerradas: {{name}} precisa entrar de novo em todos os aparelhos. A senha continua a mesma.",
+        "cancel": "Cancelar"
+      },
       "errors": {
         "usernameTaken": "Já existe alguém com esse usuário.",
         "emailTaken": "Já existe alguém com esse e-mail.",

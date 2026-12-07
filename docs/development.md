@@ -16,8 +16,8 @@ Ctrl+C stops it all. The first start takes a minute or two.
 
 - `.env` is optional locally (copy `.env.example`). Leave `DATABASE_URL` out, or `pnpm dev` uses
   that database instead of its own.
-- `.data/` is git-ignored. Besides the database it holds the local secrets (`session-secret`,
-  `secrets-key`), uploaded files, the importer cache and the search model cache. To start over,
+- `.data/` is git-ignored. Besides the database it holds the local secret (`secrets-key`; a
+  `session-secret` left by older versions is no longer read), uploaded files, the importer cache and the search model cache. To start over,
   back it up and remove `.data/postgres`.
 - A killed run can leave a Node process holding port 3000 or 5173; end it before starting again.
 - The downloaded binaries have `unaccent` and `pg_trgm` but not `vector`, so a local install

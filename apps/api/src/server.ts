@@ -2,7 +2,7 @@
 //
 //   pnpm --filter @rr/api start
 //
-// Reads the environment (DATABASE_URL, SESSION_SECRET, PUBLIC_URL, PORT, …; see .env.example)
+// Reads the environment (DATABASE_URL, PUBLIC_URL, PORT, …; see .env.example)
 // plus HOST, the address to listen on (default 0.0.0.0, every interface). The database must
 // already be migrated. On start it repairs any person whose role disagrees with their permission
 // profile (maintenance/align-roles.ts). SIGTERM or SIGINT closes the app (open WebSockets

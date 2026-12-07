@@ -1350,6 +1350,11 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   empresa desde); `0038_remove_profile_details.sql` os tirou no mesmo dia, a pedido do usuário.
   Eventos `user.updated` antigos ainda podem ter `jobTitle`, `phoneNumber`, `birthDate` e
   `worksHereSince`: o histórico não muda.
+- `users.is_password_change_required` (criada em `0003_password_change_required.sql`): `true`
+  depois que um administrador deu uma senha temporária à pessoa em Configurações › Usuários ›
+  Acesso (evento `user.password_reset`, sem a senha); volta a `false` quando ela escolhe a sua
+  (`user.password_changed`). Enquanto for `true`, a sessão dela só serve para trocar a senha. Não
+  aparece em nenhuma visão `report_*`: é um estado da conta, não algo que se conta numa planilha.
 - `time_entries`: os períodos de tempo (spec §15, §24), lidos em `report_time_entries`.
   `source` (`timer`, `manual` ou `imported`), `started_at` e `ended_at` (UTC; vazios fora do
   cronômetro), `worked_on` (o dia, no fuso da empresa), `duration_seconds` (negativo só num ajuste

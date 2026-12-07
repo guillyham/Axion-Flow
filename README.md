@@ -158,7 +158,7 @@ without it, search works on words only.
    administrator install `vector`.
 2. **Get the code and write `.env`.** Clone the repository and create `.env` next to
    `docker-compose.yml` (`chmod 600 .env`). It needs at least `DATABASE_URL`,
-   `MIGRATOR_DATABASE_URL`, `PUBLIC_URL` (https), `SESSION_SECRET` and `RR_SECRETS_KEY`; see
+   `MIGRATOR_DATABASE_URL`, `PUBLIC_URL` (https) and `RR_SECRETS_KEY`; see
    [Environment variables](#environment-variables).
 3. **Start it.**
 
@@ -229,11 +229,10 @@ restore into a scratch database and run the integrity check on it
 | ---------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `DATABASE_URL`               | yes (not for `pnpm dev`) | `postgresql://user:password@host:port/database`, PostgreSQL 17+; URL-encode `@ : / #` in passwords                                                                                   |
 | `MIGRATOR_DATABASE_URL`      | compose, recommended     | the schema-changing user for `migrate`; `DATABASE_URL` when unset                                                                                                                    |
-| `SESSION_SECRET`             | yes (not for `pnpm dev`) | signs session cookies; at least 32 characters (`openssl rand -hex 32`)                                                                                                               |
 | `PUBLIC_URL`                 | yes (not for `pnpm dev`) | the address people open the app at; https in production                                                                                                                              |
 | `RR_SECRETS_KEY`             | yes in compose           | 64 hex characters (`openssl rand -hex 32`); encrypts stored secrets. Keep it with the backups                                                                                        |
 | `COMPANY_TIMEZONE`           | no                       | IANA zone for schedules and reports (default `America/Sao_Paulo`)                                                                                                                    |
-| `NODE_ENV`                   | no                       | `production` makes cookies HTTPS-only (compose sets it)                                                                                                                              |
+| `NODE_ENV`                   | no                       | `production` makes cookies HTTPS-only (compose sets it); an https `PUBLIC_URL` does too, whatever this says                                                                          |
 | `PORT`, `HOST`               | no                       | where the API listens (default `3000`, `0.0.0.0`)                                                                                                                                    |
 | `TRUST_PROXY`                | no                       | proxies whose `X-Forwarded-For` the API believes (default `loopback,uniquelocal`, the bundled nginx); `none` trusts no proxy ([self-hosting](docs/self-hosting.md#5-https-in-front)) |
 | `WEB_PORT`                   | no                       | compose: the host port of the web container (default `8080`)                                                                                                                         |

@@ -3,7 +3,6 @@ import { z } from 'zod';
 
 export type Config = {
   databaseUrl: string;
-  sessionSecret: string;
   publicUrl: string;
   port: number;
   companyTimezone: string;
@@ -90,7 +89,6 @@ const envSchema = z.object({
   DATABASE_URL: z
     .string(required)
     .refine((v) => hasProtocol(v, ['postgres:', 'postgresql:']), 'must be a postgresql:// URL'),
-  SESSION_SECRET: z.string(required).min(32, 'must be at least 32 characters'),
   PUBLIC_URL: z
     .string(required)
     .refine((v) => hasProtocol(v, ['http:', 'https:']), 'must be an http:// or https:// URL'),
@@ -135,12 +133,23 @@ type EnvName = keyof typeof envSchema.shape;
 const envNames = Object.keys(envSchema.shape) as EnvName[];
 
 /**
- * Reads and validates the environment. An empty value counts as unset.
+ * Whether PUBLIC_URL is https. Such an address is a real deployment whatever NODE_ENV says (a trial
+ * `.env` reused on a server keeps `development`): the session cookie is then `Secure`, and nothing
+ * is relaxed for local addresses. NODE_ENV alone never decides it.
+ */
+export function servesHttps(config: Pick<Config, 'publicUrl'>): boolean {
+  return new URL(config.publicUrl).protocol === 'https:';
+}
+
+/**
+ * Reads and validates the environment. An empty value counts as unset, and so does any variable
+ * not listed here: SESSION_SECRET, which older versions required but never used (sessions are
+ * random tokens stored as hashes, auth/sessions.ts), may stay in an old `.env`.
  * Throws one Error that lists every invalid variable, in the order above:
  *
  *     Invalid configuration:
  *       - DATABASE_URL: is required
- *       - SESSION_SECRET: must be at least 32 characters
+ *       - PUBLIC_URL: must be an http:// or https:// URL
  */
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
   const input: Partial<Record<EnvName, string>> = {};
@@ -165,7 +174,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const e = result.data;
   return {
     databaseUrl: e.DATABASE_URL,
-    sessionSecret: e.SESSION_SECRET,
     publicUrl: e.PUBLIC_URL,
     port: e.PORT,
     companyTimezone: e.COMPANY_TIMEZONE,

@@ -19,6 +19,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import type { RawData, WebSocket } from 'ws';
 import type { RouteDeps } from '../app.js';
 import { apiTokenActor, bearerToken, MAX_CREDENTIAL_LENGTH } from '../auth/plugin.js';
+import { fromOurOrigin } from '../auth/request-origin.js';
 import { findLiveSession, SESSION_COOKIE } from '../auth/sessions.js';
 import { missingScope } from '../auth/token-scopes.js';
 import { findLiveApiToken } from '../auth/tokens.js';
@@ -78,21 +79,6 @@ function presentedBy(request: FastifyRequest): Presented | null {
   return usable(cookie) ? { kind: 'session', value: cookie, from: 'cookie' } : null;
 }
 
-/**
- * Whether a browser's handshake comes from our own pages: the configured public URL, or the very
- * host the request was sent to. A request without `Origin` is not from a browser.
- */
-function fromOurOrigin(request: FastifyRequest, publicUrl: string): boolean {
-  const origin = request.headers.origin;
-  if (origin === undefined) return true;
-  try {
-    const url = new URL(origin);
-    return url.origin === new URL(publicUrl).origin || url.host === request.headers.host;
-  } catch {
-    return false;
-  }
-}
-
 /** Closes the socket of an API token that may not read (no `read:all`); see token-scopes.ts. */
 export const CLOSE_TOKEN_SCOPE_MISSING = 4403;
 
@@ -135,6 +121,8 @@ export const liveRoutes: FastifyPluginAsync<RouteDeps & { live?: LiveOptions }> 
   ): Promise<{ actor: Actor; credential: LiveCredential; tokenScopes: string[] | null } | null> {
     if (presented.kind === 'session') {
       const session = await findLiveSession(db, presented.value, now());
+      // Like every other route (auth/plugin.ts), nothing until a temporary password is replaced.
+      if (session?.mustChangePassword) return null;
       return (
         session && {
           actor: userActor(session.user),
