@@ -88,6 +88,8 @@ export const askResponse = z.object({
       hours: z.number().nonnegative(),
       taskCount: z.number().int().nonnegative(),
       people: z.array(z.object({ name: z.string(), hours: z.number() })),
+      /** True when the asker lacks `time.see_others`: the figures are their own time only. */
+      isOwnTimeOnly: z.boolean(),
     })
     .nullable(),
   /** `recent` when the question asked for recent work: newest first. */

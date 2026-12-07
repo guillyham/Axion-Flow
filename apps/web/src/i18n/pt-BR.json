@@ -3850,7 +3850,8 @@
       "total_other": "Total: {{hours}} h em {{count}} tarefas.",
       "hours": "{{hours}} h",
       "byPerson": "Horas por pessoa",
-      "noTime": "Nenhuma hora visível registrada nessas tarefas."
+      "noTime": "Nenhuma hora visível registrada nessas tarefas.",
+      "ownTimeOnly": "Somente as suas horas: o seu perfil não mostra as horas de outras pessoas."
     }
   },
   "assistant": {

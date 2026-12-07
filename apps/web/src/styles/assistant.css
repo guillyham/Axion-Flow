@@ -78,6 +78,12 @@
   margin: 0 0 6px;
   font-weight: var(--weight-semibold);
 }
+.ask-totals > p {
+  margin: 0 0 6px;
+}
+.ask-totals__note {
+  color: var(--color-text-muted);
+}
 .ask-totals__people {
   margin: 0;
   padding: 0;

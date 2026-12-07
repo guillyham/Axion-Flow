@@ -607,6 +607,7 @@ test('"quantas horas o X trabalhou na sprint N" adds up that person\'s visible t
     hours: 1.75,
     taskCount: 3,
     people: [{ name: 'Márcio Membro', hours: 1.75 }],
+    isOwnTimeOnly: true,
   });
   expect(numbersOf(body)).toEqual(expect.arrayContaining([assigned.number, loggedTime.number]));
 });
