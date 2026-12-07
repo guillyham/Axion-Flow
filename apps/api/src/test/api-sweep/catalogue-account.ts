@@ -375,17 +375,18 @@ export const accountRoutes: RouteCase[] = [
   ),
   route(
     'GET /api/v1/mcp',
-    [api('routes/mcp.test.ts')],
-    // Without a session id there is no stream to open: the transport refuses at once.
+    [api('routes/mcp.test.ts'), api('routes/mcp-bounds.regression.test.ts')],
+    // POST only: a bot's GET would open a stream, so it is refused at once.
     async () => ({ url: '/mcp' }),
-    outcomes('404 404 404 404 406 404'),
+    outcomes('404 404 404 404 405 404'),
     { invalid: 'takes no input' },
   ),
   route(
     'DELETE /api/v1/mcp',
-    [api('routes/api-sweep-gaps.test.ts')],
+    [api('routes/api-sweep-gaps.test.ts'), api('routes/mcp-bounds.regression.test.ts')],
+    // Stateless: there is no session to end.
     async () => ({ url: '/mcp' }),
-    outcomes('404 404 404 404 200 404'),
+    outcomes('404 404 404 404 405 404'),
     { invalid: 'takes no input' },
   ),
   route(
