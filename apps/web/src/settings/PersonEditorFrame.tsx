@@ -60,6 +60,12 @@ export function PersonEditorFrame({
     form.current?.querySelector<HTMLElement>(FIRST_FIELD)?.focus();
     return () => opener?.focus();
   }, [opener]);
+  // The error sits at the end of the form, but Excluir and Desativar are up in the header: a
+  // refusal from them would land out of view on a short screen (an install at 800 x 600).
+  const errorText = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) errorText.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [error]);
 
   return (
     <section
@@ -120,7 +126,7 @@ export function PersonEditorFrame({
           >
             {children}
             {error && (
-              <p className="error-text" role="alert">
+              <p ref={errorText} className="error-text" role="alert">
                 {saveErrorText(t, error)}
               </p>
             )}

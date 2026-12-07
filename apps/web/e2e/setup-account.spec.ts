@@ -29,6 +29,17 @@ test('the setup account sees only Usuários, makes an administrator, then delete
   await page.goto('/boards');
   await expect(page).toHaveURL(/\/primeiro-acesso$/);
 
+  // While it is the only administrator, Excluir is refused, and the refusal is in view beside the
+  // button, not at the end of the form (found on a real install, 2026-12-07, at 800 x 600).
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.getByRole('button', { name: 'Editar Administrador' }).click();
+  await page.getByRole('button', { name: 'Excluir Administrador de vez' }).click();
+  await page.getByRole('button', { name: 'Confirmar exclusão' }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'A empresa precisa de pelo menos um Administrador ativo.',
+  );
+  await expect(page.getByRole('alert')).toBeInViewport();
+
   // The company's own administrator, as Adicionar usuário would make it.
   const profiles = (await (await page.request.get('/api/v1/permission-profiles')).json()) as {
     items: { id: string; builtInRole: string | null }[];
