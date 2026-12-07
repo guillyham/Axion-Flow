@@ -207,15 +207,21 @@ partial files on rejection. Profile photos have their own 5 MB limit. Here MB me
 ## Teams and who may join them
 
 A team opens its boards (Quadros › ⋯ › Configurações › Geral › Acesso) and its chosen projects
-("Apenas pessoas selecionadas", Configurações › Visibilidade) to everyone in it. So putting a
+("Apenas pessoas selecionadas", in the project's Configurações) to everyone in it. So putting a
 person in a team, from **Configurações › Equipes** (needs the **Equipes** switch) or from a
-person's teams in **Configurações › Usuários** (needs **Editar pessoas**), must never widen the
-reach of whoever does it: someone who is not an Administrador may add people to a team only when
-they already see every board and project that team opens. Otherwise the server refuses with
-`403 team_opens_hidden_work` and the screen says why; a team they cannot see at all is a 404.
-Administradores see everything, so they may add anybody to any team. Taking people off a team is
-not limited this way. Opening a board to a team stays with the board's admins (or the
-**Editar configurações do quadro** switch), on a board they already see.
+person's teams in **Configurações › Usuários** (needs **Editar pessoas**), decides who sees those
+boards and projects, and the switch alone is not enough:
+
+- An **Administrador** may put anybody in any team, themself included.
+- Nobody else may put themself in a team: `403 cannot_add_self_to_team`.
+- Anybody else may put a person in a team only when they are a board admin of every board the
+  team opens and, if the team opens any project, may manage projects (the **Clientes e
+  projetos** switch: projects have no admins of their own, and whoever manages them chooses who
+  sees each one). Otherwise `403 team_opens_unadministered_work`.
+
+The screen says why in each case; a team the person cannot see at all is a 404. Taking people
+off a team is not limited this way. Opening a board to a team stays with the board's admins (or
+the **Editar configurações do quadro** switch), on a board they already see.
 
 ## Live updates
 

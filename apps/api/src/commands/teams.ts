@@ -5,11 +5,11 @@
 // asked for by the users, and only for a team with no task on any of its boards: nothing anybody
 // worked on loses its team. Its boards stay, closed to it.
 import {
+  administersEverythingTeamOpens,
   assertCanSee,
   boards,
   boardTeams,
   projectViewerTeams,
-  seesEverythingTeamOpens,
   tasks,
   teamMembers,
   teams,
@@ -29,7 +29,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand, type CommandContext, type CommandIO } from './bus.js';
 import { changedFields } from './changes.js';
-import { assertCan } from './permissions.js';
+import { assertCan, permissionsOf } from './permissions.js';
 import { projectsChosenForTeam } from './project-viewers.js';
 
 export type TeamRow = typeof teams.$inferSelect;
@@ -51,19 +51,27 @@ export async function lockVisibleTeam(tx: Tx, actor: Actor, teamId: string): Pro
 }
 
 /**
- * Refuses to put anybody in a team that opens a board or a project the actor does not see
- * (`seesEverythingTeamOpens`): managing teams must never widen the actor's own reach, so nobody
- * opens a board past its admins or a hidden project by joining its team (owner decision,
- * 2026-12-07). Administrators see everything and so always pass. The team is visible to the actor
- * here, so the refusal is a 403 that says why, not a 404.
+ * Who may put `userId` in the team (owner decision, 2026-12-07). A team opens its boards and its
+ * chosen projects to its people, so the switch to manage teams alone would let anybody open any
+ * board past its admins, or a hidden project, by joining its team. So:
+ * - an Administrador may put anybody in any team;
+ * - nobody else puts themself in a team → `cannot_add_self_to_team`;
+ * - anybody else needs to administer every board and project the team opens
+ *   (`administersEverythingTeamOpens`) → otherwise `team_opens_unadministered_work`.
+ * The team is visible to the actor here, so these are 403s that say why, not 404s.
  */
-export async function assertTeamOpensNothingHidden(
+export async function assertMayPutInTeam(
   tx: Tx,
   actor: Actor,
   teamId: string,
+  userId: string,
 ): Promise<void> {
-  if (await seesEverythingTeamOpens(tx, actor, teamId)) return;
-  throw new AppError('team_opens_hidden_work', 403);
+  if ((await permissionsOf(tx, actor)).isAdministrator) return;
+  if (actor.kind === 'user' && actor.userId === userId) {
+    throw new AppError('cannot_add_self_to_team', 403);
+  }
+  if (await administersEverythingTeamOpens(tx, actor, teamId)) return;
+  throw new AppError('team_opens_unadministered_work', 403);
 }
 
 /** Creates a team, with nobody in it, in the actor's company. Input: `{ name }`. */
@@ -126,8 +134,7 @@ export const updateTeam = defineCommand({
 /**
  * Puts a user in a team. Input: `{ teamId, userId, isManager? = false }`. A team or a user the
  * actor cannot see (another company's, for one) → `not_found`; somebody already in the team →
- * `AppError('conflict', 409)`; a team that opens what the actor does not see →
- * `team_opens_hidden_work` (`assertTeamOpensNothingHidden`).
+ * `AppError('conflict', 409)`; who may put whom in a team: `assertMayPutInTeam` (403s).
  */
 export const addTeamMember = defineCommand({
   name: 'teams.addMember',
@@ -137,7 +144,7 @@ export const addTeamMember = defineCommand({
     await assertCan(tx, actor, 'lists.teams');
     const team = await lockVisibleTeam(tx, actor, input.teamId);
     await assertCanSee('user', tx, actor, input.userId);
-    await assertTeamOpensNothingHidden(tx, actor, team.id);
+    await assertMayPutInTeam(tx, actor, team.id, input.userId);
 
     const [user] = await tx
       .select({ id: users.id })

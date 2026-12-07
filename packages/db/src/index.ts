@@ -21,6 +21,7 @@ export * from './schema/index.js';
 export { assertServerSupported, UnsupportedServerError } from './server-check.js';
 export {
   administeredBoardIds,
+  administersEverythingTeamOpens,
   assertCanSee,
   canAdminBoard,
   isBoardAdmin,
@@ -47,7 +48,6 @@ export {
   canSeeTaskTypes,
   activePeopleWhoSeeBoard,
   seesEveryTask,
-  seesEverythingTeamOpens,
   actorsWhoSeeBoard,
   actorsWhoSeeTask,
   userCanSeeBoard,

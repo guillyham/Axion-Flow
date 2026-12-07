@@ -613,7 +613,8 @@
       "last_administrator": "A empresa precisa de pelo menos um Administrador.",
       "own_profile_lockout": "Você não pode tirar Gerenciar perfis do seu próprio perfil.",
       "cannot_deactivate_self": "Você não pode desativar a sua própria conta.",
-      "team_opens_hidden_work": "Esta equipe dá acesso a quadros ou projetos que você não vê: só um Administrador pode colocar pessoas nela.",
+      "cannot_add_self_to_team": "Só um Administrador pode colocar a si mesmo em uma equipe.",
+      "team_opens_unadministered_work": "Para colocar pessoas nesta equipe, é preciso ser administrador de todos os quadros dela e poder gerenciar projetos, ou ser Administrador.",
       "cannot_track_time": "Só quem está alocado na tarefa pode registrar tempo nela.",
       "time_below_zero": "Isso deixaria o tempo do dia na tarefa abaixo de zero.",
       "not_manual_entry": "Só o tempo adicionado à mão pode ser mudado; use Ajustar tempo.",
@@ -2216,7 +2217,7 @@
         },
         "teams": {
           "label": "Equipes",
-          "hint": "Só põe pessoas em equipes cujos quadros e projetos a pessoa já vê"
+          "hint": "Pôr pessoas numa equipe também pede ser administrador dos quadros dela"
         },
         "clients_and_projects": {
           "label": "Clientes e projetos"
@@ -2780,7 +2781,8 @@
         "emailTaken": "Já existe alguém com esse e-mail.",
         "last_administrator": "A empresa precisa de pelo menos um Administrador ativo.",
         "cannot_deactivate_self": "Você não pode desativar a sua própria conta.",
-        "team_opens_hidden_work": "Esta equipe dá acesso a quadros ou projetos que você não vê: só um Administrador pode colocar pessoas nela."
+        "cannot_add_self_to_team": "Só um Administrador pode colocar a si mesmo em uma equipe.",
+        "team_opens_unadministered_work": "Para colocar pessoas nesta equipe, é preciso ser administrador de todos os quadros dela e poder gerenciar projetos, ou ser Administrador."
       },
       "schedule": {
         "title": "Jornada",
