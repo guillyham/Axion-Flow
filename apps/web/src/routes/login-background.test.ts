@@ -78,9 +78,13 @@ describe('the login background', () => {
     expect(svg).not.toMatch(/rgb|hsl/i);
   });
 
-  it('draws the mark with thin straight lines, not thick rounded strokes', () => {
+  it('draws the mark with straight lines of a firm weight, not the old broad rounded strokes', () => {
+    // The owner asked for thicker lines (2026-12-07) after the first 3-unit ones; the old mark's
+    // strokes were 36 units wide with round ends.
     const group = /<g id="mark"[^>]*>/.exec(svg)?.[0] ?? '';
-    expect(Number(attribute(group, 'stroke-width'))).toBeLessThanOrEqual(4);
+    const strokeWidth = Number(attribute(group, 'stroke-width'));
+    expect(strokeWidth).toBeGreaterThanOrEqual(6);
+    expect(strokeWidth).toBeLessThanOrEqual(14);
     expect(group).not.toContain('round');
     expect([...markLines().keys()].sort()).toEqual(['crossbar', 'flag', 'left-leg', 'right-leg']);
   });
@@ -109,5 +113,14 @@ describe('the login background', () => {
     expect(crosses(crossbar, rightLeg)).toBe(true);
     expect(crossbar.from.x).toBeLessThan(leftLeg.to.x);
     expect(crossbar.to.x).toBeGreaterThan(rightLeg.to.x);
+  });
+
+  it('is lit softly from the bottom right, where the old violet glow was, with no light beams', () => {
+    const light = /<radialGradient id="source-light"[^>]*>/.exec(svg)?.[0] ?? '';
+    // The image is 1600 × 1000: the light sits in its lower-right corner.
+    expect(Number(attribute(light, 'cx'))).toBeGreaterThan(1200);
+    expect(Number(attribute(light, 'cy'))).toBeGreaterThan(750);
+    // The owner turned down beams fanning from the light (2026-12-07): the look stays plain.
+    expect(svg).not.toMatch(/<polygon/);
   });
 });

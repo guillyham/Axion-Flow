@@ -1,48 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
   <!-- The login screen's image (src/routes/login.tsx): our own artwork, so no licence to track.
-       Black and white, as the owner asked (2026-12-07): long thin lines at the angles of the
-       Axion Flow mark (the A's slant and the rising bar) over black, and a large faint mark drawn
-       as the owner sketched it. Replace this file to use a photo instead. -->
+       Monochrome, as the owner asked (2026-12-07): the same layout as the old blue-to-violet image
+       in greys. Long thin lines at the angles of the Axion Flow mark (the A's slant and the
+       rising bar) cross a dark sky, a soft light sits low on the right where the old violet glow
+       was, and the large mark is drawn as the owner sketched it. Replace this file to use a photo
+       instead. -->
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#111"/>
-      <stop offset="0.55" stop-color="#080808"/>
-      <stop offset="1" stop-color="#000"/>
+      <stop offset="0" stop-color="#0a0a0a"/>
+      <stop offset="0.55" stop-color="#171717"/>
+      <stop offset="1" stop-color="#242424"/>
     </linearGradient>
-    <!-- Light and shadow for depth (owner, 2026-12-07): a light behind the mark, a softer one
-         low on the right, and darker edges. -->
-    <radialGradient id="light" cx="0.5" cy="0.4" r="0.45">
-      <stop offset="0" stop-color="#fff" stop-opacity="0.16"/>
-      <stop offset="0.5" stop-color="#fff" stop-opacity="0.05"/>
-      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="second-light" cx="0.88" cy="0.92" r="0.45">
+    <radialGradient id="glow" cx="0.32" cy="0.42" r="0.55">
       <stop offset="0" stop-color="#fff" stop-opacity="0.08"/>
       <stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="edges" cx="0.5" cy="0.45" r="0.75">
-      <stop offset="0.45" stop-color="#000" stop-opacity="0"/>
-      <stop offset="1" stop-color="#000" stop-opacity="0.75"/>
+    <radialGradient id="source-light" gradientUnits="userSpaceOnUse" cx="1360" cy="900" r="800">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.2"/>
+      <stop offset="0.45" stop-color="#fff" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </radialGradient>
-    <!-- The mark's lines glow a little and cast a soft shadow down and to the right. -->
-    <filter id="mark-light" x="-20%" y="-20%" width="140%" height="140%">
-      <feOffset in="SourceAlpha" dx="10" dy="16" result="shadow-offset"/>
-      <feGaussianBlur in="shadow-offset" stdDeviation="7" result="shadow-blur"/>
-      <feComponentTransfer in="shadow-blur" result="shadow">
-        <feFuncA type="linear" slope="3"/>
-      </feComponentTransfer>
-      <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="glow"/>
-      <feMerge>
-        <feMergeNode in="shadow"/>
-        <feMergeNode in="glow"/>
-        <feMergeNode in="glow"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
+    <!-- The mark's lines cast a soft shadow away from that light: up and to the left. -->
+    <filter id="mark-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="-8" dy="-12" stdDeviation="8" flood-color="#000" flood-opacity="0.8"/>
     </filter>
   </defs>
   <rect width="1600" height="1000" fill="url(#sky)"/>
-  <rect width="1600" height="1000" fill="url(#light)"/>
-  <rect width="1600" height="1000" fill="url(#second-light)"/>
+  <rect width="1600" height="1000" fill="url(#glow)"/>
+  <rect width="1600" height="1000" fill="url(#source-light)"/>
   <g fill="none" stroke="#fff">
     <!-- The A's slant: steep, leaning right as they rise. -->
     <path d="M80 1100L420 -60" stroke-opacity="0.08" stroke-width="2"/>
@@ -58,15 +43,14 @@
     <path d="M-100 1320L1700 90" stroke-opacity="0.08" stroke-width="2"/>
     <path d="M-100 1500L1700 270" stroke-opacity="0.03" stroke-width="1"/>
   </g>
-  <!-- The mark, large and faint, from the owner's sketch over the page (2026-12-07): thin straight
+  <!-- The mark, large and faint, from the owner's sketch over the page (2026-12-07): straight
        lines meeting at the apex, the right leg nearly upright and longer than the left, a short
        flag rising from the apex, and a crossbar reaching past both legs. Centred, because the
        image is cropped to the space left of the panel and the middle is what always shows. -->
-  <g id="mark" fill="none" stroke="#fff" stroke-opacity="0.3" stroke-width="3" filter="url(#mark-light)">
+  <g id="mark" fill="none" stroke="#fff" stroke-opacity="0.2" stroke-width="8" filter="url(#mark-shadow)">
     <line id="left-leg" x1="795" y1="145" x2="642" y2="658"/>
     <line id="right-leg" x1="795" y1="145" x2="853" y2="862"/>
     <line id="flag" x1="795" y1="145" x2="932" y2="41"/>
     <line id="crossbar" x1="559" y1="549" x2="951" y2="309"/>
   </g>
-  <rect width="1600" height="1000" fill="url(#edges)"/>
 </svg>
