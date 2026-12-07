@@ -1,0 +1,276 @@
+// Configurações › Importar › Runrun.it: the Runrun.it import (spec §10) run by the API in the
+// background, through the same entry point as `pnpm import:runrunit` (importer/runrunit-run.ts).
+//
+// The App-Key and User-Token come with the start and stay in the run's own closure: the
+// connection's client puts them in request headers, and `problemOf` blanks them out of any error
+// text in case one ever carried them. They are never stored, logged or sent back, so no
+// RR_SECRETS_KEY is needed; a restart forgets them and the administrator types them again.
+import { externalRefs, users, type Db } from '@rr/db';
+import {
+  AppError,
+  missingRunrunitStages,
+  runrunitStages,
+  type ImportProblemCode,
+  type ImportRunResponse,
+  type ImportStageCounts,
+  type RunrunitImportStateResponse,
+  type RunrunitStage,
+  type StartRunrunitImportBody,
+} from '@rr/shared';
+import { and, count, eq } from 'drizzle-orm';
+import { performance } from 'node:perf_hooks';
+import { NoBoardNamedError } from '../importer/board-selection.js';
+import { SOURCE, type ImportCounts } from '../importer/imported-rows.js';
+import { RunrunitError, RunrunitRateLimitError } from '../importer/runrunit-client.js';
+import type { ImportProgress } from '../importer/runrunit-import.js';
+import {
+  checkRunrunitCredentials,
+  connectToRunrunit,
+  hasUnfinishedRunrunitImport,
+  runRunrunitImport,
+  type RunrunitConnection,
+} from '../importer/runrunit-run.js';
+import type { ImportRuns, RunControl, RunEnd } from './import-runs.js';
+
+/** Where the Runrun.it import reads from and keeps its answers. */
+export type RunrunitImportOptions = {
+  /** RR_RUNRUNIT_DIR, shared with `pnpm import:runrunit`. */
+  dir: string;
+  /** Tests and the e2e server give the fake Runrun.it; otherwise the real API. */
+  fetch?: typeof globalThis.fetch;
+  baseUrl?: string;
+  pauseMs?: number;
+};
+
+/** The `external_refs` entity type of each stage's records; the descriptions have none. */
+const ENTITY_TYPE_OF: Record<RunrunitStage, string | null> = {
+  users: 'user',
+  teams: 'team',
+  clients: 'client',
+  projects: 'project',
+  'task-types': 'task_type',
+  boards: 'board',
+  tasks: 'task',
+  'task-details': null,
+  comments: 'comment',
+};
+
+/** The stages read once per imported task: their time left can be estimated. */
+const PER_TASK_STAGES: readonly string[] = ['task-details', 'comments'];
+
+/** Before an answer time is measured, a guess at how long Runrun.it takes to answer. */
+const USUAL_ANSWER_SECONDS = 0.3;
+
+/** How many records each stage brought in before, and whether a run stopped halfway. */
+export async function runrunitImportState(
+  db: Db,
+  companyId: string,
+  options: RunrunitImportOptions,
+): Promise<RunrunitImportStateResponse> {
+  const rows = await db
+    .select({ entityType: externalRefs.entityType, total: count() })
+    .from(externalRefs)
+    .where(and(eq(externalRefs.companyId, companyId), eq(externalRefs.source, SOURCE)))
+    .groupBy(externalRefs.entityType);
+  const totals = new Map(rows.map((row) => [row.entityType, row.total]));
+  const imported = Object.fromEntries(
+    runrunitStages.map((stage) => {
+      const entityType = ENTITY_TYPE_OF[stage];
+      return [stage, entityType === null ? null : (totals.get(entityType) ?? 0)];
+    }),
+  ) as RunrunitImportStateResponse['imported'];
+  return { imported, hasUnfinishedRun: await hasUnfinishedRunrunitImport(options.dir) };
+}
+
+/** `text` with the credentials blanked out, in case an error ever quoted a request. */
+function withoutCredentials(text: string, credentials: readonly string[]): string {
+  return credentials.reduce((clean, secret) => clean.split(secret).join('•••'), text);
+}
+
+/** Why the run failed, as the panel explains it. */
+function problemOf(
+  error: unknown,
+  credentials: readonly string[],
+): { code: ImportProblemCode; detail: string | null } {
+  if (error instanceof RunrunitRateLimitError) return { code: 'rate_limited', detail: null };
+  if (error instanceof RunrunitError && (error.status === 401 || error.status === 403)) {
+    return { code: 'wrong_credentials', detail: null };
+  }
+  if (error instanceof RunrunitError) {
+    return { code: 'source_error', detail: error.status === null ? null : String(error.status) };
+  }
+  if (error instanceof NoBoardNamedError) {
+    return { code: 'boards_not_found', detail: error.selectors.join(', ') };
+  }
+  const isNetwork =
+    error instanceof Error && (error.name === 'TimeoutError' || error.message === 'fetch failed');
+  if (isNetwork) return { code: 'unreachable', detail: null };
+  const message = error instanceof Error ? error.message : String(error);
+  return { code: 'failed', detail: withoutCredentials(message, credentials) };
+}
+
+/** A `fetch` that also measures how long the answers take, for the time-left estimate. */
+function timedFetch(base: typeof globalThis.fetch) {
+  const timing = { answers: 0, seconds: 0 };
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const started = performance.now();
+    try {
+      return await base(input, init);
+    } finally {
+      timing.answers += 1;
+      timing.seconds += (performance.now() - started) / 1000;
+    }
+  };
+  return { fetch, timing };
+}
+
+const countsOf = (stage: string, counts: ImportCounts, isDone: boolean): ImportStageCounts => ({
+  stage,
+  created: counts.created,
+  updated: counts.updated,
+  unchanged: counts.unchanged,
+  skipped: counts.skipped,
+  isDone,
+});
+
+/**
+ * The per-stage results as the importer reports them. A run narrowed to some boards has one tasks
+ * pass per board: their counts add up under one "tasks" row.
+ */
+function stageResults() {
+  const finished = new Map<string, ImportCounts>();
+  const rows = new Map<string, ImportStageCounts>();
+  return (progress: ImportProgress): ImportStageCounts[] => {
+    const before = finished.get(progress.entity);
+    const counts = before ? addUp(before, progress.counts) : progress.counts;
+    if (progress.isDone) finished.set(progress.entity, counts);
+    rows.set(progress.entity, countsOf(progress.entity, counts, progress.isDone));
+    return [...rows.values()];
+  };
+}
+
+function addUp(a: ImportCounts, b: ImportCounts): ImportCounts {
+  return {
+    created: a.created + b.created,
+    updated: a.updated + b.updated,
+    unchanged: a.unchanged + b.unchanged,
+    skipped: a.skipped + b.skipped,
+    problems: [...a.problems, ...b.problems],
+  };
+}
+
+/**
+ * Seconds left for the task-by-task stages: the tasks left in this one, plus every task again for
+ * each such stage still to come, at one request a task, each the pause plus an answer's time.
+ * Answers saved by an earlier run cost no request, so this is the most it takes. Null while a
+ * list stage runs: Runrun.it does not say how long its lists are.
+ */
+function secondsLeftOf(
+  progress: ImportProgress,
+  stages: readonly string[],
+  secondsPerRequest: number,
+): number | null {
+  if (progress.tasks === null || progress.isDone) return null;
+  const { done, total } = progress.tasks;
+  const later = stages.slice(stages.indexOf(progress.entity) + 1);
+  const laterTasks = later.filter((stage) => PER_TASK_STAGES.includes(stage)).length * total;
+  return Math.ceil((total - done + laterTasks) * secondsPerRequest);
+}
+
+export type StartRunrunitImport = {
+  db: Db;
+  runs: ImportRuns;
+  options: RunrunitImportOptions;
+  companyId: string;
+  userId: string;
+  body: StartRunrunitImportBody;
+  now: () => Date;
+};
+
+/**
+ * Importar: refuses stages whose prerequisites are missing, holds the one slot, checks the
+ * credentials with one small request, then runs the import in the background.
+ */
+export async function startRunrunitImport(start: StartRunrunitImport): Promise<ImportRunResponse> {
+  const { db, runs, options, companyId, body } = start;
+  const stages = runrunitStages.filter((stage) => body.stages.includes(stage));
+  const state = await runrunitImportState(db, companyId, options);
+  const missing = missingRunrunitStages(stages, state.imported);
+  if (missing.length > 0) {
+    throw new AppError('import_prerequisites_missing', 422, { missing });
+  }
+
+  const [person] = await db
+    .select({ name: users.name })
+    .from(users)
+    .where(eq(users.id, start.userId));
+
+  const claim = runs.claim();
+  const timed = timedFetch(options.fetch ?? globalThis.fetch);
+  let connection: RunrunitConnection;
+  try {
+    connection = connectToRunrunit({
+      appKey: body.appKey,
+      userToken: body.userToken,
+      dir: options.dir,
+      refresh: body.refresh,
+      fetch: timed.fetch,
+      ...(options.baseUrl === undefined ? {} : { baseUrl: options.baseUrl }),
+      ...(options.pauseMs === undefined ? {} : { pauseMs: options.pauseMs }),
+    });
+    const check = await checkRunrunitCredentials(connection);
+    if (!check.ok) throw new AppError('import_source_refused', 422, { reason: check.reason });
+  } catch (error) {
+    claim.release();
+    throw error;
+  }
+  const credentials = [body.appKey, body.userToken];
+
+  const work = async (control: RunControl): Promise<RunEnd> => {
+    const results = stageResults();
+    const secondsPerRequest = () =>
+      connection.pauseMs / 1000 +
+      (timed.timing.answers > 0
+        ? timed.timing.seconds / timed.timing.answers
+        : USUAL_ANSWER_SECONDS);
+    const requests = () => ({
+      fetched: connection.client.requestCount,
+      cached: connection.source.counts.cached,
+    });
+    try {
+      await runRunrunitImport(connection, {
+        db,
+        companyId,
+        only: stages,
+        boards: body.boards ?? undefined,
+        signal: control.signal,
+        onProgress: (progress) =>
+          control.report({
+            currentStage: progress.isDone ? null : progress.entity,
+            stageProgress: progress.tasks,
+            results: results(progress),
+            requests: requests(),
+            secondsLeft: secondsLeftOf(progress, stages, secondsPerRequest()),
+          }),
+      });
+    } finally {
+      control.report({ requests: requests() });
+    }
+    control.report({ currentStage: null, stageProgress: null });
+    return { status: 'finished' };
+  };
+
+  return runs.start(
+    claim,
+    {
+      companyId,
+      source: 'runrunit',
+      startedBy: { id: start.userId, name: person?.name ?? '' },
+      stages,
+      boards: body.boards,
+      now: start.now,
+    },
+    work,
+    (error) => problemOf(error, credentials),
+  );
+}

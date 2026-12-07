@@ -57,6 +57,10 @@ export const appErrorCodes = [
   'custom_report_sql_refused',
   'password_required',
   'upload_quota_exceeded',
+  'import_running',
+  'import_not_running',
+  'import_source_refused',
+  'import_prerequisites_missing',
 ] as const;
 
 export type AppErrorCode = (typeof appErrorCodes)[number];
@@ -128,7 +132,13 @@ export type AppErrorCode = (typeof appErrorCodes)[number];
  * (SELECT INTO, FOR UPDATE, or a WITH part that changes data) or `has_parameters` (`$1`: the
  * filters supply the values)), password_required 422 (Configurações › E-mail: the gateway moves to
  * another host, port or Segurança and its saved password must be typed again for the new server),
- * upload_quota_exceeded 413 (the company's files would go over RR_UPLOAD_COMPANY_MAX_BYTES).
+ * upload_quota_exceeded 413 (the company's files would go over RR_UPLOAD_COMPANY_MAX_BYTES),
+ * import_running 409 (Configurações › Importar: an import is running on this server already; one
+ * at a time), import_not_running 409 (Parar with no import of the company running),
+ * import_source_refused 422 (the source answered the credentials check with a refusal;
+ * `details.reason` is one of `importRefusalReasons`), import_prerequisites_missing 422 (a chosen
+ * stage needs another that is neither chosen nor imported before; `details.missing` lists
+ * `{ stage, neededBy }`).
  */
 export const appErrorStatus = {
   validation: 400,
@@ -189,6 +199,10 @@ export const appErrorStatus = {
   custom_report_sql_refused: 422,
   password_required: 422,
   upload_quota_exceeded: 413,
+  import_running: 409,
+  import_not_running: 409,
+  import_source_refused: 422,
+  import_prerequisites_missing: 422,
 } as const satisfies Record<AppErrorCode, number>;
 
 const defaultMessages: Record<AppErrorCode, string> = {
@@ -251,6 +265,10 @@ const defaultMessages: Record<AppErrorCode, string> = {
   custom_report_sql_refused: 'A custom report is one SELECT query',
   password_required: 'Type the password again: the e-mail server changed',
   upload_quota_exceeded: 'The company has no room left for more files',
+  import_running: 'An import is running on this server already',
+  import_not_running: 'No import of the company is running',
+  import_source_refused: 'The source refused the credentials check',
+  import_prerequisites_missing: 'A chosen stage needs another that was not imported yet',
 };
 
 /**

@@ -26,6 +26,7 @@ test('parses a valid env', () => {
     companyTimezone: 'America/Sao_Paulo',
     nodeEnv: 'test',
     filesDir: '.data/files',
+    runrunitDir: '.data/runrunit',
     secretsKey: null,
     previousSecretsKeys: [],
     reportReaderDatabaseUrl: null,
@@ -117,6 +118,13 @@ test('RR_FILES_DIR is where attachments are kept, .data/files when unset', () =>
     'relative/files',
   );
   expect(loadConfig({ ...validEnv, RR_FILES_DIR: '' }).filesDir).toBe('.data/files');
+});
+
+test('RR_RUNRUNIT_DIR is where the Runrun.it import keeps its answers, .data/runrunit when unset', () => {
+  expect(loadConfig({ ...validEnv, RR_RUNRUNIT_DIR: '/var/lib/rr/runrunit' }).runrunitDir).toBe(
+    '/var/lib/rr/runrunit',
+  );
+  expect(loadConfig({ ...validEnv, RR_RUNRUNIT_DIR: '' }).runrunitDir).toBe('.data/runrunit');
 });
 
 test('reads PORT and COMPANY_TIMEZONE when set', () => {

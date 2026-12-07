@@ -555,6 +555,25 @@ describe('every switch × what only an administrator may do', () => {
     },
   ];
 
+  // Configurações › Importar is an Administrador's alone, like E-mail: hidden (404) from the rest.
+  test('Importar: 404 to every switch, before Runrun.it is asked anything', async () => {
+    await grantProbe(permissionKeyList);
+    const start = {
+      appKey: 'chave-da-matriz',
+      userToken: 'token-da-matriz',
+      stages: ['users'],
+      boards: null,
+      refresh: false,
+    };
+    const answers = [
+      await call(probeCookie, 'GET', '/company/imports'),
+      await call(probeCookie, 'GET', '/company/imports/runrunit'),
+      await call(probeCookie, 'POST', '/company/imports/runrunit', start),
+      await call(probeCookie, 'POST', '/company/imports/stop'),
+    ];
+    expect(answers.map((res) => res.status)).toEqual([404, 404, 404, 404]);
+  });
+
   test.each(administratorOnly)('$name: 403 administrator_only', async ({ action }) => {
     await grantProbe(permissionKeyList);
     const { method, path, payload } = await action();

@@ -34,6 +34,9 @@ import { columnRuleRoutes } from './routes/column-rules.js';
 import { clientRoutes } from './routes/clients.js';
 import { commentRoutes } from './routes/comments.js';
 import { emailSettingsRoutes } from './routes/email-settings.js';
+import { importRoutes } from './routes/imports.js';
+import { ImportRuns } from './imports/import-runs.js';
+import type { RunrunitImportOptions } from './imports/runrunit-import-job.js';
 import { errorReportRoutes } from './routes/error-reports.js';
 import { healthRoutes } from './routes/health.js';
 import { reportRoutes } from './routes/reports.js';
@@ -84,6 +87,11 @@ export type AppDeps = {
   files?: FileStore;
   /** How long one custom report run may take. Default 30 s; tests use less. */
   customReportTimeoutMilliseconds?: number;
+  /**
+   * Where Configurações › Importar reads from: tests and the e2e server give a fake Runrun.it.
+   * Default: the real Runrun.it API, with its answers kept in `config.runrunitDir`.
+   */
+  imports?: { runrunit?: Omit<RunrunitImportOptions, 'dir'> };
 };
 
 /** What every route plugin receives (with `now` and `guards` always set). */
@@ -221,6 +229,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(searchRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(errorReportRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(emailSettingsRoutes, { ...routeDeps, prefix: API_PREFIX });
+  // One import at a time in this process; closing the app stops the one going.
+  const importRuns = new ImportRuns();
+  app.addHook('onClose', async () => importRuns.close());
+  await app.register(importRoutes, {
+    ...routeDeps,
+    importRuns,
+    runrunit: { ...deps.imports?.runrunit, dir: deps.config.runrunitDir },
+    prefix: API_PREFIX,
+  });
   await app.register(liveRoutes, { ...routeDeps, live: deps.live, prefix: API_PREFIX });
 
   return app;
