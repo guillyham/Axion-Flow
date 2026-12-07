@@ -9,9 +9,12 @@ import {
   photoUrlOf,
 } from '@rr/shared';
 import { eq } from 'drizzle-orm';
+import type { FastifyReply } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { RouteDeps } from '../app.js';
+import { ConcurrencyLimitBusyError } from '../auth/concurrency-limit.js';
+import { LoginThrottle } from '../auth/login-throttle.js';
 import { findUserByCredentials, PASSWORD_MAX_LENGTH } from '../auth/passwords.js';
 import { requireUser } from '../auth/plugin.js';
 import {
@@ -49,30 +52,69 @@ export const meResponse = z.object({
 
 const noContent = z.null().describe('No content');
 
+/** When every login check is busy (the hash cap is full), the client tries again this soon. */
+const BUSY_RETRY_AFTER_SECONDS = 1;
+
+/**
+ * The 429 of a throttled login. `Retry-After` and `details.retryAfterSeconds` say the same; the
+ * login screen reads the second to tell the person how long to wait.
+ */
+function tooManyLogins(reply: FastifyReply, retryAfterSeconds: number): AppError {
+  reply.header('retry-after', String(retryAfterSeconds));
+  return new AppError(
+    'rate_limited',
+    429,
+    { retryAfterSeconds },
+    'Too many login attempts; try again later',
+  );
+}
+
 export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, config, now }) => {
+  const throttle = new LoginThrottle(now);
+
   // 204 and the `rr_session` cookie. Unknown username, wrong password and inactive user all give
-  // the same 401. There is no email login (decided 2026-11-28).
+  // the same 401. There is no email login (decided 2026-11-28). After a few failures for the
+  // username, or many from the client address, 429 until the pause ends (auth/login-throttle.ts),
+  // with the password left unchecked.
   app.post(
     '/auth/login',
     {
       schema: {
         security: PUBLIC,
         body: loginBody,
-        response: { 204: noContent, 400: errorResponse, 401: errorResponse },
+        response: { 204: noContent, 400: errorResponse, 401: errorResponse, 429: errorResponse },
       },
     },
     async (request, reply) => {
       const { username, password } = request.body;
-      const user = await findUserByCredentials(db, username, password);
+      const attempt = { username, clientAddress: request.ip };
+      const retryAfterSeconds = throttle.retryAfterSeconds(attempt);
+      if (retryAfterSeconds > 0) throw tooManyLogins(reply, retryAfterSeconds);
+
+      const user = await checkCredentials(reply, username, password);
       if (!user) {
+        throttle.recordFailure(attempt);
         throw new AppError('unauthenticated', 401, undefined, 'Invalid username or password');
       }
+      throttle.recordSuccess(attempt);
       const session = await createSession(db, user.id, now());
       reply.setCookie(SESSION_COOKIE, session.token, sessionCookieOptions(config));
       // A handler that returns nothing after setting 204 sends the empty answer.
       reply.code(204);
     },
   );
+
+  /** findUserByCredentials, with a full waiting room for password checks answered as 429. */
+  async function checkCredentials(reply: FastifyReply, username: string, password: string) {
+    try {
+      return await findUserByCredentials(db, username, password);
+    } catch (error) {
+      if (error instanceof ConcurrencyLimitBusyError) {
+        throw tooManyLogins(reply, BUSY_RETRY_AFTER_SECONDS);
+      }
+      throw error;
+    }
+  }
 
   // Ends the session of the cookie and clears the cookie. Always 204, logged in or not.
   app.post(

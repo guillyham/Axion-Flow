@@ -116,6 +116,21 @@ Another proxy (nginx, a load balancer) must pass WebSocket upgrades on `/api/v1/
 publishes `WEB_PORT` past `ufw`, so close it at the provider's firewall and leave only 80 and 443
 open.
 
+**Client addresses.** The API learns who is connecting from `X-Forwarded-For`, and believes it
+only from the proxies named in `TRUST_PROXY`: by default `loopback,uniquelocal`, the private
+networks where Docker runs the bundled nginx (and where the Docker host itself appears). Logs and
+the login throttle use that address; a client connecting from anywhere else is its own address,
+whatever header it sends. The default fits this Compose setup with Caddy on the same server. Name
+other proxies by address or network (`TRUST_PROXY=loopback,uniquelocal,203.0.113.10`), or narrow
+the list to the Docker network (`172.18.0.0/16`, from `docker network inspect`); `none` trusts no
+proxy. Networks wider than `/8` are refused. The proxy in front must set `X-Forwarded-For` itself
+rather than pass on what the client sent (Caddy does by default).
+
+**Failed logins.** After 5 failed logins for one username, or 30 from one client address, the
+login answers `429` with `Retry-After`; the pause starts at 30 seconds and doubles with each
+further failure, up to 15 minutes. A successful login clears the username's count, and a
+restart of the API clears every count. The screen tells the person how long to wait.
+
 Then, logged in as the admin: **Configurações › E-mail** for the SMTP server (notification
 e-mails), then people and teams, or the [Runrun.it import](importing-from-runrunit.md) if you
 are coming from Runrun.it.
