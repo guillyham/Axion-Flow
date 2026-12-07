@@ -42,8 +42,32 @@ machine or elsewhere. The optional `with-postgres` profile is meant for a local 
 The database must use UTF8. Follow [the database setup and grants](deployment.md) to create
 `rr_migrator` (schema owner) and `rr` (runtime rows only). The administrator installs `vector`
 when meaning search is wanted; the baseline migration installs the trusted text extensions, the
-ICU collation, functions and report views. Keep port 5432 private. Remote connections require
-TLS with certificate verification.
+ICU collation, functions and report views.
+
+Then limit who may connect ([the full steps, with the certificate](deployment.md#network-access-and-tls)).
+For PostgreSQL on this same server, it listens only on this machine, the Docker bridge and the
+address the office reaches, in `postgresql.conf`:
+
+```ini
+listen_addresses = 'localhost,172.17.0.1,203.0.113.10'
+password_encryption = scram-sha-256
+ssl = on
+```
+
+and `pg_hba.conf` lets each role in only from where it works, always over TLS (`hostssl`) with
+SCRAM passwords. `172.18.0.0/16` stands for the Compose network's subnet and `198.51.100.0/24` for
+the office network; never a line for `0.0.0.0/0`:
+
+```text
+local    all postgres                           peer
+hostssl  rr  postgres          127.0.0.1/32     scram-sha-256
+hostssl  rr  rr,rr_migrator    127.0.0.1/32     scram-sha-256
+hostssl  rr  rr,rr_migrator    172.18.0.0/16    scram-sha-256
+hostssl  rr  rr_report_reader  172.18.0.0/16    scram-sha-256
+hostssl  rr  rr_report_reader  198.51.100.0/24  scram-sha-256
+```
+
+Keep port 5432 closed at the firewall to everyone but the office.
 
 ## 3. Get the code and write `.env`
 
@@ -56,10 +80,11 @@ Create `/opt/axion-flow/.env` and make it readable only by you (`chmod 600 .env`
 below are placeholders:
 
 ```ini
-# The app's user, and the migrator for the one-shot `migrate` container.
-# host.docker.internal is the Docker host; use the server's name for a remote PostgreSQL.
-DATABASE_URL=postgresql://rr:app-password@host.docker.internal:5432/rr
-MIGRATOR_DATABASE_URL=postgresql://rr_migrator:migrator-password@host.docker.internal:5432/rr
+# The app's user, and the migrator for the one-shot `migrate` container, over verified TLS.
+# host.docker.internal is the Docker host; use the server's name for a remote PostgreSQL. The CA
+# file is mounted into the containers (deployment.md, "Network access and TLS").
+DATABASE_URL=postgresql://rr:app-password@host.docker.internal:5432/rr?sslmode=verify-full&sslrootcert=/run/rr-db-ca/ca.crt
+MIGRATOR_DATABASE_URL=postgresql://rr_migrator:migrator-password@host.docker.internal:5432/rr?sslmode=verify-full&sslrootcert=/run/rr-db-ca/ca.crt
 
 # The address people open. Must be https: production cookies are HTTPS-only.
 PUBLIC_URL=https://tasks.example.com
@@ -67,8 +92,8 @@ PUBLIC_URL=https://tasks.example.com
 # openssl rand -hex 32   (at least 32 characters)
 SESSION_SECRET=
 # openssl rand -hex 32   (exactly 64 hex characters). Encrypts the SMTP password, profile API
-# credentials and webhook secrets. Back it up with the database: if it changes or is lost, those
-# cannot be read.
+# credentials and webhook secrets. Keep a copy in the password manager, apart from the backups:
+# if it changes or is lost, those cannot be read.
 RR_SECRETS_KEY=
 
 COMPANY_TIMEZONE=America/Sao_Paulo
@@ -122,36 +147,95 @@ are coming from Runrun.it.
 
 ## 6. Spreadsheets (optional)
 
-People read the `report_*` views through a read-only PostgreSQL user that sees nothing else.
-Create it connected as a PostgreSQL administrator allowed to create roles, with
-`REPORT_READER_PASSWORD` set in your shell (`REPORT_READER_USER` changes its name, default
-`rr_report_reader`):
+People read the `report_*` views through a read-only PostgreSQL user that sees nothing else, and
+**everything** those views show: every project's tasks, comments and hours, whatever the app's
+visibility rules say. Read the warning in [`database.md`](database.md#como-as-visões-funcionam)
+before you hand its password to anyone.
+
+Create it as the PostgreSQL superuser (`postgres`; the time, memory, temporary-file and connection
+limits it sets need one), with `REPORT_READER_PASSWORD` set in your shell (`REPORT_READER_USER`
+changes its name, default `rr_report_reader`). The `pg_hba.conf` above lets `postgres` in only
+from this machine, so the container uses the host's network:
 
 ```bash
-docker compose run --rm -w /app/packages/db \
-  -e DATABASE_URL='postgresql://postgres:administrator-password@host.docker.internal:5432/rr' \
-  -e REPORT_READER_PASSWORD \
-  api node --import tsx src/report-reader.ts
+docker run --rm --network host -w /app/packages/db   -v /etc/postgresql/tls/ca.crt:/run/rr-db-ca/ca.crt:ro   -e DATABASE_URL='postgresql://postgres:administrator-password@127.0.0.1:5432/rr?sslmode=verify-full&sslrootcert=/run/rr-db-ca/ca.crt'   -e REPORT_READER_PASSWORD   rr-api node --import tsx src/report-reader.ts
 ```
+
+Run it again after upgrading from a version without those limits.
 
 Then hand out the connection details as [`database.md`](database.md) describes ("Para quem
 administra o banco"), and open 5432 only to the addresses that need it.
 
 ## Backups
 
-Back up the database **and** the files volume together (rows name the files), plus `.env`
-(`RR_SECRETS_KEY` above all): every night, encrypted, kept off the server. The model cache can
-be downloaded again instead.
+Every night, back up the database **and** the files volume together (rows name the files),
+encrypted, outside the app folder, and copied off the server. The model cache can be downloaded
+again instead.
+
+Keep the secrets apart from the backups. The database holds the SMTP password, API credentials
+and webhook secrets encrypted with `RR_SECRETS_KEY`: a dump stored next to `.env` gives both
+halves to whoever gets the folder. So `.env` (above all `RR_SECRETS_KEY`) goes into the company's
+password manager once, and again whenever it changes, never into the nightly backups or the backup
+folder.
+
+**The backup key, once.** On your own computer, not the server, make an
+[age](https://github.com/FiloSottile/age) key pair (`apt install age`, `brew install age` or
+`winget install FiloSottile.age`):
 
 ```bash
-pg_dump --format=custom --file=rr-$(date +%F).dump rr
-docker run --rm -v axion-flow_rr-files:/files:ro -v "$PWD":/backup alpine \
-  tar czf /backup/rr-files-$(date +%F).tgz -C /files .
+age-keygen -o axion-flow-backup.key
 ```
 
-The volume is named after the folder (`docker volume ls`). Now and then, restore into a scratch
-database and run the read-only integrity report on it
-([`deployment.md`](deployment.md#backups-and-recovery)).
+It prints the public key (`age1…`). Store the whole `axion-flow-backup.key` file in the password
+manager, separately from the server, and delete it from your computer. Only the public key goes
+on the server, which can then encrypt backups but never read them:
+
+```bash
+sudo install -d -m 700 /etc/axion-flow /var/backups/axion-flow
+echo 'age1…the public key…' | sudo tee /etc/axion-flow/backup-recipient.txt >/dev/null
+sudo apt install age
+```
+
+(`gpg --encrypt --recipient <key id>` works the same way if your company already uses GnuPG keys;
+keep its private key off the server too.)
+
+**The nightly backup**, `/usr/local/sbin/axion-flow-backup` (`sudo chmod 700` it), run by root
+from cron or a systemd timer:
+
+```bash
+#!/usr/bin/env bash
+# Encrypted nightly backup of Axion Flow: the database and the uploaded files.
+set -euo pipefail
+umask 077
+day=$(date +%F)
+dir=/var/backups/axion-flow
+recipients=/etc/axion-flow/backup-recipient.txt
+
+sudo -u postgres pg_dump --format=custom rr | age -R "$recipients" >"$dir/rr-$day.dump.age"
+docker run --rm -v axion-flow_rr-files:/files:ro alpine tar czf - -C /files . |
+  age -R "$recipients" >"$dir/rr-files-$day.tgz.age"
+
+# Keep two weeks here; the off-server copy keeps the history.
+find "$dir" -name '*.age' -mtime +14 -delete
+```
+
+`pipefail` makes a failed `pg_dump` fail the script instead of leaving an empty file. The dump is
+never written unencrypted, and the folder is readable by root only. The volume is named after the
+app folder (`docker volume ls`). Copy `/var/backups/axion-flow` off the server every night (another
+machine, an object storage bucket); the files there are already encrypted.
+
+**The restore check**, once a month and after every change to the backup: on another machine,
+with the key from the password manager, decrypt last night's files and restore them into a scratch
+database, then run the read-only integrity report on it
+([`deployment.md`](deployment.md#backups-and-recovery)):
+
+```bash
+age -d -i axion-flow-backup.key rr-2026-12-07.dump.age >rr.dump
+age -d -i axion-flow-backup.key rr-files-2026-12-07.tgz.age | tar xzf - -C restored-files
+```
+
+Delete the decrypted copies and the key file when done. A backup that was never restored is not
+known to work.
 
 ## Updating
 
@@ -177,7 +261,8 @@ itself; stop old workers before replacing a model version ([history-search.md](h
 - [ ] Attach a 20 MB file to a task and download it again (body limits, files volume).
 - [ ] Save the SMTP settings and receive a notification e-mail (`RR_SECRETS_KEY`).
 - [ ] Reboot the server: everything comes back by itself.
-- [ ] Restore last night's backup into a scratch database and run the integrity report.
+- [ ] Restore last night's encrypted backup on another machine, with the key from the password
+      manager, and run the integrity report on it.
 
 ## The local trial
 

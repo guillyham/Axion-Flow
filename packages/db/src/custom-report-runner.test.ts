@@ -186,12 +186,60 @@ test('a query that runs past the time limit is stopped', async () => {
   expect(failure.durationMilliseconds).toBeLessThan(5000);
 });
 
-test('the time limit holds even when the SQL turns it off on the way', async () => {
+test('turning the time limit off on the way is refused before it runs', async () => {
   const failure = refused(
     await runner.run("SELECT set_config('statement_timeout', '0', false), pg_sleep(10)", 100),
   );
 
-  expect(failure.outcome).toBe('timed_out');
+  expect(failure.outcome).toBe('failed');
+  expect(failure.failure.sqlState).toBe('42501');
+  expect(failure.durationMilliseconds).toBeLessThan(1000);
+});
+
+// Regression (2026-12-07): work_mem is a setting anyone may change for their own session, so SQL
+// that called set_config could give itself gigabytes of sort and hash memory on a small server.
+test.each([
+  ['set_config', "SELECT set_config('work_mem', '64GB', false)"],
+  [
+    'set_config, qualified and quoted',
+    `SELECT "pg_catalog"."set_config"('work_mem', '64GB', true)`,
+  ],
+  [
+    'set_config in a subquery',
+    "SELECT n FROM (SELECT set_config('work_mem', '1TB', false)) AS s(n)",
+  ],
+  ['an escaped name', `SELECT U&"set\\005fconfig"('work_mem', '64GB', false)`],
+  ['SQL run from text', "SELECT query_to_xml('SELECT 1', true, false, '')"],
+  ['SQL run from text by ts_stat', "SELECT * FROM ts_stat('SELECT to_tsvector(''a'')')"],
+])('%s is refused before it runs', async (_kind, sql) => {
+  const failure = refused(await runner.run(sql, 100));
+
+  expect(failure.outcome).toBe('failed');
+  expect(failure.failure.sqlState).toBe('42501');
+  expect(failure.failure.message).toMatch(/cannot be used in a custom report/);
+});
+
+test('a report runs with the safe memory limit, whatever the role default says', async () => {
+  await rootQuery(`ALTER ROLE "${user}" SET work_mem = '512MB'`);
+  try {
+    const result = succeeded(await runner.run("SELECT current_setting('work_mem')", 10));
+
+    expect(result.rows).toEqual([['16MB']]);
+  } finally {
+    await rootQuery(`ALTER ROLE "${user}" SET work_mem = '16MB'`);
+  }
+});
+
+test('a reporting role without a temporary-file limit is refused, not used', async () => {
+  await rootQuery(`ALTER ROLE "${user}" RESET temp_file_limit`);
+  try {
+    await expect(runner.run('SELECT 1', 10)).rejects.toMatchObject({
+      code: 'custom_reports_unavailable',
+      details: { reason: 'reader_too_powerful' },
+    });
+  } finally {
+    await rootQuery(`ALTER ROLE "${user}" SET temp_file_limit = '1GB'`);
+  }
 });
 
 test('the row cap returns the first rows and says more were left', async () => {

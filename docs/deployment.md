@@ -39,6 +39,9 @@ After migration, as `rr_migrator` in `rr`:
 GRANT CONNECT ON DATABASE rr TO rr;
 GRANT USAGE ON SCHEMA public TO rr;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO rr;
+-- events is permanent history: the app only adds rows and sets dispatched_at.
+REVOKE UPDATE, DELETE ON events FROM rr;
+GRANT UPDATE (dispatched_at) ON events TO rr;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO rr;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO rr;
 ALTER DEFAULT PRIVILEGES FOR ROLE rr_migrator IN SCHEMA public
@@ -47,9 +50,13 @@ ALTER DEFAULT PRIVILEGES FOR ROLE rr_migrator IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO rr;
 ```
 
-The runtime role gets no CREATE, role management, database ownership or superuser rights.
-For stricter event history grants, replace broad table grants with per-table grants and grant
-only UPDATE(dispatched_at) on events. Keep grants synchronized with future migrations.
+The runtime role gets no CREATE, role management, database ownership or superuser rights. On
+`events` it may only add rows and set `dispatched_at` (the worker's outbox). The database holds
+that too: since migration `0002_events_permanent`, triggers refuse deleting or emptying `events`
+and changing any other column, whichever role asks. An installation that granted the broad
+version of these lines before can run the `REVOKE`/`GRANT ... (dispatched_at)` pair now. The
+default privileges cover tables later migrations create; a later migration that needs a narrower
+grant says so in its release notes.
 The spreadsheet role is separate: `pnpm report-reader` grants only SELECT on named report views,
 not application tables. It has a read-only transaction default and no schema/temp creation.
 
@@ -58,11 +65,99 @@ DATABASE_URL=postgresql://rr:encoded-password@db-host:5432/rr?sslmode=verify-ful
 MIGRATOR_DATABASE_URL=postgresql://rr_migrator:encoded-password@db-host:5432/rr?sslmode=verify-full
 ```
 
-URL-encode reserved password characters. Configure the server's `pg_hba.conf` to allow only
-expected hosts using SCRAM and TLS (`hostssl`), and provide a trusted CA using the driver's
-`sslrootcert` connection option when required. Test certificate verification on the deployment
-host; do not disable it. See [node-postgres SSL](https://node-postgres.com/features/ssl) and
-[its URL options](https://github.com/brianc/node-postgres/blob/master/packages/pg-connection-string/README.md).
+URL-encode reserved password characters. See [node-postgres SSL](https://node-postgres.com/features/ssl)
+and [its URL options](https://github.com/brianc/node-postgres/blob/master/packages/pg-connection-string/README.md).
+
+## Network access and TLS
+
+The usual small installation runs PostgreSQL on the same server as Docker. The containers reach it
+at `host.docker.internal`, which Compose maps to the Docker bridge's gateway (`172.17.0.1` unless
+Docker was set up otherwise: `ip -4 addr show docker0`), and their connections come from the
+Compose network. Spreadsheets connect from the office. Every connection uses TLS and SCRAM
+passwords; nothing else may connect.
+
+**A certificate.** The app checks the server's name against its certificate, so the certificate
+names `host.docker.internal` (plus the name the office uses, here `db.example.com`). A private
+certificate authority (CA) of your own is enough:
+
+```bash
+sudo mkdir -p /etc/postgresql/tls && cd /etc/postgresql/tls
+sudo openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=Axion Flow database CA" \
+  -keyout ca.key -out ca.crt
+sudo openssl req -newkey rsa:3072 -nodes -subj "/CN=host.docker.internal" \
+  -keyout server.key -out server.csr
+printf 'subjectAltName=DNS:host.docker.internal,DNS:localhost,IP:127.0.0.1,DNS:db.example.com\n' \
+  | sudo tee server.ext >/dev/null
+sudo openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 825 \
+  -extfile server.ext -out server.crt
+sudo chown postgres:postgres server.key server.crt && sudo chmod 600 server.key
+```
+
+Move `ca.key` off the server (into the password manager with the other secrets): it is needed
+only to make the next certificate. `ca.crt` is public; spreadsheet users get a copy.
+
+**`postgresql.conf`:**
+
+```ini
+# This machine, the Docker bridge gateway and the address the office reaches; nothing else.
+# PostgreSQL starts if one address is missing, but cannot be reached on it: start it after Docker
+# (systemctl edit postgresql: [Unit] After=docker.service).
+listen_addresses = 'localhost,172.17.0.1,203.0.113.10'
+password_encryption = scram-sha-256
+ssl = on
+ssl_cert_file = '/etc/postgresql/tls/server.crt'
+ssl_key_file = '/etc/postgresql/tls/server.key'
+ssl_min_protocol_version = 'TLSv1.2'
+```
+
+**`pg_hba.conf`** (PostgreSQL uses the first line that matches; replace the distribution's
+`host ... all` lines instead of adding below them). Compose chooses its network's subnet when it
+first creates it: read it with
+`docker network inspect axion-flow_default --format '{{(index .IPAM.Config 0).Subnet}}'` (the
+network is named after the folder) and write that exact subnet, here `172.18.0.0/16`:
+
+```text
+# TYPE   DATABASE  USER                  ADDRESS            METHOD
+local    all       postgres                                 peer
+# The administrator over TCP (pnpm report-reader in a container): this machine only.
+hostssl  rr        postgres              127.0.0.1/32       scram-sha-256
+# The app, the migrator and the custom reports: this machine and the Compose network only.
+hostssl  rr        rr,rr_migrator        127.0.0.1/32       scram-sha-256
+hostssl  rr        rr,rr_migrator        ::1/128            scram-sha-256
+hostssl  rr        rr,rr_migrator        172.18.0.0/16      scram-sha-256
+hostssl  rr        rr_report_reader      172.18.0.0/16      scram-sha-256
+# Spreadsheets: the office network only.
+hostssl  rr        rr_report_reader      198.51.100.0/24    scram-sha-256
+```
+
+A connection that matches no line is refused. Never add a line for `0.0.0.0/0` or `::/0`, nor
+`trust`/`md5` lines. Reload with `sudo systemctl reload postgresql`, set every role's password
+again after switching to `scram-sha-256` (an older MD5 hash cannot log in by SCRAM), and keep 5432
+closed at the firewall to everyone but the office.
+
+**The app's URLs.** Give the containers the CA through a `docker-compose.override.yml` next to
+`docker-compose.yml` (Compose reads it by itself):
+
+```yaml
+services:
+  migrate:
+    volumes: ['/etc/postgresql/tls/ca.crt:/run/rr-db-ca/ca.crt:ro']
+  api:
+    volumes: ['/etc/postgresql/tls/ca.crt:/run/rr-db-ca/ca.crt:ro']
+  worker:
+    volumes: ['/etc/postgresql/tls/ca.crt:/run/rr-db-ca/ca.crt:ro']
+```
+
+and point the URLs in `.env` at it:
+
+```ini
+DATABASE_URL=postgresql://rr:encoded-password@host.docker.internal:5432/rr?sslmode=verify-full&sslrootcert=/run/rr-db-ca/ca.crt
+MIGRATOR_DATABASE_URL=postgresql://rr_migrator:encoded-password@host.docker.internal:5432/rr?sslmode=verify-full&sslrootcert=/run/rr-db-ca/ca.crt
+REPORT_READER_DATABASE_URL=postgresql://rr_report_reader:encoded-password@host.docker.internal:5432/rr?sslmode=verify-full&sslrootcert=/run/rr-db-ca/ca.crt
+```
+
+`docker compose logs migrate` shows a certificate or name mismatch at once. Test it on the
+deployment host, and never turn verification off to make it pass.
 
 ## Runtime contracts
 
@@ -76,15 +171,22 @@ nondeterministic ICU collation.
 
 ## Backups and recovery
 
-Back up database, `rr-files`, model cache (optional to redownload) and encryption secrets together.
-Use `pg_dump --format=custom --file=rr.dump rr`, with credentials supplied securely by the server's
-normal credential mechanism. Restore with `pg_restore --dbname=rr-restored rr.dump` into a scratch
-PostgreSQL 17-or-newer database with required extensions installed. Roles are cluster objects: provision
-the documented roles separately or back them up through an administrator-managed globals dump.
+Back up the database and `rr-files` together; the model cache can be downloaded again. Every
+backup is encrypted before it touches the disk, written outside the app folder (readable by root
+only) and copied off the server; [self-hosting.md](self-hosting.md#backups) has the nightly script.
+Use `pg_dump --format=custom rr` as the PostgreSQL administrator (`sudo -u postgres` on the same
+host) piped into `age` (or `gpg --encrypt`) for a public key whose private half stays off the
+server. The encryption secrets (`RR_SECRETS_KEY` in `.env`) and the backup's private key are kept
+apart from the backups, in the company's password manager: a backup together with its key, or the
+database together with `RR_SECRETS_KEY`, gives away everything they protect.
 
-Encrypt backups, keep keys separately, regularly restore-test, then run `pnpm --filter @rr/db check`
-with DATABASE_URL pointing only at the scratch database and RR_FILES_DIR at restored files.
-The integrity command only reads. Never use a spreadsheet role for this check: it cannot read tables.
+Restore-test regularly, on another machine: decrypt with the private key, then
+`pg_restore --dbname=rr-restored rr.dump` into a scratch PostgreSQL 17-or-newer database with the
+required extensions installed. Roles are cluster objects: provision the documented roles
+separately or back them up through an administrator-managed globals dump. Then run
+`pnpm --filter @rr/db check` with DATABASE_URL pointing only at the scratch database and
+RR_FILES_DIR at the restored files. The integrity command only reads. Never use a spreadsheet role
+for this check: it cannot read tables. Delete the decrypted copies afterwards.
 Database/network/OS updates, storage encryption, audit logging and backup retention remain operator
 responsibilities. No production import, Docker run or TLS deployment has been performed here.
 

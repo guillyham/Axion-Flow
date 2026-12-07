@@ -167,7 +167,8 @@ Without it the catalogue explains the setup and links here, and the API refuses 
 `custom_reports_unavailable` (409, `details.reason = not_configured`). Before every run the API
 also checks that the role it logged in as really is that restricted user. A role that is a
 superuser, may create roles or databases, bypasses row security, replicates, may create objects in
-`public`, or can read the `users` or `events` tables is refused (`reader_too_powerful`), so a URL
+`public`, can read the `users` or `events` tables, or has no `temp_file_limit` (a role made before
+`pnpm report-reader` set its limits: run it again) is refused (`reader_too_powerful`), so a URL
 pasted with the app's own user does not quietly run people's SQL with every privilege. A role that
 cannot log in gives `connection_failed`, without the connection's details.
 
@@ -182,6 +183,12 @@ Each run, on a connection of its own (`packages/db/src/custom-report-runner.ts`)
   are refused before either runs. A trailing `;` and comments are fine;
 - has `statement_timeout` set before every fetch to what is left of **30 seconds**, so turning it
   off inside the query does not help; a query stopped there is logged as "Tempo esgotado";
+- sets `work_mem` to the spreadsheet user's 16 MB. Any role may raise its own `work_mem`, so SQL
+  that names `set_config`, or a function that runs SQL written as text (`query_to_xml`,
+  `query_to_xml_and_xmlschema`, `query_to_xmlschema`, `ts_stat`, `ts_rewrite`), or a Unicode-escaped
+  name (`U&"…"`) is refused before it runs, with SQLSTATE `42501` ("… cannot be used in a custom
+  report"). The spreadsheet user's own limits (temporary files, connections) and what they cannot
+  hold are in [database.md](database.md#limites);
 - fetches at most **10,000 rows** (100 for Testar), plus one to know whether more were left. The
   screen then says the result was cut. The Excel and CSV downloads run the query again with the
   same cap;

@@ -184,6 +184,31 @@ test('the script grants every report view, so a new view cannot be forgotten', a
   expect(granted.sort()).toEqual(views.map((view) => view.name).sort());
 });
 
+// Regression (2026-12-07): the role had no limits, so one heavy spreadsheet or custom-report
+// query could take every connection, fill the memory of a small server or its disk with
+// temporary files.
+test('the reader logs in with time, memory, temporary-file and connection limits', async () => {
+  const { rows } = await reader.query<RowDataPacket>(
+    `SELECT current_setting('statement_timeout') AS statement_timeout,
+            current_setting('work_mem') AS work_mem,
+            current_setting('temp_file_limit') AS temp_file_limit,
+            current_setting('idle_in_transaction_session_timeout') AS idle_timeout,
+            (SELECT rolconnlimit FROM pg_roles WHERE rolname = current_user) AS connection_limit`,
+  );
+
+  expect(rows[0]).toEqual({
+    statement_timeout: '1min',
+    work_mem: '16MB',
+    temp_file_limit: '1GB',
+    idle_timeout: '10min',
+    connection_limit: 10,
+  });
+});
+
+test('the reader cannot lift its temporary-file limit', async () => {
+  await expect(reader.query('SET temp_file_limit = -1')).rejects.toMatchObject({ code: '42501' });
+});
+
 test('turning off the read-only default still grants no table writes, schema or temporary creation', async () => {
   await reader.query('SET default_transaction_read_only=off');
   try {

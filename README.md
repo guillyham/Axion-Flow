@@ -199,19 +199,21 @@ restore the backup and check out the previous version.
 
 ### Backups
 
-Back up three things together, every night, encrypted, and somewhere other than the server: the
-database, the uploaded files (the `rr-files` volume), and `.env`. The most important line in
-`.env` is `RR_SECRETS_KEY`: without it, the stored SMTP password, API credentials and webhook
-secrets can't be read.
+Back up the database and the uploaded files (the `rr-files` volume) together, every night,
+**encrypted**, outside the app folder, and copied off the server. Keep `.env` out of those
+backups: its `RR_SECRETS_KEY` unlocks the SMTP password, API credentials and webhook secrets the
+database stores, so it goes into the company's password manager instead, with the backup key.
+
+The server encrypts with an [age](https://github.com/FiloSottile/age) public key and cannot read
+its own backups; the private key lives only in the password manager:
 
 ```bash
-pg_dump --format=custom --file=rr-$(date +%F).dump rr
-docker run --rm -v axion-flow_rr-files:/files:ro -v "$PWD":/backup alpine \
-  tar czf /backup/rr-files-$(date +%F).tgz -C /files .
+sudo -u postgres pg_dump --format=custom rr | age -R /etc/axion-flow/backup-recipient.txt   >/var/backups/axion-flow/rr-$(date +%F).dump.age
 ```
 
-Docker names the volume after your folder, so check `docker volume ls`. Every so often, restore a
-backup into a scratch database and run the integrity check on it
+[`docs/self-hosting.md`](docs/self-hosting.md#backups) has the whole nightly script (files
+included), how to make the key, and the monthly restore check: decrypt on another machine,
+restore into a scratch database and run the integrity check on it
 ([`docs/deployment.md`](docs/deployment.md#backups-and-recovery)).
 
 ## Environment variables
