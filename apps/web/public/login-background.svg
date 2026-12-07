@@ -1,46 +1,56 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
   <!-- The login screen's image (src/routes/login.tsx): our own artwork, so no licence to track.
-       Long strokes at the angles of the Axion Flow mark (the A's slant and the rising bar) over a
-       deep blue to violet sky, and the mark itself, large and faint. Replace this file to use a
-       photo instead. -->
+       Monochrome, as the owner asked (2026-12-07): the same layout as the old blue-to-violet image
+       in greys. Long thin lines at the angles of the Axion Flow mark (the A's slant and the
+       rising bar) cross a dark sky, a soft light sits low on the right where the old violet glow
+       was, and the large mark is drawn as the owner sketched it. Replace this file to use a photo
+       instead. -->
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0b1020"/>
-      <stop offset="0.55" stop-color="#16203d"/>
-      <stop offset="1" stop-color="#2a1d45"/>
+      <stop offset="0" stop-color="#0a0a0a"/>
+      <stop offset="0.55" stop-color="#171717"/>
+      <stop offset="1" stop-color="#242424"/>
     </linearGradient>
     <radialGradient id="glow" cx="0.32" cy="0.42" r="0.55">
-      <stop offset="0" stop-color="#4f7cff" stop-opacity="0.38"/>
-      <stop offset="1" stop-color="#4f7cff" stop-opacity="0"/>
+      <stop offset="0" stop-color="#fff" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="ember" cx="0.85" cy="0.9" r="0.5">
-      <stop offset="0" stop-color="#b46cff" stop-opacity="0.28"/>
-      <stop offset="1" stop-color="#b46cff" stop-opacity="0"/>
+    <radialGradient id="source-light" gradientUnits="userSpaceOnUse" cx="1360" cy="900" r="800">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.2"/>
+      <stop offset="0.45" stop-color="#fff" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </radialGradient>
+    <!-- The mark's lines cast a soft shadow away from that light: up and to the left. -->
+    <filter id="mark-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="-8" dy="-12" stdDeviation="8" flood-color="#000" flood-opacity="0.8"/>
+    </filter>
   </defs>
   <rect width="1600" height="1000" fill="url(#sky)"/>
   <rect width="1600" height="1000" fill="url(#glow)"/>
-  <rect width="1600" height="1000" fill="url(#ember)"/>
-  <g fill="none" stroke="#9fbcff" stroke-linecap="round">
+  <rect width="1600" height="1000" fill="url(#source-light)"/>
+  <g fill="none" stroke="#fff">
     <!-- The A's slant: steep, leaning right as they rise. -->
-    <path d="M80 1100L420 -60" stroke-opacity="0.10" stroke-width="2"/>
-    <path d="M260 1100L600 -60" stroke-opacity="0.06" stroke-width="1"/>
-    <path d="M520 1100L860 -60" stroke-opacity="0.14" stroke-width="3"/>
-    <path d="M700 1100L1040 -60" stroke-opacity="0.05" stroke-width="1"/>
-    <path d="M960 1100L1300 -60" stroke-opacity="0.09" stroke-width="2"/>
-    <path d="M1240 1100L1580 -60" stroke-opacity="0.06" stroke-width="1"/>
+    <path d="M80 1100L420 -60" stroke-opacity="0.08" stroke-width="2"/>
+    <path d="M260 1100L600 -60" stroke-opacity="0.05" stroke-width="1"/>
+    <path d="M520 1100L860 -60" stroke-opacity="0.11" stroke-width="3"/>
+    <path d="M700 1100L1040 -60" stroke-opacity="0.04" stroke-width="1"/>
+    <path d="M960 1100L1300 -60" stroke-opacity="0.07" stroke-width="2"/>
+    <path d="M1240 1100L1580 -60" stroke-opacity="0.05" stroke-width="1"/>
     <!-- The rising bar. -->
-    <path d="M-100 820L1700 -410" stroke-opacity="0.07" stroke-width="1"/>
-    <path d="M-100 1000L1700 -230" stroke-opacity="0.12" stroke-width="2"/>
-    <path d="M-100 1180L1700 -50" stroke-opacity="0.05" stroke-width="1"/>
-    <path d="M-100 1320L1700 90" stroke-opacity="0.10" stroke-width="2"/>
-    <path d="M-100 1500L1700 270" stroke-opacity="0.04" stroke-width="1"/>
+    <path d="M-100 820L1700 -410" stroke-opacity="0.06" stroke-width="1"/>
+    <path d="M-100 1000L1700 -230" stroke-opacity="0.09" stroke-width="2"/>
+    <path d="M-100 1180L1700 -50" stroke-opacity="0.04" stroke-width="1"/>
+    <path d="M-100 1320L1700 90" stroke-opacity="0.08" stroke-width="2"/>
+    <path d="M-100 1500L1700 270" stroke-opacity="0.03" stroke-width="1"/>
   </g>
-  <!-- The mark (src/brand/logoPaths.ts), 40 times its size, centred: the image is cropped to the
-       space left of the panel, and the middle is what always shows. -->
-  <g transform="translate(320 60) scale(40)" fill="none" stroke="#dbe6ff" stroke-opacity="0.13"
-     stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M8 15.6L11.6 4.5L14.5 2M11.6 4.5L12.2 22"/>
-    <path d="M7.9 12.4L16.1 6.8"/>
+  <!-- The mark, large and faint, from the owner's sketch over the page (2026-12-07): straight
+       lines meeting at the apex, the right leg nearly upright and longer than the left, a short
+       flag rising from the apex, and a crossbar reaching past both legs. Centred, because the
+       image is cropped to the space left of the panel and the middle is what always shows. -->
+  <g id="mark" fill="none" stroke="#fff" stroke-opacity="0.2" stroke-width="8" filter="url(#mark-shadow)">
+    <line id="left-leg" x1="795" y1="145" x2="642" y2="658"/>
+    <line id="right-leg" x1="795" y1="145" x2="853" y2="862"/>
+    <line id="flag" x1="795" y1="145" x2="932" y2="41"/>
+    <line id="crossbar" x1="559" y1="549" x2="951" y2="309"/>
   </g>
 </svg>
