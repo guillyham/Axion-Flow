@@ -4,7 +4,7 @@
 # External PostgreSQL is the default; --profile with-postgres enables the optional trial server.
 # (docker-compose.bundled-postgres.yml runs PostgreSQL in Compose for production.) Values come
 # from the shell or a `.env` next to this file:
-#   DATABASE_URL, SESSION_SECRET, PUBLIC_URL, RR_SECRETS_KEY (required); COMPANY_TIMEZONE, WEB_PORT,
+#   DATABASE_URL, SESSION_SECRET, PUBLIC_URL (required); RR_SECRETS_KEY, COMPANY_TIMEZONE, WEB_PORT,
 #   WEB_BIND_ADDRESS (optional: 127.0.0.1 by default, for an HTTPS proxy on the same machine),
 #   MIGRATOR_DATABASE_URL (optional: the migrator user, see docs/deployment.md; DATABASE_URL
 #   when unset), REPORT_READER_DATABASE_URL (optional: the spreadsheet user, for Relatórios ›
@@ -31,9 +31,10 @@ x-database: &database
 x-app: &app
   SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET, at least 32 random characters}
   PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL, the address people open the app at}
-  # Encrypts the SMTP password, profile API credentials and webhook secrets; keep it with the
-  # database backups.
-  RR_SECRETS_KEY: ${RR_SECRETS_KEY:?set RR_SECRETS_KEY, 64 hex characters (openssl rand -hex 32)}
+  # Optional: encrypts the SMTP password, bot and API credentials and webhook secrets. Without it
+  # the app runs and those features say the key is missing; it can be added later. Changing it
+  # once secrets were saved makes them unreadable. Keep it apart from the database backups.
+  RR_SECRETS_KEY: ${RR_SECRETS_KEY:-}
   RR_FILES_DIR: /var/lib/rr/files
   RR_MODELS_DIR: /var/lib/rr/models
   RR_MODELS_OFFLINE: ${RR_MODELS_OFFLINE:-false}

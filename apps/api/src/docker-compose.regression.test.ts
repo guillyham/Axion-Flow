@@ -2,6 +2,8 @@
 // that run the tests.
 // - Regression: the shared environment once left RR_SECRETS_KEY out, so a Docker install could not
 //   save the SMTP password or a profile's API credentials (README, "Self-host on a server").
+// - Regression (owner, 2026-12-07): RR_SECRETS_KEY is optional. An install without e-mail, bot or
+//   API credentials and webhooks must start without it, so compose passes it but never requires it.
 // - Hardening for a small VM that also runs PostgreSQL: loopback-only web port, resource limits,
 //   read-only containers without capabilities, rotated logs, images pinned by digest, production
 //   dependencies only, and each container gets only the secrets it uses.
@@ -75,9 +77,15 @@ const EVERY_SERVICE = ['postgres', ...APP_SERVICES] as const;
 const DIGEST = /@sha256:[0-9a-f]{64}$/;
 
 describe('environment and secrets', () => {
-  test('the API and the worker require RR_SECRETS_KEY, so compose refuses to start without it', () => {
+  test('the API and the worker get RR_SECRETS_KEY when .env sets it', () => {
     for (const name of ['api', 'worker']) expect(environmentOf(name)).toContain('RR_SECRETS_KEY');
-    expect(compose).toMatch(/^\s+RR_SECRETS_KEY: \$\{RR_SECRETS_KEY:\?.+\}$/m);
+  });
+
+  test('compose starts without RR_SECRETS_KEY: it is passed, empty when unset, never required', () => {
+    expect(composeKeys).toMatch(/^\s+RR_SECRETS_KEY: \$\{RR_SECRETS_KEY:-\}$/m);
+    expect(composeKeys).not.toMatch(/RR_SECRETS_KEY:\?/);
+    const bundled = readFileSync(new URL('docker-compose.bundled-postgres.yml', root), 'utf8');
+    expect(bundled).not.toMatch(/RR_SECRETS_KEY:\?/);
   });
 
   test('each container gets only the secrets it uses', () => {

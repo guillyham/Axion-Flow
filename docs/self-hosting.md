@@ -94,9 +94,10 @@ PUBLIC_URL=https://tasks.example.com
 
 # openssl rand -hex 32   (at least 32 characters)
 SESSION_SECRET=
-# openssl rand -hex 32   (exactly 64 hex characters). Encrypts the SMTP password, profile API
-# credentials and webhook secrets. Keep a copy in the password manager, apart from the backups:
-# if it changes or is lost, those cannot be read.
+# openssl rand -hex 32   (exactly 64 hex characters). Optional: needed only for e-mail, bots and
+# API credentials, and webhooks, whose secrets it encrypts; without it those features say the key
+# is missing, and it can be added later. Keep a copy in the password manager, apart from the
+# backups: if it changes or is lost after secrets were saved, those cannot be read.
 RR_SECRETS_KEY=
 
 COMPANY_TIMEZONE=America/Sao_Paulo
@@ -369,6 +370,8 @@ DATABASE_URL=postgresql://rr:\${RR_DB_APP_PASSWORD}@db:5432/rr
 MIGRATOR_DATABASE_URL=postgresql://rr_migrator:\${RR_DB_MIGRATOR_PASSWORD}@db:5432/rr
 
 SESSION_SECRET=$(openssl rand -hex 32)
+# Only for e-mail, bots and API credentials, and webhooks; leave it out if you use none of them
+# (it can be added later, but never changed once secrets were saved).
 RR_SECRETS_KEY=$(openssl rand -hex 32)
 
 PUBLIC_URL=https://tasks.example.com
@@ -379,7 +382,8 @@ EOF
 ```
 
 Change `PUBLIC_URL` to the real address, then put a copy of the whole `.env` in the company's
-password manager, apart from the backups: a restore needs the same `RR_SECRETS_KEY`.
+password manager, apart from the backups: a restore needs the same `RR_SECRETS_KEY`, if one is
+set.
 
 Two optional lines, read before the first start: `RR_COMPOSE_SUBNET` (default `172.29.57.0/24`)
 and `RR_DB_ADDRESS` (default `172.29.57.10`), the Compose network and the database's fixed address
@@ -537,8 +541,8 @@ On a new server, or after losing the volumes, as a user that may run `docker`:
 
 1. Install Docker and `age`, clone the code into `/opt/axion-flow` and check out the version that
    made the backup (or a later one).
-2. Write `.env` from the copy in the password manager. `RR_SECRETS_KEY` must be the same one; the
-   database passwords may be new.
+2. Write `.env` from the copy in the password manager. `RR_SECRETS_KEY`, if set, must be the same
+   one; the database passwords may be new.
 3. Start only the database, on its empty volume, and wait until `docker compose ps db` says
    `healthy`:
 
