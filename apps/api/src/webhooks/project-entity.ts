@@ -17,7 +17,7 @@ import { findProfileApiUser } from '../auth/profile-credentials.js';
 import { userActor } from '../commands/users.js';
 import { attachmentResponses } from '../routes/attachments.js';
 import { commentResponses } from '../routes/comments.js';
-import { decryptSecret } from '../secrets.js';
+import { decryptSecret, secretContext } from '../secrets.js';
 
 export type WebhookProjection = { entity: unknown; deleted?: true };
 export type WebhookProject = (
@@ -51,7 +51,12 @@ export function createWebhookProjector(deps: { db: Db; config: Config; now?: () 
       );
     if (!owner) return null;
     if (!deps.config.secretsKey) throw new Error('Webhook credentials are unavailable');
-    const token = decryptSecret(owner.encrypted, deps.config.secretsKey);
+    const token = decryptSecret(
+      owner.encrypted,
+      deps.config.secretsKey,
+      secretContext.profileUserToken(botUserId),
+      deps.config.previousSecretsKeys,
+    );
     const identity = await findProfileApiUser(deps.db, owner.appKey, token);
     if (!identity || identity.id !== botUserId) return null;
     const actor = userActor(identity);

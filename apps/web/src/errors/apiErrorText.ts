@@ -46,6 +46,10 @@ export function apiErrorText(code: string, details: unknown): string {
     if (typeof maxBytes === 'number' && Number.isFinite(maxBytes) && maxBytes > 0)
       return i18n.t('attachments.limitExceeded', { limit: formatFileSize(maxBytes) });
   }
+  if (code === 'rate_limited' && detailOf(details, 'reason') === 'uploads_per_hour') {
+    const limit = (details as { limitPerHour?: unknown }).limitPerHour;
+    if (typeof limit === 'number') return i18n.t('attachments.uploadsPerHour', { count: limit });
+  }
   if (code === 'blocked') return detailOf(details, 'message') ?? i18n.t('apiError.code.blocked');
   // Relatórios personalizados: the database's own words, which say what to fix in the SQL.
   if (code === 'report_query_failed') return reportQueryText(details);

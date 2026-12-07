@@ -47,8 +47,8 @@ describe('GET /mcp/identity and DELETE /mcp', () => {
     expect((await w.app.inject({ method: 'DELETE', url: '/api/v1/mcp' })).statusCode).toBe(401);
   });
 
-  test('a bot ending a session that was never opened is answered without error', async () => {
-    expect((await w.call('bot', 'DELETE', '/mcp')).status).toBe(200);
+  test('a bot asking to end a session is told the route takes only POST', async () => {
+    expect((await w.call('bot', 'DELETE', '/mcp')).status).toBe(405);
   });
 });
 

@@ -1,7 +1,9 @@
 // Durable webhook bookkeeping uses the command bus; leases fence stale workers and keep retries bounded.
+// A webhook has at most one attempt in flight: while one of its deliveries holds a live lease, its
+// other deliveries wait, so a receiver that never answers holds one worker lane, not all of them.
 import { events, users, webhooks, webhookDeliveries } from '@rr/db';
 import { AppError, idInput, newId } from '@rr/shared';
-import { and, asc, eq, isNull, lte, or } from 'drizzle-orm';
+import { and, asc, eq, isNull, lte, not, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand, type Emit } from './bus.js';
 import { changedFields } from './changes.js';
@@ -34,6 +36,22 @@ export function webhookDue(now: Date) {
       or(isNull(webhookDeliveries.leaseUntil), lte(webhookDeliveries.leaseUntil, now)),
     ),
   );
+}
+
+/** Another delivery of the same webhook is being sent right now (its lease is still live). */
+function webhookBusy(now: Date) {
+  return sql`exists (
+    select 1 from webhook_deliveries as busy
+    where busy.webhook_id = ${webhookDeliveries.webhookId}
+      and busy.id <> ${webhookDeliveries.id}
+      and busy.status = 'sending'
+      and busy.lease_until > ${now.toISOString()}::timestamptz
+  )`;
+}
+
+/** Due, and its webhook has no other attempt in flight. */
+export function webhookClaimable(now: Date) {
+  return and(webhookDue(now), not(webhookBusy(now)));
 }
 
 export const enqueueWebhookDelivery = defineCommand({
@@ -109,11 +127,23 @@ export const claimWebhookDelivery = defineCommand({
     const [delivery] = await tx
       .select()
       .from(webhookDeliveries)
-      .where(and(eq(webhookDeliveries.companyId, ctx.actor.companyId), webhookDue(ctx.now)))
+      .where(and(eq(webhookDeliveries.companyId, ctx.actor.companyId), webhookClaimable(ctx.now)))
       .orderBy(asc(webhookDeliveries.nextAttemptAt), asc(webhookDeliveries.id))
       .limit(1)
       .for('update', { skipLocked: true });
     if (!delivery) return null;
+    // Two lanes may pick two deliveries of one webhook at once: the webhook's row orders them, and
+    // the second sees the first's committed lease and leaves its delivery for later.
+    await tx
+      .select({ id: webhooks.id })
+      .from(webhooks)
+      .where(eq(webhooks.id, delivery.webhookId))
+      .for('update');
+    const [busy] = await tx
+      .select({ id: webhookDeliveries.id })
+      .from(webhookDeliveries)
+      .where(and(eq(webhookDeliveries.id, delivery.id), webhookBusy(ctx.now)));
+    if (busy) return null;
     if (delivery.cycleAttempts >= 6) {
       const state = { status: 'failed' as const, lastError: 'attempt_limit' };
       await tx

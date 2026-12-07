@@ -82,7 +82,7 @@ describe('errorExportMarkdown', () => {
   test('lists each error with its details and each occurrence with its stack', () => {
     const markdown = errorExportMarkdown(exported, t);
 
-    expect(markdown).toContain('## 1. Cannot read properties of undefined');
+    expect(markdown).toContain('## 1. `Cannot read properties of undefined`');
     expect(markdown).toContain('Erro ao mostrar a tela (`render_error`)');
     expect(markdown).toContain('`/tasks/:number`');
     expect(markdown).toContain('Ana Souza');

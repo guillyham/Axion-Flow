@@ -231,6 +231,7 @@ restore into a scratch database and run the integrity check on it
 | `MIGRATOR_DATABASE_URL`      | compose, recommended     | the schema-changing user for `migrate`; `DATABASE_URL` when unset                                                                                                                    |
 | `PUBLIC_URL`                 | yes (not for `pnpm dev`) | the address people open the app at; https in production                                                                                                                              |
 | `RR_SECRETS_KEY`             | yes in compose           | 64 hex characters (`openssl rand -hex 32`); encrypts stored secrets. Keep it with the backups                                                                                        |
+| `RR_SECRETS_KEY_PREVIOUS`    | no                       | after a key change: the old key(s), comma-separated, so values they encrypted still open; new ones use `RR_SECRETS_KEY` ([deployment](docs/deployment.md))                           |
 | `COMPANY_TIMEZONE`           | no                       | IANA zone for schedules and reports (default `America/Sao_Paulo`)                                                                                                                    |
 | `NODE_ENV`                   | no                       | `production` makes cookies HTTPS-only (compose sets it); an https `PUBLIC_URL` does too, whatever this says                                                                          |
 | `PORT`, `HOST`               | no                       | where the API listens (default `3000`, `0.0.0.0`)                                                                                                                                    |
@@ -241,6 +242,9 @@ restore into a scratch database and run the integrity check on it
 | `RR_MODELS_DIR`              | no                       | the local search model's cache (default `.data/models`; compose uses the `rr-models` volume)                                                                                         |
 | `RR_MODELS_OFFLINE`          | no                       | `true` forbids model downloads once the cache is filled                                                                                                                              |
 | `RR_WEBHOOKS_ALLOW_PRIVATE`  | no                       | worker only: `true` allows webhooks to private or local addresses. Leave `false` in production                                                                                       |
+| `RR_SMTP_ALLOW_PRIVATE`      | no                       | API: `true` lets the SMTP gateway of Configurações › E-mail be on a private or local address (a relay on your network); default `false`                                              |
+| `RR_UPLOADS_PER_HOUR`        | no                       | files one person may upload in an hour (default `60`); past that, uploads answer 429 until the next hour                                                                             |
+| `RR_UPLOADS_COMPANY_MAX_MB`  | no                       | the most the company's attachments may take, in MB (default `20480`, 20 GB); `0` for no limit. Past it, uploads answer 413                                                           |
 | `RUNRUNIT_APP_KEY`           | for the importer         | an admin's Runrun.it App-Key                                                                                                                                                         |
 | `RUNRUNIT_USER_TOKEN`        | for the importer         | that admin's User-Token                                                                                                                                                              |
 | `RR_RUNRUNIT_DIR`            | no                       | the importer's cache and progress (default `.data/runrunit`)                                                                                                                         |
@@ -383,8 +387,9 @@ there on purpose:
 - `.pnpmfile.cjs` leaves out Vite's optional Lightning CSS engine, which the app doesn't use. Keep
   it enabled. The `pnpm.overrides` in `package.json` likewise drop TanStack's bot detector, which
   only server-side rendering needs.
-- `vendor/` holds three small MIT packages of our own. Two adapt JSZip's raw compression and
-  Fastify's static file listing to fflate and fast-glob. The third, `vendor/text-only-sharp`,
+- `vendor/` holds four small MIT packages of our own. Three adapt JSZip's raw compression,
+  Fastify's static file listing and exceljs's archive file listing (`vendor/archive-file-glob`,
+  instead of glob 7) to fflate and fast-glob. The fourth, `vendor/text-only-sharp`,
   stands in for the image library the search runtime imports but never uses, and refuses to
   process images. Docker builds include them and the install hook. Upstream code and license
   files are not relabeled.

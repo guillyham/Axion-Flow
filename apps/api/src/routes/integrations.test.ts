@@ -75,7 +75,7 @@ test('bots get an encrypted profile pair and Somente leitura by default; lists n
     .select()
     .from(userApiCredentials)
     .where(eq(userApiCredentials.userId, bot.id));
-  expect(stored!.userTokenEncrypted.startsWith('v1.')).toBe(true);
+  expect(stored!.userTokenEncrypted.startsWith('v2.')).toBe(true);
   expect(stored!.userTokenEncrypted.includes(bot.credentials.userToken)).toBe(false);
   const [user] = await t.db.select().from(users).where(eq(users.id, bot.id));
   expect(user!.passwordHash).toBeNull();
@@ -159,7 +159,7 @@ test('webhook secrets are returned once, encrypted at rest and omitted from the 
   expect(typeof hook.signingSecret).toBe('string');
   expect(hook.signingSecret.length).toBeGreaterThanOrEqual(32);
   const [stored] = await t.db.select().from(webhooks).where(eq(webhooks.id, hook.id));
-  expect(stored!.signingSecretEncrypted.startsWith('v1.')).toBe(true);
+  expect(stored!.signingSecretEncrypted.startsWith('v2.')).toBe(true);
   expect(stored!.signingSecretEncrypted.includes(hook.signingSecret)).toBe(false);
   const list = await request('GET', '/integrations/webhooks');
   expect(list.statusCode).toBe(200);

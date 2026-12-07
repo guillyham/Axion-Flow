@@ -6,19 +6,22 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { newProfileApiCredentials } from '../auth/profile-credentials.js';
 import { hashToken } from '../auth/secrets.js';
-import { decryptSecret, encryptSecret } from '../secrets.js';
+import { decryptSecret, encryptSecret, secretContext } from '../secrets.js';
 import { defineCommand } from './bus.js';
 
-export function ensureOwnApiCredentials(secretsKey: string | null) {
-  return ownApiCredentials(secretsKey, false);
+/** RR_SECRETS_KEY and RR_SECRETS_KEY_PREVIOUS, as the config holds them. */
+type SecretsKeys = { secretsKey: string | null; previousSecretsKeys: readonly string[] };
+
+export function ensureOwnApiCredentials(keys: SecretsKeys) {
+  return ownApiCredentials(keys, false);
 }
 
-export function regenerateOwnApiCredentials(secretsKey: string | null) {
-  return ownApiCredentials(secretsKey, true);
+export function regenerateOwnApiCredentials(keys: SecretsKeys) {
+  return ownApiCredentials(keys, true);
 }
 
 /** Both paths use the same owner check, encryption and atomic event transaction. */
-function ownApiCredentials(secretsKey: string | null, regenerate: boolean) {
+function ownApiCredentials({ secretsKey, previousSecretsKeys }: SecretsKeys, regenerate: boolean) {
   return defineCommand({
     name: regenerate ? 'users.regenerateApiCredentials' : 'users.ensureApiCredentials',
     input: z.strictObject({}),
@@ -40,7 +43,12 @@ function ownApiCredentials(secretsKey: string | null, regenerate: boolean) {
       if (saved && !regenerate)
         return {
           appKey: saved.appKey,
-          userToken: decryptSecret(saved.userTokenEncrypted, secretsKey),
+          userToken: decryptSecret(
+            saved.userTokenEncrypted,
+            secretsKey,
+            secretContext.profileUserToken(owner.id),
+            previousSecretsKeys,
+          ),
         };
 
       const pair = distinctPair(saved);
@@ -49,7 +57,11 @@ function ownApiCredentials(secretsKey: string | null, regenerate: boolean) {
         companyId: owner.companyId,
         appKey: pair.appKey,
         userTokenHash: hashToken(pair.userToken),
-        userTokenEncrypted: encryptSecret(pair.userToken, secretsKey),
+        userTokenEncrypted: encryptSecret(
+          pair.userToken,
+          secretsKey,
+          secretContext.profileUserToken(owner.id),
+        ),
         createdAt: ctx.now,
       };
       if (saved) {

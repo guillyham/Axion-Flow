@@ -1,4 +1,6 @@
 // Outbox events enqueue quickly. A separate leased runner performs bounded, visibility-checked deliveries.
+// It runs several lanes at once, and a webhook never has two attempts in flight
+// (webhook-deliveries.ts), so one slow or silent receiver cannot hold every other webhook.
 import { setTimeout as delay } from 'node:timers/promises';
 import { events, users, webhooks, webhookDeliveries, type Db } from '@rr/db';
 import { WEBHOOK_EVENT_TYPES, type Config, type StoredEvent } from '@rr/shared';
@@ -9,14 +11,18 @@ import {
   claimWebhookDelivery,
   enqueueWebhookDelivery,
   finishWebhookAttempt,
-  webhookDue,
+  webhookClaimable,
 } from '@rr/api/src/commands/webhook-deliveries.js';
-import { decryptSecret } from '@rr/api/src/secrets.js';
+import { decryptSecret, secretContext } from '@rr/api/src/secrets.js';
 import type { WebhookProject } from '@rr/api/src/webhooks/project-entity.js';
 import type { DispatcherLogger, EventHandler } from './outbox.js';
 import { sendWebhook, withinWebhookDeadline } from './webhook-transport.js';
 
 const RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 3600_000, 21 * 3600_000];
+/** The whole of one attempt: projection, DNS, connection and the receiver's answer. */
+const ATTEMPT_DEADLINE_MS = 10_000;
+/** Deliveries sent at the same time, each to a different webhook. */
+const DELIVERY_LANES = 4;
 type Sender = typeof sendWebhook;
 
 export function createWebhookHandler(options: { db: Db; now?: () => Date }): EventHandler {
@@ -62,6 +68,8 @@ export type WebhookDeliveryOptions = {
   send?: Sender;
   allowPrivate?: boolean;
   signal?: AbortSignal;
+  /** Tests only: a shorter deadline for one attempt. */
+  attemptDeadlineMs?: number;
 };
 
 export async function deliverNextWebhook(options: WebhookDeliveryOptions): Promise<boolean> {
@@ -69,7 +77,7 @@ export async function deliverNextWebhook(options: WebhookDeliveryOptions): Promi
   const [candidate] = await options.db
     .select({ companyId: webhookDeliveries.companyId })
     .from(webhookDeliveries)
-    .where(webhookDue(now()))
+    .where(webhookClaimable(now()))
     .orderBy(asc(webhookDeliveries.nextAttemptAt), asc(webhookDeliveries.id))
     .limit(1);
   if (!candidate) return false;
@@ -97,7 +105,7 @@ export async function deliverNextWebhook(options: WebhookDeliveryOptions): Promi
     status = 'skipped';
     lastError = 'webhook_disabled';
   } else {
-    const deadline = AbortSignal.timeout(10_000);
+    const deadline = AbortSignal.timeout(options.attemptDeadlineMs ?? ATTEMPT_DEADLINE_MS);
     const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
     let phase: 'projection' | 'delivery' = 'projection';
     try {
@@ -120,13 +128,20 @@ export async function deliverNextWebhook(options: WebhookDeliveryOptions): Promi
           actor: { kind: event.actorType, id: event.actorId },
           ...projected,
         });
-        const secret = decryptSecret(hook.signingSecretEncrypted, options.config.secretsKey);
+        const secret = decryptSecret(
+          hook.signingSecretEncrypted,
+          options.config.secretsKey,
+          secretContext.webhookSigningSecret(hook.id),
+          options.config.previousSecretsKeys,
+        );
         phase = 'delivery';
         const response = await withinWebhookDeadline(
           (options.send ?? sendWebhook)({
             url: hook.url,
             body,
             secret,
+            deliveryId: delivery.id,
+            now,
             allowPrivate: options.allowPrivate ?? false,
             nodeEnv: options.config.nodeEnv,
             signal,
@@ -157,7 +172,21 @@ export async function deliverNextWebhook(options: WebhookDeliveryOptions): Promi
   return true;
 }
 
+/** Runs `concurrency` lanes (default 4) until `signal` stops them. */
 export async function runWebhookDeliveries(
+  options: WebhookDeliveryOptions & {
+    signal: AbortSignal;
+    logger: DispatcherLogger;
+    concurrency?: number;
+  },
+) {
+  const lanes = Array.from({ length: options.concurrency ?? DELIVERY_LANES }, () =>
+    runDeliveryLane(options),
+  );
+  await Promise.all(lanes);
+}
+
+async function runDeliveryLane(
   options: WebhookDeliveryOptions & { signal: AbortSignal; logger: DispatcherLogger },
 ) {
   while (!options.signal.aborted) {

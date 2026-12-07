@@ -55,6 +55,8 @@ export const appErrorCodes = [
   'custom_reports_unavailable',
   'report_query_failed',
   'custom_report_sql_refused',
+  'password_required',
+  'upload_quota_exceeded',
 ] as const;
 
 export type AppErrorCode = (typeof appErrorCodes)[number];
@@ -124,7 +126,9 @@ export type AppErrorCode = (typeof appErrorCodes)[number];
  * to the person who ran it), custom_report_sql_refused 422 (a custom report's SQL is not one plain
  * query: `details.reason` is `not_one_select` (none, several, or not a SELECT), `writes_data`
  * (SELECT INTO, FOR UPDATE, or a WITH part that changes data) or `has_parameters` (`$1`: the
- * filters supply the values)).
+ * filters supply the values)), password_required 422 (Configurações › E-mail: the gateway moves to
+ * another host, port or Segurança and its saved password must be typed again for the new server),
+ * upload_quota_exceeded 413 (the company's files would go over RR_UPLOAD_COMPANY_MAX_BYTES).
  */
 export const appErrorStatus = {
   validation: 400,
@@ -183,6 +187,8 @@ export const appErrorStatus = {
   custom_reports_unavailable: 409,
   report_query_failed: 422,
   custom_report_sql_refused: 422,
+  password_required: 422,
+  upload_quota_exceeded: 413,
 } as const satisfies Record<AppErrorCode, number>;
 
 const defaultMessages: Record<AppErrorCode, string> = {
@@ -243,6 +249,8 @@ const defaultMessages: Record<AppErrorCode, string> = {
   custom_reports_unavailable: 'Custom reports cannot run SQL on this server',
   report_query_failed: 'The database refused the report’s SQL',
   custom_report_sql_refused: 'A custom report is one SELECT query',
+  password_required: 'Type the password again: the e-mail server changed',
+  upload_quota_exceeded: 'The company has no room left for more files',
 };
 
 /**

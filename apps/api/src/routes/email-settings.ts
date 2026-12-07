@@ -28,7 +28,7 @@ import {
 } from '../commands/email-settings.js';
 import { errorResponse } from '../http/errors.js';
 import { sendEmail } from '../mail/send-email.js';
-import { encryptSecret } from '../secrets.js';
+import { encryptSecret, secretContext } from '../secrets.js';
 
 const readErrors = { 401: errorResponse, 404: errorResponse };
 const writeErrors = { 400: errorResponse, 401: errorResponse, 404: errorResponse };
@@ -43,11 +43,13 @@ const TEST_TEXT =
 function passwordChangeOf(
   password: SaveEmailSettingsBody['password'],
   config: Config,
+  companyId: string,
 ): PasswordChange {
   if (password === undefined) return { kind: 'keep' };
   if (password === null) return { kind: 'remove' };
   if (config.secretsKey === null) throw new AppError('secrets_key_missing', 503);
-  return { kind: 'replace', encrypted: encryptSecret(password, config.secretsKey) };
+  const context = secretContext.smtpPassword(companyId);
+  return { kind: 'replace', encrypted: encryptSecret(password, config.secretsKey, context) };
 }
 
 export const emailSettingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
@@ -82,7 +84,7 @@ export const emailSettingsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       const { password, ...settings } = request.body;
       const { result } = await executeCommand(db, { actor, now: now() }, saveEmailSettings, {
         settings,
-        password: passwordChangeOf(password, config),
+        password: passwordChangeOf(password, config, actor.companyId),
       });
       return emailSettingsResponseOf(result);
     },

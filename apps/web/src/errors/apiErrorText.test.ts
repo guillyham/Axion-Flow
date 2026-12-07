@@ -8,6 +8,12 @@ describe('apiErrorText', () => {
     expect(apiErrorText('file_too_large', { maxBytes: 10 * 1024 * 1024 })).toContain('10 MB');
     expect(apiErrorText('file_too_large', { maxBytes: 5 * 1024 * 1024 })).toContain('5 MB');
   });
+  it('says an upload waits for the next hour, and when the company has no room for files', () => {
+    expect(apiErrorText('rate_limited', { reason: 'uploads_per_hour', limitPerHour: 60 })).toBe(
+      'Você já enviou 60 arquivos na última hora. Espere um pouco e tente de novo.',
+    );
+    expect(apiErrorText('upload_quota_exceeded', { maxBytes: 1024 })).toContain('espaço');
+  });
   // Every refusal the server can send has its own pt-BR sentence, so no English one shows.
   it.each([...appErrorCodes, 'internal', 'network'] as const)('%s has a pt-BR text', (code) => {
     const text = apiErrorText(code, undefined);

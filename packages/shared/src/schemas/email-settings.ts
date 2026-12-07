@@ -68,6 +68,8 @@ export type TestEmailBody = z.infer<typeof testEmailBody>;
  * - `not_configured`: nothing saved yet.
  * - `disabled`: Ativado is off (real sends only; the test send works while it is off).
  * - `password_unreadable`: the saved password cannot be decrypted (RR_SECRETS_KEY changed).
+ * - `address_not_allowed`: the host is on a private or local address, which this server does not
+ *   send to (RR_SMTP_ALLOW_PRIVATE).
  * - `connection_failed`: the server did not answer at that host and port.
  * - `timed_out`: it answered too slowly.
  * - `tls_failed`: the secure connection failed (often the wrong Segurança for the port).
@@ -79,6 +81,7 @@ export const emailProblemCodes = [
   'not_configured',
   'disabled',
   'password_unreadable',
+  'address_not_allowed',
   'connection_failed',
   'timed_out',
   'tls_failed',
@@ -89,7 +92,10 @@ export const emailProblemCodes = [
 ] as const;
 export type EmailProblem = (typeof emailProblemCodes)[number];
 
-/** `detail`: the server's own words (English, technical), shown small under the pt-BR reason. */
+/**
+ * `detail`: the mail server's own SMTP reply (English, technical), shown small under the pt-BR
+ * reason; null when it gave none.
+ */
 export const testEmailResponse = z.discriminatedUnion('sent', [
   z.object({ sent: z.literal(true) }),
   z.object({

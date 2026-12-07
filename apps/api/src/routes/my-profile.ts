@@ -104,7 +104,7 @@ export const myProfileRoutes: FastifyPluginAsyncZod<RouteDeps & { files: FileSto
       const { result } = await executeCommand(
         db,
         { actor, now: now() },
-        ensureOwnApiCredentials(config.secretsKey),
+        ensureOwnApiCredentials(config),
         request.body,
       );
       return result;
@@ -128,7 +128,7 @@ export const myProfileRoutes: FastifyPluginAsyncZod<RouteDeps & { files: FileSto
       const { result } = await executeCommand(
         db,
         { actor, now: now() },
-        regenerateOwnApiCredentials(config.secretsKey),
+        regenerateOwnApiCredentials(config),
         request.body,
       );
       return result;

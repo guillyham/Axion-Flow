@@ -71,6 +71,7 @@ test('HTTPS is required outside an explicit development localhost target, withou
 test('a delivery signs the exact JSON bytes and pins the one validated DNS answer', async () => {
   let received = '';
   let signature: string | undefined;
+  let timestamp: string | undefined;
   const url = await receiver((req, res) => {
     req.setEncoding('utf8');
     req.on('data', (chunk) => {
@@ -78,6 +79,7 @@ test('a delivery signs the exact JSON bytes and pins the one validated DNS answe
     });
     req.on('end', () => {
       signature = req.headers['x-axionflow-signature'] as string;
+      timestamp = req.headers['x-axionflow-timestamp'] as string;
       res.writeHead(204).end();
     });
   });
@@ -88,6 +90,7 @@ test('a delivery signs the exact JSON bytes and pins the one validated DNS answe
     url,
     body,
     secret,
+    deliveryId: 'delivery-1',
     ...local,
     lookup: async () => {
       lookups++;
@@ -96,8 +99,45 @@ test('a delivery signs the exact JSON bytes and pins the one validated DNS answe
   });
   expect(result.statusCode).toBe(204);
   expect(received).toBe(body);
-  expect(signature).toBe(`sha256=${createHmac('sha256', secret).update(body).digest('hex')}`);
+  expect(signature).toBe(
+    `sha256=${createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex')}`,
+  );
   expect(lookups).toBe(1);
+});
+
+test('a delivery signs its timestamp with the body and names itself, so a receiver can refuse an old copy', async () => {
+  let headers: Record<string, unknown> = {};
+  let received = '';
+  const url = await receiver((req, res) => {
+    req.setEncoding('utf8');
+    req.on('data', (chunk) => {
+      received += chunk;
+    });
+    req.on('end', () => {
+      headers = req.headers;
+      res.writeHead(204).end();
+    });
+  });
+  const body = JSON.stringify({ eventId: 'evt' });
+  const secret = 'synthetic-webhook-signing-secret';
+  const sentAt = new Date('2026-12-07T12:00:00.000Z');
+
+  await sendWebhook({
+    url,
+    body,
+    secret,
+    deliveryId: '01JDELIVERY0000000000000000',
+    now: () => sentAt,
+    ...local,
+    lookup: async () => [{ address: '127.0.0.1', family: 4 }],
+  });
+
+  const timestamp = String(sentAt.getTime() / 1000);
+  const expected = createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');
+  expect(received).toBe(body);
+  expect(headers['x-axionflow-timestamp']).toBe(timestamp);
+  expect(headers['x-axionflow-delivery']).toBe('01JDELIVERY0000000000000000');
+  expect(headers['x-axionflow-signature']).toBe(`sha256=${expected}`);
 });
 
 test('redirects are not followed and one deadline covers a stalled receiver', async () => {
@@ -108,8 +148,16 @@ test('redirects are not followed and one deadline covers a stalled receiver', as
   });
   const lookup = async () => [{ address: '127.0.0.1', family: 4 }];
   expect(
-    (await sendWebhook({ url: redirect, body: '{}', secret: 'synthetic', ...local, lookup }))
-      .statusCode,
+    (
+      await sendWebhook({
+        url: redirect,
+        body: '{}',
+        secret: 'synthetic',
+        deliveryId: 'delivery-2',
+        ...local,
+        lookup,
+      })
+    ).statusCode,
   ).toBe(302);
   expect(calls).toBe(1);
   const stalled = await receiver(() => {});
@@ -118,6 +166,7 @@ test('redirects are not followed and one deadline covers a stalled receiver', as
       url: stalled,
       body: '{}',
       secret: 'synthetic',
+      deliveryId: 'delivery-3',
       ...local,
       lookup,
       timeoutMs: 250,

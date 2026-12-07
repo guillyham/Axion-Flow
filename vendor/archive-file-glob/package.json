@@ -1,0 +1,11 @@
+{
+  "name": "@rr/archive-file-glob",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "index.cjs",
+  "dependencies": {
+    "fast-glob": "3.3.3"
+  }
+}

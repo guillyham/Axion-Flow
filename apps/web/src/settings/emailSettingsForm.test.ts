@@ -58,4 +58,19 @@ describe('the e-mail settings form', () => {
     ]);
     expect(draftProblems({ ...draftFrom(saved), host: '' })).toEqual(['host_missing']);
   });
+
+  it('asks for the password again when the gateway moves to another server', () => {
+    const draft = draftFrom(saved);
+
+    expect(draftProblems({ ...draft, host: 'smtp.outro.com' }, saved)).toEqual([
+      'password_required',
+    ]);
+    expect(draftProblems({ ...draft, port: '465' }, saved)).toEqual(['password_required']);
+    expect(draftProblems({ ...draft, security: 'none' }, saved)).toEqual(['password_required']);
+    expect(draftProblems({ ...draft, host: 'smtp.outro.com', newPassword: 'nova' }, saved)).toEqual(
+      [],
+    );
+    expect(draftProblems({ ...draft, host: 'smtp.outro.com', username: '' }, saved)).toEqual([]);
+    expect(draftProblems({ ...draft, senderName: 'Equipe' }, saved)).toEqual([]);
+  });
 });

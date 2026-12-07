@@ -54,6 +54,7 @@
       "jszip>pako": "file:vendor/zip-codec",
       "@tanstack/react-router>isbot": "-",
       "@fastify/static>glob": "file:vendor/static-file-glob",
+      "archiver-utils>glob": "file:vendor/archive-file-glob",
       "esbuild": "0.28.2",
       "uuid@<11.1.1": "11.1.1",
       "drizzle-orm>mysql2": "-",

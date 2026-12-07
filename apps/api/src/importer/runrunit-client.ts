@@ -8,7 +8,8 @@
 // costs only a stop: the run resumes where it stopped.
 //
 // The App-Key and User-Token go only into the request headers: no message, error or log line
-// built here contains them.
+// built here contains them. They go only to `baseUrl` itself: a redirect is never followed (it
+// would carry the headers to wherever it points), it stops the request as an error.
 
 export const RUNRUNIT_API_URL = 'https://runrun.it/api/v1.0';
 
@@ -82,8 +83,16 @@ export function createRunrunitClient(options: RunrunitClientOptions): RunrunitCl
     const response = await fetch(`${baseUrl}${path}`, {
       method: 'GET',
       headers,
+      redirect: 'manual',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
+    if (response.status >= 300 && response.status < 400) {
+      throw new RunrunitError(
+        path,
+        response.status,
+        `Runrun.it answered GET ${path} with a redirect (${response.status}); not followed`,
+      );
+    }
     if (response.status === 429) {
       rateLimitedAt = path;
       throw new RunrunitRateLimitError(path);
