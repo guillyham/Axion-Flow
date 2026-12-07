@@ -157,13 +157,10 @@ describe('OpenAPI', () => {
 });
 
 describe('health', () => {
-  it('answers ok with the PostgreSQL version (17 or newer), without credentials', async () => {
+  it('answers ok without credentials', async () => {
     const res = await t.app.inject({ method: 'GET', url: '/api/v1/health' });
     expect(res.statusCode).toBe(200);
-    const body = res.json();
-    expect(body).toEqual({ status: 'ok', db: 'ok', postgresVersion: expect.any(String) });
-    const major = Number(/^PostgreSQL (\d+)\./.exec(body.postgresVersion)?.[1]);
-    expect(major).toBeGreaterThanOrEqual(17);
+    expect(res.json()).toEqual({ status: 'ok', db: 'ok' });
   });
 
   it('answers 503 when the database cannot be reached', async () => {
@@ -179,7 +176,7 @@ describe('health', () => {
       down = true;
       const res = await app.inject({ method: 'GET', url: '/api/v1/health' });
       expect(res.statusCode).toBe(503);
-      expect(res.json()).toEqual({ status: 'error', db: 'error', postgresVersion: null });
+      expect(res.json()).toEqual({ status: 'error', db: 'error' });
     } finally {
       await app.close();
     }
