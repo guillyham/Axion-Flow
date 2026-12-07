@@ -23,7 +23,8 @@ log. Credentials are stored encrypted with `RR_SECRETS_KEY`.
 ## Bot accounts
 
 Open **Configurações › Integrações** to create a named bot. It defaults to the fixed
-**Somente leitura** profile; choosing a different profile requires permission to bind profiles.
+**Somente leitura** profile; choosing a different profile requires permission to bind profiles,
+and only an administrator may choose Administrador.
 
 - **All bots are read-only**, even with an administrator profile: they never use mutating HTTP
   methods.

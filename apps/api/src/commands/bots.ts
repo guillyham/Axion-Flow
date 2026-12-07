@@ -14,6 +14,7 @@ import { newProfileApiCredentials } from '../auth/profile-credentials.js';
 import { hashToken } from '../auth/secrets.js';
 import { encryptSecret } from '../secrets.js';
 import { defineCommand, type Emit } from './bus.js';
+import { assertMayBind } from './permission-profiles.js';
 import { assertCan } from './permissions.js';
 
 async function defaultReadOnlyProfile(tx: Tx, actor: Actor, now: Date, emit: Emit) {
@@ -92,6 +93,8 @@ export function createBot(secretsKey: string | null) {
           )[0]
         : await defaultReadOnlyProfile(tx, ctx.actor, ctx.now, io.emit);
       if (!profile) throw new AppError('not_found', 404);
+      // A bot on Administrador acts as one, and its creator gets its credentials.
+      await assertMayBind(tx, ctx.actor, profile, []);
       const id = newId();
       const fields = {
         username: `bot-${id.toLowerCase()}`,

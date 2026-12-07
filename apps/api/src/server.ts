@@ -4,12 +4,14 @@
 //
 // Reads the environment (DATABASE_URL, SESSION_SECRET, PUBLIC_URL, PORT, …; see .env.example)
 // plus HOST, the address to listen on (default 0.0.0.0, every interface). The database must
-// already be migrated. SIGTERM or SIGINT closes the app (open WebSockets included) and the pool;
-// a second signal, or 15 s without finishing, exits at once.
+// already be migrated. On start it repairs any person whose role disagrees with their permission
+// profile (maintenance/align-roles.ts). SIGTERM or SIGINT closes the app (open WebSockets
+// included) and the pool; a second signal, or 15 s without finishing, exits at once.
 import { pathToFileURL } from 'node:url';
 import { createDb } from '@rr/db';
 import { loadConfig } from '@rr/shared';
 import { buildApp } from './app.js';
+import { alignRolesOfEveryCompany } from './maintenance/align-roles.js';
 
 const SHUTDOWN_GRACE_MS = 15_000;
 
@@ -19,6 +21,8 @@ async function main(): Promise<void> {
   let app;
   try {
     app = await buildApp({ db, config });
+    const repaired = await alignRolesOfEveryCompany(db);
+    if (repaired > 0) app.log.info({ repaired }, 'roles put back in step with their profiles');
   } catch (error) {
     await db.$client.end();
     throw error;

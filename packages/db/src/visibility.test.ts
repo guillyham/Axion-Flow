@@ -902,6 +902,15 @@ describe('activePeopleWhoSeeBoard', () => {
     expect(await activePeopleWhoSeeBoard(db, company, board.team)).not.toContain(leaver.id);
     expect(await activePeopleWhoSeeBoard(db, actors.otherAdmin.companyId, board.team)).toEqual([]);
   });
+
+  test('a stored admin role on a profile that is not Administrador gives no board', async () => {
+    const company = actors.admin.companyId;
+    const formerAdmin = await addUser(company, 'member');
+    await db.update(users).set({ role: 'admin' }).where(eq(users.id, formerAdmin.id));
+
+    expect(await activePeopleWhoSeeBoard(db, company, board.closed)).not.toContain(formerAdmin.id);
+    expect(await userCanSeeBoard(db, company, formerAdmin.id, board.closed)).toBe(false);
+  });
 });
 
 describe('boards open to no team, one team or several teams', () => {
@@ -1183,7 +1192,10 @@ describe('task types', () => {
 
 describe('many actors at once (the live relay asks for everyone connected)', () => {
   const company = () => actors.admin.companyId;
-  const extra = {} as Record<'follower' | 'guestFollower' | 'bot' | 'demotedAdmin', Actor>;
+  const extra = {} as Record<
+    'follower' | 'guestFollower' | 'bot' | 'demotedAdmin' | 'formerAdmin',
+    Actor
+  >;
   const followed = {} as { boardId: string; taskId: string };
 
   beforeAll(async () => {
@@ -1200,8 +1212,11 @@ describe('many actors at once (the live relay asks for everyone connected)', () 
     await db
       .insert(boardMembers)
       .values({ boardId: board.members, userId: extra.bot.id, companyId: company() });
-    // The role on the actor decides, as for one actor: an admin whose open socket says member.
+    // Being an administrator is read from the profile, as for one actor, whatever the open socket
+    // says: an administrator whose socket says member, and a person moved off Administrador whose
+    // socket still says admin (hardening 2026-12-07).
     extra.demotedAdmin = { ...actors.admin, role: 'member' };
+    extra.formerAdmin = { ...(await addUser(company(), 'member')), role: 'admin' };
   });
 
   const everyone = () => [...Object.values(actors), ...Object.values(extra)];
@@ -1259,6 +1274,14 @@ describe('many actors at once (the live relay asks for everyone connected)', () 
     expect(onTask.has(extra.follower)).toBe(true);
     expect(onTask.has(extra.guestFollower)).toBe(true);
     expect(onBoard.has(extra.follower)).toBe(false);
+  });
+
+  test('an actor whose role says admin is no administrator unless their profile is', async () => {
+    const onClosedBoard = await actorsWhoSeeBoard(db, everyone(), board.closed);
+
+    expect(onClosedBoard.has(extra.formerAdmin)).toBe(false);
+    expect(onClosedBoard.has(extra.demotedAdmin)).toBe(true);
+    expect(await canSeeBoard(db, extra.formerAdmin, board.closed)).toBe(false);
   });
 
   test('an unknown task or board, and nobody to ask, give nobody', async () => {

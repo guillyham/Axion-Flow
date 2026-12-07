@@ -11,6 +11,7 @@ Portuguese (pt-BR) today, so screen and button names are given as they appear.
 - [Personal automations](#personal-automations)
 - [Cross-board rules and Planejamento](#cross-board-rules-and-planejamento)
 - [Reopening finished tasks](#reopening-finished-tasks)
+- [Permission profiles and administrators](#permission-profiles-and-administrators)
 - [Task lists, filters and export](#task-lists-filters-and-export)
 - [Reports](#reports)
 - [Attachments and upload limits](#attachments-and-upload-limits)
@@ -174,7 +175,25 @@ Only assigned people with the reopening permission and company administrators ma
 tasks. A locked board (including one locked by its team) requires choosing an open destination
 board. Delivered and aborted tasks keep their recorded clocks, without play controls.
 
-## Task lists, filters and export
+## Permission profiles and administrators
+
+Each person has one permission profile (Configurações › Perfis), which decides what they may do.
+A company administrator is a person on the built-in Administrador (P.O.) profile: moving someone
+to another profile takes away everything only administrators see and do, such as every board,
+E-mail and Erros, on their very next request. The person's role (Administrador, Gestor, Membro,
+Convidado) follows the profile: Administrador only on that profile, a built-in profile's own role,
+and on a profile the company made, the role they had, with Membro for a former Administrador.
+
+The people switches can be given to anyone, and none of them leads to Administrador:
+
+- **Convidar pessoas** alone invites members and guests; another role needs **Vincular perfis**
+  too, and only an administrator creates an administrator.
+- **Vincular perfis** binds other people to any profile but Administrador. Binding anyone to
+  Administrador, or oneself to any profile, is for administrators.
+- **Gerenciar perfis** turns on only switches the person holds, and never changes their own
+  profile. Anything more is for administrators.
+
+
 
 Task sidebars use `GET /api/v1/tasks/filter-options` to offer values from the current visible
 task scope across all pages. **Eu** scopes by person, relation and situation; project pages and
