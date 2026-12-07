@@ -31,7 +31,6 @@ import {
   teamMembers,
   teams,
   timeEntries,
-  users,
 } from './schema/index.js';
 import { useTempDir } from './temp-dirs-vitest.js';
 
@@ -159,24 +158,14 @@ async function fillCompany(): Promise<void> {
     .insert(companies)
     .values({ id: ids.company, name: 'Agência Fluxo', timezone: 'America/Sao_Paulo' });
   const profiles = await insertBuiltInProfiles(db, ids.company, now);
-  await db.insert(users).values([
-    {
-      id: ids.ana,
-      companyId: ids.company,
-      username: 'ana',
-      name: 'Ana Souza',
-      role: 'admin',
-      profileId: profiles.admin,
-    },
-    {
-      id: ids.bruno,
-      companyId: ids.company,
-      username: 'bruno',
-      name: 'Bruno Lima',
-      role: 'member',
-      profileId: profiles.member,
-    },
-  ]);
+  // Plain SQL rather than the users schema: the database stops at 0011, and the schema of today
+  // names columns (such as is_password_change_required) that a later migration added.
+  await connection.query(
+    `INSERT INTO users (id, company_id, username, name, role, profile_id, created_at, updated_at)
+     VALUES ($1, $2, 'ana', 'Ana Souza', 'admin', $3, $6, $6),
+            ($4, $2, 'bruno', 'Bruno Lima', 'member', $5, $6, $6)`,
+    [ids.ana, ids.company, profiles.admin, ids.bruno, profiles.member, now],
+  );
   await db.insert(teams).values({ id: ids.team, companyId: ids.company, name: 'Criação' });
   await db
     .insert(teamMembers)
