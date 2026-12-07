@@ -12,6 +12,7 @@ app_role=rr
 sql_folder=/etc/axion-flow-db
 
 for name in RR_DB_MIGRATOR_PASSWORD RR_DB_APP_PASSWORD; do
+  value=''
   eval "value=\${$name:-}"
   if [ "${#value}" -lt 24 ]; then
     echo "$name must have at least 24 characters (openssl rand -hex 32)" >&2

@@ -128,12 +128,32 @@ describe.skipIf(!hasBash)('install.sh', () => {
     const run = install(['--address', '192.0.2.10', '--company', 'Agência Fluxo']);
 
     const compose = run.dockerCalls.filter((call) => call.startsWith('compose'));
-    const up = compose.findIndex((call) => / up -d --build/.test(call));
+    const up = compose.findIndex((call) => / up -d --remove-orphans/.test(call));
     const seed = compose.findIndex((call) => call.includes('src/initial-admin.ts'));
     expect(up).toBeGreaterThanOrEqual(0);
     expect(seed).toBeGreaterThan(up);
     expect(compose[seed]).toContain('exec -T api node --import tsx src/initial-admin.ts');
     expect(compose[seed]).toContain('--company Agência Fluxo');
+  });
+
+  test('it numbers its steps and pulls only the images it does not build, then builds, then starts', () => {
+    const run = install(['--address', '192.0.2.10']);
+
+    const steps = run.output.match(/^\[\d+\/\d+\] .+$/gm) ?? [];
+    expect(steps.map((line) => line.slice(0, 5))).toEqual([
+      '[1/5]',
+      '[2/5]',
+      '[3/5]',
+      '[4/5]',
+      '[5/5]',
+    ]);
+    const compose = run.dockerCalls.filter((call) => call.startsWith('compose'));
+    const at = (pattern: RegExp) => compose.findIndex((call) => pattern.test(call));
+    // A plain "up" would first try to pull rr-api, which is built here: "pull access denied".
+    expect(at(/ pull --ignore-buildable$/)).toBeGreaterThanOrEqual(0);
+    expect(at(/ build$/)).toBeGreaterThan(at(/ pull --ignore-buildable$/));
+    expect(at(/ up -d --remove-orphans$/)).toBeGreaterThan(at(/ build$/));
+    expect(compose.some((call) => / up .*--build/.test(call))).toBe(false);
   });
 
   test('a domain gets a real certificate; another proxy gets no Caddy', () => {
@@ -215,7 +235,7 @@ describe.skipIf(!hasBash)('install.sh', () => {
     writeFileSync(log, '');
     const upgraded = install(['upgrade', '--skip-backup']);
     expect(upgraded.code, upgraded.output).toBe(0);
-    expect(upgraded.dockerCalls.some((call) => / up -d --build/.test(call))).toBe(true);
+    expect(upgraded.dockerCalls.some((call) => / up -d --remove-orphans/.test(call))).toBe(true);
     // A company exists already: no admin / admin lines this time.
     expect(
       install(['upgrade', '--skip-backup'], { FAKE_INITIAL_ADMIN: 'A company exists already' })

@@ -38,11 +38,24 @@ backup_recipient=''
 skip_backup=false
 assume_yes=false
 initial_admin_created=false
+step_number=0
+step_total=0
 
 say() { printf '%s\n' "$*"; }
 fail() {
   printf 'Erro: %s\n' "$*" >&2
   exit 1
+}
+
+# Prints the next numbered step, so whoever runs it sees how far along it is: [3/6] ...
+step() {
+  step_number=$((step_number + 1))
+  say ''
+  if [ -t 1 ]; then
+    printf '\033[1m[%s/%s] %s\033[0m\n' "$step_number" "$step_total" "$1"
+  else
+    say "[$step_number/$step_total] $1"
+  fi
 }
 
 usage() {
@@ -134,6 +147,7 @@ check_docker() {
   e rode ./install.sh de novo. Este instalador nunca instala o Docker sozinho.'
   fi
   if ! docker info >/dev/null 2>&1; then
+    # shellcheck disable=SC2016 # "$USER" is for the operator to type, as written.
     fail 'o Docker está instalado, mas não responde a este usuário. Rode com sudo, ou adicione o
   usuário ao grupo docker (sudo usermod -aG docker "$USER") e entre de novo.'
   fi
@@ -190,15 +204,15 @@ random_hex() {
 }
 
 detect_address() {
-  local found=''
+  local detected=''
   if command -v ip >/dev/null 2>&1; then
-    found=$(ip -4 route get 1.1.1.1 2>/dev/null |
+    detected=$(ip -4 route get 1.1.1.1 2>/dev/null |
       awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }')
   fi
-  if [ -z "$found" ] && command -v hostname >/dev/null 2>&1; then
-    found=$(hostname -I 2>/dev/null | awk '{ print $1 }')
+  if [ -z "$detected" ] && command -v hostname >/dev/null 2>&1; then
+    detected=$(hostname -I 2>/dev/null | awk '{ print $1 }')
   fi
-  printf '%s' "$found"
+  printf '%s' "$detected"
 }
 
 # Writes .env once: never over an existing one (noclobber), readable by its owner only.
@@ -285,31 +299,56 @@ HELP
   exit 1
 }
 
+# Pulls the ready-made images (database, Caddy) and builds Axion Flow's own, with Docker's own
+# progress bars. Pulling only what is not built here keeps "pull access denied for rr-api" away.
+build_images() {
+  step 'Baixando e construindo as imagens (na primeira vez leva alguns minutos)'
+  compose pull --ignore-buildable || explain_start_failure
+  compose build || explain_start_failure
+}
+
 start_and_wait() {
-  say 'Construindo e iniciando o Axion Flow (na primeira vez leva alguns minutos)...'
-  compose up -d --build --remove-orphans || explain_start_failure
-  say 'Esperando a API responder...'
-  local waited=0 health
+  step 'Iniciando o banco, a atualização do banco e a API'
+  compose up -d --remove-orphans || explain_start_failure
+  local waited=0 health on_terminal=false
+  [ -t 1 ] && on_terminal=true
   while [ "$waited" -lt "$API_WAIT_SECONDS" ]; do
     health=$(compose ps --format '{{.Health}}' api 2>/dev/null || true)
-    if [ "$health" = healthy ]; then return 0; fi
+    if [ "$health" = healthy ]; then
+      [ "$on_terminal" = true ] && printf '\r\033[K'
+      say "API respondendo (${waited}s)."
+      return 0
+    fi
+    if [ "$on_terminal" = true ]; then
+      printf '\r\033[KEsperando a API responder... %ss de até %ss' "$waited" "$API_WAIT_SECONDS"
+    elif [ $((waited % 30)) -eq 0 ]; then
+      say "Esperando a API responder... ${waited}s de até ${API_WAIT_SECONDS}s"
+    fi
     sleep 5
     waited=$((waited + 5))
   done
+  [ "$on_terminal" = true ] && say ''
   say "A API não ficou saudável em $API_WAIT_SECONDS segundos." >&2
   explain_start_failure
 }
 
 # Creates the company and admin / admin in an empty database; a no-op once a company exists.
 create_initial_admin() {
+  step 'Criando a empresa e o administrador inicial'
   local output
   output=$(compose exec -T api node --import tsx src/initial-admin.ts --company "$company") || {
     say "$output" >&2
     fail 'não consegui criar o administrador inicial (docker compose logs api).'
   }
   case "$output" in
-    Created*) initial_admin_created=true ;;
-    *) initial_admin_created=false ;;
+    Created*)
+      initial_admin_created=true
+      say 'Criado: usuário admin.'
+      ;;
+    *)
+      initial_admin_created=false
+      say 'Já existe uma empresa: nenhum usuário foi criado.'
+      ;;
   esac
 }
 
@@ -320,6 +359,7 @@ as_root() {
 }
 
 install_backup() {
+  step 'Instalando o backup noturno'
   if ! command -v age >/dev/null 2>&1; then
     say 'Aviso: o backup noturno precisa do age (sudo apt install age). Instale e rode:' >&2
     say "  ./install.sh upgrade --skip-backup --backup-recipient $backup_recipient" >&2
@@ -398,10 +438,15 @@ install_command() {
     fi
     fail 'nada foi alterado. Para atualizar: ./install.sh upgrade'
   fi
+  step_total=5
+  [ -n "$backup_recipient" ] && step_total=6
+  step 'Verificando o servidor (Docker, memória, disco)'
   check_docker
   check_resources
+  step 'Criando a configuração com senhas novas'
   write_env
   say "Configuração criada em $ENV_FILE."
+  build_images
   start_and_wait
   create_initial_admin
   if [ -n "$backup_recipient" ]; then install_backup; fi
@@ -410,18 +455,25 @@ install_command() {
 
 upgrade_command() {
   [ -f "$ENV_FILE" ] || fail 'o Axion Flow não está instalado aqui (falta .env). Rode ./install.sh'
+  step_total=6
+  [ -n "$backup_recipient" ] && step_total=7
+  step 'Verificando o Docker'
   check_docker
+  step 'Backup antes de atualizar'
   if [ "$skip_backup" = true ]; then
-    say 'Atualizando sem backup (--skip-backup).'
+    say 'Sem backup (--skip-backup).'
   elif [ -f "$BACKUP_SCRIPT" ]; then
     run_backup
   elif ! confirm 'Não há backup noturno instalado. Atualizar mesmo assim, sem backup?'; then
     fail 'nada foi alterado. Instale o backup (--backup-recipient) ou use --skip-backup.'
   fi
+  step 'Atualizando o código'
   if [ -d "$APP_DIR/.git" ]; then
-    say 'Atualizando o código (git pull)...'
     git -C "$APP_DIR" pull --ff-only
+  else
+    say 'Esta pasta não é um clone git: usando os arquivos como estão.'
   fi
+  build_images
   start_and_wait
   create_initial_admin
   if [ -n "$backup_recipient" ]; then
