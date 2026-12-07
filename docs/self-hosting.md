@@ -54,12 +54,29 @@ cd /opt/axion-flow
    not start, it shows each container's state and which `docker compose logs …` to read; run it
    again after fixing, it carries on.
 4. **Creates the company and its first administrator, `admin` / `admin`**
-   (`apps/api/src/initial-admin.ts`, only in an empty database). Everyone can guess that, so for
-   as long as `admin` stays active the top bar shows a **!** ("Usuário admin não foi deletado
-   ainda!") to the people who can deactivate users. Sign in, create your own administrator in
-   **Configurações › Usuários**, sign in as it and deactivate `admin` there; people are never
-   deleted, deactivating is what removes the login. (In the database, which leaves no entry in the
-   history: `UPDATE users SET is_active = false WHERE username = 'admin'`, as the `rr` role.)
+   (`apps/api/src/initial-admin.ts`, only in an empty database). Everyone can guess that, so
+   `admin` is the *setup account* (`users.is_setup_account`): it sees **Configurações › Usuários**
+   and nothing else, and the API answers it on the people routes only. For as long as it exists
+   the top bar shows a **!** ("Usuário admin não foi deletado ainda!") to the people who manage
+   users. Sign in as `admin`, create your own user with the **Administrador (P.O.)** profile and a
+   password, then delete `admin` with **Excluir** (then **Confirmar exclusão**) on its own page,
+   or from your administrator's login. It is the one person ever deleted: everyone else is
+   deactivated. The history keeps what it did, and a `user.deleted` event says who it was.
+   **Excluir** needs another active Administrador. In the database instead (no history entry),
+   as the `rr` role, in one transaction:
+
+   ```sql
+   BEGIN;
+   DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE is_setup_account);
+   DELETE FROM user_work_schedules WHERE user_id IN (SELECT id FROM users WHERE is_setup_account);
+   DELETE FROM user_time_off WHERE user_id IN (SELECT id FROM users WHERE is_setup_account);
+   DELETE FROM team_members WHERE user_id IN (SELECT id FROM users WHERE is_setup_account);
+   UPDATE notifications SET actor_id = NULL
+     WHERE actor_id IN (SELECT id FROM users WHERE is_setup_account);
+   DELETE FROM notifications WHERE user_id IN (SELECT id FROM users WHERE is_setup_account);
+   DELETE FROM users WHERE is_setup_account;
+   COMMIT;
+   ```
 5. Prints **Sistema está pronto para o uso**, the link, the first login, where `.env` is, and the
    commands to upgrade, back up and restore.
 

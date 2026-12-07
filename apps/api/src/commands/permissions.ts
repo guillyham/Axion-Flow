@@ -132,6 +132,13 @@ export async function isAdministrator(db: Queryable, actor: Actor): Promise<bool
   return (await permissionsOf(db, actor)).isAdministrator;
 }
 
+/** Whether the actor is the installer's `admin` (users.is_setup_account, initial-admin.ts). */
+export async function isSetupAccount(db: Queryable, actor: Actor): Promise<boolean> {
+  if (actor.kind !== 'user' || actor.userId === null) return false;
+  const holder = await permissionsOfUser(db, actor.companyId, actor.userId);
+  return holder?.isSetupAccount ?? false;
+}
+
 /** The 403 (`details.reason: 'administrator_only'`) for what only an administrator may do. */
 export function administratorOnly(message: string): AppError {
   return new AppError('forbidden', 403, { reason: 'administrator_only' }, message);

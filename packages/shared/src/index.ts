@@ -545,6 +545,7 @@ export {
   PERMISSION_GROUPS,
   permissionKeyList,
   SERVICE_PERMISSIONS,
+  SETUP_ACCOUNT_PERMISSIONS,
 } from './permissions.js';
 export type {
   BuiltInRole,

@@ -135,13 +135,13 @@ export const liveRoutes: FastifyPluginAsync<RouteDeps & { live?: LiveOptions }> 
   ): Promise<{ actor: Actor; credential: LiveCredential; tokenScopes: string[] | null } | null> {
     if (presented.kind === 'session') {
       const session = await findLiveSession(db, presented.value, now());
-      return (
-        session && {
-          actor: userActor(session.user),
-          credential: { kind: 'session', id: session.id },
-          tokenScopes: null,
-        }
-      );
+      // The installer's admin only manages people: no company feed (auth/setup-account.ts).
+      if (!session || session.isSetupAccount) return null;
+      return {
+        actor: userActor(session.user),
+        credential: { kind: 'session', id: session.id },
+        tokenScopes: null,
+      };
     }
     const token = await findLiveApiToken(db, presented.value);
     return (

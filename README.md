@@ -157,9 +157,9 @@ cd /opt/axion-flow
 It checks the server, writes `.env` with fresh secrets (readable only by you), starts PostgreSQL,
 the app and Caddy for HTTPS in Compose, waits until everything answers, and ends with
 **Sistema está pronto para o uso**, the link and the first login: user `admin`, password `admin`.
-Anyone could guess that one, so sign in, create your own administrator in **Configurações ›
-Usuários** and deactivate `admin` there (or in the database); until then the top bar shows a
-**!**. Keep a copy of `.env` in the company's password manager.
+Anyone could guess that one, so `admin` can only manage users: sign in, create your own
+administrator, then delete `admin` with **Excluir** on its row (or in the database); until then
+the top bar shows a **!**. Keep a copy of `.env` in the company's password manager.
 
 Without a domain the link is `https://<the server's IP>` with a certificate of the installation's
 own (the browser warns once). `./install.sh --domain tasks.example.com` gets a real certificate

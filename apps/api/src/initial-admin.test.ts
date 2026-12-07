@@ -1,5 +1,5 @@
 // The one-command install's first administrator, `admin` / `admin` (owner decision, 2026-12-07),
-// and the alert GET /auth/me raises while it stays active.
+// marked as the setup account (commands/setup-account.test.ts has what it may do and its delete).
 import { companies, events, users, type Db } from '@rr/db';
 import { createTestDb } from '@rr/db/testing';
 import { asc, eq } from 'drizzle-orm';
@@ -33,7 +33,7 @@ const admin = { username: INITIAL_ADMIN_USERNAME, password: INITIAL_ADMIN_PASSWO
 async function me(cookie: string) {
   const res = await t.app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: { cookie } });
   expect(res.statusCode).toBe(200);
-  return res.json() as { id: string; initialAdminActive: boolean };
+  return res.json() as { id: string; setupAccountExists: boolean; isSetupAccount: boolean };
 }
 
 describe('the initial administrator', () => {
@@ -45,12 +45,18 @@ describe('the initial administrator', () => {
     const [company] = await db.select().from(companies);
     expect(company).toMatchObject({ name: 'Minha empresa', timezone: 'UTC' });
     const [user] = await db.select().from(users).where(eq(users.username, 'admin'));
-    expect(user).toMatchObject({ companyId: company!.id, role: 'admin', isActive: true });
+    expect(user).toMatchObject({
+      companyId: company!.id,
+      role: 'admin',
+      isActive: true,
+      isSetupAccount: true,
+    });
     const history = await db.select().from(events).orderBy(asc(events.seq));
     expect(history.map((event) => event.type)).toEqual([
       'company.created',
       ...Array.from({ length: 4 }, () => 'permission_profile.created'),
       'user.created',
+      'user.setup_account_marked',
       'user.password_set',
     ]);
     expect(JSON.stringify(history)).not.toContain(user!.passwordHash);
@@ -74,8 +80,8 @@ describe('the initial administrator', () => {
   });
 });
 
-describe('the alert while admin stays active', () => {
-  test('administrators see it until admin is deactivated; others never do', async () => {
+describe('the alert while the setup account exists', () => {
+  test('administrators see it, deactivated or not; others never do', async () => {
     const [company] = await db.select().from(companies);
     const ctx = { actor: systemActor(company!.id), now: new Date() };
     const owner = { username: 'dona', password: 'a senha da dona' };
@@ -85,9 +91,12 @@ describe('the alert while admin stays active', () => {
 
     const ownerCookie = await loginAs(t.app, owner);
     const memberCookie = await loginAs(t.app, member);
-    expect((await me(ownerCookie)).initialAdminActive).toBe(true);
-    expect((await me(await loginAs(t.app, admin))).initialAdminActive).toBe(true);
-    expect((await me(memberCookie)).initialAdminActive).toBe(false);
+    expect((await me(ownerCookie)).setupAccountExists).toBe(true);
+    expect(await me(await loginAs(t.app, admin))).toMatchObject({
+      setupAccountExists: true,
+      isSetupAccount: true,
+    });
+    expect((await me(memberCookie)).setupAccountExists).toBe(false);
 
     const [initial] = await db.select().from(users).where(eq(users.username, 'admin'));
     const deactivated = await t.app.inject({
@@ -97,6 +106,7 @@ describe('the alert while admin stays active', () => {
       payload: { isActive: false },
     });
     expect(deactivated.statusCode).toBe(200);
-    expect((await me(ownerCookie)).initialAdminActive).toBe(false);
+    // Deactivated is not deleted: the alert stays until Excluir.
+    expect((await me(ownerCookie)).setupAccountExists).toBe(true);
   });
 });

@@ -1,9 +1,10 @@
 // The first administrator of a one-command install (install.sh): username `admin`, password
 // `admin`, so the first login needs nothing but those two words (owner decision, 2026-12-07).
-// Anyone can guess them, so for as long as that user stays active the top bar shows an alert to
-// the people who can deactivate users (`isInitialAdminActive`, GET /auth/me), and the installer
-// says to deactivate it once there is an administrator of one's own. People are never deleted
-// (commands/user-edit.ts): deactivating is what "deleting" this user means.
+// Anyone can guess them, so the account is the setup account (`users.is_setup_account`): it may
+// only manage people (SETUP_ACCOUNT_PERMISSIONS, auth/setup-account.ts), and for as long as it
+// exists the top bar shows an alert to the people who manage users (`setupAccountExists`, GET
+// /auth/me). Once the company has an administrator of its own, Excluir in Configurações ›
+// Usuários deletes it for good (commands/setup-account.ts): the one person ever deleted.
 //
 //   node --import tsx src/initial-admin.ts [--company "Nome"]
 //
@@ -25,9 +26,9 @@ export const INITIAL_ADMIN_PASSWORD = 'admin';
 export const DEFAULT_INITIAL_COMPANY = 'Minha empresa';
 
 /**
- * Gives the just-created initial administrator its password. Only the system, only the user
- * named `admin` and only while it has no password, so it can never reset a password someone set.
- * The `user.password_set` event holds neither the password nor its hash.
+ * Makes the just-created `admin` the setup account and gives it its password. Only the system,
+ * only the user named `admin` and only while it has no password, so it can never reset a password
+ * someone set. The `user.password_set` event holds neither the password nor its hash.
  */
 export const setInitialAdminPassword = defineCommand({
   name: 'users.setInitialAdminPassword',
@@ -49,8 +50,18 @@ export const setInitialAdminPassword = defineCommand({
     if (!row) throw new AppError('not_found', 404);
     await tx
       .update(users)
-      .set({ passwordHash: await hashPassword(INITIAL_ADMIN_PASSWORD), updatedAt: ctx.now })
+      .set({
+        passwordHash: await hashPassword(INITIAL_ADMIN_PASSWORD),
+        isSetupAccount: true,
+        updatedAt: ctx.now,
+      })
       .where(eq(users.id, row.id));
+    io.emit({
+      type: 'user.setup_account_marked',
+      entityType: 'user',
+      entityId: row.id,
+      payload: {},
+    });
     io.emit({ type: 'user.password_set', entityType: 'user', entityId: row.id, payload: {} });
   },
 });
@@ -66,6 +77,19 @@ export async function createInitialAdmin(
 ): Promise<'created' | 'exists'> {
   const [existing] = await db.select({ id: companies.id }).from(companies).limit(1);
   if (existing) return 'exists';
+  await createSetupAccount(db, input, now);
+  return 'created';
+}
+
+/**
+ * A new company with its setup account `admin` / `admin`, whatever else the database holds; the
+ * e2e run uses it beside its own company (apps/web/e2e/setup-account.spec.ts). Returns the account.
+ */
+export async function createSetupAccount(
+  db: Db,
+  input: { company: string; timezone: string },
+  now: Date = new Date(),
+): Promise<{ id: string; companyId: string }> {
   const ctx = { actor: systemActor(newId()), now };
   await executeCommand(db, ctx, createCompany, { name: input.company, timezone: input.timezone });
   const { result: user } = await executeCommand(db, ctx, createUser, {
@@ -74,21 +98,15 @@ export async function createInitialAdmin(
     role: 'admin',
   });
   await executeCommand(db, ctx, setInitialAdminPassword, { userId: user.id });
-  return 'created';
+  return { id: user.id, companyId: user.companyId };
 }
 
-/** Whether the company still has an active user named `admin`: the top bar's alert. */
-export async function isInitialAdminActive(db: Db, companyId: string): Promise<boolean> {
+/** Whether the company still has the installer's setup account: the top bar's alert. */
+export async function setupAccountExists(db: Db, companyId: string): Promise<boolean> {
   const [row] = await db
     .select({ id: users.id })
     .from(users)
-    .where(
-      and(
-        eq(users.companyId, companyId),
-        eq(users.username, INITIAL_ADMIN_USERNAME),
-        eq(users.isActive, true),
-      ),
-    )
+    .where(and(eq(users.companyId, companyId), eq(users.isSetupAccount, true)))
     .limit(1);
   return row !== undefined;
 }

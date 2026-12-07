@@ -176,6 +176,8 @@ export type LiveSession = {
   id: string;
   expiresAt: Date;
   user: { id: string; companyId: string; role: 'admin' | 'manager' | 'member' | 'guest' };
+  /** The installer's `admin`: only the people routes answer it (auth/setup-account.ts). */
+  isSetupAccount: boolean;
 };
 
 /** The session a cookie token belongs to, if it is not revoked, not expired and its user is active. */
@@ -194,6 +196,7 @@ export async function findLiveSession(
       role: users.role,
       isActive: users.isActive,
       isBot: users.isBot,
+      isSetupAccount: users.isSetupAccount,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -211,5 +214,6 @@ export async function findLiveSession(
     id: row.id,
     expiresAt: row.expiresAt,
     user: { id: row.userId, companyId: row.companyId, role: row.role },
+    isSetupAccount: row.isSetupAccount,
   };
 }

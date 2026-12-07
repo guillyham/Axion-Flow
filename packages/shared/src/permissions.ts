@@ -143,6 +143,19 @@ export const SERVICE_PERMISSIONS: readonly PermissionKey[] = permissionKeyList.f
 );
 
 /**
+ * All the installer's `admin` / `admin` may do (owner, 2026-12-07): manage people in Configurações
+ * › Usuários, so it can make the company's own administrator, then be deleted. Its profile is
+ * Administrador, so that it may give that profile and so that the company has one meanwhile; these
+ * switches, not the profile's, are what it can do.
+ */
+export const SETUP_ACCOUNT_PERMISSIONS: readonly PermissionKey[] = [
+  'people.invite',
+  'people.edit',
+  'people.deactivate',
+  'people.bind_profiles',
+];
+
+/**
  * Switches a board's own admins have on that board even when their profile does not (§23): its
  * settings, stages, members and rules. Never anything outside the board.
  */

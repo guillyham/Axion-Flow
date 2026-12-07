@@ -57,6 +57,7 @@ const CATALOGUE_EVENTS = new Set([
   'company.updated',
   'user.created',
   'user.updated',
+  'user.deleted',
   'user.photo_changed',
   'user.profile_assigned',
   'user.work_schedule_set',

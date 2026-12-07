@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-// The top bar's "!" while the install's initial admin user is still active (owner request
+// The top bar's "!" while install.sh's admin setup account exists (owner request
 // 2026-12-07): shown only when the API says so, named by its message, and a click opens
-// Configurações › Usuários, where the user is deactivated.
+// Configurações › Usuários, where it is deleted (Excluir).
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
@@ -27,8 +27,8 @@ afterEach(() => {
   openCompanySettings.mockClear();
 });
 
-function show(initialAdminActive: boolean) {
-  const me = { initialAdminActive } as Me;
+function show(setupAccountExists: boolean) {
+  const me = { setupAccountExists } as Me;
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -36,7 +36,7 @@ function show(initialAdminActive: boolean) {
   return container.querySelector('button');
 }
 
-test('while the admin user is active, a "!" says so and opens Usuários', () => {
+test('while the admin setup account exists, a "!" says so and opens Usuários', () => {
   const alert = show(true);
 
   expect(alert?.textContent).toBe('!');
@@ -45,6 +45,6 @@ test('while the admin user is active, a "!" says so and opens Usuários', () => 
   expect(openCompanySettings).toHaveBeenCalledWith('users');
 });
 
-test('once it is deactivated, nothing shows', () => {
+test('once it is deleted, nothing shows', () => {
   expect(show(false)).toBeNull();
 });

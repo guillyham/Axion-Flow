@@ -30,6 +30,7 @@ import {
   redirect,
 } from '@tanstack/react-router';
 import { ApiError } from './api.js';
+import { SetupAccountScreen } from './setup/SetupAccountScreen.js';
 import { BoardSettingsProvider } from './board-settings/BoardSettingsDialog.js';
 import { ShortcutHelpProvider } from './shortcuts/ShortcutHelp.js';
 import { FollowupPromptProvider } from './components/FollowupPrompt.js';
@@ -110,19 +111,38 @@ function SignedInProviders({ children }: { children: ReactNode }) {
   );
 }
 
+/** The signed-in person, or a redirect to the login. */
+async function signedIn(queryClient: QueryClient) {
+  try {
+    return await queryClient.ensureQueryData(meQuery);
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      throw redirect({ to: '/login' });
+    }
+    throw error;
+  }
+}
+
+// install.sh's `admin` / `admin` setup account sees Usuários and nothing else (owner,
+// 2026-12-07): its own page, outside the signed-in layout, whose live connection and screens
+// the API refuses it. Everybody else is sent on to the app.
+const setupAccountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/primeiro-acesso',
+  beforeLoad: async ({ context }) => {
+    const me = await signedIn(context.queryClient);
+    if (!me.isSetupAccount) throw redirect({ to: '/' });
+  },
+  component: SetupAccountScreen,
+});
+
 const authedRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'authed',
   beforeLoad: async ({ context }) => {
-    try {
-      const me = await context.queryClient.ensureQueryData(meQuery);
-      return { me };
-    } catch (error) {
-      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-        throw redirect({ to: '/login' });
-      }
-      throw error;
-    }
+    const me = await signedIn(context.queryClient);
+    if (me.isSetupAccount) throw redirect({ to: '/primeiro-acesso' });
+    return { me };
   },
   component: () => (
     <SignedInProviders>
@@ -281,6 +301,7 @@ const unknownAddressRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   loginRoute,
+  setupAccountRoute,
   authedRoute.addChildren([
     indexRoute,
     boardsRoute,

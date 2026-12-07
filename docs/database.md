@@ -762,6 +762,7 @@ minúsculas, só com letras sem acento, números, `.`, `-` e `_` (por exemplo `a
 | `created_at`      | Quando a pessoa foi cadastrada.                                         |
 | `company_name`    | A empresa.                                                              |
 | `user_id`, `company_id` | Códigos para juntar com outras visões.                            |
+| `is_setup_account` | "Sim" para o usuário `admin` que o `install.sh` cria no primeiro acesso: ele só cadastra pessoas e é excluído de vez quando a empresa tem um administrador próprio. "Não" para todos os outros. Desde `0003_setup_account.sql`. |
 
 `job_title`, `works_here_since` e `birthday` existiram só entre `0037_my_profile.sql` e
 `0038_remove_profile_details.sql`, que os tirou junto com Cargo, Na empresa desde, Telefone e

@@ -36,7 +36,7 @@ import {
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand, type CommandContext, type CommandIO } from './bus.js';
-import { assertAdministrator, assertCan, permissionsOf } from './permissions.js';
+import { assertAdministrator, assertCan, isSetupAccount, permissionsOf } from './permissions.js';
 
 export type ProfileRow = typeof permissionProfiles.$inferSelect;
 
@@ -157,7 +157,8 @@ export async function assertMayBind(
   profile: Pick<ProfileRow, 'builtInRole'>,
   userIds: readonly string[],
 ): Promise<void> {
-  if (profile.builtInRole === 'admin') {
+  // The installer's admin exists to make the company's own administrator (initial-admin.ts).
+  if (profile.builtInRole === 'admin' && !(await isSetupAccount(tx, actor))) {
     await assertAdministrator(tx, actor, 'Only an administrator binds people to Administrador');
   }
   const selfId = actor.kind === 'user' ? actor.userId?.toUpperCase() : undefined;

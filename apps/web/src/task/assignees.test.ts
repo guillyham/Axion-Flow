@@ -11,6 +11,7 @@ function person(id: string, name: string, isActive = true): UserResponse {
     role: 'member',
     profileId: 'membro',
     isActive,
+    isSetupAccount: false,
     locale: 'pt-BR',
     timeZone: null,
     photoUrl: null,

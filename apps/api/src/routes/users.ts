@@ -11,10 +11,12 @@ import {
 } from '@rr/shared';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
 import type { RouteDeps } from '../app.js';
 import { requireActor } from '../auth/plugin.js';
 import { executeCommand } from '../commands/bus.js';
 import { profileColumns, profileResponseOf } from '../commands/profile-fields.js';
+import { deleteSetupAccount } from '../commands/setup-account.js';
 import { updateUser } from '../commands/user-edit.js';
 import { createUser } from '../commands/users.js';
 import { errorResponse } from '../http/errors.js';
@@ -31,6 +33,7 @@ function toResponse(user: UserRow): UserResponse {
     role: user.role,
     profileId: user.profileId,
     isActive: user.isActive,
+    isSetupAccount: user.isSetupAccount,
     locale: user.locale,
     ...profileResponseOf(user),
     createdAt: user.createdAt.toISOString(),
@@ -123,7 +126,7 @@ export const userRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
   // the actor cannot see → 404; nobody deactivates themself, and an active Administrador stays
   // (422); joining a team as in POST /teams/:id/members → 403 `cannot_add_self_to_team` or
   // `team_opens_unadministered_work`.
-  // People are never deleted.
+  // People are never deleted; only install.sh's `admin` is, with DELETE below.
   app.patch(
     '/users/:id',
     {
@@ -151,6 +154,34 @@ export const userRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
       return toResponse(user!);
     },
   );
+
+  // Configurações › Usuários › Excluir: deletes install.sh's `admin` / `admin` for good
+  // (`people.deactivate`; commands/setup-account.ts). Anybody else â†’ 422 `not_setup_account`: people
+  // are deactivated. No other active Administrador â†’ 422 `last_administrator`; rows of its own it
+  // would leave behind â†’ 409 `setup_account_in_use`. Deleting oneself ends one's sessions.
+  app.delete(
+    '/users/:id',
+    {
+      schema: {
+        params: idParams,
+        response: {
+          204: z.null().describe('No content'),
+          401: errorResponse,
+          403: errorResponse,
+          404: errorResponse,
+          409: errorResponse,
+          422: errorResponse,
+        },
+      },
+    },
+    async (request, reply) => {
+      const actor = requireActor(request);
+      await executeCommand(db, { actor, now: now() }, deleteSetupAccount, {
+        id: request.params.id,
+      });
+      return reply.code(204).send(null);
+    },
+  );
 };
 
 /** The columns `toResponse` needs. */
@@ -164,6 +195,7 @@ function selectUsers(db: RouteDeps['db']) {
       role: users.role,
       profileId: users.profileId,
       isActive: users.isActive,
+      isSetupAccount: users.isSetupAccount,
       locale: users.locale,
       createdAt: users.createdAt,
       updatedAt: users.updatedAt,

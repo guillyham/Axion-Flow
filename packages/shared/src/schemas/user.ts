@@ -20,6 +20,8 @@ export const userResponse = z.object({
   /** Their permission profile (spec §23). */
   profileId: z.string(),
   isActive: z.boolean(),
+  /** install.sh's `admin` / `admin`, the one person Excluir deletes (users.is_setup_account). */
+  isSetupAccount: z.boolean(),
   locale: z.string(),
   /** Meu perfil's fields (Cargo, Telefone, …, the photo's address): admins see them in Usuários. */
   ...profileFieldsResponse,

@@ -665,7 +665,10 @@
     "toDark": "Mudar para o tema escuro"
   },
   "initialAdmin": {
-    "alert": "Usuário admin não foi deletado ainda!"
+    "alert": "Usuário admin não foi deletado ainda!",
+    "setupTitle": "Primeiro acesso",
+    "setupIntro": "Este usuário admin só cadastra pessoas. Crie o seu próprio usuário com o perfil Administrador (P.O.) e uma senha, e depois exclua este admin: aqui mesmo, ou entrando com o seu usuário.",
+    "logout": "Sair"
   },
   "live": {
     "label": "Conexão ao vivo",
@@ -2793,10 +2796,16 @@
       "deactivateOf": "Desativar {{name}}",
       "reactivate": "Reativar",
       "reactivateOf": "Reativar {{name}}",
+      "deleteSetupAccount": "Excluir",
+      "deleteSetupAccountOf": "Excluir {{name}} de vez",
+      "confirmDeleteSetupAccount": "Confirmar exclusão",
+      "deleteSetupAccountHint": "Exclui de vez o usuário admin da instalação. Não pode ser desfeito.",
       "errors": {
         "usernameTaken": "Já existe alguém com esse usuário.",
         "emailTaken": "Já existe alguém com esse e-mail.",
         "last_administrator": "A empresa precisa de pelo menos um Administrador ativo.",
+        "not_setup_account": "Só o usuário admin da instalação pode ser excluído; as outras pessoas são desativadas.",
+        "setup_account_in_use": "O usuário admin tem registros próprios e não pode ser excluído; desative-o.",
         "cannot_deactivate_self": "Você não pode desativar a sua própria conta.",
         "cannot_add_self_to_team": "Só um Administrador pode colocar a si mesmo em uma equipe.",
         "team_opens_unadministered_work": "Para colocar pessoas nesta equipe, é preciso ser administrador de todos os quadros dela e poder gerenciar projetos, ou ser Administrador."

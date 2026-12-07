@@ -125,6 +125,8 @@ describe('login', () => {
       email: admin.email,
       photoUrl: null,
       role: 'admin',
+      setupAccountExists: false,
+      isSetupAccount: false,
       profile: {
         id: expect.any(String),
         name: 'Administrador (P.O.)',

@@ -56,6 +56,14 @@ export const companyRoutes: RouteCase[] = [
     outcomes('200 403 404 403 403 404'),
   ),
   route(
+    // Only install.sh's `admin` is ever deleted: anybody else is a 422 even for an admin.
+    'DELETE /api/v1/users/:id',
+    [api('commands/setup-account.test.ts')],
+    async (w) => ({ url: `/users/${await personId(w)}` }),
+    outcomes('422 403 404 403 403 404'),
+    { invalid: 'takes no input' },
+  ),
+  route(
     'GET /api/v1/users/:id/work-schedule',
     [api('routes/work-schedules.test.ts')],
     async (w) => ({ url: `/users/${w.users.member.id}/work-schedule` }),

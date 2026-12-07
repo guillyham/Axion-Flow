@@ -29,6 +29,7 @@ import {
   SESSION_RENEW_BELOW_MS,
   sessionCookieOptions,
 } from './sessions.js';
+import { setupAccountMayCall, setupAccountOnly } from './setup-account.js';
 import { missingScope, SAFE_METHODS } from './token-scopes.js';
 import { findLiveApiToken, type LiveApiToken } from './tokens.js';
 import { findProfileApiUser } from './profile-credentials.js';
@@ -39,6 +40,8 @@ export type RequestAuth = {
   session: { id: string } | null;
   token: { id: string; kind: 'personal' | 'service'; scopes: string[] } | null;
   profileCredentials?: { userId: string };
+  /** A session of the installer's `admin`: only the people routes (auth/setup-account.ts). */
+  isSetupAccount?: boolean;
 };
 
 declare module 'fastify' {
@@ -87,6 +90,9 @@ export const authPlugin = fp<AuthPluginOptions>(
       // Routes registered before this plugin (the documentation page) never get `auth` set.
       const auth = request.auth;
       if (!auth) return;
+      if (auth.isSetupAccount && !setupAccountMayCall(request.method, request.routeOptions.url)) {
+        throw setupAccountOnly();
+      }
       if (request.routeOptions.config.requiresBrowserSession === true && auth.session === null) {
         throw new AppError('session_required', 403);
       }
@@ -180,7 +186,12 @@ export const authPlugin = fp<AuthPluginOptions>(
         }
       }
 
-      request.auth = { actor, session: { id: session.id }, token: null };
+      request.auth = {
+        actor,
+        session: { id: session.id },
+        token: null,
+        isSetupAccount: session.isSetupAccount,
+      };
       request.actor = actor;
     });
   },

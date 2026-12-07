@@ -305,8 +305,10 @@ export type Me = {
   preferences: UserPreferences;
   /** Meu perfil's photo; null: the avatar shows the initials. */
   photoUrl: string | null;
-  /** The install's initial `admin` user is still active: the top bar's "!" (InitialAdminAlert). */
-  initialAdminActive: boolean;
+  /** install.sh's `admin` setup account still exists: the top bar's "!" (InitialAdminAlert). */
+  setupAccountExists: boolean;
+  /** This is that setup account: the app shows only Usuários (setup/SetupAccountScreen.tsx). */
+  isSetupAccount: boolean;
 };
 
 /**
@@ -744,6 +746,8 @@ export const api = {
   /** Name, username, email, profile, teams, or deactivated / reactivated (`isActive`). */
   updateUser: (id: string, body: UpdateUserBody) =>
     request<UserResponse>('PATCH', `/users/${encodeURIComponent(id)}`, body),
+  /** Excluir: only install.sh's `admin` setup account is ever deleted (204). */
+  deleteSetupAccount: (id: string) => request<void>('DELETE', `/users/${encodeURIComponent(id)}`),
   /** The person's week, Monday first (`isDefault`: never set, 8 hours Monday to Friday). */
   workSchedule: (userId: string) =>
     request<WorkScheduleResponse>('GET', `/users/${encodeURIComponent(userId)}/work-schedule`),

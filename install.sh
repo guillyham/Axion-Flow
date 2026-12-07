@@ -4,7 +4,8 @@
 # else. It asks nothing: it checks the server, writes .env with fresh secrets, starts PostgreSQL
 # (docker-compose.bundled-postgres.yml), the app and Caddy for HTTPS (docker-compose.caddy.yml),
 # waits until the API answers, and creates the company with its first administrator,
-# admin / admin (apps/api/src/initial-admin.ts), to be deactivated after the first login.
+# admin / admin (apps/api/src/initial-admin.ts), which only manages users and is deleted once the
+# company has an administrator of its own.
 #
 #   ./install.sh                  install, or offer to upgrade when .env exists
 #   ./install.sh upgrade          backup, git pull, rebuild, migrate
@@ -402,9 +403,9 @@ print_summary() {
   if [ "$initial_admin_created" = true ]; then
     say 'Usuário para primeiro acesso: admin'
     say 'Senha: admin'
-    say 'Obs.! Importante deletar esse usuário, via interface ou banco: crie o seu próprio'
-    say 'administrador e desative o admin em Configurações › Usuários. Até lá o sistema mostra'
-    say 'um "!" no topo.'
+    say 'Obs.! Importante deletar esse usuário, via interface ou banco: ele só cadastra'
+    say 'usuários. Crie o seu próprio administrador e exclua o admin em Usuários (botão'
+    say 'Excluir). Até lá o sistema mostra um "!" no topo.'
     say ''
   fi
   say "Link de acesso: $public_url"
