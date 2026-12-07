@@ -1,11 +1,13 @@
 // Hours logged on the tasks a history question found, in total and per person, for "quantas
 // horas…" and "quem mais trabalhou…". The tasks come as a condition over `tasks`, so the sum covers
 // every one of them, not only those the answer shows. Only time the actor may see counts
-// (visibility.ts, the same rule as the task time screens). A period here is the days the time was
-// logged.
+// (visibility.ts, the same rule as the task time screens). Someone else's hours also need
+// `time.see_others` (spec §23), as in the time list and the time reports: without it the answer
+// counts only the actor's own time. A period here is the days the time was logged.
 import { tasks, timeEntries, users, visibleTasks, type Db } from '@rr/db';
 import type { Actor, AskResponse } from '@rr/shared';
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { actorCan } from '../commands/permissions.js';
 import type { Period } from './question-scope.js';
 
 /** Enough for "who worked most"; the total still covers everyone. */
@@ -27,6 +29,7 @@ export async function timeTotals(
   scope: TimeScope,
 ): Promise<TimeTotals> {
   const { period } = scope;
+  const seesOthersTime = await actorCan(db, actor, 'time.see_others');
   const counted = and(
     eq(tasks.companyId, actor.companyId),
     answerTasks,
@@ -35,6 +38,8 @@ export async function timeTotals(
     // horas?" take 5 s at 80,000 tasks (the scale report, Perguntar).
     visibleTasks(db, actor),
     scope.peopleIds.length ? inArray(timeEntries.userId, scope.peopleIds) : undefined,
+    // The same condition as the time reports (reports/time-scope.ts, allowedEntries).
+    seesOthersTime ? undefined : eq(timeEntries.userId, actor.userId ?? ''),
     period ? sql`${timeEntries.workedOn} between ${period.from} and ${period.to}` : undefined,
   );
   const seconds = sql<number>`coalesce(sum(${timeEntries.durationSeconds}), 0)`.mapWith(Number);
@@ -62,5 +67,6 @@ export async function timeTotals(
     hours: hoursOf(total?.seconds ?? 0),
     taskCount: total?.taskCount ?? 0,
     people: people.map((person) => ({ name: person.name, hours: hoursOf(person.seconds) })),
+    isOwnTimeOnly: !seesOthersTime,
   };
 }
