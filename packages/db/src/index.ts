@@ -47,6 +47,7 @@ export {
   canSeeTaskTypes,
   activePeopleWhoSeeBoard,
   seesEveryTask,
+  seesEverythingTeamOpens,
   actorsWhoSeeBoard,
   actorsWhoSeeTask,
   userCanSeeBoard,

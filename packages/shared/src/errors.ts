@@ -25,6 +25,7 @@ export const appErrorCodes = [
   'last_administrator',
   'own_profile_lockout',
   'cannot_deactivate_self',
+  'team_opens_hidden_work',
   'cannot_track_time',
   'time_below_zero',
   'not_manual_entry',
@@ -78,7 +79,9 @@ export type AppErrorCode = (typeof appErrorCodes)[number];
  * last_administrator 422 (moving the company's last active Administrador to another profile, or
  * deactivating them), own_profile_lockout 422 (taking "Gerenciar perfis" away from one's own
  * profile; spec §23), cannot_deactivate_self 422 (Configurações › Usuários: nobody deactivates
- * their own account),
+ * their own account), team_opens_hidden_work 403 (putting a person in a team that opens a board or
+ * a project the actor does not see; only administrators may: managing teams never widens one's
+ * own reach),
  * cannot_track_time 422 (play on a task assigned only to other people), time_below_zero 422 (an
  * adjustment that would take someone's time on a task below zero for the day, spec §24),
  * not_manual_entry 422 (editing or deleting time the timer or the importer recorded),
@@ -142,6 +145,7 @@ export const appErrorStatus = {
   last_administrator: 422,
   own_profile_lockout: 422,
   cannot_deactivate_self: 422,
+  team_opens_hidden_work: 403,
   cannot_track_time: 422,
   time_below_zero: 422,
   not_manual_entry: 422,
@@ -195,6 +199,8 @@ const defaultMessages: Record<AppErrorCode, string> = {
   last_administrator: 'The company must keep at least one Administrador',
   own_profile_lockout: 'You cannot take Gerenciar perfis away from your own profile',
   cannot_deactivate_self: 'You cannot deactivate your own account',
+  team_opens_hidden_work:
+    'This team opens boards or projects you do not see: only an administrator can add people to it',
   cannot_track_time: 'Only the task’s assignees can track time on it',
   time_below_zero: 'This would take the time on the task below zero for the day',
   not_manual_entry: 'Only time added by hand can be changed; adjust it instead',

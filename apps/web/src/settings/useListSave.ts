@@ -18,8 +18,16 @@ export function useListSave<TInput, TResult>(
   });
 }
 
-/** The refusals of Usuários people can understand and fix, each with its own sentence. */
-const PEOPLE_REFUSALS = ['last_administrator', 'cannot_deactivate_self'] as const;
+/**
+ * The refusals of Usuários and Equipes people can understand and act on, each with its own
+ * sentence. `team_opens_hidden_work`: putting somebody in a team that opens boards or projects
+ * the person saving does not see, which only an Administrador may do.
+ */
+const PEOPLE_REFUSALS = [
+  'last_administrator',
+  'cannot_deactivate_self',
+  'team_opens_hidden_work',
+] as const;
 
 /** What to tell the person when a save failed. */
 export function saveErrorText(t: TFunction, error: Error): string {

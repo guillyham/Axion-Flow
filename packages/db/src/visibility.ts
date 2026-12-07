@@ -44,6 +44,10 @@
  *   tags are still seen: the tasks that carry them show them, only pickers leave them out.
  * - Users and teams: whoever sees the company's clients and projects sees all its users and
  *   teams. A `guest` sees only itself and the teams it is in.
+ * - Putting a person in a team (`seesEverythingTeamOpens`): the team opens its boards and its
+ *   chosen projects to its people, so whoever puts somebody in it must already see all of them.
+ *   Managing teams never widens one's own reach (owner decision, 2026-12-07). Admins see
+ *   everything, so for them it always holds.
  * - `service` (API service token): everything in the company while the token is not revoked and
  *   has the `read:all` scope; otherwise nothing.
  * - `system`, `importer`, `rule` (our own code): everything in the company.
@@ -63,7 +67,18 @@
  * `assertCanSee` throws `not_found` (404), never `forbidden`.
  */
 import { AppError, can, type Actor } from '@rr/shared';
-import { and, eq, exists, inArray, isNull, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+  type SQLWrapper,
+} from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { queryRows, type Db, type Tx } from './client.js';
 import { permissionsOfUser } from './permission-profiles.js';
@@ -1007,6 +1022,39 @@ export function actorsWhoSeeBoard(
  */
 export function canSeeClientsAndProjects(db: Queryable, actor: Actor): Promise<boolean> {
   return isTrue(db, clientsAndProjectsScope(db, actor));
+}
+
+/**
+ * Whether the actor already sees every board open to the team (`board_teams`) and every project
+ * chosen for it (`project_viewer_teams`): what putting a person in the team would open to them.
+ * Commands that add people to a team ask this first (see the top of this file).
+ */
+export function seesEverythingTeamOpens(
+  db: Queryable,
+  actor: Actor,
+  teamId: string,
+): Promise<boolean> {
+  const hiddenBoards = db
+    .select({ id: boardTeams.boardId })
+    .from(boardTeams)
+    .where(
+      all(
+        eq(boardTeams.teamId, teamId),
+        eq(boardTeams.companyId, actor.companyId),
+        notInArray(boardTeams.boardId, visibleBoardIds(db, actor)),
+      ),
+    );
+  const hiddenProjects = db
+    .select({ id: projectViewerTeams.projectId })
+    .from(projectViewerTeams)
+    .where(
+      all(
+        eq(projectViewerTeams.teamId, teamId),
+        eq(projectViewerTeams.companyId, actor.companyId),
+        notInArray(projectViewerTeams.projectId, visibleProjectIds(db, actor)),
+      ),
+    );
+  return isTrue(db, sql`not ${exists(hiddenBoards)} and not ${exists(hiddenProjects)}`);
 }
 
 /**

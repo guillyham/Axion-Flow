@@ -23,7 +23,12 @@ import { changedFields } from './changes.js';
 import { assertAdministratorRemains, bindToProfile } from './permission-profiles.js';
 import { assertCan } from './permissions.js';
 import { pickProfileFields, readProfileFields } from './profile-fields.js';
-import { deleteMembership, insertMembership, lockVisibleTeam } from './teams.js';
+import {
+  assertTeamOpensNothingHidden,
+  deleteMembership,
+  insertMembership,
+  lockVisibleTeam,
+} from './teams.js';
 import { takenError } from './users.js';
 
 type Changes = z.output<typeof updateUserBody>;
@@ -139,7 +144,8 @@ async function assignProfile(
 
 /**
  * Puts the person in exactly `teamIds`: the same `team.member_added` and `team.member_removed`
- * as Equipes writes, one per team that changed. A team the actor cannot see → `not_found`.
+ * as Equipes writes, one per team that changed. A team the actor cannot see → `not_found`; a team
+ * to join that opens what the actor does not see → `team_opens_hidden_work`, as in Equipes.
  * Teams are locked in id order, so two edits at once cannot wait on each other.
  */
 async function setTeams(
@@ -163,6 +169,7 @@ async function setTeams(
     if (isWanted === isMember) continue;
     const team = await lockVisibleTeam(tx, ctx.actor, teamId);
     if (isWanted) {
+      await assertTeamOpensNothingHidden(tx, ctx.actor, team.id);
       await insertMembership(tx, ctx, io, team, {
         teamId: team.id,
         userId: person.id,
@@ -177,7 +184,8 @@ async function setTeams(
 
 /**
  * Changes a person. Input: `{ id, changes }` (`updateUserBody`). A person the actor cannot see,
- * or a profile or team that is not theirs → `not_found`; a missing switch → 403 naming it; a
+ * or a profile or team that is not theirs → `not_found`; a missing switch → 403 naming it; a team
+ * that opens what the actor does not see → `team_opens_hidden_work`; a
  * username or email taken → `conflict`; deactivating oneself → `cannot_deactivate_self`; leaving
  * the company with no active Administrador → `last_administrator`. Returns the person's id.
  */

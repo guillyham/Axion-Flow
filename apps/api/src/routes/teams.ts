@@ -176,7 +176,8 @@ export const teamRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
     },
   );
 
-  // `lists.teams`. 404 for a team or a user the actor cannot see; 409 if already a member.
+  // `lists.teams`. 404 for a team or a user the actor cannot see; 403 `team_opens_hidden_work` for
+  // a team that opens a board or a project the actor does not see; 409 if already a member.
   app.post(
     '/teams/:id/members',
     {

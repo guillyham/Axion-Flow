@@ -9,6 +9,7 @@ import {
   boards,
   boardTeams,
   projectViewerTeams,
+  seesEverythingTeamOpens,
   tasks,
   teamMembers,
   teams,
@@ -47,6 +48,22 @@ export async function lockVisibleTeam(tx: Tx, actor: Actor, teamId: string): Pro
     .for('update');
   if (!team) throw new AppError('not_found', 404);
   return team;
+}
+
+/**
+ * Refuses to put anybody in a team that opens a board or a project the actor does not see
+ * (`seesEverythingTeamOpens`): managing teams must never widen the actor's own reach, so nobody
+ * opens a board past its admins or a hidden project by joining its team (owner decision,
+ * 2026-12-07). Administrators see everything and so always pass. The team is visible to the actor
+ * here, so the refusal is a 403 that says why, not a 404.
+ */
+export async function assertTeamOpensNothingHidden(
+  tx: Tx,
+  actor: Actor,
+  teamId: string,
+): Promise<void> {
+  if (await seesEverythingTeamOpens(tx, actor, teamId)) return;
+  throw new AppError('team_opens_hidden_work', 403);
 }
 
 /** Creates a team, with nobody in it, in the actor's company. Input: `{ name }`. */
@@ -109,7 +126,8 @@ export const updateTeam = defineCommand({
 /**
  * Puts a user in a team. Input: `{ teamId, userId, isManager? = false }`. A team or a user the
  * actor cannot see (another company's, for one) → `not_found`; somebody already in the team →
- * `AppError('conflict', 409)`.
+ * `AppError('conflict', 409)`; a team that opens what the actor does not see →
+ * `team_opens_hidden_work` (`assertTeamOpensNothingHidden`).
  */
 export const addTeamMember = defineCommand({
   name: 'teams.addMember',
@@ -119,6 +137,7 @@ export const addTeamMember = defineCommand({
     await assertCan(tx, actor, 'lists.teams');
     const team = await lockVisibleTeam(tx, actor, input.teamId);
     await assertCanSee('user', tx, actor, input.userId);
+    await assertTeamOpensNothingHidden(tx, actor, team.id);
 
     const [user] = await tx
       .select({ id: users.id })
