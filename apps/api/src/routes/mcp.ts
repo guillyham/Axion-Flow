@@ -1,4 +1,6 @@
 // Stateless MCP HTTP transport authenticates a bot, then reads through ordinary public API routes.
+// Each request is bounded: POST only (GET would open a stream nothing closes), one JSON-RPC
+// message (no batches), a small body, and a per-bot rate, so one bot cannot tie up the API.
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { canUseBotMcp } from '@rr/db';
 import { createAxionMcpServer } from '@rr/mcp/server';
@@ -8,9 +10,21 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { RouteDeps } from '../app.js';
 import { requireActor } from '../auth/plugin.js';
+import { RateLimiter } from '../errors/rate-limit.js';
 import { errorResponse } from '../http/errors.js';
 
-export const mcpRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, config }) => {
+/** The largest request body: a tool call's arguments are a few short fields. */
+export const MCP_BODY_BYTES_MAX = 64 * 1024;
+/** Requests one bot may make in a minute; each tool call costs at most two internal reads. */
+export const MCP_REQUESTS_PER_MINUTE = 120;
+
+/** A JSON-RPC error answer, sent straight to the hijacked or plain reply. */
+function rpcError(code: number, message: string) {
+  return { jsonrpc: '2.0' as const, id: null, error: { code, message } };
+}
+
+export const mcpRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, config, now }) => {
+  const limiter = new RateLimiter(MCP_REQUESTS_PER_MINUTE, 60_000, now);
   app.addHook('preValidation', async (request) => {
     const actor = requireActor(request);
     if (!request.auth?.profileCredentials || !(await canUseBotMcp(db, actor)))
@@ -37,7 +51,25 @@ export const mcpRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, con
     url: '/mcp',
     config: { readOnlyBotTransport: true },
     schema: { hide: true },
+    bodyLimit: MCP_BODY_BYTES_MAX,
     handler: async (request, reply) => {
+      // Stateless JSON answers only: no server-sent stream to open (GET), no session to end
+      // (DELETE).
+      if (request.method !== 'POST') {
+        return reply
+          .code(405)
+          .header('Allow', 'POST')
+          .send(rpcError(-32000, 'Method not allowed: send JSON-RPC messages with POST'));
+      }
+      if (!limiter.tryTake(requireActor(request).id)) {
+        return reply
+          .code(429)
+          .header('Retry-After', '60')
+          .send(rpcError(-32000, 'Too many requests; try again in a minute'));
+      }
+      if (Array.isArray(request.body)) {
+        return reply.code(400).send(rpcError(-32600, 'Send one JSON-RPC message per request'));
+      }
       const publicUrl = new URL(config.publicUrl);
       const origin = request.headers.origin;
       let hostname: string;
