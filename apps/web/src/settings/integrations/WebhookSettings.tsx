@@ -7,7 +7,6 @@ import { api } from '../../api.js';
 import { SelectBox } from '../../components/SelectBox.js';
 import { keys } from '../../queries.js';
 import { TabState } from '../TabState.js';
-import { botQuery } from './BotSettings.js';
 import { DeliveryLog } from './DeliveryLog.js';
 import { SecretNotice } from './SecretNotice.js';
 
@@ -92,7 +91,18 @@ function WebhookRow({ hook }: { hook: WebhookResponse }) {
 function WebhookForm({ existing, onClose }: { existing?: WebhookResponse; onClose: () => void }) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const bots = useQuery(botQuery);
+  const bots = useQuery({
+    queryKey: [...keys.integrations, 'webhook-bots'],
+    queryFn: api.integrationWebhookBots,
+  });
+  // The server offers only bots that see no more than this person; a webhook set up by someone
+  // else may deliver as a broader one, which stays shown so the webhook can still be renamed.
+  const botChoices = [
+    ...(existing && !bots.data?.items.some((bot) => bot.id === existing.botUserId)
+      ? [{ id: existing.botUserId, name: existing.botName }]
+      : []),
+    ...(bots.data?.items ?? []),
+  ];
   const [name, setName] = useState(existing?.name ?? '');
   const [url, setUrl] = useState(existing?.url ?? '');
   const [botUserId, setBot] = useState(existing?.botUserId ?? '');
@@ -159,16 +169,21 @@ function WebhookForm({ existing, onClose }: { existing?: WebhookResponse; onClos
             required
           >
             <option value="">{t('integrations.chooseBot')}</option>
-            {bots.data?.items
-              .filter((bot) => bot.isActive)
-              .map((bot) => (
-                <option key={bot.id} value={bot.id}>
-                  {bot.name}
-                </option>
-              ))}
+            {botChoices.map((bot) => (
+              <option key={bot.id} value={bot.id}>
+                {bot.name}
+              </option>
+            ))}
           </SelectBox>
         </label>
       </div>
+      <p className="muted">
+        {t(
+          bots.data && botChoices.length === 0
+            ? 'integrations.noBotChoice'
+            : 'integrations.botChoiceHint',
+        )}
+      </p>
       {bots.error && <TabState error={bots.error} />}
       <fieldset className="integrations-checks">
         <legend>{t('integrations.events')}</legend>
@@ -189,7 +204,11 @@ function WebhookForm({ existing, onClose }: { existing?: WebhookResponse; onClos
           </label>
         ))}
       </fieldset>
-      {save.error && <TabState error={save.error} />}
+      {save.error && (
+        <p className="error-text" role="alert">
+          {save.error.message}
+        </p>
+      )}
       <div className="integrations-actions">
         <button type="button" className="button button--ghost" onClick={onClose}>
           {t('integrations.cancel')}

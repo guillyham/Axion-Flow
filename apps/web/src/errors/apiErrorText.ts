@@ -7,7 +7,12 @@ import i18n from '../i18n/index.js';
 import { formatFileSize } from '../task/fileSize.js';
 
 /** Reasons a `forbidden` names in `details.reason` that have a sentence of their own. */
-const KNOWN_REASONS = ['follower_only', 'not_task_owner', 'reopen_requires_assignment'] as const;
+const KNOWN_REASONS = [
+  'follower_only',
+  'not_task_owner',
+  'reopen_requires_assignment',
+  'webhook_bot_sees_more',
+] as const;
 
 function detailOf(details: unknown, field: string): string | null {
   if (typeof details !== 'object' || details === null || !(field in details)) return null;

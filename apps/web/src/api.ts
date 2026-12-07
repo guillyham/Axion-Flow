@@ -13,6 +13,7 @@ import type {
   WebhookResponse,
   CreatedWebhookResponse,
   WebhookDeliveryResponse,
+  WebhookBotChoicesResponse,
 } from '@rr/shared';
 // The web app's only way to the server: `fetch` on the public `/api/v1`, with the session cookie.
 // Every failure is thrown as `ApiError`, built from the API's error body
@@ -446,6 +447,9 @@ export const api = {
   removeIntegrationBot: (id: string) =>
     request<void>('DELETE', `/integrations/bots/${encodeURIComponent(id)}`),
   integrationWebhooks: () => request<{ items: WebhookResponse[] }>('GET', '/integrations/webhooks'),
+  /** The active bots the person may have a webhook deliver as. */
+  integrationWebhookBots: () =>
+    request<WebhookBotChoicesResponse>('GET', '/integrations/webhooks/bots'),
   createIntegrationWebhook: (body: {
     name: string;
     url: string;

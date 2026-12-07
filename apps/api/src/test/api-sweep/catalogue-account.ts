@@ -422,6 +422,13 @@ export const accountRoutes: RouteCase[] = [
     { invalid: 'takes no input' },
   ),
   route(
+    'GET /api/v1/integrations/webhooks/bots',
+    [api('routes/webhook-bot-choice.regression.test.ts')],
+    async () => ({ url: '/integrations/webhooks/bots' }),
+    outcomes('200 404 404 404 404 200'),
+    { invalid: 'takes no input' },
+  ),
+  route(
     'POST /api/v1/integrations/webhooks',
     [api('routes/integrations.test.ts')],
     async (w) => ({
