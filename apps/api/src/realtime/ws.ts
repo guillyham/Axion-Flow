@@ -7,7 +7,10 @@
 // 3. the `rr_session` cookie. A browser sends it on its own, so the `Origin` must then be ours.
 //
 // The handshake is always accepted; without valid credentials the socket is closed at once with
-// code 4401, which a browser can read (it cannot read a refused handshake's status).
+// code 4401, which a browser can read (it cannot read a refused handshake's status). The feed is
+// reading, so an API token needs `read:all` (auth/token-scopes.ts): given as `?token=`, its socket
+// is closed with 4403; in the Authorization header, the auth plugin refuses the handshake with
+// 403, as it does any request beyond a token's scopes.
 //
 // Client → server (JSON text):  { "op": "subscribe" | "unsubscribe", "topic": "company" | "board:<id>" | "task:<number>" }
 // Server → client:              see `ServerMessage` in relay.ts.
@@ -17,6 +20,7 @@ import type { RawData, WebSocket } from 'ws';
 import type { RouteDeps } from '../app.js';
 import { apiTokenActor, bearerToken, MAX_CREDENTIAL_LENGTH } from '../auth/plugin.js';
 import { findLiveSession, SESSION_COOKIE } from '../auth/sessions.js';
+import { missingScope } from '../auth/token-scopes.js';
 import { findLiveApiToken } from '../auth/tokens.js';
 import { userActor } from '../commands/users.js';
 import { createPollingEventFeed, type EventFeed } from './feed.js';
@@ -89,6 +93,9 @@ function fromOurOrigin(request: FastifyRequest, publicUrl: string): boolean {
   }
 }
 
+/** Closes the socket of an API token that may not read (no `read:all`); see token-scopes.ts. */
+export const CLOSE_TOKEN_SCOPE_MISSING = 4403;
+
 export const liveRoutes: FastifyPluginAsync<RouteDeps & { live?: LiveOptions }> = async (
   app,
   { db, config, now, live = {} },
@@ -125,19 +132,24 @@ export const liveRoutes: FastifyPluginAsync<RouteDeps & { live?: LiveOptions }> 
   /** Who the credential stands for right now, or null when it does not work (any more). */
   async function lookUp(
     presented: Presented,
-  ): Promise<{ actor: Actor; credential: LiveCredential } | null> {
+  ): Promise<{ actor: Actor; credential: LiveCredential; tokenScopes: string[] | null } | null> {
     if (presented.kind === 'session') {
       const session = await findLiveSession(db, presented.value, now());
       return (
         session && {
           actor: userActor(session.user),
           credential: { kind: 'session', id: session.id },
+          tokenScopes: null,
         }
       );
     }
     const token = await findLiveApiToken(db, presented.value);
     return (
-      token && { actor: apiTokenActor(token), credential: { kind: 'api_token', id: token.id } }
+      token && {
+        actor: apiTokenActor(token),
+        credential: { kind: 'api_token', id: token.id },
+        tokenScopes: token.scopes,
+      }
     );
   }
 
@@ -192,6 +204,9 @@ export const liveRoutes: FastifyPluginAsync<RouteDeps & { live?: LiveOptions }> 
 
       const found = await lookUp(presented);
       if (!found) return refuse();
+      if (found.tokenScopes !== null && missingScope(found.tokenScopes, 'GET') !== null) {
+        return socket.close(CLOSE_TOKEN_SCOPE_MISSING, 'token_scope_missing');
+      }
       if (socket.readyState !== OPEN) return;
 
       const candidate: LiveConnection = {

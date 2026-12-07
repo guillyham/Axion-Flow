@@ -336,20 +336,21 @@ export const accountRoutes: RouteCase[] = [
   ),
   route(
     'GET /api/v1/api-tokens',
-    [api('auth/auth.test.ts')],
+    [api('auth/auth.test.ts'), api('auth/token-scopes.regression.test.ts')],
     async () => ({ url: '/api-tokens' }),
-    outcomes('200 200 200 200 200 200'),
+    // The bot calls with its App-Key / User-Token pair: managing tokens needs a browser session.
+    outcomes('200 200 200 200 403 200'),
     { invalid: 'takes no input' },
   ),
   route(
     'POST /api/v1/api-tokens',
-    [api('auth/auth.test.ts')],
+    [api('auth/auth.test.ts'), api('auth/token-scopes.regression.test.ts')],
     async () => ({ url: '/api-tokens', payload: { kind: 'personal', name: unique('Token') } }),
     outcomes('201 201 201 201 403 201'),
   ),
   route(
     'DELETE /api/v1/api-tokens/:id',
-    [api('auth/auth.test.ts')],
+    [api('auth/auth.test.ts'), api('auth/token-scopes.regression.test.ts')],
     async (w) => ({ url: `/api-tokens/${await w.make.apiToken()}` }),
     outcomes('204 404 404 404 403 404'),
     { invalid: 'takes no input' },
@@ -396,7 +397,7 @@ export const accountRoutes: RouteCase[] = [
   ),
   route(
     'POST /api/v1/integrations/bots',
-    [api('routes/integrations.test.ts')],
+    [api('routes/integrations.test.ts'), api('auth/token-scopes.regression.test.ts')],
     async () => ({ url: '/integrations/bots', payload: { name: unique('Robô') } }),
     outcomes('201 403 403 403 403 201'),
   ),

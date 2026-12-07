@@ -100,9 +100,18 @@ export const integrationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
       return { items: await readBots(db, actor) };
     },
   );
+  // Creating a bot hands out its App-Key / User-Token pair, so it needs a browser session: a
+  // token cannot mint credentials that outlive its own revocation (auth plugin).
   app.post(
     '/integrations/bots',
-    { schema: { body: createBotBody, response: { 201: createdBotResponse, ...errors } } },
+    {
+      config: { requiresBrowserSession: true },
+      schema: {
+        security: [{ sessionCookie: [] }],
+        body: createBotBody,
+        response: { 201: createdBotResponse, ...errors },
+      },
+    },
     async (request, reply) => {
       const actor = requireActor(request);
       const { result } = await executeCommand(

@@ -1,6 +1,8 @@
 export const appErrorCodes = [
   'not_found',
   'forbidden',
+  'token_scope_missing',
+  'session_required',
   'validation',
   'conflict',
   'blocked',
@@ -55,7 +57,11 @@ export type AppErrorCode = (typeof appErrorCodes)[number];
 
 /**
  * The HTTP status each code normally goes out with:
- * validation 400, unauthenticated 401, forbidden 403, not_found 404, conflict 409, blocked 422 (a
+ * validation 400, unauthenticated 401, forbidden 403, token_scope_missing 403 (the API token's
+ * scopes do not allow the request: `read:all` for GET and HEAD, `write:all` for the other methods;
+ * `details.scope` names the one it lacks), session_required 403 (only a person signed in through
+ * the browser may do this, such as managing API tokens: no token or App-Key / User-Token pair),
+ * not_found 404, conflict 409, blocked 422 (a
  * guard rule refused the change), stage_fixed 422 (the change would move the board's Backlog or
  * change its type, move a stage across the done stages that end the board, or remove its last done
  * stage or make it open, or its last open stage or make it done; `details.reason` says which:
@@ -119,6 +125,8 @@ export const appErrorStatus = {
   validation: 400,
   unauthenticated: 401,
   forbidden: 403,
+  token_scope_missing: 403,
+  session_required: 403,
   not_found: 404,
   conflict: 409,
   blocked: 422,
@@ -172,6 +180,8 @@ const defaultMessages: Record<AppErrorCode, string> = {
   validation: 'Invalid input',
   unauthenticated: 'Authentication required',
   forbidden: 'Not allowed',
+  token_scope_missing: 'The API token does not have the scope for this',
+  session_required: 'Only a person signed in through the browser can do this',
   not_found: 'Not found',
   conflict: 'Conflict',
   blocked: 'Blocked by a rule',

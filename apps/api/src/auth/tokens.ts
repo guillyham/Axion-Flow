@@ -1,6 +1,7 @@
-// API tokens. A personal token acts as its user; a service token acts for the company with the
-// scopes it was given. The database stores only the SHA-256 of a token; the plain text is
-// returned once, when the token is created.
+// API tokens. A personal token acts as its user; a service token acts for the company. Either
+// does only what its scopes allow (token-scopes.ts, applied by the auth plugin). The database
+// stores only the SHA-256 of a token; the plain text is returned once, when the token is created.
+// Tokens are created, listed and revoked only from a browser session (routes/tokens.ts).
 import { apiTokenKinds, apiTokens, isDuplicateEntryError, users, type Db } from '@rr/db';
 import { AppError, nameInput, newId, type Actor } from '@rr/shared';
 import { and, asc, eq, isNull } from 'drizzle-orm';
@@ -9,7 +10,11 @@ import { defineCommand, executeCommand, type CommandContext } from '../commands/
 import { isAdministrator } from '../commands/permissions.js';
 import { hashToken, randomToken } from './secrets.js';
 
-/** What a service token may be allowed to do. Checked by the visibility layer, not here. */
+/**
+ * What a token may be allowed to do: `read:all` the safe HTTP methods, `write:all` the others.
+ * The auth plugin enforces them on every request; for a service token, visibility.ts also uses
+ * them to decide what it sees and administers company-wide.
+ */
 export const apiTokenScopes = ['read:all', 'write:all'] as const;
 
 const TOKEN_PREFIX = { personal: 'rrp_', service: 'rrs_' } as const;
@@ -49,9 +54,10 @@ export type CreatedApiToken = {
 };
 
 /**
- * `apiTokens.create`. Runs as a user (a service token cannot create tokens).
+ * `apiTokens.create`. Runs as a user (a service token cannot create tokens). Every token needs
+ * at least one scope, since a token without one may do nothing.
  * - personal: for the actor, or for another active user of the company when the actor is an admin.
- * - service: Administrador profile only, at least one scope, no `userId`.
+ * - service: Administrador profile only, no `userId`.
  * - `explicitValue`: Administrador profile only (`forbidden` otherwise); a value already registered → `conflict`.
  * Emits `api_token.created` (never the token or its hash).
  */
@@ -67,20 +73,21 @@ export const createApiTokenCommand = defineCommand({
       throw new AppError('forbidden', 403, undefined, 'Only an admin can set the value of a token');
     }
 
+    if (input.kind === 'service' && !isAdmin) {
+      throw new AppError('forbidden', 403, undefined, 'Only an admin can create a service token');
+    }
+    const issues = [
+      ...(input.kind === 'service' && input.userId !== undefined
+        ? [{ path: 'userId', message: 'A service token has no user' }]
+        : []),
+      ...(input.scopes.length > 0
+        ? []
+        : [{ path: 'scopes', message: 'A token needs at least one scope' }]),
+    ];
+    if (issues.length > 0) throw new AppError('validation', 400, { issues });
+
     let userId: string | null;
     if (input.kind === 'service') {
-      if (!isAdmin) {
-        throw new AppError('forbidden', 403, undefined, 'Only an admin can create a service token');
-      }
-      const issues = [
-        ...(input.userId === undefined
-          ? []
-          : [{ path: 'userId', message: 'A service token has no user' }]),
-        ...(input.scopes.length > 0
-          ? []
-          : [{ path: 'scopes', message: 'A service token needs at least one scope' }]),
-      ];
-      if (issues.length > 0) throw new AppError('validation', 400, { issues });
       userId = null;
     } else {
       userId = input.userId ?? actor.userId;

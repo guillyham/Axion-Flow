@@ -1564,8 +1564,8 @@ describe('tasks', () => {
       expect(
         (await call(readOnly, 'POST', `/tasks/${task.number}/move`, { stageId: doing.id })).status,
       ).toBe(403);
-      // Without read:all nothing exists.
-      expect((await call(writeOnly, 'GET', `/tasks/${task.number}`)).status).toBe(404);
+      // Without read:all the token may not read, and to its writes nothing exists.
+      expect((await call(writeOnly, 'GET', `/tasks/${task.number}`)).status).toBe(403);
       expect(
         (await call(writeOnly, 'POST', '/tasks', { boardId: board.id, projectId, title: 'Não' }))
           .status,

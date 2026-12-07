@@ -16,7 +16,14 @@ import { errorResponse } from '../http/errors.js';
 
 /** `scopes` may be left out: a personal token then gets every scope; a service token must name its own. */
 export const createApiTokenBody = createApiTokenInput.extend({
-  scopes: z.array(z.enum(apiTokenScopes)).max(apiTokenScopes.length).optional(),
+  scopes: z
+    .array(z.enum(apiTokenScopes))
+    .max(apiTokenScopes.length)
+    .optional()
+    .describe(
+      'What the token may do: read:all allows GET and HEAD, write:all allows POST, PUT, PATCH ' +
+        'and DELETE; a token needs both to read and write. Left out, a personal token gets both.',
+    ),
 });
 
 export const apiTokenResponse = z.object({
@@ -50,11 +57,20 @@ function toResponse(token: ApiTokenInfo): z.infer<typeof apiTokenResponse> {
   };
 }
 
+// Managing tokens needs a browser session (`requiresBrowserSession`, enforced by the auth plugin):
+// a token, whatever its scopes, cannot list tokens, mint a successor that outlives its own
+// revocation, or revoke the person's other tokens.
 export const tokenRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, now }) => {
   // The tokens the user may manage (an admin: the whole company's), without the revoked ones.
   app.get(
     '/api-tokens',
-    { schema: { response: { 200: apiTokenListResponse, 401: errorResponse, 403: errorResponse } } },
+    {
+      config: { requiresBrowserSession: true },
+      schema: {
+        security: [{ sessionCookie: [] }],
+        response: { 200: apiTokenListResponse, 401: errorResponse, 403: errorResponse },
+      },
+    },
     async (request) => {
       const actor = requireUser(request);
       return { items: (await listApiTokens(db, actor)).map(toResponse) };
@@ -64,7 +80,9 @@ export const tokenRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, n
   app.post(
     '/api-tokens',
     {
+      config: { requiresBrowserSession: true },
       schema: {
+        security: [{ sessionCookie: [] }],
         body: createApiTokenBody,
         response: {
           201: createdApiTokenResponse,
@@ -98,9 +116,16 @@ export const tokenRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, n
   app.delete(
     '/api-tokens/:id',
     {
+      config: { requiresBrowserSession: true },
       schema: {
+        security: [{ sessionCookie: [] }],
         params: apiTokenParams,
-        response: { 204: z.null().describe('No content'), 401: errorResponse, 404: errorResponse },
+        response: {
+          204: z.null().describe('No content'),
+          401: errorResponse,
+          403: errorResponse,
+          404: errorResponse,
+        },
       },
     },
     async (request, reply) => {
