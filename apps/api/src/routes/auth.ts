@@ -25,6 +25,7 @@ import {
 } from '../auth/sessions.js';
 import { executeCommand } from '../commands/bus.js';
 import { errorResponse } from '../http/errors.js';
+import { isInitialAdminActive } from '../initial-admin.js';
 import { PUBLIC } from '../http/openapi.js';
 import { preferencesResponse, visiblePreferences } from './me.js';
 
@@ -48,6 +49,11 @@ export const meResponse = z.object({
   preferences: preferencesResponse,
   /** Meu perfil's photo for the top bar's avatar; null: the initials. */
   photoUrl: z.string().nullable(),
+  /**
+   * The install's initial `admin` / `admin` user is still active (initial-admin.ts): the top bar
+   * shows an alert. Only for people who can deactivate users; false for everyone else.
+   */
+  initialAdminActive: z.boolean(),
 });
 
 const noContent = z.null().describe('No content');
@@ -164,8 +170,17 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, co
         isAdministrator: holder.isAdministrator,
         permissions: expandPermissions(holder),
       };
+      const initialAdminActive =
+        profile.permissions.includes('people.deactivate') &&
+        (await isInitialAdminActive(db, actor.companyId));
       const { avatarFileKey, ...fields } = user;
-      return { ...fields, profile, preferences, photoUrl: photoUrlOf(user.id, avatarFileKey) };
+      return {
+        ...fields,
+        profile,
+        preferences,
+        photoUrl: photoUrlOf(user.id, avatarFileKey),
+        initialAdminActive,
+      };
     },
   );
 };

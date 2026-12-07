@@ -13,6 +13,7 @@ function me(permissions: PermissionKey[]): Me {
     profile: { id: 'perfil', name: 'Perfil', isAdministrator: false, permissions },
     preferences: {} as Me['preferences'],
     photoUrl: null,
+    initialAdminActive: false,
   };
 }
 

@@ -115,6 +115,7 @@ describe('preferences', () => {
         descriptionAutosaveMinutes: 5,
       },
       photoUrl: null,
+      initialAdminActive: false,
     });
   });
 

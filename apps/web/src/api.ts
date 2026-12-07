@@ -305,6 +305,8 @@ export type Me = {
   preferences: UserPreferences;
   /** Meu perfil's photo; null: the avatar shows the initials. */
   photoUrl: string | null;
+  /** The install's initial `admin` user is still active: the top bar's "!" (InitialAdminAlert). */
+  initialAdminActive: boolean;
 };
 
 /**

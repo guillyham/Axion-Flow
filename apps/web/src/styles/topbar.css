@@ -313,6 +313,28 @@
   margin-left: var(--space-4);
 }
 
+/* The install's initial admin user is still active (InitialAdminAlert): a round "!" in the
+   warning colour, bordered so it stands out in light mode too. */
+.initial-admin-alert {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-right: var(--space-2);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-round);
+  background: color-mix(in srgb, var(--color-warning) 18%, transparent);
+  color: var(--color-warning);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.initial-admin-alert:hover,
+.initial-admin-alert:focus-visible {
+  background: color-mix(in srgb, var(--color-warning) 30%, transparent);
+}
+
 /* Only shown while the live connection is lost: a pill, so it reads as a state, not a link. */
 .topbar__end .live-status {
   height: 26px;

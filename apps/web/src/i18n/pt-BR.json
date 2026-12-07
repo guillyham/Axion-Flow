@@ -664,6 +664,9 @@
     "toLight": "Mudar para o tema claro",
     "toDark": "Mudar para o tema escuro"
   },
+  "initialAdmin": {
+    "alert": "Usuário admin não foi deletado ainda!"
+  },
   "live": {
     "label": "Conexão ao vivo",
     "connecting": "Conectando…",
