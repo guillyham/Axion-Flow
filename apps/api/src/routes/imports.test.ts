@@ -3,8 +3,8 @@
 // `GET /company/imports/runrunit` (what is imported already), `POST /company/imports/runrunit`
 // (Importar) and `POST /company/imports/stop` (Parar). The import runs in the API process, one
 // at a time, against the fake Runrun.it (importer/fake-runrunit.ts); the real API is never reached.
-import { errorGroups, errorOccurrences, events, externalRefs, type Db } from '@rr/db';
-import { and, eq } from 'drizzle-orm';
+import { errorGroups, errorOccurrences, events, externalRefs, users, type Db } from '@rr/db';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   FAKE_APP_KEY,
@@ -94,7 +94,14 @@ async function call(
 }
 
 function startBody(overrides: Record<string, unknown> = {}) {
-  return { ...RIGHT, stages: ['users', 'teams'], boards: null, refresh: false, ...overrides };
+  return {
+    ...RIGHT,
+    stages: ['users', 'teams'],
+    boards: null,
+    refresh: false,
+    initialPassword: null,
+    ...overrides,
+  };
 }
 
 const start = (overrides: Record<string, unknown> = {}, cookie = adminCookie) =>
@@ -291,16 +298,88 @@ describe('Importar', () => {
   });
 });
 
+describe('the initial password', () => {
+  const INITIAL = 'senha-inicial-123';
+
+  /** The people imported from Runrun.it into the admin's company. */
+  async function importedPeople() {
+    const refs = await db
+      .select({ id: externalRefs.internalId })
+      .from(externalRefs)
+      .where(and(eq(externalRefs.companyId, admin.companyId), eq(externalRefs.entityType, 'user')));
+    return db
+      .select()
+      .from(users)
+      .where(
+        inArray(
+          users.id,
+          refs.map((ref) => ref.id),
+        ),
+      );
+  }
+
+  it('lets the imported people log in with it, and choose their own at the first login', async () => {
+    await start({ stages: ['users'], initialPassword: INITIAL });
+    const run = await ended();
+
+    const people = (await importedPeople()).filter((person) => person.isActive);
+    expect(people.length).toBeGreaterThan(0);
+    expect(run.passwordsSet).toBe(people.length);
+    for (const person of people) expect(person.isPasswordChangeRequired).toBe(true);
+    const login = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { username: people[0]!.username, password: INITIAL },
+    });
+    expect(login.statusCode).toBe(204);
+    // Set by the administrator who started the run, like Redefinir senha.
+    const resets = await db
+      .select()
+      .from(events)
+      .where(and(eq(events.type, 'user.password_reset'), eq(events.actorId, admin.id)));
+    expect(resets).toHaveLength(people.length);
+  });
+
+  it('never replaces a password a person already has', async () => {
+    await start({ stages: ['users'], initialPassword: INITIAL });
+    await ended();
+    const before = await importedPeople();
+
+    await start({ stages: ['users'], initialPassword: 'outra-senha-456' });
+    const run = await ended();
+
+    expect(run.passwordsSet).toBe(0);
+    expect(await importedPeople()).toEqual(before);
+  });
+
+  it('is left out when the run sets none', async () => {
+    await start({ stages: ['users'] });
+    const run = await ended();
+
+    expect(run.passwordsSet).toBeNull();
+    expect((await importedPeople()).every((person) => person.passwordHash === null)).toBe(true);
+  });
+
+  it('needs Pessoas switched on, and the least length of any password', async () => {
+    const withoutPeople = await start({ stages: ['clients'], initialPassword: INITIAL });
+    const tooShort = await start({ stages: ['users'], initialPassword: 'curta' });
+
+    expect([withoutPeople.status, tooShort.status]).toEqual([400, 400]);
+    expect(requests).toEqual([]);
+  });
+});
+
 describe('the credentials', () => {
   const SECRET_KEY = 'chave-secreta-que-nunca-aparece';
   const SECRET_TOKEN = 'token-secreto-que-nunca-aparece';
+  const SECRET_PASSWORD = 'senha-inicial-que-nunca-aparece';
 
   it('never appear in an answer, an event, the error registry or the log', async () => {
     const answers: string[] = [];
     // Refused by Runrun.it, refused by validation, and a run that goes through.
     answers.push((await start({ appKey: SECRET_KEY, userToken: SECRET_TOKEN })).raw);
     answers.push((await start({ appKey: SECRET_KEY, userToken: SECRET_TOKEN, stages: [] })).raw);
-    answers.push((await start({ stages: ['users'] })).raw);
+    answers.push((await start({ stages: ['users'], initialPassword: SECRET_PASSWORD })).raw);
     await ended();
     answers.push((await call(adminCookie, 'GET', '/company/imports')).raw);
     answers.push((await call(adminCookie, 'GET', '/company/imports/runrunit')).raw);
@@ -312,7 +391,13 @@ describe('the credentials', () => {
     ]);
     const everything = [...answers, stored, ...logLines].join('\n');
     expect(logLines.length).toBeGreaterThan(0);
-    for (const secret of [SECRET_KEY, SECRET_TOKEN, FAKE_APP_KEY, FAKE_USER_TOKEN]) {
+    for (const secret of [
+      SECRET_KEY,
+      SECRET_TOKEN,
+      SECRET_PASSWORD,
+      FAKE_APP_KEY,
+      FAKE_USER_TOKEN,
+    ]) {
       expect(everything).not.toContain(secret);
     }
   });

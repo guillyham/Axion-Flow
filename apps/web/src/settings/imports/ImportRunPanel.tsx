@@ -1,6 +1,7 @@
 // An import run as Configurações › Importar shows it, for any source: while it goes, the stage,
 // the tasks done of a task-by-task stage, the requests made and the time left, with Parar; once
-// it ended, how (finished, stopped, or the problem in pt-BR) and a summary per stage.
+// it ended, how (finished, stopped, or the problem in pt-BR), how many people got the initial
+// password, and a summary per stage.
 //
 // The run is asked again every second while it goes (currentImportQuery). When it ends, every
 // list is read again, since the import changed people, projects, boards and tasks.
@@ -73,6 +74,11 @@ export function ImportRunPanel({ run }: { run: ImportRunResponse }) {
       </div>
       {isGoing(run) && <RunProgress run={run} />}
       <RunOutcome run={run} />
+      {run.passwordsSet !== null && (
+        <p className="imports-card__hint">
+          {t('settings.imports.run.passwordsSet', { count: run.passwordsSet })}
+        </p>
+      )}
       {stop.error && (
         <p className="error-text" role="alert">
           {stop.error.message}
@@ -157,18 +163,16 @@ function RunSummary({ run }: { run: ImportRunResponse }) {
         {run.results.map((result) => (
           <tr key={result.stage} data-done={result.isDone || undefined}>
             <th scope="row">
-              <span className="imports-summary__stage">
-                {stageName(t, run, result.stage)}
-                {result.isDone && (
-                  <span
-                    className="imports-summary__done"
-                    role="img"
-                    aria-label={t('settings.imports.run.stageDone')}
-                  >
-                    <Check />
-                  </span>
-                )}
-              </span>
+              {stageName(t, run, result.stage)}
+              {result.isDone && (
+                <span
+                  className="imports-summary__done"
+                  role="img"
+                  aria-label={t('settings.imports.run.stageDone')}
+                >
+                  <Check />
+                </span>
+              )}
             </th>
             {columns.map((column) => (
               <td key={column}>{result[column]}</td>

@@ -363,6 +363,7 @@ export const accountRoutes: RouteCase[] = [
         stages: ['users'],
         boards: null,
         refresh: false,
+        initialPassword: null,
       },
     }),
     outcomes('422 404 404 404 403 422'),

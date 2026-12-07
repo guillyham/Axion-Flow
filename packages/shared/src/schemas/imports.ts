@@ -7,6 +7,7 @@
 // and the server keeps them in memory for that run only (apps/api/src/imports/).
 import { z } from 'zod';
 import { textInput } from '../text.js';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from './user.js';
 
 /** The systems an import can read from. */
 export const importSources = ['runrunit'] as const;
@@ -75,19 +76,28 @@ const credential = z.string().trim().min(1).max(RUNRUNIT_CREDENTIAL_MAX);
 /**
  * Importar. `boards`: board selectors as `--boards` takes them (an id, a name, `Sprint 150..161`);
  * null imports every board. `refresh`: ask Runrun.it again instead of using the answers saved by
- * earlier runs.
+ * earlier runs. `initialPassword`: given to every imported person who has no password yet, as a
+ * temporary one they replace at their first login; it needs Pessoas switched on, and like the
+ * credentials it is never kept.
  */
-export const startRunrunitImportBody = z.strictObject({
-  appKey: credential,
-  userToken: credential,
-  stages: z.array(z.enum(runrunitStages)).min(1).max(runrunitStages.length),
-  boards: z
-    .array(textInput({ min: 1, max: 200 }))
-    .min(1)
-    .max(RUNRUNIT_BOARD_SELECTORS_MAX)
-    .nullable(),
-  refresh: z.boolean(),
-});
+export const startRunrunitImportBody = z
+  .strictObject({
+    appKey: credential,
+    userToken: credential,
+    stages: z.array(z.enum(runrunitStages)).min(1).max(runrunitStages.length),
+    boards: z
+      .array(textInput({ min: 1, max: 200 }))
+      .min(1)
+      .max(RUNRUNIT_BOARD_SELECTORS_MAX)
+      .nullable(),
+    refresh: z.boolean(),
+    // Never cleaned or trimmed: a password is exactly what was typed.
+    initialPassword: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH).nullable(),
+  })
+  .refine((body) => body.initialPassword === null || body.stages.includes('users'), {
+    message: 'An initial password needs the users stage',
+    path: ['initialPassword'],
+  });
 export type StartRunrunitImportBody = z.infer<typeof startRunrunitImportBody>;
 
 /**
@@ -155,6 +165,8 @@ export const importRunResponse = z.object({
   requests: z.object({ fetched: z.number().int(), cached: z.number().int() }),
   /** Time left for the task-by-task stages, from the pause between requests; null when unknown. */
   secondsLeft: z.number().int().nullable(),
+  /** How many people got the initial password; null when the run gives none. */
+  passwordsSet: z.number().int().nullable(),
   problem: z.object({ code: z.enum(importProblemCodes), detail: z.string().nullable() }).nullable(),
 });
 export type ImportRunResponse = z.infer<typeof importRunResponse>;

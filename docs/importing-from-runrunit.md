@@ -13,7 +13,8 @@ the first 429 (rate limit) answer; run it again to continue.
 - Not imported yet: time worked, estimates, tags, followers, checklists, attachment files,
   subtasks, board permissions. Projects shared with "selected users" need those users chosen
   again in the project's **Visibilidade**.
-- Imported people have no password. An admin sets them in **Configurações › Usuários**.
+- Imported people come without a password. In the app, an initial password can be given to them
+  with the import (below); otherwise an admin sets them in **Configurações › Usuários**.
 
 ## In the app
 
@@ -25,10 +26,15 @@ An administrator opens **Configurações › Importar › Runrun.it**:
    needs, unless an earlier run imported it: teams need people, projects need clients, tasks need
    people, projects, task types and boards, descriptions and comments need tasks.
 3. Chooses **Todos os quadros**, or **Só alguns quadros** named like `--boards` below.
-4. Presses **Importar**. The credentials are checked first with one small request; wrong ones are
+4. Optionally types a **Senha inicial** (at least 8 characters; only with Pessoas on). Every
+   imported person who has no password yet gets it, and must choose their own at their first
+   sign-in; people who already have a password keep theirs. Like the credentials, it is held for
+   this run only and never saved or logged; each password given is recorded as a password reset by
+   the administrator who started the import, and the finished run says how many got it.
+5. Presses **Importar** (on the right, with what it will bring). The credentials are checked first with one small request; wrong ones are
    said at once, and nothing starts.
 
-The import then runs in the API process, one at a time on the server, and the panel shows the
+The import then runs in the API process, one at a time on the server, and the right column shows the
 stage, the tasks done, the requests made and the time left, with **Parar**. A 429 from Runrun.it,
 Parar, or a server restart stops it; **Importar** again (after typing the credentials again, after
 a restart) continues where it stopped. The answers and progress are in `RR_RUNRUNIT_DIR`, the same

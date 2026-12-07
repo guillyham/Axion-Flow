@@ -1,6 +1,7 @@
 /*
  * Configurações › Importar (settings/imports/): the list of systems, a system's screen in place of
- * the list ("← Importar" on top, like a person's editor), its form in cards and the run panel.
+ * the list ("← Importar" on top, like a person's editor): its form in cards on the left, and on the
+ * right a column that stays in view with the run and the Importar button. One column when narrow.
  * Fluxo cards: visible edges and a soft shadow in light mode too. Colours from tokens.css only.
  */
 .imports > .settings-section__header {
@@ -78,7 +79,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-  max-width: 760px;
 }
 
 .imports-screen__top {
@@ -114,10 +114,51 @@
   font-size: var(--text-heading);
 }
 
-.imports-screen__intro {
+/* The title and its "?"; the explanations live behind the "?"s, like the section headers'. */
+.imports-screen__heading,
+.imports-with-help {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* At the right edge (the side column), the hint opens leftwards so it stays in the panel. */
+.imports-with-help--end .settings-help__popover {
+  left: auto;
+  right: 0;
+}
+
+.imports-card__title .settings-help__popover {
+  font-weight: var(--weight-regular);
+}
+
+/* ---------- The two columns ---------- */
+.imports-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 420px);
+  align-items: start;
+  gap: var(--space-8);
+}
+
+/* Below the panel's close button once the form scrolls. Importar first: always in reach. */
+.imports-side {
+  position: sticky;
+  top: 52px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  min-width: 0;
+}
+
+.imports-action__choice {
   margin: 0;
-  color: var(--color-text-muted);
+  color: var(--color-text);
   font-size: var(--text-md);
+}
+
+.imports-action__start {
+  justify-content: center;
+  width: 100%;
 }
 
 /* ---------- The form ---------- */
@@ -172,14 +213,23 @@
   color: var(--color-text);
 }
 
-.imports-credentials {
+.imports-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-6);
 }
 
-.imports-credentials input {
+.imports-pair--cards {
+  align-items: stretch;
+  gap: var(--space-7);
+}
+
+.imports-card input[type='password'] {
   font-family: monospace;
+}
+
+.imports-card:disabled {
+  color: var(--color-text-muted);
 }
 
 .imports-groups {
@@ -226,13 +276,6 @@
   box-shadow: var(--shadow-1);
 }
 
-.imports-form__actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-6);
-}
-
 /* ---------- The run ---------- */
 .imports-run__head {
   display: flex;
@@ -274,7 +317,7 @@
 .imports-summary {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
 }
 
 .imports-summary__caption {
@@ -285,7 +328,7 @@
 
 .imports-summary th,
 .imports-summary td {
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-2);
   border-bottom: 1px solid var(--color-divider);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -302,20 +345,42 @@
   font-weight: var(--weight-semibold);
 }
 
-.imports-summary__stage {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
+/* The check follows the stage's last word, also when a long name wraps. */
+.imports-summary__done {
+  display: inline-block;
+  margin-left: var(--space-2);
+  color: var(--color-rich-green);
+  vertical-align: -2px;
 }
 
-.imports-summary__done {
-  display: inline-flex;
-  color: var(--color-rich-green);
+.imports-summary__done svg {
+  display: block;
+}
+
+/* The settings panel is narrower than the window by its tab list: one column below ~1180px. */
+@media (max-width: 1180px) {
+  .imports-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* The run goes above the form and Importar under it. */
+  .imports-side {
+    display: contents;
+  }
+
+  .imports-side > .imports-run {
+    order: -1;
+  }
+
+  .imports-side > .imports-action {
+    order: 1;
+  }
 }
 
 @media (max-width: 640px) {
-  .imports-credentials,
-  .imports-groups {
+  .imports-pair {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -564,6 +564,7 @@ describe('every switch × what only an administrator may do', () => {
       stages: ['users'],
       boards: null,
       refresh: false,
+      initialPassword: null,
     };
     const answers = [
       await call(probeCookie, 'GET', '/company/imports'),

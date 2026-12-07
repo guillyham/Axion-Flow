@@ -2,8 +2,9 @@
 // from Runrun.it in the app. The e2e server's import reads the fake Runrun.it (synthetic
 // fixtures, a quarter second between requests), into a company of its own (seed.importAdmin), so
 // nothing it brings in shows up in the other specs. Wrong credentials are said plainly; a run
-// shows its progress, Parar stops it, and Importar again finishes it with a summary. Also AA
-// contrast and screenshots, dark and light.
+// shows its progress, Parar stops it, and Importar again finishes it with a summary, giving the
+// people who came without a password the initial one typed. Also AA contrast and screenshots,
+// dark and light.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 // By path, not @rr/api: Playwright only maps .js to .ts outside node_modules.
@@ -89,7 +90,7 @@ test('a switch brings what it needs: Equipes needs Pessoas', async ({ page }) =>
   await expect(tab.getByText('Ligamos também Pessoas, que Equipes precisa.')).toBeVisible();
 });
 
-test('a run shows its progress, Parar stops it, and Importar again finishes it', async ({
+test('a run shows its progress, Parar stops it, and Importar again finishes it with the initial password', async ({
   page,
 }) => {
   const tab = await openRunrunit(page);
@@ -104,12 +105,19 @@ test('a run shows its progress, Parar stops it, and Importar again finishes it',
   await expect(tab.getByText('Importação parada')).toBeVisible({ timeout: 20_000 });
   await expect(tab.getByText('Importar de novo continua de onde parou')).toBeVisible();
 
+  const password = tab.getByLabel('Senha inicial das pessoas importadas');
+  await expect(password).toHaveAttribute('type', 'password');
+  await password.fill('Bem-vindo-2026');
+  await expect(tab.getByText('· com senha inicial')).toBeVisible();
   await importButton(tab).click();
   await expect(tab.getByText('Importação concluída')).toBeVisible({ timeout: 30_000 });
+  await expect(tab.getByText(/\d+ pessoas? receb\w+ a senha inicial/)).toBeVisible();
+  await expect(password).toHaveValue('');
   const summary = tab.getByRole('table', { name: 'Resumo' });
   await expect(summary.getByRole('rowheader', { name: /Comentários/ })).toBeVisible();
   await expect(summary.getByRole('rowheader', { name: /Pessoas/ })).toBeVisible();
   await expect(page.locator('body')).not.toContainText(FAKE_USER_TOKEN);
+  await expect(page.locator('body')).not.toContainText('Bem-vindo-2026');
 });
 
 test('the Importar tab passes AA contrast, dark and light', async ({ page }) => {
@@ -122,9 +130,14 @@ test('the Importar tab passes AA contrast, dark and light', async ({ page }) => 
     await page.screenshot({ path: screenshot(`runrunit-summary-${theme}`) });
     await tab.getByRole('switch', { name: 'Comentários' }).uncheck();
     await tab.getByRole('button', { name: 'Só alguns quadros' }).click();
+    // The explanations are behind "?" buttons; one is open for the check and the screenshot.
+    await expect(tab.getByText('não ficam salvas em lugar nenhum')).toHaveCount(0);
+    await tab.getByRole('button', { name: 'Ajuda: Acesso ao Runrun.it' }).click();
+    await expect(tab.getByRole('note')).toContainText('não ficam salvas em lugar nenhum');
 
     await expect.poll(() => lowContrast(page), { message: `Importar (${theme})` }).toEqual([]);
     await page.screenshot({ path: screenshot(`runrunit-${theme}`), fullPage: true });
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
   }

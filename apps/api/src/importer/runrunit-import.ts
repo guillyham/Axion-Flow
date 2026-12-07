@@ -295,6 +295,8 @@ export type ImportDeps = {
   /** Parar: once aborted, the run stops before its next request (`ImportStoppedError`). */
   signal?: AbortSignal;
   onProgress?: (progress: ImportProgress) => void;
+  /** Runs once a stage has finished, before the next one starts (the people's first password). */
+  afterStage?: (entity: string) => Promise<void>;
 };
 
 function stopIfAsked(deps: ImportDeps): void {
@@ -527,6 +529,7 @@ export async function importFromRunrunit(deps: ImportDeps): Promise<Record<strin
     results[step.entity] = addCounts(results[step.entity] ?? noCounts(), counts);
     log(`[${step.key}] done: ${describe(counts)}`);
     deps.onProgress?.({ ...progress, counts, tasks, isDone: true });
+    await deps.afterStage?.(step.entity);
   }
   return results;
 }

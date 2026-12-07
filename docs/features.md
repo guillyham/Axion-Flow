@@ -274,6 +274,14 @@ place of the list, with **← Importar** to go back. See
   cannot be switched off. Each switch shows how many records earlier runs brought in.
 - **Quadros**: all, or only some, named as `--boards` takes them (a name, a Runrun.it number, or a
   range such as `Sprint 150..161`). **Buscar tudo de novo no Runrun.it** is `--refresh`.
+- **Senha inicial** (optional, with Pessoas on): given to every imported person without a password,
+  who must change it at the first sign-in; people with a password keep theirs. It is held for the
+  run only, like the credentials, and each one given is recorded as a password reset by the
+  administrator. The finished run says how many people got it.
+- The form fills the left; on the right, in view while the form scrolls, **Importar agora** (what
+  the run will bring, Buscar tudo de novo, Importar) and the run going now or the last one. On a
+  narrow window it is one column: the run above the form, Importar below.
+  What each part is for is behind its **?**, as in the other Configurações sections.
 - One import runs at a time on the server, in the API process. While it runs the panel shows the
   stage, the tasks done of the task-by-task stages, the requests made and the most time left (from
   the half second between requests), with **Parar**. A 429 from Runrun.it stops it and says that

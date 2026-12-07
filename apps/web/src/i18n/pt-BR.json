@@ -3083,7 +3083,7 @@
           "comments": "Comentários"
         },
         "stageHints": {
-          "users": "Entram sem senha: defina em Usuários.",
+          "users": "Entram sem senha, a não ser que você dê uma senha inicial.",
           "tasks": "Com o número e as datas do Runrun.it.",
           "task-details": "Uma tarefa por vez: é a parte demorada.",
           "comments": "Uma tarefa por vez: é a parte demorada."
@@ -3094,10 +3094,27 @@
         "added": "Ligamos também {{stages}}, que {{for}} precisa.",
         "boardsTitle": "Quadros",
         "allBoards": "Todos os quadros",
+        "allBoardsHint": "Todos os quadros do Runrun.it, com as tarefas, descrições e comentários deles.",
         "someBoards": "Só alguns quadros",
         "boardSelectors": "Quadros a importar",
         "boardSelectorsHint": "O nome ou o número do quadro no Runrun.it, ou uma faixa como Sprint 150..161, separados por vírgula. Vêm completos, com as tarefas, descrições e comentários deles.",
         "boardSelectorsPlaceholder": "Sprint 150..161, 576515",
+        "passwordTitle": "Acesso das pessoas importadas",
+        "initialPassword": "Senha inicial das pessoas importadas",
+        "initialPasswordHint_one": "Opcional, com pelo menos {{count}} caractere. Vai para quem chega sem senha, que a troca por uma sua no primeiro acesso. Quem já tem senha continua com a dela. Não fica salva para a próxima importação.",
+        "initialPasswordHint_other": "Opcional, com pelo menos {{count}} caracteres. Vai para quem chega sem senha, que a troca por uma sua no primeiro acesso. Quem já tem senha continua com a dela. Não fica salva para a próxima importação.",
+        "initialPasswordOff": "Ligue Pessoas em O que importar para dar uma senha inicial.",
+        "sideLabel": "Andamento e início da importação",
+        "actionTitle": "Importar agora",
+        "choice": {
+          "stages_one": "{{count}} etapa",
+          "stages_other": "{{count}} etapas",
+          "allBoards": "todos os quadros",
+          "someBoards_zero": "nenhum quadro escolhido",
+          "someBoards_one": "{{count}} quadro",
+          "someBoards_other": "{{count}} quadros",
+          "password": "com senha inicial"
+        },
         "refresh": "Buscar tudo de novo no Runrun.it",
         "refreshHint": "Sem isto, o que uma importação anterior já baixou é reaproveitado, sem pedir de novo.",
         "unfinished": "Uma importação anterior parou no meio. Importar continua de onde ela parou.",
@@ -3106,6 +3123,8 @@
         "chooseStage": "Escolha pelo menos uma coisa para importar.",
         "fillCredentials": "Preencha o App Key e o Token do usuário.",
         "fillBoards": "Diga quais quadros importar.",
+        "shortPassword_one": "A senha inicial precisa de pelo menos {{count}} caractere.",
+        "shortPassword_other": "A senha inicial precisa de pelo menos {{count}} caracteres.",
         "busy": "Uma importação está em andamento. Espere ela terminar ou clique em Parar."
       },
       "refused": {
@@ -3138,6 +3157,9 @@
         "stop": "Parar",
         "stoppingHint": "Termina o pedido em andamento e para. O que já veio fica salvo.",
         "stoppedHint": "O que já veio está salvo. Importar de novo continua de onde parou.",
+        "passwordsSet_zero": "Ninguém recebeu a senha inicial: as pessoas importadas já tinham senha.",
+        "passwordsSet_one": "{{count}} pessoa recebeu a senha inicial e vai trocá-la no primeiro acesso.",
+        "passwordsSet_other": "{{count}} pessoas receberam a senha inicial e vão trocá-la no primeiro acesso.",
         "summary": "Resumo",
         "columns": {
           "stage": "Etapa",

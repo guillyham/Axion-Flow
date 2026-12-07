@@ -11,7 +11,10 @@ import { randomUUID } from 'node:crypto';
 /** What the work of a run may change in what the panel shows. */
 export type RunView = ImportRunResponse;
 type ProgressChange = Partial<
-  Pick<RunView, 'currentStage' | 'stageProgress' | 'results' | 'requests' | 'secondsLeft'>
+  Pick<
+    RunView,
+    'currentStage' | 'stageProgress' | 'results' | 'requests' | 'secondsLeft' | 'passwordsSet'
+  >
 >;
 
 /** What a run's work gets: Parar's signal, and a way to say how far it got. */
@@ -85,6 +88,7 @@ export class ImportRuns {
       results: [],
       requests: { fetched: 0, cached: 0 },
       secondsLeft: null,
+      passwordsSet: null,
       problem: null,
     };
     const control: RunControl = {

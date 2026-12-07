@@ -89,8 +89,7 @@ export const importRoutes: FastifyPluginAsyncZod<ImportRouteOptions> = async (
         db,
         runs: importRuns,
         options: runrunit,
-        companyId: actor.companyId,
-        userId: actor.userId,
+        actor,
         body: request.body,
         now,
       });

@@ -5,7 +5,14 @@
 // connection's client puts them in request headers, and `problemOf` blanks them out of any error
 // text in case one ever carried them. They are never stored, logged or sent back, so no
 // RR_SECRETS_KEY is needed; a restart forgets them and the administrator types them again.
+//
+// The initial password (owner request 2026-12-07) goes the same way: once the people stage ends,
+// every imported person still without a password gets it as a temporary one, through
+// `users.resetPassword` as the administrator who started the run, exactly as Configurações ›
+// Usuários › Redefinir senha does it: they choose their own at their first login, and the events
+// hold neither the password nor its hash.
 import { externalRefs, users, type Db } from '@rr/db';
+import type { Actor } from '@rr/shared';
 import {
   AppError,
   missingRunrunitStages,
@@ -19,6 +26,9 @@ import {
 } from '@rr/shared';
 import { and, count, eq } from 'drizzle-orm';
 import { performance } from 'node:perf_hooks';
+import { executeCommand } from '../commands/bus.js';
+import { resetPassword } from '../commands/users.js';
+import { importedPeopleWithoutPassword } from '../importer/people-without-password.js';
 import { NoBoardNamedError } from '../importer/board-selection.js';
 import { SOURCE, type ImportCounts } from '../importer/imported-rows.js';
 import { RunrunitError, RunrunitRateLimitError } from '../importer/runrunit-client.js';
@@ -181,18 +191,39 @@ export type StartRunrunitImport = {
   db: Db;
   runs: ImportRuns;
   options: RunrunitImportOptions;
-  companyId: string;
-  userId: string;
+  /** The administrator who pressed Importar: the initial passwords are set as them. */
+  actor: Actor & { userId: string };
   body: StartRunrunitImportBody;
   now: () => Date;
 };
+
+/**
+ * Gives `password` to every imported person of the actor's company who has none yet, as a
+ * temporary password, and returns how many got it.
+ */
+async function giveInitialPassword(
+  db: Db,
+  actor: Actor,
+  password: string,
+  now: () => Date,
+): Promise<number> {
+  const people = await importedPeopleWithoutPassword(db, actor.companyId);
+  for (const person of people) {
+    await executeCommand(db, { actor, now: now() }, resetPassword, {
+      userId: person.userId,
+      password,
+    });
+  }
+  return people.length;
+}
 
 /**
  * Importar: refuses stages whose prerequisites are missing, holds the one slot, checks the
  * credentials with one small request, then runs the import in the background.
  */
 export async function startRunrunitImport(start: StartRunrunitImport): Promise<ImportRunResponse> {
-  const { db, runs, options, companyId, body } = start;
+  const { db, runs, options, actor, body } = start;
+  const companyId = actor.companyId;
   const stages = runrunitStages.filter((stage) => body.stages.includes(stage));
   const state = await runrunitImportState(db, companyId, options);
   const missing = missingRunrunitStages(stages, state.imported);
@@ -203,7 +234,7 @@ export async function startRunrunitImport(start: StartRunrunitImport): Promise<I
   const [person] = await db
     .select({ name: users.name })
     .from(users)
-    .where(eq(users.id, start.userId));
+    .where(eq(users.id, actor.userId));
 
   const claim = runs.claim();
   const timed = timedFetch(options.fetch ?? globalThis.fetch);
@@ -224,7 +255,11 @@ export async function startRunrunitImport(start: StartRunrunitImport): Promise<I
     claim.release();
     throw error;
   }
-  const credentials = [body.appKey, body.userToken];
+  const secrets = [
+    body.appKey,
+    body.userToken,
+    ...(body.initialPassword ? [body.initialPassword] : []),
+  ];
 
   const work = async (control: RunControl): Promise<RunEnd> => {
     const results = stageResults();
@@ -244,6 +279,16 @@ export async function startRunrunitImport(start: StartRunrunitImport): Promise<I
         only: stages,
         boards: body.boards ?? undefined,
         signal: control.signal,
+        afterStage: async (stage) => {
+          if (stage !== 'users' || body.initialPassword === null) return;
+          const passwordsSet = await giveInitialPassword(
+            db,
+            actor,
+            body.initialPassword,
+            start.now,
+          );
+          control.report({ passwordsSet });
+        },
         onProgress: (progress) =>
           control.report({
             currentStage: progress.isDone ? null : progress.entity,
@@ -265,12 +310,12 @@ export async function startRunrunitImport(start: StartRunrunitImport): Promise<I
     {
       companyId,
       source: 'runrunit',
-      startedBy: { id: start.userId, name: person?.name ?? '' },
+      startedBy: { id: actor.userId, name: person?.name ?? '' },
       stages,
       boards: body.boards,
       now: start.now,
     },
     work,
-    (error) => problemOf(error, credentials),
+    (error) => problemOf(error, secrets),
   );
 }

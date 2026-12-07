@@ -52,6 +52,7 @@ function aRun(change: Partial<ImportRunResponse> = {}): ImportRunResponse {
     requests: { fetched: 3, cached: 0 },
     secondsLeft: null,
     problem: null,
+    passwordsSet: null,
     ...change,
   };
 }
@@ -142,6 +143,30 @@ test('lists the systems to import from, and Runrun.it opens in place with a back
   expect(button(/Runrun\.it/)).toBeDefined();
 });
 
+test('the explanations are behind "?" buttons, out of the way until asked for', async () => {
+  await show();
+  await openRunrunit();
+  expect(text()).not.toContain('um pedido por vez');
+  expect(text()).not.toContain('não ficam salvas');
+
+  await act(async () => button('?').click());
+
+  expect(container.querySelector('[role="note"]')?.textContent).toContain('um pedido por vez');
+  const helps = [...container.querySelectorAll('button[aria-label^="Ajuda: "]')].map((help) =>
+    help.getAttribute('aria-label'),
+  );
+  expect(helps).toEqual(
+    expect.arrayContaining([
+      'Ajuda: Importar do Runrun.it',
+      'Ajuda: Acesso ao Runrun.it',
+      'Ajuda: Pessoas',
+      'Ajuda: Quadros',
+      'Ajuda: Acesso das pessoas importadas',
+      'Ajuda: Buscar tudo de novo no Runrun.it',
+    ]),
+  );
+});
+
 test('switching Tarefas on brings what tasks need, and says so', async () => {
   await show();
   await openRunrunit();
@@ -191,8 +216,54 @@ test('Importar sends the credentials, the chosen stages and the boards named', a
     stages: expect.arrayContaining(['users']),
     boards: ['Sprint 150..161', '576515'],
     refresh: false,
+    initialPassword: null,
   });
   expect(field('App Key').type).toBe('password');
+});
+
+test('the initial password goes with Importar, and is not kept for the next run', async () => {
+  vi.mocked(api.startRunrunitImport).mockResolvedValue({ run: aRun() });
+  await show();
+  await openRunrunit();
+  await type(field('App Key'), 'chave');
+  await type(field('Token do usuário'), 'token');
+  const password = field('Senha inicial das pessoas importadas');
+  expect(password.type).toBe('password');
+  expect(text()).toContain('9 etapas · todos os quadros');
+
+  await type(password, 'curta');
+  expect(button('Importar').disabled).toBe(true);
+  expect(text()).toContain('A senha inicial precisa de pelo menos 8 caracteres.');
+
+  await type(password, 'Bem-vindo-2026');
+  expect(text()).toContain('9 etapas · todos os quadros · com senha inicial');
+  await act(async () => button('Importar').click());
+  await until(() => vi.mocked(api.startRunrunitImport).mock.calls.length > 0);
+
+  expect(api.startRunrunitImport).toHaveBeenCalledWith(
+    expect.objectContaining({ initialPassword: 'Bem-vindo-2026' }),
+  );
+  await until(() => field('Senha inicial das pessoas importadas').value === '');
+});
+
+test('without Pessoas there is no initial password to give', async () => {
+  vi.mocked(api.startRunrunitImport).mockResolvedValue({ run: aRun() });
+  await show();
+  await openRunrunit();
+  await type(field('App Key'), 'chave');
+  await type(field('Token do usuário'), 'token');
+  await type(field('Senha inicial das pessoas importadas'), 'Bem-vindo-2026');
+  await switchAllOff();
+  await act(async () => switchFor('Clientes').click());
+
+  expect(field('Senha inicial das pessoas importadas').closest('fieldset')?.disabled).toBe(true);
+  expect(text()).toContain('Ligue Pessoas em O que importar para dar uma senha inicial.');
+  await act(async () => button('Importar').click());
+  await until(() => vi.mocked(api.startRunrunitImport).mock.calls.length > 0);
+
+  expect(api.startRunrunitImport).toHaveBeenCalledWith(
+    expect.objectContaining({ stages: ['clients'], initialPassword: null }),
+  );
 });
 
 test('a refusal of the credentials is said plainly', async () => {
@@ -279,6 +350,7 @@ test('a finished run shows a summary of every stage', async () => {
   await openRunrunit();
 
   expect(text()).toContain('Importação concluída');
+  expect(container.querySelector('.imports-run')?.textContent).not.toContain('senha inicial');
   const rows = [...container.querySelectorAll('tbody tr')].map((row) =>
     [...row.querySelectorAll('th, td')].map((cell) => cell.textContent),
   );
@@ -286,4 +358,20 @@ test('a finished run shows a summary of every stage', async () => {
     ['Pessoas', '12', '1', '0', '0'],
     ['Equipes', '3', '0', '0', '1'],
   ]);
+});
+
+test('a run that gave the initial password says to how many people', async () => {
+  await show(
+    aRun({
+      status: 'finished',
+      finishedAt: '2026-12-07T13:05:00.000Z',
+      currentStage: null,
+      passwordsSet: 12,
+    }),
+  );
+  await openRunrunit();
+
+  expect(text()).toContain(
+    '12 pessoas receberam a senha inicial e vão trocá-la no primeiro acesso.',
+  );
 });
