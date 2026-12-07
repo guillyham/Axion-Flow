@@ -1,7 +1,8 @@
 # Production: migrate, api, worker, web. NOT YET VERIFIED: written on a machine without Docker;
 # build and run it at deployment (see README, "Self-host on a server").
 #
-# External PostgreSQL is the default; --profile with-postgres enables the optional trial server. Values come
+# External PostgreSQL is the default; --profile with-postgres enables the optional trial server.
+# (docker-compose.bundled-postgres.yml runs PostgreSQL in Compose for production.) Values come
 # from the shell or a `.env` next to this file:
 #   DATABASE_URL, SESSION_SECRET, PUBLIC_URL, RR_SECRETS_KEY (required); COMPANY_TIMEZONE, WEB_PORT,
 #   WEB_BIND_ADDRESS (optional: 127.0.0.1 by default, for an HTTPS proxy on the same machine),

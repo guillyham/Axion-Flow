@@ -37,6 +37,7 @@ multi-company hosting. A few more things to know before you try it:
 - [How it is built](#how-it-is-built)
 - [Try it locally](#try-it-locally)
 - [Install it on a server](#install-it-on-a-server)
+- [Install it on a server with the bundled PostgreSQL](#install-it-on-a-server-with-the-bundled-postgresql)
 - [Environment variables](#environment-variables)
 - [Development](#development)
 - [Contributing](#contributing)
@@ -219,6 +220,31 @@ included), how to make the key, and the monthly restore check: decrypt on anothe
 restore into a scratch database and run the integrity check on it
 ([`docs/deployment.md`](docs/deployment.md#backups-and-recovery)).
 
+## Install it on a server with the bundled PostgreSQL
+
+The same install with PostgreSQL in Compose too, for one server without a database of its own (2
+CPUs and 4 GB RAM): `docker-compose.bundled-postgres.yml` adds PostgreSQL 17 with pgvector,
+creates the `rr_migrator` and `rr` roles with the grants of
+[`docs/deployment.md`](docs/deployment.md) on the first start, never publishes the database on a
+host port, and sets memory limits for every container.
+[`docs/self-hosting.md`](docs/self-hosting.md#the-bundled-postgresql) has every step: the `.env`
+(generated with `openssl rand`), memory settings, spreadsheets through an SSH tunnel, backups,
+restore and upgrades.
+
+1. **Get the code and write `.env`** with `COMPOSE_FILE`, three database passwords and the usual
+   secrets ([the generating command](docs/self-hosting.md#env-for-the-bundled-postgresql)). Keep a
+   copy of `.env` in the company's password manager.
+2. **Start it and create the first admin**, as above:
+
+   ```bash
+   docker compose up -d --build
+   docker compose run --rm api node --import tsx src/seed-admin.ts --company "Example Company" --username admin --name "Admin Name"
+   ```
+
+3. **Put HTTPS in front**, as above.
+4. **Install the nightly encrypted backup** (`deploy/backup.sh`, run from cron) and try a restore
+   on another machine ([backups](docs/self-hosting.md#backups-of-the-bundled-postgresql)).
+
 ## Environment variables
 
 `pnpm dev` reads `.env` and fills in what is missing, `docker compose` reads the `.env` next to
@@ -248,6 +274,12 @@ restore into a scratch database and run the integrity check on it
 | `REPORT_READER_PASSWORD`     | for `report-reader`      | the spreadsheet user's password (12+ characters); `REPORT_READER_USER` its name; network access is in pg_hba.conf                                                                    |
 | `REPORT_READER_DATABASE_URL` | for custom reports       | the spreadsheet user's URL; Relatórios › Personalizados runs people's SQL as it ([`docs/reports.md`](docs/reports.md))                                                               |
 | `RR_BUILD`                   | no                       | the web build's name, recorded with browser error reports (a Docker build arg)                                                                                                       |
+
+The [bundled PostgreSQL](#install-it-on-a-server-with-the-bundled-postgresql) adds
+`COMPOSE_FILE` (both compose files), `RR_DB_ADMIN_PASSWORD`, `RR_DB_MIGRATOR_PASSWORD` and
+`RR_DB_APP_PASSWORD` (the database's passwords, used on its first start), and optionally
+`RR_COMPOSE_SUBNET` and `RR_DB_ADDRESS` (the Compose network and the database's fixed address on
+it, for the spreadsheet tunnel).
 
 The local trial adds `POSTGRES_PASSWORD`, `RR_DOCKER_NODE_ENV`, `RR_TRIAL_BOOTSTRAP` and
 `RR_TRIAL_ADMIN_PASSWORD`; remove them for production. Development and tests use
