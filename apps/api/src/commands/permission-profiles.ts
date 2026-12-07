@@ -1,10 +1,13 @@
 // Permission profiles (spec §23): creating, editing and deleting them, and binding people to
 // them ("Vincular pessoas"). Every person has exactly one profile; the built-in Administrador
 // (P.O.) has every permission, always, and is never edited or deleted; the company keeps at least
-// one Administrador; nobody takes "Gerenciar perfis" away from their own profile.
+// one Administrador.
 //
 // Who may see profiles is `canSeePermissionProfiles` (visibility, 404); who may change them is
-// `people.manage_profiles`, and who may bind them `people.bind_profiles` (403).
+// `people.manage_profiles`, and who may bind them `people.bind_profiles` (403). Those switches can
+// be delegated, so they never lead to Administrador (hardening 2026-12-07): only a company
+// administrator binds anyone to Administrador, binds themself to any profile, changes their own
+// profile, or turns on a switch they do not hold themself (403, `reason: 'administrator_only'`).
 import {
   assertCanSee,
   builtInProfileId,
@@ -19,6 +22,7 @@ import {
 import {
   AppError,
   bindProfilePeopleBody,
+  can,
   createPermissionProfileBody,
   expandPermissions,
   idInput,
@@ -32,7 +36,7 @@ import {
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand, type CommandContext, type CommandIO } from './bus.js';
-import { assertCan } from './permissions.js';
+import { assertAdministrator, assertCan, permissionsOf } from './permissions.js';
 
 export type ProfileRow = typeof permissionProfiles.$inferSelect;
 
@@ -98,19 +102,22 @@ async function writeGrants(tx: Tx, profile: ProfileRow, grants: PermissionKey[],
   );
 }
 
+/** A profile as binding people to it needs it. */
+export type BindableProfile = Pick<ProfileRow, 'id' | 'builtInRole'>;
+
 /**
  * The profile a new person gets: `profileId` when given (one of the company's, else
  * `not_found`), otherwise the built-in profile of their role (spec §23).
  */
-export async function profileForNewPerson(
+export async function newPersonProfile(
   tx: Tx,
   actor: Actor,
   role: BuiltInRole,
   profileId: string | undefined,
-): Promise<string> {
+): Promise<BindableProfile> {
   if (profileId !== undefined) {
     const [profile] = await tx
-      .select({ id: permissionProfiles.id })
+      .select({ id: permissionProfiles.id, builtInRole: permissionProfiles.builtInRole })
       .from(permissionProfiles)
       .where(
         and(
@@ -119,12 +126,70 @@ export async function profileForNewPerson(
         ),
       );
     if (!profile) throw new AppError('not_found', 404);
-    return profile.id;
+    return profile;
   }
   const builtIn = await builtInProfileId(tx, actor.companyId, role);
   // Every company is created with its built-in profiles (companies.create, migration 0018).
   if (!builtIn) throw new Error(`Company ${actor.companyId} has no built-in ${role} profile`);
-  return builtIn;
+  return { id: builtIn, builtInRole: role };
+}
+
+/** The id of `newPersonProfile`, for callers that need only that. */
+export async function profileForNewPerson(
+  tx: Tx,
+  actor: Actor,
+  role: BuiltInRole,
+  profileId: string | undefined,
+): Promise<string> {
+  return (await newPersonProfile(tx, actor, role, profileId)).id;
+}
+
+/**
+ * Throws `administrator_only` unless the actor may put `userIds` on `profile`: binding anyone to
+ * Administrador, or oneself to any profile, is for an administrator only. Otherwise a delegated
+ * "Vincular perfis" would reach Administrador, or a profile with more switches than one's own.
+ * Asked whenever oneself is among the people sent, as the switches are, so the answer never
+ * depends on the data.
+ */
+export async function assertMayBind(
+  tx: Tx,
+  actor: Actor,
+  profile: Pick<ProfileRow, 'builtInRole'>,
+  userIds: readonly string[],
+): Promise<void> {
+  if (profile.builtInRole === 'admin') {
+    await assertAdministrator(tx, actor, 'Only an administrator binds people to Administrador');
+  }
+  const selfId = actor.kind === 'user' ? actor.userId?.toUpperCase() : undefined;
+  if (selfId !== undefined && userIds.some((id) => id.toUpperCase() === selfId)) {
+    await assertAdministrator(tx, actor, 'Only an administrator changes their own profile');
+  }
+}
+
+/**
+ * Throws `administrator_only` unless the actor holds every switch in `grants` themself: turning on
+ * a switch one does not have is for an administrator only, or "Gerenciar perfis" alone would hand
+ * out every other switch.
+ */
+async function assertMayGrant(tx: Tx, actor: Actor, grants: readonly PermissionKey[]) {
+  const holder = await permissionsOf(tx, actor);
+  if (grants.every((permission) => can(holder, permission))) return;
+  await assertAdministrator(tx, actor, 'Only an administrator turns on a switch they do not have');
+}
+
+/**
+ * Throws `administrator_only` when the actor is bound to `profile`: nobody but an administrator
+ * changes their own profile (an administrator's own is Administrador, which nobody changes).
+ */
+async function assertNotOwnProfile(tx: Tx, actor: Actor, profile: ProfileRow): Promise<void> {
+  if (actor.kind !== 'user' || actor.userId === null) return;
+  const [self] = await tx
+    .select({ profileId: users.profileId })
+    .from(users)
+    .where(eq(users.id, actor.userId));
+  if (self && self.profileId.toUpperCase() === profile.id.toUpperCase()) {
+    await assertAdministrator(tx, actor, 'Only an administrator changes their own profile');
+  }
 }
 
 /**
@@ -145,6 +210,7 @@ export const createPermissionProfile = defineCommand({
       const source = await lockVisibleProfile(tx, actor, input.copyOfProfileId);
       grants = await grantsOf(tx, source);
     }
+    await assertMayGrant(tx, actor, grants);
     const profile: ProfileRow = {
       id: newId(),
       companyId: actor.companyId,
@@ -171,30 +237,11 @@ export const createPermissionProfile = defineCommand({
 });
 
 /**
- * Throws `own_profile_lockout` when the actor would take "Gerenciar perfis" away from the
- * profile they are bound to (spec §23: an admin cannot lock themselves out this way).
- */
-async function assertKeepsOwnManagement(
-  tx: Tx,
-  actor: Actor,
-  profile: ProfileRow,
-  grants: PermissionKey[],
-): Promise<void> {
-  if (actor.kind !== 'user' || actor.userId === null) return;
-  if (grants.includes('people.manage_profiles')) return;
-  const [self] = await tx
-    .select({ profileId: users.profileId })
-    .from(users)
-    .where(eq(users.id, actor.userId));
-  if (self && self.profileId.toUpperCase() === profile.id.toUpperCase()) {
-    throw new AppError('own_profile_lockout', 422);
-  }
-}
-
-/**
  * Renames a profile, changes its description, or sets its switches (`grants`: the whole set that
  * is on). Input: `{ id, changes }`. It applies at once to everyone bound to it. The Administrador
- * profile → `profile_locked`; another profile's name → `conflict`. Emits
+ * profile → `profile_locked`; another profile's name → `conflict`; the actor's own profile, or a
+ * switch turned on that the actor does not hold, without being an administrator →
+ * `administrator_only` (403). Emits
  * `permission_profile.updated` with only what changed (`grants` whole on both sides).
  */
 export const updatePermissionProfile = defineCommand({
@@ -207,6 +254,7 @@ export const updatePermissionProfile = defineCommand({
     if (isAdministratorProfile(profile) || profile.isReadOnly) {
       throw locked('Administrador has every permission and cannot be changed');
     }
+    await assertNotOwnProfile(tx, actor, profile);
 
     const { name, description } = input.changes;
     const currentGrants = await grantsOf(tx, profile);
@@ -223,7 +271,8 @@ export const updatePermissionProfile = defineCommand({
       after.description = description;
     }
     if (nextGrants.join() !== currentGrants.join()) {
-      await assertKeepsOwnManagement(tx, actor, profile, nextGrants);
+      const turnedOn = nextGrants.filter((permission) => !currentGrants.includes(permission));
+      await assertMayGrant(tx, actor, turnedOn);
       before.grants = currentGrants;
       after.grants = nextGrants;
     }
@@ -313,23 +362,37 @@ export async function assertAdministratorRemains(
 export type BindablePerson = Pick<typeof users.$inferSelect, 'id' | 'profileId' | 'role'>;
 
 /**
- * Puts each person on `profile`. A built-in profile also sets the role it stands for, because
- * visibility.ts decides what a person sees by `users.role` (regression 2026-12-03: people bound to
- * Administrador kept 'member' and saw only their own boards). A custom profile has no role and
- * leaves it alone. Someone already on the profile with its role is skipped; someone on it with a
- * role left behind gets the role repaired. One `user.profile_assigned` per person changed, with
- * `role` on both sides when it changed. Returns the ids changed.
+ * The role a person has on `profile`, so that `users.role` always agrees with the profile: a
+ * built-in profile sets the role it stands for (regression 2026-12-03: people bound to
+ * Administrador kept 'member' and saw only their own boards); a custom profile keeps the role,
+ * which still decides between manager, member and guest in visibility.ts, except `admin`, which
+ * becomes `member`: the `admin` role belongs to the Administrador profile only (hardening
+ * 2026-12-07: an administrator moved to a custom profile kept the role and its reach).
+ */
+export function roleOnProfile(
+  profile: Pick<ProfileRow, 'builtInRole'>,
+  currentRole: BuiltInRole,
+): BuiltInRole {
+  if (profile.builtInRole !== null) return profile.builtInRole;
+  return currentRole === 'admin' ? 'member' : currentRole;
+}
+
+/**
+ * Puts each person on `profile`, with the role `roleOnProfile` gives. Someone already on the
+ * profile with that role is skipped; someone on it with a role left behind gets the role
+ * repaired. One `user.profile_assigned` per person changed, with `role` on both sides when it
+ * changed. Returns the ids changed. Who may bind is the caller's to check (`assertMayBind`).
  */
 export async function bindToProfile(
   tx: Tx,
   ctx: CommandContext,
   io: CommandIO,
-  profile: Pick<ProfileRow, 'id' | 'builtInRole'>,
+  profile: BindableProfile,
   people: readonly BindablePerson[],
 ): Promise<string[]> {
   const changedIds: string[] = [];
   for (const person of people) {
-    const role = profile.builtInRole ?? person.role;
+    const role = roleOnProfile(profile, person.role);
     const isRoleChanging = role !== person.role;
     if (person.profileId === profile.id && !isRoleChanging) continue;
 
@@ -355,8 +418,10 @@ export async function bindToProfile(
 /**
  * Binds people to a profile ("Vincular pessoas"): each leaves the profile they had, since a person
  * has exactly one. Input: `{ profileId, userIds }`. A profile or person the actor cannot see →
- * `not_found`; moving the company's last active Administrador away → `last_administrator`.
- * Emits one `user.profile_assigned` per person who changed (see `bindToProfile`).
+ * `not_found`; moving the company's last active Administrador away → `last_administrator`;
+ * Administrador, or oneself among the people, without being an administrator →
+ * `administrator_only` (403). Emits one `user.profile_assigned` per person who changed (see
+ * `bindToProfile`).
  */
 export const bindProfilePeople = defineCommand({
   name: 'permissionProfiles.bindPeople',
@@ -366,6 +431,7 @@ export const bindProfilePeople = defineCommand({
     const profile = await lockVisibleProfile(tx, actor, input.profileId);
     await assertCan(tx, actor, 'people.bind_profiles');
     for (const userId of input.userIds) await assertCanSee('user', tx, actor, userId);
+    await assertMayBind(tx, actor, profile, input.userIds);
 
     const people = await tx
       .select({ id: users.id, profileId: users.profileId, role: users.role })

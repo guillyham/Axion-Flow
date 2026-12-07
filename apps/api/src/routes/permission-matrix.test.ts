@@ -477,6 +477,101 @@ describe('a follower × a task on a board they cannot see', () => {
   );
 });
 
+// The people switches can be delegated, so none of them leads to Administrador, however many a
+// profile has (hardening 2026-12-07): the probe holds every switch and is still refused
+// whatever only an administrator may do. The same requests succeed for the administrator.
+describe('every switch × what only an administrator may do', () => {
+  let administradorId: string;
+  let otherProfileId: string;
+
+  beforeAll(async () => {
+    const profiles = await call(adminCookie, 'GET', '/permission-profiles');
+    administradorId = profiles.body.items.find((p: any) => p.builtInRole === 'admin').id;
+    otherProfileId = (await asAdmin('POST', '/permission-profiles', { name: unique('Outro') })).id;
+  });
+
+  /** `aboutOneself`: the probe's own place, which the administrator's request cannot mirror. */
+  const administratorOnly: {
+    name: string;
+    aboutOneself?: true;
+    action: () => Promise<Action>;
+  }[] = [
+    {
+      name: 'create an administrator',
+      action: async () => ({
+        method: 'POST',
+        path: '/users',
+        payload: { username: `admin-${newId().toLowerCase()}`, name: 'Nova', role: 'admin' },
+      }),
+    },
+    {
+      name: 'bind someone to Administrador (Perfis)',
+      action: async () => {
+        const person = await createTestUser(t.db, admin, { role: 'member' });
+        return {
+          method: 'PUT',
+          path: `/permission-profiles/${administradorId}/people`,
+          payload: { userIds: [person.id] },
+        };
+      },
+    },
+    {
+      name: 'bind someone to Administrador (Usuários)',
+      action: async () => {
+        const person = await createTestUser(t.db, admin, { role: 'member' });
+        return {
+          method: 'PATCH',
+          path: `/users/${person.id}`,
+          payload: { profileId: administradorId },
+        };
+      },
+    },
+    {
+      name: 'bind oneself to another profile',
+      aboutOneself: true,
+      action: async () => ({
+        method: 'PUT',
+        path: `/permission-profiles/${otherProfileId}/people`,
+        payload: { userIds: [probe.id] },
+      }),
+    },
+    {
+      name: 'change one’s own profile',
+      aboutOneself: true,
+      action: async () => ({
+        method: 'PATCH',
+        path: `/permission-profiles/${probeProfileId}`,
+        payload: { description: unique('Descrição') },
+      }),
+    },
+    {
+      name: 'make a bot on Administrador',
+      action: async () => ({
+        method: 'POST',
+        path: '/integrations/bots',
+        payload: { name: unique('Robô'), profileId: administradorId },
+      }),
+    },
+  ];
+
+  test.each(administratorOnly)('$name: 403 administrator_only', async ({ action }) => {
+    await grantProbe(permissionKeyList);
+    const { method, path, payload } = await action();
+    const res = await call(probeCookie, method, path, payload);
+    expect(res.status, JSON.stringify(res.body)).toBe(403);
+    expect(res.body.error.details).toEqual({ reason: 'administrator_only' });
+  });
+
+  test.each(administratorOnly.filter((row) => !row.aboutOneself))(
+    '$name: allowed for an administrator',
+    async ({ action }) => {
+      const { method, path, payload } = await action();
+      const res = await call(adminCookie, method, path, payload);
+      expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    },
+  );
+});
+
 // Seguidores › "pode editar" (visibility.ts canEditTask / canGrantTaskEdit): who may edit a task on
 // a board only its members see, and who may give a follower that right. Everyone here has a
 // member's switches (a board admin, a manager's); only their place around the task differs.

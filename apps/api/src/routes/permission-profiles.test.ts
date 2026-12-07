@@ -243,7 +243,7 @@ describe('editing', () => {
     expect(res.body.error.code).toBe('profile_locked');
   });
 
-  test('nobody takes "Gerenciar perfis" away from their own profile', async () => {
+  test('nobody but an administrator changes their own profile: 403 administrator_only', async () => {
     const profile = await ok('admin', 'POST', '/permission-profiles', {
       name: unique('Gente'),
       grants: ['people.manage_profiles', 'people.bind_profiles'],
@@ -256,8 +256,8 @@ describe('editing', () => {
       headers: { cookie: await loginAs(app, person) },
       payload: { grants: ['people.bind_profiles'] },
     });
-    expect(res.statusCode).toBe(422);
-    expect(res.json().error.code).toBe('own_profile_lockout');
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.details).toEqual({ reason: 'administrator_only' });
   });
 
   test('without "Gerenciar perfis": 403', async () => {

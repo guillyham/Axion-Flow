@@ -132,6 +132,23 @@ export async function isAdministrator(db: Queryable, actor: Actor): Promise<bool
   return (await permissionsOf(db, actor)).isAdministrator;
 }
 
+/** The 403 (`details.reason: 'administrator_only'`) for what only an administrator may do. */
+export function administratorOnly(message: string): AppError {
+  return new AppError('forbidden', 403, { reason: 'administrator_only' }, message);
+}
+
+/**
+ * Throws `administratorOnly(message)` unless the actor is a company administrator
+ * (`isAdministrator`): for the people changes that could otherwise lead to Administrador.
+ */
+export async function assertAdministrator(
+  db: Queryable,
+  actor: Actor,
+  message: string,
+): Promise<void> {
+  if (!(await isAdministrator(db, actor))) throw administratorOnly(message);
+}
+
 /**
  * Which switch a write on an existing task needs: `tasks.work_on_own` on a task the person is
  * assigned to or created, `tasks.edit_others` on any other (plan, decision 3).

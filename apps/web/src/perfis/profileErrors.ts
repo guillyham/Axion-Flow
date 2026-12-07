@@ -8,7 +8,6 @@ const KNOWN_REFUSALS = [
   'profile_locked',
   'profile_in_use',
   'last_administrator',
-  'own_profile_lockout',
   'forbidden',
 ] as const;
 

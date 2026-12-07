@@ -614,7 +614,6 @@
       "profile_locked": "O perfil Administrador não pode ser mudado.",
       "profile_in_use": "Há pessoas com este perfil.",
       "last_administrator": "A empresa precisa de pelo menos um Administrador.",
-      "own_profile_lockout": "Você não pode tirar Gerenciar perfis do seu próprio perfil.",
       "cannot_deactivate_self": "Você não pode desativar a sua própria conta.",
       "cannot_track_time": "Só quem está alocado na tarefa pode registrar tempo nela.",
       "time_below_zero": "Isso deixaria o tempo do dia na tarefa abaixo de zero.",
@@ -2275,7 +2274,6 @@
       "profile_locked": "Este perfil é fixo e não pode ser alterado.",
       "profile_in_use": "Ainda há pessoas com este perfil.",
       "last_administrator": "A empresa precisa de pelo menos uma pessoa com o perfil Administrador (P.O.).",
-      "own_profile_lockout": "Você não pode tirar \"Gerenciar perfis\" do seu próprio perfil.",
       "forbidden": "Seu perfil não permite esta mudança.",
       "other": "Não foi possível salvar: {{message}}"
     },

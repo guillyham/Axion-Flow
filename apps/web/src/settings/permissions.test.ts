@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { Me } from '../api.js';
 import { canManageCompanySettings, settingsTabsFor } from './permissions.js';
 
-function me(permissions: readonly PermissionKey[], role = 'member'): Me {
+function me(
+  permissions: readonly PermissionKey[],
+  { role = 'member', isAdministrator = false } = {},
+): Me {
   return {
     id: 'ana',
     name: 'Ana',
@@ -13,7 +16,7 @@ function me(permissions: readonly PermissionKey[], role = 'member'): Me {
     profile: {
       id: 'perfil',
       name: 'Perfil',
-      isAdministrator: false,
+      isAdministrator,
       permissions: [...permissions],
     },
     preferences: {} as Me['preferences'],
@@ -36,8 +39,10 @@ describe('settingsTabsFor', () => {
     ]);
   });
 
-  it('gives an admin E-mail and the error registry too, last', () => {
-    expect(settingsTabsFor(me(permissionKeyList, 'admin'))).toEqual([
+  it('gives an administrator E-mail and the error registry too, last', () => {
+    expect(
+      settingsTabsFor(me(permissionKeyList, { role: 'admin', isAdministrator: true })),
+    ).toEqual([
       'types',
       'projects',
       'clients',
@@ -53,11 +58,17 @@ describe('settingsTabsFor', () => {
   });
 
   it('never gives E-mail to anyone but an admin, since it holds the SMTP login', () => {
-    expect(settingsTabsFor(me(permissionKeyList, 'manager'))).not.toContain('email');
+    expect(settingsTabsFor(me(permissionKeyList, { role: 'manager' }))).not.toContain('email');
   });
 
   it('never gives the error registry to anyone but an admin, whatever their switches', () => {
-    expect(settingsTabsFor(me(permissionKeyList, 'manager'))).not.toContain('errors');
+    expect(settingsTabsFor(me(permissionKeyList, { role: 'manager' }))).not.toContain('errors');
+  });
+
+  it('goes by the profile, not the role: an admin role on another profile gets neither', () => {
+    const tabs = settingsTabsFor(me(permissionKeyList, { role: 'admin' }));
+    expect(tabs).not.toContain('email');
+    expect(tabs).not.toContain('errors');
   });
 
   it.each(['people.invite', 'people.edit', 'people.deactivate'] as const)(

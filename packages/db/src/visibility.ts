@@ -6,7 +6,10 @@
  * import (spec §10). To change them, change this file.
  *
  * - Nobody sees anything of another company.
- * - `admin`: everything in the company.
+ * - An administrator: everything in the company. Being an administrator is having the built-in
+ *   Administrador (P.O.) permission profile, read now (`isAdministratorNow`), never `users.role`
+ *   alone: a person moved off Administrador stops being one on their very next request (hardening
+ *   2026-12-07). The role still decides between manager, member and guest.
  * - `manager` / `member`: boards they are a member of (`board_members`) or that are open to any of
  *   their teams (`board_teams`: none, one or several per board); the stages and tasks of those
  *   boards; every client and project.
@@ -47,8 +50,8 @@
  * - `service` (API service token): everything in the company while the token is not revoked and
  *   has the `read:all` scope; otherwise nothing.
  * - `system`, `importer`, `rule` (our own code): everything in the company.
- * - The error registry (`error_groups`, their occurrences and stacks): only the company's admins
- *   (role `admin`) and our own code. Not service tokens, not other profiles: a stack can show how
+ * - The error registry (`error_groups`, their occurrences and stacks): only the company's
+ *   administrators and our own code. Not service tokens, not other profiles: a stack can show how
  *   the system works inside, so nobody else gets even a list (404).
  * - Custom reports (Relatórios › Personalizados, `custom_reports` and their runs): only people
  *   whose profile has `reports.custom` (Administrador by default). Their SQL reads the report
@@ -132,6 +135,38 @@ function userOf(actor: Actor): { id: string; role: NonNullable<Actor['role']> } 
   return { id: actor.userId, role: actor.role };
 }
 
+/**
+ * The people of the company whose permission profile is Administrador (P.O.), as a subquery.
+ * Built-in profiles never change their role, so this is the profile as it is now.
+ */
+function administratorIds(db: Queryable, companyId: string) {
+  return db
+    .select({ id: users.id })
+    .from(users)
+    .innerJoin(permissionProfiles, eq(permissionProfiles.id, users.profileId))
+    .where(all(eq(users.companyId, companyId), eq(permissionProfiles.builtInRole, 'admin')));
+}
+
+/**
+ * Whether the person is an administrator now, as a SQL boolean: their profile is Administrador.
+ * An uncorrelated EXISTS, so PostgreSQL works it out once per statement, before reading any row.
+ */
+function isAdministratorNow(db: Queryable, actor: Actor, userId: string): SQL {
+  return exists(
+    db
+      .select({ id: users.id })
+      .from(users)
+      .innerJoin(permissionProfiles, eq(permissionProfiles.id, users.profileId))
+      .where(
+        all(
+          eq(users.id, userId),
+          eq(users.companyId, actor.companyId),
+          eq(permissionProfiles.builtInRole, 'admin'),
+        ),
+      ),
+  );
+}
+
 /** True while the service actor's token exists in its company, is not revoked and has every scope. */
 function serviceTokenHas(db: Queryable, actor: Actor, scopes: string[]): SQL {
   return exists(
@@ -156,8 +191,10 @@ function serviceTokenHas(db: Queryable, actor: Actor, scopes: string[]): SQL {
  */
 function companyWide(db: Queryable, actor: Actor, need: 'see' | 'admin'): SQL {
   switch (actor.kind) {
-    case 'user':
-      return userOf(actor)?.role === 'admin' ? YES : NO;
+    case 'user': {
+      const user = userOf(actor);
+      return user === null ? NO : isAdministratorNow(db, actor, user.id);
+    }
     case 'service':
       return serviceTokenHas(db, actor, need === 'see' ? ['read:all'] : ['read:all', 'write:all']);
     case 'importer':
@@ -268,9 +305,12 @@ function tasksOnVisibleBoards(db: Queryable, actor: Actor): SQL {
 }
 
 /**
- * Whether the actor is a person who sees every task of its company: an administrator, who sees
- * every board (companyWide), and so every task on them. A service token with `read:all` sees them
- * too, but only while the token holds, which is a condition, not this fact.
+ * Whether the actor is a person whose role says administrator, who should see every task of its
+ * company: an administrator sees every board (companyWide), and so every task on them. Only a
+ * hint for how to write the query: the role is kept equal to the profile (an `admin` role exactly
+ * on the Administrador profile, commands/permission-profiles.ts `bindToProfile`), and
+ * `visibleTasks` still asks the profile. A service token with `read:all` sees every task too,
+ * but only while the token holds, which is a condition, not this fact.
  */
 export function seesEveryTask(actor: Actor): boolean {
   return userOf(actor)?.role === 'admin';
@@ -294,8 +334,12 @@ export function visibleTasks(db: Queryable, actor: Actor): SQL {
   if (user === null) return tasksOnVisibleBoards(db, actor);
   // Said as the board and follower lists, PostgreSQL guessed an administrator's tasks at a few
   // thousand of 80,000 and planned the company-wide screens for few rows (the scale report, the
-  // company-wide screens).
-  if (seesEveryTask(actor)) return eq(tasks.companyId, actor.companyId);
+  // company-wide screens). The profile check has no column in it, so PostgreSQL runs it once, as
+  // a gate, and still plans for every task of the company. A role left at admin on a profile that
+  // is not Administrador (a row changed by hand) fails closed: no tasks.
+  if (seesEveryTask(actor)) {
+    return all(eq(tasks.companyId, actor.companyId), isAdministratorNow(db, actor, user.id));
+  }
   return all(
     eq(tasks.companyId, actor.companyId),
     any(
@@ -431,7 +475,6 @@ export function visibleClientIds(db: Queryable, actor: Actor): SQL {
 function seesEveryProject(db: Queryable, actor: Actor): SQL {
   const user = userOf(actor);
   if (user === null) return companyWide(db, actor, 'see');
-  if (user.role === 'admin') return YES;
   if (user.role === 'guest') return NO;
   const managesProjects = db
     .select({ id: users.id })
@@ -516,37 +559,40 @@ export function visibleTeamIds(db: Queryable, actor: Actor): SQL {
 }
 
 /**
- * Company admins and the system, as a SQL boolean: for what shows how the system works inside
- * (the error registry) or holds its secrets (the e-mail gateway). No switch gives it.
+ * Company administrators and the system, as a SQL boolean: for what shows how the system works
+ * inside (the error registry) or holds its secrets (the e-mail gateway). No switch gives it.
  */
-function adminOnlyScope(actor: Actor): SQL {
-  if (actor.kind === 'user') return userOf(actor)?.role === 'admin' ? YES : NO;
+function adminOnlyScope(db: Queryable, actor: Actor): SQL {
+  if (actor.kind === 'user') {
+    const user = userOf(actor);
+    return user === null ? NO : isAdministratorNow(db, actor, user.id);
+  }
   if (actor.kind === 'service') return NO;
   return YES;
 }
 
 /** Whether the actor reaches the error registry at all, as a SQL boolean (see the top). */
-function errorRegistryScope(actor: Actor): SQL {
-  return adminOnlyScope(actor);
+function errorRegistryScope(db: Queryable, actor: Actor): SQL {
+  return adminOnlyScope(db, actor);
 }
 
-/** Ids of the error groups the actor can see: those of its company, for admins only. */
+/** Ids of the error groups the actor can see: those of its company, for administrators only. */
 export function visibleErrorGroupIds(db: Queryable, actor: Actor): SQL {
-  const scope = all(eq(errorGroups.companyId, actor.companyId), errorRegistryScope(actor));
+  const scope = all(eq(errorGroups.companyId, actor.companyId), errorRegistryScope(db, actor));
   return sql`${db.select({ id: errorGroups.id }).from(errorGroups).where(scope)}`;
 }
 
 /** Whether the actor may open the error registry (Configurações › Erros). When not: 404. */
 export function canSeeErrorRegistry(db: Queryable, actor: Actor): Promise<boolean> {
-  return isTrue(db, errorRegistryScope(actor));
+  return isTrue(db, errorRegistryScope(db, actor));
 }
 
 /**
  * Whether the actor may see and change the company's e-mail gateway (Configurações › E-mail):
- * admins only, since it holds the SMTP login. When not: 404.
+ * administrators only, since it holds the SMTP login. When not: 404.
  */
 export function canManageEmailSettings(db: Queryable, actor: Actor): Promise<boolean> {
-  return isTrue(db, adminOnlyScope(actor));
+  return isTrue(db, adminOnlyScope(db, actor));
 }
 
 function visibleIds(kind: VisibleKind, db: Queryable, actor: Actor): SQL {
@@ -818,10 +864,10 @@ export async function userCanSeeBoard(
 
 /**
  * The active people of the company who see the board, by the user rules at the top of this file:
- * its admins (role `admin`), the people on its list (`board_members`), and the managers and
- * members of any team it is open to (`board_teams`). The people a task on it may be assigned to:
- * the assignee pickers list them (`GET /boards/:id/people`) and the server checks against them,
- * so the two never disagree. A board of another company, or none, has nobody.
+ * the company's administrators (`administratorIds`), the people on its list (`board_members`),
+ * and the managers and members of any team it is open to (`board_teams`). The people a task on it
+ * may be assigned to: the assignee pickers list them (`GET /boards/:id/people`) and the server
+ * checks against them, so the two never disagree. A board of another company, or none, has nobody.
  */
 export async function activePeopleWhoSeeBoard(
   db: Queryable,
@@ -857,7 +903,7 @@ export async function activePeopleWhoSeeBoard(
         eq(users.isActive, true),
         eq(users.isBot, false),
         or(
-          eq(users.role, 'admin'),
+          inArray(users.id, administratorIds(db, companyId)),
           inArray(users.id, onItsList),
           and(inArray(users.role, ['manager', 'member']), inArray(users.id, inItsTeams)),
         ),
@@ -889,8 +935,9 @@ export async function userCanSeeTask(
 
 /**
  * The people among many actors, as the rows of one statement: `candidate(user_id, role, position)`,
- * the id and role as each actor says (the role on the actor decides, as in `userOf`), and the
- * actor's place in the list to find it again. Sent as two array parameters, whatever the count.
+ * the id and role as each actor says (the role on the actor decides guests, as in `userOf`; being
+ * an administrator is read from the profile), and the actor's place in the list to find it again.
+ * Sent as two array parameters, whatever the count.
  */
 function candidatesFrom(people: { id: string; role: string }[]): SQL {
   const ids = people.map((person) => person.id);
@@ -901,7 +948,8 @@ function candidatesFrom(people: { id: string; role: string }[]): SQL {
 
 /**
  * Whether the candidate person sees the board `boardId` (an id, or a scalar subquery giving
- * one): `boardScope`'s rule for a user, written for one board and many people. A company admin;
+ * one): `boardScope`'s rule for a user, written for one board and many people. A company
+ * administrator (by their profile now, as `isAdministratorNow`);
  * someone on the board's list (`board_members`); a manager or member of a team it is open to
  * (`board_teams`), never a guest. Kept beside `boardScope` and checked against it, actor by
  * actor, in visibility.test.ts ('many actors at once').
@@ -915,7 +963,11 @@ function candidateSeesBoard(companyId: string, boardId: string | SQL): SQL {
       select 1 from ${boards}
       where ${boards.id} = ${boardId} and ${boards.companyId} = ${companyId}
     ) and (
-      candidate.role = 'admin'
+      candidate.user_id in (
+        select ${users.id} from ${users}
+        inner join ${permissionProfiles} on ${permissionProfiles.id} = ${users.profileId}
+        where ${users.companyId} = ${companyId} and ${permissionProfiles.builtInRole} = 'admin'
+      )
       or candidate.user_id in (
         select ${boardMembers.userId} from ${boardMembers}
         where ${boardMembers.boardId} = ${boardId} and ${boardMembers.companyId} = ${companyId}

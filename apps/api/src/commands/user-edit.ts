@@ -20,7 +20,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand, type CommandContext, type CommandIO } from './bus.js';
 import { changedFields } from './changes.js';
-import { assertAdministratorRemains, bindToProfile } from './permission-profiles.js';
+import { assertAdministratorRemains, assertMayBind, bindToProfile } from './permission-profiles.js';
 import { assertCan } from './permissions.js';
 import { pickProfileFields, readProfileFields } from './profile-fields.js';
 import { deleteMembership, insertMembership, lockVisibleTeam } from './teams.js';
@@ -119,7 +119,10 @@ async function writeFields(
   });
 }
 
-/** Binds the person to one of the company's profiles, as Vincular pessoas does. */
+/**
+ * Binds the person to one of the company's profiles, as Vincular pessoas does, by the same rules:
+ * Administrador, or the actor's own profile, only by an administrator (`assertMayBind`).
+ */
 async function assignProfile(
   tx: Tx,
   ctx: CommandContext,
@@ -134,6 +137,7 @@ async function assignProfile(
       and(eq(permissionProfiles.id, profileId), eq(permissionProfiles.companyId, person.companyId)),
     );
   if (!profile) throw new AppError('not_found', 404);
+  await assertMayBind(tx, ctx.actor, profile, [person.id]);
   await bindToProfile(tx, ctx, io, profile, [person]);
 }
 
@@ -179,7 +183,8 @@ async function setTeams(
  * Changes a person. Input: `{ id, changes }` (`updateUserBody`). A person the actor cannot see,
  * or a profile or team that is not theirs → `not_found`; a missing switch → 403 naming it; a
  * username or email taken → `conflict`; deactivating oneself → `cannot_deactivate_self`; leaving
- * the company with no active Administrador → `last_administrator`. Returns the person's id.
+ * the company with no active Administrador → `last_administrator`; a profile only an
+ * administrator may give (`assertMayBind`) → `administrator_only` (403). Returns the person's id.
  */
 export const updateUser = defineCommand({
   name: 'users.update',

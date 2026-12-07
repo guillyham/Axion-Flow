@@ -737,7 +737,7 @@ minúsculas, só com letras sem acento, números, `.`, `-` e `_` (por exemplo `a
 | `name`            | O nome.                                                                 |
 | `username`        | O usuário com que entra no aplicativo (único entre todas as empresas).  |
 | `email`           | O e-mail; vazio para quem não tem (o e-mail é opcional).                |
-| `role`            | O papel: "Administrador", "Gestor", "Membro" ou "Convidado". Decide o que a pessoa **vê**. |
+| `role`            | O papel: "Administrador", "Gestor", "Membro" ou "Convidado". Decide o que a pessoa **vê**; quem é administrador quem decide é o perfil. Acompanha o perfil: "Administrador" só no Administrador (P.O.); num perfil que vem com a empresa, o papel dele; num perfil da empresa, o papel que a pessoa tinha ("Membro" para quem era "Administrador"). |
 | `profile`         | O perfil de permissão ("Administrador (P.O.)", "Membro", ou um da empresa). Decide o que a pessoa **pode fazer**. |
 | `is_active`       | "Sim" se ainda pode entrar no aplicativo.                               |
 | `is_former_user`  | "Sim" para quem foi desativado no Runrun.it antes da migração: o Runrun.it não a lista mais, e ela veio só pelo que deixou (tarefas criadas, comentários). Não tem e-mail nem senha e não entra. "Não" para os outros, inclusive quem foi desativado aqui. Desde `0020_former_people.sql`. |
@@ -1283,6 +1283,11 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   `permission_key` (a chave do catálogo, como `tasks.create`) e `created_at` (UTC). O
   Administrador (P.O.) não tem linhas: tem todas, sempre.
 - `users.profile_id`: o perfil da pessoa; nunca vazio. Aparece como `profile` em `report_people`.
+  Ser administrador é ter o perfil Administrador (P.O.), nunca só `users.role = 'admin'`. O
+  `role` acompanha o perfil: `admin` só no Administrador; num perfil que vem com a empresa, o
+  `built_in_role` dele; num perfil da empresa, o papel que a pessoa tinha, e `member` para quem
+  era `admin`. A API, ao iniciar, corrige as linhas em que os dois discordam, cada uma com um
+  evento `user.profile_assigned` do Sistema.
 - Meu perfil, em `users` (criadas em `0037_my_profile.sql`, todas opcionais): `time_zone` (o
   fuso dela; vazio quer dizer o da empresa), `avatar_file_key` (a foto: o nome do arquivo na
   pasta de arquivos, `RR_FILES_DIR`, como `attachments.file_key`) e `avatar_content_type`
