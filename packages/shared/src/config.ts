@@ -3,7 +3,6 @@ import { z } from 'zod';
 
 export type Config = {
   databaseUrl: string;
-  sessionSecret: string;
   publicUrl: string;
   port: number;
   companyTimezone: string;
@@ -12,10 +11,21 @@ export type Config = {
    * absolute. The API's FileStore makes it absolute. */
   filesDir: string;
   /**
+   * RR_RUNRUNIT_DIR: where the Runrun.it import (Configurações › Importar and
+   * `pnpm import:runrunit`) keeps Runrun.it's answers and its progress, so a stopped run
+   * continues; relative to the working directory unless absolute.
+   */
+  runrunitDir: string;
+  /**
    * Key that encrypts secrets stored in the database (the company's SMTP password), 32 bytes as
    * 64 hex characters; null when unset, and then nothing secret can be saved (the API says so).
    */
   secretsKey: string | null;
+  /**
+   * RR_SECRETS_KEY_PREVIOUS: keys that were RR_SECRETS_KEY before a key change, comma-separated.
+   * They only decrypt values they wrote; everything saved from now on uses `secretsKey`.
+   */
+  previousSecretsKeys: string[];
   /**
    * How Relatórios › Personalizados connects to run people's SQL: as the read-only reporting role
    * (`pnpm report-reader`, docs/database.md), never as the app's own user. Null when unset, and
@@ -29,6 +39,19 @@ export type Config = {
    * of the connection. Default `loopback` and `uniquelocal`.
    */
   trustedProxies: string[];
+  /**
+   * RR_SMTP_ALLOW_PRIVATE: whether the company's SMTP gateway may be on a private or local
+   * address (a relay on the same network). Off by default: like webhooks, e-mail goes only to
+   * public addresses, so the gateway settings cannot reach the server's own network.
+   */
+  smtpAllowPrivate: boolean;
+  /** RR_UPLOADS_PER_HOUR: how many files one person may upload in an hour (default 60). */
+  uploadsPerPersonPerHour: number;
+  /**
+   * RR_UPLOADS_COMPANY_MAX_MB: the most the company's attachments may take on disk, in MB
+   * (1024 × 1024 bytes; default 20480, 20 GB), as bytes here. 0: no limit.
+   */
+  uploadsCompanyMaxBytes: number;
 };
 
 function hasProtocol(value: string, protocols: readonly string[]): boolean {
@@ -49,6 +72,14 @@ function isTimeZone(value: string): boolean {
 }
 
 const required = { error: 'is required' };
+
+/** A whole number from `min` up, given as digits. */
+function wholeNumber(min: number) {
+  return z
+    .string()
+    .refine((v) => /^\d+$/.test(v) && Number(v) >= min, `must be a whole number from ${min} up`)
+    .transform(Number);
+}
 
 const PROXY_NETWORK_NAMES = ['loopback', 'linklocal', 'uniquelocal'];
 
@@ -90,7 +121,6 @@ const envSchema = z.object({
   DATABASE_URL: z
     .string(required)
     .refine((v) => hasProtocol(v, ['postgres:', 'postgresql:']), 'must be a postgresql:// URL'),
-  SESSION_SECRET: z.string(required).min(32, 'must be at least 32 characters'),
   PUBLIC_URL: z
     .string(required)
     .refine((v) => hasProtocol(v, ['http:', 'https:']), 'must be an http:// or https:// URL'),
@@ -112,9 +142,18 @@ const envSchema = z.object({
     })
     .default('development'),
   RR_FILES_DIR: z.string().default('.data/files'),
+  RR_RUNRUNIT_DIR: z.string().default('.data/runrunit'),
   RR_SECRETS_KEY: z
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, 'must be 64 hexadecimal characters (openssl rand -hex 32)')
+    .optional(),
+  RR_SECRETS_KEY_PREVIOUS: z
+    .string()
+    .transform((v) => v.split(',').map((key) => key.trim()))
+    .refine(
+      (keys) => keys.every((key) => /^[0-9a-fA-F]{64}$/.test(key)),
+      'must be one or more keys of 64 hexadecimal characters, comma-separated',
+    )
     .optional(),
   REPORT_READER_DATABASE_URL: z
     .string()
@@ -129,18 +168,35 @@ const envSchema = z.object({
       'must be none, or a comma-separated list of proxy addresses or networks (like ' +
         '172.18.0.0/16, at most /8 wide) or the names loopback, linklocal and uniquelocal',
     ),
+  RR_SMTP_ALLOW_PRIVATE: z
+    .enum(['true', 'false'], { error: 'must be true or false' })
+    .default('false')
+    .transform((v) => v === 'true'),
+  RR_UPLOADS_PER_HOUR: wholeNumber(1).default(60),
+  RR_UPLOADS_COMPANY_MAX_MB: wholeNumber(0).default(20480),
 });
 
 type EnvName = keyof typeof envSchema.shape;
 const envNames = Object.keys(envSchema.shape) as EnvName[];
 
 /**
- * Reads and validates the environment. An empty value counts as unset.
+ * Whether PUBLIC_URL is https. Such an address is a real deployment whatever NODE_ENV says (a trial
+ * `.env` reused on a server keeps `development`): the session cookie is then `Secure`, and nothing
+ * is relaxed for local addresses. NODE_ENV alone never decides it.
+ */
+export function servesHttps(config: Pick<Config, 'publicUrl'>): boolean {
+  return new URL(config.publicUrl).protocol === 'https:';
+}
+
+/**
+ * Reads and validates the environment. An empty value counts as unset, and so does any variable
+ * not listed here: SESSION_SECRET, which older versions required but never used (sessions are
+ * random tokens stored as hashes, auth/sessions.ts), may stay in an old `.env`.
  * Throws one Error that lists every invalid variable, in the order above:
  *
  *     Invalid configuration:
  *       - DATABASE_URL: is required
- *       - SESSION_SECRET: must be at least 32 characters
+ *       - PUBLIC_URL: must be an http:// or https:// URL
  */
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
   const input: Partial<Record<EnvName, string>> = {};
@@ -165,14 +221,18 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const e = result.data;
   return {
     databaseUrl: e.DATABASE_URL,
-    sessionSecret: e.SESSION_SECRET,
     publicUrl: e.PUBLIC_URL,
     port: e.PORT,
     companyTimezone: e.COMPANY_TIMEZONE,
     nodeEnv: e.NODE_ENV,
     filesDir: e.RR_FILES_DIR,
+    runrunitDir: e.RR_RUNRUNIT_DIR,
     secretsKey: e.RR_SECRETS_KEY ?? null,
+    previousSecretsKeys: e.RR_SECRETS_KEY_PREVIOUS ?? [],
     reportReaderDatabaseUrl: e.REPORT_READER_DATABASE_URL ?? null,
     trustedProxies: e.TRUST_PROXY,
+    smtpAllowPrivate: e.RR_SMTP_ALLOW_PRIVATE,
+    uploadsPerPersonPerHour: e.RR_UPLOADS_PER_HOUR,
+    uploadsCompanyMaxBytes: e.RR_UPLOADS_COMPANY_MAX_MB * 1024 * 1024,
   };
 }

@@ -4,16 +4,16 @@ import { z } from 'zod';
 import type { RouteDeps } from '../app.js';
 import { PUBLIC } from '../http/openapi.js';
 
+// Only what a load balancer needs: whether the API and its database answer. Anyone may call it
+// without logging in, so it names no software or version (the startup check reads the version).
 export const healthResponse = z.object({
   status: z.literal('ok'),
   db: z.literal('ok'),
-  postgresVersion: z.string(),
 });
 
 export const unhealthyResponse = z.object({
   status: z.literal('error'),
   db: z.literal('error'),
-  postgresVersion: z.null(),
 });
 
 export const healthRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }) => {
@@ -28,15 +28,11 @@ export const healthRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db }
     },
     async (request, reply) => {
       try {
-        const { rows: rows } = await db.execute(sql`SELECT VERSION() AS version`);
-        const version = (rows as unknown as { version: unknown }[])[0]?.version;
-        if (typeof version !== 'string') throw new Error('SELECT VERSION() returned no version');
-        return { status: 'ok' as const, db: 'ok' as const, postgresVersion: version };
+        await db.execute(sql`SELECT 1`);
+        return { status: 'ok' as const, db: 'ok' as const };
       } catch (error) {
         request.log.error({ err: error }, 'Health check: database unreachable');
-        return reply
-          .code(503)
-          .send({ status: 'error' as const, db: 'error' as const, postgresVersion: null });
+        return reply.code(503).send({ status: 'error' as const, db: 'error' as const });
       }
     },
   );

@@ -92,7 +92,6 @@ function runCli(args: string[], stdin: string): Promise<{ code: number | null; o
       env: {
         ...process.env,
         DATABASE_URL: url,
-        SESSION_SECRET: testConfig.sessionSecret,
         PUBLIC_URL: testConfig.publicUrl,
       },
       windowsHide: true,

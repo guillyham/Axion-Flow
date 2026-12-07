@@ -3,6 +3,8 @@ export const appErrorCodes = [
   'forbidden',
   'token_scope_missing',
   'session_required',
+  'password_change_required',
+  'cross_origin_request',
   'validation',
   'conflict',
   'blocked',
@@ -40,6 +42,7 @@ export const appErrorCodes = [
   'rate_limited',
   'column_requirements_unmet',
   'wrong_current_password',
+  'password_unchanged',
   'not_an_image',
   'secrets_key_missing',
   'no_target_board',
@@ -54,6 +57,12 @@ export const appErrorCodes = [
   'custom_reports_unavailable',
   'report_query_failed',
   'custom_report_sql_refused',
+  'password_required',
+  'upload_quota_exceeded',
+  'import_running',
+  'import_not_running',
+  'import_source_refused',
+  'import_prerequisites_missing',
 ] as const;
 
 export type AppErrorCode = (typeof appErrorCodes)[number];
@@ -125,7 +134,15 @@ export type AppErrorCode = (typeof appErrorCodes)[number];
  * to the person who ran it), custom_report_sql_refused 422 (a custom report's SQL is not one plain
  * query: `details.reason` is `not_one_select` (none, several, or not a SELECT), `writes_data`
  * (SELECT INTO, FOR UPDATE, or a WITH part that changes data) or `has_parameters` (`$1`: the
- * filters supply the values)).
+ * filters supply the values)), password_required 422 (Configurações › E-mail: the gateway moves to
+ * another host, port or Segurança and its saved password must be typed again for the new server),
+ * upload_quota_exceeded 413 (the company's files would go over RR_UPLOAD_COMPANY_MAX_BYTES),
+ * import_running 409 (Configurações › Importar: an import is running on this server already; one
+ * at a time), import_not_running 409 (Parar with no import of the company running),
+ * import_source_refused 422 (the source answered the credentials check with a refusal;
+ * `details.reason` is one of `importRefusalReasons`), import_prerequisites_missing 422 (a chosen
+ * stage needs another that is neither chosen nor imported before; `details.missing` lists
+ * `{ stage, neededBy }`).
  */
 export const appErrorStatus = {
   validation: 400,
@@ -133,6 +150,8 @@ export const appErrorStatus = {
   forbidden: 403,
   token_scope_missing: 403,
   session_required: 403,
+  password_change_required: 403,
+  cross_origin_request: 403,
   not_found: 404,
   conflict: 409,
   blocked: 422,
@@ -169,6 +188,7 @@ export const appErrorStatus = {
   rate_limited: 429,
   column_requirements_unmet: 422,
   wrong_current_password: 422,
+  password_unchanged: 422,
   not_an_image: 422,
   secrets_key_missing: 503,
   no_target_board: 422,
@@ -183,6 +203,12 @@ export const appErrorStatus = {
   custom_reports_unavailable: 409,
   report_query_failed: 422,
   custom_report_sql_refused: 422,
+  password_required: 422,
+  upload_quota_exceeded: 413,
+  import_running: 409,
+  import_not_running: 409,
+  import_source_refused: 422,
+  import_prerequisites_missing: 422,
 } as const satisfies Record<AppErrorCode, number>;
 
 const defaultMessages: Record<AppErrorCode, string> = {
@@ -191,6 +217,8 @@ const defaultMessages: Record<AppErrorCode, string> = {
   forbidden: 'Not allowed',
   token_scope_missing: 'The API token does not have the scope for this',
   session_required: 'Only a person signed in through the browser can do this',
+  password_change_required: 'Choose a new password before doing anything else',
+  cross_origin_request: "Requests that change data must come from the app's own pages",
   not_found: 'Not found',
   conflict: 'Conflict',
   blocked: 'Blocked by a rule',
@@ -228,6 +256,7 @@ const defaultMessages: Record<AppErrorCode, string> = {
   rate_limited: 'Too many requests; try again in a minute',
   column_requirements_unmet: 'The task does not meet the column’s requirements',
   wrong_current_password: 'The current password is not right',
+  password_unchanged: 'The new password must differ from the current one',
   not_an_image: 'The photo must be a PNG, JPEG or WebP image',
   secrets_key_missing: 'The server has no RR_SECRETS_KEY, so it cannot store secrets',
   no_target_board: 'The rule has no board to create the task on today',
@@ -242,6 +271,12 @@ const defaultMessages: Record<AppErrorCode, string> = {
   custom_reports_unavailable: 'Custom reports cannot run SQL on this server',
   report_query_failed: 'The database refused the report’s SQL',
   custom_report_sql_refused: 'A custom report is one SELECT query',
+  password_required: 'Type the password again: the e-mail server changed',
+  upload_quota_exceeded: 'The company has no room left for more files',
+  import_running: 'An import is running on this server already',
+  import_not_running: 'No import of the company is running',
+  import_source_refused: 'The source refused the credentials check',
+  import_prerequisites_missing: 'A chosen stage needs another that was not imported yet',
 };
 
 /**

@@ -106,8 +106,11 @@ function retryAfterSecondsOf(error: ApiError): number {
   return typeof seconds === 'number' ? seconds : 0;
 }
 
-/** The Axion Flow mark and wordmark, large, with what the app is for underneath. */
-function LoginBrand() {
+/**
+ * The Axion Flow mark and wordmark, large, with what the app is for underneath. The password change
+ * after a reset (password-change.tsx) shows it too.
+ */
+export function LoginBrand() {
   const { t } = useTranslation();
   return (
     <div className="login__brand">

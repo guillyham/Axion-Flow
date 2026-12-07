@@ -495,7 +495,9 @@ describe('safety', () => {
       name: 'Sem edição',
       grants: [],
     });
+    // Another profile ends the person's sessions, so they log in again under it.
     await ok('admin', 'PATCH', `/users/${owner.id}`, { profileId: noEdits.id });
+    cookies.owner = await loginAs(app, owner);
     try {
       await ok('owner', 'POST', `/tasks/${task.number}/timer/start`);
       await dispatch();
@@ -505,6 +507,7 @@ describe('safety', () => {
       ]);
     } finally {
       await ok('admin', 'PATCH', `/users/${owner.id}`, { profileId: previous });
+      cookies.owner = await loginAs(app, owner);
     }
   });
 

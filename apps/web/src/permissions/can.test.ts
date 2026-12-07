@@ -15,6 +15,7 @@ function me(permissions: PermissionKey[]): Me {
     photoUrl: null,
     setupAccountExists: false,
     isSetupAccount: false,
+    mustChangePassword: false,
   };
 }
 

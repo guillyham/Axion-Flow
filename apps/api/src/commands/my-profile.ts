@@ -1,7 +1,7 @@
 // Meu perfil (user request 2026-11-29): the commands a person runs on their own row — the profile
 // fields, the photo and the password. There is no user id in any input: the actor is the person,
 // so nobody reaches someone else's profile this way (admins edit colleagues through users.update).
-import { duplicateEntryKey, sessions, users, type Tx } from '@rr/db';
+import { duplicateEntryKey, users, type Tx } from '@rr/db';
 import {
   AppError,
   changePasswordBody,
@@ -9,10 +9,11 @@ import {
   updateMyProfileBody,
   type Actor,
 } from '@rr/shared';
-import { and, eq, isNull, ne } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { hashPassword, verifyPassword } from '../auth/passwords.js';
-import { defineCommand, type CommandIO } from './bus.js';
+import { revokeSessionsOf } from '../auth/session-revocation.js';
+import { defineCommand } from './bus.js';
 import { changedFields } from './changes.js';
 import { pickProfileFields, profileFieldsOf, type ProfileFields } from './profile-fields.js';
 import { takenError } from './users.js';
@@ -129,9 +130,11 @@ export const setOwnPhoto = defineCommand({
 
 /**
  * Redefinir senha: the actor's own password, which needs the current one. A wrong current password
- * → 422 `wrong_current_password`. The person's other sessions end (someone who learnt the old
- * password is logged out); `keepSessionId`, the session that asked, stays. Emits
- * `user.password_changed` with nothing in it, and a `session.revoked` per ended session.
+ * → 422 `wrong_current_password`; the same password again → 422 `password_unchanged` (after an
+ * administrator's reset the person must really choose their own). The person's other sessions end
+ * (someone who learnt the old password is logged out); `keepSessionId`, the session that asked,
+ * stays. A pending change asked by an administrator (`is_password_change_required`) is done.
+ * Emits `user.password_changed` with nothing in it, and a `session.revoked` per ended session.
  */
 export const changeOwnPassword = defineCommand({
   name: 'users.changeOwnPassword',
@@ -140,6 +143,8 @@ export const changeOwnPassword = defineCommand({
     .transform(async ({ currentPassword, newPassword, keepSessionId }) => ({
       currentPassword,
       keepSessionId,
+      // Compared here, so the new password itself goes no further than its hash.
+      isUnchanged: newPassword === currentPassword,
       newPasswordHash: await hashPassword(newPassword),
     })),
   async run(tx, ctx, input, io): Promise<void> {
@@ -148,36 +153,17 @@ export const changeOwnPassword = defineCommand({
     const isCurrent =
       row.passwordHash !== null && (await verifyPassword(row.passwordHash, input.currentPassword));
     if (!isCurrent) throw new AppError('wrong_current_password', 422);
+    if (input.isUnchanged) throw new AppError('password_unchanged', 422);
 
     await tx
       .update(users)
-      .set({ passwordHash: input.newPasswordHash, updatedAt: ctx.now })
+      .set({
+        passwordHash: input.newPasswordHash,
+        isPasswordChangeRequired: false,
+        updatedAt: ctx.now,
+      })
       .where(eq(users.id, userId));
     io.emit({ type: 'user.password_changed', entityType: 'user', entityId: userId, payload: {} });
-    await endOtherSessions(tx, ctx.now, io, userId, input.keepSessionId);
+    await revokeSessionsOf(tx, ctx.now, io, userId, input.keepSessionId);
   },
 });
-
-async function endOtherSessions(
-  tx: Tx,
-  now: Date,
-  io: CommandIO,
-  userId: string,
-  keepSessionId: string | null,
-): Promise<void> {
-  const open = and(eq(sessions.userId, userId), isNull(sessions.revokedAt));
-  const others = keepSessionId === null ? open : and(open, ne(sessions.id, keepSessionId));
-  const ended = await tx.select({ id: sessions.id }).from(sessions).where(others).for('update');
-  for (const session of ended) {
-    await tx
-      .update(sessions)
-      .set({ revokedAt: now, updatedAt: now })
-      .where(eq(sessions.id, session.id));
-    io.emit({
-      type: 'session.revoked',
-      entityType: 'session',
-      entityId: session.id,
-      payload: { userId },
-    });
-  }
-}

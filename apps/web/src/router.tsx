@@ -1,5 +1,7 @@
 // Code-based TanStack Router routes:
 //   /login              Login
+//   /trocar-senha       The password change after an administrator's reset (password-change.tsx)
+//   /primeiro-acesso    install.sh's admin setup account: Usuários alone (setup/SetupAccountScreen.tsx)
 //   /                   → the person's last board (preferences.boardId), else /boards
 //   /boards             Quadros (boards the user can see)
 //   /boards/$boardId    Quadro (one live board); ?task=<number> opens that task's window over it
@@ -13,7 +15,9 @@
 //   /clientes           Empresa › Clientes: Todos os clientes (?filter, search, sort, direction, page)
 //   /clientes/$clientId A client's projects (the same view as /projetos)
 //   /empresa/api        Empresa › Wiki da API: integration guide and generated endpoint reference
-// Everything but /login sits under a layout route that loads `/auth/me` and sends a 401 to /login.
+// Everything but /login, /trocar-senha and /primeiro-acesso sits under a layout route that loads
+// `/auth/me`, sends a 401 to /login, a person who must replace a temporary password to
+// /trocar-senha, and the setup account to /primeiro-acesso.
 // Any other address shows the not-found screen inside that layout (routes/not-found.tsx).
 // Settings have no route: a board's Configurações is a modal over any of these screens
 // (BoardSettingsDialog).
@@ -45,6 +49,7 @@ import { meQuery } from './queries.js';
 import { BoardScreen } from './routes/board.js';
 import { BoardsScreen } from './routes/boards.js';
 import { LoginScreen } from './routes/login.js';
+import { PasswordChangeScreen } from './routes/password-change.js';
 import { UnknownAddressScreen } from './routes/not-found.js';
 import { listViewFrom, listViewSearch } from './projects/listSearch.js';
 import { ProjectPage, projectPageSearch } from './projects/ProjectPage.js';
@@ -74,6 +79,30 @@ const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
   component: LoginScreen,
+});
+
+/** `/auth/me`, or a redirect to /login when nobody is signed in. */
+async function signedInPerson(queryClient: QueryClient) {
+  try {
+    return await queryClient.ensureQueryData(meQuery);
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      throw redirect({ to: '/login' });
+    }
+    throw error;
+  }
+}
+
+// Outside the signed-in layout: its providers (the live connection among them) would ask the
+// server for what it refuses until the password is changed.
+const passwordChangeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/trocar-senha',
+  beforeLoad: async ({ context }) => {
+    const me = await signedInPerson(context.queryClient);
+    if (!me.mustChangePassword) throw redirect({ to: '/' });
+  },
+  component: PasswordChangeScreen,
 });
 
 // What every signed-in screen sits in. The delivery prompt and the Reabrir dialog can follow a
@@ -111,18 +140,6 @@ function SignedInProviders({ children }: { children: ReactNode }) {
   );
 }
 
-/** The signed-in person, or a redirect to the login. */
-async function signedIn(queryClient: QueryClient) {
-  try {
-    return await queryClient.ensureQueryData(meQuery);
-  } catch (error) {
-    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-      throw redirect({ to: '/login' });
-    }
-    throw error;
-  }
-}
-
 // install.sh's `admin` / `admin` setup account sees Usuários and nothing else (owner,
 // 2026-12-07): its own page, outside the signed-in layout, whose live connection and screens
 // the API refuses it. Everybody else is sent on to the app.
@@ -130,7 +147,8 @@ const setupAccountRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/primeiro-acesso',
   beforeLoad: async ({ context }) => {
-    const me = await signedIn(context.queryClient);
+    const me = await signedInPerson(context.queryClient);
+    if (me.mustChangePassword) throw redirect({ to: '/trocar-senha' });
     if (!me.isSetupAccount) throw redirect({ to: '/' });
   },
   component: SetupAccountScreen,
@@ -140,7 +158,8 @@ const authedRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'authed',
   beforeLoad: async ({ context }) => {
-    const me = await signedIn(context.queryClient);
+    const me = await signedInPerson(context.queryClient);
+    if (me.mustChangePassword) throw redirect({ to: '/trocar-senha' });
     if (me.isSetupAccount) throw redirect({ to: '/primeiro-acesso' });
     return { me };
   },
@@ -302,6 +321,7 @@ const unknownAddressRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   loginRoute,
   setupAccountRoute,
+  passwordChangeRoute,
   authedRoute.addChildren([
     indexRoute,
     boardsRoute,

@@ -7,7 +7,8 @@
 //
 // Name, username, email, teams, the time zone and Jornada need `people.edit`; the profile needs
 // `people.bind_profiles`. One Salvar saves them all; Cancelar, "← Usuários" or Esc go back to the
-// list without saving.
+// list without saving. Under the form, administrators get Acesso (PersonAccessSection.tsx):
+// Redefinir senha and Encerrar sessões, which act at once.
 import type { PermissionProfileResponse, TeamResponse, UserResponse } from '@rr/shared';
 import { useQuery, type QueryFilters } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -18,6 +19,7 @@ import { ProfileFields } from '../profile/ProfileFields.js';
 import { profileFieldChanges, profileFieldsDraftOf } from '../profile/profileForm.js';
 import { keys, myProfileQuery } from '../queries.js';
 import { HolidaysSection } from './HolidaysSection.js';
+import { PersonAccessSection } from './PersonAccessSection.js';
 import { PersonCalendarCard } from './PersonCalendar.js';
 import { personChanges, teamIdsOf, teamsToOffer, type PersonDraft } from './people.js';
 import { PersonEditorFrame } from './PersonEditorFrame.js';
@@ -44,6 +46,7 @@ export function PersonEditor({
   mayToggleActive,
   mayDelete = false,
   onDeleted,
+  mayManageAccess,
   onBack,
 }: {
   person: UserResponse;
@@ -60,6 +63,8 @@ export function PersonEditor({
   mayDelete?: boolean;
   /** After Excluir: back to the list, or to the login when one deleted oneself. */
   onDeleted?: () => void;
+  /** Acesso (Redefinir senha, Encerrar sessões): administrators, and never on oneself. */
+  mayManageAccess: boolean;
   /** Back to the list. */
   onBack: () => void;
 }) {
@@ -152,7 +157,12 @@ export function PersonEditor({
         </>
       }
       onBack={onBack}
-      afterForm={<HolidaysSection userId={person.id} mayEdit={mayEdit} />}
+      afterForm={
+        <>
+          {mayManageAccess && <PersonAccessSection person={person} />}
+          <HolidaysSection userId={person.id} mayEdit={mayEdit} />
+        </>
+      }
       side={
         <>
           <PersonCalendarCard person={person} />

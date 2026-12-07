@@ -12,7 +12,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { newProfileApiCredentials } from '../auth/profile-credentials.js';
 import { hashToken } from '../auth/secrets.js';
-import { encryptSecret } from '../secrets.js';
+import { encryptSecret, secretContext } from '../secrets.js';
 import { defineCommand, type Emit } from './bus.js';
 import { assertMayBind } from './permission-profiles.js';
 import { assertCan } from './permissions.js';
@@ -126,7 +126,11 @@ export function createBot(secretsKey: string | null) {
         companyId: ctx.actor.companyId,
         appKey: credentials.appKey,
         userTokenHash: hashToken(credentials.userToken),
-        userTokenEncrypted: encryptSecret(credentials.userToken, secretsKey),
+        userTokenEncrypted: encryptSecret(
+          credentials.userToken,
+          secretsKey,
+          secretContext.profileUserToken(id),
+        ),
         createdAt: ctx.now,
       });
       io.emit({

@@ -80,12 +80,48 @@ ids of linked entities exactly as the API already does; consumers fetch those th
 
 ### Verifying and retries
 
-Verify `X-AxionFlow-Signature: sha256=<hex>` using HMAC-SHA256 over the **exact received UTF-8
-body bytes** and a constant-time comparison. Treat `eventId` as a deduplication key: delivery is
-at least once, not exactly once. Only 2xx responses succeed. There are six attempts, at about 0,
-1, 6, 36, 156 and 1,416 minutes, each with a total 10-second deadline. **Entregas** shows
-statuses, lifetime attempts and sanitized last errors. **Reenviar** starts a new six-attempt
-cycle without clearing its history. Visibility lost while queued prevents sending.
+Every attempt carries three headers:
+
+- `X-AxionFlow-Timestamp`: when the attempt was sent, in whole seconds since 1970 (UTC).
+- `X-AxionFlow-Delivery`: the delivery's id, the same on every retry of it.
+- `X-AxionFlow-Signature: sha256=<hex>`: HMAC-SHA256 with the signing secret over the timestamp,
+  a full stop and the **exact received UTF-8 body bytes**: `<timestamp>.<body>`.
+
+A receiver should:
+
+1. Compute the HMAC over `X-AxionFlow-Timestamp`, `.` and the raw body, before parsing it, and
+   compare it with the signature in constant time.
+2. Refuse the request when the timestamp is more than five minutes away from its own clock, so a
+   copy of an old request cannot be sent again later. Keep the receiver's clock in sync (NTP).
+3. Treat `eventId` (inside the signed body) as a deduplication key: delivery is at least once, not
+   exactly once, and a retry inside the five minutes is still valid.
+
+For example, in Node.js:
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+function isGenuine(secret, headers, rawBody, nowSeconds = Date.now() / 1000) {
+  const timestamp = headers['x-axionflow-timestamp'];
+  if (!/^\d+$/.test(timestamp ?? '') || Math.abs(nowSeconds - Number(timestamp)) > 300) {
+    return false;
+  }
+  const expected = `sha256=${createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex')}`;
+  const given = Buffer.from(headers['x-axionflow-signature'] ?? '');
+  return given.length === expected.length && timingSafeEqual(given, Buffer.from(expected));
+}
+```
+
+The signing secret is shown once, when the webhook is created. Changing the webhook's URL makes a
+new secret, shown once in that answer: give it to the new receiver, since the old one no longer
+works. Renaming or pausing keeps the secret.
+
+Only 2xx responses succeed. There are six attempts, at about 0, 1, 6, 36, 156 and 1,416 minutes,
+each with a total 10-second deadline (DNS, connection and the receiver's answer). The worker
+sends up to four deliveries at once, each to a different webhook, and a webhook never has two
+attempts in flight: a slow or silent receiver holds its own deliveries, not the other webhooks'.
+**Entregas** shows statuses, lifetime attempts and sanitized last errors. **Reenviar** starts a
+new six-attempt cycle without clearing its history. Visibility lost while queued prevents sending.
 
 ### Destination safety
 

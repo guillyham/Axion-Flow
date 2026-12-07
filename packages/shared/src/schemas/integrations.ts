@@ -72,6 +72,10 @@ export const webhookResponse = z.object({
 });
 export const webhookListResponse = z.object({ items: z.array(webhookResponse) });
 export const createdWebhookResponse = webhookResponse.extend({ signingSecret: z.string() });
+/** A change of URL makes a new signing secret, shown once in this answer. */
+export const updatedWebhookResponse = webhookResponse.extend({
+  signingSecret: z.string().optional(),
+});
 /** The active bots the asking person may have a webhook deliver as (no broader than they see). */
 export const webhookBotChoicesResponse = z.object({
   items: z.array(z.object({ id: z.string(), name: z.string() })),
@@ -92,5 +96,6 @@ export const webhookDeliveryResponse = z.object({
 });
 export type WebhookResponse = z.infer<typeof webhookResponse>;
 export type CreatedWebhookResponse = z.infer<typeof createdWebhookResponse>;
+export type UpdatedWebhookResponse = z.infer<typeof updatedWebhookResponse>;
 export type WebhookBotChoicesResponse = z.infer<typeof webhookBotChoicesResponse>;
 export type WebhookDeliveryResponse = z.infer<typeof webhookDeliveryResponse>;

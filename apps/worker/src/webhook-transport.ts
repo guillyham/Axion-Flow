@@ -1,17 +1,20 @@
 // Resolve once per attempt, refuse non-public destinations, and connect only to that pinned answer.
+// Each attempt is signed over its timestamp and the exact body (docs/integrations.md, Verifying),
+// so a receiver that checks the timestamp refuses a copy replayed later.
 import { createHmac } from 'node:crypto';
-import { lookup as dnsLookup } from 'node:dns/promises';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { isIP } from 'node:net';
-import ipaddr from 'ipaddr.js';
+import {
+  resolvePublicHost,
+  systemLookup,
+  type HostLookup,
+} from '@rr/api/src/net/public-address.js';
 import { webhookUrlAllowed } from '@rr/shared';
 
-type Address = { address: string; family: number };
 export type WebhookNetworkOptions = {
   nodeEnv: string;
   allowPrivate: boolean;
-  lookup?: (hostname: string) => Promise<Address[]>;
+  lookup?: HostLookup;
   signal?: AbortSignal;
 };
 
@@ -28,18 +31,17 @@ export async function withinWebhookDeadline<T>(work: Promise<T>, signal?: AbortS
 export async function resolveWebhookTarget(value: string, options: WebhookNetworkOptions) {
   if (!webhookUrlAllowed(value, options.nodeEnv)) throw new Error('Webhook URL is not permitted');
   const url = new URL(value);
-  const hostname = url.hostname.replace(/^\[|\]$/g, '');
-  const lookup = options.lookup ?? ((host) => dnsLookup(host, { all: true, verbatim: true }));
-  const addresses = await withinWebhookDeadline(lookup(hostname), options.signal);
-  if (!addresses.length || addresses.length > 64) throw new Error('Webhook DNS answer is invalid');
-  for (const address of addresses) {
-    if (!isIP(address.address)) throw new Error('Webhook DNS answer is invalid');
-    if (!options.allowPrivate && ipaddr.process(address.address).range() !== 'unicast') {
-      throw new Error('Webhook destination is not a public address');
-    }
-  }
-  const address = addresses[0]!;
-  return { url, address: address.address, family: isIP(address.address) as 4 | 6 };
+  const lookup = options.lookup ?? systemLookup;
+  const pinned = await resolvePublicHost(url.hostname, {
+    allowPrivate: options.allowPrivate,
+    lookup: (hostname) => withinWebhookDeadline(lookup(hostname), options.signal),
+  });
+  return { url, ...pinned };
+}
+
+/** The signature header's value: HMAC-SHA256 over `<timestamp>.<body>`, in hex. */
+export function webhookSignature(secret: string, timestamp: string, body: string): string {
+  return `sha256=${createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex')}`;
 }
 
 export async function sendWebhook(
@@ -47,6 +49,9 @@ export async function sendWebhook(
     url: string;
     body: string;
     secret: string;
+    /** The delivery being attempted; the same on every retry of it. */
+    deliveryId: string;
+    now?: () => Date;
     timeoutMs?: number;
   },
 ): Promise<{ statusCode: number }> {
@@ -54,7 +59,9 @@ export async function sendWebhook(
   const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
   const target = await resolveWebhookTarget(options.url, { ...options, signal });
   signal.throwIfAborted();
-  const signature = `sha256=${createHmac('sha256', options.secret).update(options.body).digest('hex')}`;
+  // Whole seconds since 1970, as most receivers' clocks and libraries compare them.
+  const timestamp = String(Math.floor((options.now?.() ?? new Date()).getTime() / 1000));
+  const signature = webhookSignature(options.secret, timestamp, options.body);
   return new Promise((resolve, reject) => {
     const request = target.url.protocol === 'https:' ? httpsRequest : httpRequest;
     const outgoing = request(
@@ -66,6 +73,8 @@ export async function sendWebhook(
           'Content-Type': 'application/json',
           'Content-Length': Buffer.byteLength(options.body),
           'X-AxionFlow-Signature': signature,
+          'X-AxionFlow-Timestamp': timestamp,
+          'X-AxionFlow-Delivery': options.deliveryId,
           'User-Agent': 'AxionFlow-Webhooks/1',
         },
         // Preserve the hostname for Host/TLS verification; never let HTTP resolve it again.

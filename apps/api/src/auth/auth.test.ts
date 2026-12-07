@@ -124,6 +124,7 @@ describe('login', () => {
       username: admin.username,
       email: admin.email,
       photoUrl: null,
+      mustChangePassword: false,
       role: 'admin',
       setupAccountExists: false,
       isSetupAccount: false,

@@ -254,13 +254,12 @@ write_env() {
       say "RR_DB_ADMIN_PASSWORD=$admin_password"
       say "RR_DB_MIGRATOR_PASSWORD=$migrator_password"
       say "RR_DB_APP_PASSWORD=$app_password"
-      say "DATABASE_URL=postgresql://rr:$app_password@db:5432/rr"
-      say "MIGRATOR_DATABASE_URL=postgresql://rr_migrator:$migrator_password@db:5432/rr"
+      say "DATABASE_URL=postgresql://rr:${app_password}@db:5432/rr"
+      say "MIGRATOR_DATABASE_URL=postgresql://rr_migrator:${migrator_password}@db:5432/rr"
       say ''
-      say "SESSION_SECRET=$(random_hex)"
       if [ "$with_secrets_key" = true ]; then
-        say '# Encrypts the SMTP password, bot and API credentials and webhook secrets. Never change'
-        say '# it once those are saved: they become unreadable.'
+        say '# Encrypts the SMTP password, bot and API credentials and webhook secrets. To change it'
+        say '# later, keep the old one in RR_SECRETS_KEY_PREVIOUS (docs/deployment.md).'
         say "RR_SECRETS_KEY=$(random_hex)"
       fi
       say ''

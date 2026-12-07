@@ -107,9 +107,10 @@ describe.skipIf(!hasBash)('install.sh', () => {
       'RR_DB_ADMIN_PASSWORD',
       'RR_DB_MIGRATOR_PASSWORD',
       'RR_DB_APP_PASSWORD',
-      'SESSION_SECRET',
       'RR_SECRETS_KEY',
     ];
+    // Sessions are random tokens stored as hashes: nothing reads SESSION_SECRET any more.
+    expect(envValue('SESSION_SECRET')).toBeUndefined();
     const secrets = names.map(envValue);
     for (const [index, secret] of secrets.entries())
       expect(secret, names[index]).toMatch(/^[0-9a-f]{64}$/);

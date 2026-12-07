@@ -6,7 +6,8 @@ first deployment. Database roles, grants, TLS and restore tests are in
 [`deployment.md`](deployment.md).
 
 Everything runs from `docker-compose.yml`: four containers (`migrate`, `api`, `worker`, `web`)
-and volumes for uploaded files and the local search model. **External PostgreSQL is the
+and volumes for uploaded files, the local search model and the Runrun.it import's progress
+(`rr-runrunit`, so an import resumes after the API is recreated). **External PostgreSQL is the
 default**: provide a PostgreSQL server, version 17 or newer (17 and 18 are tested), on the same
 machine or elsewhere. The optional `with-postgres` profile is meant for a local trial.
 To run PostgreSQL in Compose too, in production, see
@@ -25,6 +26,7 @@ To run PostgreSQL in Compose too, in production, see
 - [4. Start it](#4-start-it)
 - [5. HTTPS in front](#5-https-in-front)
 - [6. Spreadsheets (optional)](#6-spreadsheets-optional)
+- [Sign-in and sessions](#sign-in-and-sessions)
 - [Backups](#backups)
 - [Updating](#updating)
 - [First-deployment checklist](#first-deployment-checklist)
@@ -46,7 +48,7 @@ cd /opt/axion-flow
 1. **Checks the server**: Docker answers (it never installs Docker itself: it says how, and
    stops), Compose 2.20 or newer, about 4 GB of memory and 10 GB free where Docker keeps its data.
 2. **Writes `.env`** next to `docker-compose.yml`, readable by you only, with every secret drawn
-   from `/dev/urandom`: the three database passwords, `SESSION_SECRET` and `RR_SECRETS_KEY`
+   from `/dev/urandom`: the three database passwords and `RR_SECRETS_KEY`
    (`--no-secrets-key` leaves it out: no e-mail, bot or API credentials and webhooks until it is
    added). It never overwrites an existing `.env`.
 3. **Starts everything** with the bundled PostgreSQL ([below](#the-bundled-postgresql)) and Caddy
@@ -167,15 +169,14 @@ below are placeholders:
 DATABASE_URL=postgresql://rr:app-password@host.docker.internal:5432/rr?sslmode=verify-full&sslrootcert=/run/rr-db-ca/ca.crt
 MIGRATOR_DATABASE_URL=postgresql://rr_migrator:migrator-password@host.docker.internal:5432/rr?sslmode=verify-full&sslrootcert=/run/rr-db-ca/ca.crt
 
-# The address people open. Must be https: production cookies are HTTPS-only.
+# The address people open. Must be https: with an https address the session cookie is HTTPS-only.
 PUBLIC_URL=https://tasks.example.com
 
-# openssl rand -hex 32   (at least 32 characters)
-SESSION_SECRET=
 # openssl rand -hex 32   (exactly 64 hex characters). Optional: needed only for e-mail, bots and
 # API credentials, and webhooks, whose secrets it encrypts; without it those features say the key
 # is missing, and it can be added later. Keep a copy in the password manager, apart from the
-# backups: if it changes or is lost after secrets were saved, those cannot be read.
+# backups: if it is lost after secrets were saved, those cannot be read. To change it, see
+# RR_SECRETS_KEY_PREVIOUS in docs/deployment.md.
 RR_SECRETS_KEY=
 
 COMPANY_TIMEZONE=America/Sao_Paulo
@@ -186,7 +187,9 @@ WEB_BIND_ADDRESS=127.0.0.1
 ```
 
 A password with `@`, `:`, `/` or `#` must be URL-encoded in the two URLs. Every variable is listed
-in the [README](../README.md#environment-variables).
+in the [README](../README.md#environment-variables). Older versions also asked for
+`SESSION_SECRET`; nothing reads it any more (a session is a random token, stored only as a hash),
+so an existing `.env` may keep it or drop it.
 
 ## 4. Start it
 
@@ -263,8 +266,9 @@ further failure, up to 15 minutes. A successful login clears the username's coun
 restart of the API clears every count. The screen tells the person how long to wait.
 
 Then, logged in as the admin: **Configurações › E-mail** for the SMTP server (notification
-e-mails), then people and teams, or the [Runrun.it import](importing-from-runrunit.md) if you
-are coming from Runrun.it.
+e-mails), then **Configurações › Importar** if you are coming from Runrun.it
+([the import](importing-from-runrunit.md): people, teams and work, stopped and resumed as
+needed), or people and teams by hand.
 
 ## 6. Spreadsheets (optional)
 
@@ -287,11 +291,30 @@ Run it again after upgrading from a version without those limits.
 Then hand out the connection details as [`database.md`](database.md) describes ("Para quem
 administra o banco"), and open 5432 only to the addresses that need it.
 
+## Sign-in and sessions
+
+- **A session** is a random token in an `HttpOnly`, `SameSite=Lax` cookie; the database keeps only
+  its SHA-256. The cookie is `Secure` whenever `PUBLIC_URL` is https, and always in production. A
+  session lasts 30 days and is extended while it is used, but never beyond **90 days from the
+  login**: then the person logs in again, however active they were.
+- **Changes come only from the app's own pages.** A request that changes something with the
+  session cookie and an `Origin` other than `PUBLIC_URL` (or the address it was sent to) gets
+  403 `cross_origin_request`, even from another subdomain of your domain. API tokens and
+  App-Key / User-Token pairs are not affected. If the app is reached at more than one address,
+  set `PUBLIC_URL` to the one people use.
+- **Lost or leaked password.** There is no e-mail reset: an administrator opens the person in
+  **Configurações › Usuários** and, under **Acesso**, either **Redefinir senha** (a temporary
+  password, typed or generated there, to pass on by a safe channel; the person is signed out
+  everywhere and must choose their own at the next login) or **Encerrar sessões** (signed out
+  everywhere, password unchanged). Deactivating a person, or giving them another permission
+  profile, also signs them out everywhere at once, open live connections included. An
+  administrator who has lost their own password asks another one, so keep at least two.
+
 ## Backups
 
 Every night, back up the database **and** the files volume together (rows name the files),
-encrypted, outside the app folder, and copied off the server. The model cache can be downloaded
-again instead.
+encrypted, outside the app folder, and copied off the server. The model cache and the Runrun.it
+import's cache can be downloaded again instead.
 
 Keep the secrets apart from the backups. The database holds the SMTP password, API credentials
 and webhook secrets encrypted with `RR_SECRETS_KEY`: a dump stored next to `.env` gives both
@@ -433,23 +456,25 @@ secrets straight into `.env`, so they never appear on screen or in the shell's h
 ```bash
 cd /opt/axion-flow
 umask 077
+admin_password=$(openssl rand -hex 32)
+migrator_password=$(openssl rand -hex 32)
+app_password=$(openssl rand -hex 32)
 cat >.env <<EOF
 # Read docker-compose.yml and the bundled PostgreSQL together, in every docker compose command.
 COMPOSE_FILE=docker-compose.yml:docker-compose.bundled-postgres.yml
 
 # The database's passwords (hex, so they need no URL encoding). The first start creates the
 # roles with them; changing them here later does not change them in the database.
-RR_DB_ADMIN_PASSWORD=$(openssl rand -hex 32)
-RR_DB_MIGRATOR_PASSWORD=$(openssl rand -hex 32)
-RR_DB_APP_PASSWORD=$(openssl rand -hex 32)
+RR_DB_ADMIN_PASSWORD=${admin_password}
+RR_DB_MIGRATOR_PASSWORD=${migrator_password}
+RR_DB_APP_PASSWORD=${app_password}
 
 # docker-compose.yml asks for these two; the bundled file builds the same URLs itself.
-DATABASE_URL=postgresql://rr:\${RR_DB_APP_PASSWORD}@db:5432/rr
-MIGRATOR_DATABASE_URL=postgresql://rr_migrator:\${RR_DB_MIGRATOR_PASSWORD}@db:5432/rr
+DATABASE_URL=postgresql://rr:${app_password}@db:5432/rr
+MIGRATOR_DATABASE_URL=postgresql://rr_migrator:${migrator_password}@db:5432/rr
 
-SESSION_SECRET=$(openssl rand -hex 32)
 # Only for e-mail, bots and API credentials, and webhooks; leave it out if you use none of them
-# (it can be added later, but never changed once secrets were saved).
+# (it can be added later; to change it, see RR_SECRETS_KEY_PREVIOUS in docs/deployment.md).
 RR_SECRETS_KEY=$(openssl rand -hex 32)
 
 PUBLIC_URL=https://tasks.example.com
@@ -457,6 +482,7 @@ COMPANY_TIMEZONE=America/Sao_Paulo
 WEB_PORT=8080
 WEB_BIND_ADDRESS=127.0.0.1
 EOF
+unset admin_password migrator_password app_password
 ```
 
 Change `PUBLIC_URL` to the real address, then put a copy of the whole `.env` in the company's
@@ -551,7 +577,8 @@ Keep the default name `rr_report_reader`: `pg_hba.conf` lets only that name in. 
 **Relatórios › Personalizados**, add the same password to `.env` and restart the api:
 
 ```ini
-REPORT_READER_DATABASE_URL=postgresql://rr_report_reader:the-reader-password@db:5432/rr
+# `password`: the spreadsheet user's password, as set above.
+REPORT_READER_DATABASE_URL=postgresql://rr_report_reader:password@db:5432/rr
 ```
 
 People's spreadsheets reach the database through an SSH tunnel, never an open port. Make an
@@ -559,10 +586,10 @@ account on the server that can do nothing but that tunnel:
 
 ```bash
 sudo adduser --disabled-password --gecos '' --shell /usr/sbin/nologin axion-reports
-sudo install -d -m 700 -o axion-reports -g axion-reports /home/axion-reports/.ssh
+sudo install -d -m 700 -o axion-reports -g axion-reports ~axion-reports/.ssh
 # Each person's SSH public key, one per line; remove a line to take the access away.
-sudo nano /home/axion-reports/.ssh/authorized_keys
-sudo chown axion-reports:axion-reports /home/axion-reports/.ssh/authorized_keys
+sudo nano ~axion-reports/.ssh/authorized_keys
+sudo chown axion-reports:axion-reports ~axion-reports/.ssh/authorized_keys
 ```
 
 and limit it in `/etc/ssh/sshd_config.d/axion-reports.conf` (then `sudo sshd -t` and

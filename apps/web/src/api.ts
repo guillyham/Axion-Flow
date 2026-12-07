@@ -1,4 +1,8 @@
 import type {
+  CurrentImportResponse,
+  ImportRunResponse,
+  RunrunitImportStateResponse,
+  StartRunrunitImportBody,
   BotResponse,
   CreateCustomReportBody,
   CreatedBotResponse,
@@ -12,6 +16,7 @@ import type {
   UpdateCustomReportBody,
   WebhookResponse,
   CreatedWebhookResponse,
+  UpdatedWebhookResponse,
   WebhookDeliveryResponse,
   WebhookBotChoicesResponse,
 } from '@rr/shared';
@@ -157,6 +162,7 @@ import type {
   UpdateTaskTypeBody,
   UpdateUserBody,
   ChangePasswordBody,
+  TemporaryPasswordBody,
   MyProfileResponse,
   UpdateMyProfileBody,
   UserPreferences,
@@ -309,6 +315,11 @@ export type Me = {
   setupAccountExists: boolean;
   /** This is that setup account: the app shows only Usuários (setup/SetupAccountScreen.tsx). */
   isSetupAccount: boolean;
+  /**
+   * An administrator gave a temporary password: the person must choose their own first
+   * (routes/password-change.tsx); until then the server refuses everything else.
+   */
+  mustChangePassword: boolean;
 };
 
 /**
@@ -463,7 +474,12 @@ export const api = {
   updateIntegrationWebhook: (
     id: string,
     body: Partial<Pick<WebhookResponse, 'name' | 'url' | 'botUserId' | 'eventTypes' | 'isActive'>>,
-  ) => request<WebhookResponse>('PATCH', `/integrations/webhooks/${encodeURIComponent(id)}`, body),
+  ) =>
+    request<UpdatedWebhookResponse>(
+      'PATCH',
+      `/integrations/webhooks/${encodeURIComponent(id)}`,
+      body,
+    ),
   webhookDeliveries: (id: string, cursor?: string) =>
     request<Page<WebhookDeliveryResponse>>(
       'GET',
@@ -748,6 +764,15 @@ export const api = {
     request<UserResponse>('PATCH', `/users/${encodeURIComponent(id)}`, body),
   /** Excluir: only install.sh's `admin` setup account is ever deleted (204). */
   deleteSetupAccount: (id: string) => request<void>('DELETE', `/users/${encodeURIComponent(id)}`),
+  /**
+   * Redefinir senha (administrators): a temporary password the person must change at their next
+   * login; every session of theirs ends.
+   */
+  setTemporaryPassword: (id: string, body: TemporaryPasswordBody) =>
+    request<void>('POST', `/users/${encodeURIComponent(id)}/temporary-password`, body),
+  /** Encerrar sessões (administrators): signs the person out everywhere, password unchanged. */
+  endUserSessions: (id: string) =>
+    request<void>('DELETE', `/users/${encodeURIComponent(id)}/sessions`),
   /** The person's week, Monday first (`isDefault`: never set, 8 hours Monday to Friday). */
   workSchedule: (userId: string) =>
     request<WorkScheduleResponse>('GET', `/users/${encodeURIComponent(userId)}/work-schedule`),
@@ -1059,6 +1084,17 @@ export const api = {
   /** Enviar e-mail de teste: `{ sent: false, problem }` when the mail server refused. */
   sendTestEmail: (to: string) =>
     request<TestEmailResponse>('POST', '/company/email-settings/test', { to }),
+  // Configurações › Importar (administrators only; 404 for everyone else).
+  /** The company's import going now, or its last one since the server started. */
+  currentImport: () => request<CurrentImportResponse>('GET', '/company/imports'),
+  /** How many records earlier Runrun.it runs brought in, and whether one stopped halfway. */
+  runrunitImportState: () =>
+    request<RunrunitImportStateResponse>('GET', '/company/imports/runrunit'),
+  /** Importar: the credentials are checked first, then the run starts in the background. */
+  startRunrunitImport: (body: StartRunrunitImportBody) =>
+    request<{ run: ImportRunResponse }>('POST', '/company/imports/runrunit', body),
+  /** Parar: the run stops once the request in flight comes back. */
+  stopImport: () => request<{ run: ImportRunResponse }>('POST', '/company/imports/stop'),
   /** "Reportar problema": attaches to the person's latest error, or stands alone. */
   reportProblem: (body: ProblemReportBody) =>
     request<ProblemReportResponse>('POST', '/error-reports/problem', body),

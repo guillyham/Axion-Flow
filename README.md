@@ -89,8 +89,12 @@ it, and you can download it as a Postman collection. Bot accounts read through t
 send signed events to other systems, and seven read-only MCP tools let assistants such as Claude
 Code or Codex look up the tasks a bot can see.
 
-If you are coming from Runrun.it, an importer copies people, teams, clients, projects, boards,
-tasks and comments through Runrun.it's API, and you can stop and resume it. A compatibility API,
+If you are coming from Runrun.it, an administrator brings people, teams, clients, projects,
+boards, tasks and comments over in **Configurações › Importar**: they type a Runrun.it
+administrator's App Key and Token do usuário (used for that run only, never saved), switch on what
+to bring, and may give the imported people a Senha inicial they change at their first sign-in. The
+import can be stopped and resumed; `pnpm import:runrunit` does the same from the command line. A
+compatibility API,
 so that old Runrun.it integrations would only need a new base URL, is planned but not built; its
 path, `/api/v1.0`, is reserved.
 
@@ -159,7 +163,9 @@ the app and Caddy for HTTPS in Compose, waits until everything answers, and ends
 **Sistema está pronto para o uso**, the link and the first login: user `admin`, password `admin`.
 Anyone could guess that one, so `admin` can only manage users: sign in, create your own
 administrator, then delete `admin` with **Excluir** on its row (or in the database); until then
-the top bar shows a **!**. Keep a copy of `.env` in the company's password manager.
+the top bar shows a **!**. Coming from Runrun.it? Sign in as your administrator and bring people
+and work over in **Configurações › Importar** ([details](docs/importing-from-runrunit.md)). Keep a
+copy of `.env` in the company's password manager.
 
 Without a domain the link is `https://<the server's IP>` with a certificate of the installation's
 own (the browser warns once). `./install.sh --domain tasks.example.com` gets a real certificate
@@ -184,8 +190,8 @@ without it, search works on words only.
    administrator install `vector`.
 2. **Get the code and write `.env`.** Clone the repository and create `.env` next to
    `docker-compose.yml` (`chmod 600 .env`). It needs at least `DATABASE_URL`,
-   `MIGRATOR_DATABASE_URL`, `PUBLIC_URL` (https) and `SESSION_SECRET`. Add `RR_SECRETS_KEY` for
-   e-mail, bots and API credentials, and webhooks; it can also be added later. See
+   `MIGRATOR_DATABASE_URL` and `PUBLIC_URL` (https). Add `RR_SECRETS_KEY` for e-mail, bots and
+   API credentials, and webhooks; it can also be added later. See
    [Environment variables](#environment-variables).
 3. **Start it.**
 
@@ -209,8 +215,9 @@ without it, search works on words only.
    `Strict-Transport-Security` ([the Caddyfile](docs/self-hosting.md#5-https-in-front)). nginx's
    port is plain HTTP, so it listens on loopback only; set `WEB_BIND_ADDRESS=0.0.0.0` only for a
    proxy on another machine, and firewall the port to that machine. Then sign in as the admin,
-   set up e-mail in **Configurações › E-mail**, and add people and teams, or
-   [import them from Runrun.it](docs/importing-from-runrunit.md).
+   set up e-mail in **Configurações › E-mail**, and import people, teams and work from Runrun.it
+   in **Configurações › Importar** ([details](docs/importing-from-runrunit.md)), or add people
+   and teams by hand.
 
 If people want spreadsheets, create the
 [read-only spreadsheet user](docs/self-hosting.md#6-spreadsheets-optional). After importing a
@@ -278,29 +285,32 @@ restore and upgrades.
 `docker-compose.yml`, and everything else reads only the process environment.
 [`.env.example`](.env.example) has comments for each one.
 
-| Variable                     | Needed                                        | Meaning                                                                                                                                                                                             |
-| ---------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`               | yes (not for `pnpm dev`)                      | `postgresql://user:password@host:port/database`, PostgreSQL 17+; URL-encode `@ : / #` in passwords                                                                                                  |
-| `MIGRATOR_DATABASE_URL`      | compose, recommended                          | the schema-changing user for `migrate`; `DATABASE_URL` when unset                                                                                                                                   |
-| `SESSION_SECRET`             | yes (not for `pnpm dev`)                      | signs session cookies; at least 32 characters (`openssl rand -hex 32`)                                                                                                                              |
-| `PUBLIC_URL`                 | yes (not for `pnpm dev`)                      | the address people open the app at; https in production                                                                                                                                             |
-| `RR_SECRETS_KEY`             | for e-mail, bots/API credentials and webhooks | 64 hex characters (`openssl rand -hex 32`); encrypts the secrets those features store. Can be set later; changing it after secrets were saved makes them unreadable. Keep it apart from the backups |
-| `COMPANY_TIMEZONE`           | no                                            | IANA zone for schedules and reports (default `America/Sao_Paulo`)                                                                                                                                   |
-| `NODE_ENV`                   | no                                            | `production` makes cookies HTTPS-only (compose sets it)                                                                                                                                             |
-| `PORT`, `HOST`               | no                                            | where the API listens (default `3000`, `0.0.0.0`)                                                                                                                                                   |
-| `TRUST_PROXY`                | no                                            | proxies whose `X-Forwarded-For` the API believes (default `loopback,uniquelocal`, the bundled nginx); `none` trusts no proxy ([self-hosting](docs/self-hosting.md#5-https-in-front))                |
-| `WEB_PORT`                   | no                                            | compose: the host port of the web container (default `8080`)                                                                                                                                        |
-| `WEB_BIND_ADDRESS`           | no                                            | compose: the address that port listens on (default `127.0.0.1`); `0.0.0.0` only for a proxy on another machine                                                                                      |
-| `RR_FILES_DIR`               | no                                            | uploaded files (default `.data/files`; compose uses the `rr-files` volume)                                                                                                                          |
-| `RR_MODELS_DIR`              | no                                            | the local search model's cache (default `.data/models`; compose uses the `rr-models` volume)                                                                                                        |
-| `RR_MODELS_OFFLINE`          | no                                            | `true` forbids model downloads once the cache is filled                                                                                                                                             |
-| `RR_WEBHOOKS_ALLOW_PRIVATE`  | no                                            | worker only: `true` allows webhooks to private or local addresses. Leave `false` in production                                                                                                      |
-| `RUNRUNIT_APP_KEY`           | for the importer                              | an admin's Runrun.it App-Key                                                                                                                                                                        |
-| `RUNRUNIT_USER_TOKEN`        | for the importer                              | that admin's User-Token                                                                                                                                                                             |
-| `RR_RUNRUNIT_DIR`            | no                                            | the importer's cache and progress (default `.data/runrunit`)                                                                                                                                        |
-| `REPORT_READER_PASSWORD`     | for `report-reader`                           | the spreadsheet user's password (12+ characters); `REPORT_READER_USER` its name; network access is in pg_hba.conf                                                                                   |
-| `REPORT_READER_DATABASE_URL` | for custom reports                            | the spreadsheet user's URL; Relatórios › Personalizados runs people's SQL as it ([`docs/reports.md`](docs/reports.md))                                                                              |
-| `RR_BUILD`                   | no                                            | the web build's name, recorded with browser error reports (a Docker build arg)                                                                                                                      |
+| Variable                     | Needed                                        | Meaning                                                                                                                                                                              |
+| ---------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`               | yes (not for `pnpm dev`)                      | `postgresql://user:password@host:port/database`, PostgreSQL 17+; URL-encode `@ : / #` in passwords                                                                                   |
+| `MIGRATOR_DATABASE_URL`      | compose, recommended                          | the schema-changing user for `migrate`; `DATABASE_URL` when unset                                                                                                                    |
+| `PUBLIC_URL`                 | yes (not for `pnpm dev`)                      | the address people open the app at; https in production                                                                                                                              |
+| `RR_SECRETS_KEY`             | for e-mail, bots/API credentials and webhooks | 64 hex characters (`openssl rand -hex 32`); encrypts the secrets those features store. Can be set later. Keep it apart from the backups                                              |
+| `RR_SECRETS_KEY_PREVIOUS`    | no                                            | after a key change: the old key(s), comma-separated, so values they encrypted still open; new ones use `RR_SECRETS_KEY` ([deployment](docs/deployment.md))                           |
+| `COMPANY_TIMEZONE`           | no                                            | IANA zone for schedules and reports (default `America/Sao_Paulo`)                                                                                                                    |
+| `NODE_ENV`                   | no                                            | `production` makes cookies HTTPS-only (compose sets it); an https `PUBLIC_URL` does too, whatever this says                                                                          |
+| `PORT`, `HOST`               | no                                            | where the API listens (default `3000`, `0.0.0.0`)                                                                                                                                    |
+| `TRUST_PROXY`                | no                                            | proxies whose `X-Forwarded-For` the API believes (default `loopback,uniquelocal`, the bundled nginx); `none` trusts no proxy ([self-hosting](docs/self-hosting.md#5-https-in-front)) |
+| `WEB_PORT`                   | no                                            | compose: the host port of the web container (default `8080`)                                                                                                                         |
+| `WEB_BIND_ADDRESS`           | no                                            | compose: the address that port listens on (default `127.0.0.1`); `0.0.0.0` only for a proxy on another machine                                                                       |
+| `RR_FILES_DIR`               | no                                            | uploaded files (default `.data/files`; compose uses the `rr-files` volume)                                                                                                           |
+| `RR_MODELS_DIR`              | no                                            | the local search model's cache (default `.data/models`; compose uses the `rr-models` volume)                                                                                         |
+| `RR_MODELS_OFFLINE`          | no                                            | `true` forbids model downloads once the cache is filled                                                                                                                              |
+| `RR_WEBHOOKS_ALLOW_PRIVATE`  | no                                            | worker only: `true` allows webhooks to private or local addresses. Leave `false` in production                                                                                       |
+| `RR_SMTP_ALLOW_PRIVATE`      | no                                            | API: `true` lets the SMTP gateway of Configurações › E-mail be on a private or local address (a relay on your network); default `false`                                              |
+| `RR_UPLOADS_PER_HOUR`        | no                                            | files one person may upload in an hour (default `60`); past that, uploads answer 429 until the next hour                                                                             |
+| `RR_UPLOADS_COMPANY_MAX_MB`  | no                                            | the most the company's attachments may take, in MB (default `20480`, 20 GB); `0` for no limit. Past it, uploads answer 413                                                           |
+| `RUNRUNIT_APP_KEY`           | for `pnpm import:runrunit`                    | an admin's Runrun.it App-Key, for the command-line importer only: Configurações › Importar asks for it in its form and never saves it                                                |
+| `RUNRUNIT_USER_TOKEN`        | for `pnpm import:runrunit`                    | that admin's User-Token, likewise for the command line only                                                                                                                          |
+| `RR_RUNRUNIT_DIR`            | no                                            | the Runrun.it import's cache and progress, shared by Configurações › Importar and `pnpm import:runrunit` (default `.data/runrunit`; compose uses the `rr-runrunit` volume)           |
+| `REPORT_READER_PASSWORD`     | for `report-reader`                           | the spreadsheet user's password (12+ characters); `REPORT_READER_USER` its name; network access is in pg_hba.conf                                                                    |
+| `REPORT_READER_DATABASE_URL` | for custom reports                            | the spreadsheet user's URL; Relatórios › Personalizados runs people's SQL as it ([`docs/reports.md`](docs/reports.md))                                                               |
+| `RR_BUILD`                   | no                                            | the web build's name, recorded with browser error reports (a Docker build arg)                                                                                                       |
 
 The [bundled PostgreSQL](#step-by-step-with-the-bundled-postgresql) adds
 `COMPOSE_FILE` (both compose files), `RR_DB_ADMIN_PASSWORD`, `RR_DB_MIGRATOR_PASSWORD` and
@@ -445,8 +455,9 @@ there on purpose:
 - `.pnpmfile.cjs` leaves out Vite's optional Lightning CSS engine, which the app doesn't use. Keep
   it enabled. The `pnpm.overrides` in `package.json` likewise drop TanStack's bot detector, which
   only server-side rendering needs.
-- `vendor/` holds three small MIT packages of our own. Two adapt JSZip's raw compression and
-  Fastify's static file listing to fflate and fast-glob. The third, `vendor/text-only-sharp`,
+- `vendor/` holds four small MIT packages of our own. Three adapt JSZip's raw compression,
+  Fastify's static file listing and exceljs's archive file listing (`vendor/archive-file-glob`,
+  instead of glob 7) to fflate and fast-glob. The fourth, `vendor/text-only-sharp`,
   stands in for the image library the search runtime imports but never uses, and refuses to
   process images. Docker builds include them and the install hook. Upstream code and license
   files are not relabeled.
@@ -458,15 +469,15 @@ the tracked files without history and leaves out what
 
 ## Documentation
 
-| Read this                                                        | For                                                                  |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------- |
-| [Features in detail](docs/features.md)                           | each feature, screen by screen, and its rules                        |
-| [Self-hosting](docs/self-hosting.md)                             | the full production install, HTTPS, backups, upgrades, checklist     |
-| [PostgreSQL deployment](docs/deployment.md)                      | database roles and grants, TLS, restore tests, meaning search setup  |
-| [Database for spreadsheets](docs/database.md)                    | the `report_*` views, column by column, with example queries (pt-BR) |
-| [Search and Perguntar](docs/history-search.md)                   | how questions are answered, the local model, reindexing              |
-| [Integrations](docs/integrations.md)                             | API reference, API credentials, bot accounts, webhooks               |
-| [MCP](docs/mcp.md)                                               | connecting Claude Code or Codex to the read-only tools               |
-| [Importing from Runrun.it](docs/importing-from-runrunit.md)      | the importer, on a dev checkout or a server                          |
-| [Development](docs/development.md)                               | local database, tests, code map, adding routes and migrations        |
-| [Live updates](docs/live-updates.md), [Reports](docs/reports.md) | how screens stay current; the time reports                           |
+| Read this                                                        | For                                                                                                 |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [Features in detail](docs/features.md)                           | each feature, screen by screen, and its rules                                                       |
+| [Self-hosting](docs/self-hosting.md)                             | the full production install, HTTPS, backups, upgrades, checklist                                    |
+| [PostgreSQL deployment](docs/deployment.md)                      | database roles and grants, TLS, restore tests, meaning search setup                                 |
+| [Database for spreadsheets](docs/database.md)                    | the `report_*` views, column by column, with example queries (pt-BR)                                |
+| [Search and Perguntar](docs/history-search.md)                   | how questions are answered, the local model, reindexing                                             |
+| [Integrations](docs/integrations.md)                             | API reference, API credentials, bot accounts, webhooks                                              |
+| [MCP](docs/mcp.md)                                               | connecting Claude Code or Codex to the read-only tools                                              |
+| [Importing from Runrun.it](docs/importing-from-runrunit.md)      | the import in Configurações › Importar, and the command-line importer on a dev checkout or a server |
+| [Development](docs/development.md)                               | local database, tests, code map, adding routes and migrations                                       |
+| [Live updates](docs/live-updates.md), [Reports](docs/reports.md) | how screens stay current; the time reports                                                          |

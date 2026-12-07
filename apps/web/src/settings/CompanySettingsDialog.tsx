@@ -1,7 +1,8 @@
 // Configurações: the company-wide control panel (user request 2026-11-28), a modal over whatever
 // screen the person is on, with a tab per list every board shares (Tipos, Projetos, Clientes,
 // Tags, Equipes), Usuários (the company's people), Perfis de permissão (apps/web/src/perfis/)
-// and, for admins, E-mail (the SMTP gateway) and Erros (the error registry), so the company has one settings panel. Settings
+// and, for admins, E-mail (the SMTP gateway), Importar (from another system) and Erros (the error
+// registry), so the company has one settings panel. Settings
 // open as modals, never as routes (user rule), so it has no URL and closing it
 // leaves the person where they were. Each tab shows only for people whose profile has its
 // switch (settings/permissions.ts); the top bar's gear offers the panel to whoever gets a tab, and
@@ -30,6 +31,7 @@ import { IntegrationsTab } from './IntegrationsTab.js';
 import { ClientsTab } from './ClientsTab.js';
 import { EmailTab } from './EmailTab.js';
 import { ErrorsTab } from './ErrorsTab.js';
+import { ImportsTab } from './imports/ImportsTab.js';
 import { ProjectsTab } from './ProjectsTab.js';
 import { TagsTab } from './TagsTab.js';
 import { TeamsTab } from './TeamsTab.js';
@@ -53,6 +55,7 @@ const TAB_CONTENT: Record<Tab, () => ReactNode> = {
   profiles: () => <PermissionProfiles />,
   integrations: () => <IntegrationsTab />,
   email: () => <EmailTab />,
+  imports: () => <ImportsTab />,
   errors: () => <ErrorsTab />,
 };
 

@@ -78,6 +78,7 @@ const me: Me = {
   photoUrl: null,
   setupAccountExists: false,
   isSetupAccount: false,
+  mustChangePassword: false,
   preferences: {
     theme: 'dark',
     boardId: null,

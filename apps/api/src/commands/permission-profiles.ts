@@ -35,6 +35,7 @@ import {
 } from '@rr/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { revokeSessionsOf } from '../auth/session-revocation.js';
 import { defineCommand, type CommandContext, type CommandIO } from './bus.js';
 import { assertAdministrator, assertCan, isSetupAccount, permissionsOf } from './permissions.js';
 
@@ -382,7 +383,10 @@ export function roleOnProfile(
  * Puts each person on `profile`, with the role `roleOnProfile` gives. Someone already on the
  * profile with that role is skipped; someone on it with a role left behind gets the role
  * repaired. One `user.profile_assigned` per person changed, with `role` on both sides when it
- * changed. Returns the ids changed. Who may bind is the caller's to check (`assertMayBind`).
+ * changed. Every person changed is signed out everywhere (their sessions end, which closes their
+ * live sockets at once), so nothing keeps acting with what the old profile allowed (security
+ * hardening 2026-12-07). Returns the ids changed. Who may bind is the caller's to check
+ * (`assertMayBind`).
  */
 export async function bindToProfile(
   tx: Tx,
@@ -411,6 +415,7 @@ export async function bindToProfile(
       entityId: person.id,
       payload: { before, after },
     });
+    await revokeSessionsOf(tx, ctx.now, io, person.id);
     changedIds.push(person.id);
   }
   return changedIds;

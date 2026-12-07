@@ -88,14 +88,26 @@ describe('environment and secrets', () => {
     expect(bundled).not.toMatch(/RR_SECRETS_KEY:\?/);
   });
 
+  test('a key change works in compose: the previous key is passed, empty when unset', () => {
+    for (const name of ['api', 'worker']) {
+      expect(environmentOf(name)).toContain('RR_SECRETS_KEY_PREVIOUS');
+    }
+    expect(composeKeys).toMatch(/^\s+RR_SECRETS_KEY_PREVIOUS: \$\{RR_SECRETS_KEY_PREVIOUS:-\}$/m);
+  });
+
+  test('an import started in Configurações › Importar resumes after the API is recreated', () => {
+    // RR_RUNRUNIT_DIR holds its progress: a named volume, created by the image for its user.
+    const api = service('api');
+    expect(api).toMatch(/\n\s+RR_RUNRUNIT_DIR: \/var\/lib\/rr\/runrunit\n/);
+    expect(api).toMatch(/\n\s+- rr-runrunit:\/var\/lib\/rr\/runrunit\n/);
+    expect(composeKeys).toMatch(/^volumes:[\s\S]*\n {2}rr-runrunit:\n/m);
+    expect(dockerfiles.api).toMatch(/mkdir -p [^\n]*\/var\/lib\/rr\/runrunit/);
+    expect(dockerfiles.api).toMatch(/chown node:node [^\n]*\/var\/lib\/rr\/runrunit/);
+  });
+
   test('each container gets only the secrets it uses', () => {
     const api = environmentOf('api');
-    for (const secret of [
-      'DATABASE_URL',
-      'SESSION_SECRET',
-      'RR_SECRETS_KEY',
-      'REPORT_READER_DATABASE_URL',
-    ])
+    for (const secret of ['DATABASE_URL', 'RR_SECRETS_KEY', 'REPORT_READER_DATABASE_URL'])
       expect(api, `api: ${secret}`).toContain(secret);
 
     // Webhook signing needs the key; custom reports run only in the API.
@@ -106,7 +118,7 @@ describe('environment and secrets', () => {
     // The migrator applies the schema: no session, encryption or reporting secrets.
     const migrate = environmentOf('migrate');
     expect(migrate).toContain('DATABASE_URL');
-    for (const secret of ['SESSION_SECRET', 'RR_SECRETS_KEY', 'REPORT_READER_DATABASE_URL'])
+    for (const secret of ['RR_SECRETS_KEY', 'REPORT_READER_DATABASE_URL'])
       expect(migrate, `migrate: ${secret}`).not.toContain(secret);
 
     // nginx needs none.
@@ -328,7 +340,7 @@ describe('bundled PostgreSQL', () => {
       RR_TRIAL_BOOTSTRAP: 'true',
       RR_TRIAL_ADMIN_PASSWORD: 'a-long-enough-password',
       NODE_ENV: 'development',
-      DATABASE_URL: 'postgresql://rr_migrator:secret@db:5432/rr',
+      DATABASE_URL: 'postgresql://rr_migrator:password@db:5432/rr',
     };
     expect(() => parseTrialBootstrap(asked)).toThrow(/local development Compose database/);
   });

@@ -265,11 +265,12 @@ beforeAll(async () => {
   taskProjectId = await createTestProject(t.db, admin);
   probe = await createTestUser(t.db, admin, { role: 'member', name: 'Sonda' });
   adminCookie = await loginAs(app, admin);
-  probeCookie = await loginAs(app, probe);
 
   const profile = await asAdmin('POST', '/permission-profiles', { name: 'Sonda' });
   probeProfileId = profile.id;
   await asAdmin('PUT', `/permission-profiles/${probeProfileId}/people`, { userIds: [probe.id] });
+  // After the binding, which signs the person out (a new profile ends their sessions).
+  probeCookie = await loginAs(app, probe);
 
   const team = await asAdmin('POST', '/teams', { name: 'Produto' });
   teamId = team.id;
@@ -553,6 +554,26 @@ describe('every switch × what only an administrator may do', () => {
       }),
     },
   ];
+
+  // Configurações › Importar is an Administrador's alone, like E-mail: hidden (404) from the rest.
+  test('Importar: 404 to every switch, before Runrun.it is asked anything', async () => {
+    await grantProbe(permissionKeyList);
+    const start = {
+      appKey: 'chave-da-matriz',
+      userToken: 'token-da-matriz',
+      stages: ['users'],
+      boards: null,
+      refresh: false,
+      initialPassword: null,
+    };
+    const answers = [
+      await call(probeCookie, 'GET', '/company/imports'),
+      await call(probeCookie, 'GET', '/company/imports/runrunit'),
+      await call(probeCookie, 'POST', '/company/imports/runrunit', start),
+      await call(probeCookie, 'POST', '/company/imports/stop'),
+    ];
+    expect(answers.map((res) => res.status)).toEqual([404, 404, 404, 404]);
+  });
 
   test.each(administratorOnly)('$name: 403 administrator_only', async ({ action }) => {
     await grantProbe(permissionKeyList);

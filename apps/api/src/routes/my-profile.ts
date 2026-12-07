@@ -104,7 +104,7 @@ export const myProfileRoutes: FastifyPluginAsyncZod<RouteDeps & { files: FileSto
       const { result } = await executeCommand(
         db,
         { actor, now: now() },
-        ensureOwnApiCredentials(config.secretsKey),
+        ensureOwnApiCredentials(config),
         request.body,
       );
       return result;
@@ -128,7 +128,7 @@ export const myProfileRoutes: FastifyPluginAsyncZod<RouteDeps & { files: FileSto
       const { result } = await executeCommand(
         db,
         { actor, now: now() },
-        regenerateOwnApiCredentials(config.secretsKey),
+        regenerateOwnApiCredentials(config),
         request.body,
       );
       return result;
@@ -206,6 +206,8 @@ export const myProfileRoutes: FastifyPluginAsyncZod<RouteDeps & { files: FileSto
   app.post(
     '/me/password',
     {
+      // The way out of a temporary password an administrator gave (auth/plugin.ts).
+      config: { allowedDuringPasswordChange: true },
       schema: {
         body: changePasswordBody,
         response: { 204: z.null().describe('No content'), ...errors, 422: errorResponse },

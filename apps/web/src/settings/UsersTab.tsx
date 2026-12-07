@@ -111,6 +111,9 @@ export function UsersTab() {
                 }
               : backToList
           }
+          mayManageAccess={
+            me.data?.profile.isAdministrator === true && openPerson.id !== me.data.id
+          }
           onBack={backToList}
         />
       )}

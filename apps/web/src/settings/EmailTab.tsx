@@ -56,7 +56,7 @@ function EmailSettingsForm({ saved }: { saved: EmailSettingsResponse }) {
     },
   });
 
-  const problems = draftProblems(draft);
+  const problems = draftProblems(draft, saved);
   const hasChanges = isChanged(draft, saved);
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();

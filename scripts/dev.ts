@@ -2,8 +2,7 @@
 //
 // Reads `.env` when there is one. Without DATABASE_URL it starts a local PostgreSQL 17 whose data
 // stays in `.data/postgres` (git-ignored) on 127.0.0.1:5437 (RR_DEV_POSTGRES_PORT), never the
-// machine's own PostgreSQL. Without SESSION_SECRET it uses one kept in `.data/session-secret`, so
-// logins survive restarts; without RR_SECRETS_KEY, likewise one kept in `.data/secrets-key`
+// machine's own PostgreSQL. Without RR_SECRETS_KEY it uses one kept in `.data/secrets-key`
 // (development only: the SMTP password saved in Configurações › E-mail stays readable). Uploaded files go to `.data/files` unless RR_FILES_DIR is set. Then
 // it runs the migrations and starts the API (127.0.0.1:3000), the worker and the Vite dev server
 // (http://localhost:5173, `/api` proxied to the API).
@@ -48,11 +47,6 @@ async function prepareEnv(
   const env: NodeJS.ProcessEnv = { ...process.env };
   await mkdir(dataDir, { recursive: true });
 
-  if (!env.SESSION_SECRET) {
-    const file = `${dataDir}/session-secret`;
-    if (!existsSync(file)) await writeFile(file, randomBytes(32).toString('hex'), { mode: 0o600 });
-    env.SESSION_SECRET = (await readFile(file, 'utf8')).trim();
-  }
   if (!env.RR_SECRETS_KEY) {
     const file = `${dataDir}/secrets-key`;
     if (!existsSync(file)) await writeFile(file, randomBytes(32).toString('hex'), { mode: 0o600 });
@@ -64,6 +58,8 @@ async function prepareEnv(
   env.NODE_ENV ||= 'development';
   // The API runs in apps/api; without this its default would be apps/api/.data/files.
   env.RR_FILES_DIR ||= `${dataDir}/files`;
+  // The same folder `pnpm import:runrunit` uses, so Configurações › Importar continues its runs.
+  env.RR_RUNRUNIT_DIR ||= `${dataDir}/runrunit`;
   env.RR_MODELS_DIR ||= `${dataDir}/models`;
   if (checkApiPort) await assertApiPortAvailable(Number(env.PORT), env.HOST);
 

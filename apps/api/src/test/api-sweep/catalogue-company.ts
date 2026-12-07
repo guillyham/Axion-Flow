@@ -64,6 +64,23 @@ export const companyRoutes: RouteCase[] = [
     { invalid: 'takes no input' },
   ),
   route(
+    'POST /api/v1/users/:id/temporary-password',
+    [api('routes/account-recovery.regression.test.ts')],
+    async (w) => ({
+      url: `/users/${await personId(w)}/temporary-password`,
+      payload: { password: 'temporaria-da-varredura' },
+    }),
+    // Administrators only; the bot's profile pair is not a browser session.
+    outcomes('204 403 403 403 403 404'),
+  ),
+  route(
+    'DELETE /api/v1/users/:id/sessions',
+    [api('routes/account-recovery.regression.test.ts')],
+    async (w) => ({ url: `/users/${await personId(w)}/sessions` }),
+    outcomes('204 403 403 403 403 404'),
+    { invalid: 'takes no input' },
+  ),
+  route(
     'GET /api/v1/users/:id/work-schedule',
     [api('routes/work-schedules.test.ts')],
     async (w) => ({ url: `/users/${w.users.member.id}/work-schedule` }),

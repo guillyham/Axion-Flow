@@ -17,20 +17,29 @@ import { createUser, userActor } from '../commands/users.js';
 
 export const testConfig: Config = {
   databaseUrl: 'postgresql://unused-in-tests@127.0.0.1:1/unused',
-  sessionSecret: 'test-session-secret-0123456789-abcdefghij',
   publicUrl: 'http://localhost:5173',
   port: 3000,
   companyTimezone: 'America/Sao_Paulo',
   nodeEnv: 'test',
   // Never written: `buildTestApp` and the e2e server give each app a temporary folder of its own.
   filesDir: join(tmpdir(), 'rr-test-files'),
+  // Never written either: `buildTestApp` gives each app a temporary folder for the import.
+  runrunitDir: join(tmpdir(), 'rr-test-runrunit'),
   // A key for tests only (encrypts the SMTP password a test saves); never a real one.
   secretsKey: '0123456789abcdef'.repeat(4),
+  previousSecretsKeys: [],
   // Custom reports cannot run unless a test gives the reporting role's URL (buildTestApp).
   reportReaderDatabaseUrl: null,
   // The default of TRUST_PROXY. `app.inject` connects from 127.0.0.1, so a test can give the
   // client's address in X-Forwarded-For, or pass `remoteAddress` to connect from elsewhere.
   trustedProxies: ['loopback', 'uniquelocal'],
+  // The fake SMTP servers of the tests listen on 127.0.0.1. A test that checks the public-only
+  // rule builds its app with `smtpAllowPrivate: false`.
+  smtpAllowPrivate: true,
+  // Higher than the default 60: the tests' clock stands still, so every upload of a test file
+  // falls in one hour. upload-limits.regression.test.ts sets its own limits.
+  uploadsPerPersonPerHour: 1000,
+  uploadsCompanyMaxBytes: 20480 * 1024 * 1024,
 };
 
 /**
@@ -61,23 +70,39 @@ export type TestApp = {
 export async function buildTestApp(
   opts: {
     nodeEnv?: Config['nodeEnv'];
+    /** PUBLIC_URL; default `testConfig.publicUrl` (plain http on localhost). */
+    publicUrl?: string;
     db?: Db;
     secretsKey?: string | null;
     /** The reporting role's URL, so custom reports can run (REPORT_READER_DATABASE_URL). */
     reportReaderDatabaseUrl?: string;
-  } & Pick<AppDeps, 'live' | 'logStream' | 'customReportTimeoutMilliseconds'> = {},
+    /** RR_SMTP_ALLOW_PRIVATE; the tests' default is true (their fake SMTP servers are local). */
+    smtpAllowPrivate?: boolean;
+    uploadsPerPersonPerHour?: number;
+    uploadsCompanyMaxBytes?: number;
+  } & Pick<AppDeps, 'live' | 'logStream' | 'customReportTimeoutMilliseconds' | 'imports'> = {},
 ): Promise<TestApp> {
   const own = opts.db ? null : await createTestDb();
   const db = opts.db ?? own!.db;
   const filesDir = await makeTempDir('files');
+  const runrunitDir = await makeTempDir('runrunit');
   const config: Config = {
     ...testConfig,
     nodeEnv: opts.nodeEnv ?? 'test',
+    publicUrl: opts.publicUrl ?? testConfig.publicUrl,
     filesDir,
+    runrunitDir,
     ...(opts.secretsKey === undefined ? {} : { secretsKey: opts.secretsKey }),
     ...(opts.reportReaderDatabaseUrl === undefined
       ? {}
       : { reportReaderDatabaseUrl: opts.reportReaderDatabaseUrl }),
+    ...(opts.smtpAllowPrivate === undefined ? {} : { smtpAllowPrivate: opts.smtpAllowPrivate }),
+    ...(opts.uploadsPerPersonPerHour === undefined
+      ? {}
+      : { uploadsPerPersonPerHour: opts.uploadsPerPersonPerHour }),
+    ...(opts.uploadsCompanyMaxBytes === undefined
+      ? {}
+      : { uploadsCompanyMaxBytes: opts.uploadsCompanyMaxBytes }),
   };
 
   const start = Date.now();
@@ -101,6 +126,8 @@ export async function buildTestApp(
     guards,
     live: opts.live,
     logStream: opts.logStream,
+    // Tests never reach the real Runrun.it: without a fake, every request fails to connect.
+    imports: opts.imports ?? { runrunit: { fetch: noRealRunrunit } },
     ...(opts.customReportTimeoutMilliseconds === undefined
       ? {}
       : { customReportTimeoutMilliseconds: opts.customReportTimeoutMilliseconds }),
@@ -117,9 +144,15 @@ export async function buildTestApp(
     async close() {
       await app.close();
       await removeTempDir(filesDir);
+      await removeTempDir(runrunitDir);
       await own?.drop();
     },
   };
+}
+
+/** The `fetch` of a test app's import unless the test gives the fake Runrun.it. */
+async function noRealRunrunit(): Promise<Response> {
+  throw new TypeError('fetch failed');
 }
 
 /** A user as the tests know it: with the password, to log in. */

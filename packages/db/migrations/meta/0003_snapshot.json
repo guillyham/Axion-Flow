@@ -1,5 +1,5 @@
 {
-  "id": "1aa684b8-c721-45fd-9872-df394532217b",
+  "id": "adc2f2d8-7a56-4051-ba65-33d39dbe3de7",
   "prevId": "ca78bc48-091b-45bf-9854-7d63c0efbbc1",
   "version": "7",
   "dialect": "postgresql",
@@ -7995,13 +7995,6 @@
           "notNull": true,
           "default": false
         },
-        "is_setup_account": {
-          "name": "is_setup_account",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "locale": {
           "name": "locale",
           "type": "varchar(16) COLLATE rr_ci",
@@ -8044,26 +8037,16 @@
           "type": "timestamp (3) with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "is_password_change_required": {
+          "name": "is_password_change_required",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
-      "indexes": {
-        "users_setup_account_unique": {
-          "name": "users_setup_account_unique",
-          "columns": [
-            {
-              "expression": "company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"users\".\"is_setup_account\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "users_company_id_companies_id_fk": {
           "name": "users_company_id_companies_id_fk",

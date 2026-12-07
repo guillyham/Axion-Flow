@@ -6,6 +6,14 @@
 
 export type RunrunitBoardSummary = { id: number; name: string };
 
+/** Some selectors found no board: `selectors` names them. */
+export class NoBoardNamedError extends Error {
+  constructor(readonly selectors: string[]) {
+    super(`No board named: ${selectors.join(', ')}`);
+    this.name = 'NoBoardNamedError';
+  }
+}
+
 const RANGE = /^(.*?)(\d+)\.\.(\d+)$/;
 
 /** The board names a selector stands for, or its id when it is only digits. */
@@ -46,7 +54,7 @@ export function chooseBoards(
     if (board) chosen.set(board.id, board);
     else missing.push(wanted);
   }
-  if (missing.length > 0) throw new Error(`No board named: ${missing.join(', ')}`);
+  if (missing.length > 0) throw new NoBoardNamedError(missing);
   return [...chosen.values()];
 }
 

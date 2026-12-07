@@ -195,6 +195,22 @@ for this check: it cannot read tables. Delete the decrypted copies afterwards.
 Database/network/OS updates, storage encryption, audit logging and backup retention remain operator
 responsibilities. No production import, Docker run or TLS deployment has been performed here.
 
+## Changing RR_SECRETS_KEY
+
+`RR_SECRETS_KEY` encrypts the secrets the database keeps: the SMTP password, profile and bot API
+tokens and webhook signing secrets. Each stored value names the key that wrote it and is bound to
+its own row, so a value copied onto another row does not open. To replace the key (for example
+when it may have been seen):
+
+1. Generate a new one (`openssl rand -hex 32`). Set it as `RR_SECRETS_KEY` and put the old one in
+   `RR_SECRETS_KEY_PREVIOUS`, on the API and the worker, then restart both. Existing secrets keep
+   working; everything saved from then on uses the new key.
+2. Replace the secrets themselves, since whoever saw the old key may have read them: type the SMTP
+   password again in Configurações › E-mail, regenerate the profile and bot API credentials, and
+   create the webhooks' signing secrets again (changing a webhook's URL makes a new one).
+3. Once every secret was saved again, remove `RR_SECRETS_KEY_PREVIOUS` and restart. A value still
+   under the old key then answers as unreadable (`password_unreadable` in the e-mail test).
+
 ## Enabling local meaning search
 
 1. Install pgvector on PostgreSQL **17 or newer**, then `CREATE EXTENSION vector` as an administrator before

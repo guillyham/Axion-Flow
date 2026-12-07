@@ -5,6 +5,7 @@ import {
   idParams,
   pageOf,
   pageQuery,
+  temporaryPasswordBody,
   updateUserBody,
   userResponse,
   type UserResponse,
@@ -18,9 +19,11 @@ import { executeCommand } from '../commands/bus.js';
 import { profileColumns, profileResponseOf } from '../commands/profile-fields.js';
 import { deleteSetupAccount } from '../commands/setup-account.js';
 import { updateUser } from '../commands/user-edit.js';
-import { createUser } from '../commands/users.js';
+import { createUser, endSessions, resetPassword } from '../commands/users.js';
 import { errorResponse } from '../http/errors.js';
 import { afterCursor, pageResponse, parsePage } from '../http/pagination.js';
+
+const noContent = z.null().describe('No content');
 
 type UserRow = Awaited<ReturnType<ReturnType<typeof selectUsers>['execute']>>[number];
 
@@ -156,16 +159,16 @@ export const userRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
   );
 
   // Configurações › Usuários › Excluir: deletes install.sh's `admin` / `admin` for good
-  // (`people.deactivate`; commands/setup-account.ts). Anybody else â†’ 422 `not_setup_account`: people
-  // are deactivated. No other active Administrador â†’ 422 `last_administrator`; rows of its own it
-  // would leave behind â†’ 409 `setup_account_in_use`. Deleting oneself ends one's sessions.
+  // (`people.deactivate`; commands/setup-account.ts). Anybody else: 422 `not_setup_account`,
+  // people are deactivated. No other active Administrador: 422 `last_administrator`. Rows of its
+  // own it would leave behind: 409 `setup_account_in_use`. Deleting oneself ends one's sessions.
   app.delete(
     '/users/:id',
     {
       schema: {
         params: idParams,
         response: {
-          204: z.null().describe('No content'),
+          204: noContent,
           401: errorResponse,
           403: errorResponse,
           404: errorResponse,
@@ -179,6 +182,53 @@ export const userRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
       await executeCommand(db, { actor, now: now() }, deleteSetupAccount, {
         id: request.params.id,
       });
+      return reply.code(204).send(null);
+    },
+  );
+
+  // Configurações › Usuários › Redefinir senha, for administrators (403 for everybody else): the
+  // person gets the temporary password, is signed out everywhere, and must choose their own at
+  // their next login. Only from a browser session: an API token cannot take over an account.
+  app.post(
+    '/users/:id/temporary-password',
+    {
+      config: { requiresBrowserSession: true },
+      schema: {
+        params: idParams,
+        body: temporaryPasswordBody,
+        response: {
+          204: noContent,
+          400: errorResponse,
+          401: errorResponse,
+          403: errorResponse,
+          404: errorResponse,
+        },
+      },
+    },
+    async (request, reply) => {
+      const actor = requireActor(request);
+      await executeCommand(db, { actor, now: now() }, resetPassword, {
+        userId: request.params.id,
+        password: request.body.password,
+      });
+      return reply.code(204).send(null);
+    },
+  );
+
+  // Configurações › Usuários › Encerrar sessões, for administrators: signs the person out
+  // everywhere, password unchanged. Only from a browser session, like the reset.
+  app.delete(
+    '/users/:id/sessions',
+    {
+      config: { requiresBrowserSession: true },
+      schema: {
+        params: idParams,
+        response: { 204: noContent, 401: errorResponse, 403: errorResponse, 404: errorResponse },
+      },
+    },
+    async (request, reply) => {
+      const actor = requireActor(request);
+      await executeCommand(db, { actor, now: now() }, endSessions, { userId: request.params.id });
       return reply.code(204).send(null);
     },
   );

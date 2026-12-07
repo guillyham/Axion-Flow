@@ -1,5 +1,5 @@
 // Route catalogue: the system routes, signing in and out, the caller's own account ("Meu perfil"),
-// notifications, search, the error registry, e-mail settings and the integration endpoints.
+// notifications, search, the error registry, e-mail settings, imports and the integration endpoints.
 // Outcomes columns: admin, member, guest, follower, bot, stranger (see route-case.ts).
 import { TEST_PASSWORD } from '../helpers.js';
 import { outcomes, route, type RouteCase, type UncalledRoute } from './route-case.js';
@@ -335,6 +335,48 @@ export const accountRoutes: RouteCase[] = [
     outcomes('200 404 404 404 403 200'),
   ),
   route(
+    'GET /api/v1/company/imports',
+    [api('routes/imports.test.ts')],
+    async () => ({ url: '/company/imports' }),
+    // The bot calls with its App-Key / User-Token pair: imports need a browser session.
+    outcomes('200 404 404 404 403 200'),
+    { invalid: 'takes no input' },
+  ),
+  route(
+    'GET /api/v1/company/imports/runrunit',
+    [api('routes/imports.test.ts')],
+    async () => ({ url: '/company/imports/runrunit' }),
+    outcomes('200 404 404 404 403 200'),
+    { invalid: 'takes no input' },
+  ),
+  route(
+    // The sweep never reaches Runrun.it: the test app's import cannot connect, so an
+    // administrator's start is refused after the credentials check. imports.test.ts runs real
+    // imports against the fake Runrun.it.
+    'POST /api/v1/company/imports/runrunit',
+    [api('routes/imports.test.ts')],
+    async () => ({
+      url: '/company/imports/runrunit',
+      payload: {
+        appKey: 'chave-da-varredura',
+        userToken: 'token-da-varredura',
+        stages: ['users'],
+        boards: null,
+        refresh: false,
+        initialPassword: null,
+      },
+    }),
+    outcomes('422 404 404 404 403 422'),
+  ),
+  route(
+    // No import is going during the sweep: Parar has nothing to stop.
+    'POST /api/v1/company/imports/stop',
+    [api('routes/imports.test.ts')],
+    async () => ({ url: '/company/imports/stop' }),
+    outcomes('409 404 404 404 403 409'),
+    { invalid: 'takes no input' },
+  ),
+  route(
     'GET /api/v1/api-tokens',
     [api('auth/auth.test.ts'), api('auth/token-scopes.regression.test.ts')],
     async () => ({ url: '/api-tokens' }),
@@ -375,17 +417,18 @@ export const accountRoutes: RouteCase[] = [
   ),
   route(
     'GET /api/v1/mcp',
-    [api('routes/mcp.test.ts')],
-    // Without a session id there is no stream to open: the transport refuses at once.
+    [api('routes/mcp.test.ts'), api('routes/mcp-bounds.regression.test.ts')],
+    // POST only: a bot's GET would open a stream, so it is refused at once.
     async () => ({ url: '/mcp' }),
-    outcomes('404 404 404 404 406 404'),
+    outcomes('404 404 404 404 405 404'),
     { invalid: 'takes no input' },
   ),
   route(
     'DELETE /api/v1/mcp',
-    [api('routes/api-sweep-gaps.test.ts')],
+    [api('routes/api-sweep-gaps.test.ts'), api('routes/mcp-bounds.regression.test.ts')],
+    // Stateless: there is no session to end.
     async () => ({ url: '/mcp' }),
-    outcomes('404 404 404 404 200 404'),
+    outcomes('404 404 404 404 405 404'),
     { invalid: 'takes no input' },
   ),
   route(

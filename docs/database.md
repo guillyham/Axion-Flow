@@ -762,7 +762,7 @@ minúsculas, só com letras sem acento, números, `.`, `-` e `_` (por exemplo `a
 | `created_at`      | Quando a pessoa foi cadastrada.                                         |
 | `company_name`    | A empresa.                                                              |
 | `user_id`, `company_id` | Códigos para juntar com outras visões.                            |
-| `is_setup_account` | "Sim" para o usuário `admin` que o `install.sh` cria no primeiro acesso: ele só cadastra pessoas e é excluído de vez quando a empresa tem um administrador próprio. "Não" para todos os outros. Desde `0003_setup_account.sql`. |
+| `is_setup_account` | "Sim" para o usuário `admin` que o `install.sh` cria no primeiro acesso: ele só cadastra pessoas e é excluído de vez quando a empresa tem um administrador próprio. "Não" para todos os outros. Desde `0004_setup_account.sql`. |
 
 `job_title`, `works_here_since` e `birthday` existiram só entre `0037_my_profile.sql` e
 `0038_remove_profile_details.sql`, que os tirou junto com Cargo, Na empresa desde, Telefone e
@@ -1351,6 +1351,17 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   empresa desde); `0038_remove_profile_details.sql` os tirou no mesmo dia, a pedido do usuário.
   Eventos `user.updated` antigos ainda podem ter `jobTitle`, `phoneNumber`, `birthDate` e
   `worksHereSince`: o histórico não muda.
+- `users.is_password_change_required` (criada em `0003_password_change_required.sql`): `true`
+  depois que um administrador deu uma senha temporária à pessoa em Configurações › Usuários ›
+  Acesso (evento `user.password_reset`, sem a senha); volta a `false` quando ela escolhe a sua
+  (`user.password_changed`). Enquanto for `true`, a sessão dela só serve para trocar a senha. Não
+  aparece em nenhuma visão `report_*`: é um estado da conta, não algo que se conta numa planilha.
+- `users.is_setup_account` (criada em `0004_setup_account.sql`): `true` só no usuário `admin`
+  que o `install.sh` cria (evento `user.setup_account_marked`), no máximo um por empresa (índice
+  único parcial `users_setup_account_unique`). Ele só cadastra pessoas e é a única pessoa que se
+  exclui de vez: Configurações › Usuários › Excluir apaga a linha e as dele (sessões, jornada,
+  folgas, equipes, notificações) e grava `user.deleted`; os eventos antigos ficam. `report_people`
+  mostra a coluna `is_setup_account`.
 - `time_entries`: os períodos de tempo (spec §15, §24), lidos em `report_time_entries`.
   `source` (`timer`, `manual` ou `imported`), `started_at` e `ended_at` (UTC; vazios fora do
   cronômetro), `worked_on` (o dia, no fuso da empresa), `duration_seconds` (negativo só num ajuste

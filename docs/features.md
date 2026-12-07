@@ -17,6 +17,7 @@ Portuguese (pt-BR) today, so screen and button names are given as they appear.
 - [Attachments and upload limits](#attachments-and-upload-limits)
 - [Teams and who may join them](#teams-and-who-may-join-them)
 - [Live updates](#live-updates)
+- [Importing from another system](#importing-from-another-system)
 
 ## Boards, columns and sprints
 
@@ -181,7 +182,7 @@ board. Delivered and aborted tasks keep their recorded clocks, without play cont
 Each person has one permission profile (Configurações › Perfis), which decides what they may do.
 A company administrator is a person on the built-in Administrador (P.O.) profile: moving someone
 to another profile takes away everything only administrators see and do, such as every board,
-E-mail and Erros, on their very next request. The person's role (Administrador, Gestor, Membro,
+E-mail, Importar and Erros, on their very next request. The person's role (Administrador, Gestor, Membro,
 Convidado) follows the profile: Administrador only on that profile, a built-in profile's own role,
 and on a profile the company made, the role they had, with Membro for a former Administrador.
 
@@ -223,6 +224,12 @@ browser checks before uploading, and the API enforces the limit while streaming 
 partial files on rejection. Profile photos have their own 5 MB limit. Here MB means
 1024 × 1024 bytes.
 
+Two more limits keep one account from filling the server's disk. One person may upload 60 files
+an hour (`RR_UPLOADS_PER_HOUR`); past that the upload answers `429 rate_limited` and the screen
+says to wait. The company's attachments may take 20 GB in all (`RR_UPLOADS_COMPANY_MAX_MB`, in MB;
+`0` for no limit); a file that would go over is refused with `413 upload_quota_exceeded` and not
+kept. Copies of one file (a comment copied to the main task, a cloned task) count once.
+
 ## Teams and who may join them
 
 A team opens its boards (Quadros › ⋯ › Configurações › Geral › Acesso) and its chosen projects
@@ -248,3 +255,35 @@ Every screen shows current data without a reload, whoever made the change: the A
 to open browsers over a WebSocket (`/api/v1/live`), and every reload still applies the same
 visibility rules. How it works, and which events refresh which screens:
 [live-updates.md](live-updates.md).
+
+## Importing from another system
+
+**Configurações › Importar** (administrators only) brings a company's data over from another
+system. It lists the systems it reads; **Runrun.it** is the only one today, and each opens in
+place of the list, with **← Importar** to go back. See
+[importing-from-runrunit.md](importing-from-runrunit.md).
+
+- **App Key** and **Token do usuário** are a Runrun.it administrator's. They go with **Importar**
+  only and stay in the server's memory for that run: never saved, logged or shown again, so no
+  `RR_SECRETS_KEY` is needed. Importar first checks them with one small request and says plainly
+  when Runrun.it refuses them.
+- **O que importar** has a switch per stage, in four groups (Pessoas, Clientes e projetos,
+  Quadros, Tarefas), all on at first. A stage needs others first (a team needs its people; a task
+  its people, project, type and board; descriptions and comments their tasks): switching it on
+  switches those on too and says so, unless an earlier run imported them, and a needed stage
+  cannot be switched off. Each switch shows how many records earlier runs brought in.
+- **Quadros**: all, or only some, named as `--boards` takes them (a name, a Runrun.it number, or a
+  range such as `Sprint 150..161`). **Buscar tudo de novo no Runrun.it** is `--refresh`.
+- **Senha inicial** (optional, with Pessoas on): given to every imported person without a password,
+  who must change it at the first sign-in; people with a password keep theirs. It is held for the
+  run only, like the credentials, and each one given is recorded as a password reset by the
+  administrator. The finished run says how many people got it.
+- The form fills the left; on the right, in view while the form scrolls, **Importar agora** (what
+  the run will bring, Buscar tudo de novo, Importar) and the run going now or the last one. On a
+  narrow window it is one column: the run above the form, Importar below.
+  What each part is for is behind its **?**, as in the other Configurações sections.
+- One import runs at a time on the server, in the API process. While it runs the panel shows the
+  stage, the tasks done of the task-by-task stages, the requests made and the most time left (from
+  the half second between requests), with **Parar**. A 429 from Runrun.it stops it and says that
+  importing again continues where it stopped; so do Parar and a server restart (the credentials
+  are typed again then). A finished run shows a summary per stage.

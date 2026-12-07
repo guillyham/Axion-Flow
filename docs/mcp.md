@@ -15,6 +15,8 @@ Keep real values out of shared configuration, terminal history, logs and this re
 HTTP uses `https://your-host/api/v1/mcp` and the corresponding `App-Key` / `User-Token` headers.
 The endpoint supports stateless Streamable HTTP with JSON responses, no resumable sessions,
 server push, OAuth or old HTTP+SSE transport. GET/DELETE return 405 after authentication.
+Each POST carries one JSON-RPC message (a batch gets 400), its body is at most 64 KiB (413), and
+one bot may send 120 requests a minute; past that the endpoint answers 429 until the next minute.
 Origin must be absent or the configured PUBLIC_URL origin; Host must match that installation
 (loopback development/test hosts are also accepted). A reverse proxy must preserve Host.
 

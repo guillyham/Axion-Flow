@@ -85,3 +85,12 @@ export const changePasswordBody = z.strictObject({
   newPassword: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
 });
 export type ChangePasswordBody = z.input<typeof changePasswordBody>;
+
+/**
+ * `POST /users/:id/temporary-password`: Configurações › Usuários › Redefinir senha. The temporary
+ * password the administrator gives the person, who must change it at their next login.
+ */
+export const temporaryPasswordBody = z.strictObject({
+  password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
+});
+export type TemporaryPasswordBody = z.input<typeof temporaryPasswordBody>;

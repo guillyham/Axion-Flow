@@ -5,6 +5,10 @@
 // The password arrives here already encrypted (the route does it with RR_SECRETS_KEY, see
 // secrets.ts), so the command never holds it in the clear, and its event records only that the
 // password changed, never the value.
+//
+// The saved password belongs to the server it was typed for: moving the gateway (host, port or
+// Segurança) without typing it again would send it to the new server. So such a move with a login
+// is refused (`password_required`), and without a login the saved password is cleared.
 import { canManageEmailSettings, companyEmailSettings, type Db, type Tx } from '@rr/db';
 import { AppError, saveEmailSettingsBody, type EmailSettingsResponse } from '@rr/shared';
 import { eq } from 'drizzle-orm';
@@ -125,7 +129,8 @@ export const saveEmailSettings = defineCommand({
 
     const { settings } = input;
     const oldPassword = existing?.smtpPasswordEncrypted ?? null;
-    const newPassword = nextPassword(oldPassword, input.password);
+    const change = passwordChangeForMove(existing, settings, input.password);
+    const newPassword = nextPassword(oldPassword, change);
     const next: EmailSettingsRow = {
       companyId,
       isEnabled: settings.isEnabled,
@@ -142,7 +147,7 @@ export const saveEmailSettings = defineCommand({
     };
 
     const fields = differences(existing ? eventFieldsOf(existing) : null, eventFieldsOf(next));
-    const password = passwordEventValue(oldPassword, newPassword, input.password);
+    const password = passwordEventValue(oldPassword, newPassword, change);
     const nothingChanged = Object.keys(fields.after).length === 0 && password === 'unchanged';
     if (existing && nothingChanged) return existing;
 
@@ -163,6 +168,31 @@ export const saveEmailSettings = defineCommand({
     return next;
   },
 });
+
+type ConnectionFields = { host: string; port: number; security: EmailSettingsRow['smtpSecurity'] };
+
+function movesServer(existing: EmailSettingsRow, settings: ConnectionFields): boolean {
+  return (
+    existing.smtpHost !== settings.host ||
+    existing.smtpPort !== settings.port ||
+    existing.smtpSecurity !== settings.security
+  );
+}
+
+/**
+ * Keeping the saved password is allowed only while the gateway stays on the same server. A move
+ * with a login needs the password typed again; a move to a server without login clears it.
+ */
+function passwordChangeForMove(
+  existing: EmailSettingsRow | undefined,
+  settings: ConnectionFields & { username: string | null },
+  change: PasswordChange,
+): PasswordChange {
+  if (change.kind !== 'keep') return change;
+  if (!existing?.smtpPasswordEncrypted || !movesServer(existing, settings)) return change;
+  if (settings.username === null) return { kind: 'remove' };
+  throw new AppError('password_required', 422);
+}
 
 function nextPassword(old: string | null, change: PasswordChange): string | null {
   if (change.kind === 'replace') return change.encrypted;
