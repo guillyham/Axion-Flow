@@ -31,7 +31,31 @@ test('parses a valid env', () => {
     secretsKey: null,
     reportReaderDatabaseUrl: null,
     trustedProxies: ['loopback', 'uniquelocal'],
+    smtpAllowPrivate: false,
+    uploadsPerPersonPerHour: 60,
+    uploadsCompanyMaxBytes: 20480 * 1024 * 1024,
   });
+});
+
+test('the SMTP gateway may be private and the upload limits change only when set', () => {
+  const c = loadConfig({
+    ...validEnv,
+    RR_SMTP_ALLOW_PRIVATE: 'true',
+    RR_UPLOADS_PER_HOUR: '10',
+    RR_UPLOADS_COMPANY_MAX_MB: '0',
+  });
+
+  expect(c).toMatchObject({
+    smtpAllowPrivate: true,
+    uploadsPerPersonPerHour: 10,
+    uploadsCompanyMaxBytes: 0,
+  });
+  expect(() => loadConfig({ ...validEnv, RR_UPLOADS_PER_HOUR: '0' })).toThrow(
+    /RR_UPLOADS_PER_HOUR/,
+  );
+  expect(() => loadConfig({ ...validEnv, RR_SMTP_ALLOW_PRIVATE: 'yes' })).toThrow(
+    /RR_SMTP_ALLOW_PRIVATE/,
+  );
 });
 
 test('TRUST_PROXY names the proxies whose X-Forwarded-For is believed; private networks by default', () => {

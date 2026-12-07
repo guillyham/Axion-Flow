@@ -21,3 +21,14 @@ test('the server words are kept, with the password blanked should a server echo 
 
   expect(result).toEqual({ problem: 'auth_failed', detail: '535 bad login for ***' });
 });
+
+test('only a mail server reply is shown: other words a port or a socket sends are not', () => {
+  const banner = smtpProblem({ code: 'EPROTOCOL', response: 'SSH-2.0-OpenSSH_9.6' }, null);
+  const socket = smtpProblem(
+    { code: 'ESOCKET', message: 'connect ECONNREFUSED 10.0.0.5:22' },
+    null,
+  );
+
+  expect(banner.detail).toBeNull();
+  expect(socket).toEqual({ problem: 'connection_failed', detail: null });
+});

@@ -22,7 +22,8 @@ export type EmailSettingsProblem =
   | 'port_invalid'
   | 'sender_name_missing'
   | 'sender_address_invalid'
-  | 'reply_to_invalid';
+  | 'reply_to_invalid'
+  | 'password_required';
 
 /** Loose on purpose: the server has the last word, this only catches typing slips. */
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -55,7 +56,23 @@ function portNumber(port: string): number | null {
   return value >= 1 && value <= 65535 ? value : null;
 }
 
-export function draftProblems(draft: EmailSettingsDraft): EmailSettingsProblem[] {
+/**
+ * The saved password stays with the server it was typed for: moving the gateway (host, port or
+ * Segurança) with a login needs it typed again, as the server insists (`password_required`).
+ */
+function needsPasswordAgain(draft: EmailSettingsDraft, saved: EmailSettingsResponse): boolean {
+  if (!saved.hasPassword || draft.newPassword !== '' || draft.username.trim() === '') return false;
+  return (
+    draft.host.trim() !== saved.host ||
+    portNumber(draft.port) !== saved.port ||
+    draft.security !== saved.security
+  );
+}
+
+export function draftProblems(
+  draft: EmailSettingsDraft,
+  saved?: EmailSettingsResponse,
+): EmailSettingsProblem[] {
   const problems: EmailSettingsProblem[] = [];
   const host = draft.host.trim();
   if (host === '') problems.push('host_missing');
@@ -65,6 +82,7 @@ export function draftProblems(draft: EmailSettingsDraft): EmailSettingsProblem[]
   if (!isEmailAddress(draft.senderAddress)) problems.push('sender_address_invalid');
   const replyTo = draft.replyToAddress.trim();
   if (replyTo !== '' && !isEmailAddress(replyTo)) problems.push('reply_to_invalid');
+  if (saved && needsPasswordAgain(draft, saved)) problems.push('password_required');
   return problems;
 }
 

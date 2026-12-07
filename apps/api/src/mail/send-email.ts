@@ -6,10 +6,21 @@
 //
 // Sending is network work, so it never runs inside a command (commands/bus.ts); a feature that
 // e-mails after a change should do it from the worker, after the change committed.
+//
+// The gateway's host goes through the same address rule as webhooks (net/public-address.ts): it
+// is resolved once, refused when it is private or local unless RR_SMTP_ALLOW_PRIVATE allows it,
+// and Nodemailer connects to that pinned address, checking the certificate against the host name.
+import { isIP } from 'node:net';
 import type { Db } from '@rr/db';
 import type { Config, TestEmailResponse } from '@rr/shared';
 import { createTransport } from 'nodemailer';
 import { readEmailSettingsRow, type EmailSettingsRow } from '../commands/email-settings.js';
+import {
+  AddressNotAllowedError,
+  resolvePublicHost,
+  type HostLookup,
+  type PinnedAddress,
+} from '../net/public-address.js';
 import { decryptSecret, SecretUnreadableError } from '../secrets.js';
 import { smtpProblem } from './smtp-problem.js';
 
@@ -17,7 +28,12 @@ export type EmailMessage = { to: string; subject: string; text: string; html?: s
 
 export type SendEmailResult = TestEmailResponse;
 
-export type SendEmailDeps = { db: Db; config: Pick<Config, 'secretsKey'> };
+export type SendEmailDeps = {
+  db: Db;
+  config: Pick<Config, 'secretsKey' | 'smtpAllowPrivate'>;
+  /** Tests only: answers DNS instead of the system resolver. */
+  lookup?: HostLookup;
+};
 
 /** How long to wait for the server before giving up, so a test send never hangs the panel. */
 const CONNECTION_TIMEOUT_MS = 10_000;
@@ -28,9 +44,11 @@ const SOCKET_TIMEOUT_MS = 20_000;
  * `starttls` insists on the upgrade (`requireTLS`), so a server that cannot do it fails instead
  * of sending the password in the clear; `ssl_tls` is TLS from the first byte (`secure`).
  */
-function transportOptions(row: EmailSettingsRow, password: string | null) {
+function transportOptions(row: EmailSettingsRow, pinned: PinnedAddress, password: string | null) {
   return {
-    host: row.smtpHost,
+    host: pinned.address,
+    // The certificate and SNI are for the name that was typed, not the pinned address.
+    ...(isIP(row.smtpHost.replace(/^\[|\]$/g, '')) === 0 ? { servername: row.smtpHost } : {}),
     port: row.smtpPort,
     secure: row.smtpSecurity === 'ssl_tls',
     requireTLS: row.smtpSecurity === 'starttls',
@@ -74,7 +92,20 @@ export async function sendEmail(
     return { sent: false, problem: 'password_unreadable', detail: null };
   }
 
-  const transport = createTransport(transportOptions(row, password));
+  let pinned: PinnedAddress;
+  try {
+    pinned = await resolvePublicHost(row.smtpHost, {
+      allowPrivate: deps.config.smtpAllowPrivate,
+      ...(deps.lookup ? { lookup: deps.lookup } : {}),
+    });
+  } catch (error) {
+    if (error instanceof AddressNotAllowedError) {
+      return { sent: false, problem: 'address_not_allowed', detail: null };
+    }
+    return { sent: false, problem: 'connection_failed', detail: null };
+  }
+
+  const transport = createTransport(transportOptions(row, pinned, password));
   try {
     await transport.sendMail({
       from: { name: row.senderName, address: row.senderAddress },

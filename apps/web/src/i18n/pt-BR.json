@@ -633,7 +633,9 @@
       "secrets_key_missing": "O servidor não tem a chave RR_SECRETS_KEY configurada, então não pode guardar senhas ou credenciais.",
       "custom_reports_unavailable": "Este servidor não executa relatórios personalizados agora.",
       "report_query_failed": "O banco de dados recusou a consulta.",
-      "custom_report_sql_refused": "Esta consulta não pode ser um relatório personalizado."
+      "custom_report_sql_refused": "Esta consulta não pode ser um relatório personalizado.",
+      "password_required": "O servidor de e-mail mudou: digite a senha de novo para salvar.",
+      "upload_quota_exceeded": "A empresa não tem mais espaço para arquivos. Peça a quem cuida do servidor para liberar espaço."
     }
   },
   "nav": {
@@ -2921,7 +2923,8 @@
         "port_invalid": "A porta deve ser um número de 1 a 65535.",
         "sender_name_missing": "Informe o nome do remetente.",
         "sender_address_invalid": "O e-mail do remetente não é um endereço válido.",
-        "reply_to_invalid": "O e-mail de Responder para não é um endereço válido."
+        "reply_to_invalid": "O e-mail de Responder para não é um endereço válido.",
+        "password_required": "O servidor mudou: digite a senha de novo. A senha salva só vale para o servidor em que foi digitada."
       },
       "testTitle": "Enviar e-mail de teste",
       "testTo": "Enviar para",
@@ -2934,6 +2937,7 @@
         "not_configured": "Ainda não há servidor de e-mail salvo.",
         "disabled": "O envio de e-mails está desativado.",
         "password_unreadable": "Não foi possível ler a senha salva (a chave RR_SECRETS_KEY do servidor mudou). Digite a senha de novo e salve.",
+        "address_not_allowed": "Este servidor de e-mail está em um endereço interno, e o sistema só envia para endereços públicos. Quem cuida do servidor pode liberar com RR_SMTP_ALLOW_PRIVATE.",
         "connection_failed": "Não foi possível conectar ao servidor. Confira o servidor e a porta.",
         "timed_out": "O servidor demorou demais para responder. Confira o servidor e a porta.",
         "tls_failed": "A conexão segura falhou. Confira a Segurança: a porta 587 costuma usar STARTTLS e a 465, SSL/TLS.",

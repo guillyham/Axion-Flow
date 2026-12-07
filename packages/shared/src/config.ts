@@ -29,6 +29,19 @@ export type Config = {
    * of the connection. Default `loopback` and `uniquelocal`.
    */
   trustedProxies: string[];
+  /**
+   * RR_SMTP_ALLOW_PRIVATE: whether the company's SMTP gateway may be on a private or local
+   * address (a relay on the same network). Off by default: like webhooks, e-mail goes only to
+   * public addresses, so the gateway settings cannot reach the server's own network.
+   */
+  smtpAllowPrivate: boolean;
+  /** RR_UPLOADS_PER_HOUR: how many files one person may upload in an hour (default 60). */
+  uploadsPerPersonPerHour: number;
+  /**
+   * RR_UPLOADS_COMPANY_MAX_MB: the most the company's attachments may take on disk, in MB
+   * (1024 × 1024 bytes; default 20480, 20 GB), as bytes here. 0: no limit.
+   */
+  uploadsCompanyMaxBytes: number;
 };
 
 function hasProtocol(value: string, protocols: readonly string[]): boolean {
@@ -49,6 +62,14 @@ function isTimeZone(value: string): boolean {
 }
 
 const required = { error: 'is required' };
+
+/** A whole number from `min` up, given as digits. */
+function wholeNumber(min: number) {
+  return z
+    .string()
+    .refine((v) => /^\d+$/.test(v) && Number(v) >= min, `must be a whole number from ${min} up`)
+    .transform(Number);
+}
 
 const PROXY_NETWORK_NAMES = ['loopback', 'linklocal', 'uniquelocal'];
 
@@ -129,6 +150,12 @@ const envSchema = z.object({
       'must be none, or a comma-separated list of proxy addresses or networks (like ' +
         '172.18.0.0/16, at most /8 wide) or the names loopback, linklocal and uniquelocal',
     ),
+  RR_SMTP_ALLOW_PRIVATE: z
+    .enum(['true', 'false'], { error: 'must be true or false' })
+    .default('false')
+    .transform((v) => v === 'true'),
+  RR_UPLOADS_PER_HOUR: wholeNumber(1).default(60),
+  RR_UPLOADS_COMPANY_MAX_MB: wholeNumber(0).default(20480),
 });
 
 type EnvName = keyof typeof envSchema.shape;
@@ -174,5 +201,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     secretsKey: e.RR_SECRETS_KEY ?? null,
     reportReaderDatabaseUrl: e.REPORT_READER_DATABASE_URL ?? null,
     trustedProxies: e.TRUST_PROXY,
+    smtpAllowPrivate: e.RR_SMTP_ALLOW_PRIVATE,
+    uploadsPerPersonPerHour: e.RR_UPLOADS_PER_HOUR,
+    uploadsCompanyMaxBytes: e.RR_UPLOADS_COMPANY_MAX_MB * 1024 * 1024,
   };
 }

@@ -1,17 +1,18 @@
 // Resolve once per attempt, refuse non-public destinations, and connect only to that pinned answer.
 import { createHmac } from 'node:crypto';
-import { lookup as dnsLookup } from 'node:dns/promises';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { isIP } from 'node:net';
-import ipaddr from 'ipaddr.js';
+import {
+  resolvePublicHost,
+  systemLookup,
+  type HostLookup,
+} from '@rr/api/src/net/public-address.js';
 import { webhookUrlAllowed } from '@rr/shared';
 
-type Address = { address: string; family: number };
 export type WebhookNetworkOptions = {
   nodeEnv: string;
   allowPrivate: boolean;
-  lookup?: (hostname: string) => Promise<Address[]>;
+  lookup?: HostLookup;
   signal?: AbortSignal;
 };
 
@@ -28,18 +29,12 @@ export async function withinWebhookDeadline<T>(work: Promise<T>, signal?: AbortS
 export async function resolveWebhookTarget(value: string, options: WebhookNetworkOptions) {
   if (!webhookUrlAllowed(value, options.nodeEnv)) throw new Error('Webhook URL is not permitted');
   const url = new URL(value);
-  const hostname = url.hostname.replace(/^\[|\]$/g, '');
-  const lookup = options.lookup ?? ((host) => dnsLookup(host, { all: true, verbatim: true }));
-  const addresses = await withinWebhookDeadline(lookup(hostname), options.signal);
-  if (!addresses.length || addresses.length > 64) throw new Error('Webhook DNS answer is invalid');
-  for (const address of addresses) {
-    if (!isIP(address.address)) throw new Error('Webhook DNS answer is invalid');
-    if (!options.allowPrivate && ipaddr.process(address.address).range() !== 'unicast') {
-      throw new Error('Webhook destination is not a public address');
-    }
-  }
-  const address = addresses[0]!;
-  return { url, address: address.address, family: isIP(address.address) as 4 | 6 };
+  const lookup = options.lookup ?? systemLookup;
+  const pinned = await resolvePublicHost(url.hostname, {
+    allowPrivate: options.allowPrivate,
+    lookup: (hostname) => withinWebhookDeadline(lookup(hostname), options.signal),
+  });
+  return { url, ...pinned };
 }
 
 export async function sendWebhook(

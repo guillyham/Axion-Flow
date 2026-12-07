@@ -31,6 +31,11 @@ export const testConfig: Config = {
   // The default of TRUST_PROXY. `app.inject` connects from 127.0.0.1, so a test can give the
   // client's address in X-Forwarded-For, or pass `remoteAddress` to connect from elsewhere.
   trustedProxies: ['loopback', 'uniquelocal'],
+  // The fake SMTP servers of the tests listen on 127.0.0.1. A test that checks the public-only
+  // rule builds its app with `smtpAllowPrivate: false`.
+  smtpAllowPrivate: true,
+  uploadsPerPersonPerHour: 60,
+  uploadsCompanyMaxBytes: 20480 * 1024 * 1024,
 };
 
 /**
@@ -65,6 +70,10 @@ export async function buildTestApp(
     secretsKey?: string | null;
     /** The reporting role's URL, so custom reports can run (REPORT_READER_DATABASE_URL). */
     reportReaderDatabaseUrl?: string;
+    /** RR_SMTP_ALLOW_PRIVATE; the tests' default is true (their fake SMTP servers are local). */
+    smtpAllowPrivate?: boolean;
+    uploadsPerPersonPerHour?: number;
+    uploadsCompanyMaxBytes?: number;
   } & Pick<AppDeps, 'live' | 'logStream' | 'customReportTimeoutMilliseconds'> = {},
 ): Promise<TestApp> {
   const own = opts.db ? null : await createTestDb();
@@ -78,6 +87,13 @@ export async function buildTestApp(
     ...(opts.reportReaderDatabaseUrl === undefined
       ? {}
       : { reportReaderDatabaseUrl: opts.reportReaderDatabaseUrl }),
+    ...(opts.smtpAllowPrivate === undefined ? {} : { smtpAllowPrivate: opts.smtpAllowPrivate }),
+    ...(opts.uploadsPerPersonPerHour === undefined
+      ? {}
+      : { uploadsPerPersonPerHour: opts.uploadsPerPersonPerHour }),
+    ...(opts.uploadsCompanyMaxBytes === undefined
+      ? {}
+      : { uploadsCompanyMaxBytes: opts.uploadsCompanyMaxBytes }),
   };
 
   const start = Date.now();

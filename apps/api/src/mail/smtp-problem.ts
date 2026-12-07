@@ -13,6 +13,12 @@ type NodemailerError = {
 /** The longest server reply kept for the screen: enough for any real SMTP answer. */
 const DETAIL_MAX = 500;
 
+/**
+ * An SMTP reply starts with its three-digit code (`535 5.7.8 …`). Only such a reply is shown:
+ * whatever else a port sends back, or the words of a socket error, never reaches the screen.
+ */
+const SMTP_REPLY = /^[2-5]\d\d[ -]/;
+
 const CONNECTION_CODES = new Set([
   'ECONNECTION',
   'EDNS',
@@ -46,15 +52,16 @@ function problemOf(error: NodemailerError): EmailProblem {
 }
 
 /**
- * The problem and the server's own words. `password` is blanked out of the words, should a
- * server ever echo it back.
+ * The problem and the mail server's own reply, when it gave one. `password` is blanked out of
+ * the words, should a server ever echo it back.
  */
 export function smtpProblem(
   thrown: unknown,
   password: string | null,
 ): { problem: EmailProblem; detail: string | null } {
   const error = (typeof thrown === 'object' && thrown !== null ? thrown : {}) as NodemailerError;
-  let detail = asText(error.response) ?? asText(error.message);
+  const response = asText(error.response);
+  let detail = response !== null && SMTP_REPLY.test(response) ? response : null;
   if (detail !== null && password) detail = detail.split(password).join('***');
   return { problem: problemOf(error), detail: detail?.slice(0, DETAIL_MAX) ?? null };
 }
