@@ -13,7 +13,35 @@ the first 429 (rate limit) answer; run it again to continue.
 - Not imported yet: time worked, estimates, tags, followers, checklists, attachment files,
   subtasks, board permissions. Projects shared with "selected users" need those users chosen
   again in the project's **Visibilidade**.
-- Imported people have no password. An admin sets them in **Configurações › Usuários**.
+- Imported people come without a password. In the app, an initial password can be given to them
+  with the import (below); otherwise an admin sets them in **Configurações › Usuários**.
+
+## In the app
+
+An administrator opens **Configurações › Importar › Runrun.it**:
+
+1. Types a Runrun.it administrator's **App Key** and **Token do usuário**. They are used for this
+   run only, held in the server's memory, and never saved, logged or shown again.
+2. Chooses what to import (everything at first). Switching a stage on also switches on what it
+   needs, unless an earlier run imported it: teams need people, projects need clients, tasks need
+   people, projects, task types and boards, descriptions and comments need tasks.
+3. Chooses **Todos os quadros**, or **Só alguns quadros** named like `--boards` below.
+4. Optionally types a **Senha inicial** (at least 8 characters; only with Pessoas on). Every
+   imported person who has no password yet gets it, and must choose their own at their first
+   sign-in; people who already have a password keep theirs. Like the credentials, it is held for
+   this run only and never saved or logged; each password given is recorded as a password reset by
+   the administrator who started the import, and the finished run says how many got it.
+5. Presses **Importar** (on the right, with what it will bring). The credentials are checked first with one small request; wrong ones are
+   said at once, and nothing starts.
+
+The import then runs in the API process, one at a time on the server, and the right column shows the
+stage, the tasks done, the requests made and the time left, with **Parar**. A 429 from Runrun.it,
+Parar, or a server restart stops it; **Importar** again (after typing the credentials again, after
+a restart) continues where it stopped. The answers and progress are in `RR_RUNRUNIT_DIR`, the same
+folder as the command line's, so a run started one way continues the other.
+
+On a server, keep `RR_RUNRUNIT_DIR` on a volume (as the command below does) so the cache and
+progress outlive a container that is recreated.
 
 ## How it behaves
 
@@ -25,7 +53,11 @@ the first 429 (rate limit) answer; run it again to continue.
   `--only=task-details,comments`. `--boards="Sprint 12..20"` imports only those boards, complete.
 - The importer tests use synthetic fixtures and never contact Runrun.it.
 
-## On a development checkout
+## From the command line
+
+The command line does the same, for those who prefer a terminal or script it.
+
+### On a development checkout
 
 Put an admin's `RUNRUNIT_APP_KEY` and `RUNRUNIT_USER_TOKEN` in `.env` (never commit them), create
 the first admin (`pnpm dev:seed-admin`), then:
@@ -39,7 +71,7 @@ Options go after `--`, for example `pnpm import:runrunit -- --only=tasks`.
 `pnpm dev:test-logins` gives every imported person one password (it asks for it; it refuses in
 production). Their usernames come from their names.
 
-## On a server
+### On a server
 
 Add `RUNRUNIT_APP_KEY` and `RUNRUNIT_USER_TOKEN` to `.env`, then run the importer in a container
 that keeps its cache and progress in a named volume, so a stopped run resumes where it stopped:

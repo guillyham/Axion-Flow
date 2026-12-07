@@ -11,6 +11,12 @@ export type Config = {
    * absolute. The API's FileStore makes it absolute. */
   filesDir: string;
   /**
+   * RR_RUNRUNIT_DIR: where the Runrun.it import (Configurações › Importar and
+   * `pnpm import:runrunit`) keeps Runrun.it's answers and its progress, so a stopped run
+   * continues; relative to the working directory unless absolute.
+   */
+  runrunitDir: string;
+  /**
    * Key that encrypts secrets stored in the database (the company's SMTP password), 32 bytes as
    * 64 hex characters; null when unset, and then nothing secret can be saved (the API says so).
    */
@@ -136,6 +142,7 @@ const envSchema = z.object({
     })
     .default('development'),
   RR_FILES_DIR: z.string().default('.data/files'),
+  RR_RUNRUNIT_DIR: z.string().default('.data/runrunit'),
   RR_SECRETS_KEY: z
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, 'must be 64 hexadecimal characters (openssl rand -hex 32)')
@@ -219,6 +226,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     companyTimezone: e.COMPANY_TIMEZONE,
     nodeEnv: e.NODE_ENV,
     filesDir: e.RR_FILES_DIR,
+    runrunitDir: e.RR_RUNRUNIT_DIR,
     secretsKey: e.RR_SECRETS_KEY ?? null,
     previousSecretsKeys: e.RR_SECRETS_KEY_PREVIOUS ?? [],
     reportReaderDatabaseUrl: e.REPORT_READER_DATABASE_URL ?? null,

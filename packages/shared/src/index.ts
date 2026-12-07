@@ -740,6 +740,33 @@ export type {
   TestEmailBody,
   TestEmailResponse,
 } from './schemas/email-settings.js';
+export {
+  currentImportResponse,
+  importProblemCodes,
+  importRefusalReasons,
+  importRunResponse,
+  importRunStatuses,
+  importSources,
+  missingRunrunitStages,
+  RUNRUNIT_BOARD_SELECTORS_MAX,
+  RUNRUNIT_CREDENTIAL_MAX,
+  runrunitImportStateResponse,
+  runrunitStageNeeds,
+  runrunitStages,
+  startRunrunitImportBody,
+} from './schemas/imports.js';
+export type {
+  CurrentImportResponse,
+  ImportProblemCode,
+  ImportRefusalReason,
+  ImportRunResponse,
+  ImportRunStatus,
+  ImportSource,
+  ImportStageCounts,
+  RunrunitImportStateResponse,
+  RunrunitStage,
+  StartRunrunitImportBody,
+} from './schemas/imports.js';
 export { fingerprintSource, routePattern, topStackFrame } from './error-fingerprint.js';
 export type { FingerprintParts } from './error-fingerprint.js';
 export { followupBaseTitle } from './followup-title.js';

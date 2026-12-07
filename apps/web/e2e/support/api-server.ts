@@ -15,6 +15,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildApp } from '@rr/api/src/app.js';
 import { FileStore } from '@rr/api/src/files/store.js';
+import { fakeRunrunitFetch } from '@rr/api/src/importer/fake-runrunit.js';
 import { seedCompany, testConfig, type TestUser } from '@rr/api/src/test/helpers.js';
 import { setUpReportReader, taskTypes } from '@rr/db';
 import { makeTempDir, removeTempDir } from '@rr/db/temp-dirs';
@@ -65,6 +66,11 @@ export type E2eSeed = {
   bigBoard: BigBoardSeed;
   /** A sprint as the Runrun.it import leaves it (imported-sprint.ts). */
   importedSprint: ImportedSprintSeed;
+  /**
+   * The administrator of a company of its own, empty, for Configurações › Importar
+   * (runrunit-import.spec.ts): what the fake Runrun.it brings in stays out of userA's company.
+   */
+  importAdmin: { username: string; password: string; name: string };
   /**
    * The project specs put their tasks in when the project does not matter: every task belongs to
    * one (docs/features.md "Projeto obrigatório"). `postTask` (session.ts) uses it.
@@ -168,8 +174,12 @@ async function main(): Promise<void> {
         publicUrl: webOrigin,
         filesDir,
         reportReaderDatabaseUrl: await reportReaderUrl(testDb.url),
+        runrunitDir: join(temp.path, 'runrunit'),
       },
       live: { pollMs: 100 },
+      // Configurações › Importar reads the fake Runrun.it, never the real one. A quarter second
+      // between requests, so a run lasts long enough to watch and to stop.
+      imports: { runrunit: { fetch: fakeRunrunitFetch(), pauseMs: 250 } },
     });
     cleanups.push(() => app.close());
     cleanups.push(startWorker(testDb.db, filesDir));
@@ -233,6 +243,7 @@ async function main(): Promise<void> {
       call(app, adminCookie, method, url, payload),
     );
 
+    const importCompany = await seedCompany(testDb.db, { name: 'Empresa da Importação' });
     const importedSprint = await seedImportedSprint(testDb.db, admin, (method, url, payload) =>
       call(app, adminCookie, method, url, payload),
     );
@@ -250,6 +261,11 @@ async function main(): Promise<void> {
       bigBoard,
       importedSprint,
       project: { id: project.id, name: projectName },
+      importAdmin: {
+        username: importCompany.admin.username,
+        password: importCompany.admin.password,
+        name: importCompany.admin.name,
+      },
     };
     console.log(`RR_E2E_READY ${JSON.stringify(seed)}`);
   } catch (error) {

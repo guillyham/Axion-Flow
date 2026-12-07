@@ -1,5 +1,5 @@
 // Route catalogue: the system routes, signing in and out, the caller's own account ("Meu perfil"),
-// notifications, search, the error registry, e-mail settings and the integration endpoints.
+// notifications, search, the error registry, e-mail settings, imports and the integration endpoints.
 // Outcomes columns: admin, member, guest, follower, bot, stranger (see route-case.ts).
 import { TEST_PASSWORD } from '../helpers.js';
 import { outcomes, route, type RouteCase, type UncalledRoute } from './route-case.js';
@@ -333,6 +333,48 @@ export const accountRoutes: RouteCase[] = [
     [api('routes/email-settings.test.ts')],
     async () => ({ url: '/company/email-settings/test', payload: { to: 'teste@example.com' } }),
     outcomes('200 404 404 404 403 200'),
+  ),
+  route(
+    'GET /api/v1/company/imports',
+    [api('routes/imports.test.ts')],
+    async () => ({ url: '/company/imports' }),
+    // The bot calls with its App-Key / User-Token pair: imports need a browser session.
+    outcomes('200 404 404 404 403 200'),
+    { invalid: 'takes no input' },
+  ),
+  route(
+    'GET /api/v1/company/imports/runrunit',
+    [api('routes/imports.test.ts')],
+    async () => ({ url: '/company/imports/runrunit' }),
+    outcomes('200 404 404 404 403 200'),
+    { invalid: 'takes no input' },
+  ),
+  route(
+    // The sweep never reaches Runrun.it: the test app's import cannot connect, so an
+    // administrator's start is refused after the credentials check. imports.test.ts runs real
+    // imports against the fake Runrun.it.
+    'POST /api/v1/company/imports/runrunit',
+    [api('routes/imports.test.ts')],
+    async () => ({
+      url: '/company/imports/runrunit',
+      payload: {
+        appKey: 'chave-da-varredura',
+        userToken: 'token-da-varredura',
+        stages: ['users'],
+        boards: null,
+        refresh: false,
+        initialPassword: null,
+      },
+    }),
+    outcomes('422 404 404 404 403 422'),
+  ),
+  route(
+    // No import is going during the sweep: Parar has nothing to stop.
+    'POST /api/v1/company/imports/stop',
+    [api('routes/imports.test.ts')],
+    async () => ({ url: '/company/imports/stop' }),
+    outcomes('409 404 404 404 403 409'),
+    { invalid: 'takes no input' },
   ),
   route(
     'GET /api/v1/api-tokens',

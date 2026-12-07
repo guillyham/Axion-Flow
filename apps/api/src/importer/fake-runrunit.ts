@@ -73,24 +73,44 @@ function answerFor(url: URL, options: FakeOptions): unknown {
   throw new Error(`The fake Runrun.it has no answer for ${path}`);
 }
 
+/** The App-Key and User-Token the fake API takes; any other pair gets 401, as Runrun.it answers. */
+export const FAKE_APP_KEY = 'test-app-key';
+export const FAKE_USER_TOKEN = 'test-user-token';
+
+/**
+ * The fake API as a `fetch`: what a client (or the API, in place of the real network) is given.
+ * Every path asked goes into `requests`.
+ */
+export function fakeRunrunitFetch(
+  options: FakeOptions = {},
+  requests: string[] = [],
+): typeof globalThis.fetch {
+  return async (input, init) => {
+    const url = new URL(String(input));
+    const path = url.pathname.replace(/^\/api\/v1\.0/, '');
+    requests.push(`${path}${url.search}`);
+    const headers = new Headers(init?.headers);
+    if (headers.get('App-Key') !== FAKE_APP_KEY || headers.get('User-Token') !== FAKE_USER_TOKEN) {
+      return new Response('{"error":"Invalid credentials"}', { status: 401 });
+    }
+    if (options.rateLimitAt !== undefined && requests.length >= options.rateLimitAt) {
+      return new Response('{"error":"Too many requests"}', { status: 429 });
+    }
+    if (options.notFound?.includes(path)) {
+      return new Response('{"error":"Not found"}', { status: 404 });
+    }
+    return new Response(JSON.stringify(answerFor(url, options)), { status: 200 });
+  };
+}
+
 /** A Runrun.it client on the fake API, with no pauses. `requests` lists every path asked. */
 export function fakeRunrunitClient(options: FakeOptions = {}) {
   const requests: string[] = [];
   const client = createRunrunitClient({
-    appKey: 'test-app-key',
-    userToken: 'test-user-token',
+    appKey: FAKE_APP_KEY,
+    userToken: FAKE_USER_TOKEN,
     sleep: async () => {},
-    fetch: async (input) => {
-      const url = new URL(String(input));
-      requests.push(`${url.pathname.replace(/^\/api\/v1\.0/, '')}${url.search}`);
-      if (options.rateLimitAt !== undefined && requests.length >= options.rateLimitAt) {
-        return new Response('{"error":"Too many requests"}', { status: 429 });
-      }
-      if (options.notFound?.includes(url.pathname.replace(/^\/api\/v1\.0/, ''))) {
-        return new Response('{"error":"Not found"}', { status: 404 });
-      }
-      return new Response(JSON.stringify(answerFor(url, options)), { status: 200 });
-    },
+    fetch: fakeRunrunitFetch(options, requests),
   });
   return { client, requests };
 }

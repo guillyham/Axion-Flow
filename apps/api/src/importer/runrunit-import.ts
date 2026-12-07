@@ -15,6 +15,9 @@
 //   (asked board by board with `board_id`) and those tasks' details and comments. People,
 //   teams, clients, projects and types still come whole, since the tasks point at them. Such a
 //   run saves its progress under keys of its own (`tasks@576515`), apart from the full import's.
+// - `signal` is Parar (Configurações › Importar): it is checked before every request, so the run
+//   stops once the request in flight comes back, with its progress saved like after a 429.
+//   `onProgress` tells the screen where the run is after every page and every task.
 import { externalRefs, tasks, type Db } from '@rr/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
@@ -38,6 +41,25 @@ import { importUsersCommand } from './users.js';
 export const PAGE_SIZE = 100;
 /** GET /tasks/:id/comments sends at most 50 a page. */
 export const COMMENTS_PAGE_SIZE = 50;
+
+/** Parar: the run was asked to stop, and stopped before its next request. */
+export class ImportStoppedError extends Error {
+  constructor() {
+    super('The import was stopped');
+    this.name = 'ImportStoppedError';
+  }
+}
+
+/** Where a run is, after a stage starts, after each page or task, and when the stage ends. */
+export type ImportProgress = {
+  entity: string;
+  key: string;
+  /** The stage's counts so far. */
+  counts: ImportCounts;
+  /** For the stages read task by task: how many of how many tasks. */
+  tasks: { done: number; total: number } | null;
+  isDone: boolean;
+};
 
 /** What a step gets to do its work. `get` reads through the cache. */
 type StepContext = {
@@ -270,7 +292,16 @@ export type ImportDeps = {
   now?: () => Date;
   /** Estimated time per request, for the "time left" of the per-task steps. */
   secondsPerRequest?: number;
+  /** Parar: once aborted, the run stops before its next request (`ImportStoppedError`). */
+  signal?: AbortSignal;
+  onProgress?: (progress: ImportProgress) => void;
+  /** Runs once a stage has finished, before the next one starts (the people's first password). */
+  afterStage?: (entity: string) => Promise<void>;
 };
+
+function stopIfAsked(deps: ImportDeps): void {
+  if (deps.signal?.aborted) throw new ImportStoppedError();
+}
 
 const describe = (counts: ImportCounts) =>
   `${counts.created} created, ${counts.updated} updated, ${counts.unchanged} unchanged` +
@@ -319,6 +350,13 @@ async function runListStep(deps: ImportDeps, step: ListStep, log: ImportLog, clo
     previousFirst = first;
     const counts = await step.importPage(context, records);
     total = addCounts(total, counts);
+    deps.onProgress?.({
+      entity: step.entity,
+      key: step.key,
+      counts: total,
+      tasks: null,
+      isDone: false,
+    });
     log(`[${step.key}] page ${page}: ${records.length} read; ${describe(counts)}`);
     logProblems(log, step.key, counts);
     const last = records.length < PAGE_SIZE;
@@ -367,10 +405,25 @@ async function runPerTaskStep(
   );
   if (pass.resumed) log(`[${step.key}] continuing below task ${below}`);
   log(`[${step.key}] ${taskIds.length} tasks to read`);
+  deps.onProgress?.({
+    entity: step.entity,
+    key: step.key,
+    counts: noCounts(),
+    tasks: { done: 0, total: taskIds.length },
+    isDone: false,
+  });
   let total = noCounts();
   for (const [index, taskId] of taskIds.entries()) {
+    stopIfAsked(deps);
     const counts = await importOneTask(step, stepContext(deps, pass.startedAt, clock), taskId);
     total = addCounts(total, counts);
+    deps.onProgress?.({
+      entity: step.entity,
+      key: step.key,
+      counts: total,
+      tasks: { done: index + 1, total: taskIds.length },
+      isDone: false,
+    });
     logProblems(log, step.key, counts);
     const done = index + 1 === taskIds.length;
     await deps.progress.set(step.key, {
@@ -402,7 +455,10 @@ function stepContext(deps: ImportDeps, startedAt: string, clock: () => Date): St
     db: deps.db,
     companyId: deps.companyId,
     now: clock(),
-    get: (path) => deps.source.get(path, freshSince),
+    get: (path) => {
+      stopIfAsked(deps);
+      return deps.source.get(path, freshSince);
+    },
   };
 }
 
@@ -410,6 +466,7 @@ function stepContext(deps: ImportDeps, startedAt: string, clock: () => Date): St
 async function allBoards(deps: ImportDeps, now: Date): Promise<RunrunitBoardSummary[]> {
   const boards: RunrunitBoardSummary[] = [];
   for (let page = 1; ; page += 1) {
+    stopIfAsked(deps);
     const path = listPath('boards', page);
     const pageBoards = asList(await deps.source.get(path, now), path).map((record) =>
       runrunitBoard.parse(record),
@@ -451,14 +508,28 @@ export async function importFromRunrunit(deps: ImportDeps): Promise<Record<strin
   const steps = stepsFor(scope).filter((step) => !deps.only || deps.only.includes(step.entity));
   const results: Record<string, ImportCounts> = {};
   for (const step of steps) {
+    stopIfAsked(deps);
     log(`[${step.key}] starting`);
+    const progress = { entity: step.entity, key: step.key };
+    deps.onProgress?.({ ...progress, counts: noCounts(), tasks: null, isDone: false });
+    // The last task count the step reported, for the report of its end.
+    let tasks: ImportProgress['tasks'] = null;
+    const stepDeps: ImportDeps = {
+      ...deps,
+      onProgress: (reported) => {
+        tasks = reported.tasks;
+        deps.onProgress?.(reported);
+      },
+    };
     const counts =
       step.kind === 'list'
-        ? await runListStep(deps, step, log, clock)
-        : await runPerTaskStep(deps, step, log, clock);
+        ? await runListStep(stepDeps, step, log, clock)
+        : await runPerTaskStep(stepDeps, step, log, clock);
     // A narrowed run has one tasks step per board: their counts add up under `tasks`.
     results[step.entity] = addCounts(results[step.entity] ?? noCounts(), counts);
     log(`[${step.key}] done: ${describe(counts)}`);
+    deps.onProgress?.({ ...progress, counts, tasks, isDone: true });
+    await deps.afterStage?.(step.entity);
   }
   return results;
 }

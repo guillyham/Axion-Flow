@@ -23,6 +23,8 @@ export const testConfig: Config = {
   nodeEnv: 'test',
   // Never written: `buildTestApp` and the e2e server give each app a temporary folder of its own.
   filesDir: join(tmpdir(), 'rr-test-files'),
+  // Never written either: `buildTestApp` gives each app a temporary folder for the import.
+  runrunitDir: join(tmpdir(), 'rr-test-runrunit'),
   // A key for tests only (encrypts the SMTP password a test saves); never a real one.
   secretsKey: '0123456789abcdef'.repeat(4),
   previousSecretsKeys: [],
@@ -78,16 +80,18 @@ export async function buildTestApp(
     smtpAllowPrivate?: boolean;
     uploadsPerPersonPerHour?: number;
     uploadsCompanyMaxBytes?: number;
-  } & Pick<AppDeps, 'live' | 'logStream' | 'customReportTimeoutMilliseconds'> = {},
+  } & Pick<AppDeps, 'live' | 'logStream' | 'customReportTimeoutMilliseconds' | 'imports'> = {},
 ): Promise<TestApp> {
   const own = opts.db ? null : await createTestDb();
   const db = opts.db ?? own!.db;
   const filesDir = await makeTempDir('files');
+  const runrunitDir = await makeTempDir('runrunit');
   const config: Config = {
     ...testConfig,
     nodeEnv: opts.nodeEnv ?? 'test',
     publicUrl: opts.publicUrl ?? testConfig.publicUrl,
     filesDir,
+    runrunitDir,
     ...(opts.secretsKey === undefined ? {} : { secretsKey: opts.secretsKey }),
     ...(opts.reportReaderDatabaseUrl === undefined
       ? {}
@@ -122,6 +126,8 @@ export async function buildTestApp(
     guards,
     live: opts.live,
     logStream: opts.logStream,
+    // Tests never reach the real Runrun.it: without a fake, every request fails to connect.
+    imports: opts.imports ?? { runrunit: { fetch: noRealRunrunit } },
     ...(opts.customReportTimeoutMilliseconds === undefined
       ? {}
       : { customReportTimeoutMilliseconds: opts.customReportTimeoutMilliseconds }),
@@ -138,9 +144,15 @@ export async function buildTestApp(
     async close() {
       await app.close();
       await removeTempDir(filesDir);
+      await removeTempDir(runrunitDir);
       await own?.drop();
     },
   };
+}
+
+/** The `fetch` of a test app's import unless the test gives the fake Runrun.it. */
+async function noRealRunrunit(): Promise<Response> {
+  throw new TypeError('fetch failed');
 }
 
 /** A user as the tests know it: with the password, to log in. */

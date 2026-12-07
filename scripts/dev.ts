@@ -58,6 +58,8 @@ async function prepareEnv(
   env.NODE_ENV ||= 'development';
   // The API runs in apps/api; without this its default would be apps/api/.data/files.
   env.RR_FILES_DIR ||= `${dataDir}/files`;
+  // The same folder `pnpm import:runrunit` uses, so Configurações › Importar continues its runs.
+  env.RR_RUNRUNIT_DIR ||= `${dataDir}/runrunit`;
   env.RR_MODELS_DIR ||= `${dataDir}/models`;
   if (checkApiPort) await assertApiPortAvailable(Number(env.PORT), env.HOST);
 

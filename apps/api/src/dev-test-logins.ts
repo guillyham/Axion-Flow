@@ -9,13 +9,12 @@
 // from an argument or a file in the repository. Refuses to run with NODE_ENV=production.
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { createDb, externalRefs, users, type Db } from '@rr/db';
+import { createDb, type Db } from '@rr/db';
 import { loadConfig } from '@rr/shared';
-import { and, asc, eq, isNull } from 'drizzle-orm';
 import { executeCommand } from './commands/bus.js';
 import { systemActor } from './commands/companies.js';
 import { setPassword } from './commands/users.js';
-import { SOURCE } from './importer/imported-rows.js';
+import { importedPeopleWithoutPassword } from './importer/people-without-password.js';
 import { readPassword } from './read-password.js';
 
 export type TestLogin = { userId: string; username: string; name: string };
@@ -33,24 +32,7 @@ export async function setUpTestLogins(
   const nodeEnv = options.nodeEnv ?? process.env.NODE_ENV;
   if (nodeEnv === 'production') throw new Error('dev:test-logins never runs in production');
 
-  const people = await db
-    .selectDistinct({
-      userId: users.id,
-      companyId: users.companyId,
-      username: users.username,
-      name: users.name,
-    })
-    .from(users)
-    .innerJoin(
-      externalRefs,
-      and(
-        eq(externalRefs.internalId, users.id),
-        eq(externalRefs.source, SOURCE),
-        eq(externalRefs.entityType, 'user'),
-      ),
-    )
-    .where(and(eq(users.isActive, true), isNull(users.passwordHash)))
-    .orderBy(asc(users.username));
+  const people = await importedPeopleWithoutPassword(db);
 
   const now = options.now ?? new Date();
   for (const person of people) {
