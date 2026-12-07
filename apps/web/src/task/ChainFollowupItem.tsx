@@ -2,7 +2,8 @@
 // created, it has a Criar button, so it can be created any time after the delivery prompt was
 // answered "Agora não" (plan Decision 6), and beside it the person its task will go to (owner,
 // 2026-12-03): whoever creates it, by Criar or by the delivery prompt, makes it with that person
-// assigned. A created step shows its task and real assignees. A step a "Criar em outro quadro" rule
+// assigned. A created step shows its task and real assignees; one whose task the person does not
+// see (`isTaskHidden`) says only that it was created. A step a "Criar em outro quadro" rule
 // creates from this task is the rule's row instead (ChainRuleItem.tsx): no Criar there.
 import type { ChainFollowupResponse, TaskResponse } from '@rr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -43,6 +44,15 @@ export function ChainFollowupItem({
   const created = followup.task;
   const name = followup.plannedTitle ?? typeLabel(followup, t);
 
+  if (followup.isTaskHidden === true) {
+    return (
+      <ChainItem
+        state="open"
+        head={<span className="chain__type">{name}</span>}
+        sub={t('chain.hiddenStep')}
+      />
+    );
+  }
   if (created === null && planned !== null) {
     return (
       <ChainRuleItem

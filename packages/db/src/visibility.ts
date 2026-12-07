@@ -741,14 +741,16 @@ export function canEditTask(db: Queryable, actor: Actor, taskId: string): Promis
 
 /**
  * Whether the actor may give a follower of the task "pode editar", or take it back: the task's
- * creator, its board's admins and company admins (`canAdminBoard`), all of whom must see the task.
+ * creator, its board's admins and company admins (`canAdminBoard`), all of whom must see the
+ * task's board. A creator who lost the board and only follows the task may not: following is
+ * reading, and the grant would let them edit a board they were taken off.
  */
 export async function canGrantTaskEdit(
   db: Queryable,
   actor: Actor,
   taskId: string,
 ): Promise<boolean> {
-  if (!(await canSeeTask(db, actor, taskId))) return false;
+  if (!(await canSeeBoardOfTask(db, actor, taskId))) return false;
   const [task] = await db
     .select({ boardId: tasks.boardId, createdBy: tasks.createdBy })
     .from(tasks)

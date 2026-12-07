@@ -12,6 +12,7 @@ import {
   taskTypes,
   users,
   visibleBoardIds,
+  visibleTasks,
   type Db,
 } from '@rr/db';
 import {
@@ -66,9 +67,15 @@ import { taskCountQuery, taskPageQuery, taskPageSortKey } from './task-queries.j
 /**
  * The chain of each of these tasks, by task id (spec §22): for a main task its follow-ups, for a
  * follow-up task its main task and the main task's follow-ups. A deleted task is in no chain
- * any more (spec §28): its follow-ups stand alone, and its own step is pending again.
+ * any more (spec §28): its follow-ups stand alone, and its own step is pending again. A chain task
+ * the actor cannot see (visibility.ts `visibleTasks`) is named by nothing of its own: the main
+ * task is null with `isMainHidden`, a created step has no task and `isTaskHidden`.
  */
-async function chainsOf(db: Db, rows: TaskRow[]): Promise<Map<string, TaskChainResponse>> {
+async function chainsOf(
+  db: Db,
+  actor: Actor,
+  rows: TaskRow[],
+): Promise<Map<string, TaskChainResponse>> {
   const mainOf = (task: TaskRow) => task.mainTaskId ?? task.id;
   const mainIds = [...new Set(rows.map(mainOf))];
   const items = await db
@@ -109,7 +116,7 @@ async function chainsOf(db: Db, rows: TaskRow[]): Promise<Map<string, TaskChainR
           })
           .from(tasks)
           .innerJoin(boardStages, eq(boardStages.id, tasks.stageId))
-          .where(inArray(tasks.id, summaryIds));
+          .where(and(inArray(tasks.id, summaryIds), visibleTasks(db, actor)));
   const summaryAssignees = await namedAssigneesOf(db, summaryIds);
   const summaryOf = new Map<string, ChainTaskResponse>(
     summaries.map((row) => [
@@ -141,17 +148,47 @@ async function chainsOf(db: Db, rows: TaskRow[]): Promise<Map<string, TaskChainR
               plannedAssignee: { id: item.plannedAssigneeId, name: item.plannedAssigneeName ?? '' },
             }),
         task: item.createdTaskId === null ? null : (summaryOf.get(item.createdTaskId) ?? null),
+        // Created (a deleted task leaves the step pending), but out of the actor's sight.
+        ...(item.createdTaskId !== null && !summaryOf.has(item.createdTaskId)
+          ? { isTaskHidden: true }
+          : {}),
       },
     ]);
   }
   return new Map(
-    rows.map((task) => [
-      task.id,
-      {
-        main: task.mainTaskId === null ? null : (summaryOf.get(task.mainTaskId) ?? null),
-        followups: followupsOf.get(mainOf(task)) ?? [],
-      },
-    ]),
+    rows.map((task) => {
+      const main = task.mainTaskId === null ? null : (summaryOf.get(task.mainTaskId) ?? null);
+      const isMainHidden = task.mainTaskId !== null && main === null;
+      const chain: TaskChainResponse = { main, followups: followupsOf.get(mainOf(task)) ?? [] };
+      return [task.id, isMainHidden ? { ...chain, isMainHidden } : chain];
+    }),
+  );
+}
+
+/**
+ * The numbers of the tasks these were created from that the actor may be told, by task id: the
+ * number of a task it sees, or of one deleted since (the number is all that is left of it, spec
+ * §28); never the number of a task out of its sight.
+ */
+async function createdFromNumbersOf(
+  db: Db,
+  actor: Actor,
+  rows: TaskRow[],
+): Promise<Map<string, number | null>> {
+  const sourceIds = [...new Set(rows.flatMap((task) => task.createdFromTaskId ?? []))];
+  const visibleSources =
+    sourceIds.length === 0
+      ? []
+      : await db
+          .select({ id: tasks.id })
+          .from(tasks)
+          .where(and(inArray(tasks.id, sourceIds), visibleTasks(db, actor)));
+  const seen = new Set(visibleSources.map((source) => source.id));
+  return new Map(
+    rows.map((task) => {
+      const isHidden = task.createdFromTaskId !== null && !seen.has(task.createdFromTaskId);
+      return [task.id, isHidden ? null : task.createdFromTaskNumber];
+    }),
   );
 }
 
@@ -199,7 +236,8 @@ export async function taskResponses(
   if (rows.length === 0) return [];
   const ids = rows.map((task) => task.id);
   const byTask = await namedAssigneesOf(db, ids);
-  const chains = await chainsOf(db, rows);
+  const chains = await chainsOf(db, actor, rows);
+  const createdFromNumbers = await createdFromNumbersOf(db, actor, rows);
   const tagsByTask = await tagsOf(db, ids);
   const commentCounts = await commentCountsOf(db, ids);
   const boardsById = await boardsOf(db, actor, rows);
@@ -207,7 +245,7 @@ export async function taskResponses(
   const editable = await editableOf(db, actor, rows, byTask);
   const finished = await finishedStageIds(db, [...new Set(rows.map((task) => task.stageId))]);
   return rows.map((task) => {
-    const from = task.createdFromTaskNumber;
+    const from = createdFromNumbers.get(task.id) ?? null;
     return {
       ...toResponse(task),
       version: taskVersion(

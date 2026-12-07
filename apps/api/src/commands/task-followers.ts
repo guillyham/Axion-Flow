@@ -1,6 +1,7 @@
 // Seguidores: following a task, one person per command, like assignees (assignees.ts) and a
 // board's teams (board-teams.ts). Any active person of the company may follow a task: following
-// lets them read it even on a board they cannot see (packages/db/src/visibility.ts).
+// lets them read it even on a board they cannot see (packages/db/src/visibility.ts). Bots are not
+// people and never follow.
 //
 // Who may change the list: anyone who sees the task's board, for any person (a guest, who sees
 // nobody else, only for itself). Someone who sees the task only as its follower may take only
@@ -26,13 +27,21 @@ function isSelf(actor: Actor, userId: string): boolean {
   return personOf(actor)?.toUpperCase() === userId.toUpperCase();
 }
 
-/** The active person of the actor's company, as the database spells them; else `invalid_follower`. */
+/**
+ * The active person of the actor's company, as the database spells them; else `invalid_follower`.
+ * Bots are not people: following would widen what their credentials read, so they never follow.
+ */
 async function activePersonOfCompany(tx: Tx, actor: Actor, userId: string) {
   const [person] = await tx
     .select({ id: users.id, name: users.name })
     .from(users)
     .where(
-      and(eq(users.id, userId), eq(users.companyId, actor.companyId), eq(users.isActive, true)),
+      and(
+        eq(users.id, userId),
+        eq(users.companyId, actor.companyId),
+        eq(users.isActive, true),
+        eq(users.isBot, false),
+      ),
     );
   if (!person) throw new AppError('invalid_follower', 422, { userId });
   return person;

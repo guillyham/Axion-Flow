@@ -216,7 +216,7 @@ describe('logSentence', () => {
       afterProjectName: null,
     });
     expect(logSentence(hidden, context)).toEqual({
-      key: 'plannedProjectSetRemovedProject',
+      key: 'plannedProjectSetUnnamedProject',
       values: { rule: 'Especificação pronta → Sprint' },
     });
   });
@@ -247,6 +247,39 @@ describe('logSentence', () => {
     expect(logSentence(entry('task.cloned', { fromNumber: 12 }), context)).toEqual({
       key: 'cloned',
       values: { number: 12 },
+    });
+  });
+
+  // Regression (hardening, 2026-12-07): the API leaves out the numbers of tasks, and the names of
+  // boards, the reader does not see; the sentence then says so without a number or a blank.
+  it('says what happened without the tasks and boards the reader does not see', () => {
+    expect(logSentence(entry('task.cloned', {}), context)).toEqual({ key: 'clonedFromHidden' });
+    const ran = {
+      automationName: 'Especificação pronta → Sprint',
+      outcome: 'created',
+      skipReason: null,
+      createdTaskNumber: null,
+      targetBoardName: null,
+    };
+    expect(logSentence(entry('board_automation.ran', ran), context)).toEqual({
+      key: 'boardRuleCreatedHidden',
+      values: { rule: 'Especificação pronta → Sprint' },
+    });
+    const incomplete = { ...ran, skipReason: 'missing_estimate' };
+    expect(logSentence(entry('board_automation.ran', incomplete), context).key).toBe(
+      'boardRuleCreatedHiddenMissingEstimate',
+    );
+    const seenTask = { ...ran, createdTaskNumber: 64181 };
+    expect(logSentence(entry('board_automation.ran', seenTask), context)).toEqual({
+      key: 'boardRuleCreatedNoBoard',
+      values: { rule: 'Especificação pronta → Sprint', number: 64181 },
+      taskLink: 64181,
+    });
+    const toHiddenMain = entry('comment.copied', { fromTaskNumber: 20 });
+    expect(logSentence(toHiddenMain, context)).toEqual({ key: 'copiedToHiddenMain' });
+    const fromHiddenFollowup = entry('comment.copied', { toTaskNumber: 10 });
+    expect(logSentence(fromHiddenFollowup, { ...context, taskNumber: 10 })).toEqual({
+      key: 'copiedFromHiddenFollowup',
     });
   });
 

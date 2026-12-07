@@ -622,3 +622,39 @@ test('on a task a rule created, the main row says whose Planejamento gave its ho
     'Principal · do Planejamento de #64000',
   );
 });
+
+// Regression (hardening, 2026-12-07): the API gives no number or title for chain tasks the person
+// does not see. The main task and a created step then say so, with no link and no Criar.
+test('chain tasks out of sight show neither number nor link, and a created one offers no Criar', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(noRule);
+  const followupTask = {
+    ...specTask,
+    number: 64300,
+    chain: {
+      main: null,
+      isMainHidden: true,
+      followups: [
+        {
+          ...pendingStep('f1', WEB, 'Implementação Web', 0),
+          task: { number: 64300, title: 'Web', stageName: 'Fazendo', isDone: false, assignees: [] },
+        },
+        { ...pendingStep('f2', REVIEW, 'Revisar o código', 1), isTaskHidden: true },
+      ],
+    },
+  } as TaskResponse;
+  await show(followupTask);
+
+  const main = container.querySelector('.chain__item')!;
+  expect(main.querySelector('.chain__head')!.textContent).toBe('Tarefa que você não vê');
+  expect(main.querySelector('.chain__sub')!.textContent).toBe('Principal');
+  expect(main.querySelector('a')).toBeNull();
+  expect(steps()).toEqual([
+    { head: '#64300 Implementação Web esta tarefa', sub: expect.any(String), hasCreate: false },
+    {
+      head: 'Revisar o código',
+      sub: 'Já criada, em um quadro que você não vê',
+      hasCreate: false,
+    },
+  ]);
+  expect(container.querySelector('.planning__target')).toBeNull();
+});

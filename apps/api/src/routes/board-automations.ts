@@ -3,7 +3,7 @@
 // board and changed by its admins (`boards.manage_rules`); the worker runs them
 // (apps/worker/src/board-automations.ts). Planejamento (its hours and people, and the board and
 // project chosen for the task) is read by whoever sees the task and changed by whoever may edit it.
-import { assertCanSee, boardAutomations, users, type Db, type Tx } from '@rr/db';
+import { assertCanSee, boardAutomations, canSeeBoard, users, type Db, type Tx } from '@rr/db';
 import {
   AppError,
   boardAutomationBody,
@@ -23,6 +23,7 @@ import {
   type BoardAutomationPreviewRule,
   type BoardAutomationPreviewResponse,
   type BoardAutomationResponse,
+  type BoardAutomationTargetBoard,
 } from '@rr/shared';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -56,9 +57,26 @@ const errors = {
   422: errorResponse,
 };
 
-/** The rules as the builder shows them: who saved them, where they go today, their rows, stats. */
+/**
+ * The target board as `actor` may be told of it: null for a board they cannot see, as for no board
+ * at all, so its name, dates and Tarefas seguintes never show (visibility.ts decides).
+ */
+async function targetSeenBy(
+  tx: Tx,
+  actor: Actor,
+  target: BoardAutomationTargetBoard | null,
+): Promise<BoardAutomationTargetBoard | null> {
+  if (target === null) return null;
+  return (await canSeeBoard(tx, actor, target.id)) ? target : null;
+}
+
+/**
+ * The rules as the builder shows them to `actor`: who saved them, where they go today (when the
+ * actor sees that board), their rows, stats.
+ */
 async function shownRules(
   db: Db,
+  actor: Actor,
   rules: BoardAutomationRow[],
   now: Date,
 ): Promise<BoardAutomationResponse[]> {
@@ -81,7 +99,11 @@ async function shownRules(
   return db.transaction(async (tx) => {
     const shown: BoardAutomationResponse[] = [];
     for (const rule of rules) {
-      const targetToday = await resolveTargetBoard(tx, rule.companyId, rule, now);
+      const targetToday = await targetSeenBy(
+        tx,
+        actor,
+        await resolveTargetBoard(tx, rule.companyId, rule, now),
+      );
       shown.push({
         id: rule.id,
         boardId: rule.boardId,
@@ -106,15 +128,17 @@ async function shownRules(
   });
 }
 
-async function shownRule(db: Db, rule: BoardAutomationRow, now: Date) {
-  const [shown] = await shownRules(db, [rule], now);
+async function shownRule(db: Db, actor: Actor, rule: BoardAutomationRow, now: Date) {
+  const [shown] = await shownRules(db, actor, [rule], now);
   return shown!;
 }
 
 /**
  * What `rule` (saved or being edited, on `boardId`) would do: where it would create today and which
  * rows, and with `taskNumber`, what it would come to for that task, evaluated as the person asking
- * (the one it would act as once they save it). Reads only.
+ * (the one it would act as once they save it). Reads only. A fixed board the person cannot see is
+ * 404, as saving it would be; a board found by name, or chosen on the task, that they cannot see
+ * is no board (`target` null), with only the created type's row.
  */
 async function previewRule(
   db: Db,
@@ -126,9 +150,16 @@ async function previewRule(
   automationId: string | undefined,
 ): Promise<BoardAutomationPreviewResponse> {
   await assertCanSee('board', db, actor, boardId);
+  if (rule.targetMode === 'fixed_board' && rule.targetBoardId !== null) {
+    await assertCanSee('board', db, actor, rule.targetBoardId);
+  }
   const createdTypeId = rule.createdTypeId;
   return db.transaction(async (tx) => {
-    const target = await resolveTargetBoard(tx, actor.companyId, rule, now);
+    const target = await targetSeenBy(
+      tx,
+      actor,
+      await resolveTargetBoard(tx, actor.companyId, rule, now),
+    );
     const targetStage = target === null ? null : await firstStageOf(tx, target.id);
     // A rule still without its created type goes somewhere already, but creates nothing yet.
     const rows = createdTypeId === null ? [] : await rowsOf(tx, createdTypeId, target?.id ?? null);
@@ -159,8 +190,23 @@ async function previewRule(
       };
     }
     // The task's own target: a board chosen in its Planejamento changes where and which rows.
-    const taskTarget = evaluation.target;
+    const taskTarget = await targetSeenBy(tx, actor, evaluation.target);
     const taskStage = taskTarget === null ? null : await firstStageOf(tx, taskTarget.id);
+    if (taskTarget === null && evaluation.target !== null) {
+      // A board out of sight reads as no board at all: not its name, its Tarefas seguintes, or
+      // that the rule may not create there, which would tell that such a board exists.
+      return {
+        target: null,
+        targetStageName: null,
+        rows: evaluation.rows.filter((row) => row.role === 'created'),
+        task: {
+          ...taskShown(task),
+          conditionsMatch: true,
+          wouldCreate: false,
+          reason: 'no_target_board' as const,
+        },
+      };
+    }
     return {
       target: taskTarget,
       targetStageName: taskStage?.name ?? null,
@@ -216,7 +262,7 @@ export const boardAutomationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (ap
       const actor = requireActor(request);
       await assertCanSee('board', db, actor, request.params.id);
       const rules = await readBoardAutomations(db, request.params.id);
-      return { items: await shownRules(db, rules, now()) };
+      return { items: await shownRules(db, actor, rules, now()) };
     },
   );
 
@@ -237,7 +283,7 @@ export const boardAutomationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (ap
         ...request.body,
         boardId: request.params.id,
       });
-      return reply.code(201).send(await shownRule(db, result, now()));
+      return reply.code(201).send(await shownRule(db, actor, result, now()));
     },
   );
 
@@ -279,7 +325,7 @@ export const boardAutomationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (ap
         ...request.body,
         id: request.params.id,
       });
-      return shownRule(db, result, now());
+      return shownRule(db, actor, result, now());
     },
   );
 
@@ -301,7 +347,7 @@ export const boardAutomationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (ap
         setBoardAutomationEnabled,
         { id: request.params.id, isEnabled: request.body.isEnabled },
       );
-      return shownRule(db, result, now());
+      return shownRule(db, actor, result, now());
     },
   );
 

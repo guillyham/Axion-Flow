@@ -107,7 +107,7 @@ export async function mayCreateOn(tx: Tx, actor: Actor, boardId: string): Promis
 /**
  * The rule sent, checked against the board, with the database's ids and the saver. A target the
  * saver may not create on → `target_not_allowed` (422); a fixed board they cannot see →
- * `not_found`; no board of that name today → `no_target_board` (422).
+ * `not_found`; no board of that name today that they see → `no_target_board` (422).
  */
 async function ruleFromInput(
   tx: Tx,
@@ -134,7 +134,10 @@ async function ruleFromInput(
     savedBy: actor.userId,
   };
   const target = await resolveTargetBoard(tx, actor.companyId, rule, ctx.now);
-  if (target === null) throw new AppError('no_target_board', 422);
+  // A board of that name the saver cannot see is no board for them: its id never shows.
+  if (target === null || !(await canSeeBoard(tx, actor, target.id))) {
+    throw new AppError('no_target_board', 422);
+  }
   if (!(await mayCreateOn(tx, actor, target.id))) {
     throw new AppError('target_not_allowed', 422, { boardId: target.id });
   }
