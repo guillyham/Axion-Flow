@@ -244,6 +244,9 @@ describe('bundled PostgreSQL', () => {
   const firstStart = readRootFile('deploy/postgres/initdb/10-axion-flow.sh');
   const runtimeGrants = readRootFile('deploy/postgres/grant-runtime-role.sql');
   const backup = readRootFile('deploy/backup.sh');
+  // install.sh puts Caddy in front for HTTPS, on the same server.
+  const caddyKeys = readRootFile('docker-compose.caddy.yml').replace(/^[ \t]*#.*\n/gm, '');
+  const caddyService = /\n {2}caddy:\n((?: {4}.*\n|\n)+)/.exec(caddyKeys)![1]!;
 
   /** A service's block in the bundled file, or '' when the file does not change that service. */
   function bundledService(name: string): string {
@@ -260,7 +263,8 @@ describe('bundled PostgreSQL', () => {
 
   /** The memory limit a service runs with: the bundled file's, else docker-compose.yml's. */
   function runningMemoryLimit(name: string): number {
-    const found = /\n {4}mem_limit: (\S+)/.exec(bundledService(name));
+    const block = name === 'caddy' ? caddyService : bundledService(name);
+    const found = /\n {4}mem_limit: (\S+)/.exec(block);
     return found ? mebibytes(found[1]!) : memoryLimitOf(name);
   }
 
@@ -389,7 +393,7 @@ describe('bundled PostgreSQL', () => {
       expect(block, name).toMatch(/\n {4}cpus: '?\d+(\.\d+)?'?\n/);
       expect(block, name).toMatch(/\n {4}pids_limit: \d+\n/);
     }
-    const running = ['db', 'api', 'worker', 'web'].map(runningMemoryLimit);
+    const running = ['db', 'api', 'worker', 'web', 'caddy'].map(runningMemoryLimit);
     // At least 512 MB of the 4 GB stay with the kernel, Docker, the HTTPS proxy and SSH.
     expect(running.reduce((sum, limit) => sum + limit, 0)).toBeLessThanOrEqual(4096 - 512);
   });
@@ -399,6 +403,23 @@ describe('bundled PostgreSQL', () => {
     expect(block).toMatch(/security_opt:\n\s+- no-new-privileges:true/);
     expect(block).toMatch(/cap_drop:\n\s+- ALL/);
     expect(block).toMatch(/\n {4}logging: \*logging\n/);
+  });
+
+  test('Caddy publishes only HTTP and HTTPS, pinned, hardened and limited', () => {
+    expect(caddyService).toMatch(/^ {4}image: caddy:\d+\.\d+\.\d+-alpine@sha256:[0-9a-f]{64}\n/m);
+    const ports = [...caddyService.matchAll(/^ {6}- '(\d+:\d+(?:\/udp)?)'$/gm)].map(
+      (found) => found[1],
+    );
+    expect(ports).toEqual(['80:80', '443:443', '443:443/udp']);
+    expect(caddyService).toMatch(/security_opt:\n\s+- no-new-privileges:true/);
+    expect(caddyService).toMatch(/cap_drop:\n\s+- ALL/);
+    expect(caddyService).toMatch(/cap_add:\n\s+- NET_BIND_SERVICE\n {4}[a-z]/);
+    expect(caddyService).toMatch(/\n {4}read_only: true\n/);
+    expect(caddyService).toMatch(/\n {4}logging: \*logging\n/);
+    expect(caddyService).toMatch(/\n {4}pids_limit: \d+\n/);
+    expect(caddyService).toContain(
+      './deploy/caddy/${RR_CADDY_CONFIG:-Caddyfile}:/etc/caddy/Caddyfile:ro',
+    );
   });
 
   test('the nightly backup never writes the database or the files unencrypted', () => {

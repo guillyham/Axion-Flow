@@ -18,6 +18,7 @@ To run PostgreSQL in Compose too, in production, see
 
 ## Contents
 
+- [Install with one command](#install-with-one-command)
 - [1. What you need](#1-what-you-need)
 - [2. Prepare PostgreSQL](#2-prepare-postgresql)
 - [3. Get the code and write `.env`](#3-get-the-code-and-write-env)
@@ -29,6 +30,66 @@ To run PostgreSQL in Compose too, in production, see
 - [First-deployment checklist](#first-deployment-checklist)
 - [The bundled PostgreSQL](#the-bundled-postgresql)
 - [The local trial](#the-local-trial)
+
+## Install with one command
+
+On a fresh Linux server with Docker Engine and its compose plugin:
+
+```bash
+git clone https://github.com/guillyham/Axion-Flow.git /opt/axion-flow
+cd /opt/axion-flow
+./install.sh
+```
+
+`install.sh` asks nothing. In order, it:
+
+1. **Checks the server**: Docker answers (it never installs Docker itself: it says how, and
+   stops), Compose 2.20 or newer, about 4 GB of memory and 10 GB free where Docker keeps its data.
+2. **Writes `.env`** next to `docker-compose.yml`, readable by you only, with every secret drawn
+   from `/dev/urandom`: the three database passwords, `SESSION_SECRET` and `RR_SECRETS_KEY`
+   (`--no-secrets-key` leaves it out: no e-mail, bot or API credentials and webhooks until it is
+   added). It never overwrites an existing `.env`.
+3. **Starts everything** with the bundled PostgreSQL ([below](#the-bundled-postgresql)) and Caddy
+   for HTTPS (`docker-compose.caddy.yml`), then waits until the API is healthy. If something does
+   not start, it shows each container's state and which `docker compose logs …` to read; run it
+   again after fixing, it carries on.
+4. **Creates the company and its first administrator, `admin` / `admin`**
+   (`apps/api/src/initial-admin.ts`, only in an empty database). Everyone can guess that, so for
+   as long as `admin` stays active the top bar shows a **!** ("Usuário admin não foi deletado
+   ainda!") to the people who can deactivate users. Sign in, create your own administrator in
+   **Configurações › Usuários**, sign in as it and deactivate `admin` there; people are never
+   deleted, deactivating is what removes the login. (In the database, which leaves no entry in the
+   history: `UPDATE users SET is_active = false WHERE username = 'admin'`, as the `rr` role.)
+5. Prints **Sistema está pronto para o uso**, the link, the first login, where `.env` is, and the
+   commands to upgrade, back up and restore.
+
+**HTTPS.** Production sign-in cookies travel over HTTPS only, so there is always HTTPS:
+
+- Without options, the link is `https://<the server's IP>` (`--address` names it when the
+  detected one is wrong). Caddy signs a certificate with an authority of its own, and browsers
+  warn once that they do not know it. To stop the warning, install that authority's certificate
+  on the company's computers: `docker compose exec caddy cat /data/caddy/pki/authorities/local/root.crt`.
+- `--domain tasks.example.com`: a domain that points at the server, with ports 80 and 443 open;
+  Caddy gets and renews a Let's Encrypt certificate, and sends `Strict-Transport-Security`.
+- `--own-proxy https://tasks.example.com`: no Caddy; your proxy serves that address and forwards
+  to `127.0.0.1:8080` as in [section 5](#5-https-in-front).
+
+**Backups.** `--backup-recipient age1…` (the public half of a key made on your own computer,
+["The backup key, once"](#backups)) installs `deploy/backup.sh` for root's cron at 02:30
+([backups of the bundled PostgreSQL](#backups-of-the-bundled-postgresql)); it needs `age` on the
+server (`sudo apt install age`). The private key stays in the password manager, never on the
+server. Add it later with `./install.sh upgrade --skip-backup --backup-recipient age1…`.
+
+**Afterwards.**
+
+```bash
+./install.sh upgrade   # backup first, then git pull, rebuild and migrate
+./install.sh backup    # an encrypted backup now
+```
+
+Run again without arguments, it sees `.env` and offers to upgrade instead. `upgrade` refuses to
+go on without a backup unless `--skip-backup` says so. Restoring is by hand, on purpose:
+[restore](#restore).
 
 ## 1. What you need
 
@@ -407,7 +468,9 @@ exactly as in [section 4](#4-start-it):
 docker compose run --rm api node --import tsx src/seed-admin.ts --company "Example Company" --username admin --name "Admin Name"
 ```
 
-HTTPS in front is [section 5](#5-https-in-front), unchanged.
+HTTPS in front is [section 5](#5-https-in-front), unchanged, or Caddy in Compose as
+[`install.sh`](#install-with-one-command) sets it up: add `docker-compose.caddy.yml` to the end of
+`COMPOSE_FILE`, with `RR_SITE_ADDRESS` (the domain) and `RR_CADDY_CONFIG=Caddyfile` in `.env`.
 
 ### Memory and connections
 
@@ -419,9 +482,10 @@ The limits, for 2 CPUs and 4 GB with everything on the server:
 | `api`               | 768 MB  | Node and the local search model (about 130 MB of weights) for search questions                        |
 | `worker`            | 768 MB  | the same model, indexing tasks                                                                        |
 | `web`               | 128 MB  | nginx serving the built files: tens of MB in use                                                      |
+| `caddy`             | 96 MB   | HTTPS in front, when `install.sh` adds it: tens of MB in use                                          |
 | `migrate`           | 512 MB  | runs only before the app starts                                                                       |
 | `db-grants`         | 64 MB   | `psql`, for a second, before the app starts                                                           |
-| **left for Linux**  | ~600 MB | 4 GB minus the first four: the kernel, Docker, the HTTPS proxy, SSH, the nightly backup                 |
+| **left for Linux**  | ~500 MB | 4 GB minus the first five: the kernel, Docker, SSH, the nightly backup                                  |
 
 PostgreSQL's settings, on the `db` command line in `docker-compose.bundled-postgres.yml`:
 

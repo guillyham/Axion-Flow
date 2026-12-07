@@ -37,7 +37,6 @@ multi-company hosting. A few more things to know before you try it:
 - [How it is built](#how-it-is-built)
 - [Try it locally](#try-it-locally)
 - [Install it on a server](#install-it-on-a-server)
-- [Install it on a server with the bundled PostgreSQL](#install-it-on-a-server-with-the-bundled-postgresql)
 - [Environment variables](#environment-variables)
 - [Development](#development)
 - [Contributing](#contributing)
@@ -146,8 +145,34 @@ localhost. It is for trying things out, not for production;
 
 ## Install it on a server
 
-This is the short version. [`docs/self-hosting.md`](docs/self-hosting.md) has every step in full,
-the HTTPS proxy settings and a checklist for the first deployment.
+One command, on a Linux server with Docker Engine and its compose plugin (2 CPUs, 4 GB RAM and
+10 GB free disk are enough):
+
+```bash
+git clone https://github.com/guillyham/Axion-Flow.git /opt/axion-flow
+cd /opt/axion-flow
+./install.sh
+```
+
+It checks the server, writes `.env` with fresh secrets (readable only by you), starts PostgreSQL,
+the app and Caddy for HTTPS in Compose, waits until everything answers, and ends with
+**Sistema está pronto para o uso**, the link and the first login: user `admin`, password `admin`.
+Anyone could guess that one, so sign in, create your own administrator in **Configurações ›
+Usuários** and deactivate `admin` there (or in the database); until then the top bar shows a
+**!**. Keep a copy of `.env` in the company's password manager.
+
+Without a domain the link is `https://<the server's IP>` with a certificate of the installation's
+own (the browser warns once). `./install.sh --domain tasks.example.com` gets a real certificate
+instead, `--own-proxy https://…` leaves HTTPS to a proxy you already run, and
+`--backup-recipient age1…` installs the nightly encrypted backup; `./install.sh --help` lists
+everything. Later, `./install.sh upgrade` backs up, pulls, rebuilds and migrates, and
+`./install.sh backup` runs a backup now. [`docs/self-hosting.md`](docs/self-hosting.md#install-with-one-command)
+says what it does, step by step.
+
+### Step by step, with your own PostgreSQL
+
+This is the short version of installing by hand. [`docs/self-hosting.md`](docs/self-hosting.md)
+has every step in full, the HTTPS proxy settings and a checklist for the first deployment.
 
 You need a Linux server with Docker Engine and the compose plugin (2 CPUs and 4 GB RAM are enough
 to start), a domain name for HTTPS, and PostgreSQL 17 or newer with UTF8, ICU, `unaccent` and
@@ -221,9 +246,9 @@ included), how to make the key, and the monthly restore check: decrypt on anothe
 restore into a scratch database and run the integrity check on it
 ([`docs/deployment.md`](docs/deployment.md#backups-and-recovery)).
 
-## Install it on a server with the bundled PostgreSQL
+### Step by step, with the bundled PostgreSQL
 
-The same install with PostgreSQL in Compose too, for one server without a database of its own (2
+What `install.sh` does, by hand: PostgreSQL in Compose too, for one server without a database of its own (2
 CPUs and 4 GB RAM): `docker-compose.bundled-postgres.yml` adds PostgreSQL 17 with pgvector,
 creates the `rr_migrator` and `rr` roles with the grants of
 [`docs/deployment.md`](docs/deployment.md) on the first start, never publishes the database on a
@@ -235,14 +260,15 @@ restore and upgrades.
 1. **Get the code and write `.env`** with `COMPOSE_FILE`, three database passwords and the usual
    secrets ([the generating command](docs/self-hosting.md#env-for-the-bundled-postgresql)). Keep a
    copy of `.env` in the company's password manager.
-2. **Start it and create the first admin**, as above:
+2. **Start it and create the first admin**, as in the steps above:
 
    ```bash
    docker compose up -d --build
    docker compose run --rm api node --import tsx src/seed-admin.ts --company "Example Company" --username admin --name "Admin Name"
    ```
 
-3. **Put HTTPS in front**, as above.
+3. **Put HTTPS in front**, as in the steps above, or add `docker-compose.caddy.yml` to
+   `COMPOSE_FILE` as `install.sh` does.
 4. **Install the nightly encrypted backup** (`deploy/backup.sh`, run from cron) and try a restore
    on another machine ([backups](docs/self-hosting.md#backups-of-the-bundled-postgresql)).
 
@@ -276,11 +302,13 @@ restore and upgrades.
 | `REPORT_READER_DATABASE_URL` | for custom reports                            | the spreadsheet user's URL; Relatórios › Personalizados runs people's SQL as it ([`docs/reports.md`](docs/reports.md))                                                                              |
 | `RR_BUILD`                   | no                                            | the web build's name, recorded with browser error reports (a Docker build arg)                                                                                                                      |
 
-The [bundled PostgreSQL](#install-it-on-a-server-with-the-bundled-postgresql) adds
+The [bundled PostgreSQL](#step-by-step-with-the-bundled-postgresql) adds
 `COMPOSE_FILE` (both compose files), `RR_DB_ADMIN_PASSWORD`, `RR_DB_MIGRATOR_PASSWORD` and
 `RR_DB_APP_PASSWORD` (the database's passwords, used on its first start), and optionally
 `RR_COMPOSE_SUBNET` and `RR_DB_ADDRESS` (the Compose network and the database's fixed address on
-it, for the spreadsheet tunnel).
+it, for the spreadsheet tunnel). `install.sh` with Caddy adds `RR_SITE_ADDRESS` (the domain or
+the server's IP address) and `RR_CADDY_CONFIG` (`Caddyfile` for a domain,
+`Caddyfile.internal-tls` for an address).
 
 The local trial adds `POSTGRES_PASSWORD`, `RR_DOCKER_NODE_ENV`, `RR_TRIAL_BOOTSTRAP` and
 `RR_TRIAL_ADMIN_PASSWORD`; remove them for production. Development and tests use
