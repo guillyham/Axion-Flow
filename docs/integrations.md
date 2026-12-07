@@ -20,6 +20,28 @@ previous pair stops working, and integrations must use the new one. Regeneration
 session, is independent of saving profile fields, and is recorded without secrets in the audit
 log. Credentials are stored encrypted with `RR_SECRETS_KEY`.
 
+## API tokens
+
+API tokens go in an `Authorization: Bearer <token>` header (the live feed also takes
+`?token=`). A personal token acts as the person who owns it, with their permissions and
+visibility; a service token, which only the Administrador profile creates, acts for the company.
+
+Each token does only what its scopes allow:
+
+| Scope       | Allows                                                     |
+| ----------- | ---------------------------------------------------------- |
+| `read:all`  | reading: `GET` and `HEAD` requests, and the live feed      |
+| `write:all` | creating, changing and deleting: `POST`, `PUT`, `PATCH`, `DELETE` |
+
+A token needs both scopes to read and to write. A request its scopes do not allow is refused with
+403 and the code `token_scope_missing`; `details.scope` names the missing scope. A personal token
+created without `scopes` gets both; every token needs at least one.
+
+Tokens are created, listed and revoked (`/api/v1/api-tokens`) only from a browser session. No
+token, whatever its scopes, and no `App-Key` / `User-Token` pair can manage tokens or create bots;
+those requests are refused with 403 and the code `session_required`. So a leaked token cannot make
+itself a successor that keeps working after it is revoked.
+
 ## Bot accounts
 
 Open **Configurações › Integrações** to create a named bot. It defaults to the fixed

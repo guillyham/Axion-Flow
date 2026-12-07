@@ -10,6 +10,11 @@
 // Every request reads the database, so a logout, a revoked token or a deactivated user takes
 // effect on the very next request. A request without valid credentials is not refused here:
 // `request.actor` stays null and the route decides (`requireActor`).
+//
+// Once the request is authenticated, before its body is validated, this plugin also refuses what
+// the credential may never do, whatever the route: an API token acting beyond its scopes
+// (token-scopes.ts), anything but a browser session on a route marked `requiresBrowserSession`,
+// and a bot or read-only profile changing data.
 import { permissionProfiles, users, type Db } from '@rr/db';
 import { and, eq } from 'drizzle-orm';
 import { AppError, type Actor, type Config } from '@rr/shared';
@@ -24,6 +29,7 @@ import {
   SESSION_RENEW_BELOW_MS,
   sessionCookieOptions,
 } from './sessions.js';
+import { missingScope, SAFE_METHODS } from './token-scopes.js';
 import { findLiveApiToken, type LiveApiToken } from './tokens.js';
 import { findProfileApiUser } from './profile-credentials.js';
 
@@ -39,6 +45,12 @@ declare module 'fastify' {
   interface FastifyContextConfig {
     /** A transport that accepts POST but exposes only bounded read operations (MCP). */
     readOnlyBotTransport?: boolean;
+    /**
+     * Only a person signed in through the browser may call the route: no API token, whatever its
+     * scopes, and no App-Key / User-Token pair. For routes that mint or manage credentials, so a
+     * leaked credential cannot make itself a successor that outlives its revocation.
+     */
+    requiresBrowserSession?: boolean;
   }
   interface FastifyRequest {
     /** Who is making the request, or null when it carries no valid credentials. */
@@ -72,7 +84,26 @@ export const authPlugin = fp<AuthPluginOptions>(
     app.decorateRequest('auth', null);
 
     app.addHook('preValidation', async (request) => {
-      if (!request.actor?.userId || ['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return;
+      // Routes registered before this plugin (the documentation page) never get `auth` set.
+      const auth = request.auth;
+      if (!auth) return;
+      if (request.routeOptions.config.requiresBrowserSession === true && auth.session === null) {
+        throw new AppError('session_required', 403);
+      }
+      if (auth.token === null) return;
+      const scope = missingScope(auth.token.scopes, request.method);
+      if (scope !== null) {
+        throw new AppError(
+          'token_scope_missing',
+          403,
+          { scope },
+          `This API token does not have the ${scope} scope`,
+        );
+      }
+    });
+
+    app.addHook('preValidation', async (request) => {
+      if (!request.actor?.userId || SAFE_METHODS.includes(request.method)) return;
       if (request.routeOptions.config.readOnlyBotTransport === true) return;
       const [identity] = await db
         .select({ isBot: users.isBot, isReadOnly: permissionProfiles.isReadOnly })

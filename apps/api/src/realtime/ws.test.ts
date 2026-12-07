@@ -343,6 +343,23 @@ describe('GET /api/v1/live', () => {
     }
   });
 
+  it('does not let an API token without read:all read the feed', async () => {
+    const writeOnly = await created('member', '/api-tokens', {
+      kind: 'personal',
+      name: 'Só escrita',
+      scopes: ['write:all'],
+    });
+
+    // `?token=`, the browser way: the handshake is accepted and the socket closed with 4403.
+    const client = await connect(base, { token: writeOnly.token });
+    client.send({ op: 'subscribe', topic: `board:${board.id}` });
+    expect(await within(client.closed, 5000, '?token=')).toBe(4403);
+    expect(client.messages).toEqual([]);
+
+    // The Authorization header is checked like any other GET: the handshake itself is refused.
+    await expect(connect(base, { bearer: writeOnly.token })).rejects.toThrow('403');
+  });
+
   it('is not an HTTP endpoint and is not in the OpenAPI document', async () => {
     const res = await app.inject({
       method: 'GET',
