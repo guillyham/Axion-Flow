@@ -35,7 +35,9 @@ export const testConfig: Config = {
   // The fake SMTP servers of the tests listen on 127.0.0.1. A test that checks the public-only
   // rule builds its app with `smtpAllowPrivate: false`.
   smtpAllowPrivate: true,
-  uploadsPerPersonPerHour: 60,
+  // Higher than the default 60: the tests' clock stands still, so every upload of a test file
+  // falls in one hour. upload-limits.regression.test.ts sets its own limits.
+  uploadsPerPersonPerHour: 1000,
   uploadsCompanyMaxBytes: 20480 * 1024 * 1024,
 };
 

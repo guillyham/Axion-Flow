@@ -223,6 +223,12 @@ browser checks before uploading, and the API enforces the limit while streaming 
 partial files on rejection. Profile photos have their own 5 MB limit. Here MB means
 1024 × 1024 bytes.
 
+Two more limits keep one account from filling the server's disk. One person may upload 60 files
+an hour (`RR_UPLOADS_PER_HOUR`); past that the upload answers `429 rate_limited` and the screen
+says to wait. The company's attachments may take 20 GB in all (`RR_UPLOADS_COMPANY_MAX_MB`, in MB;
+`0` for no limit); a file that would go over is refused with `413 upload_quota_exceeded` and not
+kept. Copies of one file (a comment copied to the main task, a cloned task) count once.
+
 ## Teams and who may join them
 
 A team opens its boards (Quadros › ⋯ › Configurações › Geral › Acesso) and its chosen projects

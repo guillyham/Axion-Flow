@@ -26,6 +26,7 @@ import { executeCommand } from '../commands/bus.js';
 import { visibleTaskByNumber } from '../commands/tasks.js';
 import { attachmentDisposition, sanitizeContentType, sanitizeFileName } from '../files/names.js';
 import type { FileStore } from '../files/store.js';
+import { createUploadLimits } from '../files/upload-limits.js';
 import { errorResponse, zodValidatorCompiler } from '../http/errors.js';
 
 /** The responses for these attachments, in the same order, with the uploader by name. */
@@ -98,8 +99,10 @@ const errors = {
 
 export const attachmentRoutes: FastifyPluginAsyncZod<RouteDeps & { files: FileStore }> = async (
   app,
-  { db, now, files },
+  { db, config, now, files },
 ) => {
+  const uploadLimits = createUploadLimits({ db, config, now });
+
   // Only here: the rest of the API takes JSON. One file per request, a few small fields. Busboy
   // stops one byte past the limit, so the store sees the excess and answers 413.
   await app.register(multipart, {
@@ -119,8 +122,10 @@ export const attachmentRoutes: FastifyPluginAsyncZod<RouteDeps & { files: FileSt
   });
 
   // Upload one file (field `file`) to the task, or onto one of my comments on it (field
-  // `commentId`). Over its type limit → 413 `file_too_large`; 0 bytes → 422 `empty_file`. The name is
-  // reduced to its base name; the bytes are stored under a random name.
+  // `commentId`). Over its type limit → 413 `file_too_large`; 0 bytes → 422 `empty_file`; past
+  // the person's uploads for the hour → 429 `rate_limited`; past the company's storage budget →
+  // 413 `upload_quota_exceeded` (files/upload-limits.ts). The name is reduced to its base name;
+  // the bytes are stored under a random name.
   app.post(
     '/tasks/:number/attachments',
     {
@@ -134,6 +139,7 @@ export const attachmentRoutes: FastifyPluginAsyncZod<RouteDeps & { files: FileSt
           409: errorResponse,
           413: errorResponse,
           422: errorResponse,
+          429: errorResponse,
         },
       },
       // The body is a stream read below; only the documented shape is declared above.
@@ -147,6 +153,8 @@ export const attachmentRoutes: FastifyPluginAsyncZod<RouteDeps & { files: FileSt
         throw new AppError('validation', 400, undefined, 'Send the file as multipart/form-data');
       }
       await db.transaction((tx) => assertCanUpload(tx, actor, number));
+      uploadLimits.takeUpload(actor);
+      await uploadLimits.assertRoomFor(actor.companyId, 0);
 
       let saved: {
         fileKey: string;
@@ -177,6 +185,7 @@ export const attachmentRoutes: FastifyPluginAsyncZod<RouteDeps & { files: FileSt
         if (saved === null) {
           throw new AppError('validation', 400, undefined, 'Send the file in the field `file`');
         }
+        await uploadLimits.assertRoomFor(actor.companyId, saved.sizeBytes);
         const parsed = uploadFields.safeParse(fields);
         if (!parsed.success) {
           throw new AppError('validation', 400, undefined, 'Unknown or bad form fields');

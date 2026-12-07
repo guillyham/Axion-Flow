@@ -1189,6 +1189,7 @@
     "confirmDelete": "Apagar este arquivo?",
     "tooLarge": "{{name}} excede o limite de {{limit}} para este tipo de arquivo e não foi enviado.",
     "limitExceeded": "O arquivo excede o limite de {{limit}} para este tipo.",
+    "uploadsPerHour": "Você já enviou {{count}} arquivos na última hora. Espere um pouco e tente de novo.",
     "empty": "{{name}} está vazio e não foi enviado.",
     "failed": "Não foi possível enviar {{name}}: {{message}}"
   },
