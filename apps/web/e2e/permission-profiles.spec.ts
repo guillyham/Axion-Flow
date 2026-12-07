@@ -1,6 +1,7 @@
 // Perfis de permissão end to end (spec §23): an admin copies Membro into a new profile, binds a
 // new person to it, and switches "Criar tarefas" off; on that person's open board, "Nova tarefa"
 // disappears at once, with no reload or new login, and the server refuses the action anyway.
+// Binding someone to a profile signs them out (their sessions end), so the person logs in after it.
 //
 // The person and the profile are made here, so the seed's people keep their profiles for the
 // specs that run alongside.
@@ -36,9 +37,6 @@ test('switching "Criar tarefas" off takes "Nova tarefa" away from the people bou
 }) => {
   await logIn(page, seed.userA);
   const person = await newPerson(page);
-  const theirs = await logInAs(browser, person.username);
-  const newTask = theirs.getByRole('banner').getByRole('button', { name: 'Nova tarefa' });
-  await expect(newTask).toBeVisible();
 
   // Configurações › Perfis: the built-in profiles first, then "Copiar" on Membro.
   await page.goto(`/boards/${seed.boardId}`);
@@ -66,6 +64,11 @@ test('switching "Criar tarefas" off takes "Nova tarefa" away from the people bou
   await bind.getByRole('button', { name: 'Vincular 1 pessoa' }).click();
   await expect(bind).toHaveCount(0);
   await expect(editor.getByText('1 pessoa', { exact: true })).toBeVisible();
+
+  // The person, bound to the copy, opens the board: "Criar tarefas" is still on.
+  const theirs = await logInAs(browser, person.username);
+  const newTask = theirs.getByRole('banner').getByRole('button', { name: 'Nova tarefa' });
+  await expect(newTask).toBeVisible();
 
   // Switch "Criar tarefas" off and save: it applies at once.
   await createTasks.click();
