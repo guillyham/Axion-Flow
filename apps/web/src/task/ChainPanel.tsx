@@ -45,11 +45,13 @@ export function ChainPanel({ task, creatingFollowupId, onCreate }: Props) {
   const { t } = useTranslation();
   const headingId = useId();
   const { main, followups } = task.chain;
+  // A follow-up whose main task the person does not see has no `main`, but is no main task.
+  const isMainTask = main === null && task.chain.isMainHidden !== true;
   const nextFollowupId = offeredFollowupId(task.number, followups);
   const { data: planning } = useQuery(taskPlanningQuery(task.number));
   // Board rules act on this task's own chain only when it is the main task.
-  const groups = main === null ? (planning?.groups ?? []) : [];
-  const createdByRule = rowsByType(main === null ? planning : undefined);
+  const groups = isMainTask ? (planning?.groups ?? []) : [];
+  const createdByRule = rowsByType(isMainTask ? planning : undefined);
   const steps = chainSteps(followups, createdByRule);
   const canEditPlanning = planning?.canEdit ?? false;
 
@@ -110,7 +112,8 @@ export function ChainPanel({ task, creatingFollowupId, onCreate }: Props) {
 }
 
 /**
- * The chain's main task: this task when `main` is null, else the one this follows. On a task a
+ * The chain's main task: this task when `main` is null, else the one this follows, or a line that
+ * says it is out of the person's sight (`isMainHidden`: no number, no title, no link). On a task a
  * board rule created (or one of its follow-ups), it also says whose Planejamento gave the hours.
  */
 function MainItem({
@@ -124,6 +127,15 @@ function MainItem({
 }) {
   const { t } = useTranslation();
   const from = plannedFromText(t, plannedFrom);
+  if (main === null && task.chain.isMainHidden === true) {
+    return (
+      <ChainItem
+        state="open"
+        head={<span className="chain__type">{t('chain.hiddenTask')}</span>}
+        sub={withNote(t('chain.main'), from)}
+      />
+    );
+  }
   if (main === null) {
     return (
       <ChainItem

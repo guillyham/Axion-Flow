@@ -119,7 +119,7 @@ async function mergedEntries(db: Db, actor: Actor, shown: ChainTask[]) {
       .from(events)
       .where(logScope(actor.companyId, row.id))
       .orderBy(asc(events.seq));
-    const entries = await logEntries(db, rows);
+    const entries = await logEntries(db, actor, rows);
     entries.forEach((entry, index) => {
       tagged.push({ seq: rows[index]!.seq, entry: { ...entry, taskNumber: row.number } });
     });

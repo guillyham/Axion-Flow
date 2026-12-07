@@ -159,12 +159,19 @@ function adjustmentChanged(data: Data): LogSentence {
   };
 }
 
-/** A comment copy, as seen from this task: sent to the main task, or received from a follow-up. */
+/**
+ * A comment copy, as seen from this task: sent to the main task, or received from a follow-up.
+ * The API leaves out the number of the other task when the reader does not see it.
+ */
 function copied(data: Data, context: LogContext): LogSentence {
   if (data.toTaskNumber === context.taskNumber) {
-    return { key: 'copiedFromFollowup', values: { number: Number(data.fromTaskNumber) } };
+    const from = data.fromTaskNumber;
+    if (typeof from !== 'number') return { key: 'copiedFromHiddenFollowup' };
+    return { key: 'copiedFromFollowup', values: { number: from } };
   }
-  return { key: 'copiedToMain', values: { number: Number(data.toTaskNumber) } };
+  const to = data.toTaskNumber;
+  if (typeof to !== 'number') return { key: 'copiedToHiddenMain' };
+  return { key: 'copiedToMain', values: { number: to } };
 }
 
 /**
@@ -209,21 +216,25 @@ function columnRulesBypassed(data: Data, context: LogContext): LogSentence {
 /**
  * A board rule ran from this task ("Criar em outro quadro", docs/design/automations/
  * cross-board-chain.md): the task it created and where, or why it created nothing. A rule deleted
- * since has no name left (`automationName` null).
+ * since has no name left (`automationName` null). The API leaves out the created task's number
+ * and the board's name when the reader does not see them.
  */
 function boardRuleRan(data: Data): LogSentence {
   const rule = text(data.automationName);
   const number = data.createdTaskNumber;
-  if (data.outcome === 'created' && typeof number === 'number') {
-    const isIncomplete = data.skipReason === 'missing_estimate';
-    return {
-      key: isIncomplete ? 'boardRuleCreatedMissingEstimate' : 'boardRuleCreated',
-      values: { rule, number, board: text(data.targetBoardName) },
-      taskLink: number,
-    };
+  if (data.outcome !== 'created') {
+    const reason = text(data.skipReason) || 'failed';
+    return { key: `boardRuleSkipped.${reason}`, values: { rule } };
   }
-  const reason = text(data.skipReason) || 'failed';
-  return { key: `boardRuleSkipped.${reason}`, values: { rule } };
+  const missing = data.skipReason === 'missing_estimate' ? 'MissingEstimate' : '';
+  if (typeof number !== 'number') {
+    return { key: `boardRuleCreatedHidden${missing}`, values: { rule } };
+  }
+  const board = text(data.targetBoardName);
+  if (board === '') {
+    return { key: `boardRuleCreatedNoBoard${missing}`, values: { rule, number }, taskLink: number };
+  }
+  return { key: `boardRuleCreated${missing}`, values: { rule, number, board }, taskLink: number };
 }
 
 /** Planned hours for one of the tasks a board rule will create, set or cleared. */
@@ -246,25 +257,26 @@ function plannedPerson(data: Data, context: LogContext, keyPrefix: string): LogS
 
 /**
  * A board chosen on the task's Planejamento for one rule, or the choice given back to the rule.
- * The API adds the names; a board removed since has none left.
+ * The API adds the names; a board removed since, or one the reader does not see, has none.
  */
 function plannedTargetSet(data: Data): LogSentence {
   const rule = text(data.automationName);
   if (data.after === null) return { key: 'plannedTargetCleared', values: { rule } };
   const board = text(data.afterBoardName);
-  if (board === '') return { key: 'plannedTargetSetRemovedBoard', values: { rule } };
+  if (board === '') return { key: 'plannedTargetSetUnnamedBoard', values: { rule } };
   return { key: 'plannedTargetSet', values: { rule, board } };
 }
 
 /**
  * A project chosen on the task's Planejamento for the task one rule creates, or the choice given
- * back to the task's own project. The API adds the names; a project removed since has none left.
+ * back to the task's own project. The API adds the names; a project removed since, or one the
+ * reader does not see, has none.
  */
 function plannedProjectSet(data: Data): LogSentence {
   const rule = text(data.automationName);
   if (data.after === null) return { key: 'plannedProjectCleared', values: { rule } };
   const project = text(data.afterProjectName);
-  if (project === '') return { key: 'plannedProjectSetRemovedProject', values: { rule } };
+  if (project === '') return { key: 'plannedProjectSetUnnamedProject', values: { rule } };
   return { key: 'plannedProjectSet', values: { rule, project } };
 }
 
@@ -301,7 +313,10 @@ export function logSentence(entry: TaskLogEntryResponse, context: LogContext): L
         values: { person: context.personName(text(data.userId)) },
       };
     case 'task.cloned':
-      return { key: 'cloned', values: { number: Number(data.fromNumber) } };
+      // Without `fromNumber` when the reader does not see the task it was cloned from.
+      return typeof data.fromNumber === 'number'
+        ? { key: 'cloned', values: { number: data.fromNumber } }
+        : { key: 'clonedFromHidden' };
     case 'followup.created':
       return context.mainNumber === null
         ? { key: 'followupCreatedNoMain' }

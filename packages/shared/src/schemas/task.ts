@@ -139,6 +139,11 @@ export const chainFollowupResponse = z.object({
    */
   plannedAssignee: z.object({ id: z.string(), name: z.string() }).optional(),
   task: chainTaskResponse.nullable(),
+  /**
+   * True when the step's task was created but the reader cannot see it: `task` is then null and
+   * the step is not pending. Absent otherwise.
+   */
+  isTaskHidden: z.boolean().optional(),
 });
 export type ChainFollowupResponse = z.infer<typeof chainFollowupResponse>;
 
@@ -152,9 +157,12 @@ export type FollowupPlannedAssigneeBody = z.infer<typeof followupPlannedAssignee
 /**
  * A task's chain. On a main task: `main` null and its follow-ups. On a follow-up task: its main
  * task and the main task's follow-ups. A task outside any chain: `{ main: null, followups: [] }`.
+ * A chain task the reader cannot see shows nothing of its own: a hidden main task is `main` null
+ * with `isMainHidden` true (absent otherwise), a hidden step's task see `isTaskHidden`.
  */
 export const taskChainResponse = z.object({
   main: chainTaskResponse.nullable(),
+  isMainHidden: z.boolean().optional(),
   followups: z.array(chainFollowupResponse),
 });
 export type TaskChainResponse = z.infer<typeof taskChainResponse>;

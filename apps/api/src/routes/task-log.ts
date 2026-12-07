@@ -8,12 +8,28 @@
 // change "appears in the task's Registro with who and when"). What people write in comments is not in it (§21). Files and comments are
 // found through `events.task_id`, read from the payload, so their history stays in the log once
 // they are deleted (spec §28).
-import { boardAutomations, boards, events, projects, tasks, users, type Db } from '@rr/db';
+//
+// The log is read by whoever sees the task, so what an entry names besides the task is shown only
+// as far as the reader sees it (visibility.ts): another task's number, a board's or a project's
+// name, a board rule's name. What they cannot see is left out of the entry; the entry stays.
+import {
+  boardAutomations,
+  boards,
+  events,
+  projects,
+  tasks,
+  users,
+  visibleBoardIds,
+  visibleProjectIds,
+  visibleTasks,
+  type Db,
+} from '@rr/db';
 import {
   pageOf,
   pageQuery,
   taskLogEntryResponse,
   taskNumberParams,
+  type Actor,
   type EventPayload,
   type TaskLogEntryResponse,
 } from '@rr/shared';
@@ -44,22 +60,63 @@ export function logScope(companyId: string, taskId: string): SQL {
   )!;
 }
 
-/** The task numbers of these task ids, for the copies' `fromTaskNumber` / `toTaskNumber`. */
-async function taskNumbers(db: Db, rows: EventRow[]): Promise<Map<string, number>> {
-  const ids = new Set<string>();
-  for (const row of rows) {
-    if (row.type !== 'comment.created') continue;
+/** The task ids an entry names besides its own task: copies, a run's task, a switch's task. */
+function otherTaskIdsOf(row: EventRow): string[] {
+  if (row.type === 'comment.created') {
     const payload = row.payload as EventPayload<'comment.created'>;
-    ids.add(payload.after.taskId);
     const otherSide = payload.copiedTo?.taskId ?? payload.copyOf?.taskId;
-    if (otherSide !== undefined) ids.add(otherSide);
+    return otherSide === undefined ? [payload.after.taskId] : [payload.after.taskId, otherSide];
   }
+  if (row.type === 'board_automation.ran') {
+    const payload = row.payload as EventPayload<'board_automation.ran'>;
+    return payload.createdTaskId === null ? [] : [payload.createdTaskId];
+  }
+  if (row.type === 'time_entry.stopped') {
+    const payload = row.payload as EventPayload<'time_entry.stopped'>;
+    return payload.switchedToTaskId === undefined ? [] : [payload.switchedToTaskId];
+  }
+  return [];
+}
+
+/**
+ * The numbers of the tasks these rows name, by task id: only of the tasks the actor sees. A task
+ * missing from the map is one it does not see (or one deleted since).
+ */
+async function taskNumbers(db: Db, actor: Actor, rows: EventRow[]): Promise<Map<string, number>> {
+  const ids = new Set(rows.flatMap(otherTaskIdsOf));
   if (ids.size === 0) return new Map();
   const found = await db
     .select({ id: tasks.id, number: tasks.number })
     .from(tasks)
-    .where(inArray(tasks.id, [...ids]));
+    .where(and(inArray(tasks.id, [...ids]), visibleTasks(db, actor)));
   return new Map(found.map((task) => [task.id, task.number]));
+}
+
+/**
+ * The numbers clones were made from (`task.cloned` names the number only) that belong to a task
+ * the actor does not see. A number no task has any more is of a deleted task, and stays.
+ */
+async function hiddenCloneSources(db: Db, actor: Actor, rows: EventRow[]): Promise<Set<number>> {
+  const numbers = rows
+    .filter((row) => row.type === 'task.cloned')
+    .map((row) => (row.payload as EventPayload<'task.cloned'>).fromNumber);
+  if (numbers.length === 0) return new Set();
+  const existing = await db
+    .select({ number: tasks.number })
+    .from(tasks)
+    .where(and(eq(tasks.companyId, actor.companyId), inArray(tasks.number, numbers)));
+  const visible = await db
+    .select({ number: tasks.number })
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.companyId, actor.companyId),
+        inArray(tasks.number, numbers),
+        visibleTasks(db, actor),
+      ),
+    );
+  const seen = new Set(visible.map((task) => task.number));
+  return new Set(existing.map((task) => task.number).filter((number) => !seen.has(number)));
 }
 
 /** A comment copy as the log shows it: which comment, and from which task to which. */
@@ -96,22 +153,22 @@ function attachmentEntry(row: EventRow) {
   return { type: row.type, data: { attachmentId: row.entityId } };
 }
 
-/** The board rules these rows name, and the tasks, boards and projects their runs and choices name. */
+/** The board rules these rows name, and the boards and projects their runs and choices name. */
 type BoardRuleNames = {
   rules: Map<string, { name: string; boardName: string }>;
-  taskNumbers: Map<string, number>;
   boardNames: Map<string, string>;
   projectNames: Map<string, string>;
 };
 
 /**
  * Names for the board rules behind these rows (cross-board-chain.md, "Who the rule acts as": the
- * Registro names the rule and who saved it): the rule and its board, and for a run the task it
- * created and where. A rule deleted since has no name left; the entry then says "uma automação".
+ * Registro names the rule and who saved it): the rule and its board, and for a run where it
+ * created. Only what the actor sees: a rule of a board it does not see, like a rule deleted since,
+ * has no name here, and the entry then says "uma automação"; a board or project it does not see
+ * has no name either.
  */
-async function boardRuleNames(db: Db, rows: EventRow[]): Promise<BoardRuleNames> {
+async function boardRuleNames(db: Db, actor: Actor, rows: EventRow[]): Promise<BoardRuleNames> {
   const ruleIds = new Set<string>();
-  const taskIds = new Set<string>();
   const boardIds = new Set<string>();
   const projectIds = new Set<string>();
   for (const row of rows) {
@@ -133,12 +190,10 @@ async function boardRuleNames(db: Db, rows: EventRow[]): Promise<BoardRuleNames>
     if (row.type !== 'board_automation.ran') continue;
     const payload = row.payload as EventPayload<'board_automation.ran'>;
     ruleIds.add(row.entityId);
-    if (payload.createdTaskId !== null) taskIds.add(payload.createdTaskId);
     if (payload.targetBoardId !== null) boardIds.add(payload.targetBoardId);
   }
   const names: BoardRuleNames = {
     rules: new Map(),
-    taskNumbers: new Map(),
     boardNames: new Map(),
     projectNames: new Map(),
   };
@@ -147,35 +202,40 @@ async function boardRuleNames(db: Db, rows: EventRow[]): Promise<BoardRuleNames>
       .select({ id: boardAutomations.id, name: boardAutomations.name, boardName: boards.name })
       .from(boardAutomations)
       .innerJoin(boards, eq(boards.id, boardAutomations.boardId))
-      .where(inArray(boardAutomations.id, [...ruleIds]));
+      .where(
+        and(
+          inArray(boardAutomations.id, [...ruleIds]),
+          inArray(boards.id, visibleBoardIds(db, actor)),
+        ),
+      );
     for (const rule of found) names.rules.set(rule.id, rule);
-  }
-  if (taskIds.size > 0) {
-    const found = await db
-      .select({ id: tasks.id, number: tasks.number })
-      .from(tasks)
-      .where(inArray(tasks.id, [...taskIds]));
-    for (const task of found) names.taskNumbers.set(task.id, task.number);
   }
   if (boardIds.size > 0) {
     const found = await db
       .select({ id: boards.id, name: boards.name })
       .from(boards)
-      .where(inArray(boards.id, [...boardIds]));
+      .where(
+        and(inArray(boards.id, [...boardIds]), inArray(boards.id, visibleBoardIds(db, actor))),
+      );
     for (const board of found) names.boardNames.set(board.id, board.name);
   }
   if (projectIds.size > 0) {
     const found = await db
       .select({ id: projects.id, name: projects.name })
       .from(projects)
-      .where(inArray(projects.id, [...projectIds]));
+      .where(
+        and(
+          inArray(projects.id, [...projectIds]),
+          inArray(projects.id, visibleProjectIds(db, actor)),
+        ),
+      );
     for (const project of found) names.projectNames.set(project.id, project.name);
   }
   return names;
 }
 
 /** A board rule's run, with the names the sentence needs. */
-function boardRuleRunEntry(row: EventRow, names: BoardRuleNames) {
+function boardRuleRunEntry(row: EventRow, numberOf: Map<string, number>, names: BoardRuleNames) {
   const payload = row.payload as EventPayload<'board_automation.ran'>;
   const rule = names.rules.get(row.entityId);
   return {
@@ -184,9 +244,7 @@ function boardRuleRunEntry(row: EventRow, names: BoardRuleNames) {
       ...payload,
       automationName: rule?.name ?? null,
       createdTaskNumber:
-        payload.createdTaskId === null
-          ? null
-          : (names.taskNumbers.get(payload.createdTaskId) ?? null),
+        payload.createdTaskId === null ? null : (numberOf.get(payload.createdTaskId) ?? null),
       targetBoardName:
         payload.targetBoardId === null
           ? null
@@ -227,9 +285,34 @@ function plannedProjectEntry(row: EventRow, names: BoardRuleNames) {
   };
 }
 
+/** A pause: the task played instead is named only to who sees it. */
+function stoppedEntry(row: EventRow, numberOf: Map<string, number>) {
+  const payload = row.payload as EventPayload<'time_entry.stopped'>;
+  const { switchedToTaskId, switchedToTaskNumber: _number, ...rest } = payload;
+  if (switchedToTaskId !== undefined && numberOf.has(switchedToTaskId)) {
+    return { type: row.type, data: payload };
+  }
+  return { type: row.type, data: rest };
+}
+
+/** A clone: the task it was cloned from is named only to who sees it (or once it is deleted). */
+function clonedEntry(row: EventRow, hiddenSources: Set<number>) {
+  const payload = row.payload as EventPayload<'task.cloned'>;
+  return { type: row.type, data: hiddenSources.has(payload.fromNumber) ? {} : payload };
+}
+
+/** What the entries need besides their own rows, limited to what the reader sees. */
+type LogNames = {
+  numberOf: Map<string, number>;
+  hiddenCloneSources: Set<number>;
+  rules: BoardRuleNames;
+};
+
 /** The type and data an event shows in the log. */
-function entryOf(row: EventRow, numberOf: Map<string, number>, names: BoardRuleNames) {
-  if (row.type === 'board_automation.ran') return boardRuleRunEntry(row, names);
+function entryOf(row: EventRow, { numberOf, hiddenCloneSources, rules: names }: LogNames) {
+  if (row.type === 'board_automation.ran') return boardRuleRunEntry(row, numberOf, names);
+  if (row.type === 'time_entry.stopped') return stoppedEntry(row, numberOf);
+  if (row.type === 'task.cloned') return clonedEntry(row, hiddenCloneSources);
   if (row.type === 'task.planned_target_set') return plannedTargetEntry(row, names);
   if (row.type === 'task.planned_project_set') return plannedProjectEntry(row, names);
   if (row.type === 'task.created' && row.automationId !== null) {
@@ -248,11 +331,21 @@ function entryOf(row: EventRow, numberOf: Map<string, number>, names: BoardRuleN
   return { type: row.type, data: row.payload as Record<string, unknown> };
 }
 
-/** The rows as the log shows them: who did it by name, and each entry's type and data. */
-export async function logEntries(db: Db, rows: EventRow[]): Promise<TaskLogEntryResponse[]> {
+/**
+ * The rows as the log shows them to `actor`: who did it by name, and each entry's type and data,
+ * with only the other tasks, boards and projects the actor sees.
+ */
+export async function logEntries(
+  db: Db,
+  actor: Actor,
+  rows: EventRow[],
+): Promise<TaskLogEntryResponse[]> {
   if (rows.length === 0) return [];
-  const numberOf = await taskNumbers(db, rows);
-  const names = await boardRuleNames(db, rows);
+  const names: LogNames = {
+    numberOf: await taskNumbers(db, actor, rows),
+    hiddenCloneSources: await hiddenCloneSources(db, actor, rows),
+    rules: await boardRuleNames(db, actor, rows),
+  };
   const personIds = [
     ...new Set(rows.filter((row) => row.actorType === 'user').map((row) => row.actorId)),
   ];
@@ -269,7 +362,7 @@ export async function logEntries(db: Db, rows: EventRow[]): Promise<TaskLogEntry
     id: row.id,
     at: row.occurredAt.toISOString(),
     actor: row.actorType === 'user' ? (personOf.get(row.actorId) ?? null) : null,
-    ...entryOf(row, numberOf, names),
+    ...entryOf(row, names),
   }));
 }
 
@@ -311,7 +404,7 @@ export const taskLogRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db 
         .orderBy(desc(events.seq))
         .limit(limit + 1);
       const page = pageResponse(rows, limit, (row) => row.seq);
-      return { items: await logEntries(db, page.items), nextCursor: page.nextCursor };
+      return { items: await logEntries(db, actor, page.items), nextCursor: page.nextCursor };
     },
   );
 };
