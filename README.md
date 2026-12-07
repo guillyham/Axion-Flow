@@ -168,8 +168,8 @@ without it, search works on words only.
    ```
 
    `migrate` updates the database and exits, then `api`, `worker` and `web` start (nginx, on
-   `WEB_PORT`, 8080 by default). If something doesn't come up, `docker compose logs migrate`
-   usually says why.
+   `127.0.0.1:8080` by default: `WEB_BIND_ADDRESS` and `WEB_PORT`). If something doesn't come up,
+   `docker compose logs migrate` usually says why.
 
 4. **Create the company and its first admin.** It asks for the password:
 
@@ -177,8 +177,11 @@ without it, search works on words only.
    docker compose run --rm api node --import tsx src/seed-admin.ts --company "Example Company" --username admin --name "Admin Name"
    ```
 
-5. **Put HTTPS in front** with a reverse proxy such as Caddy or nginx. It has to pass WebSocket
-   upgrades on `/api/v1/live` and accept uploads of at least 26 MB. Then sign in as the admin,
+5. **Put HTTPS in front** with a reverse proxy such as Caddy or nginx, on the same machine. It
+   has to pass WebSocket upgrades on `/api/v1/live`, accept uploads of at least 26 MB and send
+   `Strict-Transport-Security` ([the Caddyfile](docs/self-hosting.md#5-https-in-front)). nginx's
+   port is plain HTTP, so it listens on loopback only; set `WEB_BIND_ADDRESS=0.0.0.0` only for a
+   proxy on another machine, and firewall the port to that machine. Then sign in as the admin,
    set up e-mail in **Configurações › E-mail**, and add people and teams, or
    [import them from Runrun.it](docs/importing-from-runrunit.md).
 
@@ -230,7 +233,8 @@ backup into a scratch database and run the integrity check on it
 | `COMPANY_TIMEZONE`           | no                       | IANA zone for schedules and reports (default `America/Sao_Paulo`)                                                      |
 | `NODE_ENV`                   | no                       | `production` makes cookies HTTPS-only (compose sets it)                                                                |
 | `PORT`, `HOST`               | no                       | where the API listens (default `3000`, `0.0.0.0`)                                                                      |
-| `WEB_PORT`                   | no                       | compose: the host port of the web container (default `8080`); `WEB_BIND_ADDRESS` its address                           |
+| `WEB_PORT`                   | no                       | compose: the host port of the web container (default `8080`)                                                           |
+| `WEB_BIND_ADDRESS`           | no                       | compose: the address that port listens on (default `127.0.0.1`); `0.0.0.0` only for a proxy on another machine         |
 | `RR_FILES_DIR`               | no                       | uploaded files (default `.data/files`; compose uses the `rr-files` volume)                                             |
 | `RR_MODELS_DIR`              | no                       | the local search model's cache (default `.data/models`; compose uses the `rr-models` volume)                           |
 | `RR_MODELS_OFFLINE`          | no                       | `true` forbids model downloads once the cache is filled                                                                |

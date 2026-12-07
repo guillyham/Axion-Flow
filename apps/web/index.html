@@ -12,15 +12,8 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <!-- Theme before first paint (src/theme/theme.ts writes rr.theme): light only when saved so. -->
-    <script>
-      try {
-        document.documentElement.dataset.theme =
-          localStorage.getItem('rr.theme') === 'light' ? 'light' : 'dark';
-      } catch (e) {
-        document.documentElement.dataset.theme = 'dark';
-      }
-    </script>
+    <!-- Theme before first paint, from a file: the Content-Security-Policy allows no inline script. -->
+    <script src="/theme-init.js"></script>
     <!-- IBM Plex Sans / Condensed, as in the Fluxo mockup. Without the network the token stack
          falls back to the system sans-serif. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />

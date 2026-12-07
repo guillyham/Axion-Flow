@@ -2,7 +2,9 @@
 # WebSocket) to the `api` service. Build from the repo root: docker build -f apps/web/Dockerfile .
 # NOT YET VERIFIED: written on a machine without Docker; build and run it at deployment.
 
-FROM node:24.16.0-alpine AS build
+# Base images are pinned by digest, so a rebuild gets exactly the reviewed image. To update one,
+# take the new tag's digest from Docker Hub (or `docker buildx imagetools inspect <image>:<tag>`).
+FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS build
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
@@ -23,7 +25,7 @@ ENV RR_BUILD=$RR_BUILD
 RUN pnpm --filter @rr/web build
 
 # Runs as a non-root user and listens on 8080.
-FROM nginxinc/nginx-unprivileged:1.27.4-alpine
+FROM nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080

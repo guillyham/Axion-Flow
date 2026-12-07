@@ -34,6 +34,7 @@
     "pdfkit": "0.21.0",
     "pgsql-deparser": "17.19.0",
     "sanitize-html": "2.18.2",
+    "tsx": "4.23.15",
     "ws": "8.23.0",
     "zod": "4.6.7"
   },
@@ -43,8 +44,7 @@
     "@types/pdfkit": "0.17.7",
     "@types/sanitize-html": "2.16.2",
     "@types/ws": "8.18.2",
-    "smtp-server": "3.21.7",
-    "tsx": "4.23.15"
+    "smtp-server": "3.21.7"
   },
   "license": "MIT"
 }

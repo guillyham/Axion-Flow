@@ -4,7 +4,9 @@
 #
 # The code runs as TypeScript through tsx (as in development); there is no compile step yet.
 
-FROM node:24.16.0-bookworm-slim AS deps
+# Base images are pinned by digest, so a rebuild gets exactly the reviewed image. To update one,
+# take the new tag's digest from Docker Hub (or `docker buildx imagetools inspect <image>:<tag>`).
+FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS deps
 WORKDIR /app
 ENV ONNXRUNTIME_NODE_INSTALL=skip
 RUN corepack enable
@@ -17,9 +19,10 @@ COPY apps/mcp/package.json apps/mcp/
 COPY apps/api/package.json apps/api/
 COPY apps/worker/package.json apps/worker/
 COPY apps/web/package.json apps/web/
-RUN pnpm install --frozen-lockfile --filter "@rr/worker..."
+# Production dependencies only: no test databases, build tools or test servers in the image.
+RUN pnpm install --frozen-lockfile --prod --filter "@rr/worker..."
 
-FROM node:24.16.0-bookworm-slim
+FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=deps --chown=node:node /app ./

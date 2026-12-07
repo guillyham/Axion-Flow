@@ -70,20 +70,26 @@ describe('applyTheme', () => {
 
 describe('index.html sets the theme before first paint', () => {
   const html = readFileSync(fileURLToPath(new URL('../../index.html', import.meta.url)), 'utf8');
-  const inline = /<script>([\s\S]*?)<\/script>/.exec(html);
+  // A file, not an inline script: the Content-Security-Policy (nginx.conf) allows only scripts
+  // served by the app itself.
+  const script = readFileSync(
+    fileURLToPath(new URL('../../public/theme-init.js', import.meta.url)),
+    'utf8',
+  );
 
-  it('has an inline script before the first stylesheet', () => {
-    expect(inline, 'inline <script> in index.html').not.toBeNull();
+  it('loads the theme script before the first stylesheet and the app, without defer or async', () => {
+    const tag = /<script src="\/theme-init\.js"><\/script>/.exec(html);
+    expect(tag, '<script src="/theme-init.js"> in index.html').not.toBeNull();
     const stylesheet = html.search(/<link[^>]*rel="stylesheet"/);
     expect(stylesheet).toBeGreaterThan(-1);
-    expect(inline!.index).toBeLessThan(stylesheet);
-    expect(inline!.index).toBeLessThan(html.indexOf('type="module"'));
+    expect(tag!.index).toBeLessThan(stylesheet);
+    expect(tag!.index).toBeLessThan(html.indexOf('type="module"'));
   });
 
-  // Runs the inline script against a stand-in document, the way the browser does before the app.
+  // Runs the script against a stand-in document, the way the browser does before the app.
   function run(storage: Partial<Storage> | 'blocked'): string | undefined {
     const root = stubDom(storage);
-    new Function(inline![1]!)();
+    new Function(script)();
     return root.dataset.theme;
   }
 
