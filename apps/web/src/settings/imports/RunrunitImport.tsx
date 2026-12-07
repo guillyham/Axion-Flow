@@ -59,7 +59,14 @@ export function RunrunitImport({ onBack }: { onBack: () => void }) {
       }}
     >
       <header className="imports-screen__top">
-        <button type="button" ref={back} className="imports-screen__back" onClick={onBack}>
+        <button
+          type="button"
+          ref={back}
+          className="imports-screen__back"
+          // The visible "Importar" alone would share its name with the Importar button below.
+          aria-label={t('settings.imports.backLabel')}
+          onClick={onBack}
+        >
           <ChevronLeft />
           {t('settings.imports.back')}
         </button>

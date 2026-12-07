@@ -3156,7 +3156,8 @@
           "unreachable": "A conexão com o Runrun.it caiu. O que já veio está salvo: importe de novo para continuar.",
           "failed": "A importação parou por um erro: {{detail}}. O que já veio está salvo: importe de novo para continuar."
         }
-      }
+      },
+      "backLabel": "Voltar para Importar"
     }
   },
   "errorScreen": {
