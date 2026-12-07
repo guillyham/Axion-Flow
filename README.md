@@ -196,13 +196,15 @@ without it, search works on words only.
 3. **Start it.**
 
    ```bash
-   docker compose up -d --build
+   docker compose build migrate && docker compose build worker && docker compose build web
+   docker compose up -d
    docker compose ps
    ```
 
-   `migrate` updates the database and exits, then `api`, `worker` and `web` start (nginx, on
-   `127.0.0.1:8080` by default: `WEB_BIND_ADDRESS` and `WEB_PORT`). If something doesn't come up,
-   `docker compose logs migrate` usually says why.
+   The three images are built one at a time: building them all at once can run a 4 GB server
+   out of memory. `migrate` updates the database and exits, then `api`, `worker` and `web` start
+   (nginx, on `127.0.0.1:8080` by default: `WEB_BIND_ADDRESS` and `WEB_PORT`). If something
+   doesn't come up, `docker compose logs migrate` usually says why.
 
 4. **Create the company and its first admin.** It asks for the password:
 
@@ -227,7 +229,8 @@ long history, [build the search index once](docs/history-search.md#enabling-it).
 
 ```bash
 git pull
-docker compose up -d --build
+docker compose build migrate && docker compose build worker && docker compose build web
+docker compose up -d
 ```
 
 Migrations run on every start, before the API, and they only go forward, so **take a backup
@@ -270,7 +273,8 @@ restore and upgrades.
 2. **Start it and create the first admin**, as in the steps above:
 
    ```bash
-   docker compose up -d --build
+   docker compose build migrate && docker compose build worker && docker compose build web
+   docker compose up -d
    docker compose run --rm api node --import tsx src/seed-admin.ts --company "Example Company" --username admin --name "Admin Name"
    ```
 

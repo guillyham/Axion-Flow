@@ -152,9 +152,18 @@ describe.skipIf(!hasBash)('install.sh', () => {
     const at = (pattern: RegExp) => compose.findIndex((call) => pattern.test(call));
     // A plain "up" would first try to pull rr-api, which is built here: "pull access denied".
     expect(at(/ pull --ignore-buildable$/)).toBeGreaterThanOrEqual(0);
-    expect(at(/ build$/)).toBeGreaterThan(at(/ pull --ignore-buildable$/));
-    expect(at(/ up -d --remove-orphans$/)).toBeGreaterThan(at(/ build$/));
+    expect(at(/ build migrate$/)).toBeGreaterThan(at(/ pull --ignore-buildable$/));
+    expect(at(/ up -d --remove-orphans$/)).toBeGreaterThan(at(/ build web$/));
     expect(compose.some((call) => / up .*--build/.test(call))).toBe(false);
+  });
+
+  test('it builds one image at a time, so a 4 GB server does not run out of memory', () => {
+    // Regression (2026-12-07): one `compose build` built the API, worker and web images at once,
+    // and a 4 GB server ran out of memory bundling the web app beside two package installs.
+    const run = install(['--address', '192.0.2.10']);
+
+    const builds = run.dockerCalls.filter((call) => / build( |$)/.test(call));
+    expect(builds.map((call) => call.split(' build ')[1])).toEqual(['migrate', 'worker', 'web']);
   });
 
   test('a domain gets a real certificate; another proxy gets no Caddy', () => {

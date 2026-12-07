@@ -301,10 +301,16 @@ HELP
 
 # Pulls the ready-made images (database, Caddy) and builds Axion Flow's own, with Docker's own
 # progress bars. Pulling only what is not built here keeps "pull access denied for rr-api" away.
+# One image at a time: a single `compose build` builds them all at once, and on a 4 GB server
+# bundling the web app beside two package installs ran it out of memory (2026-12-07). migrate
+# builds rr-api, the image the api service runs.
 build_images() {
   step 'Baixando e construindo as imagens (na primeira vez leva alguns minutos)'
   compose pull --ignore-buildable || explain_start_failure
-  compose build || explain_start_failure
+  local service
+  for service in migrate worker web; do
+    compose build "$service" || explain_start_failure
+  done
 }
 
 start_and_wait() {

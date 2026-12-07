@@ -1,5 +1,5 @@
 # HTTPS in front of Axion Flow, in Compose: Caddy on ports 80 and 443, proxying to the web
-# container. NOT YET VERIFIED: written on a machine without Docker.
+# container. Checked on real Docker: a fresh install, its certificate and an HTTPS login.
 #
 # install.sh adds it to COMPOSE_FILE in .env, after the bundled PostgreSQL:
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.bundled-postgres.yml:docker-compose.caddy.yml

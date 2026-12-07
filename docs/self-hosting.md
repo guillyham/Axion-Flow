@@ -194,9 +194,14 @@ so an existing `.env` may keep it or drop it.
 ## 4. Start it
 
 ```bash
-docker compose up -d --build
+docker compose build migrate && docker compose build worker && docker compose build web
+docker compose up -d
 docker compose ps
 ```
+
+Build the three images one at a time, as above: building them all at once (`up -d --build`) can
+run a 4 GB server out of memory, since bundling the web app and installing packages each take a
+large share of it. `migrate` builds `rr-api`, the image `api` runs.
 
 `migrate` runs first, brings the database up to date and exits; `api` and `worker` start only if
 it succeeded, and `web` once the API is healthy. When something does not start,
@@ -388,7 +393,8 @@ known to work.
 ```bash
 cd /opt/axion-flow
 git pull
-docker compose up -d --build
+docker compose build migrate && docker compose build worker && docker compose build web
+docker compose up -d
 ```
 
 Migrations run on every start, before the API, and only move forward: take a backup first. The
@@ -500,7 +506,8 @@ server already uses that range (`ip route`); after the first start, a change nee
 ### Start it and make the first admin
 
 ```bash
-docker compose up -d --build
+docker compose build migrate && docker compose build worker && docker compose build web
+docker compose up -d
 docker compose ps
 ```
 
@@ -709,7 +716,8 @@ never the production server.
 cd /opt/axion-flow
 sudo /usr/local/sbin/axion-flow-backup
 git pull
-docker compose up -d --build
+docker compose build migrate && docker compose build worker && docker compose build web
+docker compose up -d
 ```
 
 The database's image changes only with a release that says so. A new PostgreSQL 17 build restarts
