@@ -114,7 +114,10 @@ services:
     pids_limit: 128
 
   api:
+    # Built here by migrate, never on a registry: without this, pull and up try Docker Hub first
+    # and print "pull access denied for rr-api".
     image: rr-api
+    pull_policy: never
     environment:
       <<: [*database, *app]
       # Custom SQL reports log in as the read-only spreadsheet user, never as DATABASE_URL's user.

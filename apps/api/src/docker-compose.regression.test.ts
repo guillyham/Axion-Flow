@@ -198,6 +198,14 @@ describe('images', () => {
     expect(postgresImage).toMatch(DIGEST);
   });
 
+  test('the API image, built here by migrate, is never pulled from a registry', () => {
+    // Found on a real install: `compose pull --ignore-buildable` still tried Docker Hub for
+    // rr-api (api has no build section of its own) and failed with "pull access denied".
+    expect(service('migrate')).toMatch(/build:[\s\S]*image: rr-api\n/);
+    expect(service('api')).not.toMatch(/build:/);
+    expect(service('api')).toMatch(/image: rr-api\n\s+pull_policy: never\n/);
+  });
+
   test('nginx is a current stable release (1.30 or later)', () => {
     const nginx = /^FROM nginxinc\/nginx-unprivileged:(\d+)\.(\d+)\.\d+-alpine@/m.exec(
       dockerfiles.web,
