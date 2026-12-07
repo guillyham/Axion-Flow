@@ -155,9 +155,7 @@ export const importRunResponse = z.object({
   requests: z.object({ fetched: z.number().int(), cached: z.number().int() }),
   /** Time left for the task-by-task stages, from the pause between requests; null when unknown. */
   secondsLeft: z.number().int().nullable(),
-  problem: z
-    .object({ code: z.enum(importProblemCodes), detail: z.string().nullable() })
-    .nullable(),
+  problem: z.object({ code: z.enum(importProblemCodes), detail: z.string().nullable() }).nullable(),
 });
 export type ImportRunResponse = z.infer<typeof importRunResponse>;
 

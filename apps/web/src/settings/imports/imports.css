@@ -1,0 +1,321 @@
+/*
+ * Configurações › Importar (settings/imports/): the list of systems, a system's screen in place of
+ * the list ("← Importar" on top, like a person's editor), its form in cards and the run panel.
+ * Fluxo cards: visible edges and a soft shadow in light mode too. Colours from tokens.css only.
+ */
+.imports > .settings-section__header {
+  padding-right: 40px;
+}
+
+.imports-sources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.imports-source {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  width: 100%;
+  padding: var(--space-6) var(--space-7);
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-card);
+  background: var(--color-panel);
+  box-shadow: var(--shadow-1);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.imports-source:hover {
+  background: var(--color-hover);
+  box-shadow: var(--shadow-1-hover);
+}
+
+.imports-source__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-md);
+  color: var(--color-text-soft);
+}
+
+.imports-source__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.imports-source__name {
+  font-weight: var(--weight-semibold);
+}
+
+.imports-source__description {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.imports-source__badge {
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--color-column-edge);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
+/* ---------- A system's screen ---------- */
+.imports-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-width: 760px;
+}
+
+.imports-screen__top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-right: 40px;
+}
+
+.imports-screen__back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-soft);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.imports-screen__back:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.imports-screen__title {
+  margin: 0;
+  font-size: var(--text-heading);
+}
+
+.imports-screen__intro {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+
+/* ---------- The form ---------- */
+.imports-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.imports-form__unfinished {
+  margin: 0;
+}
+
+.imports-card,
+.imports-run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: 0;
+  padding: var(--space-7);
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-card);
+  background: var(--color-panel);
+  box-shadow: var(--shadow-1);
+  min-width: 0;
+}
+
+/* A legend sits on the fieldset's border unless it floats; this keeps it inside the card. */
+.imports-card__title {
+  float: left;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+.imports-card__title + * {
+  clear: both;
+}
+
+.imports-card__hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.imports-card__note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
+.imports-credentials {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.imports-credentials input {
+  font-family: monospace;
+}
+
+.imports-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-7) var(--space-8);
+}
+
+.imports-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.imports-group__title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.imports-stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.imports-stage__notes {
+  display: flex;
+  flex-direction: column;
+  padding-left: 44px;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.imports-card .segmented {
+  align-self: flex-start;
+  border: 1px solid var(--color-control-edge);
+}
+
+.imports-card .segmented__option[aria-pressed='true'] {
+  box-shadow: var(--shadow-1);
+}
+
+.imports-form__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+}
+
+/* ---------- The run ---------- */
+.imports-run__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+
+.imports-run__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-base);
+}
+
+.imports-run[data-status='finished'] .imports-run__title {
+  color: var(--color-rich-green);
+}
+
+.imports-run__progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.imports-run__stage {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.imports-run__bar {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--color-accent);
+}
+
+.imports-run__problem {
+  margin: 0;
+}
+
+.imports-summary {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+}
+
+.imports-summary__caption {
+  margin-bottom: var(--space-3);
+  text-align: left;
+  font-weight: var(--weight-semibold);
+}
+
+.imports-summary th,
+.imports-summary td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-divider);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.imports-summary th:first-child {
+  text-align: left;
+  font-weight: var(--weight-normal, 400);
+}
+
+.imports-summary thead th {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.imports-summary__stage {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.imports-summary__done {
+  display: inline-flex;
+  color: var(--color-rich-green);
+}
+
+@media (max-width: 640px) {
+  .imports-credentials,
+  .imports-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

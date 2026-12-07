@@ -1,4 +1,8 @@
 import type {
+  CurrentImportResponse,
+  ImportRunResponse,
+  RunrunitImportStateResponse,
+  StartRunrunitImportBody,
   BotResponse,
   CreateCustomReportBody,
   CreatedBotResponse,
@@ -1074,6 +1078,17 @@ export const api = {
   /** Enviar e-mail de teste: `{ sent: false, problem }` when the mail server refused. */
   sendTestEmail: (to: string) =>
     request<TestEmailResponse>('POST', '/company/email-settings/test', { to }),
+  // Configurações › Importar (administrators only; 404 for everyone else).
+  /** The company's import going now, or its last one since the server started. */
+  currentImport: () => request<CurrentImportResponse>('GET', '/company/imports'),
+  /** How many records earlier Runrun.it runs brought in, and whether one stopped halfway. */
+  runrunitImportState: () =>
+    request<RunrunitImportStateResponse>('GET', '/company/imports/runrunit'),
+  /** Importar: the credentials are checked first, then the run starts in the background. */
+  startRunrunitImport: (body: StartRunrunitImportBody) =>
+    request<{ run: ImportRunResponse }>('POST', '/company/imports/runrunit', body),
+  /** Parar: the run stops once the request in flight comes back. */
+  stopImport: () => request<{ run: ImportRunResponse }>('POST', '/company/imports/stop'),
   /** "Reportar problema": attaches to the person's latest error, or stands alone. */
   reportProblem: (body: ProblemReportBody) =>
     request<ProblemReportResponse>('POST', '/error-reports/problem', body),

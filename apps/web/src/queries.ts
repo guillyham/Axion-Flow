@@ -96,6 +96,8 @@ export const keys = {
   tags: ['tags'] as const,
   permissionProfiles: ['permission-profiles'] as const,
   emailSettings: ['email-settings'] as const,
+  currentImport: ['imports', 'current'] as const,
+  runrunitImportState: ['imports', 'runrunit'] as const,
   errorGroups: ['error-groups'] as const,
   errorGroupList: (sort: string, status: string | null) =>
     ['error-groups', 'list', sort, status] as const,
@@ -238,6 +240,21 @@ export const permissionProfilesQuery = queryOptions({
 export const emailSettingsQuery = queryOptions({
   queryKey: keys.emailSettings,
   queryFn: () => api.emailSettings(),
+});
+
+/** Configurações › Importar: the run going now, asked again every second while it goes. */
+export const currentImportQuery = queryOptions({
+  queryKey: keys.currentImport,
+  queryFn: () => api.currentImport(),
+  refetchInterval: (query) => {
+    const status = query.state.data?.run?.status;
+    return status === 'running' || status === 'stopping' ? 1000 : false;
+  },
+});
+
+export const runrunitImportStateQuery = queryOptions({
+  queryKey: keys.runrunitImportState,
+  queryFn: () => api.runrunitImportState(),
 });
 
 export const errorGroupsQuery = (sort: 'recent' | 'frequent', status: ErrorGroupStatus | null) =>
