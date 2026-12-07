@@ -15,6 +15,7 @@ import {
   pageOf,
   pageQuery,
   updateWebhookBody,
+  webhookBotChoicesResponse,
   webhookDeliveryResponse,
   webhookListResponse,
   webhookResponse,
@@ -25,6 +26,7 @@ import { z } from 'zod';
 import type { RouteDeps } from '../app.js';
 import { requireActor } from '../auth/plugin.js';
 import { executeCommand } from '../commands/bus.js';
+import { webhookBotsFor } from '../commands/webhook-bots.js';
 import { createWebhook, retryWebhookDelivery, updateWebhook } from '../commands/webhooks.js';
 import { errorResponse } from '../http/errors.js';
 import { beforeCursorNewestFirst, pageResponse, parsePage } from '../http/pagination.js';
@@ -74,6 +76,17 @@ export const webhookRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
       if (!(await canSeeIntegrationSettings(db, actor, 'integrations.webhooks')))
         throw new AppError('not_found', 404);
       return { items: await list(actor.companyId) };
+    },
+  );
+  app.get(
+    '/integrations/webhooks/bots',
+    { schema: { response: { 200: webhookBotChoicesResponse, ...errors } } },
+    async (request) => {
+      const actor = requireActor(request);
+      if (!(await canSeeIntegrationSettings(db, actor, 'integrations.webhooks')))
+        throw new AppError('not_found', 404);
+      const bots = await webhookBotsFor(db, actor);
+      return { items: bots.map(({ id, name }) => ({ id, name })) };
     },
   );
   app.post(

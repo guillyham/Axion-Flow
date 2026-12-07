@@ -1,6 +1,6 @@
 // Webhook configuration is audited without copying signing secrets or URL query tokens into events.
 import { createHash, randomBytes } from 'node:crypto';
-import { canSeeWebhook, users, webhooks, webhookDeliveries } from '@rr/db';
+import { canSeeWebhook, webhooks, webhookDeliveries } from '@rr/db';
 import {
   AppError,
   createWebhookBody,
@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { encryptSecret } from '../secrets.js';
 import { defineCommand } from './bus.js';
 import { assertCan } from './permissions.js';
+import { assertMayDeliverAs } from './webhook-bots.js';
 
 const destinationHash = (url: string) => createHash('sha256').update(url).digest('hex');
 const badUrl = () =>
@@ -29,18 +30,7 @@ export function createWebhook(secretsKey: string | null, nodeEnv: string) {
       await assertCan(tx, ctx.actor, 'integrations.webhooks');
       if (!secretsKey) throw new AppError('secrets_key_missing', 503);
       if (!webhookUrlAllowed(input.url, nodeEnv)) throw badUrl();
-      const [bot] = await tx
-        .select({ id: users.id })
-        .from(users)
-        .where(
-          and(
-            eq(users.id, input.botUserId),
-            eq(users.companyId, ctx.actor.companyId),
-            eq(users.isBot, true),
-            eq(users.isActive, true),
-          ),
-        );
-      if (!bot) throw new AppError('not_found', 404);
+      const bot = await assertMayDeliverAs(tx, ctx.actor, input.botUserId);
       const signingSecret = randomBytes(32).toString('base64url');
       const id = newId();
       await tx.insert(webhooks).values({
@@ -87,19 +77,12 @@ export function updateWebhook(nodeEnv: string) {
       if (!current) throw new AppError('not_found', 404);
       const changes = { ...input.changes };
       if (changes.url && !webhookUrlAllowed(changes.url, nodeEnv)) throw badUrl();
-      if (changes.botUserId) {
-        const [bot] = await tx
-          .select({ id: users.id })
-          .from(users)
-          .where(
-            and(
-              eq(users.id, changes.botUserId),
-              eq(users.companyId, ctx.actor.companyId),
-              eq(users.isBot, true),
-              eq(users.isActive, true),
-            ),
-          );
-        if (!bot) throw new AppError('not_found', 404);
+      // Another bot, or another URL for the same one: the person making the change must qualify
+      // for the bot it will deliver as (webhook-bots.ts). A rename or a pause asks nothing more.
+      const botChanges = changes.botUserId !== undefined && changes.botUserId !== current.botUserId;
+      const urlChanges = changes.url !== undefined && changes.url !== current.url;
+      if (botChanges || urlChanges) {
+        const bot = await assertMayDeliverAs(tx, ctx.actor, changes.botUserId ?? current.botUserId);
         changes.botUserId = bot.id;
       }
       const before: Record<string, unknown> = {};

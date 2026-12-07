@@ -583,7 +583,8 @@
     "reason": {
       "follower_only": "Quem segue a tarefa pode lê-la e comentar. Para editar, peça a quem a criou.",
       "not_task_owner": "Só quem criou a tarefa e os administradores do quadro ou da empresa podem mudar quem pode editar.",
-      "reopen_requires_assignment": "Somente pessoas alocadas na tarefa ou administradores podem reabri-la."
+      "reopen_requires_assignment": "Somente pessoas alocadas na tarefa ou administradores podem reabri-la.",
+      "webhook_bot_sees_more": "Este bot vê mais do que você. Escolha um bot com acesso igual ou menor que o seu, ou peça a um administrador."
     },
     "missingPermission": "O seu perfil de permissão não permite isso.",
     "code": {
@@ -3748,6 +3749,8 @@
     "url": "URL do destino",
     "ownerBot": "Bot responsável",
     "chooseBot": "Escolha um bot",
+    "botChoiceHint": "Aparecem só os bots que não veem nada além do que você vê.",
+    "noBotChoice": "Nenhum bot disponível para você: peça a um administrador um bot com acesso igual ou menor que o seu.",
     "events": "Eventos enviados",
     "signingSecret": "Segredo de assinatura",
     "edit": "Editar",
