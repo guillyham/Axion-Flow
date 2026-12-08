@@ -146,3 +146,44 @@ test('Código and Visual in dark and light mode', async ({ page }) => {
     await toolbar.getByRole('button', { name: 'Concluir', exact: true }).click();
   }
 });
+
+// Two numbered lists in a row, as the owner's report showed them (2026-12-08): Código showed the
+// whole description as HTML, because the second list's "1)" read back into the first list.
+const NUMBERED_LISTS_IN_A_ROW =
+  '<ol><li><p>teste</p></li></ol>' +
+  '<ol><li><p>teste</p><ol><li><p>teste</p></li><li><p>teste</p></li></ol></li>' +
+  '<li><p>teste</p></li></ol>' +
+  '<ol><li><p>teste</p></li></ol>' +
+  '<pre><code>teste2</code></pre>';
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`numbered lists in a row read as Markdown in Código and stay apart (${theme})`, async ({
+    page,
+  }) => {
+    await logIn(page, seed.userA);
+    await setTheme(page, theme);
+    const number = await createTask(page, `Listas seguidas ${theme}`, NUMBERED_LISTS_IN_A_ROW);
+    const before = await savedDescription(page, number);
+    await page.goto(`/tasks/${number}`);
+    const { screen, text, source, toolbar } = descriptionOf(page);
+
+    await screen.getByRole('button', { name: 'Editar', exact: true }).click();
+    await toolbar.getByRole('button', { name: 'Código', exact: true }).click();
+    await expect(source).toHaveValue(
+      [
+        '1. teste',
+        '[//]: #',
+        '1. teste\n   1. teste\n   2. teste\n2. teste',
+        '[//]: #',
+        '1. teste',
+        '```\nteste2\n```',
+      ].join('\n\n'),
+    );
+    await page.screenshot({ path: screenshot(`numbered-lists-source-${theme}`) });
+
+    await toolbar.getByRole('button', { name: 'Visual', exact: true }).click();
+    await expect(text.locator(':scope > ol')).toHaveCount(3);
+    await toolbar.getByRole('button', { name: 'Concluir', exact: true }).click();
+    expect(await savedDescription(page, number)).toBe(before);
+  });
+}

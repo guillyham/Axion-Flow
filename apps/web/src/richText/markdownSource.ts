@@ -51,19 +51,23 @@ function htmlOfBlock(editor: Editor, block: ProseMirrorNode): string {
 }
 
 /**
- * Markdown joins two lists of the same kind that follow each other into one. The second of such
- * a pair is written with the other marker ("*" for "-", "1)" for "1."), which starts a new list.
- * Only lines at the start of the line are items of this list; nested ones are indented.
+ * Markdown reads two lists of the same kind that follow each other as one list. A bulleted list or
+ * checklist right after another is written with the other marker ("*" for "-"), which starts a new
+ * list. Numbered lists have no such marker: Tiptap reads "1)" into a "1." list, so the check below
+ * failed and Código showed the whole description as HTML (owner report, 2026-12-08). Between two
+ * numbered lists goes a Markdown comment on its own line instead, which reads as nothing.
  */
-function withOtherListMarker(markdown: string, listType: string): string {
-  if (listType === 'orderedList') return markdown.replace(/^(\d+)\. /gm, '$1) ');
+const LIST_SEPARATOR = '[//]: #';
+
+/** "- " items at the start of a line written as "* ". Nested items are indented, so they stay. */
+function withOtherBulletMarker(markdown: string): string {
   return markdown.replace(/^- /gm, '* ');
 }
 
 function markdownOfBlock(editor: Editor, block: ProseMirrorNode, useOtherMarker: boolean): string {
   const written = editor.markdown?.serialize({ type: 'doc', content: [block.toJSON()] }) ?? '';
   const trimmed = written.replace(/^\n+|\n+$/g, '');
-  const markdown = useOtherMarker ? withOtherListMarker(trimmed, block.type.name) : trimmed;
+  const markdown = useOtherMarker ? withOtherBulletMarker(trimmed) : trimmed;
   if (markdown !== '' && sameBlocks(blocksOfMarkdown(editor, markdown), [block])) return markdown;
   return htmlOfBlock(editor, block);
 }
@@ -77,7 +81,9 @@ export function markdownOf(editor: Editor): string {
     const previous = index > 0 ? blocks[index - 1] : undefined;
     const followsSameList =
       LIST_TYPES.has(block.type.name) && previous?.type.name === block.type.name;
-    useOtherMarker = followsSameList ? !useOtherMarker : false;
+    const isNumbered = block.type.name === 'orderedList';
+    if (followsSameList && isNumbered) pieces.push(LIST_SEPARATOR);
+    useOtherMarker = followsSameList && !isNumbered ? !useOtherMarker : false;
     pieces.push(markdownOfBlock(editor, block, useOtherMarker));
   });
   const markdown = pieces.join('\n\n');
