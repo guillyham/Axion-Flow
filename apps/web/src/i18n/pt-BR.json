@@ -538,7 +538,7 @@
       "title": "No título: salvar com Enter; cancelar com Esc",
       "description": "Na descrição: sair da tela cheia ou terminar a edição",
       "dualList": "Na lista de duas colunas: marcar com Espaço; mover com Enter",
-      "taskLink": "Inserir um link para tarefa",
+      "taskLink": "Inserir um link para tarefa: # e o número ou o título",
       "mention": "Mencionar uma pessoa",
       "paragraph": "Usar parágrafo normal",
       "heading": "Usar título de nível 1, 2 ou 3",

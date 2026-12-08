@@ -11,9 +11,13 @@ import { getJson, logIn, seed } from './support/session.js';
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/rich-text-typing/${name}.png`, import.meta.url));
 
-/** The new-task form's description editor, empty and focused. */
+/**
+ * The new-task form's description editor, empty and focused, in the dark theme: the save-and-read
+ * tests below switch the same person to light, so each test says which it wants.
+ */
 async function openNewTaskEditor(page: Page): Promise<Locator> {
   await logIn(page, seed.userA);
+  await setTheme(page, 'dark');
   await page.goto(`/boards/${seed.boardId}`);
   await page.getByRole('banner').getByRole('button', { name: 'Nova tarefa', exact: true }).click();
   const editor = page
@@ -248,3 +252,27 @@ for (const theme of ['dark', 'light'] as const) {
     await shown.screenshot({ path: screenshot(`task-screen-${theme}`) });
   });
 }
+
+test('"#" alone opens no task search, so "# " makes a heading; "#1" opens it', async ({ page }) => {
+  // The search popped up on the "#" of "# Título" and covered the line (owner report, 2026-12-08).
+  const editor = await openNewTaskEditor(page);
+  const picker = page.getByRole('listbox', { name: 'Tarefas para o link' });
+  await page.keyboard.type('#');
+  // Long enough for the search to have opened and loaded, had it been going to.
+  await page.waitForTimeout(500);
+  await expect(picker).toHaveCount(0);
+  await page.keyboard.type(' Título', { delay: 50 });
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('##', { delay: 50 });
+  await page.waitForTimeout(500);
+  await expect(picker).toHaveCount(0);
+  await page.keyboard.type(' Seção', { delay: 50 });
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('#1');
+
+  await expect(picker.getByRole('option').first()).toBeVisible();
+  await expect(editor.locator('h1')).toHaveText('Título');
+  await expect(editor.locator('h2')).toHaveText('Seção');
+  await page.screenshot({ path: screenshot('picker-after-hash-number-dark') });
+  await page.keyboard.press('Escape');
+});
