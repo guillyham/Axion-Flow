@@ -4,7 +4,8 @@ import {
   DEFAULT_ORGANIZE_ORDER,
   existingEntries,
   loadOrganizeOrder,
-  moveOrganizeEntry,
+  prefilledOrder,
+  reorderOrganizeEntry,
   saveOrganizeOrder,
 } from './organizeOrder.js';
 
@@ -36,15 +37,71 @@ describe('organize order', () => {
     expect(loadOrganizeOrder('board-1')).toEqual(DEFAULT_ORGANIZE_ORDER);
   });
 
-  test('an entry moves up or down one place, and not past either end', () => {
+  test('a dragged entry takes the place of the one it is dropped on', () => {
+    const order = ['urgent', 'review', 'web', 'test'];
+
+    expect(reorderOrganizeEntry(order, 'test', 'review')).toEqual([
+      'urgent',
+      'test',
+      'review',
+      'web',
+    ]);
+    expect(reorderOrganizeEntry(order, 'urgent', 'web')).toEqual([
+      'review',
+      'web',
+      'urgent',
+      'test',
+    ]);
+  });
+
+  test('a drop on itself or on something not in the order changes nothing', () => {
     const order = ['urgent', 'review', 'web'];
 
-    expect(moveOrganizeEntry(order, 2, -1)).toEqual(['urgent', 'web', 'review']);
-    expect(moveOrganizeEntry(order, 0, 1)).toEqual(['review', 'urgent', 'web']);
-    expect(moveOrganizeEntry(order, 0, -1)).toEqual(order);
+    expect(reorderOrganizeEntry(order, 'web', 'web')).toEqual(order);
+    expect(reorderOrganizeEntry(order, 'web', 'gone')).toEqual(order);
   });
 
   test('a type removed since the order was saved is left out', () => {
     expect(existingEntries(['urgent', 'gone', 'web'], new Set(['web']))).toEqual(['urgent', 'web']);
+  });
+
+  test('the dialog opens with the saved order, then the column types it lacks, top card first', () => {
+    const order = prefilledOrder({
+      saved: ['urgent', 'review'],
+      typeIds: new Set(['review', 'web', 'test']),
+      columnTypeIds: ['test', 'review', 'web', 'test'],
+    });
+
+    expect(order).toEqual(['urgent', 'review', 'test', 'web']);
+  });
+
+  test('a saved type with no task in this column stays, for the other columns of the board', () => {
+    const order = prefilledOrder({
+      saved: ['urgent', 'spec', 'web'],
+      typeIds: new Set(['spec', 'web']),
+      columnTypeIds: ['web'],
+    });
+
+    expect(order).toEqual(['urgent', 'spec', 'web']);
+  });
+
+  test('tasks with no type or a type that no longer exists add nothing', () => {
+    const order = prefilledOrder({
+      saved: ['urgent', 'gone'],
+      typeIds: new Set(['web']),
+      columnTypeIds: [null, 'deleted', 'web'],
+    });
+
+    expect(order).toEqual(['urgent', 'web']);
+  });
+
+  test('urgent taken out of the saved order stays out', () => {
+    const order = prefilledOrder({
+      saved: ['web'],
+      typeIds: new Set(['web', 'test']),
+      columnTypeIds: ['test'],
+    });
+
+    expect(order).toEqual(['web', 'test']);
   });
 });

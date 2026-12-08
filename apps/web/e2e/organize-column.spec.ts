@@ -1,7 +1,7 @@
-// Organizar coluna (column ⋯): the person lists the order, such as Urgente > Revisão >
-// Implementação Web > Teste, and the column's cards follow it; the order is remembered for the
-// board's next column.
-import { expect, test, type Page } from '@playwright/test';
+// Organizar coluna (column ⋯): the dialog opens already listing Urgente and the types of the
+// column's cards, the person drags them into place (pointer anywhere on a row, or the keyboard
+// from its handle), and the column's cards follow; the order is remembered for the board.
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { logIn, postJson, postTask, seed, typeId } from './support/session.js';
 
 type Board = { id: string; stages: { id: string; name: string }[] };
@@ -21,14 +21,30 @@ async function newTask(
   });
 }
 
-/** Adds an entry to the order from the dialog's picker. */
-async function addToOrder(page: Page, name: string): Promise<void> {
-  const dialog = page.getByRole('dialog', { name: 'Organizar Backlog' });
-  await dialog.getByRole('combobox', { name: 'Adicionar à ordem' }).click();
-  await page.getByRole('option', { name, exact: true }).click();
+async function openOrganize(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Opções da coluna Backlog' }).click();
+  await page.getByRole('menuitem', { name: 'Organizar coluna' }).click();
+  return page.getByRole('dialog', { name: 'Organizar Backlog' });
 }
 
-test('Organizar coluna puts the cards in the chosen order and remembers it', async ({ page }) => {
+function entryNames(dialog: Locator): Locator {
+  return dialog.locator('.organize-entry__name');
+}
+
+/** Drags a row by the pointer onto another row's place, as a person would with the mouse. */
+async function dragEntry(page: Page, dialog: Locator, name: string, target: string) {
+  const from = (await dialog.getByRole('listitem').filter({ hasText: name }).boundingBox())!;
+  const to = (await dialog.getByRole('listitem').filter({ hasText: target }).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 - 10, { steps: 5 });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 4, { steps: 15 });
+  await page.mouse.up();
+}
+
+test('Organizar coluna opens with the column types, reorders by dragging and remembers it', async ({
+  page,
+}) => {
   await logIn(page, seed.userA);
   const board = await postJson<Board>(page, '/api/v1/boards', { name: 'Organizar' });
   await newTask(page, board.id, 'Testar login', 'Teste');
@@ -40,18 +56,28 @@ test('Organizar coluna puts the cards in the chosen order and remembers it', asy
   const titles = backlog.locator('.row__title');
   await expect(titles).toHaveCount(4);
 
-  await page.getByRole('button', { name: 'Opções da coluna Backlog' }).click();
-  await page.getByRole('menuitem', { name: 'Organizar coluna' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Organizar Backlog' });
-  // A new order starts with the urgent tasks on top.
-  await expect(dialog.getByRole('listitem')).toHaveText(['1Urgente']);
-  await addToOrder(page, 'Teste');
-  await addToOrder(page, 'Revisão');
-  await addToOrder(page, 'Implementação Web');
-  await dialog.getByRole('button', { name: 'Subir Revisão' }).click();
-  await dialog.getByRole('button', { name: 'Subir Implementação Web' }).click();
-  await dialog.getByRole('button', { name: 'Organizar', exact: true }).click();
+  const dialog = await openOrganize(page);
+  // Nothing to add by hand: urgent on top, then every type the cards have, once each, in the
+  // order the cards show them.
+  await expect(entryNames(dialog)).toHaveText(['Urgente', 'Teste', 'Implementação Web', 'Revisão']);
 
+  // The pointer drags Revisão to the second place, then the keyboard takes Teste one down.
+  await dragEntry(page, dialog, 'Revisão', 'Teste');
+  await expect(entryNames(dialog)).toHaveText(['Urgente', 'Revisão', 'Teste', 'Implementação Web']);
+  // Each key waits for what a screen reader hears, as a person waits to see the row move.
+  const announcement = dialog.getByRole('status');
+  await dialog.getByRole('button', { name: 'Arrastar Teste' }).focus();
+  await page.keyboard.press('Space');
+  await expect(announcement).toHaveText('Teste na posição 3 de 4.');
+  await page.keyboard.press('ArrowDown');
+  await expect(announcement).toHaveText('Teste na posição 4 de 4.');
+  await page.keyboard.press('Space');
+  await expect(announcement).toHaveText('Teste solto na posição 4 de 4.');
+  await expect(entryNames(dialog)).toHaveText(['Urgente', 'Revisão', 'Implementação Web', 'Teste']);
+  // Dropping neither closed nor submitted the dialog.
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Organizar', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(titles).toHaveText([
     /Corrigir queda/,
@@ -61,12 +87,33 @@ test('Organizar coluna puts the cards in the chosen order and remembers it', asy
   ]);
 
   // The board remembers the order: the dialog opens with it.
-  await page.getByRole('button', { name: 'Opções da coluna Backlog' }).click();
-  await page.getByRole('menuitem', { name: 'Organizar coluna' }).click();
-  await expect(dialog.getByRole('listitem')).toHaveText([
-    /Urgente/,
-    /Revisão/,
-    /Implementação Web/,
-    /Teste/,
+  const reopened = await openOrganize(page);
+  await expect(entryNames(reopened)).toHaveText([
+    'Urgente',
+    'Revisão',
+    'Implementação Web',
+    'Teste',
   ]);
+});
+
+test('Esc while a row is picked up puts it back and keeps the dialog open', async ({ page }) => {
+  await logIn(page, seed.userA);
+  const board = await postJson<Board>(page, '/api/v1/boards', { name: 'Organizar Esc' });
+  await newTask(page, board.id, 'Tela de login', 'Implementação Web');
+  await page.goto(`/boards/${board.id}`);
+  const titles = page.getByRole('region', { name: 'Backlog' }).locator('.row__title');
+  await expect(titles).toHaveCount(1);
+
+  const dialog = await openOrganize(page);
+  await expect(entryNames(dialog)).toHaveText(['Urgente', 'Implementação Web']);
+  await dialog.getByRole('button', { name: 'Arrastar Urgente' }).focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Escape');
+
+  await expect(dialog).toBeVisible();
+  await expect(entryNames(dialog)).toHaveText(['Urgente', 'Implementação Web']);
+  // A second Esc, with nothing picked up, closes the dialog as usual.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
 });
