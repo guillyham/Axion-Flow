@@ -16,9 +16,11 @@
 # (openssl rand -hex 32), besides what docker-compose.yml needs. The roles and grants are those of
 # docs/deployment.md, made by deploy/postgres/ on the first start.
 #
-# Memory, 4 GB in all: db 1.75 GB (1 GB of it shared_buffers), api and worker 768 MB each (each
-# holds the local search model), web 128 MB, and Caddy 96 MB when install.sh adds it
-# (docker-compose.caddy.yml): 3.5 GB, which leaves the kernel, Docker and SSH about 500 MB.
+# Memory, 4 GB in all: db 1.5 GB (1 GB of it shared_buffers), api 768 MB and worker 1 GB (each
+# holds the local search model; the worker also indexes with it, and at 768 MB an import's
+# indexing held up notifications for minutes, 2026-12-08), web 128 MB, and Caddy 96 MB when
+# install.sh adds it (docker-compose.caddy.yml): 3.5 GB, which leaves the kernel, Docker and SSH
+# about 500 MB.
 # A container that reaches its limit is restarted alone.
 # src/docker-compose.regression.test.ts (apps/api) checks these rules.
 
@@ -96,7 +98,7 @@ services:
       - SETUID
     # Parallel queries share memory through /dev/shm; Docker's default is 64 MB.
     shm_size: 256m
-    mem_limit: 1792m
+    mem_limit: 1536m
     cpus: '1.5'
     pids_limit: 256
 
@@ -165,7 +167,7 @@ services:
     depends_on:
       db-grants:
         condition: service_completed_successfully
-    mem_limit: 768m
+    mem_limit: 1g
 
   web:
     # nginx serves the built files and proxies the API: tens of MB in use.

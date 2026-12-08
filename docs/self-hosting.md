@@ -530,9 +530,9 @@ The limits, for 2 CPUs and 4 GB with everything on the server:
 
 | Container           | Memory  | Why                                                                                                   |
 | ------------------- | ------- | ----------------------------------------------------------------------------------------------------- |
-| `db`                | 1.75 GB | 1 GB of shared buffers, plus up to 50 connections, maintenance and autovacuum memory                  |
+| `db`                | 1.5 GB  | 1 GB of shared buffers, plus up to 50 connections, maintenance and autovacuum memory                  |
 | `api`               | 768 MB  | Node and the local search model (about 130 MB of weights) for search questions                        |
-| `worker`            | 768 MB  | the same model, indexing tasks                                                                        |
+| `worker`            | 1 GB    | the same model, indexing tasks: at 768 MB an import's indexing held up notifications for minutes      |
 | `web`               | 128 MB  | nginx serving the built files: tens of MB in use                                                      |
 | `caddy`             | 96 MB   | HTTPS in front, when `install.sh` adds it: tens of MB in use                                          |
 | `migrate`           | 512 MB  | runs only before the app starts                                                                       |
@@ -544,7 +544,7 @@ PostgreSQL's settings, on the `db` command line in `docker-compose.bundled-postg
 - `shared_buffers=1GB`: PostgreSQL's own cache, a quarter of the machine's memory, the usual
   starting point.
 - `effective_cache_size=1536MB`: only the planner's guess of how much of the database is cached.
-  The container's 1.75 GB limit also caps the kernel's page cache for its files, so it is
+  The container's 1.5 GB limit also caps the kernel's page cache for its files, so it is
   1 GB of shared buffers plus what that limit leaves, not the 2.5 GB a server without the app
   would use.
 - `work_mem=12MB`: memory per sort or hash, so one query may use a few of these; 12 MB keeps
