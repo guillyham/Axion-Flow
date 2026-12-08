@@ -17,6 +17,29 @@
   flex-direction: column;
 }
 
+/*
+ * The task tabs put their list inside the shared filter layout (TaskListFilters). It passes the
+ * panel's height on, as in Ajustar horas below, so the list scrolls its own rows instead of
+ * running past the screen (e2e/eu-list-scroll.regression.spec.ts).
+ */
+.eu__panel > .task-list-layout {
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.eu__panel > .task-list-layout > .task-list-layout__content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.eu__panel > .task-list-layout > .task-list-layout__sidebar,
+.eu__panel > .task-list-layout > .task-list-layout__sidebar > .filters {
+  min-height: 0;
+  max-height: 100%;
+}
+
 /* ---------- Header ---------- */
 .eu-header {
   display: flex;
