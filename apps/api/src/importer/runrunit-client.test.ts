@@ -90,16 +90,17 @@ test('requests run one at a time, with a pause before every request but the firs
   expect(client.requestCount).toBe(2);
 });
 
-// The owner's trial run (2026-12-04) showed a full second between requests was slower than
-// Runrun.it needs; half a second, plus each request's own time, stays near its limit of 100 a minute.
-test('without a pause given, the client waits half a second between requests', async () => {
+// Half a second (2026-12-04) went over Runrun.it's limit of 100 a minute on the owner's server
+// import (2026-12-08): fast answers left only the pause between requests. 0.8 s keeps a run at 75
+// a minute or fewer, whatever each request takes.
+test('without a pause given, the client waits 0.8 seconds between requests', async () => {
   const { fetch } = fakeFetch([json([]), json([])]);
   const { client, pauses } = clientWith(fetch, { pauseMs: undefined });
 
   await client.get('/first');
   await client.get('/second');
 
-  expect(pauses).toEqual([500]);
+  expect(pauses).toEqual([800]);
 });
 
 test('a 429 stops the client: that request and every later one fail without another request', async () => {

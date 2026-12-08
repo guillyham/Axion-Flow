@@ -3071,7 +3071,7 @@
       },
       "runrunit": {
         "title": "Importar do Runrun.it",
-        "intro": "Lê o Runrun.it pela API dele, só lendo: um pedido por vez, com meio segundo entre eles. Se o Runrun.it pedir para esperar, a importação para e, ao importar de novo, continua de onde parou.",
+        "intro": "Lê o Runrun.it pela API dele, só lendo: um pedido por vez, com 0,8 segundo entre eles. Se o Runrun.it pedir para esperar, a importação para e, ao importar de novo, continua de onde parou.",
         "credentials": "Acesso ao Runrun.it",
         "credentialsHint": "As chaves de um administrador do Runrun.it. Servem só para esta importação: não ficam salvas em lugar nenhum. Se o servidor reiniciar, digite de novo.",
         "appKey": "App Key",
