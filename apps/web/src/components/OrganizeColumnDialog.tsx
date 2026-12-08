@@ -1,31 +1,65 @@
-// "Organizar coluna" from the column's ⋯: a modal (settings open as modals) where the person lists
+// "Organizar coluna" from the column's ⋯: a modal (settings open as modals) where the person sets
 // what goes on top, such as "Urgente > Revisar o código > Implementação Web > Teste", then
 // Organizar puts the column's tasks in that order (POST /stages/:id/organize). Tasks keep their
 // current order inside each group; those matching nothing go last. The order is remembered per
 // board in this browser (organizeOrder.ts), so the next column starts from it.
-import { URGENT_ORGANIZE_ENTRY, type StageResponse, type TaskTypeResponse } from '@rr/shared';
+//
+// The list opens already holding the types of the column's cards (prefilledOrder), so the person
+// only drags them into place: the pointer grabs a row anywhere, the keyboard picks it up from its
+// handle (Space, arrows, Space), as on the board. "Adicionar à ordem" stays for types the loaded
+// cards do not show: a long column loads its cards a page at a time.
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+  type UniqueIdentifier,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import {
+  URGENT_ORGANIZE_ENTRY,
+  type StageResponse,
+  type TaskResponse,
+  type TaskTypeResponse,
+} from '@rr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
 import {
-  existingEntries,
   loadOrganizeOrder,
-  moveOrganizeEntry,
+  prefilledOrder,
+  reorderOrganizeEntry,
   saveOrganizeOrder,
 } from '../board/organizeOrder.js';
 import { keys } from '../queries.js';
-import { ChevronDown, Close } from './icons.js';
+import { Close, Grip } from './icons.js';
 import { SearchPicker } from './SearchPicker.js';
 import { useModal } from './useModal.js';
+
+/** How far the pointer moves before a row is picked up: a click on its ✕ stays a click. */
+const POINTER_DRAG_DISTANCE = 4;
 
 export function OrganizeColumnDialog({
   stage,
   types,
+  tasks,
   onClose,
 }: {
   stage: StageResponse;
   types: ReadonlyMap<string, TaskTypeResponse>;
+  /** The column's loaded cards, top to bottom: their types fill the list. */
+  tasks: readonly Pick<TaskResponse, 'typeId'>[];
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -35,8 +69,15 @@ export function OrganizeColumnDialog({
   const pickerId = useId();
   const pickerLabelId = useId();
   const [order, setOrder] = useState<string[]>(() =>
-    existingEntries(loadOrganizeOrder(stage.boardId), new Set(types.keys())),
+    prefilledOrder({
+      saved: loadOrganizeOrder(stage.boardId),
+      typeIds: new Set(types.keys()),
+      columnTypeIds: tasks.map((task) => task.typeId),
+    }),
   );
+  // The drag's live region goes inside the dialog: a modal dialog hides the rest of the page from
+  // screen readers, so announcements made outside it would not be heard.
+  const [liveRegionHost, setLiveRegionHost] = useState<HTMLElement | null>(null);
 
   const nameOf = (entry: string) =>
     entry === URGENT_ORGANIZE_ENTRY ? t('organizeColumn.urgent') : (types.get(entry)?.name ?? '');
@@ -49,6 +90,10 @@ export function OrganizeColumnDialog({
       .filter((type) => !type.isHidden && !order.includes(type.id))
       .map((type) => ({ id: type.id, name: type.name })),
   ];
+
+  const drag = useOrderDrag(order, nameOf, (moved, target) =>
+    setOrder(reorderOrganizeEntry(order, moved, target)),
+  );
 
   const organize = useMutation({
     mutationFn: async () => {
@@ -82,19 +127,25 @@ export function OrganizeColumnDialog({
         </div>
         <div className="modal__body">
           <p className="modal__text">{t('organizeColumn.explanation')}</p>
-          <ol className="organize-list" aria-label={t('organizeColumn.orderLabel')}>
-            {order.map((entry, index) => (
-              <OrderEntry
-                key={entry}
-                name={nameOf(entry)}
-                position={index + 1}
-                isFirst={index === 0}
-                isLast={index === order.length - 1}
-                onMove={(step) => setOrder(moveOrganizeEntry(order, index, step))}
-                onRemove={() => setOrder(order.filter((other) => other !== entry))}
-              />
-            ))}
-          </ol>
+          <DndContext
+            {...drag}
+            accessibility={{ ...drag.accessibility, container: liveRegionHost ?? undefined }}
+          >
+            <SortableContext items={order} strategy={verticalListSortingStrategy}>
+              <ol className="organize-list" aria-label={t('organizeColumn.orderLabel')}>
+                {order.map((entry, index) => (
+                  <OrderEntry
+                    key={entry}
+                    entry={entry}
+                    name={nameOf(entry)}
+                    position={index + 1}
+                    onRemove={() => setOrder(order.filter((other) => other !== entry))}
+                  />
+                ))}
+              </ol>
+            </SortableContext>
+          </DndContext>
+          <div ref={setLiveRegionHost} />
           {order.length === 0 && <p className="modal__text">{t('organizeColumn.empty')}</p>}
           <div className="form-field">
             <span id={pickerLabelId}>{t('organizeColumn.add')}</span>
@@ -133,60 +184,108 @@ export function OrganizeColumnDialog({
   );
 }
 
-/** One row of the order: its place, its name, and buttons to move it up, down or out. */
+/**
+ * The sensors and screen-reader words for dragging the order's rows, in pt-BR instead of the
+ * library's English, saying the place the row would take; `onReorder` gets the dragged entry and
+ * the one it was dropped on.
+ */
+function useOrderDrag(
+  order: readonly string[],
+  nameOf: (entry: string) => string,
+  onReorder: (moved: string, target: string) => void,
+) {
+  const { t } = useTranslation();
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: POINTER_DRAG_DISTANCE } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const say = (
+    moment: 'picked' | 'over' | 'dropped' | 'cancelled',
+    active: UniqueIdentifier,
+    place: UniqueIdentifier = active,
+  ) =>
+    t(`organizeColumn.${moment}`, {
+      entry: nameOf(String(active)),
+      position: order.indexOf(String(place)) + 1,
+      count: order.length,
+    });
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => say('picked', active.id),
+    onDragOver: ({ active, over }) => say('over', active.id, over?.id),
+    onDragEnd: ({ active, over }) => say(over ? 'dropped' : 'cancelled', active.id, over?.id),
+    onDragCancel: ({ active }) => say('cancelled', active.id),
+  };
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over) return;
+    onReorder(String(active.id), String(over.id));
+  };
+  return {
+    sensors,
+    collisionDetection: closestCenter,
+    onDragEnd,
+    accessibility: {
+      announcements,
+      screenReaderInstructions: { draggable: t('organizeColumn.instructions') },
+    },
+  };
+}
+
+/**
+ * One row of the order: its handle, its place, its name and a button to take it out. The pointer
+ * drags the whole row; the keyboard only from the handle, so Enter on ✕ still removes it.
+ */
 function OrderEntry({
+  entry,
   name,
   position,
-  isFirst,
-  isLast,
-  onMove,
   onRemove,
 }: {
+  entry: string;
   name: string;
   position: number;
-  isFirst: boolean;
-  isLast: boolean;
-  onMove: (step: -1 | 1) => void;
   onRemove: () => void;
 }) {
   const { t } = useTranslation();
+  const sortable = useSortable({
+    id: entry,
+    attributes: { roleDescription: t('organizeColumn.roleDescription') },
+  });
+  const className = sortable.isDragging
+    ? 'organize-entry organize-entry--dragging'
+    : 'organize-entry';
   return (
-    <li className="organize-entry">
+    <li
+      ref={sortable.setNodeRef}
+      className={className}
+      style={{
+        transform: CSS.Translate.toString(sortable.transform),
+        transition: sortable.transition,
+      }}
+      {...sortable.listeners}
+    >
+      <button
+        type="button"
+        className="organize-entry__handle"
+        ref={sortable.setActivatorNodeRef}
+        {...sortable.attributes}
+        aria-label={t('organizeColumn.drag', { entry: name })}
+        title={t('organizeColumn.dragTitle')}
+      >
+        <Grip />
+      </button>
       <span className="organize-entry__position" aria-hidden="true">
         {position}
       </span>
       <span className="organize-entry__name">{name}</span>
-      <span className="organize-entry__actions">
-        <button
-          type="button"
-          className="icon-button organize-entry__up"
-          aria-label={t('organizeColumn.moveUp', { entry: name })}
-          title={t('organizeColumn.moveUp', { entry: name })}
-          disabled={isFirst}
-          onClick={() => onMove(-1)}
-        >
-          <ChevronDown size={14} />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t('organizeColumn.moveDown', { entry: name })}
-          title={t('organizeColumn.moveDown', { entry: name })}
-          disabled={isLast}
-          onClick={() => onMove(1)}
-        >
-          <ChevronDown size={14} />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t('organizeColumn.remove', { entry: name })}
-          title={t('organizeColumn.remove', { entry: name })}
-          onClick={onRemove}
-        >
-          <Close />
-        </button>
-      </span>
+      <button
+        type="button"
+        className="icon-button organize-entry__remove"
+        aria-label={t('organizeColumn.remove', { entry: name })}
+        title={t('organizeColumn.remove', { entry: name })}
+        onClick={onRemove}
+      >
+        <Close />
+      </button>
     </li>
   );
 }

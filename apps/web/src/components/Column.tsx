@@ -332,6 +332,7 @@ export function Column({
           <OrganizeColumnDialog
             stage={stage}
             types={types}
+            tasks={tasks}
             onClose={() => setIsOrganizing(false)}
           />
         )}
