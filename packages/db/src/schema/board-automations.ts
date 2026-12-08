@@ -234,3 +234,32 @@ export const taskPlannedProjects = pgTable(
     index('task_planned_projects_project_id_idx').on(table.projectId),
   ],
 );
+
+/**
+ * The planned title of the task a board rule creates from this one, written on the task in
+ * Tarefas encadeadas (owner request 2026-12-08: a specification titled "[ESPECIFICAR] Tratar RG…"
+ * makes a sprint task without the prefix). One row per task and rule; no row means the source
+ * task's own title. Once the rule has created its task the row no longer changes. Removing the
+ * rule removes it. Changed by `tasks.setPlannedTitle` (`task.planned_title_set`).
+ */
+export const taskPlannedTitles = pgTable(
+  'task_planned_titles',
+  {
+    companyId: companyId(),
+    taskId: ulid('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    automationId: ulid('automation_id')
+      .notNull()
+      .references(() => boardAutomations.id, { onDelete: 'cascade' }),
+    title: ciVarchar('title', { length: 500 }).notNull(),
+    setBy: ulid('set_by')
+      .notNull()
+      .references(() => users.id),
+    setAt: at('set_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.taskId, table.automationId] }),
+    index('task_planned_titles_automation_id_idx').on(table.automationId),
+  ],
+);

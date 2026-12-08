@@ -44,6 +44,7 @@ import { isLostRace } from './lost-race.js';
 import { runNestedCommandForResult } from './nested-command.js';
 import { plannedStepsOf, stepOf } from './planned-estimates.js';
 import { chosenProjectId } from './planned-projects.js';
+import { plannedTitleOf } from './planned-titles.js';
 import { createTask, type TaskRow } from './tasks.js';
 
 /** A row of the rule with the hours and person Planejamento has for it (null: none). */
@@ -214,10 +215,13 @@ async function createOnTarget(
   if (chosenProject !== null && !(await canSee('project', tx, ctx.actor, chosenProject))) {
     return { reason: 'not_allowed' };
   }
+  // The title planned on the source task, else the source's own ("[ESPECIFICAR] …" may become
+  // the sprint task's title without its prefix).
+  const plannedTitle = await plannedTitleOf(tx, evaluation.task.id, rule.id);
   try {
     const created = await runNestedCommandForResult(tx, ctx, createTask, {
       boardId: evaluation.target.id,
-      title: evaluation.task.title,
+      title: plannedTitle ?? evaluation.task.title,
       // A source saved without a project and with no project chosen makes a task without one,
       // rather than none at all (docs/features.md "Projeto obrigatório").
       projectId: chosenProject ?? evaluation.task.projectId,

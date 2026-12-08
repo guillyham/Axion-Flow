@@ -340,6 +340,23 @@ describe('planning hours on the spec, then delivery', () => {
     ]);
   });
 
+  test('a title planned in the task’s Tarefas encadeadas names the task the rule creates', async () => {
+    const ruleId = await saveRule(spec.boardId, specRule());
+    const source = await specTask(
+      '[ESPECIFICAR] Tratar RG no campo "InscricaoEstadualTomador" NFSe',
+    );
+    await plan(source.number, types.web, 60);
+    await ok('planner', 'PUT', `/tasks/${source.number}/planned-titles/${ruleId}`, {
+      title: 'Tratar RG no campo "InscricaoEstadualTomador" NFSe',
+    });
+
+    await move('planner', source.number, spec.deliveredId);
+    await dispatch();
+
+    const [created] = await createdFrom(source.id);
+    expect(created?.title).toBe('Tratar RG no campo "InscricaoEstadualTomador" NFSe');
+  });
+
   test('the same event handled twice runs the rule once', async () => {
     const ruleId = await saveRule(spec.boardId, specRule());
     const source = await specTask('Duas vezes');

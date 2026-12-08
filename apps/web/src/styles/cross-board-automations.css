@@ -322,9 +322,16 @@
   width: 100%;
 }
 
-/* "Projeto" right under "Vai para": the two rows read as one block. */
-.planning__target:has(+ .planning__target--project) {
+/* "Projeto" and "Título" right under "Vai para": the rows read as one block. */
+.planning__target:has(+ .planning__target--project),
+.planning__target:has(+ .planning__target--title) {
   margin-bottom: var(--space-3);
+}
+
+/* "Título": a text box as wide as the selects above it. */
+.planning__title-input {
+  flex: 1 1 180px;
+  min-width: 0;
 }
 
 .planning__target-note {

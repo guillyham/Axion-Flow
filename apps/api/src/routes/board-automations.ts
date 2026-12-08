@@ -16,6 +16,7 @@ import {
   plannedAssigneeBody,
   plannedEstimateBody,
   plannedProjectBody,
+  plannedTitleBody,
   plannedTargetBody,
   taskNumberParams,
   taskPlanningResponse,
@@ -45,6 +46,7 @@ import { executeCommand } from '../commands/bus.js';
 import { readTaskPlanning, setPlannedEstimate } from '../commands/planned-estimates.js';
 import { setPlannedAssignee } from '../commands/planned-assignees.js';
 import { setPlannedProject } from '../commands/planned-projects.js';
+import { setPlannedTitle } from '../commands/planned-titles.js';
 import { setPlannedTarget } from '../commands/planned-targets.js';
 import { visibleTaskByNumber } from '../commands/tasks.js';
 import { errorResponse } from '../http/errors.js';
@@ -463,6 +465,28 @@ export const boardAutomationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (ap
         number: request.params.number,
         automationId: request.params.automationId,
         projectId: request.body.projectId,
+      });
+      return db.transaction((tx) => readTaskPlanning(tx, actor, request.params.number, now()));
+    },
+  );
+
+  // The title of the task one rule creates, for this task only; null, empty or this task's own
+  // title gives it back to this task's title. Answers the whole section again.
+  app.put(
+    '/tasks/:number/planned-titles/:automationId',
+    {
+      schema: {
+        params: taskNumberParams.extend({ automationId: idInput }),
+        body: plannedTitleBody,
+        response: { 200: taskPlanningResponse, ...errors },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      await executeCommand(db, { actor, now: now() }, setPlannedTitle, {
+        number: request.params.number,
+        automationId: request.params.automationId,
+        title: request.body.title,
       });
       return db.transaction((tx) => readTaskPlanning(tx, actor, request.params.number, now()));
     },

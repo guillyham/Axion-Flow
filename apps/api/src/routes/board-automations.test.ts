@@ -411,34 +411,35 @@ describe('Planejamento', () => {
   });
 });
 
+/** A spec task the board rule acts on, and that rule. */
+async function plannedTask(title: string) {
+  const saved = await ok('admin', 'POST', `/boards/${spec.boardId}/automations`, rule());
+  const task = await ok('member', 'POST', '/tasks', {
+    boardId: spec.boardId,
+    projectId,
+    title,
+    typeId: types.spec,
+  });
+  return { ruleId: saved.id as string, task };
+}
+
+/** Delivers the task and runs the rule on it, as the worker would; the created task's id. */
+async function deliverAndRunRule(ruleId: string, task: { id: string; number: number }) {
+  await ok('member', 'POST', `/tasks/${task.number}/move`, { stageId: spec.deliveredId });
+  const [moved] = await db
+    .select()
+    .from(events)
+    .where(and(eq(events.entityId, task.id), eq(events.type, 'task.moved')));
+  const { result } = await executeCommand(
+    db,
+    { actor: userActor(admin), now: t.clock.now(), causationId: moved!.id, automationId: ruleId },
+    applyBoardAutomation,
+    { automationId: ruleId, taskId: task.id, triggerEventId: moved!.id },
+  );
+  return result!.createdTaskId!;
+}
+
 describe('Planejamento’s board', () => {
-  async function plannedTask(title: string) {
-    const saved = await ok('admin', 'POST', `/boards/${spec.boardId}/automations`, rule());
-    const task = await ok('member', 'POST', '/tasks', {
-      boardId: spec.boardId,
-      projectId,
-      title,
-      typeId: types.spec,
-    });
-    return { ruleId: saved.id as string, task };
-  }
-
-  /** Delivers the task and runs the rule on it, as the worker would; the created task's id. */
-  async function deliverAndRunRule(ruleId: string, task: { id: string; number: number }) {
-    await ok('member', 'POST', `/tasks/${task.number}/move`, { stageId: spec.deliveredId });
-    const [moved] = await db
-      .select()
-      .from(events)
-      .where(and(eq(events.entityId, task.id), eq(events.type, 'task.moved')));
-    const { result } = await executeCommand(
-      db,
-      { actor: userActor(admin), now: t.clock.now(), causationId: moved!.id, automationId: ruleId },
-      applyBoardAutomation,
-      { automationId: ruleId, taskId: task.id, triggerEventId: moved!.id },
-    );
-    return result!.createdTaskId!;
-  }
-
   test('a task chooses another board for itself, and gives the choice back to the rule', async () => {
     const { ruleId, task } = await plannedTask('Vai para outra sprint');
     const path = `/tasks/${task.number}/planned-targets/${ruleId}`;
@@ -578,33 +579,6 @@ describe('Planejamento’s project', () => {
       viewerUserIds: [admin.id],
     });
   });
-
-  async function plannedTask(title: string) {
-    const saved = await ok('admin', 'POST', `/boards/${spec.boardId}/automations`, rule());
-    const task = await ok('member', 'POST', '/tasks', {
-      boardId: spec.boardId,
-      projectId,
-      title,
-      typeId: types.spec,
-    });
-    return { ruleId: saved.id as string, task };
-  }
-
-  /** Delivers the task and runs the rule on it, as the worker would; the created task's id. */
-  async function deliverAndRunRule(ruleId: string, task: { id: string; number: number }) {
-    await ok('member', 'POST', `/tasks/${task.number}/move`, { stageId: spec.deliveredId });
-    const [moved] = await db
-      .select()
-      .from(events)
-      .where(and(eq(events.entityId, task.id), eq(events.type, 'task.moved')));
-    const { result } = await executeCommand(
-      db,
-      { actor: userActor(admin), now: t.clock.now(), causationId: moved!.id, automationId: ruleId },
-      applyBoardAutomation,
-      { automationId: ruleId, taskId: task.id, triggerEventId: moved!.id },
-    );
-    return result!.createdTaskId!;
-  }
 
   const projectPath = (number: number, ruleId: string) =>
     `/tasks/${number}/planned-projects/${ruleId}`;
@@ -773,34 +747,136 @@ describe('Planejamento’s project', () => {
   });
 });
 
-describe('Planejamento’s people', () => {
-  async function plannedTask(title: string) {
-    const saved = await ok('admin', 'POST', `/boards/${spec.boardId}/automations`, rule());
-    const task = await ok('member', 'POST', '/tasks', {
-      boardId: spec.boardId,
-      projectId,
-      title,
-      typeId: types.spec,
-    });
-    return { ruleId: saved.id as string, task };
-  }
+describe('Planejamento’s title', () => {
+  const titlePath = (number: number, ruleId: string) => `/tasks/${number}/planned-titles/${ruleId}`;
+  const source = '[ESPECIFICAR] Tratar RG no campo "InscricaoEstadualTomador" NFSe';
+  const sprintTitle = 'Tratar RG no campo "InscricaoEstadualTomador" NFSe';
 
-  /** Delivers the task and runs the rule on it, as the worker would; the created task's id. */
-  async function deliverAndRunRule(ruleId: string, task: { id: string; number: number }) {
-    await ok('member', 'POST', `/tasks/${task.number}/move`, { stageId: spec.deliveredId });
-    const [moved] = await db
+  test('a task gives the rule’s task another title, and clearing it gives back its own', async () => {
+    const { ruleId, task } = await plannedTask(source);
+    const before = await ok('member', 'GET', `/tasks/${task.number}/planning`);
+    expect(before.groups[0].chosenTitle).toBeNull();
+
+    const chosen = await ok('member', 'PUT', titlePath(task.number, ruleId), {
+      title: sprintTitle,
+    });
+    expect(chosen.groups[0].chosenTitle).toBe(sprintTitle);
+
+    const cleared = await ok('member', 'PUT', titlePath(task.number, ruleId), { title: null });
+    expect(cleared.groups[0].chosenTitle).toBeNull();
+    const log = await ok('member', 'GET', `/tasks/${task.number}/log`);
+    const changes = log.items
+      .filter((entry: { type: string }) => entry.type === 'task.planned_title_set')
+      .map((entry: { data: object }) => entry.data);
+    expect(changes).toEqual([
+      {
+        automationId: ruleId,
+        before: sprintTitle,
+        after: null,
+        automationName: 'Especificação pronta → Sprint',
+      },
+      {
+        automationId: ruleId,
+        before: null,
+        after: sprintTitle,
+        automationName: 'Especificação pronta → Sprint',
+      },
+    ]);
+  });
+
+  test('the title is cleaned; an empty one, or the task’s own, gives back the task’s title', async () => {
+    const { ruleId, task } = await plannedTask(source);
+
+    const spaced = await ok('member', 'PUT', titlePath(task.number, ruleId), {
+      title: `  ${sprintTitle}\u200b  `,
+    });
+    expect(spaced.groups[0].chosenTitle).toBe(sprintTitle);
+    const empty = await ok('member', 'PUT', titlePath(task.number, ruleId), { title: '   ' });
+    expect(empty.groups[0].chosenTitle).toBeNull();
+
+    await ok('member', 'PUT', titlePath(task.number, ruleId), { title: sprintTitle });
+    const own = await ok('member', 'PUT', titlePath(task.number, ruleId), { title: source });
+    expect(own.groups[0].chosenTitle).toBeNull();
+  });
+
+  test('a title longer than a task’s is refused', async () => {
+    const { ruleId, task } = await plannedTask(source);
+
+    const refused = await call('member', 'PUT', titlePath(task.number, ruleId), {
+      title: 'x'.repeat(501),
+    });
+    expect(refused.status).toBe(400);
+  });
+
+  test('the same title again changes nothing and writes nothing', async () => {
+    const { ruleId, task } = await plannedTask(source);
+    await ok('member', 'PUT', titlePath(task.number, ruleId), { title: sprintTitle });
+    await ok('member', 'PUT', titlePath(task.number, ruleId), { title: sprintTitle });
+    await ok('member', 'PUT', titlePath(task.number, ruleId), { title: null });
+    await ok('member', 'PUT', titlePath(task.number, ruleId), { title: null });
+
+    const written = await db
       .select()
       .from(events)
-      .where(and(eq(events.entityId, task.id), eq(events.type, 'task.moved')));
-    const { result } = await executeCommand(
-      db,
-      { actor: userActor(admin), now: t.clock.now(), causationId: moved!.id, automationId: ruleId },
-      applyBoardAutomation,
-      { automationId: ruleId, taskId: task.id, triggerEventId: moved!.id },
-    );
-    return result!.createdTaskId!;
-  }
+      .where(and(eq(events.entityId, task.id), eq(events.type, 'task.planned_title_set')));
+    expect(written).toHaveLength(2);
+  });
 
+  test('a rule that does not act on the task is refused; a follower may not change it', async () => {
+    const { ruleId, task } = await plannedTask(source);
+    const otherType = await ok('member', 'POST', '/tasks', {
+      boardId: spec.boardId,
+      projectId,
+      title: 'Sem regra',
+      typeId: types.other,
+    });
+
+    const noRule = await call('member', 'PUT', titlePath(otherType.number, ruleId), {
+      title: sprintTitle,
+    });
+    expect(noRule.status).toBe(422);
+    expect(noRule.body.error.code).toBe('invalid_planned_title');
+    await ok('member', 'POST', `/tasks/${task.number}/followers`, { userId: outsider.id });
+    const follower = await call('outsider', 'PUT', titlePath(task.number, ruleId), {
+      title: sprintTitle,
+    });
+    expect(follower.status).toBe(403);
+  });
+
+  test('the rule’s task takes the planned title', async () => {
+    const { ruleId, task } = await plannedTask(source);
+    await ok('member', 'PUT', titlePath(task.number, ruleId), { title: sprintTitle });
+
+    const createdId = await deliverAndRunRule(ruleId, task);
+
+    const [created] = await db.select().from(tasks).where(eq(tasks.id, createdId));
+    expect(created!.title).toBe(sprintTitle);
+  });
+
+  test('without a planned title the rule’s task takes the source task’s title', async () => {
+    const { ruleId, task } = await plannedTask(source);
+
+    const createdId = await deliverAndRunRule(ruleId, task);
+
+    const [created] = await db.select().from(tasks).where(eq(tasks.id, createdId));
+    expect(created!.title).toBe(source);
+  });
+
+  test('once the rule created its task, the title it took is a record that no longer changes', async () => {
+    const { ruleId, task } = await plannedTask(source);
+    await ok('member', 'PUT', titlePath(task.number, ruleId), { title: sprintTitle });
+    await deliverAndRunRule(ruleId, task);
+
+    const planning = await ok('member', 'GET', `/tasks/${task.number}/planning`);
+    expect(planning.groups[0].chosenTitle).toBe(sprintTitle);
+    expect(planning.groups[0].createdTask).not.toBeNull();
+    const refused = await call('member', 'PUT', titlePath(task.number, ruleId), { title: null });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe('planned_title_locked');
+  });
+});
+
+describe('Planejamento’s people', () => {
   /** Someone on Sprint 161's people list, so they may be assigned there. */
   async function sprintPerson(name: string, extra: { isBot?: boolean } = {}) {
     const person = await createTestUser(db, admin, { role: 'member', name });

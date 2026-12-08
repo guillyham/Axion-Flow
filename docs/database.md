@@ -224,6 +224,28 @@ uma linha ali quer dizer "outro quadro".
 | `set_by`, `set_at` | Quem escolheu por último e quando, no fuso da empresa |
 | `task_id`, `automation_id`, `project_id`, `company_id` | Chaves para relacionamentos |
 
+#### Título planejado na tarefa (PostgreSQL `0006_task_planned_titles`)
+
+A tarefa criada pela regra leva o título da tarefa de origem, mas a origem pode planejar outro
+título só para ela, em Tarefas encadeadas ("Título", abaixo do "Projeto"): por exemplo a
+especificação "[ESPECIFICAR] Tratar RG no campo …" cuja tarefa da sprint fica sem o prefixo.
+`task_planned_titles` guarda esse título, uma linha por tarefa e regra (`title`, `set_by`,
+`set_at`); sem linha vale o título da própria tarefa. Apagar o campo, ou digitar de volta o título
+da tarefa, apaga a linha. Cada mudança gera o evento `task.planned_title_set`, com o título antes e
+depois. Depois que a regra cria a tarefa, o título não muda mais (409 `planned_title_locked`) e
+Tarefas encadeadas mostra "Criada como …". Apagar a regra apaga o título planejado.
+
+`report_planned_titles` tem uma linha por tarefa que planejou outro título:
+
+| Coluna | Conteúdo |
+| --- | --- |
+| `company`, `board` | Nomes da empresa e do quadro da tarefa |
+| `task_number`, `task_title` | A tarefa que planejou, com o próprio título (o que a regra usaria sozinha) |
+| `automation` | A regra |
+| `planned_title` | O título planejado para a tarefa que a regra cria |
+| `set_by`, `set_at` | Quem mudou por último e quando, no fuso da empresa |
+| `task_id`, `automation_id`, `company_id` | Chaves para relacionamentos |
+
 ### Capacidade dos sprints (MySQL 0052 e 0054; PostgreSQL `0000_baseline`)
 
 `boards.is_sprint` ativa o cálculo apenas nos quadros escolhidos, com início e fim obrigatórios.

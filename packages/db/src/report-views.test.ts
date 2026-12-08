@@ -836,7 +836,7 @@ test('no report view reads a deleted_at column, which hard deletes remove', asyn
      WHERE TABLE_SCHEMA = 'public' AND TABLE_NAME LIKE 'report\\_%'`,
   );
 
-  expect(views.length).toBe(40);
+  expect(views.length).toBe(41);
   expect(views.filter((view) => String(view.definition).includes('deleted_at'))).toEqual([]);
 });
 

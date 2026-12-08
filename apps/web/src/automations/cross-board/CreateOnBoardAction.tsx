@@ -2,8 +2,10 @@
 // card of fields. Em qual quadro (the current sprint of a family of boards, with today's board, or
 // always one board), the created task's type and title, its assignees, the tasks and estimates it
 // brings (the type created plus the target board's Tarefas seguintes for it, from the API), and what
-// to do when Planejamento lacks hours. The title is always the source's and nobody is assigned
-// (owner answer 4, 2026-12-03), so those two show as fixed choices: disabled selects of one choice.
+// to do when Planejamento lacks hours. The title is the source's and nobody is assigned (owner
+// answer 4, 2026-12-03), so those two show as fixed choices: disabled selects of one choice. Each
+// source task may still plan another title for its own created task, in its Tarefas encadeadas
+// (owner request 2026-12-08, task/ChainTitle.tsx); the rule itself has no title to set.
 //
 // "Quem entregar escolhe" in the mock is not offered: the owner did not approve it for this batch.
 import type { BoardAutomationRow, BoardAutomationTargetBoard, TaskTypeResponse } from '@rr/shared';
@@ -107,7 +109,8 @@ export function CreateOnBoardAction({
               renderOption={(type) => <TypeOption type={type} />}
             />
             <span>{t('crossBoardAutomations.action.withTitle')}</span>
-            {/* One choice today: the source's title (the owner's design). */}
+            {/* One choice for the rule: the source's title (the owner's design); a source task
+                may plan another for itself in Tarefas encadeadas. */}
             <FixedChoice
               label={t('crossBoardAutomations.action.title')}
               text={t('crossBoardAutomations.action.sameTitle')}

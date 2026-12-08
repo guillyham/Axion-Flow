@@ -32,6 +32,7 @@ import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { rowsOf, targetForTask } from './board-automation-target.js';
 import { defineCommand } from './bus.js';
 import { tasksOfCreatedSteps } from './planned-step-tasks.js';
+import { plannedTitleOf } from './planned-titles.js';
 import { assertCanWriteTask } from './task-write-access.js';
 import { lockVisibleTask, numberInput, visibleTaskByNumber, type TaskRow } from './tasks.js';
 
@@ -167,7 +168,7 @@ async function chosenProjectOf(tx: Tx, taskId: string, automationId: string) {
 
 /**
  * One group per rule that applies: where it goes today (the board chosen on the task, else the
- * rule's target), the project chosen for its task, the task it already created if any, who may be
+ * rule's target), the project and title chosen for its task, the task it already created if any, who may be
  * picked for it, and its rows, with their hours and people and, once created, their tasks.
  */
 async function planningGroups(tx: Tx, actor: Actor, task: TaskRow, now: Date) {
@@ -193,6 +194,7 @@ async function planningGroups(tx: Tx, actor: Actor, task: TaskRow, now: Date) {
       ruleTarget,
       chosenBoardId,
       chosenProject: await chosenProjectOf(tx, task.id, rule.id),
+      chosenTitle: await plannedTitleOf(tx, task.id, rule.id),
       createdTask: created && {
         number: isCreatedVisible ? created.number : null,
         boardName: created.boardName,

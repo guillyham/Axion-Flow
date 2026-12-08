@@ -89,6 +89,7 @@ test('the reader reads every report view', async () => {
     'report_planned_estimates',
     'report_planned_projects',
     'report_planned_targets',
+    'report_planned_titles',
     'report_project_viewers',
     'report_projects',
     'report_sprint_capacity',

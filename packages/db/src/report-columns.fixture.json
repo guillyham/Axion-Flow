@@ -326,6 +326,19 @@
     "target_board_id",
     "company_id"
   ],
+  "report_planned_titles": [
+    "company",
+    "board",
+    "task_number",
+    "task_title",
+    "automation",
+    "planned_title",
+    "set_by",
+    "set_at",
+    "task_id",
+    "automation_id",
+    "company_id"
+  ],
   "report_project_viewers": [
     "project",
     "visibility",

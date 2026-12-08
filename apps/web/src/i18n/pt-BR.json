@@ -1086,7 +1086,9 @@
       "plannedTargetCleared": "{{name}} voltou a automação “{{rule}}” para o destino da regra",
       "plannedProjectSet": "{{name}} escolheu o projeto {{project}} para a tarefa da automação “{{rule}}”",
       "plannedProjectSetUnnamedProject": "{{name}} escolheu um projeto que você não vê, ou que não existe mais, para a tarefa da automação “{{rule}}”",
-      "plannedProjectCleared": "{{name}} voltou a tarefa da automação “{{rule}}” para o projeto desta tarefa"
+      "plannedProjectCleared": "{{name}} voltou a tarefa da automação “{{rule}}” para o projeto desta tarefa",
+      "plannedTitleSet": "{{name}} mudou o título da tarefa da automação “{{rule}}” para “{{title}}”",
+      "plannedTitleCleared": "{{name}} voltou a tarefa da automação “{{rule}}” para o título desta tarefa"
     },
     "change": {
       "title": "mudou o título para “{{title}}”",
@@ -4136,7 +4138,7 @@
       "chooseType": "Escolha um tipo",
       "withTitle": "com o título",
       "title": "Título",
-      "sameTitle": "o mesmo da tarefa de origem",
+      "sameTitle": "o mesmo da tarefa de origem, salvo outro escolhido nela",
       "assignees": "Responsáveis",
       "nobodyYet": "Ninguém ainda",
       "assigneesHint": "a planning distribui na sprint",
@@ -4274,6 +4276,11 @@
     "goesToProjectChosen": "Vai para o projeto {{project}}, escolhido nesta tarefa",
     "goesToOwnProject": "Vai para o projeto desta tarefa",
     "projectChosenHere": "Escolhido só para esta tarefa; as Tarefas seguintes da tarefa criada vão junto.",
-    "wentToProject": "Foi para o projeto {{project}}"
+    "wentToProject": "Foi para o projeto {{project}}",
+    "title": "Título",
+    "titleChosenHere": "Só para a tarefa criada; apague para voltar ao título desta tarefa.",
+    "goesWithTitle": "Será criada como “{{title}}”, título escolhido nesta tarefa",
+    "goesWithOwnTitle": "Será criada com o título desta tarefa",
+    "wentWithTitle": "Criada como “{{title}}”"
   }
 }
