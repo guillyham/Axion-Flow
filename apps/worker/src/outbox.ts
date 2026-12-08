@@ -7,9 +7,14 @@
 //   first one. Handlers must tolerate seeing an event twice (`event.id` identifies it).
 // - Never skipped. A failing event blocks the ones behind it until it succeeds; the dispatcher
 //   retries it with a growing pause (1 s, doubling to 30 s) for as long as it takes.
-// - In `seq` order, one event at a time. `seq` is insert order: a transaction that commits late
-//   can show up with a lower `seq` than events already dispatched; it is picked up on the next
-//   read. The events of one entity always arrive in order (the command bus locks the entity).
+// - In `seq` order, one event at a time, live work first: events the Runrun.it importer wrote
+//   wait while there are others, so a comment or an urgent task is not stuck behind thousands of
+//   imported ones (owner's report, 2026-12-08). Imported rows make no notifications, and the
+//   handlers that see them (search, webhooks) read the current data. `seq` is insert order: a
+//   transaction that commits late can show up with a lower `seq` than events already dispatched;
+//   it is picked up on the next read. The events of one entity arrive in order (the command bus
+//   locks the entity), except that a live event can come before the import's events of the same
+//   entity still waiting.
 // - One dispatcher per database. A PostgreSQL advisory lock picks it; other workers idle and ask again
 //   every 5 s. The lock lives on one connection: when a worker dies, PostgreSQL frees it.
 import { createHash } from 'node:crypto';
@@ -17,7 +22,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { errorLogSerializer } from '@rr/api/src/http/log.js';
 import { events, connectionDb, type Db, type Tx } from '@rr/db';
 import type { StoredEvent } from '@rr/shared';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 
 /** Rules and webhooks plug in here later. `name` is for logs. */
 export type EventHandler = {
@@ -55,6 +60,12 @@ export type DispatcherOptions = {
 };
 
 const LOCK_PREFIX = 'rr_outbox:';
+
+/** The importer's `actor_type` (importerActor in apps/api): its events go after live ones. */
+const IMPORTER_ACTOR_TYPE = 'importer';
+
+/** False for live events, true for the importer's, so ordering by it puts live work first. */
+const isImportEvent = sql`(${events.actorType} = ${IMPORTER_ACTOR_TYPE})`;
 /** Stable bounded diagnostic label; PostgreSQL hashes it to a 64-bit advisory key. */
 const LOCK_NAME_MAX = 64;
 
@@ -100,7 +111,7 @@ export async function runDispatcher(opts: DispatcherOptions): Promise<void> {
         .select()
         .from(events)
         .where(isNull(events.dispatchedAt))
-        .orderBy(asc(events.seq))
+        .orderBy(isImportEvent, asc(events.seq))
         .limit(batchSize)) as StoredEvent[];
       let failed = false;
       for (const event of batch) {

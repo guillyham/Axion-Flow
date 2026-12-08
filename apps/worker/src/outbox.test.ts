@@ -62,8 +62,11 @@ async function lockHolder(): Promise<number | null> {
   return row!.holder;
 }
 
-/** Inserts `count` undispatched events and returns their ids in `seq` order. */
-async function addEvents(count: number): Promise<string[]> {
+/**
+ * Inserts `count` undispatched events and returns their ids in `seq` order. `actorType` says who
+ * wrote them: `importer` for the Runrun.it import, anything else for live work.
+ */
+async function addEvents(count: number, actorType = 'system'): Promise<string[]> {
   const ids: string[] = [];
   for (let i = 0; i < count; i++) {
     const id = newId();
@@ -73,8 +76,8 @@ async function addEvents(count: number): Promise<string[]> {
       type: 'client.created',
       entityType: 'client',
       entityId: newId(),
-      actorType: 'system',
-      actorId: 'system',
+      actorType,
+      actorId: actorType,
       payload: { after: { name: `Revisão – ação 🚀 ${i}`, isActive: true } },
       occurredAt: new Date('2026-11-27T10:00:00.000Z'),
     });
@@ -201,6 +204,47 @@ test('more events than one batch are all dispatched, in order', async () => {
 
   await vi.waitFor(async () => expect(await dispatchedIds(ids)).toEqual(ids), soon);
   expect(seen).toEqual(ids);
+});
+
+// Owner's report (2026-12-08): during a Runrun.it import, comments and urgent tasks made no
+// notification for an hour. They waited behind 23,000 events of imported tasks, which make no
+// notifications. Live events now go first; the import's events follow, each kind in `seq` order.
+test('live events are dispatched before import events written earlier, each in seq order', async () => {
+  const imported = await addEvents(3, 'importer');
+  const live = await addEvents(2, 'user');
+  const { seen, handler } = recorder();
+
+  start([handler], { batchSize: 2 });
+
+  await vi.waitFor(
+    async () => expect(await dispatchedIds([...imported, ...live])).toHaveLength(5),
+    soon,
+  );
+  expect(seen).toEqual([...live, ...imported]);
+});
+
+test('a live event that arrives during an import backlog overtakes the import events left', async () => {
+  const imported = await addEvents(6, 'importer');
+  const seen: string[] = [];
+  let live: string[] = [];
+  const handler: EventHandler = {
+    name: 'adds-live-work',
+    async handle(event) {
+      seen.push(event.id);
+      // Someone comments while the first import event is being handled.
+      if (seen.length === 1) live = await addEvents(1, 'user');
+    },
+  };
+
+  start([handler], { batchSize: 2 });
+
+  await vi.waitFor(
+    async () => expect(await dispatchedIds([...imported, ...live])).toHaveLength(7),
+    soon,
+  );
+  // At most the rest of the batch in hand goes before it, never the whole backlog.
+  expect(seen.indexOf(live[0]!)).toBeLessThanOrEqual(2);
+  expect(seen.filter((id) => imported.includes(id))).toEqual(imported);
 });
 
 test('a handler that fails twice then succeeds: delivered, marked once it succeeded, nothing overtakes it', async () => {
