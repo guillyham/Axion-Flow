@@ -356,6 +356,53 @@ describe('follower_added', () => {
   });
 });
 
+describe('urgent', () => {
+  const edit = (who: Who, number: number, changes: object) =>
+    call(who, 'PATCH', `/tasks/${number}`, changes);
+
+  test('marking a task urgent notifies its assignees and creator, never the one who marked it', async () => {
+    const task = await newTask('manager', {
+      title: 'Ficou urgente',
+      assigneeIds: [member.id, colleague.id],
+    });
+    await dispatch();
+    await edit('colleague', task.number, { isUrgent: true });
+    await dispatch();
+
+    const expected = [{ kind: 'urgent', actorId: colleague.id, data: {} }];
+    expect(await notificationsOf(manager, task.id)).toEqual(expected);
+    expect((await notificationsOf(member, task.id)).slice(1)).toEqual(expected);
+    expect(
+      (await notificationsOf(colleague, task.id)).filter((n) => n.kind !== 'assigned'),
+    ).toEqual([]);
+  });
+
+  test('taking the urgency off, or another edit of an urgent task, notifies nobody', async () => {
+    const task = await newTask('manager', {
+      title: 'Já urgente',
+      isUrgent: true,
+      assigneeIds: [member.id],
+    });
+    await dispatch();
+    await edit('colleague', task.number, { title: 'Já urgente, renomeada' });
+    await edit('colleague', task.number, { isUrgent: false });
+    await dispatch();
+
+    expect((await notificationsOf(member, task.id)).map((n) => n.kind)).toEqual(['assigned']);
+    expect(await notificationsOf(manager, task.id)).toEqual([]);
+  });
+
+  test('a task no longer urgent by the time the event is handled notifies nobody', async () => {
+    const task = await newTask('manager', { title: 'Urgente por um instante' });
+    await dispatch();
+    await edit('colleague', task.number, { isUrgent: true });
+    await edit('colleague', task.number, { isUrgent: false });
+    await dispatch();
+
+    expect(await notificationsOf(manager, task.id)).toEqual([]);
+  });
+});
+
 describe('delivery', () => {
   test('handling the same event twice adds no second notification and no second event', async () => {
     const task = await newTask('manager', { title: 'Duas vezes', assigneeIds: [member.id] });

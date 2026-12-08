@@ -30,6 +30,7 @@ test('each kind reads as a pt-BR sentence naming who did it and the task', () =>
   expect(sentence(notification('follower_added'))).toBe(
     'Rafael adicionou você como seguidor de #64004',
   );
+  expect(sentence(notification('urgent'))).toBe('Rafael marcou #64004 como urgente');
   expect(sentence(notification('followup_pending', null))).toBe(
     'Entregue: crie a próxima tarefa de #64004',
   );
