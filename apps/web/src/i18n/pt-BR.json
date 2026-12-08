@@ -1852,6 +1852,7 @@
       "mention": "{{person}} mencionou você em {{task}}",
       "followup_pending": "Entregue: crie a próxima tarefa de {{task}}",
       "follower_added": "{{person}} adicionou você como seguidor de {{task}}",
+      "urgent": "{{person}} marcou {{task}} como urgente",
       "automation": "Sua automação {{automation}} agiu em {{task}}",
       "automationDeleted": "Uma automação sua, já apagada, agiu em {{task}}",
       "board_automation_created": "A automação do quadro {{automation}} criou {{task}}",

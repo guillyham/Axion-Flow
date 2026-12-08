@@ -14,6 +14,9 @@
 // - `task.follower_added` → the person made a follower (`follower_added`), while they still follow
 //   the task when the event is handled: someone taken off in the meantime is not told. Taking a
 //   follower off tells nobody. Followers are not told about comments.
+// - `task.updated` that makes a task urgent → the task's assignees and its creator (`urgent`),
+//   while the task is still urgent when the event is handled (owner request 2026-12-08). Taking
+//   the urgency off tells nobody.
 // - Your own actions never notify you, except `followup_pending`, which is a reminder to you.
 // - Only active people of the company are told.
 import { executeCommand } from '@rr/api/src/commands/bus.js';
@@ -110,6 +113,22 @@ async function commentRule(db: Db, event: StoredEvent): Promise<NotificationItem
     .map((userId) => told(userId, 'comment'));
 }
 
+/** The task's people, when this edit made it urgent and it still is (not undone in between). */
+async function urgentRule(db: Db, event: StoredEvent): Promise<NotificationItem[]> {
+  const { before, after } = event.payload as EventPayload<'task.updated'>;
+  if (after.isUrgent !== true || before.isUrgent === true) return [];
+  const task = await liveTask(db, event.entityId);
+  if (!task?.isUrgent) return [];
+  const people = await peopleOnTask(db, task.id);
+  return [...people].map((userId) => ({
+    userId,
+    kind: 'urgent' as const,
+    taskId: task.id,
+    actorId: personOf(event),
+    data: {},
+  }));
+}
+
 async function followupPendingRule(db: Db, event: StoredEvent): Promise<NotificationItem[]> {
   const deliverer = personOf(event);
   if (deliverer === null) return [];
@@ -152,6 +171,8 @@ async function itemsFor(db: Db, event: StoredEvent): Promise<NotificationItem[]>
       return commentRule(db, event);
     case 'task.moved':
       return followupPendingRule(db, event);
+    case 'task.updated':
+      return urgentRule(db, event);
     default:
       return [];
   }
