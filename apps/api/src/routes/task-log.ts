@@ -187,6 +187,10 @@ async function boardRuleNames(db: Db, actor: Actor, rows: EventRow[]): Promise<B
       if (payload.after !== null) projectIds.add(payload.after);
       continue;
     }
+    if (row.type === 'task.planned_title_set') {
+      ruleIds.add((row.payload as EventPayload<'task.planned_title_set'>).automationId);
+      continue;
+    }
     if (row.type !== 'board_automation.ran') continue;
     const payload = row.payload as EventPayload<'board_automation.ran'>;
     ruleIds.add(row.entityId);
@@ -285,6 +289,15 @@ function plannedProjectEntry(row: EventRow, names: BoardRuleNames) {
   };
 }
 
+/** A title planned in Tarefas encadeadas for one rule's task, with the rule's name. */
+function plannedTitleEntry(row: EventRow, names: BoardRuleNames) {
+  const payload = row.payload as EventPayload<'task.planned_title_set'>;
+  return {
+    type: row.type,
+    data: { ...payload, automationName: names.rules.get(payload.automationId)?.name ?? null },
+  };
+}
+
 /** A pause: the task played instead is named only to who sees it. */
 function stoppedEntry(row: EventRow, numberOf: Map<string, number>) {
   const payload = row.payload as EventPayload<'time_entry.stopped'>;
@@ -315,6 +328,7 @@ function entryOf(row: EventRow, { numberOf, hiddenCloneSources, rules: names }: 
   if (row.type === 'task.cloned') return clonedEntry(row, hiddenCloneSources);
   if (row.type === 'task.planned_target_set') return plannedTargetEntry(row, names);
   if (row.type === 'task.planned_project_set') return plannedProjectEntry(row, names);
+  if (row.type === 'task.planned_title_set') return plannedTitleEntry(row, names);
   if (row.type === 'task.created' && row.automationId !== null) {
     const rule = names.rules.get(row.automationId);
     // A task a board rule created: the sentence names the rule and its board.

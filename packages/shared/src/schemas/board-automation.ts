@@ -4,7 +4,7 @@
 // hours planning agreed for it (Planejamento, `task_planned_estimates`).
 import { z } from 'zod';
 import { idInput, isoDateTime } from './common.js';
-import { chainTaskResponse } from './task.js';
+import { chainTaskResponse, TASK_TITLE_MAX } from './task.js';
 import { textInput } from '../text.js';
 
 export const MAX_BOARD_AUTOMATIONS = 50;
@@ -236,6 +236,16 @@ export const plannedProjectBody = z.strictObject({ projectId: idInput.nullable()
 export type PlannedProjectBody = z.infer<typeof plannedProjectBody>;
 
 /**
+ * `PUT /tasks/:number/planned-titles/:automationId`: the title of the task this task's rule
+ * creates, planned for this task only. Cleaned as a task title; an empty one, null, or this task's
+ * own title goes back to this task's title, so clearing the field is how the choice is undone.
+ */
+export const plannedTitleBody = z.strictObject({
+  title: textInput({ min: 0, max: TASK_TITLE_MAX }).nullable(),
+});
+export type PlannedTitleBody = z.infer<typeof plannedTitleBody>;
+
+/**
  * `GET /tasks/:number/planning`: the Planejamento section. One group per board rule that applies
  * to the task (its board, its type); empty when none does, and the panel then hides the section.
  */
@@ -256,6 +266,11 @@ export const taskPlanningResponse = z.object({
        * task's own project.
        */
       chosenProject: z.object({ id: z.string(), name: z.string() }).nullable(),
+      /**
+       * The title planned on this task for the task the rule creates; null when it takes this
+       * task's own title. Kept once the rule created its task, as the record of the title it took.
+       */
+      chosenTitle: z.string().nullable(),
       /**
        * The task this rule already created from this one (its latest run), where, and in which
        * project (the one it is in now; null without one). From then on "Vai para" and "Projeto" are

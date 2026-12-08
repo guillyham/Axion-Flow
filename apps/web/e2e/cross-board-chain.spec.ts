@@ -3,7 +3,7 @@
 // Criar em outro quadro; the planning types the hours into the spec's Planejamento; delivering the
 // spec makes the worker create the task on the current sprint with its hours; delivering that task
 // offers the next one with its own planned hours. A task may also choose another board for itself
-// in Planejamento, and another project for the task the rule creates. Then the two ways it can fall short: a missing estimate (created anyway, marked
+// in Planejamento, and another project and title for the task the rule creates. Then the two ways it can fall short: a missing estimate (created anyway, marked
 // and announced) and no current sprint (nothing created, announced). Each step may also name who
 // will do it, and its task is created with that person assigned. Everything runs on the isolated
 // e2e server and its throwaway database.
@@ -370,6 +370,58 @@ test('a task may put the task the rule creates in another project; its next step
     afterProjectName: web.name,
   });
 });
+
+// Owner request 2026-12-08: the sprint task drops the specification's "[ESPECIFICAR]" prefix.
+test('a task may give the task the rule creates another title', async ({ page }) => {
+  const world = await worldFor(page, 'titulo');
+  await saveRule(page, world);
+  const source = '[ESPECIFICAR] Tratar RG no campo "InscricaoEstadualTomador" NFSe';
+  const sprintTitle = 'Tratar RG no campo "InscricaoEstadualTomador" NFSe';
+  const spec = await specTask(page, world, source);
+
+  await page.goto(`/tasks/${spec.number}`);
+  const title = page.getByRole('textbox', { name: 'Título', exact: true });
+  await expect(title).toHaveValue(source);
+  await title.fill(sprintTitle);
+  await title.press('Enter');
+  await expect(page.getByText('Só para a tarefa criada')).toBeVisible();
+  await page.reload();
+  await expect(title).toHaveValue(sprintTitle);
+  await screenshotTitleBothThemes(page, 'edit');
+
+  await move(page, spec.number, stageId(world.spec, 'Entregue'));
+
+  const ran = await ranFrom(page, spec.number);
+  expect(ran.data).toMatchObject({ outcome: 'created' });
+  const created = await getJson<Task>(page, `/api/v1/tasks/${ran.data.createdTaskNumber}`);
+  expect(created.title).toBe(sprintTitle);
+
+  // From then on the spec's Título is a record, no longer a field.
+  await page.reload();
+  await expect(page.getByText(`Criada como “${sprintTitle}”`)).toBeVisible();
+  await expect(title).toHaveCount(0);
+  await screenshotTitleBothThemes(page, 'record');
+  const log = await getJson<{ items: LogEntry[] }>(page, `/api/v1/tasks/${spec.number}/log`);
+  expect(log.items.find((entry) => entry.type === 'task.planned_title_set')?.data).toMatchObject({
+    before: null,
+    after: sprintTitle,
+  });
+});
+
+/** Tarefas encadeadas with its Título, in light and dark, for the look check of the section. */
+async function screenshotTitleBothThemes(page: Page, name: string) {
+  for (const theme of ['light', 'dark'] as const) {
+    await setTheme(page, theme);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await page.locator('.chain').screenshot({
+      path: fileURLToPath(
+        new URL(`./screenshots/cross-board-title-${name}-${theme}.png`, import.meta.url),
+      ),
+    });
+  }
+  await setTheme(page, 'dark');
+}
 
 test('with no current sprint nothing is created, and who delivered is told', async ({ page }) => {
   const world = await worldFor(page, 'semsprint');

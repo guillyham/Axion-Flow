@@ -221,6 +221,29 @@ describe('logSentence', () => {
     });
   });
 
+  it('says which title someone planned for a rule’s task, or gave back', () => {
+    const planned = entry('task.planned_title_set', {
+      automationId: 'r1',
+      before: null,
+      after: 'Tratar RG no campo NFSe',
+      automationName: 'Especificação pronta → Sprint',
+    });
+    expect(logSentence(planned, context)).toEqual({
+      key: 'plannedTitleSet',
+      values: { rule: 'Especificação pronta → Sprint', title: 'Tratar RG no campo NFSe' },
+    });
+    const back = entry('task.planned_title_set', {
+      automationId: 'r1',
+      before: 'Tratar RG no campo NFSe',
+      after: null,
+      automationName: 'Especificação pronta → Sprint',
+    });
+    expect(logSentence(back, context)).toEqual({
+      key: 'plannedTitleCleared',
+      values: { rule: 'Especificação pronta → Sprint' },
+    });
+  });
+
   it('says the task was created, and from which task when it was made from one', () => {
     expect(logSentence(entry('task.created', {}), context)).toEqual({ key: 'created' });
     expect(logSentence(entry('task.created', {}), { ...context, createdFromNumber: 7 })).toEqual({

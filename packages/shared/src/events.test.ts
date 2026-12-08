@@ -35,6 +35,7 @@ test('the foundation catalogue has a payload schema for every event type', () =>
       'followup.planned_assignee_set',
       'task.planned_target_set',
       'task.planned_project_set',
+      'task.planned_title_set',
       'user.profile_assigned',
       'user.work_schedule_set',
       'user.time_off_added',

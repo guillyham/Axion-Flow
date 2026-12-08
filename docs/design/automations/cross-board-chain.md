@@ -69,7 +69,8 @@ Entregue:
 
 1. A task of the rule's type is created on the target board, at the end of its first column:
    - type: Implementação Web;
-   - title: the source's title;
+   - title: the source's title, or the one planned on the source in Tarefas encadeadas ("Título",
+     owner request 2026-12-08: "[ESPECIFICAR] Tratar RG…" may become "Tratar RG…");
    - nobody assigned;
    - **estimate**: Planejamento's hours for that type;
    - link: "Criada a partir de #64000".

@@ -29,6 +29,7 @@ vi.mock('../api.js', () => ({
     setPlannedEstimate: vi.fn(),
     setPlannedTarget: vi.fn(),
     setPlannedProject: vi.fn(),
+    setPlannedTitle: vi.fn(),
     projects: vi.fn(),
     clients: vi.fn(),
     setPlannedAssignee: vi.fn(),
@@ -135,6 +136,7 @@ function planningWith(
         ruleTarget: sprint161,
         chosenBoardId: null,
         chosenProject: null,
+        chosenTitle: null,
         createdTask: null,
         assignablePeople: [felipe, rafael],
         rows: [
@@ -256,7 +258,8 @@ async function choose(field: HTMLButtonElement, name: string) {
 const personButton = (type: string) =>
   container.querySelector<HTMLButtonElement>(`button[aria-label^="Quem faz ${type}:"]`)!;
 
-async function typeHours(box: HTMLInputElement, text: string) {
+/** Types `text` into a box as a person would: the value changes and React hears the input. */
+async function typeInto(box: HTMLInputElement, text: string) {
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, text);
     box.dispatchEvent(new Event('input', { bubbles: true }));
@@ -393,13 +396,13 @@ test('the Quem faz list searches its people, ignoring case and accents', async (
 
   const search = container.querySelector<HTMLInputElement>('.chain__people input[type="search"]')!;
   expect(search).toBe(document.activeElement);
-  await typeHours(search, 'RAFAÉL');
+  await typeInto(search, 'RAFAÉL');
   const names = [...container.querySelectorAll('.chain__people-name')].map(
     (name) => name.textContent,
   );
   expect(names).toEqual(['Rafael Dias']);
 
-  await typeHours(search, 'ninguém com esse nome');
+  await typeInto(search, 'ninguém com esse nome');
   expect(container.querySelectorAll('.chain__people-name')).toHaveLength(0);
   expect(container.querySelector('.chain__people')!.textContent).toContain('Nada encontrado.');
 });
@@ -410,7 +413,7 @@ test('a row’s hours are saved on their own when the box is left', async () => 
   await show(noChainTask);
 
   const box = hours('Testar funcionalidade - simples');
-  await typeHours(box, '1:30');
+  await typeInto(box, '1:30');
   await leave(box);
 
   expect(api.setPlannedEstimate).toHaveBeenCalledWith(64233, TEST_SIMPLE, 90);
@@ -432,7 +435,7 @@ test.each([
   await show(noChainTask);
 
   const box = hours('Revisar o código');
-  await typeHours(box, typed);
+  await typeInto(box, typed);
   expect(box.value).toBe(shown);
   await leave(box);
 
@@ -444,7 +447,7 @@ test('minutes past 59 are refused and left out of the total', async () => {
   await show(noChainTask);
 
   const box = hours('Revisar o código');
-  await typeHours(box, '0075');
+  await typeInto(box, '0075');
   await leave(box);
 
   expect(api.setPlannedEstimate).not.toHaveBeenCalled();
@@ -577,6 +580,69 @@ test('someone who may not edit the task reads the project chosen as text', async
   expect(container.textContent).toContain(
     'Vai para o projeto web build 01, escolhido nesta tarefa',
   );
+});
+
+const titleField = () =>
+  container.querySelector<HTMLInputElement>('.planning__target--title input')!;
+
+test('the rule’s task may take another title than this task’s, and clearing it gives this one back', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([120, 60, null]));
+  const planned = planningWith([120, 60, null]);
+  planned.groups[0] = { ...planned.groups[0]!, chosenTitle: 'Cadastro na sprint' };
+  vi.mocked(api.setPlannedTitle).mockResolvedValueOnce(planned);
+  vi.mocked(api.setPlannedTitle).mockResolvedValueOnce(planningWith([120, 60, null]));
+  await show(noChainTask);
+
+  // This task's title until another is planned.
+  expect(titleField().value).toBe('123');
+  await typeInto(titleField(), '  Cadastro na sprint ');
+  await leave(titleField());
+
+  expect(api.setPlannedTitle).toHaveBeenCalledWith(64233, 'r1', 'Cadastro na sprint');
+  expect(titleField().value).toBe('Cadastro na sprint');
+  expect(container.textContent).toContain('Só para a tarefa criada');
+
+  await typeInto(titleField(), '');
+  await leave(titleField());
+  expect(api.setPlannedTitle).toHaveBeenLastCalledWith(64233, 'r1', null);
+  expect(titleField().value).toBe('123');
+});
+
+test('leaving the title as it was saves nothing', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([120, 60, null]));
+  await show(noChainTask);
+
+  await typeInto(titleField(), '123 ');
+  await leave(titleField());
+
+  expect(api.setPlannedTitle).not.toHaveBeenCalled();
+});
+
+test('someone who may not edit the task reads the title planned as text', async () => {
+  const planned = { ...planningWith([120, 60, null]), canEdit: false };
+  planned.groups[0] = { ...planned.groups[0]!, chosenTitle: 'Cadastro na sprint' };
+  vi.mocked(api.taskPlanning).mockResolvedValue(planned);
+  await show({ ...noChainTask, canEdit: false } as TaskResponse);
+
+  expect(container.querySelector('.planning__target--title')).toBeNull();
+  expect(container.textContent).toContain(
+    'Será criada como “Cadastro na sprint”, título escolhido nesta tarefa',
+  );
+});
+
+test('once the rule created its task, the title planned is a record', async () => {
+  const created = planningWith([120, 60, 90]);
+  created.groups[0] = {
+    ...created.groups[0]!,
+    chosenTitle: 'Cadastro na sprint',
+    createdTask: { number: 64229, boardName: 'Sprint 161', projectName: '123' },
+  };
+  vi.mocked(api.taskPlanning).mockResolvedValue(created);
+  vi.mocked(api.visibleTaskLinks).mockResolvedValue({ items: [] });
+  await show(noChainTask);
+
+  expect(container.querySelector('.planning__target--title')).toBeNull();
+  expect(container.textContent).toContain('Criada como “Cadastro na sprint”');
 });
 
 test('a task no rule acts on looks as before: no Vai para, no foot, every pending step offers Criar', async () => {

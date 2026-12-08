@@ -349,6 +349,7 @@ describe('queries a live event refreshes', () => {
       'task.planned_estimate_set',
       'task.planned_target_set',
       'task.planned_project_set',
+      'task.planned_title_set',
       'task.planned_assignee_set',
     ]) {
       expect(refreshedBy(event(type, 'task', onTask)), type).toEqual(

@@ -280,6 +280,16 @@ function plannedProjectSet(data: Data): LogSentence {
   return { key: 'plannedProjectSet', values: { rule, project } };
 }
 
+/**
+ * A title planned in Tarefas encadeadas for the task one rule creates, or the task's own title
+ * given back to it. The payload carries the title itself.
+ */
+function plannedTitleSet(data: Data): LogSentence {
+  const rule = text(data.automationName);
+  if (data.after === null) return { key: 'plannedTitleCleared', values: { rule } };
+  return { key: 'plannedTitleSet', values: { rule, title: text(data.after) } };
+}
+
 /** The person an event's `after` names (`{ after: { userId } }`). */
 function personAfter(data: Data, context: LogContext): string {
   return context.personName(text(((data.after ?? {}) as Data).userId));
@@ -303,6 +313,8 @@ export function logSentence(entry: TaskLogEntryResponse, context: LogContext): L
       return plannedTargetSet(data);
     case 'task.planned_project_set':
       return plannedProjectSet(data);
+    case 'task.planned_title_set':
+      return plannedTitleSet(data);
     case 'task.planned_assignee_set':
       return plannedPerson(data, context, 'plannedAssignee');
     case 'followup.planned_assignee_set':

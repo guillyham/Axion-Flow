@@ -3,7 +3,8 @@
 // unless the task chooses another board for itself; the rows then follow that board's Tarefas
 // seguintes. Once the rule has created its task it becomes a record of where it went ("Foi para
 // Ciclo 162: #3"), as the Registro has it, and no longer changes. "Projeto" (ChainProject.tsx), the
-// project of the task the rule creates, sits under it and behaves the same way.
+// project of the task the rule creates, and "Título" (ChainTitle.tsx), its title, sit under it and
+// behave the same way.
 import type { BoardListItemResponse } from '@rr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId } from 'react';
@@ -15,6 +16,7 @@ import { SelectField, type SelectChoice } from '../components/SelectField.js';
 import { ownWrites } from '../live/ownWrites.js';
 import { boardsQuery, keys } from '../queries.js';
 import { ChainProject } from './ChainProject.js';
+import { ChainTitle } from './ChainTitle.js';
 import { LogTaskLink } from './LogTaskLink.js';
 import type { PlanningGroup as Group } from './planningRows.js';
 
@@ -35,7 +37,7 @@ function goesToText(t: TFunction, group: Group): string {
 }
 
 /**
- * "Vai para" and "Projeto" for one rule, under the rule's name when several rules act on the task:
+ * "Vai para", "Projeto" and "Título" for one rule, under the rule's name when several rules act on the task:
  * a record of where the task went once the rule created it; before that, the selects for whoever
  * may edit the task, or the same words as text for anyone else.
  */
@@ -43,6 +45,7 @@ export function ChainDestination({
   taskNumber,
   sourceBoardId,
   sourceProjectId,
+  sourceTitle,
   group,
   canEdit,
   showsName,
@@ -52,6 +55,8 @@ export function ChainDestination({
   sourceBoardId: string;
   /** The task's own project, where the rule's task goes unless another is chosen. */
   sourceProjectId: string | null;
+  /** The task's own title, which the rule's task takes unless another is planned. */
+  sourceTitle: string;
   group: Group;
   canEdit: boolean;
   showsName: boolean;
@@ -68,6 +73,12 @@ export function ChainDestination({
       <ChainProject
         taskNumber={taskNumber}
         sourceProjectId={sourceProjectId}
+        group={group}
+        canEdit={canEdit}
+      />
+      <ChainTitle
+        taskNumber={taskNumber}
+        sourceTitle={sourceTitle}
         group={group}
         canEdit={canEdit}
       />

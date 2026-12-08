@@ -933,6 +933,15 @@ export const eventPayloads = {
     before: id.nullable(),
     after: id.nullable(),
   }),
+  /**
+   * Tarefas encadeadas: the title of the task a board rule creates from this one, planned instead
+   * of this task's own title, changed, or given back to it (null). Entity: the task.
+   */
+  'task.planned_title_set': z.strictObject({
+    automationId: id,
+    before: text(500).nullable(),
+    after: text(500).nullable(),
+  }),
   /** The task's tags were replaced (spec §20): every tag id before and after, sorted. */
   'task.tags_set': z.strictObject({
     before: z.array(id),

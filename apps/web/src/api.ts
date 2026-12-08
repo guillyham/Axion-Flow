@@ -456,6 +456,13 @@ export const api = {
       `/tasks/${number}/planned-projects/${encodeURIComponent(automationId)}`,
       { projectId },
     ),
+  /** The title of the task one rule creates, for this task only; null gives it back to its own. */
+  setPlannedTitle: (number: number, automationId: string, title: string | null) =>
+    request<TaskPlanningResponse>(
+      'PUT',
+      `/tasks/${number}/planned-titles/${encodeURIComponent(automationId)}`,
+      { title },
+    ),
   integrationBots: () => request<{ items: BotResponse[] }>('GET', '/integrations/bots'),
   createIntegrationBot: (body: { name: string; profileId?: string }) =>
     request<CreatedBotResponse>('POST', '/integrations/bots', body),
