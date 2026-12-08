@@ -418,6 +418,12 @@ describe('bundled PostgreSQL', () => {
     expect(running.reduce((sum, limit) => sum + limit, 0)).toBeLessThanOrEqual(4096 - 512);
   });
 
+  test('the worker keeps the memory docker-compose.yml gives it for indexing with the search model', () => {
+    // At 768 MB the worker sat at its limit while an import was indexed, and notifications waited
+    // minutes behind it (owner's report, 2026-12-08).
+    expect(runningMemoryLimit('worker')).toBeGreaterThanOrEqual(memoryLimitOf('worker'));
+  });
+
   test.each(['db', 'db-grants'])('%s cannot gain privileges and rotates its logs', (name) => {
     const block = bundledService(name);
     expect(block).toMatch(/security_opt:\n\s+- no-new-privileges:true/);
