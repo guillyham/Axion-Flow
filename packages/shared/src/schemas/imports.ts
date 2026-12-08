@@ -25,6 +25,7 @@ export const runrunitStages = [
   'task-types',
   'boards',
   'tasks',
+  'time-worked',
   'task-details',
   'comments',
 ] as const;
@@ -33,7 +34,7 @@ export type RunrunitStage = (typeof runrunitStages)[number];
 /**
  * What each stage needs imported first (in this run or an earlier one): a team holds people, a
  * project belongs to a client, a task sits on a board's column in a project, with a type and its
- * people, and a task's description and comments go on an imported task.
+ * people, and a task's time worked, description and comments go on an imported task.
  */
 export const runrunitStageNeeds: Record<RunrunitStage, readonly RunrunitStage[]> = {
   users: [],
@@ -43,6 +44,7 @@ export const runrunitStageNeeds: Record<RunrunitStage, readonly RunrunitStage[]>
   'task-types': [],
   boards: [],
   tasks: ['users', 'projects', 'task-types', 'boards'],
+  'time-worked': ['users', 'tasks'],
   'task-details': ['tasks'],
   comments: ['users', 'tasks'],
 };

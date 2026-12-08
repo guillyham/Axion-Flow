@@ -109,6 +109,11 @@ const isoDateTime = z.iso.datetime();
 const day = z.iso.date();
 /** A duration of time worked, in whole seconds; negative removes time. */
 const entrySeconds = z.number().int().min(-MAX_ENTRY_SECONDS).max(MAX_ENTRY_SECONDS);
+/**
+ * The seconds of a time entry that was added. Time typed by hand is capped at a day when it is
+ * entered (`schemas/time.ts`); Runrun.it's imported totals can be longer.
+ */
+const recordedSeconds = z.number().int();
 /** The e-mail gateway's fields as its event records them: everything but the password. */
 const emailSettingsFields = z
   .strictObject({
@@ -1160,7 +1165,7 @@ export const eventPayloads = {
     userId: id,
     source: z.enum(timeEntrySources),
     workedOn: day,
-    durationSeconds: entrySeconds,
+    durationSeconds: recordedSeconds,
     note: z.string().max(TIME_NOTE_MAX).nullable(),
     stageId: id.nullable(),
   }),
