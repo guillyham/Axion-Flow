@@ -103,6 +103,46 @@ describe('everything the editor writes comes back from Markdown unchanged', () =
     expect(readBack).toBe(saved);
   });
 
+  test('two numbered lists in a row are Markdown, kept apart by a Markdown comment', () => {
+    // Regression: the second list was written with "1)", which Tiptap reads into the first list,
+    // so the check failed and Código showed the whole description as HTML (owner report,
+    // 2026-12-08).
+    const { saved, markdown, readBack } = roundTrip(
+      '<ol><li><p>um</p></li></ol><ol><li><p>dois</p></li></ol>',
+    );
+    expect(markdown).toBe('1. um\n\n[//]: #\n\n1. dois');
+    expect(readBack).toBe(saved);
+  });
+
+  test('two checklists in a row stay two lists', () => {
+    const checklist = (text: string) =>
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="false">' +
+      `<label><input type="checkbox"><span></span></label><div><p>${text}</p></div></li></ul>`;
+    const { saved, markdown, readBack } = roundTrip(checklist('um') + checklist('dois'));
+    expect(markdown).not.toContain('<ul');
+    expect(readBack).toBe(saved);
+  });
+
+  test("the lists of the owner's report read as Markdown in Código, not HTML", () => {
+    const { saved, markdown, readBack } = roundTrip(
+      '<ol><li><p>teste</p></li></ol>' +
+        '<ol><li><p>teste</p><ol><li><p>teste</p></li><li><p>teste</p></li></ol></li><li><p>teste</p></li></ol>' +
+        '<ol><li><p>teste</p></li></ol>' +
+        '<pre><code>teste2</code></pre>',
+    );
+    expect(markdown).toBe(
+      [
+        '1. teste',
+        '[//]: #',
+        '1. teste\n   1. teste\n   2. teste\n2. teste',
+        '[//]: #',
+        '1. teste',
+        '```\nteste2\n```',
+      ].join('\n\n'),
+    );
+    expect(readBack).toBe(saved);
+  });
+
   test('text that looks like Markdown stays text', () => {
     const { saved, readBack } = roundTrip('<p># não é título, *nem* 1. lista</p>');
     expect(readBack).toBe(saved);

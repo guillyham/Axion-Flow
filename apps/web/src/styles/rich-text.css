@@ -215,6 +215,7 @@
   border-radius: var(--radius-sm);
   background: var(--color-field);
   color: var(--color-text);
+  /* 14px, not the Fluxo prototype's 15.5px: owner decision, 2026-12-08. */
   font-size: var(--text-base);
   line-height: 1.55;
   outline: none;
@@ -240,17 +241,19 @@
 .rich-text__content h1,
 .rich-text__content h2,
 .rich-text__content h3 {
-  margin: var(--space-6) 0 var(--space-3);
+  /* The Fluxo task screen's headings: 20px above, 6px below (docs/design/2026-11-27-fluxo). */
+  margin: var(--space-8) 0 var(--space-3);
   line-height: 1.3;
   font-weight: var(--weight-semibold);
 }
 
 .rich-text__content h1 {
-  font-size: 22px;
+  font-size: 24px;
 }
 
+/* The prototype's own heading size; "#" is one step above it. */
 .rich-text__content h2 {
-  font-size: 18px;
+  font-size: 20px;
 }
 
 .rich-text__content h3 {
@@ -279,6 +282,7 @@
 .rich-text__content pre {
   margin: 0 0 var(--space-4);
   padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--color-column-edge);
   border-radius: var(--radius-md);
   background: var(--color-column);
   overflow-x: auto;
@@ -307,6 +311,98 @@
   padding-left: 22px;
 }
 
+/* The editor puts each list item's text in a paragraph. Items sit as close as the lines of a
+   paragraph, as in the Fluxo task screen and other Markdown views; the paragraph's own space would
+   make every list look double-spaced (owner report, 2026-12-08). A second paragraph in one item
+   keeps its space, and a list nested in an item adds none around it. */
+.rich-text__content li p {
+  margin: 0;
+}
+
+.rich-text__content li p + p {
+  margin-top: var(--space-3);
+}
+
+.rich-text__content li > :is(ul, ol) {
+  margin: 0;
+}
+
+/* Each level of a nested list has its own marker, as in word processors: 1. / a. / i. for
+   numbered lists and disc / circle / square for bullets, then the cycle starts again. Without this
+   every numbered level showed "1." (owner report, 2026-12-08). The level counts every list around
+   the item, numbered or not. Each selector below names one level; when several match, the deepest
+   is the most specific, so it wins. Nine levels are spelled out; deeper ones keep the ninth's. */
+.rich-text__content ol,
+.rich-text__content :is(ol, ul) :is(ol, ul) :is(ol, ul) ol,
+.rich-text__content :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) ol {
+  list-style-type: decimal;
+}
+
+.rich-text__content :is(ol, ul) ol,
+.rich-text__content :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) ol,
+.rich-text__content
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  ol {
+  list-style-type: lower-alpha;
+}
+
+.rich-text__content :is(ol, ul) :is(ol, ul) ol,
+.rich-text__content :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) ol,
+.rich-text__content
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  ol {
+  list-style-type: lower-roman;
+}
+
+.rich-text__content ul,
+.rich-text__content :is(ol, ul) :is(ol, ul) :is(ol, ul) ul,
+.rich-text__content :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) ul {
+  list-style-type: disc;
+}
+
+.rich-text__content :is(ol, ul) ul,
+.rich-text__content :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) ul,
+.rich-text__content
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  ul {
+  list-style-type: circle;
+}
+
+.rich-text__content :is(ol, ul) :is(ol, ul) ul,
+.rich-text__content :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) ul,
+.rich-text__content
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  ul {
+  list-style-type: square;
+}
+
+/* A checklist has its own boxes, never a marker: this selector outranks every level above. */
 .rich-text__content ul[data-type='taskList'] {
   padding-left: 0;
   list-style: none;

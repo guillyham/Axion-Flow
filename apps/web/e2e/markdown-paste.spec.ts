@@ -100,7 +100,7 @@ test('typing "- [ ] " in the description starts a checklist', async ({ page }) =
   await expect(editor).not.toContainText('[ ]');
 });
 
-test('the help shows working description syntax and explains that equals signs do not make headings', async ({
+test('the help shows working description syntax, that equals signs do not make headings and that #123 is a task', async ({
   page,
 }) => {
   await logIn(page, seed.userA);
@@ -113,9 +113,15 @@ test('the help shows working description syntax and explains that equals signs d
   await expect(formatting.locator('code')).toHaveText([
     '# Título',
     '**texto**',
+    '_texto_',
     '> texto',
     '- item',
+    '1. item',
     '- [ ] item',
   ]);
   await expect(formatting).toContainText('= texto = e === texto === são texto comum.');
+  // "#" with no space after it is a task reference, never a heading (owner report, 2026-12-08).
+  await expect(formatting).toContainText('#123, sem espaço, é um link para a tarefa 123');
+  const editing = help.getByRole('table').filter({ hasText: 'Inserir quebra de linha' });
+  await expect(editing).toContainText('Em uma lista: descer ou subir um nível');
 });
