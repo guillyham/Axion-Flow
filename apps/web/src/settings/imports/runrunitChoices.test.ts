@@ -47,8 +47,8 @@ describe('a stage another one needs', () => {
 describe('the groups', () => {
   it('hold every stage once', () => {
     const stages = RUNRUNIT_GROUPS.flatMap((group) => group.stages);
-    expect(new Set(stages).size).toBe(10);
-    expect(stages).toHaveLength(10);
+    expect(new Set(stages).size).toBe(11);
+    expect(stages).toHaveLength(11);
   });
 });
 

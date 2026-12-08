@@ -22,10 +22,10 @@
 // The close date also dates when a new task entered its stage (`entered_stage_at`), so a done
 // column lists the newest deliveries first.
 //
-// Time worked comes from these same pages in a step of its own (`time-worked.ts`).
-// Not imported here (kept raw in the response cache): tags, the
-// subtask tree (`parent_task_id`, `subtask_ids`), prerequisites (`parent_ids`, `child_ids`),
-// and the Runrun.it `queue_position` (the assignee's queue order: it could seed their
+// Time worked and tags come from these same pages in steps of their own (`time-worked.ts`,
+// `tags.ts`). Not imported here (kept raw in the response cache): the subtask tree
+// (`parent_task_id`, `subtask_ids`), prerequisites (`parent_ids`, `child_ids`), and the
+// Runrun.it `queue_position` (the assignee's queue order: it could seed their
 // `personal_task_priorities` later, apps/api/src/commands/task-priorities.ts).
 import { boardMembers, deletedTasks, taskAssignees, taskCounters, tasks, type Tx } from '@rr/db';
 import { newId } from '@rr/shared';

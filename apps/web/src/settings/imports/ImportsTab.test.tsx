@@ -31,6 +31,7 @@ const nothingImported: RunrunitImportStateResponse = {
     boards: 0,
     tasks: 0,
     'time-worked': null,
+    tags: null,
     'task-details': null,
     comments: 0,
   },
@@ -116,6 +117,7 @@ async function switchAllOff() {
   const labels = [
     'Comentários',
     'Descrições',
+    'Tags',
     'Tempo trabalhado',
     'Tarefas',
     'Quadros e colunas',
@@ -237,14 +239,14 @@ test('the initial password goes with Importar, and is not kept for the next run'
   await type(field('Token do usuário'), 'token');
   const password = field('Senha inicial das pessoas importadas');
   expect(password.type).toBe('password');
-  expect(text()).toContain('10 etapas · todos os quadros');
+  expect(text()).toContain('11 etapas · todos os quadros');
 
   await type(password, 'curta');
   expect(button('Importar').disabled).toBe(true);
   expect(text()).toContain('A senha inicial precisa de pelo menos 8 caracteres.');
 
   await type(password, 'Bem-vindo-2026');
-  expect(text()).toContain('10 etapas · todos os quadros · com senha inicial');
+  expect(text()).toContain('11 etapas · todos os quadros · com senha inicial');
   await act(async () => button('Importar').click());
   await until(() => vi.mocked(api.startRunrunitImport).mock.calls.length > 0);
 

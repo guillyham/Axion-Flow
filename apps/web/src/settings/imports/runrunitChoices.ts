@@ -10,7 +10,7 @@ export const RUNRUNIT_GROUPS: readonly { key: string; stages: readonly RunrunitS
   { key: 'people', stages: ['users', 'teams'] },
   { key: 'clients', stages: ['clients', 'projects'] },
   { key: 'boards', stages: ['task-types', 'boards'] },
-  { key: 'tasks', stages: ['tasks', 'time-worked', 'task-details', 'comments'] },
+  { key: 'tasks', stages: ['tasks', 'time-worked', 'tags', 'task-details', 'comments'] },
 ];
 
 /** How many records each stage brought in before; 0, null or absent: none. */
