@@ -22,7 +22,8 @@
 // The close date also dates when a new task entered its stage (`entered_stage_at`), so a done
 // column lists the newest deliveries first.
 //
-// Not imported here (kept raw in the response cache): time worked, tags, the
+// Time worked comes from these same pages in a step of its own (`time-worked.ts`).
+// Not imported here (kept raw in the response cache): tags, the
 // subtask tree (`parent_task_id`, `subtask_ids`), prerequisites (`parent_ids`, `child_ids`),
 // and the Runrun.it `queue_position` (the assignee's queue order: it could seed their
 // `personal_task_priorities` later, apps/api/src/commands/task-priorities.ts).

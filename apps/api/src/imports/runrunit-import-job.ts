@@ -61,6 +61,7 @@ const ENTITY_TYPE_OF: Record<RunrunitStage, string | null> = {
   'task-types': 'task_type',
   boards: 'board',
   tasks: 'task',
+  'time-worked': null,
   'task-details': null,
   comments: 'comment',
 };

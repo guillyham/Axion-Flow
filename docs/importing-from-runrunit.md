@@ -7,10 +7,17 @@ the first 429 (rate limit) answer; run it again to continue.
 
 ## What it imports
 
-- People, teams, clients, projects, task types, boards, tasks, descriptions and comments.
+- People, teams, clients, projects, task types, boards, tasks, time worked, descriptions and
+  comments.
+- **Time worked** (`time-worked`) is Runrun.it's total per task, in seconds, so a task shows the
+  same hours in both. Each assignee gets their own number as one "Importado do Runrun.it" entry;
+  what their numbers leave out of the task's total goes to the first assignee. A task with
+  nobody assigned gets no time. The entry is dated on the task's close day (or start, or creation
+  day): Runrun.it does not say which days were worked. It reads the GET /tasks pages already
+  saved, and an entry once written is left as it is by later runs.
 - Imported tasks keep their Runrun.it number and their original dates. Missing dates and authors
   stay explicitly unknown; the import's own run time is never used as a delivery date.
-- Not imported yet: time worked, estimates, tags, followers, checklists, attachment files,
+- Not imported yet: tags, followers, checklists, attachment files,
   subtasks, board permissions. Projects shared with "selected users" need those users chosen
   again in the project's **Visibilidade**.
 - Imported people come without a password. In the app, an initial password can be given to them
@@ -49,7 +56,7 @@ progress outlive a container that is recreated.
   after every page, and answers are cached (`.data/runrunit/` by default, `RR_RUNRUNIT_DIR` to
   change it). `--refresh` asks Runrun.it again instead of using the cache.
 - **Slow for the per-task parts** (about two requests per task). Fill the screens first, then the
-  rest: `--only=users,teams,clients,projects,task-types,boards,tasks`, then
+  rest: `--only=users,teams,clients,projects,task-types,boards,tasks,time-worked`, then
   `--only=task-details,comments`. `--boards="Sprint 12..20"` imports only those boards, complete.
 - The importer tests use synthetic fixtures and never contact Runrun.it.
 

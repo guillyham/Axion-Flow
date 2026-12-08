@@ -3098,12 +3098,14 @@
           "task-types": "Tipos de tarefa",
           "boards": "Quadros e colunas",
           "tasks": "Tarefas",
+          "time-worked": "Tempo trabalhado",
           "task-details": "Descrições",
           "comments": "Comentários"
         },
         "stageHints": {
           "users": "Entram sem senha, a não ser que você dê uma senha inicial.",
           "tasks": "Com o número e as datas do Runrun.it.",
+          "time-worked": "O total de cada tarefa, como no Runrun.it, para quem está nela. Usa o que já foi baixado: é rápido.",
           "task-details": "Uma tarefa por vez: é a parte demorada.",
           "comments": "Uma tarefa por vez: é a parte demorada."
         },

@@ -35,6 +35,7 @@ import { importTaskDetailsCommand } from './task-details.js';
 import { importTaskTypesCommand } from './task-types.js';
 import { importTasksCommand } from './tasks.js';
 import { importTeamsCommand } from './teams.js';
+import { importTimeWorkedCommand } from './time-worked.js';
 import { importUsersCommand } from './users.js';
 
 /** Runrun.it's largest page. */
@@ -164,6 +165,21 @@ const boardTasksStep = (boardId: number): ListStep => ({
   },
 });
 
+/**
+ * The time worked on the tasks, from the same GET /tasks pages as the tasks (so from the saved
+ * answers, unless the run refreshes): the whole list, or one board's when narrowed.
+ */
+const timeWorkedStep = (boardId?: number): ListStep => ({
+  entity: 'time-worked',
+  key: boardId === undefined ? 'time-worked' : `time-worked@${boardId}`,
+  kind: 'list',
+  pagePath: (page) =>
+    boardId === undefined
+      ? listPath('tasks', page, TASKS_QUERY)
+      : listPath('tasks', page, `board_id=${boardId}&${TASKS_QUERY}`),
+  importPage: (step, records) => run(step, importTimeWorkedCommand, { records }),
+});
+
 const perTaskNames = (entity: string, scope?: Scope) => ({
   entity,
   key: scope ? `${entity}@${scope.key}` : entity,
@@ -207,6 +223,9 @@ function stepsFor(scope?: Scope): Step[] {
   const tasksSteps = scope
     ? scope.boardIds.map(boardTasksStep)
     : [recordsStep('tasks', 'tasks', importTasksCommand, TASKS_QUERY)];
+  const timeWorkedSteps = scope
+    ? scope.boardIds.map((boardId) => timeWorkedStep(boardId))
+    : [timeWorkedStep()];
   return [
     recordsStep('users', 'users', importUsersCommand),
     recordsStep('teams', 'teams', importTeamsCommand),
@@ -215,6 +234,7 @@ function stepsFor(scope?: Scope): Step[] {
     taskTypesStep,
     boardsStep(scope),
     ...tasksSteps,
+    ...timeWorkedSteps,
     taskDetailsStep(scope),
     commentsStep(scope),
   ];

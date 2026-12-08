@@ -18,6 +18,7 @@ import {
   tasks,
   teamMembers,
   teams,
+  timeEntries,
   users,
   type Db,
 } from '@rr/db';
@@ -124,6 +125,7 @@ async function snapshot() {
     tasks: await db.select().from(tasks).orderBy(asc(tasks.id)),
     assignees: await db.select().from(taskAssignees).orderBy(asc(taskAssignees.userId)),
     comments: await db.select().from(taskComments).orderBy(asc(taskComments.id)),
+    time: await db.select().from(timeEntries).orderBy(asc(timeEntries.id)),
     refs: await db.select().from(externalRefs).orderBy(asc(externalRefs.id)),
   };
 }
@@ -484,6 +486,117 @@ describe('mapping, entity by entity', () => {
     expect(results.comments!.problems).toEqual([
       'comment 791700050 on task 64068: author (guest) not imported',
     ]);
+  });
+});
+
+describe('time worked: Runrun.it seconds as imported time', () => {
+  const TIME_STAGES = ['users', 'boards', 'tasks', 'time-worked'];
+
+  /** The imported time of Runrun.it task `number`, as `[person's Runrun.it id, seconds, day]`. */
+  async function importedTimeOf(number: number) {
+    const [task] = await db.select().from(tasks).where(eq(tasks.number, number));
+    const rows = await db
+      .select()
+      .from(timeEntries)
+      .where(and(eq(timeEntries.taskId, task!.id), eq(timeEntries.source, 'imported')))
+      .orderBy(asc(timeEntries.durationSeconds));
+    const runrunitIdOf = new Map(
+      (
+        await db
+          .select()
+          .from(externalRefs)
+          .where(and(eq(externalRefs.companyId, companyId), eq(externalRefs.entityType, 'user')))
+      ).map((ref) => [ref.internalId, ref.externalId]),
+    );
+    return rows.map((row) => [runrunitIdOf.get(row.userId), row.durationSeconds, row.workedOn]);
+  }
+
+  /** The fixture's tasks, with these fields changed on task `id`. */
+  function tasksWith(id: number, changes: Record<string, unknown>) {
+    const all = fixture<Record<string, unknown>[]>('tasks');
+    return all.map((task) => (task.id === id ? { ...task, ...changes } : task));
+  }
+
+  test("each person gets their own Runrun.it seconds, on the task's close day", async () => {
+    await runImport({ only: TIME_STAGES });
+
+    expect(await importedTimeOf(63950)).toEqual([['ana-souza', 7200, '2026-11-20']]);
+  });
+
+  test('a task never closed or started is dated on the day it was created; nobody gets zero', async () => {
+    await runImport({ only: TIME_STAGES });
+
+    expect(await importedTimeOf(64068)).toEqual([['carla-dias--2', 40549, '2026-11-11']]);
+  });
+
+  test("one person whose own number falls short gets the task's whole total", async () => {
+    const lists = {
+      tasks: tasksWith(63950, {
+        time_worked: 58140,
+        assignments: [{ assignee_id: 'ana-souza', assignee_name: 'Ana Souza', time_worked: 0 }],
+      }),
+    };
+    await runImport({ only: TIME_STAGES, lists });
+
+    // 16 h 9 min, more than a day: an imported total comes in whole.
+    expect(await importedTimeOf(63950)).toEqual([['ana-souza', 58140, '2026-11-20']]);
+  });
+
+  test("several people keep their own numbers, and what is missing goes to the first, so the task's total matches", async () => {
+    const lists = {
+      tasks: tasksWith(64068, {
+        time_worked: 40549,
+        assignments: [
+          { assignee_id: 'carla-dias--2', time_worked: 30000 },
+          { assignee_id: 'pessoa-fora-do-import', assignee_name: 'Paula Fora', time_worked: 5000 },
+        ],
+      }),
+    };
+    await runImport({ only: TIME_STAGES, lists });
+
+    expect(await importedTimeOf(64068)).toEqual([
+      ['pessoa-fora-do-import', 5000, '2026-11-11'],
+      ['carla-dias--2', 35549, '2026-11-11'],
+    ]);
+  });
+
+  test('a task with nobody assigned gets no time, and the problems say so', async () => {
+    const lists = { tasks: tasksWith(63950, { time_worked: 3600, assignments: [] }) };
+    const { results } = await runImport({ only: TIME_STAGES, lists });
+
+    expect(await importedTimeOf(63950)).toEqual([]);
+    expect(results['time-worked']!.problems).toContain(
+      'task 63950: 3600 seconds worked, but nobody assigned',
+    );
+  });
+
+  test('every entry is written by the importer with its time_entry.added event', async () => {
+    await runImport({ only: TIME_STAGES });
+
+    const added = (await importerEvents()).filter((event) => event.type === 'time_entry.added');
+    expect(added.map((event) => (event.payload as any).after)).toEqual([
+      expect.objectContaining({
+        source: 'imported',
+        durationSeconds: 7200,
+        workedOn: '2026-11-20',
+      }),
+      expect.objectContaining({
+        source: 'imported',
+        durationSeconds: 40549,
+        workedOn: '2026-11-11',
+      }),
+    ]);
+  });
+
+  test('a second run leaves the time as it is, even when Runrun.it now says more', async () => {
+    await runImport({ only: TIME_STAGES });
+    const grown = tasksWith(63950, {
+      time_worked: 9000,
+      assignments: [{ assignee_id: 'ana-souza', time_worked: 9000 }],
+    });
+    await runImport({ only: TIME_STAGES, lists: { tasks: grown }, refresh: true });
+
+    expect(await importedTimeOf(63950)).toEqual([['ana-souza', 7200, '2026-11-20']]);
   });
 });
 
