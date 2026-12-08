@@ -215,6 +215,7 @@
   border-radius: var(--radius-sm);
   background: var(--color-field);
   color: var(--color-text);
+  /* 14px, not the Fluxo prototype's 15.5px: owner decision, 2026-12-08. */
   font-size: var(--text-base);
   line-height: 1.55;
   outline: none;
