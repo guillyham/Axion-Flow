@@ -15,6 +15,7 @@ import type { ImportCounts } from './imported-rows.js';
 import { createCachedSource, type CachedSource } from './response-cache.js';
 import {
   createRunrunitClient,
+  DEFAULT_PAUSE_MS,
   RunrunitError,
   RunrunitRateLimitError,
   type RunrunitClient,
@@ -22,7 +23,7 @@ import {
 import { importFromRunrunit, type ImportDeps } from './runrunit-import.js';
 
 /** The pause between two requests (runrunit-client.ts), for the time-left estimates. */
-export const DEFAULT_PAUSE_MS = 500;
+export { DEFAULT_PAUSE_MS };
 
 /** The request that checks the credentials: one person, the smallest list an admin can read. */
 export const CREDENTIALS_CHECK_PATH = '/users?limit=1&page=1';
