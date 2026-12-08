@@ -15,7 +15,9 @@ import {
   taskAssignees,
   taskComments,
   taskCounters,
+  tags,
   tasks,
+  taskTags,
   teamMembers,
   teams,
   timeEntries,
@@ -23,6 +25,7 @@ import {
   type Db,
 } from '@rr/db';
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
+import { newId } from '@rr/shared';
 import { createTestDb } from '@rr/db/testing';
 import { and, asc, eq } from 'drizzle-orm';
 import { executeCommand } from '../commands/bus.js';
@@ -126,6 +129,8 @@ async function snapshot() {
     assignees: await db.select().from(taskAssignees).orderBy(asc(taskAssignees.userId)),
     comments: await db.select().from(taskComments).orderBy(asc(taskComments.id)),
     time: await db.select().from(timeEntries).orderBy(asc(timeEntries.id)),
+    tags: await db.select().from(tags).orderBy(asc(tags.id)),
+    taskTags: await db.select().from(taskTags).orderBy(asc(taskTags.taskId), asc(taskTags.tagId)),
     refs: await db.select().from(externalRefs).orderBy(asc(externalRefs.id)),
   };
 }
@@ -600,6 +605,108 @@ describe('time worked: Runrun.it seconds as imported time', () => {
   });
 });
 
+describe('tags: each task keeps its Runrun.it tags', () => {
+  const TAG_STAGES = ['users', 'boards', 'tasks', 'tags'];
+
+  /** The tags on Runrun.it task `number`, as `[name, colour]`, by name. */
+  async function tagsOf(number: number) {
+    const [task] = await db.select().from(tasks).where(eq(tasks.number, number));
+    const rows = await db
+      .select({ name: tags.name, color: tags.color })
+      .from(taskTags)
+      .innerJoin(tags, eq(tags.id, taskTags.tagId))
+      .where(eq(taskTags.taskId, task!.id))
+      .orderBy(asc(tags.name));
+    return rows.map((row) => [row.name, row.color]);
+  }
+
+  /** The fixture's tasks, with these fields changed on task `id`. */
+  function tasksWith(changesById: Record<number, Record<string, unknown>>) {
+    const all = fixture<Record<string, unknown>[]>('tasks');
+    return all.map((task) => ({ ...task, ...changesById[task.id as number] }));
+  }
+
+  test('each imported task gets its tags, with their Runrun.it colours', async () => {
+    await runImport({ only: TAG_STAGES });
+
+    expect(await tagsOf(64068)).toEqual([['release', '#ff0000']]);
+    expect(await tagsOf(63950)).toEqual([]);
+  });
+
+  test('a name the company already has, ignoring accents and capitals, is the same tag', async () => {
+    const lists = {
+      tasks: tasksWith({
+        63950: { tags_data: [{ name: 'integração', color: '#FFCCBC' }] },
+        64068: { tags_data: [{ name: 'Integraçao', color: null }] },
+      }),
+    };
+    await runImport({ only: TAG_STAGES, lists });
+
+    expect(await db.select({ name: tags.name }).from(tags)).toEqual([{ name: 'integração' }]);
+    expect(await tagsOf(64068)).toEqual([['integração', '#FFCCBC']]);
+  });
+
+  test('a colour that is not like #RRGGBB comes in as no colour', async () => {
+    const lists = {
+      tasks: tasksWith({ 63950: { tags_data: [{ name: 'sprint26', color: 'red' }] } }),
+    };
+    await runImport({ only: TAG_STAGES, lists });
+
+    expect(await tagsOf(63950)).toEqual([['sprint26', null]]);
+  });
+
+  test('a task that was not imported gets no tags, and the problems say so', async () => {
+    const lists = {
+      tasks: tasksWith({ 64100: { tags_data: [{ name: 'perdida', color: null }] } }),
+    };
+    const { results } = await runImport({ only: TAG_STAGES, lists });
+
+    const names = (await db.select({ name: tags.name }).from(tags)).map((tag) => tag.name);
+    expect(names).not.toContain('perdida');
+    expect(results.tags!.problems).toContain('task 64100: not imported, so neither are its tags');
+  });
+
+  test('every tag and every task change is written by the importer with its event', async () => {
+    await runImport({ only: TAG_STAGES });
+
+    const [release] = await db.select().from(tags);
+    const written = (await importerEvents()).filter(
+      (event) => event.type.startsWith('tag') || event.type === 'task.tags_set',
+    );
+    expect(written.map((event) => [event.type, event.payload])).toEqual([
+      ['tag.created', { after: { name: 'release', color: '#ff0000', isArchived: false } }],
+      ['task.tags_set', { before: [], after: [release!.id] }],
+    ]);
+  });
+
+  test('tags already on a task stay, and a second run adds nothing', async () => {
+    await runImport({ only: TAG_STAGES });
+    const [task] = await db.select().from(tasks).where(eq(tasks.number, 64068));
+    const [kept] = await db
+      .insert(tags)
+      .values({
+        id: newId(),
+        companyId,
+        name: 'nossa',
+        color: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .returning();
+    await db.insert(taskTags).values({ taskId: task!.id, tagId: kept!.id, createdAt: new Date() });
+
+    const { results } = await runImport({ only: TAG_STAGES, refresh: true });
+
+    expect(await tagsOf(64068)).toEqual([
+      ['nossa', null],
+      ['release', '#ff0000'],
+    ]);
+    expect(results.tags).toMatchObject({ created: 0, unchanged: 1 });
+    const tagEvents = (await importerEvents()).filter((event) => event.type === 'task.tags_set');
+    expect(tagEvents).toHaveLength(1);
+  });
+});
+
 describe('former people: Runrun.it users who have left', () => {
   /** The person imported from the Runrun.it user `externalId`. */
   async function person(externalId: string) {
@@ -948,7 +1055,7 @@ describe('pages, resume and the 429', () => {
   });
 
   test('an unknown entity in --only is refused before anything runs', async () => {
-    await expect(runImport({ only: ['tags'] })).rejects.toThrow(/Unknown entities: tags/);
+    await expect(runImport({ only: ['followers'] })).rejects.toThrow(/Unknown entities: followers/);
   });
 });
 

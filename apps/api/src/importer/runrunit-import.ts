@@ -35,6 +35,7 @@ import { importTaskDetailsCommand } from './task-details.js';
 import { importTaskTypesCommand } from './task-types.js';
 import { importTasksCommand } from './tasks.js';
 import { importTeamsCommand } from './teams.js';
+import { importTaskTagsCommand } from './tags.js';
 import { importTimeWorkedCommand } from './time-worked.js';
 import { importUsersCommand } from './users.js';
 
@@ -180,6 +181,21 @@ const timeWorkedStep = (boardId?: number): ListStep => ({
   importPage: (step, records) => run(step, importTimeWorkedCommand, { records }),
 });
 
+/**
+ * The tags on the tasks, from the same GET /tasks pages as the tasks (so from the saved answers,
+ * unless the run refreshes): the whole list, or one board's when narrowed.
+ */
+const tagsStep = (boardId?: number): ListStep => ({
+  entity: 'tags',
+  key: boardId === undefined ? 'tags' : `tags@${boardId}`,
+  kind: 'list',
+  pagePath: (page) =>
+    boardId === undefined
+      ? listPath('tasks', page, TASKS_QUERY)
+      : listPath('tasks', page, `board_id=${boardId}&${TASKS_QUERY}`),
+  importPage: (step, records) => run(step, importTaskTagsCommand, { records }),
+});
+
 const perTaskNames = (entity: string, scope?: Scope) => ({
   entity,
   key: scope ? `${entity}@${scope.key}` : entity,
@@ -226,6 +242,7 @@ function stepsFor(scope?: Scope): Step[] {
   const timeWorkedSteps = scope
     ? scope.boardIds.map((boardId) => timeWorkedStep(boardId))
     : [timeWorkedStep()];
+  const tagsSteps = scope ? scope.boardIds.map((boardId) => tagsStep(boardId)) : [tagsStep()];
   return [
     recordsStep('users', 'users', importUsersCommand),
     recordsStep('teams', 'teams', importTeamsCommand),
@@ -235,6 +252,7 @@ function stepsFor(scope?: Scope): Step[] {
     boardsStep(scope),
     ...tasksSteps,
     ...timeWorkedSteps,
+    ...tagsSteps,
     taskDetailsStep(scope),
     commentsStep(scope),
   ];

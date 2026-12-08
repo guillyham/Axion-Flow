@@ -3098,6 +3098,7 @@
           "boards": "Quadros e colunas",
           "tasks": "Tarefas",
           "time-worked": "Tempo trabalhado",
+          "tags": "Tags",
           "task-details": "Descrições",
           "comments": "Comentários"
         },
@@ -3105,6 +3106,7 @@
           "users": "Entram sem senha, a não ser que você dê uma senha inicial.",
           "tasks": "Com o número e as datas do Runrun.it.",
           "time-worked": "O total de cada tarefa, como no Runrun.it, para quem está nela. Usa o que já foi baixado: é rápido.",
+          "tags": "As tags de cada tarefa, com as cores do Runrun.it. Só acrescenta: nenhuma tag sai de uma tarefa. Usa o que já foi baixado: é rápido.",
           "task-details": "Uma tarefa por vez: é a parte demorada.",
           "comments": "Uma tarefa por vez: é a parte demorada."
         },
