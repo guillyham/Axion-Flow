@@ -119,10 +119,15 @@
   box-shadow: 0 0 0 2px var(--color-focus);
 }
 
+/* The scrolling area reaches into the column's right padding and keeps that gap inside, so its
+   bar runs along the column's edge instead of against the cards (owner, 2026-12-08;
+   e2e/column-scrollbar-edge.regression.spec.ts). */
 .column__body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  margin-right: calc(-1 * var(--space-5));
+  padding-right: var(--space-5);
   padding-bottom: var(--space-6);
 }
 
