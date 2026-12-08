@@ -1194,10 +1194,6 @@
   gap: var(--space-6) var(--space-7);
 }
 
-.person-editor__grid .select-box {
-  width: 100%;
-}
-
 /* A field's rule, under it (Adicionar usuário's initial password). */
 .person-editor__hint {
   font-size: var(--text-xs);

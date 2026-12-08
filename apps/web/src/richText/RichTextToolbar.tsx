@@ -8,11 +8,14 @@
 // and back (markdownSource.ts). In Código the formatting buttons are hidden, since the text is
 // formatted by typing Markdown; the switch stays in the same place in both views.
 //
-// Buttons keep the editor's selection: a mouse press does not take focus from the text.
+// Buttons keep the editor's selection: a mouse press does not take focus from the text. The text
+// style is a searchable select (SelectField.tsx), whose search box does take the focus; picking a
+// style gives it back to the text, where the editor kept its selection.
+import type { TFunction } from 'i18next';
 import { useEditorState, type Editor } from '@tiptap/react';
 import type { MouseEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField, type SelectChoice } from '../components/SelectField.js';
 import type { EditorMode } from './editorMode.js';
 import { HEADING_LEVELS, type HeadingLevel } from './extensions.js';
 import { startTaskLink } from './TaskLinkPicking.js';
@@ -50,6 +53,15 @@ function setBlockStyle(editor: Editor, style: BlockStyle) {
   }
   const level = Number(style.replace('heading', '')) as HeadingLevel;
   chain.setHeading({ level }).run();
+}
+
+/** Parágrafo, then Título 1 to 3. */
+function blockStyleChoices(t: TFunction): SelectChoice[] {
+  const headings = HEADING_LEVELS.map((level) => ({
+    value: `heading${level}`,
+    label: t('richText.heading', { level }),
+  }));
+  return [{ value: 'paragraph', label: t('richText.paragraph') }, ...headings];
 }
 
 /** Keeps the cursor in the text: the button acts on the selection, it does not take focus. */
@@ -171,19 +183,13 @@ function FormattingToolbar({ editor, ...endProps }: ToolbarEndProps & { editor: 
         </ToolbarButton>
       </div>
       <div className="rich-toolbar__group">
-        <SelectBox
+        <SelectField
           className="rich-toolbar__style"
-          aria-label={t('richText.style')}
+          label={t('richText.style')}
           value={state.block}
-          onChange={(event) => setBlockStyle(editor, event.target.value as BlockStyle)}
-        >
-          <option value="paragraph">{t('richText.paragraph')}</option>
-          {HEADING_LEVELS.map((level) => (
-            <option key={level} value={`heading${level}`}>
-              {t('richText.heading', { level })}
-            </option>
-          ))}
-        </SelectBox>
+          choices={blockStyleChoices(t)}
+          onChange={(style) => setBlockStyle(editor, style as BlockStyle)}
+        />
       </div>
       <div className="rich-toolbar__group">
         <ToolbarButton

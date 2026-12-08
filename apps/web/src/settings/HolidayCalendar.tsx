@@ -1,9 +1,11 @@
 // Calendar previews never alter counted hours until the reviewed selection is saved through a command.
+// The month and the year are searchable selects (SelectField.tsx, owner rule 2026-12-08).
 import type { HolidayResponse, HolidayLookupQuery } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
+import { SelectField, type SelectChoice } from '../components/SelectField.js';
 import { shiftMonth, type Month } from '../task/dates.js';
 import { HolidayLocationSearch, type HolidayPlace } from './HolidayLocationSearch.js';
 import { CalendarSelection } from './HolidayCalendarSelection.js';
@@ -11,6 +13,20 @@ import './holiday-calendar.css';
 
 const monthName = (year: number, month: number) =>
   new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(new Date(year, month, 1));
+
+/** The twelve months of `year`, by name; a choice's value is the month's index (0 is janeiro). */
+function monthChoices(year: number): SelectChoice[] {
+  return Array.from({ length: 12 }, (_, index) => ({
+    value: String(index),
+    label: monthName(year, index),
+  }));
+}
+
+/** The years the calendar reaches, 2000 to 2100, as the server looks holidays up for them. */
+const YEAR_CHOICES: SelectChoice[] = Array.from({ length: 101 }, (_, index) => ({
+  value: String(2000 + index),
+  label: String(2000 + index),
+}));
 export function HolidayCalendar({
   holidays,
   userId,
@@ -50,34 +66,22 @@ export function HolidayCalendar({
           >
             ‹
           </button>
-          <label>
-            <span className="visually-hidden">{t('settings.holidays.month')}</span>
-            <select
-              className="input"
-              value={month.month}
-              onChange={(event) => setMonth({ ...month, month: Number(event.target.value) })}
-            >
-              {Array.from({ length: 12 }, (_, index) => (
-                <option key={index} value={index}>
-                  {monthName(month.year, index)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span className="visually-hidden">{t('settings.holidays.year')}</span>
-            <select
-              className="input"
-              value={month.year}
-              onChange={(event) => setMonth({ ...month, year: Number(event.target.value) })}
-            >
-              {Array.from({ length: 101 }, (_, index) => (
-                <option key={index} value={2000 + index}>
-                  {2000 + index}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="holiday-calendar__month">
+            <SelectField
+              label={t('settings.holidays.month')}
+              value={String(month.month)}
+              choices={monthChoices(month.year)}
+              onChange={(chosen) => setMonth({ ...month, month: Number(chosen) })}
+            />
+          </div>
+          <div className="holiday-calendar__year">
+            <SelectField
+              label={t('settings.holidays.year')}
+              value={String(month.year)}
+              choices={YEAR_CHOICES}
+              onChange={(chosen) => setMonth({ ...month, year: Number(chosen) })}
+            />
+          </div>
           <button
             type="button"
             className="button button--outline"

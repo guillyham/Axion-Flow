@@ -1,6 +1,7 @@
 // Searching the task type checklist must not clear selections or submit the surrounding rule form.
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import { pickIn } from './support/pickers.js';
 import { logIn, postJson, seed } from './support/session.js';
 
 test('column rule type search ignores case/accents and preserves hidden selections', async ({
@@ -15,9 +16,7 @@ test('column rule type search ignores case/accents and preserves hidden selectio
   const dialog = page.getByRole('dialog', { name: 'Configurações do quadro', exact: true });
   await dialog.getByRole('tab', { name: 'Regras de colunas', exact: true }).click();
   await dialog.getByRole('button', { name: 'Nova regra de coluna', exact: true }).click();
-  await dialog
-    .getByRole('combobox', { name: 'Coluna', exact: true })
-    .selectOption({ label: 'Backlog' });
+  await pickIn(dialog, 'Coluna', 'Backlog');
   await dialog.getByRole('textbox', { name: /^Extensões/ }).fill('.sql');
   await dialog.getByRole('radio', { name: 'Só estes tipos', exact: true }).check();
   const search = dialog.getByRole('searchbox', { name: 'Buscar tipos de tarefa', exact: true });

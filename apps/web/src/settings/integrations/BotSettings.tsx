@@ -1,10 +1,12 @@
 // Bots are separate from people; access is granted through the existing board-member commands.
+// Perfil de permissão is a searchable select (SelectField.tsx, owner rule 2026-12-08), captioned
+// by a span in a div: a <label> around it would click the field again when an option is clicked.
 import type { BotResponse, CreatedBotResponse } from '@rr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api.js';
-import { SelectBox } from '../../components/SelectBox.js';
+import { SelectField, type SelectChoice } from '../../components/SelectField.js';
 import { boardsQuery, keys, permissionProfilesQuery } from '../../queries.js';
 import { useCan } from '../../permissions/can.js';
 import { TabState } from '../TabState.js';
@@ -20,6 +22,13 @@ export function BotSettings() {
   const [name, setName] = useState('');
   const [profileId, setProfileId] = useState('');
   const [created, setCreated] = useState<CreatedBotResponse | null>(null);
+  // Somente leitura first (no profile); a locked profile that is no role's cannot be a bot's.
+  const profileChoices: SelectChoice[] = [
+    { value: '', label: t('integrations.readOnly') },
+    ...(profiles.data ?? [])
+      .filter((profile) => !(profile.isLocked && profile.builtInRole === null))
+      .map((profile) => ({ value: profile.id, label: profile.name })),
+  ];
   const create = useMutation({
     mutationFn: () => api.createIntegrationBot({ name, ...(profileId ? { profileId } : {}) }),
     onSuccess: (result) => {
@@ -50,24 +59,16 @@ export function BotSettings() {
             required
           />
         </label>
-        <label>
-          {t('integrations.profile')}
-          <SelectBox
-            aria-label={t('integrations.profile')}
+        <div className="integrations-form__field">
+          <span>{t('integrations.profile')}</span>
+          <SelectField
+            label={t('integrations.profile')}
             value={profileId}
-            onChange={(event) => setProfileId(event.target.value)}
+            choices={profileChoices}
+            onChange={setProfileId}
             disabled={!mayChooseProfile}
-          >
-            <option value="">{t('integrations.readOnly')}</option>
-            {profiles.data
-              ?.filter((profile) => !(profile.isLocked && profile.builtInRole === null))
-              .map((profile) => (
-                <option key={profile.id} value={profile.id}>
-                  {profile.name}
-                </option>
-              ))}
-          </SelectBox>
-        </label>
+          />
+        </div>
         <button className="button" disabled={!name.trim() || create.isPending}>
           {t('integrations.createBot')}
         </button>

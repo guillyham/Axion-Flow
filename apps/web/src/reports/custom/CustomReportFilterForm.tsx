@@ -1,12 +1,14 @@
 // The filter form of a custom report, laid out like the built-in reports' (ReportFilters.tsx): a
 // field per filter, the WHERE conditions that stay as the script wrote them ("Condições fixas do
-// script"), then Restaurar filtros, Formato (Consultar na tela, Excel, CSV) and the button.
+// script"), then Restaurar filtros, Formato (Consultar na tela, Excel, CSV; a SelectField) and the
+// button.
 import type {
   CustomReportFilterValue,
   CustomReportFilterValues,
   CustomReportFilters,
 } from '@rr/shared';
 import { useTranslation } from 'react-i18next';
+import { SelectField } from '../../components/SelectField.js';
 import { CustomReportFilterField } from './CustomReportFilterField.js';
 
 export type CustomReportFormat = 'screen' | 'xlsx' | 'csv';
@@ -56,6 +58,10 @@ export function CustomReportFilterForm({
   const { t } = useTranslation();
   const change = (id: string, value: CustomReportFilterValue) =>
     onChange({ ...values, [id]: value });
+  const formatChoices = FORMATS.map((value) => ({
+    value,
+    label: t(`reports.custom.formats.${value}`),
+  }));
   return (
     <form
       className="reports__form"
@@ -86,19 +92,16 @@ export function CustomReportFilterForm({
               {t('reports.custom.filters.restore')}
             </button>
           )}
-          <label className="reports__field">
-            {t('reports.custom.format')}
-            <select
+          <div className="reports__field">
+            <label htmlFor="custom-report-format">{t('reports.custom.format')}</label>
+            <SelectField
+              id="custom-report-format"
+              label={t('reports.custom.format')}
               value={format}
-              onChange={(event) => onFormat(event.target.value as CustomReportFormat)}
-            >
-              {FORMATS.map((value) => (
-                <option value={value} key={value}>
-                  {t(`reports.custom.formats.${value}`)}
-                </option>
-              ))}
-            </select>
-          </label>
+              choices={formatChoices}
+              onChange={(value) => onFormat(value as CustomReportFormat)}
+            />
+          </div>
           <button className="button" disabled={pending || !canRun} type="submit">
             {t(
               pending

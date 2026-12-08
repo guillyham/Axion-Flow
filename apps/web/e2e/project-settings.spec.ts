@@ -5,7 +5,7 @@
 // are made through the API with a word ("Ajustável") no other spec uses.
 import { expect, test, type Page } from '@playwright/test';
 import { lowContrast } from './support/contrast.js';
-import { optionNamed, pickerField } from './support/pickers.js';
+import { optionNamed, pickIn, pickerField } from './support/pickers.js';
 import { getJson, logIn, postJson, postTask, seed } from './support/session.js';
 
 const CLIENT = 'Cliente Ajustável e2e';
@@ -136,7 +136,7 @@ test('an admin renames the project, moves it to another client and sets its date
   const panel = page.getByRole('tabpanel');
 
   await panel.getByLabel('Nome').fill(RENAMED);
-  await panel.getByLabel('Cliente').selectOption({ label: OTHER_CLIENT });
+  await pickIn(panel, 'Cliente', OTHER_CLIENT);
   await panel.getByLabel('Data de início').fill('2026-12-01');
   await panel.getByLabel('Data de entrega desejada').fill('2027-01-15');
   await panel.getByRole('button', { name: 'Salvar', exact: true }).click();

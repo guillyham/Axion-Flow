@@ -3,6 +3,7 @@
 // projeto. The projects are made once, through the API, with a word ("Portfólio") no other spec
 // uses, so a search for it shows only these.
 import { expect, test, type Page } from '@playwright/test';
+import { pickIn } from './support/pickers.js';
 import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 const CLIENT = 'Cliente Portfólio e2e';
@@ -171,7 +172,7 @@ test('the filter shows the open or the closed projects, and a closed row is dimm
   await page.goto(`/projetos?search=${encodeURIComponent(SEARCH)}`);
   await expect(rangeOf(page)).toHaveText('1-24 de 29 projetos');
 
-  await page.getByLabel('Filtro', { exact: true }).selectOption({ label: 'Fechados' });
+  await pickIn(page.locator('body'), 'Filtro', 'Fechados');
   await expect(rangeOf(page)).toHaveText('1-1 de 1 projetos');
   const closedRow = page.locator('tbody tr');
   await expect(closedRow.getByRole('link').first()).toHaveText(CLOSED_PROJECT);
@@ -179,7 +180,7 @@ test('the filter shows the open or the closed projects, and a closed row is dimm
   await expect(closedRow).toContainText('Não');
   await expect(page).toHaveURL(/filter=closed/);
 
-  await page.getByLabel('Filtro', { exact: true }).selectOption({ label: 'Abertos' });
+  await pickIn(page.locator('body'), 'Filtro', 'Abertos');
   await expect(rangeOf(page)).toHaveText('1-24 de 28 projetos');
   await expect(page.getByRole('link', { name: CLOSED_PROJECT })).toHaveCount(0);
 });
@@ -263,14 +264,14 @@ test('Tarefas lists the open tasks, then the delivered or all; ID opens the task
     'Sem estimativa',
   );
 
-  await panel.getByLabel('Filtro', { exact: true }).selectOption({ label: 'Entregues' });
+  await pickIn(panel, 'Filtro', 'Entregues');
   await expect(panel.getByRole('status')).toHaveText('1-1 de 1 tarefas');
   const report = panel.locator('tbody tr');
   await expect(report).toContainText('Relatório mensal');
   await expect(report).toContainText('Entregue');
   await expect(report).toContainText('25%');
 
-  await panel.getByLabel('Filtro', { exact: true }).selectOption({ label: 'Todas' });
+  await pickIn(panel, 'Filtro', 'Todas');
   await expect(panel.getByRole('status')).toHaveText('1-3 de 3 tarefas');
   await panel.getByRole('searchbox', { name: 'Buscar tarefas do projeto' }).fill('login');
   await expect(panel.getByRole('status')).toHaveText('1-1 de 1 tarefas');
@@ -323,7 +324,7 @@ test('Novo projeto creates a project and opens its page', async ({ page }) => {
   await page.getByRole('button', { name: 'Novo projeto' }).click();
   const dialog = page.getByRole('dialog', { name: 'Novo projeto' });
   await dialog.getByLabel('Nome').fill(name);
-  await dialog.getByLabel('Cliente').selectOption({ label: CLIENT });
+  await pickIn(dialog, 'Cliente', CLIENT);
   await dialog.getByLabel('Data de início').fill('2026-12-01');
   await dialog.getByRole('button', { name: 'Criar projeto' }).click();
 

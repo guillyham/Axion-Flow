@@ -3,7 +3,7 @@
 // always one board), the created task's type and title, its assignees, the tasks and estimates it
 // brings (the type created plus the target board's Tarefas seguintes for it, from the API), and what
 // to do when Planejamento lacks hours. The title is always the source's and nobody is assigned
-// (owner answer 4, 2026-12-03), so those two show as fixed choices.
+// (owner answer 4, 2026-12-03), so those two show as fixed choices: disabled selects of one choice.
 //
 // "Quem entregar escolhe" in the mock is not offered: the owner did not approve it for this batch.
 import type { BoardAutomationRow, BoardAutomationTargetBoard, TaskTypeResponse } from '@rr/shared';
@@ -13,7 +13,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { TypeOption } from '../../components/TypeOption.js';
 import type { PickerOption } from '../../components/pickerSections.js';
 import { SearchPicker } from '../../components/SearchPicker.js';
-import { SelectBox } from '../../components/SelectBox.js';
+import { SelectField } from '../../components/SelectField.js';
 import { isHiddenType, pickable } from '../../settings/listFilter.js';
 import type { CrossBoardDraft } from './crossBoardDraft.js';
 import { targetText } from './crossBoardText.js';
@@ -108,20 +108,18 @@ export function CreateOnBoardAction({
             />
             <span>{t('crossBoardAutomations.action.withTitle')}</span>
             {/* One choice today: the source's title (the owner's design). */}
-            <SelectBox aria-label={t('crossBoardAutomations.action.title')} value="same" disabled>
-              <option value="same">{t('crossBoardAutomations.action.sameTitle')}</option>
-            </SelectBox>
+            <FixedChoice
+              label={t('crossBoardAutomations.action.title')}
+              text={t('crossBoardAutomations.action.sameTitle')}
+            />
           </div>
         </Field>
         <Field label={t('crossBoardAutomations.action.assignees')} isGroup>
           <div className="personal-automations__params cross-board__params">
-            <SelectBox
-              aria-label={t('crossBoardAutomations.action.assignees')}
-              value="nobody"
-              disabled
-            >
-              <option value="nobody">{t('crossBoardAutomations.action.nobodyYet')}</option>
-            </SelectBox>
+            <FixedChoice
+              label={t('crossBoardAutomations.action.assignees')}
+              text={t('crossBoardAutomations.action.nobodyYet')}
+            />
             <span className="cross-board__hint">
               {t('crossBoardAutomations.action.assigneesHint')}
             </span>
@@ -209,6 +207,19 @@ function InlinePicker<Choice extends PickerOption>({
         staysInScrollingArea
       />
     </span>
+  );
+}
+
+/** A choice the rule cannot change yet, shown as the select it will become. */
+function FixedChoice({ label, text }: { label: string; text: string }) {
+  return (
+    <SelectField
+      label={label}
+      value="fixed"
+      choices={[{ value: 'fixed', label: text }]}
+      onChange={() => {}}
+      disabled
+    />
   );
 }
 

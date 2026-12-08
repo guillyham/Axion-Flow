@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { logIn, postJson, postTask, seed } from './support/session.js';
 import { openFilters } from './support/filters.js';
+import { pickIn } from './support/pickers.js';
 
 const PREFIX = 'Filtros de projeto e2e';
 let clientName: string;
@@ -79,7 +80,7 @@ test('client, visibility, dates and optional numeric columns combine and survive
   await page.getByRole('menuitemcheckbox', { name: clientName, exact: true }).click();
   await page.keyboard.press('Escape');
   await expect(range(page)).toHaveText('1-2 de 2 projetos');
-  await filters(page).getByLabel('Visibilidade', { exact: true }).selectOption('everyone');
+  await pickIn(filters(page), 'Visibilidade', 'Visível para todos');
   await expect(range(page)).toHaveText('1-1 de 1 projetos');
   await showField(page, 'Total');
   await filters(page).getByLabel('Total: de', { exact: true }).fill('2');
@@ -108,14 +109,10 @@ test('missing dates and missing progress filter across pages', async ({ page }) 
   await logIn(page, seed.userA);
   await page.goto(`/projetos?search=${encodeURIComponent(PREFIX)}`);
   await showField(page, 'Data de início');
-  await filters(page)
-    .getByLabel('Data de início: preenchimento', { exact: true })
-    .selectOption('empty');
+  await pickIn(filters(page), 'Data de início: preenchimento', 'Sem valor');
   await expect(range(page)).toHaveText('1-24 de 26 projetos');
   await showField(page, 'Tarefas e subtarefas %');
-  await filters(page)
-    .getByLabel('Tarefas e subtarefas %: preenchimento', { exact: true })
-    .selectOption('empty');
+  await pickIn(filters(page), 'Tarefas e subtarefas %: preenchimento', 'Sem valor');
   await expect(range(page)).toHaveText('1-24 de 26 projetos');
   await expect(page.getByRole('link', { name: targetName, exact: true })).toHaveCount(0);
 });

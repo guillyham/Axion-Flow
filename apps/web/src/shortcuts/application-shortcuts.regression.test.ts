@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { expect, test } from 'vitest';
 import i18n from '../i18n/index.js';
-import { SHORTCUTS, matchesAppShortcut, normalizeShortcut } from './shortcuts.js';
+import { SHORTCUTS, matchesAppShortcut, normalizeShortcut, typesCharacter } from './shortcuts.js';
 
 test('every help action has a unique id and a translated label', () => {
   expect(new Set(SHORTCUTS.map((shortcut) => shortcut.id)).size).toBe(SHORTCUTS.length);
@@ -103,4 +103,20 @@ test('new application keyboard handlers use the inventory and document navigatio
   };
   walk(src);
   expect(problems).toEqual([]);
+});
+
+test('a typed character starts a select search; Space and shortcuts do not', () => {
+  const press = {
+    key: 'm',
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    target: null,
+  };
+  expect(typesCharacter(press)).toBe(true);
+  expect(typesCharacter({ ...press, key: 'M', shiftKey: true })).toBe(true);
+  expect(typesCharacter({ ...press, key: ' ' })).toBe(false);
+  expect(typesCharacter({ ...press, key: 'ArrowDown' })).toBe(false);
+  expect(typesCharacter({ ...press, ctrlKey: true })).toBe(false);
 });

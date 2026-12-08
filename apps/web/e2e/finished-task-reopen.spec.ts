@@ -4,6 +4,7 @@
 // stage stepper and a drag out of a done column on the board ask the reason; Registro shows it.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { findInColumn } from './support/board.js';
+import { pickIn } from './support/pickers.js';
 import { getJson, logIn, postJson, postTask, seed } from './support/session.js';
 
 type Stage = { id: string; name: string; timeBehaviour: string };
@@ -86,7 +87,7 @@ test('Reabrir with a reason moves the task back and the pencil returns', async (
 
   await page.getByRole('button', { name: 'Reabrir', exact: true }).click();
   const dialog = reopenDialog(page, number);
-  await dialog.getByLabel('Voltar para').selectOption({ label: 'Trabalhando' });
+  await pickIn(dialog, 'Voltar para', 'Trabalhando');
   await dialog.getByLabel('Motivo (opcional)').fill('O botão quebrou no Safari');
   await dialog.getByRole('button', { name: 'Reabrir', exact: true }).click();
 

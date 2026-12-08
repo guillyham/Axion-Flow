@@ -169,6 +169,18 @@
   color: var(--color-text-soft);
 }
 
+/* Ordenar, Situação and each row's Situação are searchable selects (SelectField), which grow to
+   their row by default (search-picker.css); these keep the width of their longest choice. */
+.error-list__filter .search-picker {
+  flex: none;
+  width: 170px;
+}
+
+.error-row .settings-row__actions .search-picker {
+  flex: none;
+  width: 140px;
+}
+
 /* Exportar and Exportar em Markdown, on the right of the section's title. */
 /* Limpar, then the two Exportar buttons, at the right of the section's title. */
 .error-list__actions {

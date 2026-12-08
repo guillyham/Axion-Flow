@@ -4,6 +4,7 @@
 // order is covered by eu-priorities.spec.ts. Perfis de permissão is a tab of the
 // Configurações panel now; config-panel.spec.ts covers it.
 import { expect, test, type Page } from '@playwright/test';
+import { pickerField, pickIn } from './support/pickers.js';
 import { getJson, logIn, people, postTask, seed } from './support/session.js';
 
 type Task = { number: number; title: string };
@@ -121,8 +122,7 @@ test.describe('Eu', () => {
 
     await forMe.getByRole('button', { name: `Entregar a tarefa ${task.number}` }).click();
     await expect(forMe.getByText(task.title)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Situação', exact: true }).click();
-    await page.getByRole('option', { name: 'Entregues' }).click();
+    await pickIn(page.locator('body'), 'Situação', 'Entregues');
     await expect(forMe.getByText(task.title)).toBeVisible();
   });
 
@@ -149,9 +149,7 @@ test.describe('Eu', () => {
     // + opens the editor; 1h30 becomes a change waiting to be saved.
     await dialog.getByRole('button', { name: `Adicionar horas na tarefa ${task.number}` }).click();
     await dialog.getByRole('textbox', { name: 'ADICIONAR' }).fill('1h30');
-    await dialog.getByLabel('Etapa', { exact: true }).click();
-    await expect(dialog.getByRole('listbox', { name: 'Etapa' })).toBeVisible();
-    await dialog.getByRole('option', { name: 'Trabalhando' }).click();
+    await pickIn(dialog, 'Etapa', 'Trabalhando');
     await dialog.getByRole('button', { name: 'Adicionar', exact: true }).click();
     const row = dialog.getByRole('listitem').filter({ hasText: task.title });
     await expect(row).toContainText('+1h30');
@@ -194,11 +192,16 @@ test.describe('Eu', () => {
       'true',
     );
 
-    // Situação: Enter opens it, arrows walk it, Enter picks; focus goes back to the button.
-    const situation = page.getByRole('button', { name: 'Situação', exact: true });
+    // Situação: Enter opens it on the chosen option with the search box focused, arrows walk it,
+    // Enter picks; focus goes back to the field.
+    const situation = pickerField(page.locator('body'), 'Situação');
     await situation.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('option', { name: 'Abertas' })).toBeFocused();
+    await expect(page.getByRole('combobox', { name: /^Digite para procurar/ })).toBeFocused();
+    await expect(page.getByRole('option', { name: 'Abertas' })).toHaveAttribute(
+      'data-highlighted',
+      'true',
+    );
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await expect(situation).toHaveText('Entregues');

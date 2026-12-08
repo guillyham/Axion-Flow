@@ -9,6 +9,7 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test';
+import { pickIn } from './support/pickers.js';
 import {
   getJson,
   logIn,
@@ -98,8 +99,7 @@ async function buildRule(
     .filter({ has: page.getByRole('radio', { name: rule.trigger, exact: true }) })
     .click();
   await expect(form.getByRole('radio', { name: rule.trigger, exact: true })).toBeChecked();
-  if (rule.by)
-    await form.getByRole('combobox', { name: 'Por', exact: true }).selectOption({ label: rule.by });
+  if (rule.by) await pickIn(form, 'Por', rule.by);
   if (rule.column) await pick(page, form, 'Coluna', rule.column);
   for (const [index, step] of rule.actions.entries()) {
     await form.getByRole('button', { name: 'Adicionar ação', exact: true }).click();

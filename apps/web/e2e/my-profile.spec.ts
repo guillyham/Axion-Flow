@@ -10,6 +10,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
+import { pickIn, pickerField } from './support/pickers.js';
 import { createPerson, logIn, seed } from './support/session.js';
 import { companySettingsButton, openCompanySettings } from './support/settings.js';
 
@@ -84,7 +85,7 @@ test('a person edits their profile, and it is all there after a reload', async (
   await dialog.getByLabel('E-mail').fill(`${person.username}@example.com`);
   // What was typed in Perfil stays while another section is open; Salvar sends both.
   const preferences = await openSection(dialog, 'Preferências');
-  await preferences.getByLabel('Fuso horário').selectOption('America/Recife');
+  await pickIn(preferences, 'Fuso horário', 'America/Recife');
   await dialog.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 
@@ -97,9 +98,9 @@ test('a person edits their profile, and it is all there after a reload', async (
   const again = await openMyProfile(page);
   await expect(again.getByLabel('Nome')).toHaveValue(`${person.name} Silva`);
   await expect(again.getByLabel('E-mail')).toHaveValue(`${person.username}@example.com`);
-  await expect(again.getByLabel('Língua')).toHaveValue('pt-BR');
+  await expect(pickerField(again, 'Língua')).toHaveText('Português (Brasil)');
   await openSection(again, 'Preferências');
-  await expect(again.getByLabel('Fuso horário')).toHaveValue('America/Recife');
+  await expect(pickerField(again, 'Fuso horário')).toHaveText('America/Recife');
   // Taken out at the user's request (migration 0038).
   for (const removed of ['Cargo', 'Na empresa desde', 'Telefone', 'Data de nascimento']) {
     await expect(again.getByText(removed, { exact: true })).toHaveCount(0);

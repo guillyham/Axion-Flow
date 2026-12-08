@@ -34,3 +34,29 @@ describe('pickableOptions', () => {
     expect(pickableOptions(sections).map((item) => item.id)).toEqual(['1', '2', '3', '4']);
   });
 });
+
+describe('matchingSections with a group name', () => {
+  it('keeps every option of a section whose heading matches, ignoring case and accents', () => {
+    // Typing a client's name lists all its projects (owner rule 2026-12-08).
+    expect(matchingSections(sections, 'cliente beta')).toEqual([sections[1]]);
+  });
+
+  it('matches a heading with accents from a query without them', () => {
+    const accented = [{ heading: 'Informática São José', options: [option('5', 'Customização')] }];
+    expect(matchingSections(accented, 'informatica sao')).toEqual(accented);
+  });
+});
+
+describe('matchingSections with several words', () => {
+  it('finds an option whose words are apart, in any order', () => {
+    expect(matchingSections(sections, 'usuario manual').map((found) => found.options)).toEqual([
+      [option('2', 'Manual do Usuário')],
+    ]);
+  });
+
+  it("matches words split between the group's name and the option's", () => {
+    expect(matchingSections(sections, 'beta lgpd')).toEqual([
+      { heading: 'Cliente Beta', options: [option('4', 'LGPD')] },
+    ]);
+  });
+});

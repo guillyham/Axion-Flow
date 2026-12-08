@@ -12,7 +12,7 @@ import type { TeamResponse, UserResponse } from '@rr/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField, type SelectChoice } from '../components/SelectField.js';
 import { useCan } from '../permissions/can.js';
 import { meQuery, permissionProfilesQuery, teamsQuery, usersQuery } from '../queries.js';
 import { PlusSmall } from '../components/icons.js';
@@ -129,7 +129,10 @@ export function UsersTab() {
   );
 }
 
-/** Todas as equipes, Sem equipe, or one team; only when the company has teams. */
+/**
+ * Todas as equipes, Sem equipe, or one team; only when the company has teams. A searchable select
+ * (SelectField.tsx) in a box that keeps it beside the search instead of growing.
+ */
 function TeamFilterSelect({
   teams,
   value,
@@ -142,20 +145,19 @@ function TeamFilterSelect({
   const { t } = useTranslation();
   if (teams.length === 0) return null;
   const byTeamName = [...teams].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const choices: SelectChoice[] = [
+    { value: 'all', label: t('settings.users.allTeams') },
+    { value: 'none', label: t('settings.users.withoutTeam') },
+    ...byTeamName.map((team) => ({ value: team.id, label: team.name })),
+  ];
   return (
-    <SelectBox
-      className="settings-list__filter"
-      aria-label={t('settings.users.teamFilter')}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      <option value="all">{t('settings.users.allTeams')}</option>
-      <option value="none">{t('settings.users.withoutTeam')}</option>
-      {byTeamName.map((team) => (
-        <option key={team.id} value={team.id}>
-          {team.name}
-        </option>
-      ))}
-    </SelectBox>
+    <div className="settings-list__filter">
+      <SelectField
+        label={t('settings.users.teamFilter')}
+        value={value}
+        choices={choices}
+        onChange={onChange}
+      />
+    </div>
   );
 }

@@ -1,10 +1,25 @@
 // The dedicated report form preserves the reference's filter groups and cascading project choice.
+// Every choice is a searchable list (SearchPicker, SelectField; owner rule 2026-12-08).
 import type { ReportFilters, ReportOptions } from '@rr/shared';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { SearchPicker } from '../components/SearchPicker.js';
+import { SelectField, type SelectChoice } from '../components/SelectField.js';
 import { periodDates, reportPeriods, type ReportPeriod } from './period.js';
 
 export type TimesheetFormat = 'screen' | 'xlsx' | 'pdf';
+
+function periodChoices(t: TFunction): SelectChoice[] {
+  return reportPeriods.map((value) => ({ value, label: t(`reports.periods.${value}`) }));
+}
+
+function formatChoices(t: TFunction): SelectChoice[] {
+  return [
+    { value: 'screen', label: t('reports.onScreen') },
+    { value: 'xlsx', label: t('reports.excel') },
+    { value: 'pdf', label: t('reports.pdf') },
+  ];
+}
 type Props = {
   options: ReportOptions;
   filters: ReportFilters;
@@ -69,9 +84,15 @@ export function ReportFilterForm({
           {choice('clientId', options.clients, 'client', 'allClients')}
           <div className="reports__field">
             <label htmlFor="report-subgroup">{t('reports.subgroup')}</label>
-            <select id="report-subgroup" disabled>
-              <option>{t('reports.allSubgroups')}</option>
-            </select>
+            {/* A placeholder until subgroups exist: it shows the only answer and cannot open. */}
+            <SelectField
+              id="report-subgroup"
+              label={t('reports.subgroup')}
+              value=""
+              choices={[{ value: '', label: t('reports.allSubgroups') }]}
+              onChange={() => undefined}
+              disabled
+            />
             <small>{t('reports.unavailable')}</small>
           </div>
           {choice(
@@ -124,24 +145,21 @@ export function ReportFilterForm({
           {choice('userId', options.users, 'user', 'allUsers')}
         </div>
         <div className="reports__period">
-          <label className="reports__field">
-            {t('reports.period')}
-            <select
+          <div className="reports__field">
+            <label htmlFor="report-period">{t('reports.period')}</label>
+            <SelectField
+              id="report-period"
+              label={t('reports.period')}
               value={period}
-              onChange={(event) => {
-                const value = event.target.value as ReportPeriod;
+              choices={periodChoices(t)}
+              onChange={(picked) => {
+                const value = picked as ReportPeriod;
                 onPeriod(value);
                 if (value !== 'custom')
                   onChange({ ...filters, ...periodDates(value, options.today) });
               }}
-            >
-              {reportPeriods.map((value) => (
-                <option value={value} key={value}>
-                  {t(`reports.periods.${value}`)}
-                </option>
-              ))}
-            </select>
-          </label>
+            />
+          </div>
           <label className="reports__field">
             {t('reports.from')}
             <input
@@ -181,17 +199,16 @@ export function ReportFilterForm({
             {t('reports.clear')}
           </button>
           {timesheet && (
-            <label className="reports__field">
-              {t('reports.format')}
-              <select
+            <div className="reports__field">
+              <label htmlFor="report-format">{t('reports.format')}</label>
+              <SelectField
+                id="report-format"
+                label={t('reports.format')}
                 value={format}
-                onChange={(event) => onFormat(event.target.value as TimesheetFormat)}
-              >
-                <option value="screen">{t('reports.onScreen')}</option>
-                <option value="xlsx">{t('reports.excel')}</option>
-                <option value="pdf">{t('reports.pdf')}</option>
-              </select>
-            </label>
+                choices={formatChoices(t)}
+                onChange={(value) => onFormat(value as TimesheetFormat)}
+              />
+            </div>
           )}
           <button className="button" disabled={pending} type="submit">
             {t(

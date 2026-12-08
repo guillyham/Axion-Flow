@@ -22,15 +22,19 @@
 .holiday-calendar__navigation {
   align-items: center;
 }
-.holiday-calendar__navigation select {
-  width: auto;
+/* The month and the year are searchable selects (SelectField), as wide as their longest choice. */
+.holiday-calendar__month {
+  width: 130px;
+}
+.holiday-calendar__year {
+  width: 90px;
 }
 .holiday-location {
   flex: 1;
   min-width: 0;
 }
-.holiday-location select {
-  min-width: 100px;
+.holiday-location__state {
+  width: 170px;
 }
 .holiday-location__city {
   position: relative;
@@ -241,7 +245,9 @@
     display: grid;
     grid-template-columns: 110px minmax(0, 1fr);
   }
+  .holiday-location__state,
   .holiday-location__city {
+    width: auto;
     min-width: 0;
     max-width: none;
   }

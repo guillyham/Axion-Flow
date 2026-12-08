@@ -178,7 +178,7 @@ test('opens the first rule, with its run count, its problem and its sentence', a
     'Quando alguém me mencionar num comentário, então marcar como urgente, seguir a tarefa e me avisar.',
   );
   // A mention is always someone else's, so there is no "Por" to choose.
-  expect(builder().querySelector('select')).toBeNull();
+  expect(builder().querySelector('[role="combobox"]')).toBeNull();
 });
 
 test('a new trigger offers whose action starts it and marks the change as unsaved', async () => {
@@ -186,13 +186,12 @@ test('a new trigger offers whose action starts it and marks the change as unsave
 
   await click(tile('Tarefa criada'));
 
-  const scope = builder().querySelector<HTMLSelectElement>('select')!;
-  expect([...scope.options].map((option) => option.textContent)).toEqual([
-    'mim',
-    'outra pessoa',
-    'qualquer pessoa',
-  ]);
-  expect(scope.value).toBe('others');
+  const scope = control<HTMLButtonElement>('button[role="combobox"]', 'Por');
+  expect(scope.textContent).toBe('outra pessoa');
+  await click(scope);
+  expect(
+    [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent),
+  ).toEqual(['mim', 'outra pessoa', 'qualquer pessoa']);
   expect(builder().querySelector('[role="status"]')!.textContent).toBe('Alterações não salvas');
   expect(summary()).toContain('Quando outra pessoa criar uma tarefa,');
 });

@@ -19,6 +19,9 @@ import {
   BUTTON_GAP,
   naturalSize,
   placeList,
+  placeListBelow,
+  roomBelow,
+  ROOM_WANTED_BELOW,
   windowArea,
   type Alignment,
   type ScreenBox,
@@ -42,6 +45,8 @@ export type ScreenPlacementOptions = {
   matchWidth?: boolean;
   /** Opens below, scrolling inside, whenever this many pixels are left there (screenPlacement). */
   enoughBelow?: number;
+  /** Always opens below the button, never over it: a select's list (placeListBelow). */
+  belowOnly?: boolean;
 };
 
 type Placing = Required<Omit<ScreenPlacementOptions, 'area'>> & { area: ScreenBox };
@@ -54,14 +59,9 @@ function placementBeside(button: HTMLElement, list: HTMLElement, placing: Placin
   const width = placing.matchWidth ? anchor.width : undefined;
   if (width !== undefined) list.style.width = `${width}px`;
   const size = naturalSize(list);
-  const spot = placeList(
-    anchor,
-    size,
-    placing.alignment,
-    placing.area,
-    placing.gap,
-    placing.enoughBelow,
-  );
+  const spot = placing.belowOnly
+    ? placeListBelow(anchor, size, placing.alignment, placing.area, placing.gap)
+    : placeList(anchor, size, placing.alignment, placing.area, placing.gap, placing.enoughBelow);
   return {
     position: 'fixed',
     zIndex: LIST_LAYER,
@@ -98,6 +98,7 @@ export function useScreenPlacement<ListElement extends HTMLElement = HTMLDivElem
     gap = BUTTON_GAP,
     matchWidth = false,
     enoughBelow = Infinity,
+    belowOnly = false,
   }: ScreenPlacementOptions = {},
 ) {
   const list = useRef<ListElement>(null);
@@ -106,13 +107,29 @@ export function useScreenPlacement<ListElement extends HTMLElement = HTMLDivElem
   const areaRef = useRef(area);
   areaRef.current = area;
 
+  // A list that only opens below needs room there: a button too near the bottom of its area is
+  // first scrolled to the middle of what scrolls around it (owner rule 2026-12-08). Before the
+  // placement below, which then measures the button where it ended up.
+  useLayoutEffect(() => {
+    if (!isOpen || !belowOnly || !button.current) return;
+    const room = roomBelow(button.current.getBoundingClientRect(), areaRef.current(), gap);
+    if (room < ROOM_WANTED_BELOW) button.current.scrollIntoView({ block: 'center' });
+  }, [isOpen, belowOnly, button, gap]);
+
   useEffect(() => {
     if (!isOpen) return;
     const follow = (event: Event) => {
       if (!button.current || !list.current) return;
       // The list scrolling its own items leaves the button where it was.
       if (event.target instanceof Node && list.current.contains(event.target)) return;
-      const placing = { alignment, gap, matchWidth, enoughBelow, area: areaRef.current() };
+      const placing = {
+        alignment,
+        gap,
+        matchWidth,
+        enoughBelow,
+        belowOnly,
+        area: areaRef.current(),
+      };
       setPlacement(placementBeside(button.current, list.current, placing));
     };
     window.addEventListener('resize', follow);
@@ -121,7 +138,7 @@ export function useScreenPlacement<ListElement extends HTMLElement = HTMLDivElem
       window.removeEventListener('resize', follow);
       document.removeEventListener('scroll', follow, true);
     };
-  }, [isOpen, button, alignment, gap, matchWidth, enoughBelow]);
+  }, [isOpen, button, alignment, gap, matchWidth, enoughBelow, belowOnly]);
 
   // After every render, before the browser paints: an open list goes beside its button again if
   // the button moved or the list changed size (its first render only measures it, unseen); a
@@ -131,7 +148,14 @@ export function useScreenPlacement<ListElement extends HTMLElement = HTMLDivElem
       setPlacement((current) => (current === UNPLACED ? current : UNPLACED));
       return;
     }
-    const placing = { alignment, gap, matchWidth, enoughBelow, area: areaRef.current() };
+    const placing = {
+      alignment,
+      gap,
+      matchWidth,
+      enoughBelow,
+      belowOnly,
+      area: areaRef.current(),
+    };
     const next = placementBeside(button.current, list.current, placing);
     setPlacement((current) => (samePlacement(current, next) ? current : next));
   });

@@ -1,26 +1,32 @@
-// A field that opens a searchable list (the new-task form's Quadro, Etapa, Tipo and Projeto, the
-// Automações' types): a "Digite para procurar..." box on top, focused on opening, and the options
-// under it, optionally in sections under a bold heading that cannot be picked. The chosen option is
+// A field that opens a searchable list: every select of the app (owner rule 2026-12-08), directly
+// (the new-task form's Quadro, Etapa, Tipo and Projeto, the Automações' types) or through
+// SelectField.tsx. A "Digite para procurar..." box on top, focused on opening, and the options
+// under it, optionally in sections under a bold heading that cannot be picked; the search ignores
+// case and accents and matches a heading too (pickerSections.ts). The chosen option is
 // highlighted with a check before it. The field can look like a chip or a place in a header
 // (`fieldClassName`, `fieldIcon`) and still be the same combobox.
 //
 // Keyboard (ARIA 1.2 combobox with a listbox popup): the field opens with a click, Enter, Space
-// or ↓. Focus then stays in the search box; ↑/↓ move the highlight through the options (headings
+// or ↓, or by typing on it, which starts the search with that letter. Focus then stays in the
+// search box; ↑/↓ move the highlight through the options (headings
 // are skipped), Enter picks, Esc closes and gives the focus back to the field. The search and the
 // sections live in pickerSections.ts.
 //
 // The task screen's summary opens the same list from a small icon button instead of a field
 // (`iconButton`): the value is shown beside it, so the button only says what it changes.
 //
-// The list is fixed to the screen, under the button or over it, inside the window, as the
-// board's ⋯ menus are (PopoverMenu.tsx, screenPlacement.ts). Hanging inside its box instead, it
-// was cut off at the edge of every modal and scrolling panel it opened in (owner report,
-// 2026-12-03).
+// The list is fixed to the screen, inside the window, as the board's ⋯ menus are (PopoverMenu.tsx,
+// screenPlacement.ts). Hanging inside its box instead, it was cut off at the edge of every modal
+// and scrolling panel it opened in (owner report, 2026-12-03). Unlike those menus it always opens
+// below its field, never over it (owner rule 2026-12-08: near the bottom of the screen Projeto
+// opened upwards over the form): a field with too little room below is first scrolled up to the
+// middle of what scrolls around it, and the list is as tall as the room left, scrolling inside.
 import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFixedMenu } from './PopoverMenu.js';
 import { stepHighlight } from './boardSwitcherList.js';
-import { scrollingAreaAround } from './screenPlacement.js';
+import { scrollingAreaAround, windowArea } from './screenPlacement.js';
+import { typesCharacter } from '../shortcuts/shortcuts.js';
 import { Check, ChevronDown } from './icons.js';
 import {
   matchingSections,
@@ -32,8 +38,12 @@ import {
 type SearchPickerProps<Option extends PickerOption> = {
   /** The field's id, for the row's `<label htmlFor>`. */
   id?: string;
-  /** The row's label ("Tipo"), which names the field and its list. */
+  /**
+   * The row's label element: the field's name is then that label and the chosen value ("Tipo
+   * Revisão"). Without it the field is named by `label` alone.
+   */
   labelId?: string;
+  /** What the field and its list are ("Tipo"). */
   label: string;
   /** Opens the list from an icon button named `label` ("Alterar tipo") instead of the field. */
   iconButton?: { label: string; icon: ReactNode };
@@ -47,18 +57,21 @@ type SearchPickerProps<Option extends PickerOption> = {
   renderOption?: (option: Option) => ReactNode;
   /**
    * Keeps the list within what shows of the box that scrolls around the field (a dialog's body),
-   * opening downwards whenever a useful part of it fits there, so it never covers the dialog's
-   * header (owner report 2026-12-03, Criar em outro quadro's ~100 types).
+   * so it never covers the dialog's footer (owner report 2026-12-03, Criar em outro quadro's ~100
+   * types).
    */
   staysInScrollingArea?: boolean;
+  /** A field that cannot be changed now (while its choice is being saved). */
+  disabled?: boolean;
+  /** The id of a hint under the field that screen readers read with it. */
+  describedBy?: string;
+  /** The form found the field's choice missing or wrong (aria-invalid). */
+  invalid?: boolean;
   /** The field's look instead of a full-width input box (a chip, a place in a header). */
   fieldClassName?: string;
   /** An icon before the field's value. */
   fieldIcon?: ReactNode;
 };
-
-/** Below the field, room for the search box and a few options is enough to open downwards. */
-const ENOUGH_ROOM_BELOW = 240;
 
 /** The list's narrowest width; under a wider field it takes the field's width. */
 const FIXED_LIST_MIN_WIDTH = 340;
@@ -75,20 +88,17 @@ export function SearchPicker<Option extends PickerOption>({
   renderOption,
   iconButton,
   staysInScrollingArea = false,
+  disabled = false,
+  describedBy,
+  invalid = false,
   fieldClassName = 'input new-task__select search-picker__field',
   fieldIcon,
 }: SearchPickerProps<Option>) {
   const { t } = useTranslation();
-  // Lined up with the field's left edge, where its text starts.
-  const popover = useFixedMenu(
-    staysInScrollingArea
-      ? {
-          alignment: 'start',
-          area: () => scrollingAreaAround(popover.root.current),
-          enoughBelow: ENOUGH_ROOM_BELOW,
-        }
-      : { alignment: 'start' },
-  );
+  const listArea = () =>
+    staysInScrollingArea ? scrollingAreaAround(popover.root.current) : windowArea();
+  // Lined up with the field's left edge, where its text starts; always below it.
+  const popover = useFixedMenu({ alignment: 'start', area: listArea, belowOnly: true });
   const idPrefix = useId();
   const valueId = `${idPrefix}-value`;
   const listId = `${idPrefix}-list`;
@@ -112,11 +122,11 @@ export function SearchPicker<Option extends PickerOption>({
     document.getElementById(highlightedOptionId)?.scrollIntoView({ block: 'nearest' });
   }, [highlightedOptionId]);
 
-  /** Opens on the chosen option, so the list starts where the field is. */
-  const open = () => {
+  /** Opens on the chosen option, so the list starts where the field is; `search` already typed. */
+  const open = (search = '') => {
     const fieldWidth = popover.button.current?.offsetWidth ?? 0;
     setListWidth(Math.max(fieldWidth, FIXED_LIST_MIN_WIDTH));
-    setQuery('');
+    setQuery(search);
     setHighlightedId(chosenId);
     popover.setOpen(true);
   };
@@ -132,9 +142,16 @@ export function SearchPicker<Option extends PickerOption>({
   };
 
   const onFieldKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== 'ArrowDown' || popover.open) return;
-    event.preventDefault();
-    open();
+    if (popover.open) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      open();
+      return;
+    }
+    if (typesCharacter(event)) {
+      event.preventDefault();
+      open(event.key);
+    }
   };
 
   const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -200,6 +217,7 @@ export function SearchPicker<Option extends PickerOption>({
           aria-haspopup="listbox"
           aria-expanded={popover.open}
           aria-controls={popover.open ? listId : undefined}
+          disabled={disabled}
           onClick={() => (popover.open ? popover.setOpen(false) : open())}
           onKeyDown={onFieldKeyDown}
         >
@@ -213,7 +231,11 @@ export function SearchPicker<Option extends PickerOption>({
           role="combobox"
           className={fieldClassName}
           data-empty={chosen === null || undefined}
-          aria-labelledby={`${labelId} ${valueId}`}
+          aria-labelledby={labelId ? `${labelId} ${valueId}` : undefined}
+          aria-label={labelId ? undefined : label}
+          aria-describedby={describedBy}
+          aria-invalid={invalid || undefined}
+          disabled={disabled}
           aria-haspopup="listbox"
           aria-expanded={popover.open}
           aria-controls={popover.open ? listId : undefined}
@@ -231,7 +253,9 @@ export function SearchPicker<Option extends PickerOption>({
         <div
           className="search-picker__popover"
           ref={popover.list}
-          style={{ ...popover.placement, width: listWidth }}
+          // Only the options scroll, inside the room left below the field: the search box on top
+          // stays in sight however short that room is.
+          style={{ ...popover.placement, width: listWidth, overflowY: 'hidden' }}
         >
           <input
             type="text"

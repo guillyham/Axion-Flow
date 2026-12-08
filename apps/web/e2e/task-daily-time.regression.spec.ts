@@ -1,6 +1,7 @@
 // Ajustar tempo shows recorded workdays as well as the separate manual-adjustment audit history.
 import { expect, test } from '@playwright/test';
 import { localDate } from '@rr/shared';
+import { pickerField } from './support/pickers.js';
 import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 test('daily timer and adjustment totals stay visible and refresh after applying an adjustment', async ({
@@ -95,9 +96,7 @@ test('adjusts the person who recorded a past day and caps an oversized subtracti
   await page.getByRole('button', { name: 'Ajustar o tempo desta tarefa' }).click();
   const dialog = page.getByRole('dialog', { name: 'Ajustar tempo', exact: true });
   await dialog.getByLabel('Dia do ajuste', { exact: true }).fill(yesterday);
-  await expect(dialog.getByRole('combobox', { name: 'Pessoa', exact: true })).toHaveValue(
-    marcio.id,
-  );
+  await expect(pickerField(dialog, 'Pessoa')).toHaveText(marcio.name);
   await dialog.getByRole('button', { name: 'Subtrair tempo', exact: true }).click();
   await dialog.getByLabel('Minutos', { exact: true }).fill('58');
   await expect(dialog).toContainText(`Total de ${marcio.name} neste dia após o ajuste: 0h00:04`);
@@ -114,9 +113,7 @@ test('adjusts the person who recorded a past day and caps an oversized subtracti
       return time.people.find((person) => person.userId === marcio.id)?.workedSeconds;
     })
     .toBe(0);
-  await expect(dialog.getByRole('combobox', { name: 'Pessoa', exact: true })).toHaveValue(
-    marcio.id,
-  );
+  await expect(pickerField(dialog, 'Pessoa')).toHaveText(marcio.name);
   await expect(dialog).toContainText(`Total de ${marcio.name} neste dia após o ajuste: 0h00:00`);
   const ownTime = await getJson<{ people: { userId: string; workedSeconds: number }[] }>(
     page,

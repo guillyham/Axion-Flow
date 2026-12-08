@@ -963,29 +963,6 @@
   background: var(--color-field);
 }
 
-/* ---------- A select with the prototype's thin chevron (SelectBox) ---------- */
-.select-box {
-  position: relative;
-  display: block;
-  min-width: 0;
-}
-
-.select-box__select {
-  appearance: none;
-  width: 100%;
-  padding-right: 30px;
-  cursor: pointer;
-}
-
-.select-box svg {
-  position: absolute;
-  top: 50%;
-  right: var(--space-5);
-  transform: translateY(-50%);
-  pointer-events: none;
-  color: var(--color-text);
-}
-
 /* ---------- A labelled control: the label above, 12.5px muted ---------- */
 .stacked-field {
   position: relative;

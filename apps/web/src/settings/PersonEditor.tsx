@@ -14,7 +14,7 @@ import { useQuery, type QueryFilters } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField, type SelectChoice } from '../components/SelectField.js';
 import { ProfileFields } from '../profile/ProfileFields.js';
 import { profileFieldChanges, profileFieldsDraftOf } from '../profile/profileForm.js';
 import { keys, myProfileQuery } from '../queries.js';
@@ -101,6 +101,10 @@ export function PersonEditor({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const remove = useListSave(() => api.deleteSetupAccount(person.id), PEOPLE_REFRESH);
   const set = (fields: Partial<PersonDraft>) => setDraft({ ...draft, ...fields });
+  const profileChoices: SelectChoice[] = profiles.map((profile) => ({
+    value: profile.id,
+    label: profile.name,
+  }));
   const canSave =
     (hasPersonChanges || week.changedDays !== null) &&
     !week.hasProblems &&
@@ -201,20 +205,18 @@ export function PersonEditor({
             />
           </Field>
           {profiles.length > 0 && (
-            <Field label={t('settings.users.profile')}>
-              <SelectBox
-                aria-label={t('settings.users.profileOf', { name: person.name })}
+            // A div, not Field's <label> around the field: that label would click the field
+            // again when an option of its list is clicked, opening the list once more.
+            <div className="form-field">
+              {t('settings.users.profile')}
+              <SelectField
+                label={t('settings.users.profileOf', { name: person.name })}
                 value={draft.profileId}
+                choices={profileChoices}
                 disabled={!mayBind}
-                onChange={(event) => set({ profileId: event.target.value })}
-              >
-                {profiles.map((profile) => (
-                  <option key={profile.id} value={profile.id}>
-                    {profile.name}
-                  </option>
-                ))}
-              </SelectBox>
-            </Field>
+                onChange={(profileId) => set({ profileId })}
+              />
+            </div>
           )}
           <div className="person-editor__time-zone">
             <ProfileFields

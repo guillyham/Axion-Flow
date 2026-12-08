@@ -2,7 +2,8 @@
 // task a "Criar em outro quadro" rule creates from this one. A specification task lives in one
 // project while its Dev work belongs to another, so the task may choose, per rule, instead of the
 // rule copying its own project. Its follow-ups (Revisão, Teste) then take that project from it.
-// It behaves like "Vai para" (ChainDestination.tsx): a select for whoever may edit the task, the
+// It behaves like "Vai para" (ChainDestination.tsx): a searchable select (SelectField.tsx) for
+// whoever may edit the task, the
 // same words as text for anyone else, and once the rule has created its task a record ("Foi para
 // o projeto web build 01") that no longer changes.
 import type { ProjectResponse } from '@rr/shared';
@@ -12,7 +13,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
 import { projectsByClient } from '../components/projectGroups.js';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField, type SelectChoiceGroup } from '../components/SelectField.js';
 import { ownWrites } from '../live/ownWrites.js';
 import { clientsQuery, keys, projectsQuery } from '../queries.js';
 import { isClosedProject, pickable } from '../settings/listFilter.js';
@@ -129,28 +130,30 @@ function ProjectField({
     clients,
     t('newTask.projectGeneral'),
   );
+  // This task's own project first, loose; then the others under their client.
+  const choiceGroups: SelectChoiceGroup[] = [
+    {
+      heading: null,
+      choices: [{ value: '', label: ownProjectOption(t, sourceProjectId, ownName) }],
+    },
+    ...sections.map((section) => ({
+      heading: section.heading,
+      choices: section.options.map((project) => ({ value: project.id, label: project.name })),
+    })),
+  ];
 
   return (
     <div className="planning__target planning__target--project">
       <label htmlFor={selectId}>{t('planning.project')}</label>
-      <SelectBox
+      <SelectField
         id={selectId}
+        label={t('planning.project')}
         className="planning__target-select"
         value={chosenId ?? ''}
+        groups={choiceGroups}
         disabled={save.isPending}
-        onChange={(event) => save.mutate(event.target.value || null)}
-      >
-        <option value="">{ownProjectOption(t, sourceProjectId, ownName)}</option>
-        {sections.map((section) => (
-          <optgroup key={section.heading ?? ''} label={section.heading ?? undefined}>
-            {section.options.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </SelectBox>
+        onChange={(projectId) => save.mutate(projectId || null)}
+      />
       {chosenId !== null && (
         <small className="planning__target-note">{t('planning.projectChosenHere')}</small>
       )}

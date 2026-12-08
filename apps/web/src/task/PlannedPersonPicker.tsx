@@ -6,8 +6,13 @@
 // picker, each person shows their free hours on the board the step goes to, when it is a sprint,
 // less the step's own hours (Pessoa | Disponível; AssigneeCapacity). The person already picked has
 // the step in their load (person-load.ts), so it is not charged to them twice.
+//
+// As every select (owner rule 2026-12-08), the list has a search box on top (PeopleMenuSearch.tsx)
+// and always opens below the button (useFixedMenu belowOnly).
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AssigneeCapacity } from '../capacity/AssigneeCapacity.js';
+import { PeopleMenuSearch, peopleMatching } from '../components/PeopleMenuSearch.js';
 import { useFixedMenu } from '../components/PopoverMenu.js';
 import { Avatar } from './Avatar.js';
 
@@ -37,11 +42,17 @@ export function PlannedPersonPicker({
   const { t } = useTranslation();
   // Fixed to the screen beside the button and kept inside the window: the task's details column
   // is narrow and clips what overflows it, and the main column would cover it.
-  const picker = useFixedMenu();
-  const listed =
+  const picker = useFixedMenu({ belowOnly: true });
+  const [search, setSearch] = useState('');
+  const everyone =
     person === null || offered.some((each) => each.id === person.id)
       ? offered
       : [person, ...offered];
+  const listed = peopleMatching(everyone, search);
+  const toggle = () => {
+    setSearch('');
+    picker.setOpen(!picker.open);
+  };
   const pick = (userId: string | null) => {
     picker.setOpen(false);
     if (userId !== (person?.id ?? null)) onPick(userId);
@@ -60,12 +71,13 @@ export function PlannedPersonPicker({
         title={person?.name ?? t('chain.nobodyYet')}
         aria-expanded={picker.open}
         disabled={isSaving}
-        onClick={() => picker.setOpen(!picker.open)}
+        onClick={toggle}
       >
         {person === null ? '+' : <Avatar personId={person.id} name={person.name} />}
       </button>
       {picker.open && (
         <div className="people-menu chain__people" ref={picker.list} style={picker.placement}>
+          <PeopleMenuSearch value={search} onChange={setSearch} />
           <fieldset className="chain__people-list">
             <legend className="visually-hidden">
               {t('chain.choosePerson', { type: typeName })}
@@ -78,7 +90,10 @@ export function PlannedPersonPicker({
               <input type="radio" checked={person === null} onChange={() => pick(null)} />
               {t('chain.nobodyOption')}
             </label>
-            {listed.length === 0 && <p className="notice">{t('chain.noPeople')}</p>}
+            {everyone.length === 0 && <p className="notice">{t('chain.noPeople')}</p>}
+            {everyone.length > 0 && listed.length === 0 && (
+              <p className="notice">{t('picker.noMatch')}</p>
+            )}
             {listed.map((each) => (
               <label key={each.id} className="people-menu__item">
                 <input

@@ -1,7 +1,9 @@
 // Search the generated contract; operation documentation and call examples are rendered on demand.
+// Método HTTP and Recurso are searchable lists (SelectField; owner rule 2026-12-08).
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SelectField } from '../components/SelectField.js';
 import { apiDocumentQuery } from './apiDocument.js';
 import { EndpointDetails } from './EndpointDetails.js';
 import { endpointsFrom, filterEndpoints, HTTP_METHODS } from './openApi.js';
@@ -18,6 +20,20 @@ export function ApiReference() {
   const [method, setMethod] = useState('');
   const [resource, setResource] = useState('');
   const filtered = filterEndpoints(endpoints, search, method, resource);
+  // Only the methods the contract uses, in HTTP_METHODS' order.
+  const methodChoices = [
+    { value: '', label: t('apiWiki.allMethods') },
+    ...HTTP_METHODS.filter((item) => endpoints.some((endpoint) => endpoint.method === item)).map(
+      (item) => ({ value: item, label: item.toUpperCase() }),
+    ),
+  ];
+  const resourceChoices = [
+    { value: '', label: t('apiWiki.allResources') },
+    ...resources.map((item) => ({
+      value: item,
+      label: t(`apiWiki.resources.${item}`, { defaultValue: item }),
+    })),
+  ];
   return (
     <section id="api-reference" className="api-wiki__panel" aria-labelledby="api-reference-title">
       <h2 id="api-reference-title">{t('apiWiki.reference')}</h2>
@@ -27,30 +43,26 @@ export function ApiReference() {
           {t('apiWiki.search')}
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
         </label>
-        <label>
-          {t('apiWiki.method')}
-          <select value={method} onChange={(event) => setMethod(event.target.value)}>
-            <option value="">{t('apiWiki.allMethods')}</option>
-            {HTTP_METHODS.filter((item) =>
-              endpoints.some((endpoint) => endpoint.method === item),
-            ).map((item) => (
-              <option key={item} value={item}>
-                {item.toUpperCase()}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t('apiWiki.resource')}
-          <select value={resource} onChange={(event) => setResource(event.target.value)}>
-            <option value="">{t('apiWiki.allResources')}</option>
-            {resources.map((item) => (
-              <option key={item} value={item}>
-                {t(`apiWiki.resources.${item}`, { defaultValue: item })}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="api-wiki__filter">
+          <label htmlFor="api-wiki-method">{t('apiWiki.method')}</label>
+          <SelectField
+            id="api-wiki-method"
+            label={t('apiWiki.method')}
+            value={method}
+            choices={methodChoices}
+            onChange={setMethod}
+          />
+        </div>
+        <div className="api-wiki__filter">
+          <label htmlFor="api-wiki-resource">{t('apiWiki.resource')}</label>
+          <SelectField
+            id="api-wiki-resource"
+            label={t('apiWiki.resource')}
+            value={resource}
+            choices={resourceChoices}
+            onChange={setResource}
+          />
+        </div>
         <button
           className="button button--outline"
           type="button"

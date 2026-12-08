@@ -3,6 +3,7 @@
 // The clients are made once through the API with a word ("Pasta") no other spec uses: 27 clients,
 // one inactive, one with a project whose task has an estimate and time.
 import { expect, test, type Page } from '@playwright/test';
+import { pickIn } from './support/pickers.js';
 import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 const SEARCH = 'Pasta e2e';
@@ -114,7 +115,7 @@ test('the filter shows the active or the inactive clients, an inactive row dimme
   page,
 }) => {
   await page.goto(`/clientes?search=${encodeURIComponent(SEARCH)}`);
-  await page.getByLabel('Filtro', { exact: true }).selectOption({ label: 'Inativos' });
+  await pickIn(page.locator('body'), 'Filtro', 'Inativos');
   await expect(rangeOf(page)).toHaveText('1-1 de 1 clientes');
   const row = page.locator('tbody tr');
   await expect(row.getByRole('link')).toHaveText(INACTIVE_CLIENT);
@@ -122,7 +123,7 @@ test('the filter shows the active or the inactive clients, an inactive row dimme
   await expect(row).toContainText('Não');
   await expect(page).toHaveURL(/filter=inactive/);
 
-  await page.getByLabel('Filtro', { exact: true }).selectOption({ label: 'Ativos' });
+  await pickIn(page.locator('body'), 'Filtro', 'Ativos');
   await expect(rangeOf(page)).toHaveText('1-25 de 26 clientes');
 });
 

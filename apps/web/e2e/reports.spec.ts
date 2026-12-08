@@ -1,5 +1,6 @@
 // Reports use real filtered records and produce downloads in both supported formats.
 import { expect, test } from '@playwright/test';
+import { pickerField, pickIn } from './support/pickers.js';
 import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 test('Timesheet exports and Horas por projeto retain filters and show matching totals', async ({
@@ -50,9 +51,10 @@ test('Timesheet exports and Horas por projeto retain filters and show matching t
       durationSeconds: 60,
     });
   }
-  await expect(page.getByLabel('Subgrupo', { exact: true })).toBeDisabled();
+  const form = page.locator('.reports__form');
+  await expect(pickerField(form, 'Subgrupo')).toBeDisabled();
   await expect(page.getByLabel('Incluir campos customizados')).toHaveCount(0);
-  await expect(page.getByLabel('Formato')).toHaveValue('screen');
+  await expect(pickerField(form, 'Formato')).toHaveText('Consultar na tela');
   let downloads = 0;
   page.on('download', () => {
     downloads++;
@@ -81,8 +83,12 @@ test('Timesheet exports and Horas por projeto retain filters and show matching t
   await expect(page.getByRole('combobox', { name: /^Cliente / })).toContainText(
     'Cliente dos relatórios',
   );
-  for (const format of ['xlsx', 'pdf']) {
-    await page.getByLabel('Formato').selectOption(format);
+  const formats = [
+    { format: 'xlsx', choice: 'Excel (.xlsx)' },
+    { format: 'pdf', choice: 'PDF' },
+  ];
+  for (const { format, choice } of formats) {
+    await pickIn(form, 'Formato', choice);
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Gerar', exact: true }).click();
     const file = await download;

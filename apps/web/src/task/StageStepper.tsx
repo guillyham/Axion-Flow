@@ -66,7 +66,11 @@ function Stepper({
   const { t } = useTranslation();
   const menu = usePopover();
   // Under the whole stepper, as wide as it, and inside the window: at 450 px it ran off the bottom.
-  const list = useScreenPlacement(menu.open, menu.root, { alignment: 'start', matchWidth: true });
+  const list = useScreenPlacement(menu.open, menu.root, {
+    alignment: 'start',
+    matchWidth: true,
+    belowOnly: true,
+  });
   const stages = board?.stages ?? [];
   const current = stages.find((stage) => stage.id === task.stageId);
   const { previous, next } = stageNeighbours(stages, task.stageId);

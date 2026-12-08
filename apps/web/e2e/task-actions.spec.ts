@@ -351,7 +351,7 @@ test('Clonar copies only what is ticked', async ({ browser }) => {
     await expect(copy.getByRole('checkbox', { name: part })).not.toBeChecked();
   }
   await copy.getByRole('checkbox', { name: 'Alocados' }).check();
-  await dialog.getByRole('combobox', { name: 'Etapa' }).selectOption({ label: 'Trabalhando' });
+  await pickIn(dialog, 'Etapa', 'Trabalhando');
   await expectAaContrast(page, 'clone dialog (dark)');
   await page.screenshot({ path: screenshot('clone-dialog') });
   await dialog.getByRole('button', { name: 'Clonar' }).click();

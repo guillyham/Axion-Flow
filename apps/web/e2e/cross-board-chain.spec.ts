@@ -182,9 +182,7 @@ test('planning hours on the spec become the sprint task’s estimate, and its fo
   await dialog.getByRole('button', { name: 'Nova regra' }).click();
   const form = dialog.getByRole('form', { name: 'Regra de criar em outro quadro' });
   await form.getByLabel('Nome da regra').fill('Especificação pronta → Sprint');
-  await form.getByRole('combobox', { name: 'Coluna', exact: true }).selectOption({
-    label: 'Entregue',
-  });
+  await pickIn(form, 'Coluna', 'Entregue');
   await form.getByRole('button', { name: 'Só tarefas de um tipo' }).click();
   await page.getByRole('combobox', { name: /^Digite para procurar/ }).fill('Especificação fluxo');
   await page
@@ -213,10 +211,9 @@ test('planning hours on the spec become the sprint task’s estimate, and its fo
   // The planning types the hours into the spec's Planejamento.
   const spec = await specTask(page, world, 'Cadastro de lembretes por agendamento');
   await page.goto(`/tasks/${spec.number}`);
-  await expect(page.getByLabel('Vai para', { exact: true })).toHaveValue('');
-  await expect(
-    page.getByRole('option', { name: `Sprint atual (${world.stem} 161)` }),
-  ).toBeAttached();
+  await expect(pickerField(page.locator('body'), 'Vai para')).toHaveText(
+    `Sprint atual (${world.stem} 161)`,
+  );
   // The app's hours box, HH:MM: "0200" is 02:00, "1:00" is 01:00, "0030" is 00:30.
   await planHours(page, 'Implementação Web', '0200', '02:00');
   await planHours(page, 'Revisar o código', '1:00', '01:00');
@@ -309,7 +306,7 @@ test('a task may send its new task to another board than the rule’s', async ({
   const spec = await specTask(page, world, 'Vai para a sustentação');
 
   await page.goto(`/tasks/${spec.number}`);
-  await page.getByLabel('Vai para', { exact: true }).selectOption({ label: support.name });
+  await pickIn(page.locator('body'), 'Vai para', support.name);
   await expect(page.getByText('Escolhido só para esta tarefa')).toBeVisible();
   // The rows follow the chosen board: it has no Tarefas seguintes for Implementação Web.
   await expect(page.getByRole('textbox', { name: /^Horas de / })).toHaveCount(1);
@@ -325,7 +322,7 @@ test('a task may send its new task to another board than the rule’s', async ({
   // From then on the spec's Vai para and its hours are a record, no longer a choice.
   await page.reload();
   await expect(page.getByText(`Foi para ${support.name}: #${created.number}`)).toBeVisible();
-  await expect(page.getByLabel('Vai para', { exact: true })).toHaveCount(0);
+  await expect(pickerField(page.locator('body'), 'Vai para')).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: /^Horas de / })).toHaveCount(0);
   await expect(page.locator('.planning__hours-text')).toHaveText(['02:00']);
 });
@@ -345,12 +342,10 @@ test('a task may put the task the rule creates in another project; its next step
   const spec = await specTask(page, world, 'Dev em outro projeto');
 
   await page.goto(`/tasks/${spec.number}`);
-  const project = page.getByRole('combobox', { name: 'Projeto', exact: true });
-  await expect(project).toHaveValue('');
-  await expect(project.locator('option:checked')).toHaveText(
-    `Projeto desta tarefa (${seed.project.name})`,
-  );
-  await project.selectOption({ label: web.name });
+  const project = pickerField(page.locator('body'), 'Projeto');
+  await expect(project).toHaveText(`Projeto desta tarefa (${seed.project.name})`);
+  await pickIn(page.locator('body'), 'Projeto', web.name);
+  await expect(project).toHaveText(web.name);
   await expect(page.getByText('as Tarefas seguintes da tarefa criada vão junto')).toBeVisible();
 
   await move(page, spec.number, stageId(world.spec, 'Entregue'));
@@ -369,7 +364,7 @@ test('a task may put the task the rule creates in another project; its next step
   // From then on the spec's Projeto is a record, no longer a choice.
   await page.reload();
   await expect(page.getByText(`Foi para o projeto ${web.name}`)).toBeVisible();
-  await expect(page.getByRole('combobox', { name: 'Projeto', exact: true })).toHaveCount(0);
+  await expect(pickerField(page.locator('body'), 'Projeto')).toHaveCount(0);
   const log = await getJson<{ items: LogEntry[] }>(page, `/api/v1/tasks/${spec.number}/log`);
   expect(log.items.find((entry) => entry.type === 'task.planned_project_set')?.data).toMatchObject({
     afterProjectName: web.name,

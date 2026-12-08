@@ -11,7 +11,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField, type SelectChoice } from '../components/SelectField.js';
 import {
   downloadTextFile,
   errorExportFileName,
@@ -62,7 +62,9 @@ export function ErrorsTab() {
   );
 }
 
-// Sort and status are immediate list controls, with no advanced filter sidebar.
+// Sort and status are immediate list controls, with no advanced filter sidebar. Their captions
+// are spans in a div, not a <label> around the field: that label would click the field again when
+// an option of its list is clicked, opening the list once more.
 function ErrorListControls({
   sort,
   status,
@@ -75,37 +77,37 @@ function ErrorListControls({
   onStatus: (value: ErrorGroupStatus | null) => void;
 }) {
   const { t } = useTranslation();
+  const sortChoices: SelectChoice[] = [
+    { value: 'recent', label: t('settings.errors.sort.recent') },
+    { value: 'frequent', label: t('settings.errors.sort.frequent') },
+  ];
+  const statusChoices: SelectChoice[] = [
+    { value: 'all', label: t('settings.errors.statusFilter.all') },
+    ...errorGroupStatuses.map((value) => ({
+      value,
+      label: t(`settings.errors.statusFilter.${value}`),
+    })),
+  ];
   return (
     <>
-      <label className="error-list__filter">
-        {t('settings.errors.sortLabel')}
-        <SelectBox
-          aria-label={t('settings.errors.sortLabel')}
+      <div className="error-list__filter">
+        <span>{t('settings.errors.sortLabel')}</span>
+        <SelectField
+          label={t('settings.errors.sortLabel')}
           value={sort}
-          onChange={(event) => onSort(event.target.value as Sort)}
-        >
-          <option value="recent">{t('settings.errors.sort.recent')}</option>
-          <option value="frequent">{t('settings.errors.sort.frequent')}</option>
-        </SelectBox>
-      </label>
-      <label className="error-list__filter">
-        {t('settings.errors.statusLabel')}
-        <SelectBox
-          aria-label={t('settings.errors.statusLabel')}
+          choices={sortChoices}
+          onChange={(value) => onSort(value as Sort)}
+        />
+      </div>
+      <div className="error-list__filter">
+        <span>{t('settings.errors.statusLabel')}</span>
+        <SelectField
+          label={t('settings.errors.statusLabel')}
           value={status ?? 'all'}
-          onChange={(event) => {
-            const value = event.target.value;
-            onStatus(value === 'all' ? null : (value as ErrorGroupStatus));
-          }}
-        >
-          <option value="all">{t('settings.errors.statusFilter.all')}</option>
-          {errorGroupStatuses.map((value) => (
-            <option key={value} value={value}>
-              {t(`settings.errors.statusFilter.${value}`)}
-            </option>
-          ))}
-        </SelectBox>
-      </label>
+          choices={statusChoices}
+          onChange={(value) => onStatus(value === 'all' ? null : (value as ErrorGroupStatus))}
+        />
+      </div>
     </>
   );
 }
@@ -182,6 +184,10 @@ function ErrorGroupRow({ group }: { group: ErrorGroupResponse }) {
     (status: ErrorGroupStatus) => api.updateErrorGroup(group.id, status),
     REFRESH,
   );
+  const statusChoices: SelectChoice[] = errorGroupStatuses.map((value) => ({
+    value,
+    label: t(`settings.errors.status.${value}`),
+  }));
 
   return (
     <li className="settings-row error-row" data-status={group.status}>
@@ -201,18 +207,13 @@ function ErrorGroupRow({ group }: { group: ErrorGroupResponse }) {
           </span>
         </button>
         <div className="settings-row__actions">
-          <SelectBox
-            aria-label={t('settings.errors.statusOf', { message: group.message })}
+          <SelectField
+            label={t('settings.errors.statusOf', { message: group.message })}
             value={group.status}
+            choices={statusChoices}
             disabled={save.isPending}
-            onChange={(event) => save.mutate(event.target.value as ErrorGroupStatus)}
-          >
-            {errorGroupStatuses.map((value) => (
-              <option key={value} value={value}>
-                {t(`settings.errors.status.${value}`)}
-              </option>
-            ))}
-          </SelectBox>
+            onChange={(value) => save.mutate(value as ErrorGroupStatus)}
+          />
         </div>
       </div>
       {save.error && (

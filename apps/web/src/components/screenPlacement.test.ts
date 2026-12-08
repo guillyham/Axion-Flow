@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { overlapOf, placeList, type ScreenBox } from './screenPlacement.js';
+import {
+  overlapOf,
+  placeList,
+  placeListBelow,
+  roomBelow,
+  type ScreenBox,
+} from './screenPlacement.js';
 
 /** A 450×670 window less its 8 px margin, the size the owner saw the menus break at. */
 const smallWindow: ScreenBox = { left: 8, top: 8, right: 442, bottom: 662 };
@@ -120,5 +126,37 @@ describe('a list kept inside a scrolling area', () => {
     const placement = placeList(field, { width: 340, height: 420 }, 'start', dialogBody, 4, 240);
     expect(placement.top).toBeLessThan(field.top);
     expect(placement.top).toBeGreaterThanOrEqual(dialogBody.top);
+  });
+});
+
+// Owner rule 2026-12-08: a select's list always opens below its field, never over it. Near the
+// bottom of the screen Projeto opened upwards over the form.
+describe('placeListBelow', () => {
+  it('opens under the field even when only the room above would fit the list', () => {
+    const field = button(120, 560);
+    const placement = placeListBelow(field, { width: 340, height: 400 }, 'start', smallWindow);
+    expect(placement.top).toBe(field.bottom + 4);
+  });
+
+  it('is as tall as the room below, so it scrolls inside', () => {
+    const field = button(120, 560);
+    const placement = placeListBelow(field, { width: 340, height: 400 }, 'start', smallWindow);
+    expect(placement.top + placement.maxHeight).toBe(smallWindow.bottom);
+  });
+
+  it('lines up with the field and stays in the window sideways, as placeList does', () => {
+    const placement = placeListBelow(
+      button(400, 100),
+      { width: 340, height: 100 },
+      'start',
+      smallWindow,
+    );
+    expect(placement.left).toBe(442 - 340);
+  });
+});
+
+describe('roomBelow', () => {
+  it('is the room between the field and the bottom of the area, less the gap', () => {
+    expect(roomBelow(button(120, 560), smallWindow)).toBe(662 - 588 - 4);
   });
 });

@@ -1,8 +1,8 @@
 // The editor under a task in "Ajustar horas" (eu-adj.html): ADICIONAR or TIRAR hours, the EQUIPE
 // and the ETAPA the time belongs to (stages grouped into open and delivered, §24), Cancelar and
 // Adicionar/Tirar. Teams and the task's board stages are real. The hours box is an HoursField
-// ("0830" shows "08:30"); Equipe and Etapa float over the scrolling task list, which would
-// otherwise cut their lists off.
+// ("0830" shows "08:30"); Equipe and Etapa are searchable lists (ListPicker.tsx) fixed to the
+// screen, so the scrolling task list around them cannot cut them off.
 import type { StageResponse, TaskResponse } from '@rr/shared';
 import type { TFunction } from 'i18next';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
@@ -74,7 +74,6 @@ export function AdjustEditor({
           label={t('eu.adjust.teamLabel')}
           value={chosenTeam}
           onChange={setTeamId}
-          floating
           groups={plainGroups([
             { value: NO_TEAM, label: t('eu.adjust.noTeam') },
             ...teams.map((team) => ({ value: team.id, label: team.name })),
@@ -88,8 +87,6 @@ export function AdjustEditor({
           value={stageId}
           onChange={setStageId}
           groups={stageGroups}
-          searchable
-          floating
         />
       </div>
       <div className="eu-adjust-editor__actions">

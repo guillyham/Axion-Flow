@@ -1,6 +1,7 @@
 // Step 1, "Quando", of the personal automation builder (b-construtor.html): the triggers as tiles
 // in three groups, one radio group across them (arrow keys move between tiles), then "Por" (whose
-// action starts it) when the trigger allows more than one, and the column of "Entrar na coluna…".
+// action starts it, a searchable select) when the trigger allows more than one, and the column of
+// "Entrar na coluna…".
 import { actorScopesFor, type PersonalAutomationTrigger } from '@rr/shared';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
@@ -17,7 +18,7 @@ import {
   Plus,
   Restore,
 } from '../../components/icons.js';
-import { SelectBox } from '../../components/SelectBox.js';
+import { SelectField } from '../../components/SelectField.js';
 import { withTrigger, type AutomationDraft } from './automationDraft.js';
 import { PickerField } from './PickerField.js';
 import type { AutomationChoices } from './useAutomationChoices.js';
@@ -98,26 +99,7 @@ export function TriggerStep({
       {(scopes.length > 1 || draft.trigger === 'task_moved_to_stage') && (
         <div className="personal-automations__params">
           {scopes.length > 1 && (
-            <label className="personal-automations__param">
-              <span className="personal-automations__param-label">
-                {t('personalAutomations.actorScope')}
-              </span>
-              <SelectBox
-                value={draft.actorScope}
-                onChange={(event) =>
-                  onChange({
-                    ...draft,
-                    actorScope: event.target.value as AutomationDraft['actorScope'],
-                  })
-                }
-              >
-                {scopes.map((scope) => (
-                  <option key={scope} value={scope}>
-                    {t(`personalAutomations.actorScopes.${scope}`)}
-                  </option>
-                ))}
-              </SelectBox>
-            </label>
+            <ActorScopeField draft={draft} scopes={scopes} onChange={onChange} />
           )}
           {draft.trigger === 'task_moved_to_stage' && (
             <PickerField
@@ -130,6 +112,42 @@ export function TriggerStep({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** "Por": whose action starts the rule, when the trigger allows more than one. */
+function ActorScopeField({
+  draft,
+  scopes,
+  onChange,
+}: {
+  draft: AutomationDraft;
+  scopes: readonly AutomationDraft['actorScope'][];
+  onChange: (draft: AutomationDraft) => void;
+}) {
+  const { t } = useTranslation();
+  const fieldId = useId();
+  const label = t('personalAutomations.actorScope');
+  const choices = scopes.map((scope) => ({
+    value: scope,
+    label: t(`personalAutomations.actorScopes.${scope}`),
+  }));
+  return (
+    // A div, not a wrapping label: a click on an option inside a label would reopen the list.
+    <div className="personal-automations__param">
+      <label htmlFor={fieldId} className="personal-automations__param-label">
+        {label}
+      </label>
+      <SelectField
+        id={fieldId}
+        label={label}
+        value={draft.actorScope}
+        choices={choices}
+        onChange={(scope) =>
+          onChange({ ...draft, actorScope: scope as AutomationDraft['actorScope'] })
+        }
+      />
     </div>
   );
 }

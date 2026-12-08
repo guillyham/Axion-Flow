@@ -3,12 +3,16 @@
 // the people who may be assigned on the board ("Ninguém ainda" first). One person per step; the
 // form sends the pick with the task (`followupDetails[].plannedAssigneeId`). The list is fixed to
 // the screen beside the field, like Alocados' (AssigneesField.tsx), so the column does not cut it.
+// As every select (owner rule 2026-12-08), it has a search box on top (PeopleMenuSearch.tsx) and
+// always opens below the field.
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { boardPeopleQuery, usersQuery } from '../queries.js';
 import { assignablePeople } from '../task/assignees.js';
 import { Avatar } from '../task/Avatar.js';
 import { usePopover } from '../task/usePopover.js';
+import { PeopleMenuSearch, peopleMatching } from './PeopleMenuSearch.js';
 import { useScreenPlacement } from './useScreenPlacement.js';
 
 export function NewTaskStepPerson({
@@ -27,7 +31,9 @@ export function NewTaskStepPerson({
   const picker = usePopover();
   const listPlacement = useScreenPlacement<HTMLFieldSetElement>(picker.open, picker.button, {
     alignment: 'start',
+    belowOnly: true,
   });
+  const [search, setSearch] = useState('');
   const users = useQuery(usersQuery);
   const seeing = useQuery(boardPeopleQuery(boardId));
   const offered = assignablePeople(
@@ -36,6 +42,7 @@ export function NewTaskStepPerson({
     personId === null ? [] : [personId],
   );
   const person = offered.find((each) => each.id === personId) ?? null;
+  const listed = peopleMatching(offered, search);
 
   const pick = (userId: string | null) => {
     picker.setOpen(false);
@@ -55,7 +62,10 @@ export function NewTaskStepPerson({
           person: person?.name ?? t('newTask.flow.nobodyLower'),
         })}
         aria-expanded={picker.open}
-        onClick={() => picker.setOpen(!picker.open)}
+        onClick={() => {
+          setSearch('');
+          picker.setOpen(!picker.open);
+        }}
       >
         {person === null ? (
           t('newTask.flow.nobody')
@@ -75,12 +85,16 @@ export function NewTaskStepPerson({
           <legend className="visually-hidden">
             {t('newTask.flow.choosePerson', { type: typeName })}
           </legend>
+          <PeopleMenuSearch value={search} onChange={setSearch} />
           <label className="people-menu__item">
             <input type="radio" checked={personId === null} onChange={() => pick(null)} />
             {t('newTask.flow.nobody')}
           </label>
           {offered.length === 0 && <p className="notice">{t('newTask.flow.noPeople')}</p>}
-          {offered.map((each) => (
+          {offered.length > 0 && listed.length === 0 && (
+            <p className="notice">{t('picker.noMatch')}</p>
+          )}
+          {listed.map((each) => (
             <label key={each.id} className="people-menu__item">
               <input type="radio" checked={personId === each.id} onChange={() => pick(each.id)} />
               <Avatar personId={each.id} name={each.name} />

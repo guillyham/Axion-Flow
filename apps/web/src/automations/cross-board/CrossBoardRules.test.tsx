@@ -188,19 +188,12 @@ async function type(input: HTMLInputElement, value: string) {
   });
 }
 
-async function choose(select: HTMLSelectElement, value: string) {
-  await act(async () => {
-    select.value = value;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  await settle();
-}
-
-/** A searchable picker's field (SearchPicker), named by its hidden label. */
+/** A searchable picker's field (SearchPicker), named by its hidden label or its aria-label. */
 function pickerField(name: string): HTMLButtonElement {
   const found = [...container.querySelectorAll<HTMLButtonElement>('button[role="combobox"]')].find(
     (field) => {
-      const labelId = field.getAttribute('aria-labelledby')!.split(' ')[0]!;
+      if (field.getAttribute('aria-label') === name) return true;
+      const labelId = field.getAttribute('aria-labelledby')?.split(' ')[0] ?? '';
       return document.getElementById(labelId)?.textContent === name;
     },
   );
@@ -288,7 +281,7 @@ test('saves a new rule to a fixed board as the server takes it', async () => {
 
   await click(control('button', 'Nova regra'));
   await type(control<HTMLInputElement>('input', 'Nome da regra'), 'Bug confirmado → Sustentação');
-  await choose(control('select', 'Coluna'), DELIVERED);
+  await pick('Coluna', 'Entregue');
   await pick('Quadro', 'Sustentação');
   await pick('Tipo da tarefa criada', 'Revisar o código');
   expect(unsaved).toHaveBeenLastCalledWith(true);

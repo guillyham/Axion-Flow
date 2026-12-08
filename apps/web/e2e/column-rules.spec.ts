@@ -9,6 +9,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
+import { pickerField, pickIn } from './support/pickers.js';
 import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 const screenshot = (name: string) =>
@@ -145,8 +146,8 @@ test('a board admin adds a column rule in the Regras de colunas tab', async ({ p
   // editor beside the list, in steps: Quando (the column), Se (the types), Então (the requirement).
   await panel.getByRole('button', { name: 'Nova regra de coluna' }).click();
   const form = panel.getByRole('form', { name: 'Nova regra de coluna' });
-  await form.getByLabel('Coluna').selectOption({ label: 'Entregue' });
-  await expect(form.getByLabel('Exigir')).toHaveValue('attachment_extension');
+  await pickIn(form, 'Coluna', 'Entregue');
+  await expect(pickerField(form, 'Exigir')).toHaveText('Anexo com extensão');
   await form.getByLabel('Extensões').fill('sql, s-q');
   await expect(form).toContainText('Não são extensões: s-q');
   await expect(form.getByRole('button', { name: 'Salvar' })).toBeDisabled();
@@ -245,10 +246,10 @@ test('Novo quadro copies the columns and rules of the board picked', async ({ pa
   await page.getByRole('button', { name: 'Novo quadro' }).click();
   const dialog = page.getByRole('dialog', { name: 'Novo quadro' });
   await dialog.getByRole('textbox', { name: 'Nome' }).fill('Regras copiadas e2e');
-  const copyFrom = dialog.getByRole('combobox', { name: 'Copiar automações de' });
+  const copyFrom = pickerField(dialog, 'Copiar automações de');
   // Some board is picked by default (the newest sprint); "Não copiar" is there too.
-  await expect(copyFrom).not.toHaveValue('');
-  await copyFrom.selectOption({ label: boardName });
+  await expect(copyFrom).not.toHaveText('Não copiar');
+  await pickIn(dialog, 'Copiar automações de', boardName);
   await page.screenshot({ path: screenshot('new-board-copy-from') });
   const answer = page.waitForResponse(
     (response) =>

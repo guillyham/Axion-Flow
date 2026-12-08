@@ -1,14 +1,14 @@
-// List controls: labelled filters and debounced searches for the shared sidebar, and the
-// content toolbar's row count and page arrows.
+// List controls: labelled filters (a searchable select, SelectField.tsx) and debounced searches
+// for the shared sidebar, and the content toolbar's row count and page arrows.
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Search } from '../components/icons.js';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField } from '../components/SelectField.js';
 
 /** How long typing must pause before a search is asked for. */
 const SEARCH_DELAY_MS = 300;
 
-/** A small "FILTRO" label over a select of the list's views. */
+/** A small "FILTRO" label over a searchable select of the list's views. */
 export function ListFilter<Value extends string>({
   label,
   value,
@@ -26,18 +26,14 @@ export function ListFilter<Value extends string>({
       <label className="list-filter__label" htmlFor={id}>
         {label}
       </label>
-      <SelectBox
+      <SelectField
         id={id}
+        label={label}
         className="list-filter__select"
         value={value}
-        onChange={(event) => onChange(event.target.value as Value)}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </SelectBox>
+        choices={options}
+        onChange={(chosen) => onChange(chosen as Value)}
+      />
     </div>
   );
 }

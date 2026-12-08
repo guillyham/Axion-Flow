@@ -6,7 +6,7 @@ import { useQuery, type QueryFilters } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField, type SelectChoice } from '../components/SelectField.js';
 import { clientsQuery, keys, projectsQuery } from '../queries.js';
 import { changesFrom, hasChanges } from './changes.js';
 import { pickable } from './listFilter.js';
@@ -55,7 +55,10 @@ export function ProjectsTab() {
   );
 }
 
-/** The client picker of a project: active clients, and the project's own even if archived. */
+/**
+ * The client picker of a project, a searchable select (SelectField.tsx): active clients, and the
+ * project's own even if archived.
+ */
 function ClientSelect({
   clients,
   value,
@@ -68,16 +71,19 @@ function ClientSelect({
   onChange: (clientId: string) => void;
 }) {
   const { t } = useTranslation();
-  const choices = pickable(clients, isArchivedClient, value === '' ? null : value);
+  const offered = pickable(clients, isArchivedClient, value === '' ? null : value);
+  const choices: SelectChoice[] = offered.map((client) => ({
+    value: client.id,
+    label: client.name,
+  }));
   return (
-    <SelectBox aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
-      {value === '' && <option value="">{t('settings.projects.pickClient')}</option>}
-      {choices.map((client) => (
-        <option key={client.id} value={client.id}>
-          {client.name}
-        </option>
-      ))}
-    </SelectBox>
+    <SelectField
+      label={label}
+      value={value}
+      choices={choices}
+      placeholder={t('settings.projects.pickClient')}
+      onChange={onChange}
+    />
   );
 }
 
@@ -159,14 +165,14 @@ function ProjectEditor({
         autoFocus
         onChange={(event) => setName(event.target.value)}
       />
-      <span className="settings-row__client">
+      <div className="settings-row__client">
         <ClientSelect
           clients={clients}
           value={clientId}
           label={t('settings.projects.clientOf', { name: project.name })}
           onChange={setClientId}
         />
-      </span>
+      </div>
     </RowEditor>
   );
 }

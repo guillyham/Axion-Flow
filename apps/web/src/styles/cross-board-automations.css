@@ -162,9 +162,14 @@
   color: var(--color-text-muted);
 }
 
-.cross-board__inline-select .select-box__select,
-.cross-board__radio .select-box__select {
-  height: 26px;
+/* The selects in the card's sentences (Coluna, and the fixed title and Responsáveis). */
+.cross-board__params > .search-picker {
+  flex: none;
+  min-width: 200px;
+}
+
+.cross-board__params .select-field {
+  height: 30px;
   font-size: var(--text-md);
 }
 
@@ -308,7 +313,7 @@
   color: var(--color-text-muted);
 }
 
-.planning__target .select-box {
+.planning__target .search-picker {
   flex: 1 1 180px;
   min-width: 0;
 }

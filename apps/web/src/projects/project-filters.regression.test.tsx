@@ -40,7 +40,9 @@ test('every table column can be found in the shared filter panel, including opti
   expect(
     container.querySelector('.list-toolbar .list-search input')!.closest('[hidden]'),
   ).toBeNull();
-  expect(container.querySelector('.list-toolbar select')!.closest('[hidden]')).toBeNull();
+  expect(
+    container.querySelector('.list-toolbar [role="combobox"]')!.closest('[hidden]'),
+  ).toBeNull();
   act(() => container.querySelector<HTMLButtonElement>('.filters__expand')!.click());
   const findField = container.querySelector<HTMLInputElement>('.filters__search input')!;
   const fields = [...container.querySelectorAll<HTMLDivElement>('.filters__screen-fields > div')];

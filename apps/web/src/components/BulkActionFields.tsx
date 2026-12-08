@@ -1,6 +1,8 @@
 // What each bulk action asks for before it runs (spec §27): a board and stage, people, dates, a
 // project, a type, or urgent or not. Deliver, remove-all-people and delete ask for nothing more.
+// Projeto and Tipo are searchable selects (SelectField.tsx).
 import { useQuery } from '@tanstack/react-query';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DATE_FIELDS, type BulkActionId, type BulkInput } from '../board/bulkActions.js';
 import { projectsQuery, taskTypesQuery } from '../queries.js';
@@ -8,6 +10,7 @@ import { isClosedProject, isHiddenType, pickable } from '../settings/listFilter.
 import { dateInputValue, isoFromDateInput } from '../task/dates.js';
 import { BoardStageFields } from './BoardStageFields.js';
 import { PeopleChecklist } from './PeopleChecklist.js';
+import { SelectField, type SelectChoice } from './SelectField.js';
 
 type FieldsProps = {
   action: BulkActionId;
@@ -93,48 +96,53 @@ function DateFields({ action, input, onChange }: InputProps & { action: BulkActi
 
 function ProjectField({ input, onChange }: InputProps) {
   const { t } = useTranslation();
+  const fieldId = useId();
   const projects = useQuery(projectsQuery);
+  const label = t('taskScreen.project');
+  const choices: SelectChoice[] = pickable(
+    projects.data ?? [],
+    isClosedProject,
+    input.projectId,
+  ).map((project) => ({ value: project.id, label: project.name }));
   return (
-    <label className="form-field">
-      {t('taskScreen.project')}
-      <select
-        className="input"
+    <div className="form-field">
+      <label htmlFor={fieldId}>{label}</label>
+      {/* No "none" choice, only a placeholder: a task is never taken out of its project. */}
+      <SelectField
+        id={fieldId}
+        label={label}
         value={input.projectId ?? ''}
-        onChange={(event) => onChange({ projectId: event.target.value || null })}
-      >
-        {/* A placeholder, not a choice: a task is never taken out of its project. */}
-        <option value="" disabled>
-          {t('newTask.projectPlaceholder')}
-        </option>
-        {pickable(projects.data ?? [], isClosedProject, input.projectId).map((project) => (
-          <option key={project.id} value={project.id}>
-            {project.name}
-          </option>
-        ))}
-      </select>
-    </label>
+        choices={choices}
+        placeholder={t('newTask.projectPlaceholder')}
+        onChange={(projectId) => onChange({ projectId: projectId || null })}
+      />
+    </div>
   );
 }
 
 function TypeField({ input, onChange }: InputProps) {
   const { t } = useTranslation();
+  const fieldId = useId();
   const types = useQuery(taskTypesQuery);
+  const label = t('taskScreen.type');
+  const choices: SelectChoice[] = [
+    { value: '', label: t('taskScreen.noType') },
+    ...pickable(types.data ?? [], isHiddenType, input.typeId).map((type) => ({
+      value: type.id,
+      label: type.name,
+    })),
+  ];
   return (
-    <label className="form-field">
-      {t('taskScreen.type')}
-      <select
-        className="input"
+    <div className="form-field">
+      <label htmlFor={fieldId}>{label}</label>
+      <SelectField
+        id={fieldId}
+        label={label}
         value={input.typeId ?? ''}
-        onChange={(event) => onChange({ typeId: event.target.value || null })}
-      >
-        <option value="">{t('taskScreen.noType')}</option>
-        {pickable(types.data ?? [], isHiddenType, input.typeId).map((type) => (
-          <option key={type.id} value={type.id}>
-            {type.name}
-          </option>
-        ))}
-      </select>
-    </label>
+        choices={choices}
+        onChange={(typeId) => onChange({ typeId: typeId || null })}
+      />
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 // Automações › "Copiar de outro quadro…" (user request 2026-11-29): another board's Tarefas
-// seguintes and Regras de colunas into this one. The person picks the board and whether to
-// replace this board's rules or add to them; the button says which ("Substituir as regras"), so
+// seguintes and Regras de colunas into this one. The person picks the board (a searchable select,
+// SelectField.tsx) and whether to replace this board's rules or add to them; the button says which ("Substituir as regras"), so
 // the click is the confirmation. Column rules go to the column of the same name here; the server
 // leaves out those with no such column (and, when adding, chain rules for a type this board has
 // already), and the dialog then lists what stayed out before closing.
@@ -10,7 +10,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
 import { newestNumberFirst } from '../components/boardOrder.js';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField } from '../components/SelectField.js';
 import { useModal } from '../components/useModal.js';
 import { boardsQuery } from '../queries.js';
 import { skippedRuleText } from './columnRuleText.js';
@@ -68,23 +68,7 @@ export function CopyAutomationsDialog({
             {boards.data && others.length === 0 ? (
               <p className="notice">{t('automations.copy.noOtherBoards')}</p>
             ) : (
-              <label className="form-field">
-                {t('automations.copy.from')}
-                <SelectBox
-                  value={fromBoardId}
-                  autoFocus
-                  onChange={(event) => setFromBoardId(event.target.value)}
-                >
-                  <option value="" disabled>
-                    {t('automations.copy.pickBoard')}
-                  </option>
-                  {others.map((board) => (
-                    <option key={board.id} value={board.id}>
-                      {board.name}
-                    </option>
-                  ))}
-                </SelectBox>
-              </label>
+              <FromBoardField boards={others} value={fromBoardId} onChange={setFromBoardId} />
             )}
             <ModeField mode={mode} onChange={setMode} />
             {copy.isError && (
@@ -110,6 +94,38 @@ export function CopyAutomationsDialog({
         </form>
       )}
     </dialog>
+  );
+}
+
+/**
+ * The board to copy from. It is the dialog's first field, so the dialog opens with the focus on it
+ * (showModal focuses the first control).
+ */
+function FromBoardField({
+  boards,
+  value,
+  onChange,
+}: {
+  boards: readonly { id: string; name: string }[];
+  value: string;
+  onChange: (boardId: string) => void;
+}) {
+  const { t } = useTranslation();
+  const fieldId = useId();
+  const label = t('automations.copy.from');
+  const choices = boards.map((board) => ({ value: board.id, label: board.name }));
+  return (
+    <div className="form-field">
+      <label htmlFor={fieldId}>{label}</label>
+      <SelectField
+        id={fieldId}
+        label={label}
+        value={value}
+        choices={choices}
+        placeholder={t('automations.copy.pickBoard')}
+        onChange={onChange}
+      />
+    </div>
   );
 }
 

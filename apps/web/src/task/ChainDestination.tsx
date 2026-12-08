@@ -11,7 +11,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { api } from '../api.js';
 import { newestNumberFirst } from '../components/boardOrder.js';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField, type SelectChoice } from '../components/SelectField.js';
 import { ownWrites } from '../live/ownWrites.js';
 import { boardsQuery, keys } from '../queries.js';
 import { ChainProject } from './ChainProject.js';
@@ -179,25 +179,27 @@ function TargetField({
       client.setQueryData(keys.taskPlanning(taskNumber), planning);
     },
   });
-  const options = choosableBoards(boards, sourceBoardId, group);
+  // The rule's own target first, then the boards this task may choose instead.
+  const choices: SelectChoice[] = [
+    { value: '', label: ruleTargetText(t, group) },
+    ...choosableBoards(boards, sourceBoardId, group).map((board) => ({
+      value: board.id,
+      label: board.name,
+    })),
+  ];
 
   return (
     <div className="planning__target">
       <label htmlFor={selectId}>{t('planning.goesTo')}</label>
-      <SelectBox
+      <SelectField
         id={selectId}
+        label={t('planning.goesTo')}
         className="planning__target-select"
         value={group.chosenBoardId ?? ''}
+        choices={choices}
         disabled={save.isPending}
-        onChange={(event) => save.mutate(event.target.value || null)}
-      >
-        <option value="">{ruleTargetText(t, group)}</option>
-        {options.map((board) => (
-          <option key={board.id} value={board.id}>
-            {board.name}
-          </option>
-        ))}
-      </SelectBox>
+        onChange={(boardId) => save.mutate(boardId || null)}
+      />
       {group.chosenBoardId !== null && (
         <small className="planning__target-note">
           {group.target === null ? t('planning.chosenUnavailable') : t('planning.chosenHere')}

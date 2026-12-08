@@ -1,11 +1,12 @@
 // One filter of a custom report's filter screen, by kind (docs/reports.md, "Filtros"): a range is
-// two inputs (dates, dates and times, numbers or text), a choice a list of the column's values, a
-// multiple choice chips picked from that list, a text a pattern where % is any text. A choice
-// whose values could not be listed is typed instead.
+// two inputs (dates, dates and times, numbers or text), a choice a searchable list of the column's
+// values (SelectField), a multiple choice chips picked from that list, a text a pattern where % is
+// any text. A choice whose values could not be listed is typed instead.
 import type { CustomReportFilter, CustomReportFilterValue } from '@rr/shared';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SearchPicker } from '../../components/SearchPicker.js';
+import { SelectField } from '../../components/SelectField.js';
 import { columnLabel } from './columnLabel.js';
 import { toDateTimeInput } from './filterValues.js';
 
@@ -71,17 +72,20 @@ function ChoiceField({ filter, label, value, onChange }: FieldProps<'choice'>) {
   // The SQL's own value stays choosable even when the view no longer has it.
   const options =
     filter.options.includes(chosen) || chosen === '' ? filter.options : [chosen, ...filter.options];
+  const choices = [
+    { value: '', label: t('reports.custom.filters.all') },
+    ...options.map((option) => ({ value: option, label: option })),
+  ];
   return (
     <div className="reports__field">
       <label htmlFor={id}>{label}</label>
-      <select id={id} value={chosen} onChange={(event) => onChange(event.target.value || null)}>
-        <option value="">{t('reports.custom.filters.all')}</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
+      <SelectField
+        id={id}
+        label={label}
+        value={chosen}
+        choices={choices}
+        onChange={(value) => onChange(value || null)}
+      />
     </div>
   );
 }
