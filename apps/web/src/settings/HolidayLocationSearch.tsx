@@ -1,11 +1,24 @@
 // Debounced official municipality search, scoped to the selected state; free text never selects a city.
+// The state is a searchable select (SelectField.tsx, owner rule 2026-12-08); its caption is a span
+// in a div, not a <label> around the field, which would click the field again when an option of
+// its list is clicked. The city keeps its own combobox, whose options come from the server.
 import { BRAZIL_STATES, type HolidayLocation } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
+import { SelectField, type SelectChoice } from '../components/SelectField.js';
 
 export type HolidayPlace = { state: string; city?: HolidayLocation };
+
+/** Only the national holidays (no state), then each state by its abbreviation. */
+function stateChoices(nationalOnly: string): SelectChoice[] {
+  return [
+    { value: '', label: nationalOnly },
+    ...BRAZIL_STATES.map((state) => ({ value: state, label: state })),
+  ];
+}
+
 export function HolidayLocationSearch({
   value,
   onChange,
@@ -31,25 +44,19 @@ export function HolidayLocationSearch({
   const searching = !!value.state && search.trim().length >= 2 && !value.city;
   return (
     <div className="holiday-location">
-      <label className="stacked-field">
+      <div className="stacked-field holiday-location__state">
         <span>{t('settings.holidays.state')}</span>
-        <select
-          className="input"
+        <SelectField
+          label={t('settings.holidays.state')}
           value={value.state}
-          onChange={(event) => {
+          choices={stateChoices(t('settings.holidays.nationalOnly'))}
+          onChange={(state) => {
             setSearch('');
             setDebounced('');
-            onChange({ state: event.target.value });
+            onChange({ state });
           }}
-        >
-          <option value="">{t('settings.holidays.nationalOnly')}</option>
-          {BRAZIL_STATES.map((state) => (
-            <option key={state} value={state}>
-              {state}
-            </option>
-          ))}
-        </select>
-      </label>
+        />
+      </div>
       <div className="holiday-location__city">
         <label className="stacked-field">
           <span>{t('settings.holidays.city')}</span>

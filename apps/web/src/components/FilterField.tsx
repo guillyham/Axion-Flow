@@ -32,7 +32,7 @@ export function FilterField({
   onChange: (ids: string[]) => void;
 }) {
   const { t } = useTranslation();
-  const menu = useFixedMenu();
+  const menu = useFixedMenu({ belowOnly: true });
   const labelId = useId();
   const [query, setQuery] = useState('');
   const picked = choices.filter((choice) => selectedIds.includes(choice.id));

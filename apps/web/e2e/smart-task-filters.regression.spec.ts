@@ -1,5 +1,6 @@
 // Filter choices follow the current task scope, including rows not yet paged into the browser.
 import { expect, test } from '@playwright/test';
+import { pickIn } from './support/pickers.js';
 import { getJson, logIn, people, postJson, postTask, seed, typeId } from './support/session.js';
 
 test('Eu hides fixed people fields and offers only boards represented in the current situation', async ({
@@ -69,8 +70,7 @@ test('Eu hides fixed people fields and offers only boards represented in the cur
     sidebar.getByRole('menuitemcheckbox', { name: 'Smart filters completed', exact: true }),
   ).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Situação', exact: true }).click();
-  await page.getByRole('option', { name: 'Entregues', exact: true }).click();
+  await pickIn(page.locator('body'), 'Situação', 'Entregues');
   await sidebar.getByRole('button', { name: /^Quadro:/ }).click();
   await expect(
     sidebar.getByRole('menuitemcheckbox', { name: 'Smart filters completed', exact: true }),

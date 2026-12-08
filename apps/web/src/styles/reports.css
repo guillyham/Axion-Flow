@@ -94,8 +94,9 @@
 .reports__field > span:first-child {
   text-transform: uppercase;
 }
-.reports__field select,
-.reports__field input {
+/* The select fields (SelectField) look like the inputs; a list's own search box keeps its look. */
+.reports__field .select-field,
+.reports__field input:not(.search-picker__search) {
   min-height: 40px;
   width: 100%;
   background: var(--color-field);
@@ -104,9 +105,6 @@
   border-radius: var(--radius-sm);
   padding: 8px 10px;
   font: inherit;
-}
-.reports__field select:disabled {
-  opacity: 0.6;
 }
 .reports__field small {
   color: var(--color-text-muted);

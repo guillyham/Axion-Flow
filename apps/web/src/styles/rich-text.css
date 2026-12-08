@@ -111,26 +111,24 @@
   cursor: default;
 }
 
-.rich-toolbar .select-box {
+.rich-toolbar .search-picker {
+  flex: none;
   width: 96px;
 }
 
-.rich-toolbar .select-box svg {
-  right: var(--space-3);
-}
-
-.rich-toolbar__style {
+.select-field.rich-toolbar__style {
   height: 28px;
   /* Tight, so "Parágrafo" fits the narrow select that keeps the toolbar on one row. */
+  gap: var(--space-2);
   padding-left: var(--space-3);
-  padding-right: 22px;
+  padding-right: var(--space-3);
   border-color: transparent;
   background: transparent;
   font-size: var(--text-md);
   color: var(--color-text);
 }
 
-.rich-toolbar__style:hover {
+.select-field.rich-toolbar__style:hover {
   border-color: var(--color-input-edge);
 }
 

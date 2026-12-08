@@ -1,9 +1,10 @@
 // Reopening ownership, destination choice for closed boards, and delivered tasks' read-only clocks.
 import { expect, test, type Page } from '@playwright/test';
+import { pickerField, pickIn } from './support/pickers.js';
 import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 import { fileURLToPath } from 'node:url';
 
-type Board = { id: string; stages: { id: string; timeBehaviour: string }[] };
+type Board = { id: string; name: string; stages: { id: string; timeBehaviour: string }[] };
 async function finish(page: Page, assigneeIds: string[], title: string, boardId = seed.boardId) {
   const board = await getJson<Board>(page, `/api/v1/boards/${boardId}`);
   const task = await postTask<{ number: number }>(page, {
@@ -89,9 +90,13 @@ test('a locked board prompts for an available open board and Cancelar preserves 
     await member.getByRole('button', { name: 'Reabrir', exact: true }).click();
     const dialog = member.getByRole('dialog', { name: `Reabrir a tarefa #${task.number}` });
     await expect(dialog).toContainText('Este quadro está bloqueado. Selecione outro quadro aberto');
-    const select = dialog.getByLabel('Quadro de destino');
-    for (const id of [source.id, hidden.id, locked.id])
-      await expect(select.locator(`option[value="${id}"]`)).toHaveCount(0);
+    const boardField = pickerField(dialog, 'Quadro de destino');
+    await boardField.click();
+    const boardList = dialog.getByRole('listbox', { name: 'Quadro de destino', exact: true });
+    await expect(boardList.getByRole('option').first()).toBeVisible();
+    const offered = await boardList.getByRole('option').allTextContents();
+    for (const board of [source, hidden, locked]) expect(offered).not.toContain(board.name);
+    await boardField.click();
     await expect(dialog.getByRole('button', { name: 'Reabrir', exact: true })).toBeDisabled();
     await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
     expect(await getJson(member, `/api/v1/tasks/${task.number}`)).toMatchObject({
@@ -99,7 +104,7 @@ test('a locked board prompts for an available open board and Cancelar preserves 
       isLocked: true,
     });
     await member.getByRole('button', { name: 'Reabrir', exact: true }).click();
-    await select.selectOption(target.id);
+    await pickIn(dialog, 'Quadro de destino', target.name);
     await dialog.getByLabel('Motivo (opcional)').fill('Novo sprint');
     await dialog.screenshot({
       path: fileURLToPath(new URL('./screenshots/reopen-locked-board.png', import.meta.url)),
@@ -124,8 +129,7 @@ test('delivered task clocks keep their time without a play button in the task an
   await page.goto(`/tasks/${task.number}`);
   await expect(page.locator('button.timer-pill')).toHaveCount(0);
   await page.goto('/eu');
-  await page.getByRole('button', { name: 'Situação', exact: true }).click();
-  await page.getByRole('option', { name: 'Entregues', exact: true }).click();
+  await pickIn(page.locator('body'), 'Situação', 'Entregues');
   const row = page.getByRole('listitem').filter({ hasText: `#${task.number}` });
   await expect(row).toBeVisible();
   await expect(

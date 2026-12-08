@@ -5,6 +5,7 @@
 // editing session is one Registro entry, and an imported description's first edit shows only the
 // line that changed. The browser's clock is fast-forwarded instead of waiting minutes.
 import { expect, test, type Page, type Request } from '@playwright/test';
+import { pickIn, pickerField } from './support/pickers.js';
 import { getJson, logIn, postTask, seed } from './support/session.js';
 
 /** Runrun.it's list as the importer stores it: no paragraph inside each item. */
@@ -100,9 +101,9 @@ test('Meu perfil: "Só ao concluir" saves only on Concluir', async ({ page }) =>
   await page.getByRole('menuitem', { name: 'Meu perfil' }).click();
   const dialog = page.getByRole('dialog', { name: 'Meu perfil' });
   await dialog.getByRole('tab', { name: 'Preferências' }).click();
-  const choice = dialog.getByRole('combobox', { name: 'Salvar descrição automaticamente' });
-  await expect(choice).toHaveValue('5');
-  await choice.selectOption({ label: 'Só ao concluir' });
+  const choice = pickerField(dialog, 'Salvar descrição automaticamente');
+  await expect(choice).toHaveText('A cada 5 minutos');
+  await pickIn(dialog, 'Salvar descrição automaticamente', 'Só ao concluir');
   await dialog.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect

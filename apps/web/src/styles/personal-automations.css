@@ -339,15 +339,12 @@
   color: var(--color-text-soft);
 }
 
-.personal-automations__param .select-box__select {
-  height: 30px;
-  font-size: var(--text-md);
-}
-
+.personal-automations__param .search-picker,
 .personal-automations__picker-field .search-picker {
   min-width: 200px;
 }
 
+.personal-automations__param .search-picker__field,
 .personal-automations__picker-field .search-picker__field {
   height: 30px;
   font-size: var(--text-md);
@@ -392,19 +389,23 @@
   color: var(--color-live);
 }
 
-.personal-automations__chip-select {
+/* The tag chip's "tem / não tem": a searchable select (SelectField) drawn as underlined text. */
+.personal-automations__chip > .search-picker {
+  flex: none;
+}
+
+.select-field.personal-automations__chip-select {
+  width: auto;
+  height: auto;
+  gap: var(--space-1);
   padding: 0 var(--space-1);
   border: 0;
+  border-radius: 0;
   border-bottom: 1px dashed currentColor;
   background: transparent;
   color: inherit;
   font: inherit;
-  cursor: pointer;
-}
-
-.personal-automations__chip-select option {
-  background: var(--color-popover);
-  color: var(--color-text);
+  line-height: inherit;
 }
 
 .personal-automations__chip-remove {

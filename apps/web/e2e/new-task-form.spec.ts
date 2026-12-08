@@ -444,7 +444,7 @@ test('a rich-text description saves and shows the same on the task screen', asyn
   const editor = form.getByRole('textbox', { name: 'Descrição' });
   const toolbar = form.getByRole('toolbar', { name: 'Formatação da descrição' });
   await editor.click();
-  await toolbar.getByRole('combobox', { name: 'Estilo do texto' }).selectOption('Título 2');
+  await pickIn(toolbar, 'Estilo do texto', 'Título 2');
   await page.keyboard.type('Objetivo');
   await page.keyboard.press('Enter');
   await toolbar.getByRole('button', { name: 'Negrito' }).click();

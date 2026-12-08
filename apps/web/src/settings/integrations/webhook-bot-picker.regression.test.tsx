@@ -65,16 +65,21 @@ function button(container: HTMLElement, text: string) {
   return [...container.querySelectorAll('button')].find((item) => item.textContent === text)!;
 }
 
-function botOptions(container: HTMLElement) {
-  const select = container.querySelector<HTMLSelectElement>('select[aria-label="Bot responsável"]');
-  return [...select!.options].filter((option) => option.value).map((option) => option.textContent);
+/** Opens Bot responsável and reads the bots its list offers. */
+async function botOptions(container: HTMLElement) {
+  const field = container.querySelector<HTMLButtonElement>(
+    'button[role="combobox"][aria-label="Bot responsável"]',
+  );
+  await act(async () => field!.click());
+  const list = container.querySelector('[role="listbox"][aria-label="Bot responsável"]');
+  return [...list!.querySelectorAll('[role="option"]')].map((option) => option.textContent);
 }
 
 test('a new webhook offers only the bots the person may pick', async () => {
   const container = await render();
   await act(async () => button(container, 'Adicionar webhook').click());
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
-  expect(botOptions(container)).toEqual(['Leitor restrito']);
+  expect(await botOptions(container)).toEqual(['Leitor restrito']);
   expect(container.textContent).toContain('não veem nada além do que você vê');
 });
 
@@ -82,7 +87,7 @@ test('editing a webhook keeps its current bot even when the person could not pic
   const container = await render();
   await act(async () => button(container, 'Editar').click());
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
-  expect(botOptions(container)).toEqual(['Robô administrador', 'Leitor restrito']);
+  expect(await botOptions(container)).toEqual(['Robô administrador', 'Leitor restrito']);
 });
 
 test('a refused bot is explained in pt-BR', () => {

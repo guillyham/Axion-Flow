@@ -120,8 +120,16 @@
 .api-wiki__filters label:first-child {
   flex: 1 1 240px;
 }
-.api-wiki__filters input,
-.api-wiki__filters select {
+/* Método HTTP and Recurso: a label over a select field, as wide as their longest choice. */
+.api-wiki__filter {
+  display: grid;
+  gap: var(--space-4);
+  flex: 0 1 220px;
+  min-width: 0;
+}
+/* A list's own search box keeps its look. */
+.api-wiki__filters input:not(.search-picker__search),
+.api-wiki__filters .select-field {
   width: 100%;
   height: 36px;
   padding: 0 var(--space-6);

@@ -7,6 +7,8 @@
 // is optional: Reabrir with nothing chosen reopens without one. Cancelar (or Esc) reopens nothing;
 // after a drop, the card goes back to where it was.
 //
+// Quadro and "Voltar para" are searchable selects (SelectField.tsx).
+//
 // Moves happen on the board, in the task tab and in the task window, so the dialog lives once,
 // above every screen (like the delivery prompt): `ReopenPromptProvider` shows it and
 // `useAskReopen()` asks, answering with the stage and the reason, or null when cancelled.
@@ -22,6 +24,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SelectField, type SelectChoice } from './SelectField.js';
 import { useModal } from './useModal.js';
 import { api } from '../api.js';
 
@@ -150,60 +153,33 @@ function ReopenDialog({
           {relocating && (
             <>
               {options.boards.length === 0 && <p role="status">{t('reopen.noOpenBoards')}</p>}
-              <label className="form-field">
-                {t('reopen.board')}
-                <select
-                  className="input"
-                  value={boardId}
-                  onChange={(event) => {
-                    const id = event.target.value;
-                    setBoardId(id);
-                    setStageId(
-                      options.boards.find((board) => board.id === id)?.stages[0]?.id ?? '',
-                    );
-                  }}
-                >
-                  <option value="">{t('reopen.chooseBoard')}</option>
-                  {options.boards.map((board) => (
-                    <option key={board.id} value={board.id}>
-                      {board.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="form-field">
-                {t('reopen.backTo')}
-                <select
-                  className="input"
-                  value={stageId}
-                  disabled={!destination}
-                  onChange={(event) => setStageId(event.target.value)}
-                >
-                  {!destination && <option value="">{t('reopen.chooseBoard')}</option>}
-                  {destination?.stages.map((stage) => (
-                    <option key={stage.id} value={stage.id}>
-                      {stage.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <LabelledSelect
+                label={t('reopen.board')}
+                value={boardId}
+                choices={choicesOf(options.boards)}
+                placeholder={t('reopen.chooseBoard')}
+                onChange={(id) => {
+                  setBoardId(id);
+                  setStageId(options.boards.find((board) => board.id === id)?.stages[0]?.id ?? '');
+                }}
+              />
+              <LabelledSelect
+                label={t('reopen.backTo')}
+                value={stageId}
+                choices={choicesOf(destination?.stages ?? [])}
+                placeholder={t('reopen.chooseBoard')}
+                disabled={!destination}
+                onChange={setStageId}
+              />
             </>
           )}
           {!relocating && 'choices' in to && (
-            <label className="form-field">
-              {t('reopen.backTo')}
-              <select
-                className="input"
-                value={stageId}
-                onChange={(event) => setStageId(event.target.value)}
-              >
-                {to.choices.map((stage) => (
-                  <option key={stage.id} value={stage.id}>
-                    {stage.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <LabelledSelect
+              label={t('reopen.backTo')}
+              value={stageId}
+              choices={choicesOf(to.choices)}
+              onChange={setStageId}
+            />
           )}
           <label className="form-field">
             {t('reopen.reason')}
@@ -226,5 +202,44 @@ function ReopenDialog({
         </div>
       </form>
     </dialog>
+  );
+}
+
+/** Boards or stages as the choices of a select. */
+function choicesOf(places: readonly { id: string; name: string }[]): SelectChoice[] {
+  return places.map((place) => ({ value: place.id, label: place.name }));
+}
+
+/** A searchable select under its label, as the dialog's other fields are. */
+function LabelledSelect({
+  label,
+  value,
+  choices,
+  placeholder,
+  disabled = false,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  choices: readonly SelectChoice[];
+  placeholder?: string;
+  disabled?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const fieldId = useId();
+  return (
+    // A div, not a wrapping label: a click on an option inside a label would reopen the list.
+    <div className="form-field">
+      <label htmlFor={fieldId}>{label}</label>
+      <SelectField
+        id={fieldId}
+        label={label}
+        value={value}
+        choices={choices}
+        placeholder={placeholder}
+        disabled={disabled}
+        onChange={onChange}
+      />
+    </div>
   );
 }

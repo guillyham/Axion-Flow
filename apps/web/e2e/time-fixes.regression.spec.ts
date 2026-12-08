@@ -6,7 +6,7 @@
 // Each look is checked in both themes, with the contrast rule.
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { pickIn } from './support/pickers.js';
+import { pickerField, pickIn } from './support/pickers.js';
 import { lowContrast } from './support/contrast.js';
 import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
@@ -141,13 +141,15 @@ for (const theme of ['dark', 'light'] as const) {
     await page.getByRole('button', { name: 'Ajustar este dia' }).click();
     const dialog = page.getByRole('dialog', { name: 'Ajustar registros' });
     await dialog.getByRole('button', { name: `Adicionar horas na tarefa ${task.number}` }).click();
-    await dialog.getByLabel('Etapa', { exact: true }).click();
+    await pickerField(dialog, 'Etapa').click();
     const list = dialog.getByRole('listbox', { name: 'Etapa' });
     await expect(list.getByRole('option')).toHaveCount(board.stages.length);
     for (const stage of board.stages) {
       await expect(list.getByRole('option', { name: stage.name, exact: true })).toBeInViewport();
     }
-    await expect(dialog.getByRole('textbox', { name: 'Buscar', exact: true })).toBeInViewport();
+    await expect(
+      dialog.getByRole('combobox', { name: 'Digite para procurar...', exact: true }),
+    ).toBeInViewport();
     await expect.poll(() => lowContrast(page), { message: `contrast, ${theme}` }).toEqual([]);
     await dialog.screenshot({ path: screenshot(`stages-${theme}`) });
   });

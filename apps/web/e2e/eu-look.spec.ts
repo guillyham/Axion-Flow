@@ -5,6 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
+import { pickerField } from './support/pickers.js';
 import { logIn, people, postTask, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
@@ -67,12 +68,13 @@ test('Eu and Perfis, dark and light, every state', async ({ page }) => {
     await expect(forMe.getByText(TASKS[2]!.title)).toBeVisible();
     await shoot(page, `eu-${theme}`);
 
-    await page.getByRole('button', { name: 'Situação', exact: true }).click();
+    await pickerField(page.locator('body'), 'Situação').click();
     await expect(page.getByRole('listbox', { name: 'Situação', exact: true })).toBeVisible();
     await shoot(page, `eu-situation-${theme}`);
     await page.keyboard.press('Escape');
 
-    await page.getByRole('button', { name: 'Ordenar' }).click();
+    await pickerField(page.locator('body'), 'Ordenar').click();
+    await expect(page.getByRole('listbox', { name: 'Ordenar', exact: true })).toBeVisible();
     await shoot(page, `eu-sort-${theme}`);
     await page.keyboard.press('Escape');
 
@@ -101,7 +103,7 @@ test('Eu and Perfis, dark and light, every state', async ({ page }) => {
       .getByRole('button', { name: /^Adicionar horas na tarefa/ })
       .nth(1)
       .click();
-    await dialog.getByLabel('Etapa', { exact: true }).click();
+    await pickerField(dialog, 'Etapa').click();
     await expect(dialog.getByRole('listbox', { name: 'Etapa' })).toBeVisible();
     await shoot(page, `eu-adj-editing-${theme}`);
     await page.keyboard.press('Escape');

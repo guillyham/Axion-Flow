@@ -336,6 +336,16 @@ function filterForm(overrides: Partial<Parameters<typeof CustomReportFilterForm>
   );
 }
 
+/** Opens a select field's list, reads its choices and closes it again. */
+async function choicesOf(label: string): Promise<(string | null)[]> {
+  await click(field(label));
+  const choices = [...container.querySelectorAll('[role="option"]')].map(
+    (option) => option.textContent,
+  );
+  await click(field(label));
+  return choices;
+}
+
 function input(label: string): HTMLInputElement {
   const found = container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
   if (!found) throw new Error(`no input ${label}`);
@@ -347,15 +357,10 @@ test('each WHERE condition shows as its filter, starting at the script values', 
 
   expect(input('Entregue em: de').value).toBe('2026-12-01');
   expect(input('Entregue em: até').type).toBe('date');
-  expect(field('Situação').value).toBe('Entregue');
-  expect([...container.querySelectorAll('option')].map((option) => option.textContent)).toEqual([
-    'Todos',
-    'A fazer',
-    'Entregue',
-    'Consultar na tela',
-    'Excel',
-    'CSV',
-  ]);
+  expect(field('Situação').textContent).toBe('Entregue');
+  expect(await choicesOf('Situação')).toEqual(['Todos', 'A fazer', 'Entregue']);
+  expect(field('Formato').textContent).toBe('Consultar na tela');
+  expect(await choicesOf('Formato')).toEqual(['Consultar na tela', 'Excel', 'CSV']);
   expect(button('Remover Sprint 1')).toBeDefined();
   expect(field('Título').value).toBe('%login%');
 });

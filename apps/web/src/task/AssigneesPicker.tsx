@@ -3,6 +3,8 @@
 // shows their name ("Você" for oneself), as the prototype's Responsável does. The + lists the
 // people who see the board to tick or untick; every change saves the whole list at once. Without
 // `canChange` (someone who may not edit the task, or cannot open its board) there is no +.
+// As every select (owner rule 2026-12-08), the list has a search box on top (PeopleMenuSearch.tsx);
+// it hangs under the + (task.css), so it always opens downwards.
 import type { TaskResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -10,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { Avatar } from './Avatar.js';
 import { boardPeopleQuery, meQuery, usersQuery } from '../queries.js';
 import { assignablePeople, withAssignee, withoutAssignee } from './assignees.js';
+import { PeopleMenuSearch, peopleMatching } from '../components/PeopleMenuSearch.js';
 import { usePopover } from './usePopover.js';
 import { AssigneeCapacity } from '../capacity/AssigneeCapacity.js';
 
@@ -29,6 +32,8 @@ export function AssigneesPicker({
   const assignedIds = task.assignees.map((person) => person.id);
   const seeing = useQuery({ ...boardPeopleQuery(task.boardId), enabled: task.canOpenBoard });
   const offered = assignablePeople(users.data ?? [], seeing.data?.userIds ?? [], assignedIds);
+  const [search, setSearch] = useState('');
+  const listed = peopleMatching(offered, search);
 
   // The list as just ticked here, until the task's own list changes. The task's new list reaches
   // this component a moment after the click, and React puts a controlled checkbox back to its
@@ -80,7 +85,10 @@ export function AssigneesPicker({
           aria-label={t('assignees.add')}
           title={t('assignees.add')}
           aria-expanded={picker.open}
-          onClick={() => picker.setOpen(!picker.open)}
+          onClick={() => {
+            setSearch('');
+            picker.setOpen(!picker.open);
+          }}
         >
           +
         </button>
@@ -88,8 +96,12 @@ export function AssigneesPicker({
       {canChange && picker.open && (
         <fieldset className="people-menu">
           <legend className="visually-hidden">{t('assignees.choose')}</legend>
+          <PeopleMenuSearch value={search} onChange={setSearch} />
           {offered.length === 0 && <p className="notice">{t('assignees.nobody')}</p>}
-          {offered.map((person) => (
+          {offered.length > 0 && listed.length === 0 && (
+            <p className="notice">{t('picker.noMatch')}</p>
+          )}
+          {listed.map((person) => (
             <label key={person.id} className="people-menu__item">
               <input
                 type="checkbox"

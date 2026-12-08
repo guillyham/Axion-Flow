@@ -4,6 +4,7 @@
 // like any column once its tasks have moved out. A board keeps one open column, where new tasks
 // land when nobody picks a column.
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickerField } from './support/pickers.js';
 import { getJson, logIn, postJson, postTask, seed } from './support/session.js';
 
 type Stage = { id: string; name: string; isFixed: boolean; timeBehaviour: string };
@@ -67,11 +68,11 @@ test('the Backlog is renamed from Editar coluna, and stays first, compact and no
   await menu.getByRole('menuitem', { name: 'Editar coluna' }).click();
   const dialog = page.getByRole('dialog', { name: 'Editar coluna Backlog' });
   const name = dialog.getByRole('textbox', { name: 'Nome da coluna' });
-  const kind = dialog.getByRole('combobox', { name: 'Tipo da coluna' });
+  const kind = pickerField(dialog, 'Tipo da coluna');
   await expect(kind).toBeDisabled();
   // A name that suggests another type for other columns does not change the Backlog's.
   await name.fill('Pausada');
-  await expect(kind).toHaveValue('not_counting');
+  await expect(kind).toHaveText('Não conta tempo');
   await name.fill('Entrada');
   await dialog.getByRole('button', { name: 'Salvar' }).click();
   await expect(dialog).toHaveCount(0);

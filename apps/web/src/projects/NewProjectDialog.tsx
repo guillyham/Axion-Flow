@@ -1,12 +1,13 @@
 // Novo projeto, from Todos os projetos: its name, its client (the active ones), and when it starts
-// and should be delivered. Saving opens the new project's page.
+// and should be delivered. Saving opens the new project's page. Cliente is the app's searchable
+// select (SelectField.tsx); the form asks for one before Criar projeto can be pressed.
 import type { CreateProjectBody } from '@rr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField } from '../components/SelectField.js';
 import { useModal } from '../components/useModal.js';
 import { clientsQuery, keys } from '../queries.js';
 
@@ -16,6 +17,7 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const modal = useModal(onClose);
   const headingId = useId();
+  const clientFieldId = useId();
   const clients = useQuery(clientsQuery);
   const [name, setName] = useState('');
   const [clientId, setClientId] = useState('');
@@ -44,6 +46,7 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
     });
   };
   const activeClients = (clients.data ?? []).filter((client) => client.isActive);
+  const clientChoices = activeClients.map((client) => ({ value: client.id, label: client.name }));
 
   return (
     <dialog
@@ -70,21 +73,18 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
               onChange={(event) => setName(event.target.value)}
             />
           </label>
-          <label className="form-field">
-            {t('projects.newDialog.client')}
-            <SelectBox
-              required
+          {/* A div, not a wrapping label: a click on the open list must not reach the field. */}
+          <div className="form-field">
+            <label htmlFor={clientFieldId}>{t('projects.newDialog.client')}</label>
+            <SelectField
+              id={clientFieldId}
+              label={t('projects.newDialog.client')}
               value={clientId}
-              onChange={(event) => setClientId(event.target.value)}
-            >
-              <option value="">{t('projects.newDialog.chooseClient')}</option>
-              {activeClients.map((client) => (
-                <option key={client.id} value={client.id}>
-                  {client.name}
-                </option>
-              ))}
-            </SelectBox>
-          </label>
+              choices={clientChoices}
+              placeholder={t('projects.newDialog.chooseClient')}
+              onChange={setClientId}
+            />
+          </div>
           <div className="project-dialog__dates">
             <label className="form-field">
               {t('projects.newDialog.startsOn')}

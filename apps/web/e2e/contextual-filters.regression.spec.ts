@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { logIn, postJson, postTask, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 import { openFilters } from './support/filters.js';
+import { pickerField, pickIn } from './support/pickers.js';
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Filtros', exact: true });
 
@@ -16,12 +17,8 @@ test('Eu search and ordering are immediately accessible with advanced filters co
   const search = page.getByRole('textbox', { name: 'Buscar nas suas tarefas' });
   await expect(search).toBeVisible();
   await search.fill('Busca rápida de tarefas');
-  const order = page.getByRole('button', { name: 'Ordenar', exact: true });
-  await order.click();
-  await page
-    .getByRole('listbox', { name: 'Ordenar', exact: true })
-    .getByRole('option', { name: 'Data de entrega', exact: true })
-    .click();
+  const order = pickerField(page.locator('body'), 'Ordenar');
+  await pickIn(page.locator('body'), 'Ordenar', 'Data de entrega');
   await expect(order).toHaveText('Data de entrega');
   await expect(search).toHaveValue('Busca rápida de tarefas');
   await expect(collapsed).toBeVisible();
@@ -44,13 +41,15 @@ test('quick controls stay visible while advanced filters start collapsed and cle
   }
   await page.goto(`/projetos/${project.id}?tab=tasks`);
   await expect(page.getByRole('complementary', { name: 'Filtros, recolhidos' })).toBeVisible();
-  await expect(page.getByLabel('Filtro', { exact: true })).toHaveValue('open');
+  await expect(pickerField(page.locator('body'), 'Filtro')).toHaveText('Abertas');
   const search = page.getByRole('searchbox', { name: 'Buscar tarefas do projeto' });
   await search.fill('Alpha');
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await openFilters(page);
   await expect(panel(page).locator('.filters__count')).toHaveText('2 ativos');
-  await expect(page.locator('.list-toolbar input, .list-toolbar select')).toHaveCount(2);
+  await expect(
+    page.locator('.list-toolbar input, .list-toolbar button[role="combobox"]'),
+  ).toHaveCount(2);
   await panel(page).getByRole('button', { name: 'Recolher filtros' }).click();
   await page.getByRole('button', { name: /^Expandir filtros/ }).click();
   await expect(search).toHaveValue('Alpha');
@@ -59,7 +58,7 @@ test('quick controls stay visible while advanced filters start collapsed and cle
     .getByRole('button', { name: 'Limpar filtros' })
     .click();
   await expect(search).toHaveValue('');
-  await expect(page.getByLabel('Filtro', { exact: true })).toHaveValue('all');
+  await expect(pickerField(page.locator('body'), 'Filtro')).toHaveText('Todas');
   await expect(page.locator('tbody tr')).toHaveCount(2);
   await page.screenshot({ path: 'e2e/screenshots/contextual-filters-project.png' });
 

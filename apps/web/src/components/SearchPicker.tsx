@@ -25,7 +25,8 @@ import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from '
 import { useTranslation } from 'react-i18next';
 import { useFixedMenu } from './PopoverMenu.js';
 import { stepHighlight } from './boardSwitcherList.js';
-import { roomBelow, scrollingAreaAround, windowArea } from './screenPlacement.js';
+import { scrollingAreaAround, windowArea } from './screenPlacement.js';
+import { typesCharacter } from '../shortcuts/shortcuts.js';
 import { Check, ChevronDown } from './icons.js';
 import {
   matchingSections,
@@ -62,17 +63,15 @@ type SearchPickerProps<Option extends PickerOption> = {
   staysInScrollingArea?: boolean;
   /** A field that cannot be changed now (while its choice is being saved). */
   disabled?: boolean;
+  /** The id of a hint under the field that screen readers read with it. */
+  describedBy?: string;
+  /** The form found the field's choice missing or wrong (aria-invalid). */
+  invalid?: boolean;
   /** The field's look instead of a full-width input box (a chip, a place in a header). */
   fieldClassName?: string;
   /** An icon before the field's value. */
   fieldIcon?: ReactNode;
 };
-
-/**
- * Room for the search box and a few options. A field with less room below is scrolled up before
- * its list opens there.
- */
-const ROOM_WANTED_BELOW = 240;
 
 /** The list's narrowest width; under a wider field it takes the field's width. */
 const FIXED_LIST_MIN_WIDTH = 340;
@@ -90,6 +89,8 @@ export function SearchPicker<Option extends PickerOption>({
   iconButton,
   staysInScrollingArea = false,
   disabled = false,
+  describedBy,
+  invalid = false,
   fieldClassName = 'input new-task__select search-picker__field',
   fieldIcon,
 }: SearchPickerProps<Option>) {
@@ -121,17 +122,8 @@ export function SearchPicker<Option extends PickerOption>({
     document.getElementById(highlightedOptionId)?.scrollIntoView({ block: 'nearest' });
   }, [highlightedOptionId]);
 
-  /** Moves a field too near the bottom of what it scrolls in up, so its list has room below. */
-  const makeRoomBelow = () => {
-    const field = popover.button.current;
-    if (!field) return;
-    if (roomBelow(field.getBoundingClientRect(), listArea()) >= ROOM_WANTED_BELOW) return;
-    field.scrollIntoView({ block: 'center' });
-  };
-
   /** Opens on the chosen option, so the list starts where the field is; `search` already typed. */
   const open = (search = '') => {
-    makeRoomBelow();
     const fieldWidth = popover.button.current?.offsetWidth ?? 0;
     setListWidth(Math.max(fieldWidth, FIXED_LIST_MIN_WIDTH));
     setQuery(search);
@@ -156,7 +148,7 @@ export function SearchPicker<Option extends PickerOption>({
       open();
       return;
     }
-    if (isTypedLetter(event)) {
+    if (typesCharacter(event)) {
       event.preventDefault();
       open(event.key);
     }
@@ -241,6 +233,8 @@ export function SearchPicker<Option extends PickerOption>({
           data-empty={chosen === null || undefined}
           aria-labelledby={labelId ? `${labelId} ${valueId}` : undefined}
           aria-label={labelId ? undefined : label}
+          aria-describedby={describedBy}
+          aria-invalid={invalid || undefined}
           disabled={disabled}
           aria-haspopup="listbox"
           aria-expanded={popover.open}
@@ -259,7 +253,9 @@ export function SearchPicker<Option extends PickerOption>({
         <div
           className="search-picker__popover"
           ref={popover.list}
-          style={{ ...popover.placement, width: listWidth }}
+          // Only the options scroll, inside the room left below the field: the search box on top
+          // stays in sight however short that room is.
+          style={{ ...popover.placement, width: listWidth, overflowY: 'hidden' }}
         >
           <input
             type="text"
@@ -293,15 +289,6 @@ export function SearchPicker<Option extends PickerOption>({
       )}
     </div>
   );
-}
-
-/**
- * A key that types a character (not Space, which opens the list as a click does, nor a shortcut
- * with Ctrl, Alt or ⌘): it starts the search.
- */
-function isTypedLetter(event: KeyboardEvent): boolean {
-  if (event.ctrlKey || event.altKey || event.metaKey) return false;
-  return event.key.length === 1 && event.key !== ' ';
 }
 
 /** A section of the list: under its bold heading, or loose when it has none. */

@@ -3,6 +3,7 @@
 // once through the API with a word ("Listagem") no other spec uses, so a search for it shows only
 // these: 32 tasks, two delivered, one with time today and in a project of a client.
 import { expect, test, type Page } from '@playwright/test';
+import { pickIn } from './support/pickers.js';
 import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 const SEARCH = 'Listagem e2e';
@@ -121,14 +122,14 @@ test('the filter shows the open or the delivered tasks, a delivered row dimmed',
   await page.goto(`/tarefas?search=${encodeURIComponent(SEARCH)}`);
   await expect(rangeOf(page)).toHaveText('1-30 de 32 tarefas');
 
-  await page.getByLabel('Filtro', { exact: true }).selectOption({ label: 'Entregues' });
+  await pickIn(page.locator('body'), 'Filtro', 'Entregues');
   await expect(rangeOf(page)).toHaveText('1-2 de 2 tarefas');
   const rows = page.locator('tbody tr');
   await expect(rows.first()).toHaveAttribute('data-delivered', 'true');
   await expect(rows.first()).toContainText('Entregue');
   await expect(page).toHaveURL(/filter=delivered/);
 
-  await page.getByLabel('Filtro', { exact: true }).selectOption({ label: 'Abertas' });
+  await pickIn(page.locator('body'), 'Filtro', 'Abertas');
   await expect(rangeOf(page)).toHaveText('1-30 de 30 tarefas');
   await expect(page.locator('tbody tr[data-delivered="true"]')).toHaveCount(0);
 });
@@ -137,11 +138,11 @@ test('Subtarefas keeps only the main tasks or only the subtasks', async ({ page 
   await page.goto(`/tarefas?search=${encodeURIComponent(SEARCH)}`);
 
   // None of these tasks is a chain's follow-up.
-  await page.getByLabel('Subtarefas').selectOption({ label: 'Só subtarefas' });
+  await pickIn(page.locator('body'), 'Subtarefas', 'Só subtarefas');
   await expect(rangeOf(page)).toHaveText('0 de 0 tarefas');
   await expect(page.getByText('Nenhuma tarefa encontrada.')).toBeVisible();
 
-  await page.getByLabel('Subtarefas').selectOption({ label: 'Só tarefas principais' });
+  await pickIn(page.locator('body'), 'Subtarefas', 'Só tarefas principais');
   await expect(rangeOf(page)).toHaveText('1-30 de 32 tarefas');
   await expect(page).toHaveURL(/subtasks=main/);
 });

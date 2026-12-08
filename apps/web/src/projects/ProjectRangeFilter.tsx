@@ -1,4 +1,6 @@
-// A compact date/number range keeps invalid drafts local until both bounds are valid.
+// A compact date/number range keeps invalid drafts local until both bounds are valid. A field that
+// may be blank also asks whether it has a value at all (Qualquer valor, Com valor, Sem valor), in
+// the app's searchable select (SelectField.tsx).
 import {
   projectDateRange,
   projectNumberRange,
@@ -7,10 +9,13 @@ import {
 } from '@rr/shared';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField } from '../components/SelectField.js';
 
 type RangeValue = ProjectDateRange & ProjectNumberRange;
 type Draft = { lower: string; upper: string; presence: string };
+
+/** Whether the field must have a value: either way, only with one, or only without. */
+const PRESENCES = ['any', 'filled', 'empty'] as const;
 
 function draftOf(value: RangeValue, kind: 'date' | 'number'): Draft {
   let presence = 'any';
@@ -73,6 +78,10 @@ export function ProjectRangeFilter({
     }
   };
   const valid = parseDraft(draft, kind).success;
+  const presenceChoices = PRESENCES.map((presence) => ({
+    value: presence,
+    label: t(`projects.fieldFilters.${presence}`),
+  }));
   const boundLabels =
     kind === 'date' ? { lower: 'from', upper: 'to' } : { lower: 'minimum', upper: 'maximum' };
   return (
@@ -96,17 +105,12 @@ export function ProjectRangeFilter({
       </summary>
       <div className="project-filter-range__body">
         {nullable && (
-          <SelectBox
-            aria-label={t('projects.fieldFilters.presenceLabel', { field: label })}
+          <SelectField
+            label={t('projects.fieldFilters.presenceLabel', { field: label })}
             value={draft.presence}
-            onChange={(event) => edit({ presence: event.target.value })}
-          >
-            {['any', 'filled', 'empty'].map((option) => (
-              <option key={option} value={option}>
-                {t(`projects.fieldFilters.${option}`)}
-              </option>
-            ))}
-          </SelectBox>
+            choices={presenceChoices}
+            onChange={(presence) => edit({ presence })}
+          />
         )}
         {draft.presence !== 'empty' && (
           <div className="project-filter-range__bounds">

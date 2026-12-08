@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api.js';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField } from '../components/SelectField.js';
 import { emailSettingsQuery, keys } from '../queries.js';
 import {
   bodyFrom,
@@ -89,21 +89,10 @@ function EmailSettingsForm({ saved }: { saved: EmailSettingsResponse }) {
               onChange={(event) => set({ port: event.target.value })}
             />
           </Field>
-          <Field label={t('settings.email.security')}>
-            <SelectBox
-              value={draft.security}
-              onChange={(event) => {
-                const security = event.target.value as EmailSettingsDraft['security'];
-                set({ security, port: String(USUAL_PORT[security]) });
-              }}
-            >
-              {smtpSecurities.map((security) => (
-                <option key={security} value={security}>
-                  {t(`settings.email.securities.${security}`)}
-                </option>
-              ))}
-            </SelectBox>
-          </Field>
+          <SecurityField
+            value={draft.security}
+            onChange={(security) => set({ security, port: String(USUAL_PORT[security]) })}
+          />
           <Field label={t('settings.email.username')} wide>
             <input
               className="input"
@@ -191,6 +180,36 @@ function Field({ label, wide, children }: { label: string; wide?: boolean; child
       <span className="stacked-field__label">{label}</span>
       {children}
     </label>
+  );
+}
+
+/**
+ * Segurança, a searchable select (SelectField.tsx) that also offers its usual port. Its caption is
+ * a span in a div, not a <label> around the field as in Field: that label would click the field
+ * again when an option of its list is clicked, opening the list once more.
+ */
+function SecurityField({
+  value,
+  onChange,
+}: {
+  value: EmailSettingsDraft['security'];
+  onChange: (security: EmailSettingsDraft['security']) => void;
+}) {
+  const { t } = useTranslation();
+  const choices = smtpSecurities.map((security) => ({
+    value: security,
+    label: t(`settings.email.securities.${security}`),
+  }));
+  return (
+    <div className="stacked-field settings-email__field">
+      <span className="stacked-field__label">{t('settings.email.security')}</span>
+      <SelectField
+        label={t('settings.email.security')}
+        value={value}
+        choices={choices}
+        onChange={(chosen) => onChange(chosen as EmailSettingsDraft['security'])}
+      />
+    </div>
   );
 }
 

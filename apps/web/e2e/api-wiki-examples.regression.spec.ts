@@ -1,5 +1,6 @@
 // Portable collection downloads and endpoint examples are generated from the live contract.
 import { expect, test } from '@playwright/test';
+import { filterReference } from './support/api-wiki.js';
 import { logIn, seed, getJson } from './support/session.js';
 import type { OpenApiDocument } from '../src/api-wiki/openApi.js';
 
@@ -69,11 +70,10 @@ test('endpoint cURL examples are copyable and distinguish JSON, uploads and sess
       value: { writeText: async (value: string) => sessionStorage.setItem('copied-call', value) },
     }),
   );
-  const method = page.getByRole('combobox', { name: 'Método HTTP' });
-  const resource = page.getByRole('combobox', { name: 'Recurso' });
+  const reference = page.locator('#api-reference');
   const search = page.getByRole('searchbox', { name: 'Buscar endpoint' });
-  await resource.selectOption('tasks');
-  await method.selectOption('post');
+  await filterReference(reference, 'Recurso', 'Tarefas');
+  await filterReference(reference, 'Método HTTP', 'POST');
   const task = page
     .locator('.api-wiki__endpoint')
     .filter({ has: page.locator('summary > code').getByText('/api/v1/tasks', { exact: true }) });
@@ -103,7 +103,7 @@ test('endpoint cURL examples are copyable and distinguish JSON, uploads and sess
     upload.getByRole('region', { name: 'Exemplo de chamada' }).locator('pre'),
   ).toContainText("--form 'file=@/caminho/arquivo'");
   await search.fill('api-credentials');
-  await resource.selectOption('me');
+  await filterReference(reference, 'Recurso', 'Meu perfil');
   const session = page.locator('.api-wiki__endpoint');
   await session.locator('summary').first().click();
   await expect(

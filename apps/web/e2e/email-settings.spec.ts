@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 // By path, not @rr/api: Playwright only maps .js to .ts outside node_modules.
 import { startFakeSmtpServer, type FakeSmtpServer } from '../../api/src/test/fake-smtp-server.js';
 import { lowContrast } from './support/contrast.js';
+import { pickerField, pickIn } from './support/pickers.js';
 import { logIn, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
@@ -67,7 +68,7 @@ test('an admin saves the gateway; after a reload it shows again with "Senha salv
 
   await tab.getByLabel('Ativado: enviar e-mails por este servidor').check();
   await tab.getByLabel('Servidor (host)').fill('127.0.0.1');
-  await tab.getByLabel('Segurança').selectOption({ label: 'Nenhuma' });
+  await pickIn(tab, 'Segurança', 'Nenhuma');
   await tab.getByLabel('Porta').fill(String(smtp.port));
   await tab.getByLabel('Usuário').fill(SMTP_USERNAME);
   await tab.getByLabel('Nome do remetente').fill('RR');
@@ -79,7 +80,7 @@ test('an admin saves the gateway; after a reload it shows again with "Senha salv
   const again = await openEmailTab(page);
   await expect(again.getByLabel('Servidor (host)')).toHaveValue('127.0.0.1');
   await expect(again.getByLabel('Porta')).toHaveValue(String(smtp.port));
-  await expect(again.getByLabel('Segurança')).toHaveValue('none');
+  await expect(pickerField(again, 'Segurança')).toHaveText('Nenhuma');
   await expect(again.getByLabel('Responder para (opcional)')).toHaveValue('suporte@empresa.test');
   await expect(again.getByText('Senha salva')).toBeVisible();
   await expect(again.getByLabel('Nova senha')).toHaveValue('');

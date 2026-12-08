@@ -1,9 +1,10 @@
 // Meu perfil › Perfil: the photo in a column on the left, and beside it Nome, E-mail and Língua
 // (owner pick B, 2026-12-03: the photo sits with the fields it belongs to, not apart above them).
+// Língua is the app's searchable select (SelectField.tsx).
 import { APP_LOCALES } from '@rr/shared';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField } from '../components/SelectField.js';
 import { PhotoField, type PhotoChoice } from './PhotoField.js';
 import type { ProfileDraft } from './profileForm.js';
 
@@ -24,6 +25,10 @@ export function IdentityFields({
 }) {
   const { t } = useTranslation();
   const ids = { name: useId(), email: useId(), language: useId() };
+  const languageChoices = APP_LOCALES.map((locale) => ({
+    value: locale,
+    label: t(`profile.languages.${locale}`),
+  }));
   return (
     <div className="profile-identity">
       <PhotoField
@@ -64,17 +69,13 @@ export function IdentityFields({
           <label className="profile-field__label" htmlFor={ids.language}>
             {t('profile.language')}
           </label>
-          <SelectBox
+          <SelectField
             id={ids.language}
+            label={t('profile.language')}
             value={draft.locale}
-            onChange={(event) => onChange({ locale: event.target.value as ProfileDraft['locale'] })}
-          >
-            {APP_LOCALES.map((locale) => (
-              <option key={locale} value={locale}>
-                {t(`profile.languages.${locale}`)}
-              </option>
-            ))}
-          </SelectBox>
+            choices={languageChoices}
+            onChange={(locale) => onChange({ locale: locale as ProfileDraft['locale'] })}
+          />
         </div>
       </div>
     </div>

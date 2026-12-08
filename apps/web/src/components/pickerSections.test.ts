@@ -46,3 +46,17 @@ describe('matchingSections with a group name', () => {
     expect(matchingSections(accented, 'informatica sao')).toEqual(accented);
   });
 });
+
+describe('matchingSections with several words', () => {
+  it('finds an option whose words are apart, in any order', () => {
+    expect(matchingSections(sections, 'usuario manual').map((found) => found.options)).toEqual([
+      [option('2', 'Manual do Usuário')],
+    ]);
+  });
+
+  it("matches words split between the group's name and the option's", () => {
+    expect(matchingSections(sections, 'beta lgpd')).toEqual([
+      { heading: 'Cliente Beta', options: [option('4', 'LGPD')] },
+    ]);
+  });
+});

@@ -227,9 +227,32 @@ function steps() {
 
 const hours = (type: string) =>
   container.querySelector<HTMLInputElement>(`input[aria-label="Horas de ${type}"]`)!;
-const goesTo = () => container.querySelector<HTMLSelectElement>('.planning__target select')!;
+// "Vai para" and "Projeto" are searchable selects (SelectField): a field showing the choice, and a
+// list of options it opens.
+const goesTo = () =>
+  container.querySelector<HTMLButtonElement>('.planning__target [role="combobox"]')!;
 const projectSelect = () =>
-  container.querySelector<HTMLSelectElement>('.planning__target--project select')!;
+  container.querySelector<HTMLButtonElement>('.planning__target--project [role="combobox"]')!;
+
+/** The options the field lists, in order, with the group each one sits under. */
+async function listedChoices(field: HTMLButtonElement) {
+  await click(field);
+  const options = [...container.querySelectorAll('[role="option"]')].map((option) => ({
+    name: option.textContent,
+    group: option.closest('[role="group"]')?.querySelector('.search-picker__heading')?.textContent,
+  }));
+  await click(field);
+  return options;
+}
+
+/** Opens the field and picks the option named `name`. */
+async function choose(field: HTMLButtonElement, name: string) {
+  await click(field);
+  const option = [...container.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (candidate) => candidate.textContent === name,
+  );
+  await click(option!);
+}
 const personButton = (type: string) =>
   container.querySelector<HTMLButtonElement>(`button[aria-label^="Quem faz ${type}:"]`)!;
 
@@ -270,7 +293,7 @@ test('one list: the heading, Vai para, the main task, each step with its person 
   expect(container.querySelector('h2')!.textContent).toBe(
     'Tarefas encadeadas · quem faz e horas da planning · criadas ao entregar esta tarefa',
   );
-  expect(goesTo().selectedOptions[0]!.textContent).toBe('Sprint atual (Sprint 161)');
+  expect(goesTo().textContent).toBe('Sprint atual (Sprint 161)');
   expect(container.querySelector('.chain__item .chain__head')!.textContent).toBe(
     '#64233 123 esta tarefa',
   );
@@ -362,6 +385,25 @@ test('the person list says each person’s free hours on the sprint the step goe
   expect(hours).toEqual(['', '15h livres', '1h livres · excede em 9h']);
 });
 
+// Owner rule 2026-12-08: every select searches. Quem faz picks one person from the board's people.
+test('the Quem faz list searches its people, ignoring case and accents', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([120, 60, null]));
+  await show(noChainTask);
+  await click(personButton('Implementação Web'));
+
+  const search = container.querySelector<HTMLInputElement>('.chain__people input[type="search"]')!;
+  expect(search).toBe(document.activeElement);
+  await typeHours(search, 'RAFAÉL');
+  const names = [...container.querySelectorAll('.chain__people-name')].map(
+    (name) => name.textContent,
+  );
+  expect(names).toEqual(['Rafael Dias']);
+
+  await typeHours(search, 'ninguém com esse nome');
+  expect(container.querySelectorAll('.chain__people-name')).toHaveLength(0);
+  expect(container.querySelector('.chain__people')!.textContent).toContain('Nada encontrado.');
+});
+
 test('a row’s hours are saved on their own when the box is left', async () => {
   vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([120, 60, null]));
   vi.mocked(api.setPlannedEstimate).mockResolvedValue(planningWith([120, 60, 90]));
@@ -425,15 +467,9 @@ test('the task may go to another board than the rule’s, and back', async () =>
   await show(noChainTask);
 
   // Its own board, the rule's target (the first option already) and a locked board are not offered.
-  expect([...goesTo().options].map((option) => option.textContent)).toEqual([
-    'Sprint atual (Sprint 161)',
-    'Sprint 162',
-  ]);
-  await act(async () => {
-    goesTo().value = SPRINT_162;
-    goesTo().dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  await settle();
+  const names = (await listedChoices(goesTo())).map((option) => option.name);
+  expect(names).toEqual(['Sprint atual (Sprint 161)', 'Sprint 162']);
+  await choose(goesTo(), 'Sprint 162');
 
   expect(api.setPlannedTarget).toHaveBeenCalledWith(64233, 'r1', SPRINT_162);
   expect(container.textContent).toContain('Escolhido só para esta tarefa');
@@ -465,7 +501,7 @@ test('once the rule created its task, the steps are a record: tasks, people and 
   vi.mocked(api.visibleTaskLinks).mockResolvedValue({ items: [] });
   await show(noChainTask);
 
-  expect(container.querySelector('select')).toBeNull();
+  expect(container.querySelector('[role="combobox"]')).toBeNull();
   expect(
     [...container.querySelectorAll('.planning__went')].map((line) => line.textContent),
   ).toEqual(['Foi para Sprint 161: #64229', 'Foi para o projeto web build 01']);
@@ -494,7 +530,7 @@ test('someone who may not edit the task reads the plan as text', async () => {
   await show({ ...noChainTask, canEdit: false } as TaskResponse);
 
   expect(container.querySelector('input')).toBeNull();
-  expect(container.querySelector('select')).toBeNull();
+  expect(container.querySelector('[role="combobox"]')).toBeNull();
   expect(container.querySelector('.chain__person-button')).toBeNull();
   expect(container.textContent).toContain('Vai para a sprint atual: Sprint 161');
   expect(container.textContent).toContain('Vai para o projeto 123');
@@ -513,27 +549,18 @@ test('the rule’s task may go to another project than this task’s, and back',
 
   // This task's own project comes first; a closed project is not offered, and there is no
   // "Sem projeto". Each client's projects sit under its name.
-  expect(projectSelect().selectedOptions[0]!.textContent).toBe('Projeto desta tarefa (123)');
-  expect([...projectSelect().options].map((option) => option.textContent)).toEqual([
-    'Projeto desta tarefa (123)',
-    'web build 01',
+  expect(projectSelect().textContent).toBe('Projeto desta tarefa (123)');
+  expect(await listedChoices(projectSelect())).toEqual([
+    { name: 'Projeto desta tarefa (123)', group: undefined },
+    { name: 'web build 01', group: 'Loja' },
   ]);
-  expect(projectSelect().querySelector('optgroup')!.label).toBe('Loja');
-  await act(async () => {
-    projectSelect().value = WEB_BUILD;
-    projectSelect().dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  await settle();
+  await choose(projectSelect(), 'web build 01');
 
   expect(api.setPlannedProject).toHaveBeenCalledWith(64233, 'r1', WEB_BUILD);
-  expect(projectSelect().value).toBe(WEB_BUILD);
+  expect(projectSelect().textContent).toBe('web build 01');
   expect(container.textContent).toContain('Escolhido só para esta tarefa; as Tarefas seguintes');
 
-  await act(async () => {
-    projectSelect().value = '';
-    projectSelect().dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  await settle();
+  await choose(projectSelect(), 'Projeto desta tarefa (123)');
   expect(api.setPlannedProject).toHaveBeenLastCalledWith(64233, 'r1', null);
 });
 
@@ -546,7 +573,7 @@ test('someone who may not edit the task reads the project chosen as text', async
   vi.mocked(api.taskPlanning).mockResolvedValue(chosen);
   await show({ ...noChainTask, canEdit: false } as TaskResponse);
 
-  expect(container.querySelector('select')).toBeNull();
+  expect(container.querySelector('[role="combobox"]')).toBeNull();
   expect(container.textContent).toContain(
     'Vai para o projeto web build 01, escolhido nesta tarefa',
   );

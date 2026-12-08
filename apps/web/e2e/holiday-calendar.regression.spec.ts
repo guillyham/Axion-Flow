@@ -1,6 +1,7 @@
 // Browser coverage of reviewed city imports; local lookup fixtures keep CI independent of providers.
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import { pickerField, pickIn } from './support/pickers.js';
 import { logIn, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
@@ -50,9 +51,9 @@ test('city search populates a calendar, optional dates stay unchecked and import
   const panel = await openCompanySettings(page);
   await panel.getByRole('tab', { name: 'Feriados', exact: true }).click();
   const company = panel.getByRole('region', { name: 'Feriados da empresa' });
-  await company.getByLabel('Ano do calendário').selectOption('2036');
-  await company.getByLabel('Mês do calendário').selectOption('0');
-  await company.getByRole('combobox', { name: 'Estado', exact: true }).selectOption('SP');
+  await pickIn(company, 'Ano do calendário', '2036');
+  await pickIn(company, 'Mês do calendário', 'janeiro');
+  await pickIn(company, 'Estado', 'SP');
   await company.getByRole('combobox', { name: 'Cidade', exact: true }).fill('sao');
   await company.getByRole('option', { name: 'São Paulo · SP' }).click();
   await expect(company.getByRole('table', { name: 'janeiro 2036' })).toBeVisible();
@@ -83,8 +84,8 @@ test('city search populates a calendar, optional dates stay unchecked and import
   await page.reload();
   await openCompanySettings(page);
   await panel.getByRole('tab', { name: 'Feriados', exact: true }).click();
-  await company.getByLabel('Ano do calendário').selectOption('2036');
-  await company.getByLabel('Mês do calendário').selectOption('0');
+  await pickIn(company, 'Ano do calendário', '2036');
+  await pickIn(company, 'Mês do calendário', 'janeiro');
   await expect(
     company.getByRole('button', { name: '25/01/2036 Aniversário da Cidade' }),
   ).toHaveClass(/is-saved/);
@@ -105,7 +106,7 @@ test('city search populates a calendar, optional dates stay unchecked and import
   const cityField = await company
     .getByRole('combobox', { name: 'Cidade', exact: true })
     .boundingBox();
-  const monthField = await company.getByLabel('Mês do calendário').boundingBox();
+  const monthField = await pickerField(company, 'Mês do calendário').boundingBox();
   expect(monthField!.y).toBeGreaterThanOrEqual(cityField!.y + cityField!.height);
   expect(
     await company

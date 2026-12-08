@@ -1,16 +1,17 @@
-// The project page's Configurações: the project's own fields (Nome, Cliente, the two dates), its
-// Visibilidade (ProjectVisibility.tsx), and closing or reopening it. Only people with the "clientes e projetos" switch get
-// this tab (ProjectPage leaves it out for everyone else); the server checks the same switch on
-// every change. The description is still edited in its own tab, Descrição.
+// The project page's Configurações: the project's own fields (Nome, Cliente in the app's
+// searchable select, SelectField.tsx, and the two dates), its Visibilidade
+// (ProjectVisibility.tsx), and closing or reopening it. Only people with the "clientes e
+// projetos" switch get this tab (ProjectPage leaves it out for everyone else); the server checks
+// the same switch on every change. The description is still edited in its own tab, Descrição.
 //
 // Closing a project is the same thing as Arquivar in Configurações › Projetos (`isClosed`): it
 // dates the project ("Data de entrega"), drops it out of the new-task and task project pickers,
 // and keeps its tasks as they are, open ones included.
 import type { ProjectDetailResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField } from '../components/SelectField.js';
 import { formatMomentDay } from '../lists/listDates.js';
 import { clientsQuery } from '../queries.js';
 import { changesFrom, hasChanges } from '../settings/changes.js';
@@ -39,6 +40,7 @@ function ProjectFieldsForm({ project }: { project: ProjectDetailResponse }) {
   const { t } = useTranslation();
   const clients = useQuery(clientsQuery);
   const save = useProjectChange(project.id);
+  const clientFieldId = useId();
   const [name, setName] = useState(project.name);
   const [clientId, setClientId] = useState(project.clientId);
   const [startsOn, setStartsOn] = useState(project.startsOn ?? '');
@@ -52,9 +54,14 @@ function ProjectFieldsForm({ project }: { project: ProjectDetailResponse }) {
   });
   const canSave = hasChanges(changes) && name.trim() !== '' && !save.isPending;
   // Active clients, and the project's own even when it is archived, so the field never goes blank.
-  const choices = (clients.data ?? []).filter(
+  const shownClients = (clients.data ?? []).filter(
     (client) => client.isActive || client.id === project.clientId,
   );
+  // While the clients load, the project's own client is the only choice.
+  const clientChoices =
+    shownClients.length === 0
+      ? [{ value: project.clientId, label: project.clientName }]
+      : shownClients.map((client) => ({ value: client.id, label: client.name }));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -77,17 +84,17 @@ function ProjectFieldsForm({ project }: { project: ProjectDetailResponse }) {
             onChange={(event) => setName(event.target.value)}
           />
         </label>
-        <label className="form-field">
-          {t('projects.settings.client')}
-          <SelectBox value={clientId} onChange={(event) => setClientId(event.target.value)}>
-            {choices.length === 0 && <option value={project.clientId}>{project.clientName}</option>}
-            {choices.map((client) => (
-              <option key={client.id} value={client.id}>
-                {client.name}
-              </option>
-            ))}
-          </SelectBox>
-        </label>
+        {/* A div, not a wrapping label: a click on the open list must not reach the field. */}
+        <div className="form-field">
+          <label htmlFor={clientFieldId}>{t('projects.settings.client')}</label>
+          <SelectField
+            id={clientFieldId}
+            label={t('projects.settings.client')}
+            value={clientId}
+            choices={clientChoices}
+            onChange={setClientId}
+          />
+        </div>
         <div className="project-settings__dates">
           <label className="form-field">
             {t('projects.settings.startsOn')}

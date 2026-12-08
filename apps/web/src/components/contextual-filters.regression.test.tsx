@@ -80,7 +80,9 @@ test('quick status and search stay outside the collapsed panel; header clear can
   expect(container.querySelector<HTMLElement>('.task-list-layout__sidebar')!.hidden).toBe(true);
   expand();
   const sidebar = container.querySelector('.filters:not(.filters--collapsed)')!;
-  expect(container.querySelector('.list-toolbar select')?.getAttribute('class')).toBeTruthy();
+  expect(
+    container.querySelector('.list-toolbar [role="combobox"]')?.getAttribute('class'),
+  ).toBeTruthy();
   expect(sidebar.querySelector('input[aria-label="Buscar tarefas do projeto"]')).toBeNull();
   expect(search).not.toBeNull();
   expect(sidebar.querySelector('.filters__count')!.textContent).toBe('2 ativos');
@@ -166,7 +168,7 @@ test('collapsing and reopening a screen filter preserves a search waiting to be 
   expect(container.querySelector('input[aria-label="Buscar tarefas"]')).toBe(search);
   expect(search.value).toBe('in progress');
   expect(container.querySelector('.filters__count')!.textContent).toBe('1 ativo');
-  expect(container.querySelectorAll('.list-toolbar select')).toHaveLength(2);
+  expect(container.querySelectorAll('.list-toolbar [role="combobox"]')).toHaveLength(2);
 });
 
 test('settings search and archive toggle stay outside task filters', () => {

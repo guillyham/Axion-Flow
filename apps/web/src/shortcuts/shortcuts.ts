@@ -83,6 +83,15 @@ type KeyPress = Pick<
   'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'target'
 >;
 
+/**
+ * A key that types a character: no Ctrl, Alt or ⌘ (a shortcut), and not Space (which presses a
+ * button). On a closed select it starts the list's search (owner rule 2026-12-08, SearchPicker).
+ */
+export function typesCharacter(event: KeyPress): boolean {
+  if (event.ctrlKey || event.altKey || event.metaKey) return false;
+  return event.key.length === 1 && event.key !== ' ';
+}
+
 export function matchesAppShortcut(event: KeyPress, id: string): boolean {
   const shortcut = SHORTCUTS.find((entry) => entry.id === id && entry.group === 'app');
   if (!shortcut || (shortcut.outsideTyping && isTypingIn(event.target))) return false;

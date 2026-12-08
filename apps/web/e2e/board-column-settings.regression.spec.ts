@@ -4,6 +4,7 @@
 // has "Editar coluna" (a modal: name and type; only the name on the Backlog), and Automações warns
 // when a board with rules has no column to deliver to (spec §19, changed 2026-11-29).
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickerField, pickIn } from './support/pickers.js';
 import { getJson, logIn, postJson, postTask, seed, typeId } from './support/session.js';
 
 type Stage = { id: string; name: string; timeBehaviour: string; isAborted: boolean };
@@ -62,10 +63,18 @@ async function openEditColumn(page: Page, stage: string): Promise<Locator> {
   return dialog;
 }
 
-async function addColumn(page: Page, name: string, kind: string): Promise<void> {
+/** What "Tipo da coluna" says for each kind of column (columnKind in pt-BR.json). */
+const KIND_TEXT = {
+  counting: 'Trabalhando: conta tempo',
+  not_counting: 'Não conta tempo',
+  done: 'Entregue: a tarefa é entregue aqui',
+  aborted: 'Abortada: entregue sem as tarefas seguintes',
+} as const;
+
+async function addColumn(page: Page, name: string, kind: keyof typeof KIND_TEXT): Promise<void> {
   await page.getByRole('button', { name: 'Nova coluna' }).click();
   await page.getByRole('textbox', { name: 'Nome da nova coluna' }).fill(name);
-  await page.getByRole('combobox', { name: 'Tipo da nova coluna' }).selectOption(kind);
+  await pickIn(page.locator('body'), 'Tipo da nova coluna', KIND_TEXT[kind]);
   await page.getByRole('button', { name: 'Criar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Nova coluna' })).toBeVisible();
 }
@@ -90,7 +99,9 @@ test('Nova coluna makes counting, done and aborted columns; done delivers and of
 
   await page.getByRole('button', { name: 'Nova coluna' }).click();
   // Counting is the default.
-  await expect(page.getByRole('combobox', { name: 'Tipo da nova coluna' })).toHaveValue('counting');
+  await expect(pickerField(page.locator('body'), 'Tipo da nova coluna')).toHaveText(
+    KIND_TEXT.counting,
+  );
   await page.getByRole('button', { name: 'Cancelar' }).click();
   await addColumn(page, 'Entregue', 'done');
   await addColumn(page, 'Abortada', 'aborted');
@@ -136,17 +147,17 @@ test('Editar coluna renames a column and turns it done, so it delivers; Automaç
   // Rename.
   let dialog = await openEditColumn(page, 'Trabalhando');
   await dialog.getByRole('textbox', { name: 'Nome da coluna' }).fill('Fazendo');
-  await dialog.getByRole('combobox', { name: 'Tipo da coluna' }).selectOption('counting');
+  await pickIn(dialog, 'Tipo da coluna', KIND_TEXT.counting);
   await dialog.getByRole('button', { name: 'Salvar' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Fazendo', exact: true })).toBeVisible();
 
   // Turn Entregue into a delivery column.
   dialog = await openEditColumn(page, 'Entregue');
-  const kind = dialog.getByRole('combobox', { name: 'Tipo da coluna' });
+  const kind = pickerField(dialog, 'Tipo da coluna');
   // Saved as "Não conta tempo": the dialog opens on that, and the person picks the delivery type.
-  await expect(kind).toHaveValue('not_counting');
-  await kind.selectOption('done');
+  await expect(kind).toHaveText(KIND_TEXT.not_counting);
+  await pickIn(dialog, 'Tipo da coluna', KIND_TEXT.done);
   await dialog.getByRole('button', { name: 'Salvar' }).click();
   await expect(dialog).toHaveCount(0);
 
@@ -183,9 +194,10 @@ test('the board’s last done column keeps a done type in Editar coluna', async 
   await expect(
     dialog.getByText('É a única coluna de entrega do quadro: continua sendo de entrega.'),
   ).toBeVisible();
-  const kind = dialog.getByRole('combobox', { name: 'Tipo da coluna' });
-  await expect(kind.getByRole('option', { name: 'Não conta tempo' })).toBeDisabled();
-  await expect(kind.getByRole('option', { name: /^Abortada/ })).toBeEnabled();
+  // Only the done kinds are offered.
+  await pickerField(dialog, 'Tipo da coluna').click();
+  const kinds = dialog.getByRole('listbox', { name: 'Tipo da coluna', exact: true });
+  await expect(kinds.getByRole('option')).toHaveText([KIND_TEXT.done, KIND_TEXT.aborted]);
 });
 
 // Regression (owner, 2026-12-03: "back log has to be editable (name) and deleteable"): the
@@ -196,9 +208,9 @@ test('the Backlog offers Editar coluna, with its type shown but fixed', async ({
   await page.goto(`/boards/${board.id}`);
 
   const dialog = await openEditColumn(page, 'Backlog');
-  const kind = dialog.getByRole('combobox', { name: 'Tipo da coluna' });
+  const kind = pickerField(dialog, 'Tipo da coluna');
   await expect(kind).toBeDisabled();
-  await expect(kind).toHaveValue('not_counting');
+  await expect(kind).toHaveText(KIND_TEXT.not_counting);
   await expect(dialog.getByText(/primeira coluna do quadro \(o Backlog\)/)).toBeVisible();
 });
 
@@ -218,5 +230,5 @@ test('Editar coluna opens on the saved type, even when the name matches another'
 
   const dialog = await openEditColumn(page, 'Abortada');
 
-  await expect(dialog.getByRole('combobox', { name: 'Tipo da coluna' })).toHaveValue('counting');
+  await expect(pickerField(dialog, 'Tipo da coluna')).toHaveText(KIND_TEXT.counting);
 });

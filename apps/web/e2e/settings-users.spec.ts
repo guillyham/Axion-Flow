@@ -13,6 +13,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 import { fileURLToPath } from 'node:url';
 import { addChip, chip, chipGroup } from './support/chips.js';
 import { lowContrast } from './support/contrast.js';
+import { pickIn } from './support/pickers.js';
 import { createPerson, logIn, postJson, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
@@ -67,9 +68,7 @@ test('Usuários: create, edit, deactivate and reactivate a person', async ({ pag
   await tab.getByRole('textbox', { name: 'Usuário da nova pessoa' }).fill(username);
   await tab.getByLabel('E-mail da nova pessoa').fill(`${username}@example.com`);
   await tab.getByLabel('Senha inicial da nova pessoa').fill(password);
-  await tab
-    .getByRole('combobox', { name: 'Perfil da nova pessoa' })
-    .selectOption({ label: 'Gestor' });
+  await pickIn(tab, 'Perfil da nova pessoa', 'Gestor');
   await tab.getByRole('button', { name: 'Salvar', exact: true }).click();
   const person = row(tab, `Nina e2e ${suffix}`);
   await expect(person).toContainText(username);
@@ -84,9 +83,7 @@ test('Usuários: create, edit, deactivate and reactivate a person', async ({ pag
     .getByRole('textbox', { name: `Nome de Nina e2e ${suffix}` })
     .fill(`Nina Souza e2e ${suffix}`);
   await editor.getByLabel(`E-mail de Nina e2e ${suffix}`).fill('');
-  await editor
-    .getByRole('combobox', { name: `Perfil de Nina e2e ${suffix}` })
-    .selectOption({ label: 'Membro' });
+  await pickIn(editor, `Perfil de Nina e2e ${suffix}`, 'Membro');
   await addChip(chipGroup(editor, 'Equipes'), 'Adicionar equipe', team.name);
   await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(editor).toHaveCount(0);
@@ -275,19 +272,13 @@ test('the team filter beside the search shows only that team’s people', async 
   await postJson(page, `/api/v1/teams/${team.id}/members`, { userId: member.id });
   const tab = await openTab(await openPanel(page), 'Usuários');
 
-  await tab
-    .getByRole('combobox', { name: 'Filtrar por equipe' })
-    .selectOption({ label: team.name });
+  await pickIn(tab, 'Filtrar por equipe', team.name);
   await expect(tab.getByRole('row')).toHaveCount(2);
   await expect(row(tab, member.name)).toBeVisible();
 
-  await tab
-    .getByRole('combobox', { name: 'Filtrar por equipe' })
-    .selectOption({ label: 'Sem equipe' });
+  await pickIn(tab, 'Filtrar por equipe', 'Sem equipe');
   await expect(row(tab, member.name)).toHaveCount(0);
-  await tab
-    .getByRole('combobox', { name: 'Filtrar por equipe' })
-    .selectOption({ label: 'Todas as equipes' });
+  await pickIn(tab, 'Filtrar por equipe', 'Todas as equipes');
   await expect(row(tab, member.name)).toBeVisible();
 });
 

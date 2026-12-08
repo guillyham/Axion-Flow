@@ -2104,7 +2104,6 @@
       "noTeam": "Sem equipe",
       "stage": "ETAPA",
       "stageLabel": "Etapa",
-      "stageSearch": "Buscar",
       "openStages": "ETAPAS ABERTAS · {{count}}",
       "doneStages": "ETAPAS ENTREGUES · {{count}}",
       "cancel": "Cancelar",

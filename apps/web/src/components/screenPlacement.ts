@@ -155,6 +155,12 @@ export function naturalSize(list: HTMLElement): ListSize {
   return size;
 }
 
+/**
+ * Room for a select's search box and a few options. A field with less room below is scrolled up
+ * before its list opens there (useScreenPlacement).
+ */
+export const ROOM_WANTED_BELOW = 240;
+
 /** The room between the field and the bottom of the area, less the gap. */
 export function roomBelow(button: ScreenBox, area: ScreenBox, gap = BUTTON_GAP): number {
   return area.bottom - (button.bottom + gap);

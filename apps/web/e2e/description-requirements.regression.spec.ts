@@ -1,6 +1,7 @@
 // Configure a text requirement in the real UI and watch the board's blocked counter update live.
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import { pickIn } from './support/pickers.js';
 import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 
 test('description requirements block delivery and the live counter excludes finished work', async ({
@@ -45,10 +46,8 @@ test('description requirements block delivery and the live counter excludes fini
   const automations = page.getByRole('dialog', { name: 'Configurações do quadro' });
   await automations.getByRole('tab', { name: 'Regras de colunas', exact: true }).click();
   await automations.getByRole('button', { name: 'Nova regra de coluna', exact: true }).click();
-  await automations.getByRole('combobox', { name: 'Coluna', exact: true }).selectOption(done.id);
-  await automations
-    .getByRole('combobox', { name: 'Exigir', exact: true })
-    .selectOption('description_text');
+  await pickIn(automations, 'Coluna', 'Entregue');
+  await pickIn(automations, 'Exigir', 'Texto na descrição');
   await automations
     .getByRole('textbox', { name: /^Texto obrigatório na descrição/ })
     .fill('Changelog');

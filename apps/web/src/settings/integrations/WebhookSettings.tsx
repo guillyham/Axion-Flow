@@ -1,10 +1,13 @@
 // Webhook configuration and its delivery history stay inside the company settings modal.
+// Bot responsável is a searchable select (SelectField.tsx, owner rule 2026-12-08), captioned by a
+// span in a div: a <label> around it would click the field again when an option is clicked.
+// Salvar waits until a bot is chosen, as the field is required.
 import { WEBHOOK_EVENT_TYPES, type WebhookResponse } from '@rr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api.js';
-import { SelectBox } from '../../components/SelectBox.js';
+import { SelectField, type SelectChoice } from '../../components/SelectField.js';
 import { keys } from '../../queries.js';
 import { TabState } from '../TabState.js';
 import { DeliveryLog } from './DeliveryLog.js';
@@ -97,11 +100,11 @@ function WebhookForm({ existing, onClose }: { existing?: WebhookResponse; onClos
   });
   // The server offers only bots that see no more than this person; a webhook set up by someone
   // else may deliver as a broader one, which stays shown so the webhook can still be renamed.
-  const botChoices = [
+  const botChoices: SelectChoice[] = [
     ...(existing && !bots.data?.items.some((bot) => bot.id === existing.botUserId)
-      ? [{ id: existing.botUserId, name: existing.botName }]
+      ? [{ value: existing.botUserId, label: existing.botName }]
       : []),
-    ...(bots.data?.items ?? []),
+    ...(bots.data?.items ?? []).map((bot) => ({ value: bot.id, label: bot.name })),
   ];
   const [name, setName] = useState(existing?.name ?? '');
   const [url, setUrl] = useState(existing?.url ?? '');
@@ -158,22 +161,16 @@ function WebhookForm({ existing, onClose }: { existing?: WebhookResponse; onClos
             placeholder="https://example.com/webhook"
           />
         </label>
-        <label>
-          {t('integrations.ownerBot')}
-          <SelectBox
-            aria-label={t('integrations.ownerBot')}
+        <div className="integrations-form__field">
+          <span>{t('integrations.ownerBot')}</span>
+          <SelectField
+            label={t('integrations.ownerBot')}
             value={botUserId}
-            onChange={(event) => setBot(event.target.value)}
-            required
-          >
-            <option value="">{t('integrations.chooseBot')}</option>
-            {botChoices.map((bot) => (
-              <option key={bot.id} value={bot.id}>
-                {bot.name}
-              </option>
-            ))}
-          </SelectBox>
-        </label>
+            placeholder={t('integrations.chooseBot')}
+            choices={botChoices}
+            onChange={setBot}
+          />
+        </div>
       </div>
       <p className="muted">
         {t(

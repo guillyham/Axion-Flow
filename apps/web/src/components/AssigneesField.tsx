@@ -29,7 +29,10 @@ export function AssigneesField({
 }) {
   const { t } = useTranslation();
   const popover = usePopover();
-  const listPlacement = useScreenPlacement(popover.open, popover.button, { alignment: 'start' });
+  const listPlacement = useScreenPlacement(popover.open, popover.button, {
+    alignment: 'start',
+    belowOnly: true,
+  });
   const valueId = useId();
   const [search, setSearch] = useState('');
   const me = useQuery(meQuery);

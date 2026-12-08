@@ -180,3 +180,9 @@ describe('SearchPicker placement', () => {
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
   });
 });
+
+test('only the options scroll: the list box keeps its search box in sight', () => {
+  show();
+  act(() => field().click());
+  expect(popover()!.style.overflowY).toBe('hidden');
+});

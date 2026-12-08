@@ -1,6 +1,7 @@
 // Step 2, "Se" (optional), of the personal automation builder: a chip for each condition set, each
 // with its ×, and a dashed add button for each one not set yet (b-construtor.html). All the
-// conditions set must match for the rule to act (spec in personalAutomationConditions).
+// conditions set must match for the rule to act (spec in personalAutomationConditions). The tag's
+// chip starts with a small searchable select (SelectField.tsx), "tem" or "não tem".
 import {
   personalAutomationAssigneeConditions,
   personalAutomationDeliveryConditions,
@@ -10,6 +11,7 @@ import {
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Close } from '../../components/icons.js';
+import { SelectField } from '../../components/SelectField.js';
 import { AddByChoice, AddByPicker } from './AddMenus.js';
 import type { AutomationConditions, AutomationDraft } from './automationDraft.js';
 import { nameOf } from './ruleSentence.js';
@@ -47,6 +49,10 @@ export function ConditionStep({
   };
   const tag = conditions.tag;
   const tagSections = [{ heading: null, options: choices.tags }];
+  const tagPresenceChoices = personalAutomationTagPresences.map((presence) => ({
+    value: presence,
+    label: t(`personalAutomations.conditions.tagPresence.${presence}`),
+  }));
 
   return (
     <div>
@@ -70,22 +76,15 @@ export function ConditionStep({
             })}
             onRemove={() => change({ tag: null })}
           >
-            <select
+            <SelectField
               className="personal-automations__chip-select"
-              aria-label={t('personalAutomations.conditions.tagPresenceLabel')}
+              label={t('personalAutomations.conditions.tagPresenceLabel')}
               value={tag.presence}
-              onChange={(event) =>
-                change({
-                  tag: { ...tag, presence: event.target.value as typeof tag.presence },
-                })
+              choices={tagPresenceChoices}
+              onChange={(presence) =>
+                change({ tag: { ...tag, presence: presence as typeof tag.presence } })
               }
-            >
-              {personalAutomationTagPresences.map((presence) => (
-                <option key={presence} value={presence}>
-                  {t(`personalAutomations.conditions.tagPresence.${presence}`)}
-                </option>
-              ))}
-            </select>
+            />
           </ConditionChip>
         )}
         {conditions.urgency && (

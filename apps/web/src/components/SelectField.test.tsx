@@ -85,3 +85,13 @@ describe('SelectField', () => {
     expect(container.querySelector('[role="listbox"]')).toBeNull();
   });
 });
+
+test('a field with a hint is described by it', () => {
+  show({ describedBy: 'hint-id' });
+  expect(field().getAttribute('aria-describedby')).toBe('hint-id');
+});
+
+test('a field the form found wrong is marked invalid', () => {
+  show({ invalid: true });
+  expect(field().getAttribute('aria-invalid')).toBe('true');
+});

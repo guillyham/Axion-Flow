@@ -1,5 +1,7 @@
 // The wiki is available to every signed-in person and reads the current server contract.
 import { expect, test, type Page } from '@playwright/test';
+import { filterReference } from './support/api-wiki.js';
+import { pickerField } from './support/pickers.js';
 import { logIn, seed } from './support/session.js';
 
 async function openWiki(page: Page) {
@@ -40,16 +42,14 @@ test('reference filters preserve real request, parameter and response schemas', 
   const reference = page.getByRole('region', { name: 'Referência dos endpoints', exact: true });
   await expect.poll(() => reference.locator('.api-wiki__endpoint').count()).toBeGreaterThan(100);
   const search = page.getByRole('searchbox', { name: 'Buscar endpoint' });
-  const method = page.getByRole('combobox', { name: 'Método HTTP' });
-  const resource = page.getByRole('combobox', { name: 'Recurso' });
-  await resource.selectOption('health');
-  await method.selectOption('get');
+  await filterReference(reference, 'Recurso', 'Saúde do serviço');
+  await filterReference(reference, 'Método HTTP', 'GET');
   const health = reference.locator('.api-wiki__endpoint');
   await expect(health).toHaveCount(1);
   await health.locator('summary').first().click();
   await expect(health).toContainText('Endpoint público: não exige autenticação.');
 
-  await resource.selectOption('tasks');
+  await filterReference(reference, 'Recurso', 'Tarefas');
   await search.fill('/api/v1/tasks');
   const tasks = reference.locator('.api-wiki__endpoint').filter({
     has: page.locator('summary > code').getByText('/api/v1/tasks', { exact: true }),
@@ -65,7 +65,7 @@ test('reference filters preserve real request, parameter and response schemas', 
   await expect(tasks.locator('.api-wiki__response[open] .api-wiki__example pre')).toContainText(
     '"nextCursor"',
   );
-  await method.selectOption('post');
+  await filterReference(reference, 'Método HTTP', 'POST');
   await tasks.locator('summary').first().click();
   await expect(
     tasks
@@ -80,8 +80,8 @@ test('reference filters preserve real request, parameter and response schemas', 
   await search.fill('this-endpoint-does-not-exist');
   await expect(reference).toContainText('Nenhum endpoint encontrado.');
   await page.getByRole('button', { name: 'Limpar busca' }).click();
-  await expect(resource).toHaveValue('');
-  await expect(method).toHaveValue('');
+  await expect(pickerField(reference, 'Recurso')).toHaveText('Todos os recursos');
+  await expect(pickerField(reference, 'Método HTTP')).toHaveText('Todos os métodos');
   await expect.poll(() => reference.locator('.api-wiki__endpoint').count()).toBeGreaterThan(100);
 });
 
@@ -149,8 +149,7 @@ test('wiki follows both themes and fits a narrow viewport', async ({ page }) => 
     .getByRole('navigation', { name: 'Seções da Wiki da API' })
     .getByRole('link', { name: 'Referência dos endpoints' })
     .click();
-  const resource = page.getByRole('combobox', { name: 'Recurso' });
-  await resource.selectOption('tasks');
+  await filterReference(page.locator('#api-reference'), 'Recurso', 'Tarefas');
   await expect.poll(() => page.locator('.api-wiki__endpoint').count()).toBeGreaterThan(0);
   await page.locator('.api-wiki__endpoint summary').first().click();
   const panel = page.locator('#api-reference');

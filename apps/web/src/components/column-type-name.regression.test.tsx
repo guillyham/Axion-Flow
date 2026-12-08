@@ -35,19 +35,20 @@ test('Abortada is recognized without case or accents, and a manual type choice i
         </QueryClientProvider>,
       ),
     );
-    const type = container.querySelector('select')!;
+    const type = container.querySelector<HTMLButtonElement>('button[role="combobox"]')!;
     const name = container.querySelector<HTMLInputElement>('input')!;
-    expect(type.value).toBe('not_counting');
+    expect(type.textContent).toBe('Não conta tempo');
 
     typeName(name, 'abórtÁda');
-    expect(type.value).toBe('aborted');
+    expect(type.textContent).toBe('Abortada: entregue sem as tarefas seguintes');
 
-    act(() => {
-      type.value = 'paused';
-      type.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    act(() => type.click());
+    const paused = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (option) => option.textContent === 'Pausada: trabalho pausado',
+    )!;
+    act(() => paused.click());
     typeName(name, 'Entregue');
-    expect(type.value).toBe('paused');
+    expect(type.textContent).toBe('Pausada: trabalho pausado');
   } finally {
     act(() => root.unmount());
     client.clear();

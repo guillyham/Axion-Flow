@@ -154,6 +154,16 @@ async function type(input: HTMLInputElement, value: string) {
   });
 }
 
+/** Opens the searchable select named `name` and picks the option `option`. */
+async function pick(name: string, option: string) {
+  await click(control('button[role="combobox"]', name));
+  const found = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (each) => each.textContent === option,
+  );
+  if (!found) throw new Error(`No option ${option} in ${name}`);
+  await click(found);
+}
+
 async function submit() {
   await act(async () => editor().requestSubmit());
   await settle();
@@ -286,11 +296,7 @@ test('a new column rule is created and then stays open as the saved rule', async
   expect(container.textContent).toContain('Nenhuma regra ainda');
   expect(editor().getAttribute('aria-label')).toBe('Nova regra de coluna');
 
-  const column = editor().querySelector<HTMLSelectElement>('select')!;
-  await act(async () => {
-    column.value = 's-done';
-    column.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+  await pick('Coluna', 'Entregue');
   await type(editor().querySelector<HTMLInputElement>('input[placeholder=".sql, .zip"]')!, 'sql');
   await submit();
 

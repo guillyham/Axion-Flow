@@ -1,6 +1,7 @@
 // "Novo quadro" on Quadros, in two short steps (owner choice B3, 2026-12-03). 1 · Quadro: the
 // board's name, its sprint, and the board to copy automations from (user request 2026-11-29: by
 // default the newest sprint, whose columns, Tarefas seguintes and Regras de colunas come along).
+// "Copiar automações de" is a searchable select (SelectField.tsx).
 // 2 · Quem vê: the teams that see it and the people put on it from the start, as chips, like
 // Configurações do quadro › Acesso. One request (`POST /boards`) at the end: the person creating
 // it becomes its admin, the others plain members, each added with its own event on the server. A
@@ -13,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
 import { skippedRuleText } from '../automations/columnRuleText.js';
 import { newestBoard, newestNumberFirst } from '../components/boardOrder.js';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField, type SelectChoice } from '../components/SelectField.js';
 import { useModal } from '../components/useModal.js';
 import { boardsQuery, keys, teamsQuery, usersQuery } from '../queries.js';
 import { peopleToOffer } from './boardListRules.js';
@@ -262,25 +263,25 @@ function CopyFromField({
   onChange: (boardId: string) => void;
 }) {
   const { t } = useTranslation();
+  const fieldId = useId();
   const hintId = useId();
+  const label = t('boardList.new.copyFrom');
+  const choices: SelectChoice[] = [
+    { value: '', label: t('boardList.new.copyNothing') },
+    ...newestNumberFirst(boards).map((board) => ({ value: board.id, label: board.name })),
+  ];
   return (
-    // A div, not a label: a label's text would take in every option, board names included, and
-    // a board called "Nome…" would then answer to the Nome field's name.
+    // A div, not a wrapping label: a click on an option inside a label would reopen the list.
     <div className="form-field">
-      <span aria-hidden="true">{t('boardList.new.copyFrom')}</span>
-      <SelectBox
+      <label htmlFor={fieldId}>{label}</label>
+      <SelectField
+        id={fieldId}
+        label={label}
         value={value}
-        aria-label={t('boardList.new.copyFrom')}
-        aria-describedby={hintId}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <option value="">{t('boardList.new.copyNothing')}</option>
-        {newestNumberFirst(boards).map((board) => (
-          <option key={board.id} value={board.id}>
-            {board.name}
-          </option>
-        ))}
-      </SelectBox>
+        choices={choices}
+        describedBy={hintId}
+        onChange={onChange}
+      />
       <span className="board-dialog__hint" id={hintId}>
         {t('boardList.new.copyHint')}
       </span>

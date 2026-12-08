@@ -1,12 +1,13 @@
 // The fields of a column rule, one group per step of its editor on the board's Automações (owner
 // request 2026-12-03, the Eu › Automações look): Coluna for 1 Quando, Vale para (every type, or the
 // ones ticked) for 2 Se, and Exigir with its value (attachment extensions or description text) for
-// 3 Então. The parent keeps the draft (columnRuleDraft.ts).
+// 3 Então. Coluna and Exigir are searchable selects (SelectField.tsx). The parent keeps the draft
+// (columnRuleDraft.ts).
 import type { StageResponse, TaskTypeResponse } from '@rr/shared';
 import { matchesEveryWord } from '@rr/shared';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField, type SelectChoice } from '../components/SelectField.js';
 import { withTypeTicked, type ColumnRuleDraft, type DraftProblem } from './columnRuleDraft.js';
 
 type FieldProps = {
@@ -29,24 +30,25 @@ export function ColumnField({
   problem,
 }: FieldProps & { stages: readonly StageResponse[] }) {
   const { t } = useTranslation();
+  const fieldId = useId();
+  const label = t('automations.columns.column');
+  const choices: SelectChoice[] = stages.map((stage) => ({ value: stage.id, label: stage.name }));
   return (
-    <label className="personal-automations__param column-rule-form__column">
-      <span className="personal-automations__param-label">{t('automations.columns.column')}</span>
-      <SelectBox
+    // A div, not a wrapping label: a click on an option inside a label would reopen the list.
+    <div className="personal-automations__param column-rule-form__column">
+      <label htmlFor={fieldId} className="personal-automations__param-label">
+        {label}
+      </label>
+      <SelectField
+        id={fieldId}
+        label={label}
         value={draft.stageId}
-        aria-invalid={problem === 'noColumn'}
-        onChange={(event) => onChange({ ...draft, stageId: event.target.value })}
-      >
-        <option value="" disabled>
-          {t('automations.columns.pickColumn')}
-        </option>
-        {stages.map((stage) => (
-          <option key={stage.id} value={stage.id}>
-            {stage.name}
-          </option>
-        ))}
-      </SelectBox>
-    </label>
+        choices={choices}
+        placeholder={t('automations.columns.pickColumn')}
+        invalid={problem === 'noColumn'}
+        onChange={(stageId) => onChange({ ...draft, stageId })}
+      />
+    </div>
   );
 }
 
@@ -127,6 +129,12 @@ export function TypeScopeField({
   );
 }
 
+/** What Exigir offers, in the order the list shows them. */
+const REQUIREMENT_KINDS: readonly ColumnRuleDraft['kind'][] = [
+  'attachment_extension',
+  'description_text',
+];
+
 /** 3 Então: what the task must have, an attachment with one of the extensions or a text. */
 export function RequirementField({
   draft,
@@ -136,27 +144,27 @@ export function RequirementField({
 }: FieldProps & { problemId: string }) {
   const { t } = useTranslation();
   const hintId = useId();
+  const kindFieldId = useId();
+  const requireLabel = t('automations.columns.require');
+  const requirementChoices: SelectChoice[] = REQUIREMENT_KINDS.map((kind) => ({
+    value: kind,
+    label: t(`automations.columns.kinds.${kind}`),
+  }));
 
   return (
     <div className="column-rule-form__requirement">
-      <label className="personal-automations__param">
-        <span className="personal-automations__param-label">
-          {t('automations.columns.require')}
-        </span>
-        <SelectBox
+      <div className="personal-automations__param">
+        <label htmlFor={kindFieldId} className="personal-automations__param-label">
+          {requireLabel}
+        </label>
+        <SelectField
+          id={kindFieldId}
+          label={requireLabel}
           value={draft.kind}
-          onChange={(event) =>
-            onChange({ ...draft, kind: event.target.value as ColumnRuleDraft['kind'] })
-          }
-        >
-          <option value="attachment_extension">
-            {t('automations.columns.kinds.attachment_extension')}
-          </option>
-          <option value="description_text">
-            {t('automations.columns.kinds.description_text')}
-          </option>
-        </SelectBox>
-      </label>
+          choices={requirementChoices}
+          onChange={(kind) => onChange({ ...draft, kind: kind as ColumnRuleDraft['kind'] })}
+        />
+      </div>
       {draft.kind === 'description_text' ? (
         <label className="stacked-field column-rule-form__value">
           <span className="stacked-field__label">{t('automations.columns.requiredText')}</span>

@@ -1,5 +1,6 @@
 // Integrations use the isolated e2e database and placeholder receivers only.
 import { expect, test } from '@playwright/test';
+import { pickIn } from './support/pickers.js';
 import { logIn, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
@@ -23,9 +24,7 @@ test('an admin manages a read-only bot and webhook from company settings', async
   await panel.getByRole('button', { name: 'Adicionar webhook', exact: true }).click();
   await panel.getByLabel('Nome do webhook', { exact: true }).fill('Webhook e2e');
   await panel.getByLabel('URL do destino', { exact: true }).fill('https://receiver.invalid/hook');
-  await panel
-    .getByLabel('Bot responsável', { exact: true })
-    .selectOption({ label: 'Bot consulta e2e' });
+  await pickIn(panel, 'Bot responsável', 'Bot consulta e2e');
   await panel.getByRole('button', { name: 'Salvar webhook', exact: true }).click();
   await expect(panel.getByText('Guarde estas credenciais', { exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Já guardei', exact: true }).click();

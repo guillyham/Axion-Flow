@@ -28,6 +28,10 @@ type SelectFieldProps = {
   /** What the field says while the value is none of the choices. */
   placeholder?: string;
   disabled?: boolean;
+  /** The id of a hint under the field that screen readers read with it. */
+  describedBy?: string;
+  /** The form found the choice missing or wrong (aria-invalid). */
+  invalid?: boolean;
   /** Keeps the list inside the dialog body that scrolls around the field (SearchPicker). */
   staysInScrollingArea?: boolean;
   /** Extra classes for the field, for a screen that sizes it. */
@@ -58,6 +62,8 @@ export function SelectField({
   groups,
   placeholder = '',
   disabled = false,
+  describedBy,
+  invalid = false,
   staysInScrollingArea = false,
   className,
 }: SelectFieldProps) {
@@ -73,6 +79,8 @@ export function SelectField({
       searchPlaceholder={t('picker.search')}
       onPick={onChange}
       disabled={disabled}
+      describedBy={describedBy}
+      invalid={invalid}
       staysInScrollingArea={staysInScrollingArea}
       fieldClassName={`input select-field search-picker__field ${className ?? ''}`}
     />

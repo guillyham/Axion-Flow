@@ -2,7 +2,8 @@
 // from the person, and an admin finds it in Configurações › Erros, opens it to read who ran into
 // it and the stack, and marks it resolved. "Reportar problema" puts the person's sentence on that
 // error. A member gets no Erros tab. Exportar downloads the listed errors for the developers.
-import { expect, test, type Download, type Page } from '@playwright/test';
+import { expect, test, type Download, type Locator, type Page } from '@playwright/test';
+import { pickIn } from './support/pickers.js';
 import { logIn, seed } from './support/session.js';
 import { companySettingsButton, openCompanySettings } from './support/settings.js';
 
@@ -25,6 +26,17 @@ async function readDownload(download: Download): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const chunk of stream) chunks.push(Buffer.from(chunk));
   return Buffer.concat(chunks).toString('utf8');
+}
+
+/**
+ * Picks in the list's Situação filter. Not `pickIn`: each row's own field, "Situação de …", also
+ * starts with the word.
+ */
+async function pickStatusFilter(errors: Locator, status: string) {
+  await errors.getByRole('combobox', { name: 'Situação', exact: true }).click();
+  const list = errors.getByRole('listbox', { name: 'Situação', exact: true });
+  await list.getByRole('option', { name: status, exact: true }).click();
+  await expect(list).toHaveCount(0);
 }
 
 async function openErrorsTab(page: Page) {
@@ -68,10 +80,10 @@ test('an error in the browser shows up for the admin, who reads it and marks it 
   await expect(occurrences).toContainText('Disse: “Eu estava olhando os quadros”');
   await expect(occurrences.locator('pre')).toContainText(message);
 
-  await row.getByLabel(`Situação de ${message}`).selectOption({ label: 'Resolvido' });
+  await pickIn(row, `Situação de ${message}`, 'Resolvido');
   // The list shows the open ones by default: a resolved error leaves it.
   await expect(errors.getByRole('listitem').filter({ hasText: message })).toHaveCount(0);
-  await errors.getByLabel('Situação', { exact: true }).selectOption({ label: 'Resolvidos' });
+  await pickStatusFilter(errors, 'Resolvidos');
   await expect(errors.getByRole('listitem').filter({ hasText: message })).toBeVisible();
 });
 
@@ -128,7 +140,7 @@ test('Limpar marks every open error resolved after asking, and a cleared error s
   await expect(errors.getByText('Nenhum erro por aqui.')).toBeVisible();
   await expect(errors.getByRole('button', { name: 'Limpar', exact: true })).toBeDisabled();
 
-  await errors.getByRole('combobox', { name: 'Situação' }).selectOption('resolved');
+  await pickStatusFilter(errors, 'Resolvidos');
   await expect(errors.getByText(first)).toBeVisible();
   await expect(errors.getByText(second)).toBeVisible();
 });

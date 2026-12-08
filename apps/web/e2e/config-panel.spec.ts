@@ -10,7 +10,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { permissionKeyList } from '@rr/shared';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
-import { pickerField } from './support/pickers.js';
+import { pickerField, pickIn } from './support/pickers.js';
 import { getJson, logIn, postJson, postTask, seed } from './support/session.js';
 import { companySettingsButton, openCompanySettings } from './support/settings.js';
 
@@ -189,9 +189,7 @@ test('Tipos: create a type with a short name, edit it inline, archive and restor
   await row(tab, 'Design e2e').getByRole('button', { name: 'Editar Design e2e' }).click();
   await tab.getByRole('textbox', { name: 'Nome de Design e2e' }).fill('Design de telas e2e');
   await tab.getByRole('textbox', { name: 'Sigla de Design e2e' }).fill('UI');
-  await tab
-    .getByRole('combobox', { name: 'Tipo de trabalho de Design e2e' })
-    .selectOption({ label: 'Implementação' });
+  await pickIn(tab, 'Tipo de trabalho de Design e2e', 'Implementação');
   await tab.getByRole('button', { name: 'Salvar Design e2e' }).click();
   await expect(row(tab, 'Design de telas e2e')).toContainText('[UI]');
   await expect(row(tab, 'Design de telas e2e')).toContainText('Implementação');
@@ -248,9 +246,7 @@ test('Clientes and Projetos: a project under a new client, edited and archived',
   await projects.getByRole('textbox', { name: 'Nome do novo projeto' }).fill('Portal e2e');
   const addButton = projects.getByRole('button', { name: 'Salvar', exact: true });
   await expect(addButton).toBeDisabled();
-  await projects
-    .getByRole('combobox', { name: 'Cliente do novo projeto' })
-    .selectOption({ label: 'Cliente e2e' });
+  await pickIn(projects, 'Cliente do novo projeto', 'Cliente e2e');
   await addButton.click();
   await expect(row(projects, 'Portal e2e')).toContainText('Cliente e2e');
 
@@ -286,10 +282,10 @@ test('Clientes and Projetos: a project under a new client, edited and archived',
     .click();
   const lastProjects = await openTab(last, 'Projetos');
   await lastProjects.getByRole('button', { name: 'Adicionar projeto' }).click();
-  const clientChoices = await lastProjects
-    .getByRole('combobox', { name: 'Cliente do novo projeto' })
-    .locator('option')
-    .allTextContents();
+  await pickerField(lastProjects, 'Cliente do novo projeto').click();
+  const clientList = lastProjects.getByRole('listbox', { name: 'Cliente do novo projeto' });
+  await expect(clientList).toBeVisible();
+  const clientChoices = await clientList.getByRole('option').allTextContents();
   expect(clientChoices).not.toContain('Cliente e2e');
 });
 

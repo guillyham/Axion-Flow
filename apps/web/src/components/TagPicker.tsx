@@ -40,7 +40,7 @@ export function TagPicker({
   chip?: { text: string; className: string };
 }) {
   const { t } = useTranslation();
-  const popover = useFixedMenu({ alignment: 'start' });
+  const popover = useFixedMenu({ alignment: 'start', belowOnly: true });
   const idPrefix = useId();
   const [query, setQuery] = useState('');
   const [highlightedKey, setHighlightedKey] = useState<string | null>(null);

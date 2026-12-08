@@ -16,7 +16,9 @@
   gap: var(--space-6);
   margin-block: var(--space-8);
 }
-.integrations-form > label {
+/* A field and its caption; a select's caption is a span in a div (BotSettings.tsx). */
+.integrations-form > label,
+.integrations-form__field {
   display: grid;
   gap: var(--space-3);
   flex: 1 1 180px;

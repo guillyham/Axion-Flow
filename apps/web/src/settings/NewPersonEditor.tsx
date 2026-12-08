@@ -12,7 +12,7 @@ import { PASSWORD_MIN_LENGTH, usernamesFromName } from '@rr/shared';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
-import { SelectBox } from '../components/SelectBox.js';
+import { SelectField, type SelectChoice } from '../components/SelectField.js';
 import { newPersonBody, teamsToOffer, type NewPersonForm } from './people.js';
 import { PEOPLE_REFRESH } from './PersonEditor.js';
 import { PersonEditorFrame } from './PersonEditorFrame.js';
@@ -52,6 +52,11 @@ export function NewPersonEditor({
   const username = isUsernameTyped ? form.username : (usernamesFromName(form.name)[0] ?? '');
   const filled = { ...form, username };
   const set = (changes: Partial<NewPersonForm>) => setForm({ ...form, ...changes });
+  // Membro (padrão) leaves the profile to the server's default.
+  const profileChoices: SelectChoice[] = [
+    { value: '', label: t('settings.users.defaultProfile') },
+    ...profiles.map((profile) => ({ value: profile.id, label: profile.name })),
+  ];
 
   // The person once made, so a retry after a failed team or week save does not make them again.
   const created = useRef<UserResponse | null>(null);
@@ -127,20 +132,17 @@ export function NewPersonEditor({
             </span>
           </Field>
           {profiles.length > 0 && (
-            <Field label={t('settings.users.profile')}>
-              <SelectBox
-                aria-label={t('settings.users.newProfile')}
+            // A div, not Field's <label> around the field: that label would click the field
+            // again when an option of its list is clicked, opening the list once more.
+            <div className="form-field">
+              {t('settings.users.profile')}
+              <SelectField
+                label={t('settings.users.newProfile')}
                 value={form.profileId}
-                onChange={(event) => set({ profileId: event.target.value })}
-              >
-                <option value="">{t('settings.users.defaultProfile')}</option>
-                {profiles.map((profile) => (
-                  <option key={profile.id} value={profile.id}>
-                    {profile.name}
-                  </option>
-                ))}
-              </SelectBox>
-            </Field>
+                choices={profileChoices}
+                onChange={(profileId) => set({ profileId })}
+              />
+            </div>
           )}
         </div>
         {mayEdit && (

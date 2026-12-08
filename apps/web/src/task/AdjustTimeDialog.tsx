@@ -1,6 +1,7 @@
 // Ajustar tempo (task.dc.html, the dialog over the screen): + or −, hours and minutes, the new
 // total as it would be, Aplicar, and the task's history of adjustments (spec §15, §24). Aplicar
-// adds a manual entry to the selected person's workday, limiting deductions to its balance.
+// adds a manual entry to the selected person's workday (Pessoa, a searchable select for whoever may
+// adjust others' time), limiting deductions to its balance.
 // The server also refuses negative balances. Horas reads hours:minutes the
 // way every time box does (time/hoursInput.ts): typing or pasting "0830" or "08:30" there fills
 // both boxes, and the second hour digit moves on to Minutos.
@@ -11,6 +12,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api.js';
 import { Close } from '../components/icons.js';
+import { SelectField, type SelectChoice } from '../components/SelectField.js';
 import { useModal } from '../components/useModal.js';
 import { ownWrites } from '../live/ownWrites.js';
 import { keys, meQuery, taskDailyTimeQuery, taskLogQuery } from '../queries.js';
@@ -42,6 +44,18 @@ function today(): string {
   return localDate(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
 }
 
+/** Pessoa's choices: the person adjusting first, then the others with time on the task. */
+function personChoices(
+  me: { id: string; name: string },
+  people: readonly { userId: string; userName: string }[],
+): SelectChoice[] {
+  const others = people.filter((each) => each.userId !== me.id);
+  return [
+    { value: me.id, label: me.name },
+    ...others.map((each) => ({ value: each.userId, label: each.userName })),
+  ];
+}
+
 export function AdjustTimeDialog({
   taskNumber,
   workedMinutes,
@@ -60,6 +74,7 @@ export function AdjustTimeDialog({
   useEffect(() => hoursInput.current?.focus(), []);
   const titleId = useId();
   const errorId = useId();
+  const personFieldId = useId();
   const [sign, setSign] = useState<Sign>('+');
   const [hours, setHours] = useState('');
   const [minutes, setMinutes] = useState('');
@@ -167,23 +182,16 @@ export function AdjustTimeDialog({
         </button>
       </div>
       {mayAdjustOthers && me && person && (
-        <label className="form-field">
-          {t('adjustTime.person')}
-          <select
-            className="input"
+        <div className="form-field">
+          <label htmlFor={personFieldId}>{t('adjustTime.person')}</label>
+          <SelectField
+            id={personFieldId}
+            label={t('adjustTime.person')}
             value={person.userId}
-            onChange={(event) => setChosenPersonId(event.target.value)}
-          >
-            <option value={me.id}>{me.name}</option>
-            {people
-              .filter((each) => each.userId !== me.id)
-              .map((each) => (
-                <option key={each.userId} value={each.userId}>
-                  {each.userName}
-                </option>
-              ))}
-          </select>
-        </label>
+            choices={personChoices(me, people)}
+            onChange={setChosenPersonId}
+          />
+        </div>
       )}
       <form className="adjust-time__entry" onSubmit={apply}>
         <label className="form-field">

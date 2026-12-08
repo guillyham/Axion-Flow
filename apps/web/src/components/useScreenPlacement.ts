@@ -20,6 +20,8 @@ import {
   naturalSize,
   placeList,
   placeListBelow,
+  roomBelow,
+  ROOM_WANTED_BELOW,
   windowArea,
   type Alignment,
   type ScreenBox,
@@ -104,6 +106,15 @@ export function useScreenPlacement<ListElement extends HTMLElement = HTMLDivElem
   // The latest area, read when placing, without running the effects again on every render.
   const areaRef = useRef(area);
   areaRef.current = area;
+
+  // A list that only opens below needs room there: a button too near the bottom of its area is
+  // first scrolled to the middle of what scrolls around it (owner rule 2026-12-08). Before the
+  // placement below, which then measures the button where it ended up.
+  useLayoutEffect(() => {
+    if (!isOpen || !belowOnly || !button.current) return;
+    const room = roomBelow(button.current.getBoundingClientRect(), areaRef.current(), gap);
+    if (room < ROOM_WANTED_BELOW) button.current.scrollIntoView({ block: 'center' });
+  }, [isOpen, belowOnly, button, gap]);
 
   useEffect(() => {
     if (!isOpen) return;

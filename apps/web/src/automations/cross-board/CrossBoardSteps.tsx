@@ -1,10 +1,11 @@
 // Steps 1 and 2 of a "Criar em outro quadro" rule (d-quadro-outros.html): Quando, the column of
-// this board a task enters ("movida por qualquer pessoa": board rules start on anyone's move), and
-// Se, optionally one type, as a chip with its × or the dashed "+ Tipo".
+// this board a task enters, in a searchable select (SelectField.tsx) ("movida por qualquer pessoa":
+// board rules start on anyone's move), and Se, optionally one type, as a chip with its × or the
+// dashed "+ Tipo".
 import type { BoardStageResponse } from '@rr/shared';
 import { useTranslation } from 'react-i18next';
 import { Close } from '../../components/icons.js';
-import { SelectBox } from '../../components/SelectBox.js';
+import { SelectField } from '../../components/SelectField.js';
 import { AddByPicker } from '../personal/AddMenus.js';
 import type { CrossBoardDraft } from './crossBoardDraft.js';
 import type { CrossBoardNames } from './crossBoardText.js';
@@ -22,23 +23,20 @@ export function TriggerColumn({
   onChange: (draft: CrossBoardDraft) => void;
 }) {
   const { t } = useTranslation();
+  const columnChoices = stages.map((stage) => ({ value: stage.id, label: stage.name }));
   return (
     <div className="personal-automations__params cross-board__params">
       <span className="personal-automations__chip cross-board__chip--when">
         {t('crossBoardAutomations.trigger.enters')}
       </span>
-      <SelectBox
-        aria-label={t('crossBoardAutomations.trigger.column')}
+      <SelectField
+        label={t('crossBoardAutomations.trigger.column')}
         value={draft.triggerStageId ?? ''}
-        onChange={(event) => onChange({ ...draft, triggerStageId: event.target.value || null })}
-      >
-        <option value="">{t('crossBoardAutomations.trigger.chooseColumn')}</option>
-        {stages.map((stage) => (
-          <option key={stage.id} value={stage.id}>
-            {stage.name}
-          </option>
-        ))}
-      </SelectBox>
+        choices={columnChoices}
+        placeholder={t('crossBoardAutomations.trigger.chooseColumn')}
+        onChange={(stageId) => onChange({ ...draft, triggerStageId: stageId })}
+        staysInScrollingArea
+      />
       <span>{t('crossBoardAutomations.trigger.after')}</span>
     </div>
   );

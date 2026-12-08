@@ -6,6 +6,7 @@
 // Each test prints what it measured, so the numbers in the plan can be checked again.
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { BIG_BOARD } from './support/big-board-size.js';
+import { pickIn } from './support/pickers.js';
 import { logIn, seed } from './support/session.js';
 
 const isTaskList = (request: Request) => {
@@ -181,8 +182,7 @@ test.describe('loading a board with 2,000 tasks', () => {
       requests.filter((request) => request.url().includes('stageKind=done'));
     expect(deliveredRequests()).toHaveLength(0);
 
-    await page.getByRole('button', { name: 'Situação', exact: true }).click();
-    await page.getByRole('option', { name: 'Entregues' }).click();
+    await pickIn(page.locator('body'), 'Situação', 'Entregues');
     await expect(list.getByRole('listitem')).toHaveCount(30);
     expect(deliveredRequests()).toHaveLength(1);
 
