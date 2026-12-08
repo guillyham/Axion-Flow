@@ -7,6 +7,8 @@
 // - lined up with the button's left or right edge, then moved sideways to stay in the window.
 // The owner saw the column ⋯ menu open upwards past the top of a 450×670 window (2026-12-03):
 // the old placement only checked the room below and assumed a fixed height.
+// A select's list is the exception (placeListBelow): it always opens under its field, as tall as
+// the room there, scrolling inside (owner rule 2026-12-08).
 
 /** A rectangle in window coordinates, as `getBoundingClientRect()` gives it. */
 export type ScreenBox = { left: number; top: number; right: number; bottom: number };
@@ -151,4 +153,31 @@ export function naturalSize(list: HTMLElement): ListSize {
   list.scrollTop = scrollTop;
   list.scrollLeft = scrollLeft;
   return size;
+}
+
+/** The room between the field and the bottom of the area, less the gap. */
+export function roomBelow(button: ScreenBox, area: ScreenBox, gap = BUTTON_GAP): number {
+  return area.bottom - (button.bottom + gap);
+}
+
+/**
+ * Where a select's list of `size` goes: always under its field, never over it, as tall as the
+ * room there (owner rule 2026-12-08). Sideways it lines up and stays in the area as placeList's.
+ */
+export function placeListBelow(
+  button: ScreenBox,
+  size: ListSize,
+  alignment: Alignment,
+  area: ScreenBox = windowArea(),
+  gap = BUTTON_GAP,
+): ScreenPlacement {
+  const maxWidth = Math.max(area.right - area.left, 0);
+  const width = Math.min(size.width, maxWidth);
+  const left = placeHorizontally(button, width, area, alignment);
+  return {
+    left,
+    top: button.bottom + gap,
+    maxHeight: Math.max(roomBelow(button, area, gap), 0),
+    maxWidth,
+  };
 }

@@ -13,7 +13,9 @@ export type PickerSection<Option extends PickerOption> = {
 
 /**
  * The sections whose options match the typed text, ignoring case and accents, with only the
- * matching options. A section left with no option is dropped, heading and all.
+ * matching options. A section whose heading matches keeps all its options: typing a client's name
+ * lists its projects (owner rule 2026-12-08). A section left with no option is dropped, heading
+ * and all.
  */
 export function matchingSections<Option extends PickerOption>(
   sections: readonly PickerSection<Option>[],
@@ -21,6 +23,10 @@ export function matchingSections<Option extends PickerOption>(
 ): PickerSection<Option>[] {
   const found: PickerSection<Option>[] = [];
   for (const section of sections) {
+    if (section.heading !== null && matchesSearch([section.heading], query)) {
+      found.push(section);
+      continue;
+    }
     const options = section.options.filter((option) => matchesSearch([option.name], query));
     if (options.length > 0) found.push({ heading: section.heading, options });
   }

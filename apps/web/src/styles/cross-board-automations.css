@@ -308,7 +308,8 @@
   color: var(--color-text-muted);
 }
 
-.planning__target .select-box {
+.planning__target .select-box,
+.planning__target .search-picker {
   flex: 1 1 180px;
   min-width: 0;
 }

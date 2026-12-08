@@ -1,5 +1,6 @@
 /*
- * The searchable picker (SearchPicker.tsx) of the new-task form's Quadro, Tipo and Projeto: a
+ * The searchable picker (SearchPicker.tsx) of every select, the new-task form's Quadro, Tipo and
+ * Projeto among them: a
  * search box on top, then rows with a ✓ column, bold client headings in
  * Projeto, and for Tipo a bar in the type's colour and its standard time at the right. The field
  * itself looks like the form's other fields (.new-task__select). Colours come from tokens.css.
@@ -16,6 +17,20 @@
   gap: var(--space-4);
   text-align: left;
   cursor: pointer;
+}
+
+/* SelectField: where a native select stood, the size and look of the form's other inputs. */
+.select-field {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: var(--text-base);
+}
+
+.select-field:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 
 .search-picker__field[data-empty] {
