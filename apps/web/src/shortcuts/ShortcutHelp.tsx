@@ -12,6 +12,17 @@ import { useTranslation } from 'react-i18next';
 import { useModal } from '../components/useModal.js';
 import { SHORTCUTS, matchesAppShortcut } from './shortcuts.js';
 
+/** The typing shortcuts the help shows, in this order; each has an example in the i18n file. */
+const FORMATTING_EXAMPLES = [
+  'heading',
+  'bold',
+  'italic',
+  'quote',
+  'bulletList',
+  'orderedList',
+  'checklist',
+] as const;
+
 const OpenHelp = createContext<() => void>(() => undefined);
 
 export function ShortcutHelpProvider({ children }: { children: ReactNode }) {
@@ -92,7 +103,7 @@ function ShortcutHelpDialog({ onClose }: { onClose: () => void }) {
           <p>{t('shortcuts.formatting.hint')}</p>
           <table className="shortcut-help__table">
             <tbody>
-              {(['heading', 'bold', 'quote', 'bulletList', 'checklist'] as const).map((action) => (
+              {FORMATTING_EXAMPLES.map((action) => (
                 <tr key={action}>
                   <th scope="row">{t(`shortcuts.actions.${action}`)}</th>
                   <td>

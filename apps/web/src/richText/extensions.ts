@@ -8,6 +8,7 @@ import { Placeholder } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
 import { StarterKit } from '@tiptap/starter-kit';
 import { ChecklistItem } from './checklistShortcut.js';
+import { ListTypeShortcut } from './listTypeShortcut.js';
 import { MarkdownPaste } from './markdownPaste.js';
 import { TaskLink } from './TaskLinkNode.js';
 import { TaskLinkPicking } from './TaskLinkPicking.js';
@@ -49,6 +50,7 @@ export function richTextExtensions({
       onReadOnlyChecked: () => canTickWhileReading,
       a11y: { checkboxLabel: (node) => checklistItemLabel(node.textContent) },
     }),
+    ListTypeShortcut,
     Placeholder.configure({ placeholder }),
     TaskLink,
     TaskLinkPicking,

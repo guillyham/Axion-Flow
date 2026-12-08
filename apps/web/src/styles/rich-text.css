@@ -307,6 +307,82 @@
   padding-left: 22px;
 }
 
+/* Each level of a nested list has its own marker, as in word processors: 1. / a. / i. for
+   numbered lists and disc / circle / square for bullets, then the cycle starts again. Without this
+   every numbered level showed "1." (owner report, 2026-12-08). The level counts every list around
+   the item, numbered or not. Each selector below names one level; when several match, the deepest
+   is the most specific, so it wins. Nine levels are spelled out; deeper ones keep the ninth's. */
+.rich-text__content ol,
+.rich-text__content :is(ol, ul) :is(ol, ul) :is(ol, ul) ol,
+.rich-text__content :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) ol {
+  list-style-type: decimal;
+}
+
+.rich-text__content :is(ol, ul) ol,
+.rich-text__content :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) ol,
+.rich-text__content
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  ol {
+  list-style-type: lower-alpha;
+}
+
+.rich-text__content :is(ol, ul) :is(ol, ul) ol,
+.rich-text__content :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) ol,
+.rich-text__content
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  ol {
+  list-style-type: lower-roman;
+}
+
+.rich-text__content ul,
+.rich-text__content :is(ol, ul) :is(ol, ul) :is(ol, ul) ul,
+.rich-text__content :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) ul {
+  list-style-type: disc;
+}
+
+.rich-text__content :is(ol, ul) ul,
+.rich-text__content :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) ul,
+.rich-text__content
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  ul {
+  list-style-type: circle;
+}
+
+.rich-text__content :is(ol, ul) :is(ol, ul) ul,
+.rich-text__content :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) :is(ol, ul) ul,
+.rich-text__content
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  :is(ol, ul)
+  ul {
+  list-style-type: square;
+}
+
+/* A checklist has its own boxes, never a marker: this selector outranks every level above. */
 .rich-text__content ul[data-type='taskList'] {
   padding-left: 0;
   list-style: none;

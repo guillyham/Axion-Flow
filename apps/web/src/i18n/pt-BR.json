@@ -503,12 +503,14 @@
     "formatting": {
       "title": "Formatação na descrição",
       "hint": "Digite os atalhos abaixo na descrição ou cole texto em Markdown. Para títulos, citações e listas, comece uma nova linha e digite um espaço após os símbolos.",
-      "note": "Títulos usam #, ## ou ### no início da linha. = texto = e === texto === são texto comum. Para centralizar, use o alinhamento na barra de ferramentas.",
+      "note": "Títulos usam #, ## ou ### seguidos de espaço no início da linha; #123, sem espaço, é um link para a tarefa 123. = texto = e === texto === são texto comum. Para centralizar, use o alinhamento na barra de ferramentas.",
       "examples": {
         "heading": "# Título",
         "bold": "**texto**",
+        "italic": "_texto_",
         "quote": "> texto",
         "bulletList": "- item",
+        "orderedList": "1. item",
         "checklist": "- [ ] item"
       }
     },
@@ -565,7 +567,7 @@
       "macEdges": "No Mac: início ou fim do bloco de texto",
       "lineBreak": "Inserir quebra de linha",
       "paragraphBreak": "Novo parágrafo ou item da lista",
-      "indent": "Na lista de verificação: aumentar ou diminuir o recuo"
+      "indent": "Em uma lista: descer ou subir um nível"
     }
   },
   "imageComments": {
