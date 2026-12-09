@@ -23,7 +23,7 @@
 // column lists the newest deliveries first.
 //
 // Time worked and tags come from these same pages in steps of their own (`time-worked.ts`,
-// `tags.ts`). Not imported here (kept raw in the response cache): the subtask tree
+// `tags.ts`); a task created here gets the "Importada" tag at once (`tagAsImported`, tags.ts). Not imported here (kept raw in the response cache): the subtask tree
 // (`parent_task_id`, `subtask_ids`), prerequisites (`parent_ids`, `child_ids`), and the
 // Runrun.it `queue_position` (the assignee's queue order: it could seed their
 // `personal_task_priorities` later, apps/api/src/commands/task-priorities.ts).
@@ -45,6 +45,7 @@ import {
 } from './imported-rows.js';
 import { ourPeople, type NamedPerson } from './former-people.js';
 import { taskPositionKey } from './position-keys.js';
+import { tagAsImported } from './tags.js';
 
 const ENTITY_TYPE = 'task';
 
@@ -484,6 +485,7 @@ export const importTasksCommand = defineCommand({
     const refs = await refsOfPage(tx, ctx, io, counts, input.records);
     const rows = await lockTasks(tx, [...refs.tasks.values()]);
     const assignees = await assigneesOf(tx, [...rows.keys()]);
+    const createdTaskIds: string[] = [];
 
     for (const task of input.records) {
       const incoming = incomingState(task, refs);
@@ -506,7 +508,7 @@ export const importTasksCommand = defineCommand({
           skip(counts, `task ${task.id}: the number #${task.id} belongs to a task deleted here`);
           continue;
         }
-        await createImportedTask(tx, ctx, io, task, incoming);
+        createdTaskIds.push(await createImportedTask(tx, ctx, io, task, incoming));
         counts.created += 1;
       }
       const { assigneeIds, createdBy } = incoming;
@@ -514,6 +516,7 @@ export const importTasksCommand = defineCommand({
       await addBoardMembers(tx, ctx, io, incoming.boardId, people);
     }
 
+    await tagAsImported(tx, ctx, io, createdTaskIds);
     const highest = Math.max(0, ...input.records.map((task) => task.id));
     if (highest > 0) await raiseTaskCounter(tx, ctx, highest);
     return counts;

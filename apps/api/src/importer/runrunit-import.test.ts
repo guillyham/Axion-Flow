@@ -605,7 +605,7 @@ describe('time worked: Runrun.it seconds as imported time', () => {
   });
 });
 
-describe('tags: each task keeps its Runrun.it tags', () => {
+describe('tags: each task keeps its Runrun.it tags, and every imported task is Importada', () => {
   const TAG_STAGES = ['users', 'boards', 'tasks', 'tags'];
 
   /** The tags on Runrun.it task `number`, as `[name, colour]`, by name. */
@@ -626,11 +626,63 @@ describe('tags: each task keeps its Runrun.it tags', () => {
     return all.map((task) => ({ ...task, ...changesById[task.id as number] }));
   }
 
-  test('each imported task gets its tags, with their Runrun.it colours', async () => {
+  /** A tag of the company, made here (not by the import). */
+  async function companyTag(name: string) {
+    const [tag] = await db
+      .insert(tags)
+      .values({
+        id: newId(),
+        companyId,
+        name,
+        color: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .returning();
+    return tag!;
+  }
+
+  test('each imported task gets its tags, with their Runrun.it colours, and Importada', async () => {
     await runImport({ only: TAG_STAGES });
 
-    expect(await tagsOf(64068)).toEqual([['release', '#ff0000']]);
-    expect(await tagsOf(63950)).toEqual([]);
+    expect(await tagsOf(64068)).toEqual([
+      ['Importada', null],
+      ['release', '#ff0000'],
+    ]);
+    expect(await tagsOf(63950)).toEqual([['Importada', null]]);
+  });
+
+  test('the tasks step puts Importada on the tasks it creates, without the Tags step', async () => {
+    await runImport({ only: ['users', 'boards', 'tasks'] });
+
+    expect(await tagsOf(64068)).toEqual([['Importada', null]]);
+    expect(await tagsOf(63950)).toEqual([['Importada', null]]);
+  });
+
+  test('the Tags step puts Importada on tasks imported before it existed, even without Runrun.it tags', async () => {
+    await runImport({ only: ['users', 'boards', 'tasks'] });
+    // As on a server whose tasks came in before the tag did.
+    await db.delete(taskTags);
+
+    const { results } = await runImport({ only: ['tags'] });
+
+    expect(await tagsOf(63950)).toEqual([['Importada', null]]);
+    expect(await tagsOf(64068)).toEqual([
+      ['Importada', null],
+      ['release', '#ff0000'],
+    ]);
+    expect(results.tags).toMatchObject({ created: 2, unchanged: 0 });
+  });
+
+  test('a tag the company has named importada, ignoring accents and capitals, is the one used', async () => {
+    const own = await companyTag('IMPORTÁDA');
+
+    await runImport({ only: TAG_STAGES });
+
+    expect(await db.select({ id: tags.id }).from(tags).where(eq(tags.name, 'Importada'))).toEqual([
+      { id: own.id },
+    ]);
+    expect(await tagsOf(63950)).toEqual([['IMPORTÁDA', null]]);
   });
 
   test('a name the company already has, ignoring accents and capitals, is the same tag', async () => {
@@ -642,8 +694,12 @@ describe('tags: each task keeps its Runrun.it tags', () => {
     };
     await runImport({ only: TAG_STAGES, lists });
 
-    expect(await db.select({ name: tags.name }).from(tags)).toEqual([{ name: 'integração' }]);
-    expect(await tagsOf(64068)).toEqual([['integração', '#FFCCBC']]);
+    const names = await db.select({ name: tags.name }).from(tags).orderBy(asc(tags.name));
+    expect(names).toEqual([{ name: 'Importada' }, { name: 'integração' }]);
+    expect(await tagsOf(64068)).toEqual([
+      ['Importada', null],
+      ['integração', '#FFCCBC'],
+    ]);
   });
 
   test('a colour that is not like #RRGGBB comes in as no colour', async () => {
@@ -652,7 +708,10 @@ describe('tags: each task keeps its Runrun.it tags', () => {
     };
     await runImport({ only: TAG_STAGES, lists });
 
-    expect(await tagsOf(63950)).toEqual([['sprint26', null]]);
+    expect(await tagsOf(63950)).toEqual([
+      ['Importada', null],
+      ['sprint26', null],
+    ]);
   });
 
   test('a task that was not imported gets no tags, and the problems say so', async () => {
@@ -669,41 +728,47 @@ describe('tags: each task keeps its Runrun.it tags', () => {
   test('every tag and every task change is written by the importer with its event', async () => {
     await runImport({ only: TAG_STAGES });
 
-    const [release] = await db.select().from(tags);
+    const importada = (await db.select().from(tags).where(eq(tags.name, 'Importada')))[0]!;
+    const release = (await db.select().from(tags).where(eq(tags.name, 'release')))[0]!;
     const written = (await importerEvents()).filter(
       (event) => event.type.startsWith('tag') || event.type === 'task.tags_set',
     );
     expect(written.map((event) => [event.type, event.payload])).toEqual([
+      ['tag.created', { after: { name: 'Importada', color: null, isArchived: false } }],
+      ['task.tags_set', { before: [], after: [importada.id] }],
+      ['task.tags_set', { before: [], after: [importada.id] }],
       ['tag.created', { after: { name: 'release', color: '#ff0000', isArchived: false } }],
-      ['task.tags_set', { before: [], after: [release!.id] }],
+      ['task.tags_set', { before: [importada.id], after: [importada.id, release.id].sort() }],
     ]);
   });
 
   test('tags already on a task stay, and a second run adds nothing', async () => {
     await runImport({ only: TAG_STAGES });
     const [task] = await db.select().from(tasks).where(eq(tasks.number, 64068));
-    const [kept] = await db
-      .insert(tags)
-      .values({
-        id: newId(),
-        companyId,
-        name: 'nossa',
-        color: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .returning();
-    await db.insert(taskTags).values({ taskId: task!.id, tagId: kept!.id, createdAt: new Date() });
+    const kept = await companyTag('nossa');
+    await db.insert(taskTags).values({ taskId: task!.id, tagId: kept.id, createdAt: new Date() });
 
     const { results } = await runImport({ only: TAG_STAGES, refresh: true });
 
     expect(await tagsOf(64068)).toEqual([
+      ['Importada', null],
       ['nossa', null],
       ['release', '#ff0000'],
     ]);
-    expect(results.tags).toMatchObject({ created: 0, unchanged: 1 });
+    expect(results.tags).toMatchObject({ created: 0, unchanged: 2 });
     const tagEvents = (await importerEvents()).filter((event) => event.type === 'task.tags_set');
-    expect(tagEvents).toHaveLength(1);
+    expect(tagEvents).toHaveLength(3);
+  });
+
+  test('Importada is never taken off: a person removing it is not overruled by a refresh of the tasks', async () => {
+    await runImport({ only: ['users', 'boards', 'tasks'] });
+    const [task] = await db.select().from(tasks).where(eq(tasks.number, 63950));
+    await db.delete(taskTags).where(eq(taskTags.taskId, task!.id));
+
+    await runImport({ only: ['users', 'boards', 'tasks'], refresh: true });
+
+    // The tasks step tags only the tasks it creates; the Tags step is what backfills.
+    expect(await tagsOf(63950)).toEqual([]);
   });
 });
 

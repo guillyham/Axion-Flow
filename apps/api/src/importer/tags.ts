@@ -10,6 +10,12 @@
 //
 // Tags are only added: one already on a task stays, so a person's tag, or a second run, is never
 // taken off.
+//
+// Every task that came from Runrun.it also gets the tag "Importada" (owner request 2026-12-09), so
+// people can tell imported tasks apart. The tasks step puts it on the tasks it creates
+// (`tagAsImported`); this step puts it on every imported task it reads, so running it again
+// tags the tasks imported before the tag existed. Like the others, a company tag of that name
+// (ignoring accents and capitals) is the one used, and it is never taken off.
 import { tags, tasks, taskTags, type Tx } from '@rr/db';
 import { newId } from '@rr/shared';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -41,11 +47,15 @@ type WantedTag = { name: string; color: string | null };
 
 const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 
+/** The tag every imported task gets. */
+export const IMPORTED_TAG_NAME = 'Importada';
+const IMPORTED_TAG: WantedTag = { name: IMPORTED_TAG_NAME, color: null };
+
 /** How the tags table compares names (rr_ci): without accents or capitals. */
 const comparableName = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-/** The task's tags, each once, with a name and a colour we can keep. */
-function tagsOf(task: RunrunitTaskTags): WantedTag[] {
+/** The task's Runrun.it tags, each once, with a name and a colour we can keep. */
+function runrunitTagsOf(task: RunrunitTaskTags): WantedTag[] {
   const wanted = new Map<string, WantedTag>();
   for (const tag of task.tags_data ?? []) {
     const name = importedText(tag.name ?? '', 255);
@@ -54,6 +64,14 @@ function tagsOf(task: RunrunitTaskTags): WantedTag[] {
     wanted.set(comparableName(name), { name, color });
   }
   return [...wanted.values()];
+}
+
+/** Everything an imported task should carry: Importada, and its Runrun.it tags. */
+function importedTaskTagsOf(task: RunrunitTaskTags): WantedTag[] {
+  const fromRunrunit = runrunitTagsOf(task).filter(
+    (tag) => comparableName(tag.name) !== comparableName(IMPORTED_TAG_NAME),
+  );
+  return [IMPORTED_TAG, ...fromRunrunit];
 }
 
 /**
@@ -126,27 +144,50 @@ async function addTags(
 }
 
 /**
- * Puts the tags of one GET /tasks page on the imported tasks. Input: `{ records }`. Counts one
- * per task with tags: created when it got any, unchanged when it had them all. A task that was not
- * imported is skipped with a note; a task without tags is passed over silently.
+ * Puts Importada on tasks the tasks step has just created (`taskIds`), with one `task.tags_set`
+ * each, creating the tag the first time.
+ */
+export async function tagAsImported(
+  tx: Tx,
+  ctx: CommandContext,
+  io: CommandIO,
+  taskIds: string[],
+): Promise<void> {
+  if (taskIds.length === 0) return;
+  const tagIds = await tagIdsFor(tx, ctx, io, [IMPORTED_TAG]);
+  const importedTagId = tagIds.get(comparableName(IMPORTED_TAG_NAME))!;
+  for (const taskId of taskIds) await addTags(tx, ctx, io, taskId, [importedTagId]);
+}
+
+/**
+ * Puts the tags of one GET /tasks page on the imported tasks: Importada on each, and its
+ * Runrun.it tags. Input: `{ records }`. Counts one per imported task: created when it got any,
+ * unchanged when it had them all. A task with Runrun.it tags that was not imported is skipped
+ * with a note; one without tags is passed over silently.
  */
 export const importTaskTagsCommand = defineCommand({
   name: 'tasks.importTags',
   input: z.strictObject({ records: z.array(runrunitTaskTags) }),
   async run(tx, ctx, input, io): Promise<ImportCounts> {
     const counts = noCounts();
-    const withTags = input.records.filter((task) => tagsOf(task).length > 0);
-    const ourTaskIds = await importedIds(tx, ctx.actor.companyId, 'task', externalIdsOf(withTags));
-    const onImportedTasks = withTags.filter((task) => ourTaskIds.has(String(task.id)));
-    const tagIds = await tagIdsFor(tx, ctx, io, onImportedTasks.flatMap(tagsOf));
+    const ourTaskIds = await importedIds(
+      tx,
+      ctx.actor.companyId,
+      'task',
+      externalIdsOf(input.records),
+    );
+    const onImportedTasks = input.records.filter((task) => ourTaskIds.has(String(task.id)));
+    const tagIds = await tagIdsFor(tx, ctx, io, onImportedTasks.flatMap(importedTaskTagsOf));
 
-    for (const task of withTags) {
+    for (const task of input.records) {
       const taskId = ourTaskIds.get(String(task.id));
       if (!taskId) {
-        skip(counts, `task ${task.id}: not imported, so neither are its tags`);
+        if (runrunitTagsOf(task).length > 0) {
+          skip(counts, `task ${task.id}: not imported, so neither are its tags`);
+        }
         continue;
       }
-      const ids = tagsOf(task).map((tag) => tagIds.get(comparableName(tag.name))!);
+      const ids = importedTaskTagsOf(task).map((tag) => tagIds.get(comparableName(tag.name))!);
       const added = await addTags(tx, ctx, io, taskId, [...new Set(ids)]);
       counts[added ? 'created' : 'unchanged'] += 1;
     }
