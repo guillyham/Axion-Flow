@@ -1,6 +1,6 @@
 // Configurações › Usuários (user request 2026-11-29; owner choices L1 and U3, 2026-12-03): the
 // company's people as a table, one row each (PersonRow.tsx), with a team filter beside the search.
-// Its columns, Pessoa, E-mail, Perfil, Jornada and Férias, each sort it (owner, 2026-12-09, after
+// Its columns, Pessoa, Perfil, Jornada and Férias, each sort it (owner, 2026-12-09, after
 // Runrun.it's users list; peopleTable.ts). A click on a person opens them in place of the list
 // (PersonEditor.tsx: details, teams, profile, Jornada and Férias e folgas), at the part of the
 // clicked cell, with "← Usuários" to come back; not as a modal over the panel (owner,

@@ -1,7 +1,7 @@
 // One person in the Configurações › Usuários table (UsersTab.tsx): Pessoa (photo or initials, the
-// name, and the username under it), E-mail, Perfil as a badge, the weekly hours of Jornada, and
-// Férias (away until when, or off next from when). Owner, 2026-12-09, after Runrun.it's users
-// list; Equipes left the table then ("unnecessary"), the team filter stays. No ⋯: a click on the
+// name, and the username under it), Perfil as a badge, the weekly hours of Jornada, and Férias
+// (away until when, or off next from when). Owner, 2026-12-09, after Runrun.it's users list;
+// Equipes and E-mail stay off the table ("unnecessary", "useless"); the team filter stays. No ⋯: a click on the
 // row opens the person editor (PersonEditor.tsx, choice U3) in place of the list, at the part the
 // clicked cell shows (`data-opens-at`): Jornada at Jornada, Férias at Férias e folgas. For the
 // keyboard, the name is that same button and opens the editor at the top.
@@ -53,15 +53,6 @@ export function PersonRow({
     >
       <td data-opens-at="person">
         <PersonCell person={person} isMe={isMe} mayOpen={mayOpen} onOpen={() => onOpen()} />
-      </td>
-      <td data-opens-at="email">
-        {person.email ? (
-          <span className="settings-table__clip person-row__value" title={person.email}>
-            {person.email}
-          </span>
-        ) : (
-          <span className="settings-table__muted">–</span>
-        )}
       </td>
       {showProfile && (
         <td data-opens-at="profile">

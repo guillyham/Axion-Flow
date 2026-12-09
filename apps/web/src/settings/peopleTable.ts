@@ -7,7 +7,6 @@ import type { SortDirection, SortState } from '../lists/SortableHeader.js';
 /** The table's columns, in order; each sorts the list. */
 export const PERSON_COLUMNS = [
   { key: 'person', label: 'settings.users.person', firstDirection: 'asc' },
-  { key: 'email', label: 'settings.users.email', firstDirection: 'asc' },
   { key: 'profile', label: 'settings.users.profile', firstDirection: 'asc' },
   // The longest weeks first, as Atividade puts the most active first.
   { key: 'schedule', label: 'settings.users.schedule.title', firstDirection: 'desc' },
@@ -63,8 +62,6 @@ function sortValue(person: UserResponse, column: PersonColumnKey, facts: PersonF
   switch (column) {
     case 'person':
       return person.name;
-    case 'email':
-      return person.email ?? undefined;
     case 'profile':
       return facts.profileName;
     case 'schedule':
@@ -80,7 +77,7 @@ function compareValues(a: string | number, b: string | number): number {
 }
 
 /**
- * The people in the order of `sort`. An unknown value (no email, a week still loading) goes last
+ * The people in the order of `sort`. An unknown value (no profile name, a week still loading) goes last
  * whichever way the column is sorted; equal values keep the names' order.
  */
 export function sortPeople(

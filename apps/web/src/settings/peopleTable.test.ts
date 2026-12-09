@@ -78,23 +78,15 @@ describe('sortPeople: by any column, either way, unknown values last', () => {
     ]);
   });
 
-  test('someone without an email stays last whichever way E-mail is sorted', () => {
-    expect(sorted({ sort: 'email', direction: 'asc' })).toEqual([
-      'Ana Prado',
-      'Carla Dias',
-      'Bruno Lima',
-    ]);
-    expect(sorted({ sort: 'email', direction: 'desc' })).toEqual([
-      'Carla Dias',
-      'Ana Prado',
-      'Bruno Lima',
-    ]);
-  });
-
-  test('Perfil sorts by the profile name; none shown stays last', () => {
+  test('Perfil sorts by the profile name; none shown stays last whichever way', () => {
     expect(sorted({ sort: 'profile', direction: 'asc' })).toEqual([
       'Bruno Lima',
       'Ana Prado',
+      'Carla Dias',
+    ]);
+    expect(sorted({ sort: 'profile', direction: 'desc' })).toEqual([
+      'Ana Prado',
+      'Bruno Lima',
       'Carla Dias',
     ]);
   });

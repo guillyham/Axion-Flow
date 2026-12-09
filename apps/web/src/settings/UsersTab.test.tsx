@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Configurações › Usuários as a table like Runrun.it's users list (owner, 2026-12-09): Pessoa,
-// E-mail, Perfil, Jornada and Férias, every heading sorting the people. Made-up people; requests
-// are mocked.
+// Perfil, Jornada and Férias, every heading sorting the people; no email ("useless" there).
+// Made-up people; requests are mocked.
 import type { TeamResponse, UserResponse, WorkScheduleResponse } from '@rr/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
@@ -119,27 +119,16 @@ async function sortBy(label: string) {
   await act(async () => heading(label).querySelector('button')!.click());
 }
 
-test('the columns are Pessoa, E-mail, Perfil, Jornada and Férias, people by name first', () => {
-  expect(headings().map((th) => th.textContent)).toEqual([
-    'Pessoa',
-    'E-mail',
-    'Perfil',
-    'Jornada',
-    'Férias',
-  ]);
+test('the columns are Pessoa, Perfil, Jornada and Férias, people by name first', () => {
+  expect(headings().map((th) => th.textContent)).toEqual(['Pessoa', 'Perfil', 'Jornada', 'Férias']);
   expect(heading('Pessoa').getAttribute('aria-sort')).toBe('ascending');
   expect(names()).toEqual(['Ana Prado', 'Bruno Lima', 'Carla Dias']);
 });
 
-test('a row shows the email, the profile, the week and when the person is off', () => {
-  expect(cells('Carla Dias').slice(1)).toEqual([
-    'carla@example.com',
-    'Membro',
-    '45 h/semana',
-    'Até 11/12',
-  ]);
+test('a row shows the profile, the week and when the person is off, but no email', () => {
+  expect(rowOf('Carla Dias').textContent).not.toContain('@example.com');
+  expect(cells('Carla Dias').slice(1)).toEqual(['Membro', '45 h/semana', 'Até 11/12']);
   expect(cells('Bruno Lima').slice(1)).toEqual([
-    '–',
     'Administrador',
     '30 h/semana',
     'A partir de 20/12',
@@ -159,9 +148,4 @@ test('Jornada sorts the longest week first, and a second click turns it around',
 test('Férias puts who is away first, then who goes next', async () => {
   await sortBy('Férias');
   expect(names()).toEqual(['Carla Dias', 'Bruno Lima', 'Ana Prado']);
-});
-
-test('E-mail sorts A to Z, and someone without one stays last', async () => {
-  await sortBy('E-mail');
-  expect(names()).toEqual(['Ana Prado', 'Carla Dias', 'Bruno Lima']);
 });

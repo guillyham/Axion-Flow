@@ -82,7 +82,6 @@ test('Usuários: create, edit, deactivate and reactivate a person', async ({ pag
   const person = row(tab, `Nina e2e ${suffix}`);
   await expect(person).toContainText(username);
   await expect(person).toContainText('Gestor');
-  await expect(person).toContainText(`${username}@example.com`);
   expect(await isInTeam(tab, `Nina e2e ${suffix}`, team.name)).toBe(false);
   expect(await tryLogin(request, username)).toBe(204);
 

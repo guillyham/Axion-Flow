@@ -9,7 +9,7 @@
 // `people.bind_profiles`. One Salvar saves them all; Cancelar, "← Usuários" or Esc go back to the
 // list without saving. Under the form, administrators get Acesso (PersonAccessSection.tsx):
 // Redefinir senha and Encerrar sessões, which act at once. A cell of the Usuários table opens it at
-// its part (`openAt`, owner 2026-12-09): E-mail, Perfil, Jornada or Férias e folgas.
+// its part (`openAt`, owner 2026-12-09): Perfil, Jornada or Férias e folgas.
 import type { PermissionProfileResponse, TeamResponse, UserResponse } from '@rr/shared';
 import { useQuery, type QueryFilters } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -202,7 +202,7 @@ export function PersonEditor({
               onChange={(event) => set({ username: event.target.value })}
             />
           </Field>
-          <Field label={t('settings.users.email')} section="email">
+          <Field label={t('settings.users.email')}>
             <input
               className="input"
               type="email"

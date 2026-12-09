@@ -837,23 +837,19 @@
 }
 
 .settings-table__column--person {
-  width: 30%;
-}
-
-.settings-table__column--email {
-  width: 26%;
+  width: 40%;
 }
 
 .settings-table__column--profile {
-  width: 14%;
+  width: 20%;
 }
 
 .settings-table__column--schedule {
-  width: 15%;
+  width: 20%;
 }
 
 .settings-table__column--timeOff {
-  width: 15%;
+  width: 20%;
 }
 
 /* Usuários (owner choice L1): a click anywhere on the row opens the person, at the clicked

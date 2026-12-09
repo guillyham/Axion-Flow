@@ -5,21 +5,10 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChipPicker } from '../components/ChipPicker.js';
 
-/**
- * A field of the grid: its visible label over the box. `section` marks it as a part the editor
- * can open at (PersonEditorFrame.tsx).
- */
-export function Field({
-  label,
-  section,
-  children,
-}: {
-  label: string;
-  section?: string;
-  children: ReactNode;
-}) {
+/** A field of the grid: its visible label over the box. */
+export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="form-field" data-person-section={section}>
+    <label className="form-field">
       {label}
       {children}
     </label>
