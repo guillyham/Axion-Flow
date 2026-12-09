@@ -2003,7 +2003,14 @@
       "priority": "Por prioridade",
       "due": "Data de entrega",
       "recent": "Mais recentes",
-      "news": "Última novidade"
+      "news": "Última novidade",
+      "direction": {
+        "ascending": "Crescente",
+        "descending": "Decrescente",
+        "ascendingTitle": "Ordem crescente. Clique para decrescente",
+        "descendingTitle": "Ordem decrescente. Clique para crescente",
+        "fixed": "A prioridade segue a ordem que você definiu"
+      }
     },
     "column": {
       "number": "#",
@@ -3108,9 +3115,9 @@
         },
         "stageHints": {
           "users": "Entram sem senha, a não ser que você dê uma senha inicial.",
-          "tasks": "Com o número e as datas do Runrun.it.",
+          "tasks": "Com o número e as datas do Runrun.it, e a tag Importada.",
           "time-worked": "O total de cada tarefa, como no Runrun.it, para quem está nela. Usa o que já foi baixado: é rápido.",
-          "tags": "As tags de cada tarefa, com as cores do Runrun.it. Só acrescenta: nenhuma tag sai de uma tarefa. Usa o que já foi baixado: é rápido.",
+          "tags": "As tags de cada tarefa, com as cores do Runrun.it, e a tag Importada em todas as tarefas importadas. Só acrescenta: nenhuma tag sai de uma tarefa. Usa o que já foi baixado: é rápido.",
           "task-details": "Uma tarefa por vez: é a parte demorada.",
           "comments": "Uma tarefa por vez: é a parte demorada."
         },

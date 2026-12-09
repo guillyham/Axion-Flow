@@ -413,7 +413,7 @@ export const taskRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
 
   // The tasks the actor can see, optionally of one board or one stage and narrowed by the board's
   // filters (task-filters.ts). Ordered by position (the order within each stage), or the newest
-  // in their stage first: a done column, a page at a time. 404 for a board or stage the actor
+  // in their stage first: a done column, a page at a time; `direction` turns an order around. 404 for a board or stage the actor
   // cannot see.
   app.get(
     '/tasks',
@@ -431,10 +431,10 @@ export const taskRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
     async (request) => {
       const actor = requireActor(request);
       const { limit, cursor } = parsePage(request.query);
-      const { boardId, stageId, order, ...filters } = request.query;
+      const { boardId, stageId, order, direction, ...filters } = request.query;
       if (boardId !== undefined) await assertCanSee('board', db, actor, boardId);
       if (stageId !== undefined) await assertCanSee('stage', db, actor, stageId);
-      const page = { limit, cursor, boardId, stageId, order, filters };
+      const page = { limit, cursor, boardId, stageId, order, direction, filters };
       const rows = await taskPageQuery(db, actor, page);
       const sortKey = (task: TaskResponse) => taskPageSortKey(task, order);
       return pageResponse(await taskResponses(db, actor, rows), limit, sortKey);

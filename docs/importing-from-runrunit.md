@@ -19,6 +19,13 @@ the first 429 (rate limit) answer; run it again to continue.
   GET /tasks pages. A tag is matched by name, ignoring accents and capitals, so a name the
   company already has is that tag; the first spelling met creates it. Tags are only added: a
   tag already on a task, put there by a person or a past run, stays.
+- **Importada**: every task that came from Runrun.it gets the tag "Importada", so imported tasks
+  can be told apart and filtered. The tasks step puts it on each task it creates; the Tags step
+  puts it on every imported task it reads, with Runrun.it tags or without, so running Tags again
+  (`--only=tags`, or only **Tags** in the app) gives it to tasks imported before it existed. A
+  tag the company already has named "Importada" (ignoring accents and capitals) is the one used.
+  Like the other tags it is only added: a person may take it off a task, and only a Tags run
+  puts it back.
 - Imported tasks keep their Runrun.it number and their original dates. Missing dates and authors
   stay explicitly unknown; the import's own run time is never used as a delivery date.
 - Not imported yet: followers, checklists, attachment files,

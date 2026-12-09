@@ -3,8 +3,8 @@
 // fixtures, a quarter second between requests), into a company of its own (seed.importAdmin), so
 // nothing it brings in shows up in the other specs. Wrong credentials are said plainly; a run
 // shows its progress, Parar stops it, and Importar again finishes it with a summary, giving the
-// people who came without a password the initial one typed. Also AA contrast and screenshots,
-// dark and light.
+// people who came without a password the initial one typed. Every imported task then carries the
+// "Importada" tag. Also AA contrast and screenshots, dark and light.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 // By path, not @rr/api: Playwright only maps .js to .ts outside node_modules.
@@ -79,7 +79,16 @@ test('a switch brings what it needs: Equipes needs Pessoas', async ({ page }) =>
   const teams = tab.getByRole('switch', { name: 'Equipes' });
   // Everything starts on; with Equipes and the tasks on, Pessoas is locked.
   await expect(people).toBeDisabled();
-  for (const stage of ['Comentários', 'Descrições', 'Tarefas', 'Equipes']) {
+  // Tempo trabalhado and Tags need Tarefas, so they go before it.
+  const needingPeople = [
+    'Comentários',
+    'Descrições',
+    'Tempo trabalhado',
+    'Tags',
+    'Tarefas',
+    'Equipes',
+  ];
+  for (const stage of needingPeople) {
     await tab.getByRole('switch', { name: stage, exact: true }).uncheck();
   }
   await people.uncheck();
@@ -118,6 +127,18 @@ test('a run shows its progress, Parar stops it, and Importar again finishes it w
   await expect(summary.getByRole('rowheader', { name: /Pessoas/ })).toBeVisible();
   await expect(page.locator('body')).not.toContainText(FAKE_USER_TOKEN);
   await expect(page.locator('body')).not.toContainText('Bem-vindo-2026');
+});
+
+test('every imported task carries the Importada tag, with Runrun.it tags or without', async ({
+  page,
+}) => {
+  // Runrun.it's #63950 has no tags; #64068 has "release".
+  for (const number of [63950, 64068]) {
+    await page.goto(`/tasks/${number}`);
+    const summary = page.getByRole('region', { name: 'Resumo da tarefa' });
+    await expect(summary.getByText('Importada', { exact: true })).toBeVisible();
+  }
+  await page.request.patch('/api/v1/me/preferences', { data: { taskTabs: [] } });
 });
 
 test('the Importar tab passes AA contrast, dark and light', async ({ page }) => {

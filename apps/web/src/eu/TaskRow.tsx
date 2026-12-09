@@ -1,6 +1,7 @@
 // One task of an Eu list (eu.html): priority number (the drag handle in "Tarefas para mim"),
 // number and title (a link to the task, so "Ao abrir uma tarefa" decides between going to its tab
-// and staying on Eu, as on a board: task/TaskNavigationGuard.tsx), type and where it lives, play and time, estimate bar, stage,
+// and staying on Eu, as on a board: task/TaskNavigationGuard.tsx) with "Abrir em janela" after it,
+// type and where it lives, play and time, estimate bar, stage,
 // due date, small counts and the ✓ that delivers it. The estimate is the task's own; the time
 // comes from its board (eu/taskTimes.ts) and the counts from eu/taskCounts.ts.
 import type { StageResponse, TaskResponse, TaskTypeResponse } from '@rr/shared';
@@ -14,6 +15,7 @@ import { stripeStyle, TypeChip } from '../components/TaskCardParts.js';
 import type { TaskCounts } from './taskCounts.js';
 import type { TaskTime } from './taskTimes.js';
 import { formatHoursClock, formatMinutesAsHours } from '../time/durationText.js';
+import { OpenInWindowButton } from '../task/OpenInWindowButton.js';
 import type { Due } from './myTasks.js';
 
 /** The drag handle's wiring from dnd-kit, when the list can be reordered. */
@@ -60,22 +62,25 @@ export function TaskRow(props: TaskRowProps) {
     >
       <PriorityNumber {...props} />
       <div className="eu-row__task">
-        <Link
-          ref={titleHint.anchor}
-          to="/tasks/$number"
-          params={{ number: String(task.number) }}
-          className="eu-row__title"
-          title={t('eu.openInTab')}
-          {...titleHint.hoverProps}
-        >
-          <span className="eu-row__number">#{task.number}</span>
-          <span className="eu-row__name">{task.title}</span>
-          {task.isUrgent && (
-            <span className="eu-row__urgent" title={t('eu.urgentTitle')}>
-              {t('eu.urgent')}
-            </span>
-          )}
-        </Link>
+        <div className="eu-row__title-line">
+          <Link
+            ref={titleHint.anchor}
+            to="/tasks/$number"
+            params={{ number: String(task.number) }}
+            className="eu-row__title"
+            title={t('eu.openInTab')}
+            {...titleHint.hoverProps}
+          >
+            <span className="eu-row__number">#{task.number}</span>
+            <span className="eu-row__name">{task.title}</span>
+            {task.isUrgent && (
+              <span className="eu-row__urgent" title={t('eu.urgentTitle')}>
+                {t('eu.urgent')}
+              </span>
+            )}
+          </Link>
+          <OpenInWindowButton number={task.number} className="eu-row__open-window" />
+        </div>
         {titleHint.hint}
         <div className="eu-row__meta">
           {type && <TypeChip type={type} />}

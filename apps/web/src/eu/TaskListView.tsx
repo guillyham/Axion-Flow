@@ -1,15 +1,21 @@
 // A list sub-tab of Eu (Tarefas para mim, Que criei, Que sigo; eu.html), with its status, search
 // and order immediately available above the list; advanced task filters use the sidebar. Real tasks, boards, types and
 // projects; the running timer from eu/timeData.ts; time from eu/taskTimes.ts; counts from eu/taskCounts.ts; priorities from eu/myPriorities.ts.
-// Filters and ordering run in SQL: 30 tasks first, then 20 more on request.
+// Filters and ordering run in SQL: 30 tasks first, then 20 more on request. The view lives in the
+// address (euView.ts), so it is the same when the person comes back from a task.
 import { QuickFilters, type ScreenFilter } from '../components/QuickFilters.js';
 import type { BoardDetailResponse, TaskResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Search, SortLines } from '../components/icons.js';
 import { TaskListFilters } from '../components/TaskListFilters.js';
-import { NO_FILTERS, PERSON_SCOPE_FIELDS, withoutListFields } from '../board/filters.js';
+import {
+  NO_FILTERS,
+  PERSON_SCOPE_FIELDS,
+  readStoredFilters,
+  withoutListFields,
+  type BoardFilters,
+} from '../board/filters.js';
 import { taskFilterParams } from '../board/serverFilters.js';
 import { usePagedTasks } from './usePagedTasks.js';
 import { usePendingTaskCounts } from '../pending/eu.js';
@@ -26,10 +32,15 @@ import {
   dueOf,
   isDelivered,
   sortTasks,
+  usualSortDirection,
   type EuListTab,
   type Situation,
   type SortOrder,
 } from './myTasks.js';
+import type { SortDirection } from '../lists/SortableHeader.js';
+import { SortDirectionButton } from './SortDirectionButton.js';
+import { DEFAULT_EU_VIEW, type EuView } from './euView.js';
+import { useAddressText } from './useAddressText.js';
 import { useBoardDetails } from './queries.js';
 import { TaskList, type RowData } from './TaskList.js';
 import { useDeliverTask } from './useDeliverTask.js';
@@ -40,21 +51,40 @@ const SORT_ORDERS: SortOrder[] = ['priority', 'due', 'recent', 'news'];
 
 export function TaskListView({
   tab,
+  view,
+  onView,
   personId,
   today,
   personName,
 }: {
   tab: EuListTab;
+  view: EuView;
+  onView: (view: EuView) => void;
   personId: string;
   today: string;
   personName?: string;
 }) {
   const { t } = useTranslation();
   const isOwnProfile = personName === undefined;
-  const [situation, setSituation] = useState<Situation>('open');
-  const [fieldFilters, setFieldFilters] = useState(NO_FILTERS);
-  const [search, setSearch] = useState('');
-  const [sort, setSort] = useState<SortOrder>(DEFAULT_SORT[tab]);
+  const show = (changes: Partial<EuView>) => onView({ ...view, ...changes });
+  const situation = view.situation;
+  const fieldFilters = readStoredFilters(view.fields || null);
+  const searchText = useAddressText(view.search, (text) => show({ search: text }));
+  const search = searchText.text;
+  const sort = view.sort || DEFAULT_SORT[tab];
+  const direction = view.direction || usualSortDirection(sort);
+  // A new order starts its usual way again; the defaults are left out of the address.
+  const changeSort = (next: SortOrder) => {
+    show({ sort: next === DEFAULT_SORT[tab] ? '' : next, direction: '' });
+  };
+  const changeDirection = (next: SortDirection) => {
+    show({ direction: next === usualSortDirection(sort) ? '' : next });
+  };
+  const setSituation = (next: Situation) => show({ situation: next });
+  const setFieldFilters = (next: BoardFilters) => {
+    const fields = JSON.stringify(next);
+    show({ fields: fields === JSON.stringify(NO_FILTERS) ? '' : fields });
+  };
   // Only the person's own: someone else's list (PersonPage) is not ranked by it.
   const savedPriorities = useMyPriorities({ enabled: isOwnProfile });
   const saveMyPriorities = useSaveMyPriorities();
@@ -62,7 +92,17 @@ export function TaskListView({
   const hiddenFields = [PERSON_SCOPE_FIELDS[tab]];
   const effectiveFilters = withoutListFields(fieldFilters, hiddenFields);
   const params = taskFilterParams(effectiveFilters, { onlyMine: false, personId }, new Date());
-  const page = usePagedTasks(personId, tab, situation, search, sort, params);
+  // "Por prioridade" is sorted here, from the due-date pages, and runs one way only.
+  const canTurnAround = sort !== 'priority';
+  const page = usePagedTasks(
+    personId,
+    tab,
+    situation,
+    search,
+    sort,
+    params,
+    canTurnAround ? direction : undefined,
+  );
   const tasks = page.tasks;
   const deliveredStageIds = new Set(
     tasks.filter((task) => task.isLocked).map((task) => task.stageId),
@@ -106,7 +146,8 @@ export function TaskListView({
             aria-label={t(isOwnProfile ? 'eu.search.label' : 'personTasks.search')}
             placeholder={t('eu.search.placeholder')}
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => searchText.setText(event.target.value)}
+            onBlur={searchText.settleNow}
           />
         </label>
       ),
@@ -117,16 +158,23 @@ export function TaskListView({
       label: t('eu.sort.label'),
       active: false,
       control: (
-        <ListPicker
-          className="eu-filters__sort"
-          label={t('eu.sort.label')}
-          icon={<SortLines />}
-          value={sort}
-          onChange={setSort}
-          groups={plainGroups(
-            SORT_ORDERS.map((value) => ({ value, label: t(`eu.sort.${value}`) })),
-          )}
-        />
+        <>
+          <ListPicker
+            className="eu-filters__sort"
+            label={t('eu.sort.label')}
+            icon={<SortLines />}
+            value={sort}
+            onChange={changeSort}
+            groups={plainGroups(
+              SORT_ORDERS.map((value) => ({ value, label: t(`eu.sort.${value}`) })),
+            )}
+          />
+          <SortDirectionButton
+            direction={canTurnAround ? direction : 'asc'}
+            isDisabled={!canTurnAround}
+            onChange={changeDirection}
+          />
+        </>
       ),
     },
   ];
@@ -138,10 +186,7 @@ export function TaskListView({
       hiddenFields={hiddenFields}
       onChange={setFieldFilters}
       onClear={() => {
-        setFieldFilters(NO_FILTERS);
-        setSituation('all');
-        setSearch('');
-        setSort(DEFAULT_SORT[tab]);
+        onView({ ...DEFAULT_EU_VIEW, tab: view.tab, situation: 'all' });
       }}
       fields={screenFields}
     >

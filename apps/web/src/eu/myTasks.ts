@@ -2,7 +2,9 @@
 // situations and the sort orders they offer, when a task counts as delivered or late, and how its
 // due day reads. Which tasks a list shows is decided in SQL (usePagedTasks.ts).
 import type { TaskResponse } from '@rr/shared';
+import type { SortDirection } from '../lists/SortableHeader.js';
 import { isoDate } from './week.js';
+import { shortDate } from '../time/dateText.js';
 
 export type EuListTab = 'mine' | 'created' | 'follow';
 export type Situation = 'open' | 'delivered' | 'all';
@@ -14,6 +16,15 @@ export const DEFAULT_SORT: Record<EuListTab, SortOrder> = {
   created: 'recent',
   follow: 'news',
 };
+
+/**
+ * The way each order runs until the person turns it around (Crescente / Decrescente): newest
+ * first, the latest due date at the top (owner decision 2026-12-09: every order starts newer to
+ * older). "Por prioridade" is the person's own order, which runs one way only, from their first.
+ */
+export function usualSortDirection(sort: SortOrder): SortDirection {
+  return sort === 'priority' ? 'asc' : 'desc';
+}
 
 /**
  * Delivered: in a `done` stage of its board (where "Entregar" moves it), or closed. A delivery
@@ -75,7 +86,7 @@ export function isLate(
   return due !== null && due < today && !isDelivered(task, deliveredStageIds);
 }
 
-/** When a task is due, for the ENTREGA column: a named day near today, else `dd/mm`. */
+/** When a task is due, for the ENTREGA column: a named day near today, else `dd/mm/aa`. */
 export type Due = { late: boolean; day: 'yesterday' | 'today' | 'tomorrow' | string };
 
 export function dueOf(
@@ -94,6 +105,6 @@ function dayName(due: string, today: string): string {
   if (offset === -1) return 'yesterday';
   if (offset === 0) return 'today';
   if (offset === 1) return 'tomorrow';
-  const [, month, day] = due.split('-');
-  return `${day}/${month}`;
+  // The local due day at noon, so the shared dd/mm/aa formatter cannot slip to another day.
+  return shortDate(`${due}T12:00:00`);
 }

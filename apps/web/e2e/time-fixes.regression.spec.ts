@@ -125,12 +125,13 @@ for (const theme of ['dark', 'light'] as const) {
     await logIn(page, seed.userA);
     await setTheme(page, theme);
     const { ana } = await people(page);
-    // The newest task with the soonest date sits first in the list, right under its top edge.
+    // The newest task with the latest date sits first in the list (newest first), right under
+    // its top edge.
     const task = await postTask<Task>(page, {
       boardId: seed.boardId,
       title: `Etapas completas ${theme}`,
       assigneeIds: [ana.id],
-      desiredDueAt: '2026-01-01T12:00:00.000Z',
+      desiredDueAt: '2099-01-01T12:00:00.000Z',
     });
     const board = await getJson<{ stages: { name: string }[] }>(
       page,

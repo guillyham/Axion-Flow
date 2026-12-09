@@ -1,4 +1,6 @@
-// Long task titles occupy one line until expanded, in the task page and board window.
+// Long task titles occupy one line until expanded, in the task page and board window. A double
+// click on the title edits it like the pencil does (owner request 2026-12-09), only where the
+// person may edit.
 import { expect, test, type Locator } from '@playwright/test';
 import { getJson, logIn, postJson, postTask, seed } from './support/session.js';
 
@@ -82,7 +84,39 @@ test('finished tasks reveal long titles without granting edit access, including 
   expect((await titleLayout(heading)).height).toBeGreaterThan(initial.lineHeight * 2);
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.dblclick();
+  await expect(modal.getByRole('textbox', { name: 'Título da tarefa' })).toHaveCount(0);
+  await expect(modal.getByText('Tarefa finalizada. Reabra para editar.')).toBeVisible();
   expect((await getJson<{ title: string }>(page, `/api/v1/tasks/${task.number}`)).title).toBe(
     title,
   );
+});
+
+test('a double click on the title edits it, and a single click still only expands it', async ({
+  page,
+}) => {
+  await logIn(page, seed.userA);
+  const task = await postTask<{ number: number }>(page, {
+    boardId: seed.boardId,
+    title: 'Título para clique duplo',
+  });
+  await page.goto(`/tasks/${task.number}`);
+  const heading = page.getByRole('heading', { level: 1, name: 'Título para clique duplo' });
+  const toggle = heading.getByRole('button', { name: 'Título para clique duplo', exact: true });
+  const input = page.getByRole('textbox', { name: 'Título da tarefa', exact: true });
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(input).toHaveCount(0);
+
+  await toggle.dblclick();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('Título para clique duplo');
+  await input.fill('Título editado com clique duplo');
+  await input.press('Enter');
+  await expect
+    .poll(
+      async () => (await getJson<{ title: string }>(page, `/api/v1/tasks/${task.number}`)).title,
+    )
+    .toBe('Título editado com clique duplo');
 });

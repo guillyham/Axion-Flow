@@ -7,7 +7,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { ApiError, type Me } from '../api.js';
-import { formatDue } from '../components/TaskMeta.js';
 import { NotFound } from '../errors/NotFound.js';
 import { closeTaskTab, usePreferences } from '../preferences.js';
 import { boardPeopleQuery, boardQuery, keys, meQuery, taskQuery, usersQuery } from '../queries.js';
@@ -21,6 +20,7 @@ import { TaskTitle } from './TaskTitle.js';
 import { useStageMove } from './useStageMove.js';
 import { useTaskActions } from './useTaskActions.js';
 import { TaskEditConflict } from './TaskEditConflict.js';
+import { shortDate } from '../time/dateText.js';
 
 export function TaskScreen({
   number,
@@ -89,7 +89,7 @@ function LoadedTaskScreen({
     (person) => person.id !== me.data?.id,
   );
   const creatorName = users.data?.find((user) => user.id === task.createdBy)?.name ?? null;
-  const createdOn = formatDue(task.createdAt);
+  const createdOn = shortDate(task.createdAt);
   const leaveDeleted = useLeaveDeletedTask(task);
 
   return (

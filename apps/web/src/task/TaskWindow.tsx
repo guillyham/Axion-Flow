@@ -2,8 +2,9 @@
 // the board, so the person keeps their place. Inside is the same TaskScreen as the task tab; the
 // window adds only a thin bar with "board / #number", "Abrir em aba" and close (board.dc.html).
 // It is on the view's URL as `?task=<number>`, so a reload or a shared link opens it again.
-// Equipes has it too, for people who open tasks in the window (taskOpening.ts); its bar then
-// reads "Equipes / #number".
+// Equipes and Eu have it too, for people who open tasks in the window (taskOpening.ts); its bar
+// then reads "Equipes / #number". "Abrir em aba" remembers the view under it, so closing the tab
+// goes back there (taskOrigins.ts).
 // "Mover para mini janela" turns it into a small floating window that leaves the board usable
 // (task-windows/, design docs/superpowers/specs/2026-12-03-mini-task-windows-design.md).
 import { Link } from '@tanstack/react-router';
@@ -13,6 +14,8 @@ import { parseTaskNumber } from '../routes/task.js';
 import { Close, MiniWindowIcon, TabIcon } from '../components/icons.js';
 import { useMiniWindows } from '../task-windows/miniWindowsContext.js';
 import { TaskScreen } from './TaskScreen.js';
+import { scrollPositions } from '../components/pageScroll.js';
+import { rememberTaskOrigin, type TaskOrigin } from './taskOrigins.js';
 
 export type TaskWindowSearch = { task?: number };
 
@@ -20,6 +23,15 @@ export type TaskWindowSearch = { task?: number };
 export function taskWindowSearch(search: Record<string, unknown>): TaskWindowSearch {
   const number = parseTaskNumber(String(search.task ?? ''));
   return number === null ? {} : { task: number };
+}
+
+/** The view under the window, without it: where closing the task's tab goes back to. */
+function viewUnderTheWindow(): TaskOrigin {
+  const params = new URLSearchParams(window.location.search);
+  params.delete('task');
+  const query = params.toString();
+  const href = `${window.location.pathname}${query === '' ? '' : `?${query}`}`;
+  return { href, scroll: scrollPositions() };
 }
 
 export function TaskWindow({
@@ -83,6 +95,7 @@ export function TaskWindow({
           params={{ number: String(number) }}
           ignoreBlocker
           className="task-window__open-tab"
+          onClick={() => rememberTaskOrigin(number, viewUnderTheWindow())}
         >
           <TabIcon />
           {t('taskWindow.openInTab')}

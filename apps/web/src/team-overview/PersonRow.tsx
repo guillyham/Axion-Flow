@@ -11,9 +11,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PersonCapacityBar } from '../capacity/PersonCapacityBar.js';
 import { NewTaskDialog } from '../components/NewTaskDialog.js';
-import { OpenWindow, Plus } from '../components/icons.js';
+import { Plus } from '../components/icons.js';
 import { Avatar } from '../task/Avatar.js';
-import { useTaskWindowOpener } from '../task/taskOpening.js';
+import { OpenInWindowButton } from '../task/OpenInWindowButton.js';
 import { stageSinceDay } from './overviewRules.js';
 import { TaskCountButton } from './TaskCountButton.js';
 
@@ -109,7 +109,7 @@ function WorkingOn({ person, now }: { person: OverviewPersonResponse; now: Date 
         >
           {task.title}
         </Link>
-        <OpenInWindowButton number={task.number} />
+        <OpenInWindowButton number={task.number} className="team-overview__open-window" />
       </span>
       <span className="team-overview__where">{where.join(' · ')}</span>
     </>
@@ -123,27 +123,6 @@ function sinceText(at: Date, now: Date, t: TFunction, language: string): string 
   if (day === 'today')
     return at.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' });
   return at.toLocaleDateString(language, { day: '2-digit', month: '2-digit' });
-}
-
-/**
- * "Abrir em janela" (owner request 2026-12-03): opens the task window over Equipes, like the
- * card's button on a board. The title opens the task as a tab (task/taskNavigation.ts).
- */
-function OpenInWindowButton({ number }: { number: number }) {
-  const { t } = useTranslation();
-  const openWindow = useTaskWindowOpener();
-  if (openWindow === null) return null;
-  return (
-    <button
-      type="button"
-      className="team-overview__open-window"
-      aria-label={t('task.openInWindow', { number })}
-      title={t('taskWindow.open')}
-      onClick={() => openWindow(number)}
-    >
-      <OpenWindow />
-    </button>
-  );
 }
 
 /**

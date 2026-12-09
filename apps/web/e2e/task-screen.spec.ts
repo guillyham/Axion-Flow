@@ -196,7 +196,13 @@ test('the task screen edits the title, description, urgency, stage and chain', a
   const screen = page.getByRole('main').locator('.task-screen');
   const heading = screen.getByRole('heading', { level: 1 });
   await expect(heading).toHaveText('Título antes de editar');
-  await expect(screen.getByText(`#${number}, criada por ${ana.name} em`)).toBeVisible();
+  // The day it was created, with its year: dd/mm/aa.
+  const today = new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+  }).format(new Date());
+  await expect(screen.getByText(`#${number}, criada por ${ana.name} em ${today}`)).toBeVisible();
 
   // Title: the pencil edits; clicking the text expands it.
   await heading.getByRole('button', { name: 'Editar o título', exact: true }).click();

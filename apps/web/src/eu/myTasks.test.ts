@@ -1,6 +1,6 @@
 import type { TaskResponse } from '@rr/shared';
 import { describe, expect, it } from 'vitest';
-import { dueOf, isDelivered, isLate, sortTasks } from './myTasks.js';
+import { dueOf, isDelivered, isLate, sortTasks, usualSortDirection } from './myTasks.js';
 
 function task(number: number, changes: Partial<TaskResponse> = {}): TaskResponse {
   return {
@@ -99,12 +99,22 @@ describe('due dates', () => {
     expect(isLate(done, today, delivered)).toBe(false);
   });
 
-  it('says yesterday, today and tomorrow by name, and other days as dd/mm', () => {
+  it('says yesterday, today and tomorrow by name, and other days as dd/mm/aa', () => {
     const due = (iso: string) => dueOf(task(1, { desiredDueAt: iso }), today, delivered);
     expect(due('2026-11-27T15:00:00.000Z')).toEqual({ late: true, day: 'yesterday' });
     expect(due('2026-11-28T15:00:00.000Z')).toEqual({ late: false, day: 'today' });
     expect(due('2026-11-29T15:00:00.000Z')).toEqual({ late: false, day: 'tomorrow' });
-    expect(due('2026-12-05T15:00:00.000Z')).toEqual({ late: false, day: '05/12' });
+    expect(due('2026-12-05T15:00:00.000Z')).toEqual({ late: false, day: '05/12/26' });
+    expect(due('2025-12-01T15:00:00.000Z')).toEqual({ late: true, day: '01/12/25' });
     expect(dueOf(task(1), today, delivered)).toBeNull();
+  });
+});
+
+describe('usualSortDirection', () => {
+  it('runs every order newest first, but Por prioridade from the top of their own list', () => {
+    expect(usualSortDirection('due')).toBe('desc');
+    expect(usualSortDirection('priority')).toBe('asc');
+    expect(usualSortDirection('recent')).toBe('desc');
+    expect(usualSortDirection('news')).toBe('desc');
   });
 });

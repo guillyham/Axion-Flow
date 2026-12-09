@@ -94,6 +94,15 @@ export function numericCursorKey(cursor: Cursor): number {
 }
 
 /**
+ * The sort key of a cursor handed out by a list sorted by a text column (such as a position key).
+ * A cursor whose key is not text was not handed out by such a list → `AppError('validation', 400)`.
+ */
+export function textCursorKey(cursor: Cursor): string {
+  if (typeof cursor.key !== 'string') throw invalidCursor();
+  return cursor.key;
+}
+
+/**
  * Reads `limit` and `cursor` from a query, raw or already checked by the route's schema; other
  * keys are ignored. A bad limit or a cursor we did not hand out → `AppError('validation', 400)`.
  */

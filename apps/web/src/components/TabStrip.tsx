@@ -11,6 +11,9 @@
 // A tab that a click added while the person stayed on the screen ("Abrir a aba e continuar aqui",
 // task/taskNavigation.ts) is highlighted for a moment and scrolled into sight (tabArrival.ts).
 // The strip's own links go to a tab on purpose, so they skip that choice (`ignoreBlocker`).
+// Closing the task shown goes back to the screen it was opened from, as it was, or to the task it
+// was opened from while that is still a tab; otherwise to the next tab, else the board
+// (task/taskOrigins.ts, owner request 2026-12-09).
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -27,6 +30,13 @@ import { stripeStyle } from './TaskCardParts.js';
 import { useDismiss } from './useDismiss.js';
 import { useScreenPlacement } from './useScreenPlacement.js';
 import { useTabOverflow } from './useTabOverflow.js';
+import { restoreScrollPositions } from './pageScroll.js';
+import {
+  forgetTaskOrigin,
+  taskOriginOf,
+  whereToGoAfterClosing,
+  type CloseDestination,
+} from '../task/taskOrigins.js';
 
 /** What the URL shows: a task tab (by number), the board tab (by id) or neither. */
 export function activeTab(pathname: string): { task: number | null; board: string | null } {
@@ -312,33 +322,45 @@ export function TabStrip() {
   const arrival = useTabArrival();
   const arrivalIdOf = (number: number) => (arrival?.number === number ? arrival.id : null);
 
-  const close = (number: number) => {
-    // Read the cache, not the render: two quick closes must not bring the first one back.
-    const tabs = queryClient.getQueryData<Me>(keys.me)?.preferences.taskTabs ?? taskTabs;
-    update({ taskTabs: closeTaskTab(tabs, number) });
-    if (active.task !== number) return;
-    const next = nextAfterClose(tabs, number);
-    if (next !== null) {
+  // Closing the task shown goes back to where it was opened from (task/taskOrigins.ts).
+  const goTo = (destination: CloseDestination) => {
+    if (destination.kind === 'screen') {
+      void navigate({ href: destination.href });
+      restoreScrollPositions(
+        new URL(destination.href, window.location.origin).pathname,
+        destination.scroll,
+      );
+    } else if (destination.kind === 'task') {
       void navigate({
         to: '/tasks/$number',
-        params: { number: String(next) },
+        params: { number: String(destination.number) },
         ignoreBlocker: true,
       });
-    } else if (boardId) {
-      void navigate({ to: '/boards/$boardId', params: { boardId } });
+    } else if (destination.kind === 'board') {
+      void navigate({ to: '/boards/$boardId', params: { boardId: destination.boardId } });
     } else {
       void navigate({ to: '/boards' });
     }
   };
 
+  const close = (number: number) => {
+    // Read the cache, not the render: two quick closes must not bring the first one back.
+    const tabs = queryClient.getQueryData<Me>(keys.me)?.preferences.taskTabs ?? taskTabs;
+    const tabsLeft = closeTaskTab(tabs, number);
+    update({ taskTabs: tabsLeft });
+    const origin = taskOriginOf(number);
+    forgetTaskOrigin(number);
+    if (active.task !== number) return;
+    const nextTab = nextAfterClose(tabs, number);
+    goTo(whereToGoAfterClosing({ origin, tabsLeft, nextTab, boardId }));
+  };
+
   const closeAll = () => {
     update({ taskTabs: [] });
+    const origin = active.task === null ? null : taskOriginOf(active.task);
+    for (const number of taskTabs) forgetTaskOrigin(number);
     if (active.task === null) return;
-    if (boardId) {
-      void navigate({ to: '/boards/$boardId', params: { boardId } });
-    } else {
-      void navigate({ to: '/boards' });
-    }
+    goTo(whereToGoAfterClosing({ origin, tabsLeft: [], nextTab: null, boardId }));
   };
 
   return (

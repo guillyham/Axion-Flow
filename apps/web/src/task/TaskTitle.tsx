@@ -1,5 +1,6 @@
 // Titles start on one line; clicking reveals the full text even on read-only/finished tasks.
-// The pencil edits in place: Enter or blur saves, Escape cancels.
+// The pencil, or a double click on the title, edits in place: Enter or blur saves, Escape cancels.
+// Only people who may edit get either; a finished task stays read-only until it is reopened.
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pencil } from '../components/icons.js';
@@ -32,6 +33,11 @@ export function TaskTitle({
     const trimmed = draft.trim();
     // An empty title is not allowed: leaving the field empty keeps the old one.
     if (trimmed !== '' && trimmed !== title) onSave(trimmed, startedVersion.current);
+  };
+
+  const startEditing = () => {
+    startedVersion.current = version;
+    setDraft(title);
   };
 
   if (draft !== null && canEdit) {
@@ -69,6 +75,7 @@ export function TaskTitle({
         aria-expanded={expanded}
         title={t(expanded ? 'taskScreen.collapseTitle' : 'taskScreen.expandTitle')}
         onClick={() => setExpandedTitle(expanded ? null : title)}
+        onDoubleClick={canEdit ? startEditing : undefined}
       >
         {title}
       </button>
@@ -78,10 +85,7 @@ export function TaskTitle({
           className="icon-button task-title__edit"
           aria-label={t('taskScreen.editTitle')}
           title={t('taskScreen.editTitle')}
-          onClick={() => {
-            startedVersion.current = version;
-            setDraft(title);
-          }}
+          onClick={startEditing}
         >
           <Pencil />
         </button>

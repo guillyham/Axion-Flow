@@ -14,7 +14,12 @@ type Task = {
 };
 
 const fullDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' });
-const dayMonth = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
+// dd/mm/aa: the chips show the year (owner request 2026-12-09).
+const shortDay = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: '2-digit',
+});
 const weekday = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' });
 
 /** A day of this month, as the picker names its button and as the chip shows it. */
@@ -23,7 +28,7 @@ function dayOfThisMonth(day: number): { button: string; chip: string } {
   const date = new Date(now.getFullYear(), now.getMonth(), day, 12);
   return {
     button: fullDate.format(date),
-    chip: `${dayMonth.format(date)}, ${weekday.format(date).replace('.', '')}`,
+    chip: `${shortDay.format(date)}, ${weekday.format(date).replace('.', '')}`,
   };
 }
 
@@ -60,7 +65,7 @@ test.afterAll(async ({ browser }) => {
   await context.close();
 });
 
-test('the due and start dates open a pt-BR day picker; a picked day is saved and shown as "dd/mm, dia"', async ({
+test('the due and start dates open a pt-BR day picker; a picked day is saved and shown as "dd/mm/aa, dia"', async ({
   page,
 }) => {
   await logIn(page, seed.userA);

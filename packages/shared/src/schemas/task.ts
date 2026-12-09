@@ -7,6 +7,7 @@ import {
   NO_FIELDS_MESSAGE,
   requiredIdInput,
 } from './common.js';
+import { sortDirection } from './numbered-pages.js';
 import { pageQuery } from './pagination.js';
 import { taskFilterQuery } from './task-filters.js';
 import { hexColorInput, taskTagResponse } from './tag.js';
@@ -268,11 +269,25 @@ export const taskListOrders = [
 ] as const;
 export type TaskListOrder = (typeof taskListOrders)[number];
 
+/**
+ * Which way `GET /tasks` runs its order (Eu's Crescente / Decrescente, owner request 2026-12-09).
+ * Without one, each order runs its usual way: the `newest…` orders descending (`desc`), the others
+ * ascending (`asc`). By due date, tasks without one come last either way.
+ */
+export type TaskListDirection = z.infer<typeof sortDirection>;
+
+/** The way `order` runs when the request names none. */
+export function usualTaskListDirection(order: TaskListOrder): TaskListDirection {
+  const newestFirst: TaskListOrder[] = ['newestInStage', 'newestCreated', 'newestUpdated'];
+  return newestFirst.includes(order) ? 'desc' : 'asc';
+}
+
 /** `GET /tasks`: paging, the order, optionally one board's or one stage's tasks, and the filters. */
 export const taskListQuery = pageQuery.extend({
   boardId: idInput.optional(),
   stageId: idInput.optional(),
   order: z.enum(taskListOrders).default('position'),
+  direction: sortDirection.optional(),
   ...taskFilterQuery.shape,
 });
 

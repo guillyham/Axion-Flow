@@ -4,6 +4,8 @@
 // mini windows (router.tsx). Only new navigations (PUSH) count: Back and Forward go where they go.
 // The tab strip's own links, and the task window's "Abrir em aba", go to a tab on purpose and skip
 // this guard (`ignoreBlocker`).
+// It also records the screen a task was opened from, so closing the task goes back there
+// (taskOrigins.ts).
 import { useQueryClient } from '@tanstack/react-query';
 import { useBlocker } from '@tanstack/react-router';
 import type { Me } from '../api.js';
@@ -14,6 +16,8 @@ import { keys } from '../queries.js';
 import { useMiniWindows } from '../task-windows/miniWindowsContext.js';
 import { taskNumberOfPath } from './openTaskPlaces.js';
 import { taskNavigationOutcome } from './taskNavigation.js';
+import { rememberTaskOrigin } from './taskOrigins.js';
+import { scrollPositions } from '../components/pageScroll.js';
 
 export function TaskNavigationGuard() {
   const queryClient = useQueryClient();
@@ -29,6 +33,13 @@ export function TaskNavigationGuard() {
     update({ taskTabs: openTaskTab(currentPreferences().taskTabs, number, shownTask) });
   };
 
+  // The screen being left, as its address and scroll, when it is not the task itself.
+  const rememberWhereFrom = (number: number) => {
+    const { pathname, search } = window.location;
+    if (taskNumberOfPath(pathname) === number) return;
+    rememberTaskOrigin(number, { href: `${pathname}${search}`, scroll: scrollPositions() });
+  };
+
   useBlocker({
     shouldBlockFn: ({ next, action }) => {
       if (action !== 'PUSH') return false;
@@ -38,11 +49,13 @@ export function TaskNavigationGuard() {
       const open = { taskTabs, miniWindowNumbers: miniWindows.miniWindowNumbers };
       switch (taskNavigationOutcome(number, openTasksIn, open)) {
         case 'goToTask':
+          rememberWhereFrom(number);
           return false;
         case 'bringMiniWindowForward':
           miniWindows.openMiniWindow(number);
           return true;
         case 'addTabAndStay':
+          rememberWhereFrom(number);
           addTab(number);
           announceTabArrival(number);
           return true;
