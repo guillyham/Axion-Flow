@@ -36,6 +36,8 @@ export type TaskRowProps = {
   time: TaskTime | undefined;
   counts: TaskCounts;
   due: Due | null;
+  /** The day it was delivered, `dd/mm/aa`, when it was: ENTREGA shows it instead of the due day. */
+  deliveredDay: string | null;
   isRunning: boolean;
   canDeliver: boolean;
   onTogglePlay: () => void;
@@ -97,7 +99,7 @@ export function TaskRow(props: TaskRowProps) {
           </span>
         )}
       </div>
-      <DueCell due={props.due} />
+      <DueCell due={props.due} deliveredDay={props.deliveredDay} />
       <CountsCell counts={props.counts} />
       <button
         type="button"
@@ -217,8 +219,11 @@ function EstimateCell({ task, workedSeconds }: { task: TaskResponse; workedSecon
   );
 }
 
-function DueCell({ due }: { due: Due | null }) {
+function DueCell({ due, deliveredDay }: { due: Due | null; deliveredDay: string | null }) {
   const { t } = useTranslation();
+  if (deliveredDay !== null) {
+    return <div className="eu-due">{t('eu.due.delivered', { day: deliveredDay })}</div>;
+  }
   if (!due) return <div className="eu-due eu-due--none">—</div>;
   const named = ['yesterday', 'today', 'tomorrow'].includes(due.day);
   const day = named ? t(`eu.due.${due.day}`) : due.day;

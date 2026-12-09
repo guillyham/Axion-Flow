@@ -59,6 +59,7 @@ function show(props: Partial<TaskRowProps>) {
     time: undefined,
     counts: taskCountsOf(task),
     due: null,
+    deliveredDay: null,
     isRunning: false,
     canDeliver: false,
     onTogglePlay: noop,
@@ -71,6 +72,11 @@ function show(props: Partial<TaskRowProps>) {
 const text = (selector: string) => container.querySelector(selector)?.textContent;
 
 describe('a task in the Eu list', () => {
+  test('a delivered task shows the day it was delivered under ENTREGA, not its due day', () => {
+    show({ due: { late: false, day: '01/12/26' }, deliveredDay: '03/12/26' });
+    expect(text('.eu-due')).toBe('entregue 03/12/26');
+  });
+
   test('delivered and aborted tasks keep their clock without a play control', () => {
     show({
       task: { ...task, isLocked: true },

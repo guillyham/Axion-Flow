@@ -2042,6 +2042,7 @@
     "due": {
       "late": "atrasada, {{day}}",
       "until": "até {{day}}",
+      "delivered": "entregue {{day}}",
       "yesterday": "ontem",
       "today": "hoje",
       "tomorrow": "amanhã"

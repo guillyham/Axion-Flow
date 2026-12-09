@@ -1,6 +1,14 @@
-import type { TaskResponse } from '@rr/shared';
+import type { StageResponse, TaskResponse } from '@rr/shared';
 import { describe, expect, it } from 'vitest';
-import { dueOf, isDelivered, isLate, sortTasks, usualSortDirection } from './myTasks.js';
+import {
+  deliveredDayOf,
+  dueOf,
+  isDelivered,
+  isLate,
+  listOrderOf,
+  sortTasks,
+  usualSortDirection,
+} from './myTasks.js';
 
 function task(number: number, changes: Partial<TaskResponse> = {}): TaskResponse {
   return {
@@ -116,5 +124,33 @@ describe('usualSortDirection', () => {
     expect(usualSortDirection('priority')).toBe('asc');
     expect(usualSortDirection('recent')).toBe('desc');
     expect(usualSortDirection('news')).toBe('desc');
+  });
+});
+
+// Eu › Entregues: ENTREGA is the day the task was delivered (Runrun.it's "Data de entrega"), not
+// the day it was due, and "Data de entrega" sorts by it (owner, 2026-12-09).
+describe('delivered tasks', () => {
+  const stages = [
+    { id: 'working', timeBehaviour: 'counting', isAborted: false },
+    { id: 'delivered', timeBehaviour: 'done', isAborted: false },
+    { id: 'aborted', timeBehaviour: 'done', isAborted: true },
+  ] as StageResponse[];
+  const deliveredOn = new Date(2026, 11, 3, 16, 2).toISOString();
+
+  it('a task in a delivery stage reads the day it entered it', () => {
+    const delivered = task(1, { stageId: 'delivered', enteredStageAt: deliveredOn });
+    expect(deliveredDayOf(delivered, stages)).toBe('03/12/26');
+  });
+
+  it('a task still open, or dropped in Abortada, has no delivery day', () => {
+    expect(deliveredDayOf(task(1, { stageId: 'working' }), stages)).toBeNull();
+    expect(deliveredDayOf(task(2, { stageId: 'aborted' }), stages)).toBeNull();
+  });
+
+  it('"Data de entrega" sorts Entregues by when they were delivered', () => {
+    expect(listOrderOf('due', 'delivered')).toBe('newestInStage');
+    expect(listOrderOf('due', 'open')).toBe('due');
+    expect(listOrderOf('due', 'all')).toBe('due');
+    expect(listOrderOf('recent', 'delivered')).toBe('newestCreated');
   });
 });

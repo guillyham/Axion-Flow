@@ -29,6 +29,7 @@ import { deliveryStage } from '../task/stages.js';
 import { ListPicker, plainGroups } from './ListPicker.js';
 import {
   DEFAULT_SORT,
+  deliveredDayOf,
   dueOf,
   isDelivered,
   sortTasks,
@@ -252,6 +253,7 @@ function useRows(
       time: times.get(task.number),
       counts: taskCountsOf(task, pendingCounts.get(task.number)),
       due: dueOf(task, today, deliveredStageIds),
+      deliveredDay: board ? deliveredDayOf(task, board.stages) : null,
       isRunning,
       canDeliver: delivery !== null && !isDelivered(task, deliveredStageIds) && !deliver.isPending,
       onTogglePlay: () => (isRunning ? timer.pause(task.number) : timer.start(task.number)),
