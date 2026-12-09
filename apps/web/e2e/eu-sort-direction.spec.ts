@@ -59,6 +59,9 @@ test('the list follows Crescente / Decrescente, and Por prioridade runs one way 
   const direction = filters.getByRole('button', { name: 'Crescente', exact: true });
   await expect(direction).toBeEnabled();
   await expect.poll(() => shownOrder(page)).toEqual([`${TITLE} A`, `${TITLE} B`, `${TITLE} C`]);
+  // ENTREGA shows a day away from today as dd/mm/aa (owner request 2026-12-09).
+  const rowA = page.locator('.eu-row', { hasText: `${TITLE} A` }).first();
+  await expect(rowA.locator('.eu-due')).toHaveText('até 05/03/27');
 
   await direction.click();
   await expect(filters.getByRole('button', { name: 'Decrescente', exact: true })).toBeVisible();

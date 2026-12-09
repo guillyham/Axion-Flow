@@ -65,7 +65,7 @@ test.afterAll(async ({ browser }) => {
   await context.close();
 });
 
-test('the due and start dates open a pt-BR day picker; a picked day is saved and shown as "dd/mm, dia"', async ({
+test('the due and start dates open a pt-BR day picker; a picked day is saved and shown as "dd/mm/aa, dia"', async ({
   page,
 }) => {
   await logIn(page, seed.userA);

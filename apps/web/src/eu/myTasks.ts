@@ -4,6 +4,7 @@
 import type { TaskResponse } from '@rr/shared';
 import type { SortDirection } from '../lists/SortableHeader.js';
 import { isoDate } from './week.js';
+import { shortDate } from '../time/dateText.js';
 
 export type EuListTab = 'mine' | 'created' | 'follow';
 export type Situation = 'open' | 'delivered' | 'all';
@@ -85,7 +86,7 @@ export function isLate(
   return due !== null && due < today && !isDelivered(task, deliveredStageIds);
 }
 
-/** When a task is due, for the ENTREGA column: a named day near today, else `dd/mm`. */
+/** When a task is due, for the ENTREGA column: a named day near today, else `dd/mm/aa`. */
 export type Due = { late: boolean; day: 'yesterday' | 'today' | 'tomorrow' | string };
 
 export function dueOf(
@@ -104,6 +105,6 @@ function dayName(due: string, today: string): string {
   if (offset === -1) return 'yesterday';
   if (offset === 0) return 'today';
   if (offset === 1) return 'tomorrow';
-  const [, month, day] = due.split('-');
-  return `${day}/${month}`;
+  // The local due day at noon, so the shared dd/mm/aa formatter cannot slip to another day.
+  return shortDate(`${due}T12:00:00`);
 }
