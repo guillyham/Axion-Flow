@@ -193,7 +193,7 @@ async function createdFromNumbersOf(
 }
 
 /** The tags of each of these tasks, by task id, by name. Archived ones too: the task keeps them. */
-async function tagsOf(db: Db, taskIds: string[]): Promise<Map<string, TaskTagResponse[]>> {
+export async function tagsOf(db: Db, taskIds: string[]): Promise<Map<string, TaskTagResponse[]>> {
   const links = await db
     .select({
       taskId: taskTags.taskId,
@@ -214,7 +214,7 @@ async function tagsOf(db: Db, taskIds: string[]): Promise<Map<string, TaskTagRes
 }
 
 /** How many comments each of these tasks has, by task id. */
-async function commentCountsOf(db: Db, ids: string[]): Promise<Map<string, number>> {
+export async function commentCountsOf(db: Db, ids: string[]): Promise<Map<string, number>> {
   const counted = await db
     .select({ taskId: taskComments.taskId, comments: count() })
     .from(taskComments)

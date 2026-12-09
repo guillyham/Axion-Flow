@@ -237,6 +237,25 @@ export const taskResponse = z.object({
 });
 export type TaskResponse = z.infer<typeof taskResponse>;
 
+/**
+ * A task as a board card shows it (`GET /tasks/cards`): what the card, the Backlog row and the
+ * done box draw and what their menus, drag and timer need, nothing from inside the task. No
+ * description (kilobytes of HTML a card never shows), no chain, no "criada a partir de", no
+ * revision for editors and no board or stage names (the board has them). The task screen loads
+ * the whole task (`GET /tasks/:number`). Owner request 2026-12-09: big boards opened too slowly.
+ */
+export const taskCardResponse = taskResponse.omit({
+  version: true,
+  description: true,
+  createdFrom: true,
+  chain: true,
+  boardName: true,
+  canOpenBoard: true,
+  stageName: true,
+  canEdit: true,
+});
+export type TaskCardResponse = z.infer<typeof taskCardResponse>;
+
 /** A warning from a board rule that let the change through. */
 export const guardFlagResponse = z.object({ ruleId: z.string(), message: z.string() });
 

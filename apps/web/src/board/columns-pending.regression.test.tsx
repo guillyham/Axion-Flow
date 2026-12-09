@@ -3,7 +3,7 @@
 // column said "Nenhuma tarefa" under a count of 0 while its page was still on its way, and the
 // columns waited for one another. Now a column is drawn at once, with its name and placeholder
 // cards, and fills in when its own page arrives, whatever the other columns are doing.
-import type { StageResponse, TaskResponse } from '@rr/shared';
+import type { StageResponse, TaskCardResponse } from '@rr/shared';
 import { DndContext } from '@dnd-kit/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
@@ -111,10 +111,13 @@ test('a loaded empty column says so', () => {
 });
 
 const card = (number: number, stageId: string) =>
-  ({ id: `task-${number}`, number, stageId, title: `Tarefa ${number}` }) as TaskResponse;
+  ({ id: `task-${number}`, number, stageId, title: `Tarefa ${number}` }) as TaskCardResponse;
 
 test('each column fills in when its own page arrives, while the others still load', async () => {
-  const answers = new Map<string, (page: { items: TaskResponse[]; nextCursor: null }) => void>();
+  const answers = new Map<
+    string,
+    (page: { items: TaskCardResponse[]; nextCursor: null }) => void
+  >();
   vi.mocked(api.columnPage).mockImplementation(
     (column) =>
       new Promise((resolve) => {

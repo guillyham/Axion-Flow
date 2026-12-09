@@ -11,7 +11,7 @@ import {
   mayReopenTask,
   type MoveTaskBody,
   type TaskMoveResponse,
-  type TaskResponse,
+  type TaskCardResponse,
 } from '@rr/shared';
 import type { ReopenAnswer } from '../components/ReopenPrompt.js';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
@@ -63,7 +63,7 @@ export function useCardMoves(options: Options) {
   latest.current = options;
 
   const showMoved = useCallback(
-    (task: TaskResponse, stageId: string, index: number | undefined) => {
+    (task: TaskCardResponse, stageId: string, index: number | undefined) => {
       const { boardId, columnOf, countsKey, isDoneStage } = latest.current;
       queryClient.setQueriesData<ColumnTasks>({ queryKey: keys.boardColumns(boardId) }, (old) =>
         old === undefined ? old : withoutTask(old, task.id),
@@ -87,7 +87,7 @@ export function useCardMoves(options: Options) {
    * 'cancelled'; null for any other move, which asks nothing.
    */
   const reasonIfReopening = useCallback(
-    async (task: TaskResponse, stageId: string): Promise<ReopenAnswer | 'cancelled' | null> => {
+    async (task: TaskCardResponse, stageId: string): Promise<ReopenAnswer | 'cancelled' | null> => {
       const { isDoneStage, stageName } = latest.current;
       if (!isDoneStage(task.stageId) || isDoneStage(stageId)) return null;
       const me = queryClient.getQueryData(meQuery.queryKey);
@@ -112,7 +112,7 @@ export function useCardMoves(options: Options) {
   );
 
   const move = useCallback(
-    async (task: TaskResponse, target: CardMoveTarget) => {
+    async (task: TaskCardResponse, target: CardMoveTarget) => {
       const { stageId, placement = {}, index, endDropPreview } = target;
       const { boardId, onMoved, isDoneStage } = latest.current;
       setProblem(null);

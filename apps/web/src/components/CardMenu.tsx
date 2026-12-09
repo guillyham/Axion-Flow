@@ -2,7 +2,7 @@
 // Abrir em janela, Clonar, Criar a partir desta, Entregar tarefa, Apagar. Each dialog it opens is
 // its own component; a task made by Clonar or Criar a partir desta opens in its window over its
 // board, so the person sees what was made.
-import type { StageResponse, TaskResponse, TaskWriteResponse } from '@rr/shared';
+import type { StageResponse, TaskCardResponse, TaskWriteResponse } from '@rr/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,7 +24,7 @@ export function CardMenu({
   onDeliver,
   onDeleted,
 }: {
-  task: TaskResponse;
+  task: TaskCardResponse;
   /** False: Entregar and Apagar are left out (someone who may not edit the task). */
   canChangeTask?: boolean;
   /** The task's board's stages: "Entregar tarefa" moves it to the first `done` one. */

@@ -12,7 +12,7 @@
 // The bar (board.dc.html: the Play field is "também o cronômetro e a barra de progresso") fills
 // with the share of the estimate worked, green, and turns red past it; there is none without an
 // estimate or on an ongoing task.
-import type { TaskResponse } from '@rr/shared';
+import type { TaskCardResponse } from '@rr/shared';
 import { useTranslation } from 'react-i18next';
 import { formatShortHours, formatTimerClock } from '../time/durationText.js';
 import { cardTimeBar, timeProgress } from '../board/cardTime.js';
@@ -20,7 +20,7 @@ import { useCardTime, type CardTime } from '../time/useCardTime.js';
 import { useTimerActions } from '../time/useTimer.js';
 import { PauseFilled, PlayFilled } from './icons.js';
 
-export function CardTimer({ task }: { task: TaskResponse }) {
+export function CardTimer({ task }: { task: TaskCardResponse }) {
   const time = useCardTime(task);
   const { isOver } = timeProgress(time);
   const hasTime = time.workedSeconds > 0 || time.runner !== null;
@@ -36,7 +36,7 @@ export function CardTimer({ task }: { task: TaskResponse }) {
   );
 }
 
-function TimerControl({ task, time }: { task: TaskResponse; time: CardTime }) {
+function TimerControl({ task, time }: { task: TaskCardResponse; time: CardTime }) {
   const { t } = useTranslation();
   const timer = useTimerActions();
   const { runner } = time;
@@ -86,7 +86,7 @@ function TimerControl({ task, time }: { task: TaskResponse; time: CardTime }) {
 }
 
 /** The thin bar of time worked against the estimate along the bottom of a card. */
-export function CardTimeBar({ task }: { task: TaskResponse }) {
+export function CardTimeBar({ task }: { task: TaskCardResponse }) {
   const { t } = useTranslation();
   const time = useCardTime(task);
   const bar = cardTimeBar({ ...time, isOngoing: task.isOngoing });
@@ -121,7 +121,7 @@ function WorkedTime({ time }: { time: CardTime }) {
 }
 
 /** An open done column's "5h45 de 6h" (done-open.html), red when over the estimate. */
-export function DoneTime({ task }: { task: TaskResponse }) {
+export function DoneTime({ task }: { task: TaskCardResponse }) {
   const { t } = useTranslation();
   const time = useCardTime(task);
   const worked = formatShortHours(time.workedSeconds);

@@ -22,7 +22,7 @@ import {
   type DragStartEvent,
   type UniqueIdentifier,
 } from '@dnd-kit/core';
-import type { TaskResponse } from '@rr/shared';
+import type { TaskCardResponse } from '@rr/shared';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBoardSensors } from './boardSensors.js';
@@ -38,10 +38,10 @@ import {
 } from './dnd.js';
 import type { ColumnDragData } from './useSortableColumn.js';
 
-type TasksByStage = ReadonlyMap<string, readonly TaskResponse[]>;
+type TasksByStage = ReadonlyMap<string, readonly TaskCardResponse[]>;
 
 /** Moves the task; resolves once the server has answered (either way). */
-export type OnDrop = (task: TaskResponse, target: CardMoveTarget) => Promise<void>;
+export type OnDrop = (task: TaskCardResponse, target: CardMoveTarget) => Promise<void>;
 
 /** Moves the column `stageId` to where `overStageId` is. */
 export type OnColumnDrop = (stageId: string, overStageId: string) => void;

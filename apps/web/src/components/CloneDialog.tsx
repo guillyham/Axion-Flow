@@ -2,7 +2,7 @@
 // title (default "(cópia) <title>"), Quadro and Etapa, and what to copy: Todos, Alocados, Anexos,
 // Descrição, Tarefas seguintes. Type and project always come along; comments and the task log
 // never do (`POST /tasks/:number/clone`).
-import type { CloneTaskBody, TaskResponse, TaskWriteResponse } from '@rr/shared';
+import type { CloneTaskBody, TaskCardResponse, TaskWriteResponse } from '@rr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -39,7 +39,7 @@ export function CloneDialog({
   onClose,
   onCloned,
 }: {
-  task: TaskResponse;
+  task: TaskCardResponse;
   onClose: () => void;
   onCloned: (clone: TaskWriteResponse) => void;
 }) {

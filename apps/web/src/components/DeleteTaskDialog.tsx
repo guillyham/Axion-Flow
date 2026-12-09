@@ -1,6 +1,6 @@
 // "Apagar" asks first (plan W2): "Apagar a tarefa #N? Ela some do quadro; o histórico fica
 // guardado." The delete is soft (plan Decision 3): the task leaves every list, its events stay.
-import type { TaskResponse } from '@rr/shared';
+import type { TaskCardResponse } from '@rr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +14,7 @@ export function DeleteTaskDialog({
   onClose,
   onDeleted,
 }: {
-  task: TaskResponse;
+  task: TaskCardResponse;
   onClose: () => void;
   onDeleted: () => void;
 }) {

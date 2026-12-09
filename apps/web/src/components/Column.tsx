@@ -20,7 +20,12 @@
 // (DeleteColumnDialog.tsx).
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import type { StageResponse, StageTimeBehaviour, TaskResponse, TaskTypeResponse } from '@rr/shared';
+import type {
+  StageResponse,
+  StageTimeBehaviour,
+  TaskCardResponse,
+  TaskTypeResponse,
+} from '@rr/shared';
 import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { COLUMN_NEXT_PAGE } from '../api.js';
@@ -148,7 +153,7 @@ export function Column({
   stage: StageResponse;
   stages: readonly StageResponse[];
   /** The tasks loaded so far (the search's matches while it has text), in the column's order. */
-  tasks: readonly TaskResponse[];
+  tasks: readonly TaskCardResponse[];
   /**
    * How many tasks the column holds (or the search matches); more than `tasks` until loaded. Null
    * while it is not known yet: the header shows a placeholder, not a 0.
@@ -162,7 +167,7 @@ export function Column({
   projectNames: ReadonlyMap<string, string>;
   types: ReadonlyMap<string, TaskTypeResponse>;
   movingTasks: ReadonlySet<number>;
-  onMove: (task: TaskResponse, stageId: string) => void;
+  onMove: (task: TaskCardResponse, stageId: string) => void;
   selected: Selection;
   onToggleSelected: (number: number) => void;
   onSelectAll: (numbers: readonly number[]) => void;

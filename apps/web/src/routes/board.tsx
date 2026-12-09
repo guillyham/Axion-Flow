@@ -24,7 +24,7 @@
 // one (columnOrder.ts).
 import { DndContext } from '@dnd-kit/core';
 import { horizontalListSortingStrategy, SortableContext } from '@dnd-kit/sortable';
-import type { TaskResponse } from '@rr/shared';
+import type { TaskCardResponse } from '@rr/shared';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo } from 'react';
@@ -151,12 +151,12 @@ export function BoardScreen() {
   });
   const { move } = cardMoves;
   const onDrop = useCallback(
-    (task: TaskResponse, target: CardMoveTarget) => move(task, target),
+    (task: TaskCardResponse, target: CardMoveTarget) => move(task, target),
     [move],
   );
   // "Entregar tarefa" from a card's ⋯: to the end of that column.
   const onMoveFromMenu = useCallback(
-    (task: TaskResponse, stageId: string) => void move(task, { stageId }),
+    (task: TaskCardResponse, stageId: string) => void move(task, { stageId }),
     [move],
   );
 
