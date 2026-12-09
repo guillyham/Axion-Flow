@@ -52,7 +52,8 @@ export function TaskList({
   };
 
   return (
-    <div role="list" aria-label={label} className="eu-list">
+    // Its own scroll is remembered: closing a task opened from it comes back to the same rows.
+    <div role="list" aria-label={label} className="eu-list" data-remember-scroll="eu-list">
       <div className="eu-list__head" aria-hidden="true">
         <span className="eu-list__head-number">{t('eu.column.number')}</span>
         <span>{t('eu.column.task')}</span>

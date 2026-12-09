@@ -43,6 +43,7 @@ import { ReopenPromptProvider } from './components/ReopenPrompt.js';
 import { NoticeProvider } from './components/Notice.js';
 import { ErrorScreen } from './errors/ErrorScreen.js';
 import { EuScreen } from './eu/EuScreen.js';
+import { euSearchFrom } from './eu/euView.js';
 import { PersonPage } from './eu/PersonPage.js';
 import { LiveConnectionProvider } from './live/LiveConnection.js';
 import { meQuery } from './queries.js';
@@ -211,7 +212,7 @@ export const taskRoute = createRoute({
 export const euRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/eu',
-  validateSearch: taskWindowSearch,
+  validateSearch: euSearchFrom,
   component: EuScreen,
 });
 
@@ -225,7 +226,7 @@ const teamsRoute = createRoute({
 const personRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/pessoas/$personId',
-  validateSearch: taskWindowSearch,
+  validateSearch: euSearchFrom,
   beforeLoad: ({ context, params }) => {
     if (params.personId === context.me.id) throw redirect({ to: '/eu' });
   },

@@ -106,7 +106,10 @@ test('task tabs open in click order, survive a reload and close to a neighbour',
   await expect(taskTab(second)).toHaveAttribute('aria-current', 'page');
   await page.screenshot({ path: screenshot('tabs') });
 
-  // Closing the current tab lands on its neighbour; closing the last one lands on the board.
+  // A tab with no record of where it was opened from (opened by its address, or in another
+  // browser tab) closes as the strip always did: to its neighbour, the last one to the board.
+  // Tabs opened from a screen go back to it: task-close-returns.regression.spec.ts.
+  await page.evaluate(() => sessionStorage.removeItem('rr.taskOrigins'));
   await strip
     .getByRole('button', { name: `Fechar a aba da tarefa ${second}`, exact: true })
     .click();

@@ -1,6 +1,6 @@
 // A teammate's task page, reached from Equipes. Identity is visible to the viewer; task queries
-// remain authenticated as that viewer and only use the teammate's id as a filter. `?task=<number>`
-// opens a task's window over the page, as on Eu.
+// remain authenticated as that viewer and only use the teammate's id as a filter. The list's view
+// and `?task=<number>` (a task's window over the page) live in the address, as on Eu (euView.ts).
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import { AppShell } from '../components/AppShell.js';
 import { meQuery, userQuery } from '../queries.js';
 import { NotFoundScreen } from '../routes/not-found.js';
 import { PersonTaskScreen } from './EuScreen.js';
+import { euSearchOf, euViewFrom, type EuView } from './euView.js';
 
 export function PersonPage() {
   const { t } = useTranslation();
@@ -17,11 +18,21 @@ export function PersonPage() {
   const search = useSearch({ from: '/authed/pessoas/$personId' });
   const navigate = useNavigate();
   const person = useQuery(userQuery(personId));
+  const view = euViewFrom(search);
+  const showView = (next: EuView) => {
+    void navigate({
+      to: '/pessoas/$personId',
+      params: { personId },
+      search: euSearchOf(next, search.task),
+      replace: true,
+      resetScroll: false,
+    });
+  };
   const showWindow = (task: number | undefined) => {
     void navigate({
       to: '/pessoas/$personId',
       params: { personId },
-      search: { ...search, task },
+      search: euSearchOf(view, task),
       resetScroll: false,
     });
   };
@@ -34,6 +45,8 @@ export function PersonPage() {
         key={personId}
         me={me}
         person={person.data}
+        view={view}
+        onView={showView}
         windowTask={search.task}
         onShowWindow={showWindow}
       />
