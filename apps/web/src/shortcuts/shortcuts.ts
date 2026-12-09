@@ -13,6 +13,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'help', group: 'app', bindings: ['?'], outsideTyping: true },
   { id: 'saveTask', group: 'app', bindings: ['Mod-Enter'] },
   { id: 'sendComment', group: 'app', bindings: ['Mod-Enter'] },
+  { id: 'cardLabels', group: 'app', bindings: ['Mod-Enter'] },
   { id: 'choose', group: 'navigation', bindings: ['Enter'] },
   { id: 'close', group: 'navigation', bindings: ['Escape'] },
   {

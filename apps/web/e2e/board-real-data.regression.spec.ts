@@ -226,9 +226,11 @@ for (const layout of ['column-light', 'column-dark', 'backlog'] as const) {
     await expect(indicators.last()).toHaveAttribute('title', new RegExp(`Pill ${layout} 2`));
     await expect(page).toHaveURL(new RegExp(`/boards/${main.id}$`));
     await expect(page.locator('.is-dragging')).toHaveCount(0);
+    // A plain click acts on the whole column (board/columnLabels.ts): the other card in
+    // Trabalhando collapses with it; a click in Backlog leaves Trabalhando as it was.
     await expect(cardTitled(page, TITLES.urgentTagged).locator('.type-chip')).toHaveCSS(
       'height',
-      '20px',
+      layout === 'backlog' ? '20px' : '4px',
     );
     await card.screenshot({ path: `e2e/screenshots/card-pills-${layout}.png` });
     await expand.focus();

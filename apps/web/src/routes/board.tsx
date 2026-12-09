@@ -28,6 +28,7 @@ import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api.js';
+import { BoardCardContexts } from '../board/BoardCardContexts.js';
 import { columnGroup } from '../board/columnOrder.js';
 import { columnSortId } from '../board/dnd.js';
 import { isCollapsed, isDoneStage } from '../board/doneColumns.js';
@@ -42,7 +43,7 @@ import { useBoardDrag } from '../board/useBoardDrag.js';
 import { useColumnMoves } from '../board/useColumnMoves.js';
 import { useBulkActions } from '../board/useBulkActions.js';
 import { useBoardFilters, useFilterSidebarOpen } from '../board/useBoardFilters.js';
-import { CardFieldsContext, useCardFields } from '../board/useCardFields.js';
+import { useCardFields } from '../board/useCardFields.js';
 import { useBoardSidebarFields } from '../board/useBoardSidebarFields.js';
 import { useDoneColumnToggle } from '../board/useDoneColumnToggle.js';
 import { useHoldLiveWhileDragging } from '../board/useHoldLiveWhileDragging.js';
@@ -258,7 +259,7 @@ export function BoardScreen() {
                 />
               )}
               {bulk.report && <BulkReport result={bulk.report} onClose={bulk.closeReport} />}
-              <CardFieldsContext.Provider value={cardFields.fields}>
+              <BoardCardContexts fields={cardFields.fields}>
                 <DndContext {...drag.context}>
                   <main
                     className={selection.selected.size > 0 ? 'board board--selecting' : 'board'}
@@ -317,7 +318,7 @@ export function BoardScreen() {
                     dropAnimation={drag.dropAnimation}
                   />
                 </DndContext>
-              </CardFieldsContext.Provider>
+              </BoardCardContexts>
             </div>
           </div>
         )}
