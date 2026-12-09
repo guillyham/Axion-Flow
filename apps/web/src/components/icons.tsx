@@ -326,6 +326,16 @@ export const LinkIcon = () => (
   </Icon>
 );
 
+// "Compartilhar": three linked dots, the common share sign.
+export const ShareIcon = () => (
+  <Icon size={18} viewBox="0 0 24 24">
+    <circle cx="18" cy="5" r="2.5" strokeWidth="2" />
+    <circle cx="6" cy="12" r="2.5" strokeWidth="2" />
+    <circle cx="18" cy="19" r="2.5" strokeWidth="2" />
+    <path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" strokeWidth="2" />
+  </Icon>
+);
+
 // "Abrir em aba": a tab (the task window's bar).
 // "Mover para mini janela": a small window in the corner of a large one.
 export const MiniWindowIcon = () => (

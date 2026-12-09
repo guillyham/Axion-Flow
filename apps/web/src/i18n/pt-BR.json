@@ -2529,6 +2529,26 @@
     "saveFailed": "Não foi possível salvar as tags: {{message}}",
     "none": "Sem tags"
   },
+  "taskShare": {
+    "open": "Compartilhar",
+    "title": "Compartilhar a tarefa",
+    "search": "Buscar pessoa",
+    "people": "Com quem compartilhar",
+    "cannotSee": "Não vê esta tarefa",
+    "cannotSeeLocked": "Não vê esta tarefa; só quem vê o quadro pode adicioná-la como seguidora",
+    "note": "Recado",
+    "notePlaceholder": "Escreva um recado (opcional)",
+    "noteTooLong": "O recado pode ter até {{max}} caracteres",
+    "send": "Compartilhar",
+    "sending": "Compartilhando…",
+    "askFollowers_one": "{{names}} não vê esta tarefa. Ao compartilhar, passa a segui-la.",
+    "askFollowers_other": "{{names}} não veem esta tarefa. Ao compartilhar, passam a segui-la.",
+    "confirmFollowers_one": "Compartilhar e adicionar como seguidor",
+    "confirmFollowers_other": "Compartilhar e adicionar como seguidores",
+    "back": "Voltar",
+    "done": "Compartilhada com {{names}}",
+    "failed": "Não foi possível compartilhar: {{message}}"
+  },
   "taskFollowers": {
     "title": "Seguidores",
     "add": "Adicionar seguidor",
