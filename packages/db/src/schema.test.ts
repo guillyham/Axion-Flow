@@ -358,6 +358,7 @@ test('all tables are present and instants use millisecond timestamptz', async ()
     'board_column_rules',
     'board_favourites',
     'board_members',
+    'board_organize_order',
     'board_stages',
     'board_teams',
     'boards',

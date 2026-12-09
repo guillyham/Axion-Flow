@@ -123,6 +123,7 @@ function columnClass(base: string, isDragging: boolean): string {
 export function Column({
   stage,
   stages,
+  organizeOrder = [],
   tasks,
   count = tasks.length,
   hasMore = false,
@@ -143,6 +144,8 @@ export function Column({
 }: {
   stage: StageResponse;
   stages: readonly StageResponse[];
+  /** The board's Organizar coluna order (`GET /boards/:id`), which the dialog opens with. */
+  organizeOrder?: readonly string[];
   /** The tasks loaded so far (the search's matches while it has text), in the column's order. */
   tasks: readonly TaskResponse[];
   /** How many tasks the column holds (or the search matches); more than `tasks` until loaded. */
@@ -331,6 +334,7 @@ export function Column({
         {isOrganizing && (
           <OrganizeColumnDialog
             stage={stage}
+            boardOrder={organizeOrder}
             types={types}
             tasks={tasks}
             onClose={() => setIsOrganizing(false)}

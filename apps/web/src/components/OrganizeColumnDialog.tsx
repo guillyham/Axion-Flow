@@ -1,8 +1,12 @@
 // "Organizar coluna" from the column's ⋯: a modal (settings open as modals) where the person sets
 // what goes on top, such as "Urgente > Revisar o código > Implementação Web > Teste", then
 // Organizar puts the column's tasks in that order (POST /stages/:id/organize). Tasks keep their
-// current order inside each group; those matching nothing go last. The order is remembered per
-// board in this browser (organizeOrder.ts), so the next column starts from it.
+// current order inside each group; those matching nothing go last. The server saves the order for
+// the board, shared by everyone, so the next column starts from it.
+//
+// "Automático" in the header (owner request 2026-12-09) only automates the click: with it on,
+// every task that enters the column afterwards goes straight to its place in the order. It and the
+// order take effect when Organizar is clicked; Cancelar leaves both as they were.
 //
 // The list opens already holding the types of the column's cards (prefilledOrder), so the person
 // only drags them into place: the pointer grabs a row anywhere, the keyboard picks it up from its
@@ -36,15 +40,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
-import {
-  loadOrganizeOrder,
-  prefilledOrder,
-  reorderOrganizeEntry,
-  saveOrganizeOrder,
-} from '../board/organizeOrder.js';
+import { loadOrganizeOrder, prefilledOrder, reorderOrganizeEntry } from '../board/organizeOrder.js';
 import { keys } from '../queries.js';
 import { Close, Grip } from './icons.js';
 import { SearchPicker } from './SearchPicker.js';
+import { Toggle } from './Toggle.js';
 import { useModal } from './useModal.js';
 
 /** How far the pointer moves before a row is picked up: a click on its ✕ stays a click. */
@@ -52,11 +52,14 @@ const POINTER_DRAG_DISTANCE = 4;
 
 export function OrganizeColumnDialog({
   stage,
+  boardOrder,
   types,
   tasks,
   onClose,
 }: {
   stage: StageResponse;
+  /** The board's order saved on the server; empty until someone organizes one of its columns. */
+  boardOrder: readonly string[];
   types: ReadonlyMap<string, TaskTypeResponse>;
   /** The column's loaded cards, top to bottom: their types fill the list. */
   tasks: readonly Pick<TaskResponse, 'typeId'>[];
@@ -70,11 +73,13 @@ export function OrganizeColumnDialog({
   const pickerLabelId = useId();
   const [order, setOrder] = useState<string[]>(() =>
     prefilledOrder({
-      saved: loadOrganizeOrder(stage.boardId),
+      // A board organized before the order moved to the server has it only in this browser.
+      saved: boardOrder.length > 0 ? boardOrder : loadOrganizeOrder(stage.boardId),
       typeIds: new Set(types.keys()),
       columnTypeIds: tasks.map((task) => task.typeId),
     }),
   );
+  const [isAutomatic, setIsAutomatic] = useState(stage.isOrganizedAutomatically);
   // The drag's live region goes inside the dialog: a modal dialog hides the rest of the page from
   // screen readers, so announcements made outside it would not be heard.
   const [liveRegionHost, setLiveRegionHost] = useState<HTMLElement | null>(null);
@@ -96,12 +101,13 @@ export function OrganizeColumnDialog({
   );
 
   const organize = useMutation({
-    mutationFn: async () => {
-      saveOrganizeOrder(stage.boardId, order);
-      await api.organizeStage(stage.id, { order });
-    },
+    mutationFn: () => api.organizeStage(stage.id, { order, isOrganizedAutomatically: isAutomatic }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: keys.boardTasks(stage.boardId) });
+      // The board itself holds the order and the switch; its tasks, the new places.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: keys.board(stage.boardId), exact: true }),
+        queryClient.invalidateQueries({ queryKey: keys.boardTasks(stage.boardId) }),
+      ]);
       onClose();
     },
   });
@@ -124,9 +130,18 @@ export function OrganizeColumnDialog({
           <h2 className="modal__title" id={headingId}>
             {t('organizeColumn.heading', { stage: stage.name })}
           </h2>
+          <Toggle
+            className="organize-automatic"
+            checked={isAutomatic}
+            onChange={setIsAutomatic}
+            title={t('organizeColumn.automaticTitle')}
+          >
+            {t('organizeColumn.automatic')}
+          </Toggle>
         </div>
         <div className="modal__body">
           <p className="modal__text">{t('organizeColumn.explanation')}</p>
+          {isAutomatic && <p className="modal__text">{t('organizeColumn.automaticOn')}</p>}
           <DndContext
             {...drag}
             accessibility={{ ...drag.accessibility, container: liveRegionHost ?? undefined }}

@@ -83,6 +83,7 @@ function stage(id: string, name: string): StageResponse {
     timeBehaviour: 'done',
     isFixed: false,
     isAborted: false,
+    isOrganizedAutomatically: false,
     createdAt: '2026-12-03T10:00:00.000Z',
     updatedAt: '2026-12-03T10:00:00.000Z',
   };

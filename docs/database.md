@@ -878,6 +878,25 @@ períodos que já passaram continuam aqui, como histórico; um período removido
 | `created_at`      | Quando o quadro foi criado.                                              |
 | `company_name`    | A empresa.                                                               |
 | `board_id`, `company_id` | Códigos para juntar com outras visões. (`team_id` saiu em `0029_board_teams.sql`: use `report_board_teams`.) |
+| `automatically_organized_stages` | As colunas com "Automático" ligado em Organizar coluna, na ordem do quadro, separadas por vírgula; vazio se nenhuma. Uma tarefa que entra numa delas vai para o seu lugar na ordem do quadro (`report_board_organize_order`). Desde `0007_board_organize_order.sql`. |
+
+### `report_board_organize_order` — uma linha por item da ordem de um quadro
+
+Organizar coluna (⋯ da coluna) põe as tarefas de uma coluna numa ordem como "Urgente > Revisar o
+código > Implementação Web > Teste". A ordem é do quadro: quem clica em Organizar a salva para todas
+as colunas dele (`board_organize_order`, substituída inteira a cada vez, com o evento
+`board.organize_order_set`). Uma coluna com "Automático" ligado (`board_stages.is_organized_automatically`,
+evento `board.stage_updated`) põe cada tarefa que entra nela no seu lugar nessa ordem. Criada em
+`0007_board_organize_order.sql`.
+
+| Coluna | O que é |
+| --- | --- |
+| `company`, `board` | A empresa e o quadro. |
+| `place` | A posição do item: 1 é o primeiro. As tarefas do primeiro item ficam mais acima. |
+| `entry` | O item: "Urgente" (toda tarefa urgente, de qualquer tipo) ou o nome do tipo de tarefa. |
+| `task_type` | O tipo de tarefa do item; vazio no item "Urgente". |
+| `set_by`, `set_at` | Quem salvou a ordem por último e quando, no fuso da empresa. |
+| `board_id`, `task_type_id`, `company_id` | Códigos para juntar com outras visões. |
 
 ### `report_board_teams` — uma linha por quadro e equipe que o vê
 
@@ -1416,6 +1435,15 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   primeiro e o último dia do sprint, definidos em Quadros › ⋯ › Configurações › Geral; quem muda fica no
   evento `board.updated`. O Runrun.it não tem datas de sprint, então os quadros importados começam
   sem elas. Aparecem em `report_boards`. Criadas em `0036_sprint_dates.sql`.
+- `board_stages.is_organized_automatically`: "Automático" de Organizar coluna. Ligado, toda tarefa
+  que entra na coluna (criada nela ou movida para ela de outra coluna ou quadro) vai para o seu
+  lugar na ordem do quadro (`board_organize_order`), logo acima da primeira tarefa que vem depois
+  na ordem; mover dentro da coluna continua livre. Aparece em `report_boards`
+  (`automatically_organized_stages`). Criada em `0007_board_organize_order.sql`.
+- `board_organize_order`: a ordem de Organizar coluna de cada quadro, um item por linha:
+  `board_id`, `place` (1 é o primeiro), `is_urgent` (o item das tarefas urgentes) ou
+  `task_type_id` (um tipo; sempre um dos dois), `set_by` e `set_at` (UTC). As linhas somem com o
+  quadro. Aparece em `report_board_organize_order`. Criada em `0007_board_organize_order.sql`.
 - `teams.is_locked`: a equipe foi bloqueada (Configurações › Equipes › Bloquear): os quadros dela
   não aceitam tarefas nem colunas novas, e nenhum quadro novo entra nela. Aparece em
   `report_teams`. Criada em `0022_board_lock.sql`.
