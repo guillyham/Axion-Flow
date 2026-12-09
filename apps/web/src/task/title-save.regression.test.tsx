@@ -58,3 +58,38 @@ test('read-only titles expand without editing or saving and a changed title star
     container.remove();
   }
 });
+
+test('double-clicking the title opens the same editor as the pencil, only for people who may edit', () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const save = vi.fn();
+  const doubleClickTitle = () => {
+    const button = container.querySelector<HTMLButtonElement>('.task-title__button')!;
+    act(() => button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+  };
+  try {
+    act(() => root.render(<TaskTitle title="Finished task" canEdit={false} onSave={save} />));
+    doubleClickTitle();
+    expect(container.querySelector('input')).toBeNull();
+
+    act(() => root.render(<TaskTitle title="Open task" version="v1" canEdit onSave={save} />));
+    doubleClickTitle();
+    const input = container.querySelector<HTMLInputElement>('input')!;
+    expect(input.getAttribute('aria-label')).toBe('Título da tarefa');
+    expect(input.value).toBe('Open task');
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+        input,
+        'Renamed',
+      );
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    act(() => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    expect(save).toHaveBeenCalledExactlyOnceWith('Renamed', 'v1');
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+  }
+});
