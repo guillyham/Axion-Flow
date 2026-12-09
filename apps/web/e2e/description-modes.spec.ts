@@ -34,8 +34,8 @@ function descriptionOf(page: Page) {
     screen,
     text: screen.getByRole('textbox', { name: 'Descrição da tarefa' }),
     toolbar: screen.getByRole('toolbar', { name: 'Formatação da descrição' }),
-    // The task screen's scrolling column.
-    column: screen.locator('.task-screen__main'),
+    // What scrolls: the open part, under the title and tabs that stay put.
+    column: screen.locator('.task-parts__panel'),
   };
 }
 
@@ -140,14 +140,9 @@ test('Editar, Concluir and Esc on a long description keep the page where it was'
   // Releasing the edit lease is asynchronous: wait for reading mode before measuring its pencil.
   await expect(screen.getByRole('button', { name: 'Editar', exact: true })).toBeEnabled();
 
-  // Further down, with Editar (in the tab row) at the top of the column and the long text below
-  // it, Editar and
-  // Esc keep the text the person sees in place, and the toolbar stays at the top of the column.
-  await column.evaluate((element) => {
-    const edit = element.querySelector('.task-description__edit')!;
-    const offset = edit.getBoundingClientRect().top - element.getBoundingClientRect().top;
-    element.scrollBy({ top: offset - 8 });
-  });
+  // Further down the text, Editar (in the tab row, which stays put) and Esc keep the text the
+  // person sees in place, and the toolbar stays at the top of the open part.
+  await column.evaluate((element) => element.scrollBy({ top: 200 }));
   const line = text.locator('p', { hasText: 'Linha 12 ' });
   const lineTop = async () => (await line.boundingBox())!.y;
   const before = await lineTop();

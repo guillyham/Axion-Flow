@@ -287,9 +287,11 @@ test('the delivery prompt shows from the stage stepper too, and Criar creates th
   });
   await page.goto(`/tasks/${second}`);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  const menu = await openMenu(screen, second);
+  await openMenu(screen, second);
   await expectAaContrast(page, 'task menu (light)');
-  await menu.getByRole('menuitem', { name: 'Entregar tarefa' }).click();
+  await page.keyboard.press('Escape');
+  // The task screen delivers with its Entregar button; its ⋯ menu has no Entregar tarefa.
+  await screen.getByRole('button', { name: 'Entregar', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await expectAaContrast(page, 'delivery prompt (light)');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Agora não' }).click();

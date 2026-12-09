@@ -1145,6 +1145,11 @@
     "deliverTo": "Entregar: mover para {{name}}",
     "noDeliveryStage": "Este quadro não tem uma etapa de entrega. Peça a quem administra o quadro para criar uma."
   },
+  "deliverUnsaved": {
+    "question": "Você está editando a tarefa atual, quer entregar sem salvar? Todas as alterações serão perdidas!",
+    "keepEditing": "Continuar editando",
+    "deliver": "Entregar sem salvar"
+  },
   "assignees": {
     "title": "Alocados",
     "none": "Ninguém alocado.",
