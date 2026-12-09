@@ -971,6 +971,7 @@
     "summary": "Resumo da tarefa",
     "pick": "{{field}}: {{value}}. Trocar",
     "due": "Entrega",
+    "delivered": "Entregue em",
     "startLabel": "Início",
     "noStart": "Sem início",
     "copyLink": "Copiar o link da tarefa",

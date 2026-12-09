@@ -46,7 +46,12 @@ export function TaskDetails({
           onMove={onMoveToStage}
         />
       </div>
-      <TaskSummary task={task} onChange={actions.update} onMoveToBoard={actions.moveToBoard} />
+      <TaskSummary
+        task={task}
+        stages={board?.stages ?? []}
+        onChange={actions.update}
+        onMoveToBoard={actions.moveToBoard}
+      />
       <TimeWorked task={task} onChange={actions.update} />
       <ChainPanel
         task={task}

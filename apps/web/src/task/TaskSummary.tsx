@@ -4,22 +4,24 @@
 // to that board. Quadro stays a link that opens the board: a task opened from Buscar em tudo can
 // be on any board, not the one in the board tab.
 //
-// Below a line: Início then Entrega share a line (start before due, owner 2026-12-03), then
-// Alocados and Seguidores each have their own. Empty values are quiet placeholders ("Sem
+// Below a line: Início then Entrega share a line (start before due, owner 2026-12-03), then, on a
+// delivered task, Entregue em (TaskDeliveredAt.tsx), then Alocados and Seguidores each have their
+// own. Empty values are quiet placeholders ("Sem
 // projeto"); an empty Início or Entrega is a calendar icon.
 //
 // What may change comes from taskRights: a finished task keeps its project, type and dates until
 // it is reopened (canEditContent); Quadro, tags, assignees and followers stay open.
-import type { TaskResponse } from '@rr/shared';
+import type { StageResponse, TaskResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BoardIcon, Folder } from '../components/icons.js';
 import { clientsQuery, projectsQuery, taskTypesQuery } from '../queries.js';
 import { AssigneesPicker } from './AssigneesPicker.js';
 import { DayChip } from './DayChip.js';
 import { ChangeBoard, ChangeProject, ChangeType } from './SummaryPickers.js';
+import { SummaryRow } from './SummaryRow.js';
+import { TaskDeliveredAt } from './TaskDeliveredAt.js';
 import { TaskFollowers } from './TaskFollowers.js';
 import { taskRights } from './taskRights.js';
 import { TaskTags } from './TaskTags.js';
@@ -27,10 +29,13 @@ import type { TaskActions } from './useTaskActions.js';
 
 export function TaskSummary({
   task,
+  stages,
   onChange,
   onMoveToBoard,
 }: {
   task: TaskResponse;
+  /** The board's stages, to tell a delivered task (empty while the board is unknown). */
+  stages: readonly StageResponse[];
   onChange: TaskActions['update'];
   onMoveToBoard: TaskActions['moveToBoard'];
 }) {
@@ -112,6 +117,7 @@ export function TaskSummary({
             onChange={(desiredDueAt) => onChange({ desiredDueAt })}
           />
         </SummaryRow>
+        <TaskDeliveredAt task={task} stages={stages} />
         <div className="task-summary__people">
           <SummaryRow label={t('assignees.title')}>
             <AssigneesPicker
@@ -126,28 +132,6 @@ export function TaskSummary({
         </div>
       </div>
     </section>
-  );
-}
-
-/** A labelled line of the summary (a group named by its label), with its change button last. */
-function SummaryRow({
-  label,
-  change,
-  children,
-}: {
-  label: string;
-  change?: ReactNode;
-  children: ReactNode;
-}) {
-  const labelId = useId();
-  return (
-    <div className="task-summary__row" role="group" aria-labelledby={labelId}>
-      <span className="task-summary__label" id={labelId}>
-        {label}
-      </span>
-      <div className="task-summary__value">{children}</div>
-      {change}
-    </div>
   );
 }
 

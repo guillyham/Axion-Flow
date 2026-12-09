@@ -15,6 +15,13 @@ export function shortDate(iso: string): string {
   return shortDay.format(new Date(iso));
 }
 
+const shortTime = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+/** "03/12/26 16:02": the day and the minute of a moment, for when something happened. */
+export function shortDateTime(iso: string): string {
+  return `${shortDate(iso)} ${shortTime.format(new Date(iso))}`;
+}
+
 /** "30/05/25, sex": the day and the short weekday, without the dot pt-BR puts after it. */
 export function shortDateWithWeekday(iso: string): string {
   const weekday = shortWeekday.format(new Date(iso)).replace('.', '');
