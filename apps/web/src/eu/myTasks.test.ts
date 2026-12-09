@@ -111,8 +111,8 @@ describe('due dates', () => {
 });
 
 describe('usualSortDirection', () => {
-  it('runs due dates soonest first, and Mais recentes and Última novidade newest first', () => {
-    expect(usualSortDirection('due')).toBe('asc');
+  it('runs every order newest first, but Por prioridade from the top of their own list', () => {
+    expect(usualSortDirection('due')).toBe('desc');
     expect(usualSortDirection('priority')).toBe('asc');
     expect(usualSortDirection('recent')).toBe('desc');
     expect(usualSortDirection('news')).toBe('desc');

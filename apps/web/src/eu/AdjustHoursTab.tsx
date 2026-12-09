@@ -44,7 +44,9 @@ export function AdjustHoursTab({
     { onlyMine: false, personId: me.id },
     new Date(),
   );
-  const page = usePagedTasks(me.id, which, 'all', search, order, filters);
+  // Newest first, like every order (owner decision 2026-12-09): the latest due date, or the
+  // highest number, at the top.
+  const page = usePagedTasks(me.id, which, 'all', search, order, filters, 'desc');
   const shown = page.tasks;
 
   const screenFields: ScreenFilter[] = [

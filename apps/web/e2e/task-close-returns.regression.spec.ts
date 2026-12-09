@@ -78,14 +78,15 @@ test('a task opened from Eu closes back to Eu, with its sub-tab, filters, order,
   await pickIn(filters, 'Situação', 'Todas');
   await page.getByRole('textbox', { name: 'Buscar nas suas tarefas' }).fill(TITLE);
   await pickIn(filters, 'Ordenar', 'Data de entrega');
-  await filters.getByRole('button', { name: 'Crescente', exact: true }).click();
+  // Turned around from its usual newest first, so the direction has to come back too.
+  await filters.getByRole('button', { name: 'Decrescente', exact: true }).click();
   const list = page.getByRole('list', { name: 'Que criei' });
-  await expect(list.getByRole('listitem').first()).toContainText(`${TITLE} ${TASK_COUNT}`);
+  await expect(list.getByRole('listitem').first()).toContainText(`${TITLE} 01`);
   await expect(list.getByRole('listitem')).toHaveCount(TASK_COUNT);
   // The search reaches the address once typing pauses.
   await expect(page).toHaveURL(/search=/);
 
-  const target = tasks[2]!;
+  const target = tasks[TASK_COUNT - 3]!;
   const row = list.getByRole('link', { name: `#${target.number} ${target.title}` });
   await row.scrollIntoViewIfNeeded();
   await list.evaluate((element) => element.scrollBy(0, 40));
@@ -103,9 +104,9 @@ test('a task opened from Eu closes back to Eu, with its sub-tab, filters, order,
   );
   await expect(pickerField(filters, 'Situação')).toContainText('Todas');
   await expect(pickerField(filters, 'Ordenar')).toContainText('Data de entrega');
-  await expect(filters.getByRole('button', { name: 'Decrescente', exact: true })).toBeVisible();
+  await expect(filters.getByRole('button', { name: 'Crescente', exact: true })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Buscar nas suas tarefas' })).toHaveValue(TITLE);
-  await expect(list.getByRole('listitem').first()).toContainText(`${TITLE} ${TASK_COUNT}`);
+  await expect(list.getByRole('listitem').first()).toContainText(`${TITLE} 01`);
   await expect.poll(() => listScroll(page)).toBe(scrolled);
   // The tab strip is as it was, without the closed task.
   await expect(

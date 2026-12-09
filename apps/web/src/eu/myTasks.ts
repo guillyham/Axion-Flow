@@ -18,12 +18,12 @@ export const DEFAULT_SORT: Record<EuListTab, SortOrder> = {
 };
 
 /**
- * The way each order runs until the person turns it around (Crescente / Decrescente): due dates
- * soonest first, Mais recentes and Última novidade newest first. "Por prioridade" is the person's
- * own order, which runs one way only.
+ * The way each order runs until the person turns it around (Crescente / Decrescente): newest
+ * first, the latest due date at the top (owner decision 2026-12-09: every order starts newer to
+ * older). "Por prioridade" is the person's own order, which runs one way only, from their first.
  */
 export function usualSortDirection(sort: SortOrder): SortDirection {
-  return sort === 'recent' || sort === 'news' ? 'desc' : 'asc';
+  return sort === 'priority' ? 'asc' : 'desc';
 }
 
 /**
