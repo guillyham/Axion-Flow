@@ -79,7 +79,16 @@ test('a switch brings what it needs: Equipes needs Pessoas', async ({ page }) =>
   const teams = tab.getByRole('switch', { name: 'Equipes' });
   // Everything starts on; with Equipes and the tasks on, Pessoas is locked.
   await expect(people).toBeDisabled();
-  for (const stage of ['Comentários', 'Descrições', 'Tarefas', 'Equipes']) {
+  // Tempo trabalhado and Tags need Tarefas, so they go before it.
+  const needingPeople = [
+    'Comentários',
+    'Descrições',
+    'Tempo trabalhado',
+    'Tags',
+    'Tarefas',
+    'Equipes',
+  ];
+  for (const stage of needingPeople) {
     await tab.getByRole('switch', { name: stage, exact: true }).uncheck();
   }
   await people.uncheck();
