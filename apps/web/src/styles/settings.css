@@ -53,11 +53,14 @@
   color: var(--color-text-muted);
 }
 
-/* The modal's top-right corner, as on the other modals (new-task.css's .new-task__close). */
+/* The modal's top-right corner, as on the other modals (new-task.css's .new-task__close). Above
+   whatever a tab sticks to its top: the person editor's bar (.person-editor__top, z-index 2) hid
+   it (owner, 2026-12-09; person-editor-close.regression.spec.ts). */
 .settings__close {
   position: absolute;
   top: 18px;
   right: 18px;
+  z-index: 3;
 }
 
 /* ---------- Sections ---------- */
