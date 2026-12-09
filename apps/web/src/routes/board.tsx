@@ -1,6 +1,8 @@
 // Quadro: one board, live. Columns are the stages in order; the fixed Backlog is the compact list.
 // Every column loads 30 cards, then 20 at a time, in its board order, and the counts come from the server,
-// so a board draws at once with any number of tasks (useBoardColumns.ts, columnTasks.ts); a
+// so a board draws at once with any number of tasks (useBoardColumns.ts, columnTasks.ts). It shows
+// its shape before anything has come: grey columns until the board's columns are known, then each
+// column with its name and grey cards until its own tasks come (BoardSkeleton.tsx); a
 // collapsed done column (Entregue, Abortada) loads nothing. The filters, "Só as minhas" and
 // the board search run on the server (serverFilters.ts), so they find tasks not loaded.
 // Live updates come from the app's one live connection (live/LiveConnection.tsx), which reloads
@@ -49,6 +51,7 @@ import { useDoneColumnToggle } from '../board/useDoneColumnToggle.js';
 import { useHoldLiveWhileDragging } from '../board/useHoldLiveWhileDragging.js';
 import { AppShell } from '../components/AppShell.js';
 import { BoardDragOverlay } from '../components/BoardDragOverlay.js';
+import { BoardSkeleton } from '../components/BoardSkeleton.js';
 import { BulkActionDialog } from '../components/BulkActionDialog.js';
 import { BulkReport } from '../components/BulkReport.js';
 import { CollapsedColumn } from '../components/CollapsedColumn.js';
@@ -205,7 +208,7 @@ export function BoardScreen() {
   return (
     <TaskWindowOpenerContext.Provider value={openWindow}>
       <AppShell me={me}>
-        {board.isPending && <p className="page page--padded notice">{t('app.loading')}</p>}
+        {board.isPending && <BoardSkeleton />}
         {board.isError && !notFound && (
           <p className="page page--padded error-text" role="alert">
             {t('app.error')}
@@ -288,6 +291,7 @@ export function BoardScreen() {
                             stages={board.data.stages}
                             tasks={stageTasks}
                             count={countOf(stage.id)}
+                            loading={columns.isLoading(stage.id)}
                             hasMore={columns.hasMore(stage.id)}
                             onLoadMore={columns.loadMore}
                             projectNames={projectNames}

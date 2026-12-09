@@ -11,7 +11,7 @@ export function BoardDragOverlay({
 }: {
   draggedTask: TaskResponse | null;
   draggedColumn: StageResponse | undefined;
-  columnCount: (stageId: string) => number;
+  columnCount: (stageId: string) => number | null;
   dropAnimation: DropAnimation | null | undefined;
 }) {
   return (
@@ -24,7 +24,7 @@ export function BoardDragOverlay({
       {draggedColumn && (
         <div className="column-drag-preview">
           <span className="column__title">{draggedColumn.name}</span>
-          <span className="column__count">{columnCount(draggedColumn.id)}</span>
+          <span className="column__count">{columnCount(draggedColumn.id) ?? ''}</span>
         </div>
       )}
     </DragOverlay>
