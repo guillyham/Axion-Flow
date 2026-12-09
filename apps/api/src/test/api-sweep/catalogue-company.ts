@@ -203,6 +203,27 @@ export const companyRoutes: RouteCase[] = [
     { invalid: 'takes no input' },
   ),
   route(
+    'GET /api/v1/teams/overview/people',
+    [api('routes/team-overview.test.ts')],
+    async () => ({ url: '/teams/overview/people' }),
+    outcomes('200 200 200 200 200 200'),
+    { invalid: 'takes no input' },
+  ),
+  route(
+    'GET /api/v1/teams/overview/capacity',
+    [api('routes/team-overview.test.ts')],
+    async () => ({ url: '/teams/overview/capacity' }),
+    outcomes('200 200 200 200 200 200'),
+    { invalid: 'takes no input' },
+  ),
+  route(
+    'GET /api/v1/teams/overview/tasks',
+    [api('routes/team-overview.test.ts')],
+    async () => ({ url: '/teams/overview/tasks' }),
+    outcomes('200 200 200 200 200 200'),
+    { invalid: 'takes no input' },
+  ),
+  route(
     'POST /api/v1/teams',
     [api('routes/org.test.ts'), api('routes/team-admin.test.ts')],
     async () => ({ url: '/teams', payload: { name: unique('Equipe') } }),

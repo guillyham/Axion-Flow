@@ -1,12 +1,13 @@
 // Equipes › Capacidade: a compact bar of allocated hours against the hours a person has in the
 // period (their running sprints, or else the current week), with the free hours as the rest and
-// any overload in the warning colour. The row is a button that opens the person's capacity dialog.
+// any overload in the warning colour, or the person's time off in the period when they have some
+// (owner, 2026-12-09). The row is a button that opens the person's capacity dialog.
 import type { PersonCapacity } from '@rr/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CapacityDialog } from './CapacityDialog.js';
 import { capacityBar, type CapacityBarState } from './capacityBarParts.js';
-import { CapacityMeter, usePeriodLabel } from './CapacityMeter.js';
+import { CapacityMeter, timeOffText, usePeriodLabel } from './CapacityMeter.js';
 import { capacityHours } from './format.js';
 import './capacity.css';
 
@@ -53,7 +54,7 @@ function CapacityCellContent({
   const { t } = useTranslation();
   const period = usePeriodLabel(capacity);
 
-  const label = t(state.overMinutes > 0 ? 'capacity.barOverLabel' : 'capacity.barFreeLabel', {
+  const hoursLabel = t(state.overMinutes > 0 ? 'capacity.barOverLabel' : 'capacity.barFreeLabel', {
     name: userName,
     period,
     allocated: capacityHours(state.allocatedMinutes),
@@ -61,6 +62,10 @@ function CapacityCellContent({
     free: capacityHours(state.freeMinutes),
     over: capacityHours(state.overMinutes),
   });
+  const label =
+    state.timeOff.length > 0
+      ? t('capacity.withTimeOff', { label: hoursLabel, timeOff: timeOffText(state.timeOff, t) })
+      : hoursLabel;
   return (
     <span className="capacity-cell__content" title={period}>
       <CapacityMeter state={state} label={label} />

@@ -213,7 +213,13 @@ export function buildScenarios(world: ScaleWorld, samples: ScenarioSamples): Sce
       area: 'Equipes',
       personas: ['admin', 'manager', 'member'],
       isWrite: false,
-      requests: () => [read('/teams/overview'), read('/teams')],
+      // The screen asks for its people, capacity and tasks apart (2026-12-09).
+      requests: () => [
+        read('/teams/overview/people'),
+        read('/teams/overview/capacity'),
+        read('/teams/overview/tasks'),
+        read('/teams'),
+      ],
     },
     {
       name: 'equipes.week-capacity',

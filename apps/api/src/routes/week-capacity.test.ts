@@ -1,9 +1,16 @@
 // A person's capacity this week (Equipes › Capacidade when no sprint runs for them): the hours of
 // their work schedule in the company's current week, minus time off and holidays, against the full
 // estimate of each open task assigned to them that the viewer sees.
-import { localDate, sprintCapacityMinutes, weekContaining, weekdays } from '@rr/shared';
+import {
+  defaultWorkSchedule,
+  localDate,
+  sprintCapacityMinutes,
+  weekContaining,
+  weekdays,
+} from '@rr/shared';
 import { buildTestApp, loginAs, type TestApp } from '../test/helpers.js';
 import { createTaskWorld } from '../test/task-fixtures.js';
+import { addDays } from '../charts/calendar-days.js';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -288,4 +295,80 @@ test('a person in a running sprint gets the sprint suggestions, not the week one
   const capacity = await f.ok('GET', `/users/${f.world.member.id}/capacity`);
   expect(capacity.sprints).toHaveLength(1);
   expect(capacity.week.suggestions).toEqual([]);
+});
+
+/** Eight and a half hours Monday to Friday: 42h30 a week. */
+const eightAndHalfWeekdays = {
+  days: defaultWorkSchedule().map((day) =>
+    day.workMinutes === 0 ? day : { ...day, workMinutes: 510, endsAt: '17:30' },
+  ),
+};
+
+test('Equipes names the time off that falls in the week shown, with its own dates', async () => {
+  const f = await fixture();
+  await f.ok('PUT', `/users/${f.world.member.id}/work-schedule`, hourEveryDay);
+  const team = await f.ok('POST', '/teams', { name: 'Semana com folga' });
+  await f.ok('POST', `/teams/${team.id}/members`, { userId: f.world.member.id });
+  const week = weekContaining(localDate(app.clock.now(), 'America/Sao_Paulo'));
+  // From Tuesday into the next week: only Monday is left to work.
+  const timeOff = { startsOn: addDays(week.startsOn, 1), endsOn: addDays(week.endsOn, 7) };
+  await f.ok('POST', `/users/${f.world.member.id}/time-off`, timeOff);
+  // Time off already over, or still to come, is not this week's.
+  await f.ok('POST', `/users/${f.world.member.id}/time-off`, {
+    startsOn: addDays(week.startsOn, -14),
+    endsOn: addDays(week.startsOn, -10),
+  });
+  await f.ok('POST', `/users/${f.world.member.id}/time-off`, {
+    startsOn: addDays(week.endsOn, 20),
+    endsOn: addDays(week.endsOn, 30),
+  });
+
+  const person = await f.overviewPerson(team.id, f.world.member.id);
+
+  expect(person.availability).toMatchObject({
+    period: 'week',
+    capacityMinutes: 60,
+    timeOff: [timeOff],
+  });
+});
+
+test('Equipes sends no time off for a person with none in the period', async () => {
+  const f = await fixture();
+  const team = await f.ok('POST', '/teams', { name: 'Semana sem folga' });
+  await f.ok('POST', `/teams/${team.id}/members`, { userId: f.world.member.id });
+
+  const person = await f.overviewPerson(team.id, f.world.member.id);
+
+  expect(person.availability.timeOff).toEqual([]);
+});
+
+// Bug, 2026-12-09: someone on férias showed "Xh / 42h30 · Yh livres" in Equipes. Equipes counts a
+// running sprint as a whole, so a week of férias in a two-week sprint at 8h30 a day only took the
+// sprint from 85 h to 42h30, and nothing in the cell said why. The time off now comes with it.
+test('in a sprint longer than the week, the time off in the sprint comes with its hours', async () => {
+  const f = await fixture();
+  await f.ok('PUT', `/users/${f.world.member.id}/work-schedule`, eightAndHalfWeekdays);
+  const team = await f.ok('POST', '/teams', { name: 'Sprint com férias' });
+  await f.ok('POST', `/teams/${team.id}/members`, { userId: f.world.member.id });
+  const week = weekContaining(localDate(app.clock.now(), 'America/Sao_Paulo'));
+  const sprint = { startsOn: week.startsOn, endsOn: addDays(week.endsOn, 7) };
+  await f.ok('PATCH', `/boards/${f.world.boardId}`, {
+    isSprint: true,
+    sprintStartsOn: sprint.startsOn,
+    sprintEndsOn: sprint.endsOn,
+  });
+  await f.ok('PUT', `/boards/${f.world.boardId}/sprint-participants`, {
+    userIds: [f.world.member.id],
+  });
+  const vacation = { startsOn: week.startsOn, endsOn: week.endsOn };
+  await f.ok('POST', `/users/${f.world.member.id}/time-off`, vacation);
+
+  const person = await f.overviewPerson(team.id, f.world.member.id);
+
+  expect(person.availability).toMatchObject({
+    period: 'sprint',
+    ...sprint,
+    capacityMinutes: 5 * 510,
+    timeOff: [vacation],
+  });
 });

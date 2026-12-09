@@ -11,6 +11,7 @@ const week: PersonCapacity = {
   capacityMinutes: 40 * 60,
   allocatedMinutes: 12 * 60,
   freeMinutes: 28 * 60,
+  timeOff: [],
 };
 
 test('12 h allocated of a 40 h week fills 30% and leaves 28 h free', () => {
@@ -22,6 +23,7 @@ test('12 h allocated of a 40 h week fills 30% and leaves 28 h free', () => {
     overMinutes: 0,
     withinPercent: 30,
     overPercent: 0,
+    timeOff: [],
   });
 });
 
@@ -48,4 +50,45 @@ test('without a saved work schedule the bar still shows the (default) hours', ()
 
 test('no capacity at all (a bot, or an older server) shows nothing', () => {
   expect(capacityBar(null)).toEqual({ kind: 'none' });
+});
+
+// Owner, 2026-12-09: someone away for the whole period reads "0h / 0h · Férias 30/11 até 06/12",
+// not the tasks still allocated to them against no hours.
+test('time off for the whole period reads 0 h of 0 h on an empty bar, whatever is allocated', () => {
+  const away = { startsOn: '2026-11-28', endsOn: '2026-12-08' };
+  const bar = capacityBar({
+    ...week,
+    capacityMinutes: 0,
+    allocatedMinutes: 12 * 60,
+    freeMinutes: -12 * 60,
+    timeOff: [away],
+  });
+  expect(bar).toEqual({
+    kind: 'balance',
+    allocatedMinutes: 0,
+    capacityMinutes: 0,
+    freeMinutes: 0,
+    overMinutes: 0,
+    withinPercent: 0,
+    overPercent: 0,
+    timeOff: [away],
+  });
+});
+
+test('time off for part of the period keeps the hours left, and comes with the bar', () => {
+  const away = { startsOn: '2026-12-02', endsOn: '2026-12-04' };
+  const bar = capacityBar({
+    ...week,
+    capacityMinutes: 16 * 60,
+    allocatedMinutes: 12 * 60,
+    freeMinutes: 4 * 60,
+    timeOff: [away],
+  });
+  expect(bar).toMatchObject({
+    kind: 'balance',
+    allocatedMinutes: 720,
+    capacityMinutes: 960,
+    withinPercent: 75,
+    timeOff: [away],
+  });
 });

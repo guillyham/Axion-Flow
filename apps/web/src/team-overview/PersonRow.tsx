@@ -4,35 +4,49 @@
 // bar (hours allocated against the sprint's or the week's); their open tasks with how many are
 // late or urgent, and what they delivered in 7 days, each count opening its tasks; and "+ Tarefa"
 // to create a task with them as Responsável. A green edge marks the rows with a task in progress.
-import type { OverviewPersonResponse } from '@rr/shared';
+// The person comes first; their tasks and capacity fill in as they arrive (overviewParts.ts), a
+// placeholder in each of those cells meanwhile, and nothing if they could not be read.
+import type {
+  OverviewPersonTasksResponse,
+  OverviewTeamPersonResponse,
+  PersonCapacity,
+} from '@rr/shared';
 import { Link } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PersonCapacityBar } from '../capacity/PersonCapacityBar.js';
 import { NewTaskDialog } from '../components/NewTaskDialog.js';
 import { Plus } from '../components/icons.js';
 import { Avatar } from '../task/Avatar.js';
 import { OpenInWindowButton } from '../task/OpenInWindowButton.js';
+import type { PersonPiece } from './overviewParts.js';
 import { stageSinceDay } from './overviewRules.js';
+import { Placeholder } from './Placeholder.js';
 import { TaskCountButton } from './TaskCountButton.js';
+
+type PersonTasks = OverviewPersonTasksResponse;
 
 export function PersonRow({
   person,
+  capacity,
+  tasks,
   newTaskBoardId,
   now,
 }: {
-  person: OverviewPersonResponse;
+  person: OverviewTeamPersonResponse;
+  capacity: PersonPiece<PersonCapacity | null>;
+  tasks: PersonPiece<PersonTasks>;
   /** The board "+ Tarefa" opens the form on; null: no board takes new tasks, so no button. */
   newTaskBoardId: string | null;
   now: Date;
 }) {
   const { t } = useTranslation();
   const name = person.name;
-  const rowClass =
-    person.workingOn === null
-      ? 'team-overview__row'
-      : 'team-overview__row team-overview__row--working';
+  const isWorking = tasks.state === 'ready' && tasks.value.workingOn !== null;
+  const rowClass = isWorking
+    ? 'team-overview__row team-overview__row--working'
+    : 'team-overview__row';
 
   return (
     <tr className={rowClass}>
@@ -53,33 +67,43 @@ export function PersonRow({
         </span>
       </th>
       <td className="team-overview__working">
-        <WorkingOn person={person} now={now} />
+        <WhenArrived piece={tasks} placeholder="line">
+          {(personTasks) => <WorkingOn task={personTasks.workingOn} now={now} />}
+        </WhenArrived>
       </td>
       <td className="team-overview__capacity">
-        <PersonCapacityBar
-          userId={person.userId}
-          userName={person.name}
-          capacity={person.availability ?? null}
-        />
+        <WhenArrived piece={capacity} placeholder="line">
+          {(availability) => (
+            <PersonCapacityBar userId={person.userId} userName={name} capacity={availability} />
+          )}
+        </WhenArrived>
       </td>
       <td className="team-overview__open">
-        <span className="team-overview__counts">
-          <TaskCountButton
-            tasks={person.assigned}
-            count={person.assignedCount}
-            listName={t('teams.assignedOf', { name })}
-            now={now}
-          />
-          <AttentionMarks person={person} />
-        </span>
+        <WhenArrived piece={tasks} placeholder="count">
+          {(personTasks) => (
+            <span className="team-overview__counts">
+              <TaskCountButton
+                tasks={personTasks.assigned}
+                count={personTasks.assignedCount}
+                listName={t('teams.assignedOf', { name })}
+                now={now}
+              />
+              <AttentionMarks tasks={personTasks} />
+            </span>
+          )}
+        </WhenArrived>
       </td>
       <td className="team-overview__delivered">
-        <TaskCountButton
-          tasks={person.delivered}
-          count={person.deliveredCount}
-          listName={t('teams.deliveredOf', { name })}
-          now={now}
-        />
+        <WhenArrived piece={tasks} placeholder="count">
+          {(personTasks) => (
+            <TaskCountButton
+              tasks={personTasks.delivered}
+              count={personTasks.deliveredCount}
+              listName={t('teams.deliveredOf', { name })}
+              now={now}
+            />
+          )}
+        </WhenArrived>
       </td>
       <td className="team-overview__add">
         {newTaskBoardId !== null && <NewTaskForPerson person={person} boardId={newTaskBoardId} />}
@@ -88,9 +112,23 @@ export function PersonRow({
   );
 }
 
-function WorkingOn({ person, now }: { person: OverviewPersonResponse; now: Date }) {
+/** A cell's content once its piece has arrived; a placeholder until then; nothing if it failed. */
+function WhenArrived<Piece>({
+  piece,
+  placeholder,
+  children,
+}: {
+  piece: PersonPiece<Piece>;
+  placeholder: 'line' | 'count';
+  children: (value: Piece) => ReactNode;
+}) {
+  if (piece.state === 'loading') return <Placeholder size={placeholder} />;
+  if (piece.state === 'failed') return null;
+  return children(piece.value);
+}
+
+function WorkingOn({ task, now }: { task: PersonTasks['workingOn']; now: Date }) {
   const { t, i18n } = useTranslation();
-  const task = person.workingOn;
   if (!task) return <span className="team-overview__none">{t('teams.noTaskInProgress')}</span>;
 
   const since = t('teams.inStageSince', {
@@ -129,10 +167,10 @@ function sinceText(at: Date, now: Date, t: TFunction, language: string): string 
  * How many of the person's open tasks are late, and how many urgent; nothing when none are. All of
  * them, counted by the API: the Abertas list itself stops at its first tasks.
  */
-function AttentionMarks({ person }: { person: OverviewPersonResponse }) {
+function AttentionMarks({ tasks }: { tasks: PersonTasks }) {
   const { t } = useTranslation();
-  const late = person.lateCount;
-  const urgent = person.urgentCount;
+  const late = tasks.lateCount;
+  const urgent = tasks.urgentCount;
 
   return (
     <>
@@ -154,7 +192,7 @@ function NewTaskForPerson({
   person,
   boardId,
 }: {
-  person: OverviewPersonResponse;
+  person: OverviewTeamPersonResponse;
   boardId: string;
 }) {
   const { t } = useTranslation();
