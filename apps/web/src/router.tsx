@@ -211,6 +211,7 @@ export const taskRoute = createRoute({
 export const euRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/eu',
+  validateSearch: taskWindowSearch,
   component: EuScreen,
 });
 
@@ -224,6 +225,7 @@ const teamsRoute = createRoute({
 const personRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/pessoas/$personId',
+  validateSearch: taskWindowSearch,
   beforeLoad: ({ context, params }) => {
     if (params.personId === context.me.id) throw redirect({ to: '/eu' });
   },

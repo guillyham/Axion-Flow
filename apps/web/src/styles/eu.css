@@ -345,6 +345,38 @@ button.eu-priority {
   gap: var(--space-4);
 }
 
+/* The title and "Abrir em janela" after it, as on Equipes (OpenInWindowButton.tsx). */
+.eu-row__title-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.eu-row__title-line .eu-row__title {
+  min-width: 0;
+}
+
+.eu-row__open-window {
+  flex: none;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.eu-row__open-window:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
 .eu-row__title:hover .eu-row__name {
   text-decoration: underline;
 }
