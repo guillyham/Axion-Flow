@@ -23,6 +23,7 @@ import { z } from 'zod';
 import { assertBoardOpen, lockStateOf } from './board-lock.js';
 import { defineCommand } from './bus.js';
 import { followupTitle } from './chain.js';
+import { organizedEntryGap } from './organized-entry.js';
 import { assertCan } from './permissions.js';
 import {
   assertSeesBoardOfTask,
@@ -126,7 +127,10 @@ export const createFollowup = defineCommand({
     if (!board || !firstStage) throw new Error(`The board of chain item ${item.id} has no stage`);
     // A follow-up is a new task on the main task's board: a locked board takes none.
     assertBoardOpen(await lockStateOf(tx, board.id));
-    const { lower } = await gapInStage(tx, actor, firstStage.id, null, {});
+    const entering = { id: null, typeId: type.id, isUrgent: false };
+    const { lower, upper } =
+      (await organizedEntryGap(tx, firstStage.id, entering)) ??
+      (await gapInStage(tx, actor, firstStage.id, null, {}));
     const number = await takeNumber(tx, actor.companyId, undefined, ctx.now);
 
     const task: TaskRow = {
@@ -140,7 +144,7 @@ export const createFollowup = defineCommand({
       // (older data, the import) still gets its follow-up, without one (docs/features.md).
       projectId: main.projectId,
       typeId: type.id,
-      position: positionBetween(lower, null),
+      position: positionBetween(lower, upper),
       enteredStageAt: ctx.now,
       desiredStartAt: null,
       desiredDueAt: null,

@@ -129,6 +129,11 @@ export const boardStages = pgTable(
      * delivered, but moving a task there never offers its next follow-up. Only `done` stages.
      */
     isAborted: boolean('is_aborted').notNull().default(false),
+    /**
+     * Organizar coluna's "Automático" (owner request 2026-12-09): every task that enters the column
+     * goes to its place in the board's order (`board_organize_order`) instead of the bottom.
+     */
+    isOrganizedAutomatically: boolean('is_organized_automatically').notNull().default(false),
     ...timestamps(),
   },
   (t) => [

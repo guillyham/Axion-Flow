@@ -2,7 +2,13 @@
 // list and count changes the board makes then (useCardMoves.ts).
 import type { TaskResponse } from '@rr/shared';
 import { expect, test } from 'vitest';
-import { withCountMoved, withoutTask, withTaskAt, withTaskReplaced } from './cardMoves.js';
+import {
+  withCountMoved,
+  withoutTask,
+  withTaskAt,
+  withTaskInPlace,
+  withTaskReplaced,
+} from './cardMoves.js';
 import type { ColumnTasks } from './columnTasks.js';
 
 function task(number: number, stageId = 'doing'): TaskResponse {
@@ -44,6 +50,20 @@ test('the server’s answer replaces the card where it is', () => {
   const answered = { ...task(2), title: 'Do servidor' };
   const replaced = withTaskReplaced(column(1, 2, 3), answered);
   expect(replaced.items[1]).toBe(answered);
+});
+
+test('in an automatic column, the server’s answer goes where its position puts it', () => {
+  const placed = (number: number, position: string) => ({ ...task(number), position });
+  const loaded: ColumnTasks = {
+    items: [placed(1, 'a0'), placed(7, 'a0V'), placed(2, 'a1'), placed(3, 'a2')],
+    nextCursor: null,
+  };
+
+  // Dropped second from the top, the server put it between 2 and 3 (Organizar coluna, Automático).
+  const answered = placed(7, 'a1V');
+
+  expect(numbers(withTaskInPlace(loaded, answered))).toEqual([1, 2, 7, 3]);
+  expect(withTaskInPlace(loaded, answered).items[2]).toBe(answered);
 });
 
 test('a card moved to another column takes one from the count of the first and gives it to the other', () => {

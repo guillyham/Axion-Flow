@@ -268,6 +268,7 @@ export const createBoard = defineCommand({
       timeBehaviour: 'not_counting',
       isFixed: true,
       isAborted: false,
+      isOrganizedAutomatically: false,
       ...stamps,
     };
     await tx.insert(boardStages).values(backlog);
@@ -301,7 +302,8 @@ async function copyAutomationsOnCreate(
   const source = input.copyAutomationsFromBoardId;
   if (source === undefined) return null;
   await assertCanSee('board', tx, actor, source);
-  const copy = { source, target: board, mode: 'replace' as const, withColumns: true };
+  const orderSavedBy = actor.kind === 'user' ? actor.userId : null;
+  const copy = { source, target: board, mode: 'replace' as const, withColumns: true, orderSavedBy };
   return copyAutomations(tx, emit, copy, now);
 }
 
@@ -359,6 +361,8 @@ export function stageCreated(stage: StageRow) {
         position: stage.position,
         timeBehaviour: stage.timeBehaviour,
         isAborted: stage.isAborted,
+        // Said only when the column starts automatic: copied from a board where it was.
+        ...(stage.isOrganizedAutomatically ? { isOrganizedAutomatically: true } : {}),
         isFixed: stage.isFixed,
       },
     },
@@ -451,6 +455,7 @@ export const createStage = defineCommand({
       timeBehaviour: input.timeBehaviour,
       isFixed: false,
       isAborted: input.isAborted,
+      isOrganizedAutomatically: false,
       createdAt: ctx.now,
       updatedAt: ctx.now,
     };

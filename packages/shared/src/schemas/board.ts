@@ -33,6 +33,11 @@ export const stageResponse = z.object({
    * but a task moved there is never offered its next follow-up.
    */
   isAborted: z.boolean(),
+  /**
+   * Organizar coluna's "Automático": a task entering the column goes to its place in the board's
+   * order (`organizeOrder`) instead of the bottom.
+   */
+  isOrganizedAutomatically: z.boolean(),
   createdAt: isoDateTime,
   updatedAt: isoDateTime,
 });
@@ -87,6 +92,11 @@ export type BoardStageResponse = z.infer<typeof boardStageResponse>;
 export const boardDetailResponse = boardResponse.extend({
   stages: z.array(boardStageResponse),
   members: z.array(boardMemberResponse),
+  /**
+   * The order Organizar coluna puts the board's columns in, first to last: `urgent` and task type
+   * ids; empty until someone organizes a column of the board.
+   */
+  organizeOrder: z.array(z.string()),
   /**
    * `GET /boards/:id` only: the board switches (`BOARD_ADMIN_PERMISSIONS`) the viewer has on this
    * board, from their profile or as one of its admins (spec §23), so the screen hides the rest.

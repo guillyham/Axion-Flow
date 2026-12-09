@@ -1,4 +1,4 @@
-// The order a person keeps for Organizar coluna, and how this browser remembers it.
+// The order a person keeps for Organizar coluna, and the copy an older version left in this browser.
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   DEFAULT_ORGANIZE_ORDER,
@@ -6,7 +6,6 @@ import {
   loadOrganizeOrder,
   prefilledOrder,
   reorderOrganizeEntry,
-  saveOrganizeOrder,
 } from './organizeOrder.js';
 
 // No jsdom here: a Map stands in for the browser's localStorage.
@@ -24,8 +23,8 @@ describe('organize order', () => {
     expect(loadOrganizeOrder('board-1')).toEqual(DEFAULT_ORGANIZE_ORDER);
   });
 
-  test('a saved order comes back for its board only', () => {
-    saveOrganizeOrder('board-1', ['urgent', 'type-review', 'type-web']);
+  test('an order this browser saved comes back for its board only', () => {
+    localStorage.setItem('rr.organizeOrder.board-1', '["urgent","type-review","type-web"]');
 
     expect(loadOrganizeOrder('board-1')).toEqual(['urgent', 'type-review', 'type-web']);
     expect(loadOrganizeOrder('board-2')).toEqual(DEFAULT_ORGANIZE_ORDER);

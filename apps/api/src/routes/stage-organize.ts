@@ -1,6 +1,6 @@
 // Organizar coluna (POST /stages/:id/organize): puts a column's tasks in the order the person
-// chose. The order itself is the person's choice, kept by the web app; see stage-organize.ts in
-// commands for how the tasks move.
+// chose, saves that order for the board and, when asked, turns the column's "Automático" on or off;
+// see stage-organize.ts in commands.
 import { organizeStageBody, organizeStageResponse } from '@rr/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -43,7 +43,7 @@ export const stageOrganizeRoutes: FastifyPluginAsyncZod<RouteDeps> = async (
         db,
         { actor, now: now() },
         organizeStage,
-        { stageId: request.params.id, order: request.body.order },
+        { stageId: request.params.id, ...request.body },
         guards,
       );
       return result;
