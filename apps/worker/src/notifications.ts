@@ -17,6 +17,9 @@
 // - `task.updated` that makes a task urgent → the task's assignees and its creator (`urgent`),
 //   while the task is still urgent when the event is handled (owner request 2026-12-08). Taking
 //   the urgency off tells nobody.
+// - `task.shared` → each person the task was shared with (`shared`), with the sender's note. A
+//   share that made someone a follower (`task.follower_added` with `viaShare`) adds no
+//   `follower_added`: they hear of it once.
 // - Your own actions never notify you, except `followup_pending`, which is a reminder to you.
 // - Only active people of the company are told.
 import { executeCommand } from '@rr/api/src/commands/bus.js';
@@ -67,7 +70,10 @@ function assignedRule(event: StoredEvent): NotificationItem[] {
 
 /** The person made a follower, unless they no longer follow the task (taken off, task deleted). */
 async function followerAddedRule(db: Db, event: StoredEvent): Promise<NotificationItem[]> {
-  const { userId } = (event.payload as EventPayload<'task.follower_added'>).after;
+  const { after, viaShare } = event.payload as EventPayload<'task.follower_added'>;
+  // A share made them a follower: the share's own entry tells them, once.
+  if (viaShare) return [];
+  const { userId } = after;
   const [stillFollowing] = await db
     .select({ userId: taskFollowers.userId })
     .from(taskFollowers)
@@ -111,6 +117,18 @@ async function commentRule(db: Db, event: StoredEvent): Promise<NotificationItem
   return [...people]
     .filter((userId) => !toldByOriginal.has(userId))
     .map((userId) => told(userId, 'comment'));
+}
+
+/** Each person the task was shared with, with the sender's note when there is one. */
+function sharedRule(event: StoredEvent): NotificationItem[] {
+  const { shares, note } = (event.payload as EventPayload<'task.shared'>).after;
+  return shares.map((share) => ({
+    userId: share.userId,
+    kind: 'shared' as const,
+    taskId: event.entityId,
+    actorId: personOf(event),
+    data: note === null ? {} : { note },
+  }));
 }
 
 /** The task's people, when this edit made it urgent and it still is (not undone in between). */
@@ -173,6 +191,8 @@ async function itemsFor(db: Db, event: StoredEvent): Promise<NotificationItem[]>
       return followupPendingRule(db, event);
     case 'task.updated':
       return urgentRule(db, event);
+    case 'task.shared':
+      return sharedRule(event);
     default:
       return [];
   }
