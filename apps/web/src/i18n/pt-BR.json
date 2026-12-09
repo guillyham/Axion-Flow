@@ -1138,7 +1138,10 @@
     "noNext": "Sem próxima etapa",
     "last": "Última etapa",
     "list": "Etapas do quadro {{board}}",
-    "title": "Etapa"
+    "title": "Etapa",
+    "deliver": "Entregar",
+    "deliverTo": "Entregar: mover para {{name}}",
+    "noDeliveryStage": "Este quadro não tem uma etapa de entrega. Peça a quem administra o quadro para criar uma."
   },
   "assignees": {
     "title": "Alocados",
