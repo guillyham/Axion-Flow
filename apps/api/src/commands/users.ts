@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { hashPassword, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../auth/passwords.js';
 import { revokeSessionsOf } from '../auth/session-revocation.js';
 import { defineCommand } from './bus.js';
+import { keepUnopenedSharedTabs, unopenedSharedTaskNumbers } from './shared-tabs.js';
 import { assertMayBind, newPersonProfile, type BindableProfile } from './permission-profiles.js';
 import { assertCan, isAdministrator } from './permissions.js';
 
@@ -224,7 +225,8 @@ export const endSessions = defineCommand({
  * (`normalisePreferences`: duplicate task tabs dropped, at most `MAX_TASK_TABS`).
  *
  * A `boardId` the actor cannot see → `not_found`. Task tabs are not checked here: they are only
- * numbers, and whoever reads them filters out the ones the person cannot see.
+ * numbers, and whoever reads them filters out the ones the person cannot see. A tab shared with
+ * the person and not opened yet is never dropped (commands/shared-tabs.ts).
  * Returns the stored value. Nothing changed → nothing written, no event.
  */
 export const updatePreferences = defineCommand({
@@ -245,6 +247,13 @@ export const updatePreferences = defineCommand({
 
     const current = normalisePreferences(row.preferences);
     const next = normalisePreferences({ ...current, ...stripUndefined(changes) });
+    if (changes.taskTabs !== undefined) {
+      // A window that had not heard of a share saves its older tabs: a tab still glowing stays.
+      const unopened = await unopenedSharedTaskNumbers(tx, row.id);
+      next.taskTabs = normalisePreferences({
+        taskTabs: keepUnopenedSharedTabs(current.taskTabs, next.taskTabs, unopened),
+      }).taskTabs;
+    }
 
     const before: Partial<UserPreferences> = {};
     const after: Partial<UserPreferences> = {};

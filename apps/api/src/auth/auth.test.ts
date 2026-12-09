@@ -128,6 +128,7 @@ describe('login', () => {
       role: 'admin',
       setupAccountExists: false,
       isSetupAccount: false,
+      sharedTabs: [],
       profile: {
         id: expect.any(String),
         name: 'Administrador (P.O.)',

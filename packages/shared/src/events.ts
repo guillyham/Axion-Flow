@@ -1228,12 +1228,13 @@ export const eventPayloads = {
     sourceEventId: id,
     /**
      * `{ commentId }` for comment and mention, `{ followupId }` for followup_pending,
-     * `{ automationId }` for automation, else `{}`.
+     * `{ automationId }` for automation, `{ note }` for shared (the sender's note), else `{}`.
      */
     data: z.strictObject({
       commentId: id.optional(),
       followupId: id.optional(),
       automationId: id.optional(),
+      note: text(TASK_SHARE_NOTE_MAX).optional(),
     }),
   }),
   /** The recipient read it (one by one, or all at once: one event each). */

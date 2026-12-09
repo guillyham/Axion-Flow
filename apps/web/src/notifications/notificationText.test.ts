@@ -14,6 +14,7 @@ const notification = (
   actor,
   commentId: null,
   automation,
+  note: null,
   createdAt: '2026-11-28T13:12:00.000Z',
   readAt: null,
 });
