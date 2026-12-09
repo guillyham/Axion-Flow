@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The task screen's "Entregue em": when a delivered task entered its delivery stage, to the minute,
 // as Runrun.it's "Data de entrega" shows it (owner, 2026-12-09: task 64222 showed no delivery date
-// here although the board card had one). Nothing for a task still open or dropped in Abortada.
+// here although the board card had one), and on one in Abortada (16979). Nothing on an open task.
 import type { StageResponse, TaskResponse } from '@rr/shared';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -53,8 +53,8 @@ it('a task in an open stage shows nothing', () => {
   expect(show(taskIn('Trabalhando'))).toBe('');
 });
 
-it('a task dropped in Abortada shows nothing: dropped work is not a delivery', () => {
-  expect(show(taskIn('Abortada'))).toBe('');
+it('a task in Abortada shows the day and time it got there too', () => {
+  expect(show(taskIn('Abortada'))).toBe('Entregue em03/12/26 16:02');
 });
 
 it('nothing shows while the board and its stages are unknown', () => {

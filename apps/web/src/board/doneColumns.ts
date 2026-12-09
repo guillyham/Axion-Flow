@@ -24,11 +24,12 @@ export function withDoneStageOpen(
 
 /**
  * When the task was delivered, for a done column's "entregue 25/11": the moment it entered its
- * done stage (`enteredStageAt` stays put while it is reordered within the column). A task in an
- * open stage, or dropped in Abortada (dropped work is not a delivery, spec §22), has none.
+ * done stage (`enteredStageAt` stays put while it is reordered within the column). Abortada counts
+ * too (owner, 2026-12-09, task 16979), although spec §22 does not count dropped work as delivered
+ * elsewhere. A task in an open stage has none.
  */
 export function deliveredAt(task: TaskResponse, stages: readonly StageResponse[]): string | null {
   const stage = stages.find((candidate) => candidate.id === task.stageId);
-  if (stage === undefined || !isDoneStage(stage) || stage.isAborted) return null;
+  if (stage === undefined || !isDoneStage(stage)) return null;
   return task.enteredStageAt;
 }

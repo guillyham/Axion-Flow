@@ -29,11 +29,12 @@ test('a task in a done stage was delivered when it entered that stage', () => {
   expect(deliveredAt(task, stages)).toBe('2026-11-25T14:00:00.000Z');
 });
 
-test('a task in an open stage, or dropped in Abortada, has no delivery date', () => {
+// Owner, 2026-12-09: a task in Abortada keeps the day it got there too (task 16979).
+test('a task in Abortada has the moment it got there; one in an open stage has none', () => {
   const stages = [stage('work', 'counting'), stage('aborted', 'done', true)];
   const entered = '2026-11-25T14:00:00.000Z';
   const working = { stageId: 'work', enteredStageAt: entered } as TaskResponse;
   const dropped = { stageId: 'aborted', enteredStageAt: entered } as TaskResponse;
   expect(deliveredAt(working, stages)).toBeNull();
-  expect(deliveredAt(dropped, stages)).toBeNull();
+  expect(deliveredAt(dropped, stages)).toBe(entered);
 });

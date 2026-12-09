@@ -1,7 +1,7 @@
 // "Entregue em 03/12/26 16:02" on the task screen: when a delivered task entered its delivery
 // stage, to the minute (owner, 2026-12-09: Runrun.it's "Data de entrega" of task 64222 showed only
 // on the board card). The same moment the board's done columns show (board/doneColumns.ts); for an
-// imported task it is Runrun.it's close date. A task still open, or dropped in Abortada, has none.
+// imported task it is Runrun.it's close date. Abortada shows it too; a task still open has none.
 import type { StageResponse, TaskResponse } from '@rr/shared';
 import { useTranslation } from 'react-i18next';
 import { deliveredAt } from '../board/doneColumns.js';
