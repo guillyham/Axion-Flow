@@ -95,8 +95,10 @@ test('the pickers work from the keyboard, and Esc gives focus back', async ({ pa
     await expect(button).toBeFocused();
   }
 
-  // Tab moves from the timer to URGENTE, as they sit in the top row.
+  // Tab moves from the timer to Entregar, then Urgente, as they sit in the top row.
   await screen.getByRole('button', { name: 'Iniciar trabalho nesta tarefa' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(screen.getByRole('button', { name: 'Entregar', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(screen.getByRole('button', { name: 'Urgente' })).toBeFocused();
 });

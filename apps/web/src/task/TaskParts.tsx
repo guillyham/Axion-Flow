@@ -7,9 +7,11 @@
 // task's description is locked until it is reopened, so in the pencil's place a quiet "Tarefa
 // finalizada. Reabra para editar." with Reabrir (LockedHint). Comments, files and the log stay as
 // they are.
+// The screen's title block comes in as `header` and sits with the tab row in one block that stays
+// at the top while only the open part scrolls (owner request 2026-12-09; task.css, mini-windows.css).
 import type { TaskResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Me } from '../api.js';
 import { usePreferences } from '../preferences.js';
@@ -17,11 +19,17 @@ import { taskAttachmentsQuery, taskCommentsQuery, taskLogQuery } from '../querie
 import { Attachments } from './Attachments.js';
 import { Comments } from './Comments.js';
 import { taskRights } from './taskRights.js';
-import { Description, EditDescriptionButton, LockedHint } from './Description.js';
+import {
+  Description,
+  EditDescriptionButton,
+  LockedHint,
+  type UnsavedEdits,
+} from './Description.js';
 import type { MentionedPerson } from './mentions.js';
 import { Presence } from './Presence.js';
 import { TaskLog } from './TaskLog.js';
 import { useDescriptionEdit } from './useDescriptionEdit.js';
+import { useTopHeight } from './useTopHeight.js';
 
 const PARTS = ['description', 'comments', 'attachments', 'log'] as const;
 type Part = (typeof PARTS)[number];
@@ -40,12 +48,16 @@ function usePartCounts(taskNumber: number): Partial<Record<Part, number>> {
 }
 
 export function TaskParts({
+  header,
   task,
   me,
   mentionable,
   onSaveDescription,
   onReopen,
+  unsavedEdits,
 }: {
+  /** The title block above the tabs (TaskScreen). */
+  header: ReactNode;
   task: TaskResponse;
   me: Me;
   /** Who a comment can @ mention: the people who see the task. */
@@ -57,6 +69,8 @@ export function TaskParts({
   ) => void | Promise<boolean>;
   /** Reabrir, for a finished task whose board's stages are known; null otherwise. */
   onReopen: (() => void) | null;
+  /** Descrição's changes not saved yet, for the question before a delivery (useDeliveryCheck). */
+  unsavedEdits?: RefObject<UnsavedEdits | null>;
 }) {
   const { t } = useTranslation();
   const [current, setCurrent] = useState<Part>('description');
@@ -78,6 +92,8 @@ export function TaskParts({
   const tabId = (part: Part) => `${baseId}-tab-${part}`;
   const panelId = (part: Part) => `${baseId}-panel-${part}`;
   const counts = usePartCounts(task.number);
+  const top = useRef<HTMLDivElement>(null);
+  useTopHeight(top);
 
   // Leaving Descrição ends editing (the editor saves as it goes), so it opens for reading again.
   const open = (part: Part) => {
@@ -96,48 +112,51 @@ export function TaskParts({
 
   return (
     <>
-      <div className="task-parts-row">
-        <div
-          className="task-parts"
-          role="tablist"
-          aria-label={t('taskScreen.parts')}
-          onKeyDown={onKeyDown}
-        >
-          {PARTS.map((part) => (
-            <button
-              key={part}
-              type="button"
-              role="tab"
-              id={tabId(part)}
-              className="task-parts__tab"
-              aria-selected={part === current}
-              aria-controls={panelId(part)}
-              tabIndex={part === current ? 0 : -1}
-              onClick={() => open(part)}
-            >
-              {t(`taskScreen.part.${part}`)}
-              {/* Like the prototype, no pill for nothing. */}
-              {Boolean(counts[part]) && <span className="task-parts__count">{counts[part]}</span>}
-            </button>
-          ))}
+      <div className="task-screen__top" ref={top}>
+        {header}
+        <div className="task-parts-row">
+          <div
+            className="task-parts"
+            role="tablist"
+            aria-label={t('taskScreen.parts')}
+            onKeyDown={onKeyDown}
+          >
+            {PARTS.map((part) => (
+              <button
+                key={part}
+                type="button"
+                role="tab"
+                id={tabId(part)}
+                className="task-parts__tab"
+                aria-selected={part === current}
+                aria-controls={panelId(part)}
+                tabIndex={part === current ? 0 : -1}
+                onClick={() => open(part)}
+              >
+                {t(`taskScreen.part.${part}`)}
+                {/* Like the prototype, no pill for nothing. */}
+                {Boolean(counts[part]) && <span className="task-parts__count">{counts[part]}</span>}
+              </button>
+            ))}
+          </div>
+          <Presence taskNumber={task.number} />
+          {current === 'description' && rights.canEditContent && !isEditingDescription && (
+            <>
+              {editing.blockedBy && (
+                <span className="task-description__editing" role="status">
+                  {t('descriptionEdit.occupied', { name: editing.blockedBy.name })}
+                </span>
+              )}
+              <EditDescriptionButton
+                onClick={() => setIsEditingDescription(true)}
+                disabled={Boolean(editing.blockedBy) || editing.isStarting || !editing.isReady}
+              />
+            </>
+          )}
+          {current === 'description' && rights.isLockedUntilReopened && (
+            <LockedHint onReopen={onReopen} />
+          )}
         </div>
-        <Presence taskNumber={task.number} />
-        {current === 'description' && rights.canEditContent && !isEditingDescription && (
-          <>
-            {editing.blockedBy && (
-              <span className="task-description__editing" role="status">
-                {t('descriptionEdit.occupied', { name: editing.blockedBy.name })}
-              </span>
-            )}
-            <EditDescriptionButton
-              onClick={() => setIsEditingDescription(true)}
-              disabled={Boolean(editing.blockedBy) || editing.isStarting || !editing.isReady}
-            />
-          </>
-        )}
-        {current === 'description' && rights.isLockedUntilReopened && (
-          <LockedHint onReopen={onReopen} />
-        )}
       </div>
       <div
         className="task-parts__panel"
@@ -164,6 +183,7 @@ export function TaskParts({
             onSave={editing.save}
             isFinishing={editing.isFinishing}
             autosaveMinutes={descriptionAutosaveMinutes}
+            unsavedEdits={unsavedEdits}
           />
         )}
         {current === 'comments' && <Comments task={task} me={me} people={mentionable} />}

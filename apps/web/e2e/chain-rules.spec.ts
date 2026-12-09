@@ -334,11 +334,10 @@ test('delivering offers [REVISÃO] …; delivering that follow-up to Abortada of
     'criou a tarefa com as tarefas seguintes da regra do quadro',
   );
 
-  // Entregar tarefa from the task screen's menu: the prompt asks first.
+  // Entregar from the task screen's top row: the prompt asks first.
   await page.goto(`/tasks/${task.number}`);
   const screen = page.getByRole('main').locator('.task-screen');
-  await screen.getByRole('button', { name: `Ações da tarefa ${task.number}` }).click();
-  await page.getByRole('menuitem', { name: 'Entregar tarefa' }).click();
+  await screen.getByRole('button', { name: 'Entregar', exact: true }).click();
   const followupTitle = `[REVISÃO] ${task.number} - ${title}`;
   const prompt = page.getByRole('alertdialog', {
     name: `Criar a próxima tarefa: ${followupTitle}?`,

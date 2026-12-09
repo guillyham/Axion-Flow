@@ -1,5 +1,5 @@
-// The details column of the task screen (task.dc.html, right side): the top row (urgency, copy
-// link, the ⋯ menu), the stage stepper, the summary (project, board, type, tags, then dates,
+// The details column of the task screen (task.dc.html, right side): the top row (timer, Entregar,
+// urgency, copy link, the ⋯ menu), the stage stepper, the summary (project, board, type, tags, then dates,
 // assignees, followers), Tempo trabalhado, Planejamento (only where a board rule creates tasks
 // from this one) and, at the foot, the chained tasks. Every change saves at once.
 import type { BoardDetailResponse, TaskResponse } from '@rr/shared';
@@ -22,7 +22,8 @@ export function TaskDetails({
   task: TaskResponse;
   board: BoardDetailResponse | null;
   actions: TaskActions;
-  /** A move from the stage stepper; it asks why first when it reopens the task (useStageMove). */
+  /** A move from the stage stepper or Entregar; it asks why first when it reopens the task
+   * (useStageMove), and before a delivery drops unsaved description edits (useDeliveryCheck). */
   onMoveToStage: (stageId: string) => void;
   onDeleted: () => void;
   /** Only on the task tab: "Mover para mini janela". */
@@ -36,6 +37,7 @@ export function TaskDetails({
           task={task}
           board={board}
           actions={actions}
+          onMoveToStage={onMoveToStage}
           onDeleted={onDeleted}
           onMoveToMini={onMoveToMini}
         />
