@@ -10,9 +10,9 @@ import {
 } from './dates.js';
 
 describe('dayChip', () => {
-  it('writes a stored date as day/month and the short weekday, as on the prototype', () => {
-    expect(dayChip(new Date(2026, 10, 30, 12).toISOString())).toBe('30/11, seg');
-    expect(dayChip(new Date(2026, 10, 28, 12).toISOString())).toBe('28/11, sáb');
+  it('writes a stored date as dd/mm/aa and the short weekday, so the year is never missing', () => {
+    expect(dayChip(new Date(2026, 10, 30, 12).toISOString())).toBe('30/11/26, seg');
+    expect(dayChip(new Date(2025, 4, 31, 12).toISOString())).toBe('31/05/25, sáb');
   });
 });
 

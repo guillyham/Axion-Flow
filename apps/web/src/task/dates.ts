@@ -1,20 +1,18 @@
 // Dates on the task screen. "Início desejado" and "Entrega desejada" keep only the day, while the
-// API stores a moment (ISO date-time). The chips show the day as the prototype writes it
-// ("30/11, seg"), and the day picker lays a month out in weeks from Sunday, as Brazil's calendars do.
+// API stores a moment (ISO date-time). The chips show the day with its year ("30/11/26, seg",
+// time/dateText.ts; the prototype's "30/11, seg" left the year out, which the owner asked for on
+// 2026-12-09), and the day picker lays a month out in weeks from Sunday, as Brazil's calendars do.
+import { shortDateWithWeekday } from '../time/dateText.js';
 
 export type Day = { year: number; month: number; day: number };
 /** `month` counts from 0, as `Date` does. */
 export type Month = { year: number; month: number };
 
 const DAYS_IN_WEEK = 7;
-const dayMonth = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
-const shortWeekday = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' });
 
-/** "30/11, seg": the day and the short weekday, without the dot pt-BR puts after it. */
+/** "30/11/26, seg": the day, its year and the short weekday. */
 export function dayChip(iso: string): string {
-  const date = new Date(iso);
-  const weekday = shortWeekday.format(date).replace('.', '');
-  return `${dayMonth.format(date)}, ${weekday}`;
+  return shortDateWithWeekday(iso);
 }
 
 /** The local calendar day a stored moment falls on. */
