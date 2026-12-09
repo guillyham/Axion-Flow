@@ -353,6 +353,10 @@ function baseQueriesToRefresh(event: LiveEvent): QueryFilters[] {
     return commentOrFileChanged(event);
   }
   if (PLANNING_EVENTS.has(type)) return planningChanged(event);
+  // Compartilhar: a share is a line in the task's Registro; its opening is shown nowhere (the
+  // receiver's own tabs follow it through their notification and /auth/me).
+  if (type === 'task.shared') return [taskScreen(event, ['log'])];
+  if (type === 'task.share_opened') return [];
   if (entityType === 'task') return taskChanged(event);
   const catalogue = CATALOGUE[entityType];
   return catalogue ? [...catalogue(), byKey(['task-filter-options'])] : [];

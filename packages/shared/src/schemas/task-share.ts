@@ -30,9 +30,7 @@ export type ShareTaskBody = z.infer<typeof shareTaskBody>;
 
 /** The answer to a share: each receiver, and whether the share made them a follower. */
 export const shareTaskResponse = z.object({
-  sharedWith: z.array(
-    z.object({ id: z.string(), name: z.string(), addedAsFollower: z.boolean() }),
-  ),
+  sharedWith: z.array(z.object({ id: z.string(), name: z.string(), addedAsFollower: z.boolean() })),
 });
 export type ShareTaskResponse = z.infer<typeof shareTaskResponse>;
 

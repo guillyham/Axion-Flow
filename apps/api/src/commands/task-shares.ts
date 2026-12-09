@@ -141,7 +141,10 @@ export const shareTask = defineCommand({
       entityType: 'task',
       entityId: task.id,
       payload: {
-        after: { shares: shares.map((share) => ({ shareId: share.id, userId: share.userId })), note },
+        after: {
+          shares: shares.map((share) => ({ shareId: share.id, userId: share.userId })),
+          note,
+        },
       },
     });
 

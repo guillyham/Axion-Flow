@@ -1,7 +1,7 @@
 import type { NotificationResponse } from '@rr/shared';
 import { expect, test } from 'vitest';
 import i18n from '../i18n/index.js';
-import { notificationParts } from './notificationText.js';
+import { notificationNote, notificationParts } from './notificationText.js';
 
 const notification = (
   kind: NotificationResponse['kind'],
@@ -32,6 +32,7 @@ test('each kind reads as a pt-BR sentence naming who did it and the task', () =>
     'Rafael adicionou você como seguidor de #64004',
   );
   expect(sentence(notification('urgent'))).toBe('Rafael marcou #64004 como urgente');
+  expect(sentence(notification('shared'))).toBe('Rafael compartilhou #64004 com você');
   expect(sentence(notification('followup_pending', null))).toBe(
     'Entregue: crie a próxima tarefa de #64004',
   );
@@ -79,4 +80,11 @@ test('a board rule’s notifications name the rule and the task', () => {
 test('a board rule deleted since it ran still reads well', () => {
   const gone = notification('board_automation_not_created', null, { id: 'r1', name: null });
   expect(sentence(gone)).toBe('Uma automação do quadro, já apagada, não criou a tarefa de #64004');
+});
+
+test('a share’s note shows under its sentence, in quotes; other kinds have none', () => {
+  const shared = { ...notification('shared'), note: 'Dá uma olhada' };
+  expect(notificationNote(shared)).toBe('“Dá uma olhada”');
+  expect(notificationNote(notification('shared'))).toBeNull();
+  expect(notificationNote(notification('comment'))).toBeNull();
 });

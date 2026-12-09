@@ -14,6 +14,8 @@
 // Closing the task shown goes back to the screen it was opened from, as it was, or to the task it
 // was opened from while that is still a tab; otherwise to the next tab, else the board
 // (task/taskOrigins.ts, owner request 2026-12-09).
+// A tab someone shared with the person glows gently until they open it (Compartilhar, owner request
+// 2026-12-09; task/useSharedTabs.ts); its tooltip says who shared it, with their note.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -31,6 +33,9 @@ import { useDismiss } from './useDismiss.js';
 import { useScreenPlacement } from './useScreenPlacement.js';
 import { useTabOverflow } from './useTabOverflow.js';
 import { restoreScrollPositions } from './pageScroll.js';
+import type { SharedTabResponse } from '@rr/shared';
+import { sharedTabTitle } from '../task/sharedTabs.js';
+import { useSharedTabs } from '../task/useSharedTabs.js';
 import {
   forgetTaskOrigin,
   taskOriginOf,
@@ -131,10 +136,13 @@ function TaskTab({
   number,
   current,
   arrivalId,
+  shared,
   onClose,
 }: {
   number: number;
   current: boolean;
+  /** Someone shared the task and the person has not opened it yet: the tab glows. */
+  shared: SharedTabResponse | null;
   /** Set while the tab is highlighted as just arrived; a new id plays the highlight again. */
   arrivalId: number | null;
   onClose: (number: number) => void;
@@ -149,8 +157,11 @@ function TaskTab({
     tab.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [arrivalId]);
 
+  const sharedText = shared ? sharedTabTitle(t, shared) : null;
+  const titleText = task.data ? `#${number} ${task.data.title}` : undefined;
+  const classes = ['task-tab', current && 'task-tab--current', shared && 'task-tab--shared'];
   return (
-    <div className={current ? 'task-tab task-tab--current' : 'task-tab'} ref={tab}>
+    <div className={classes.filter(Boolean).join(' ')} ref={tab}>
       {arrivalId !== null && (
         <span key={arrivalId} className="task-tab__arrival" aria-hidden="true" />
       )}
@@ -159,10 +170,16 @@ function TaskTab({
         params={{ number: String(number) }}
         ignoreBlocker
         className="task-tab__link"
-        title={task.data ? `#${number} ${task.data.title}` : undefined}
+        title={
+          sharedText && titleText
+            ? `${titleText}
+${sharedText}`
+            : titleText
+        }
         aria-current={current ? 'page' : undefined}
       >
         <TabLabel number={number} />
+        {sharedText && <span className="visually-hidden">{`, ${sharedText}`}</span>}
       </Link>
       <button
         type="button"
@@ -321,6 +338,14 @@ export function TabStrip() {
   const { scrollerRef, overflows } = useTabOverflow(taskTabs.join(), active.task);
   const arrival = useTabArrival();
   const arrivalIdOf = (number: number) => (arrival?.number === number ? arrival.id : null);
+  const shares = useSharedTabs();
+  const { markOpened } = shares;
+  const currentIsShared = active.task !== null && shares.sharedOf(active.task) !== null;
+
+  // A shared tab counts as opened once it is shown, however the person got there.
+  useEffect(() => {
+    if (active.task !== null && currentIsShared) void markOpened([active.task]);
+  }, [active.task, currentIsShared, markOpened]);
 
   // Closing the task shown goes back to where it was opened from (task/taskOrigins.ts).
   const goTo = (destination: CloseDestination) => {
@@ -343,7 +368,9 @@ export function TabStrip() {
     }
   };
 
-  const close = (number: number) => {
+  const close = async (number: number) => {
+    // A tab still glowing is kept by the server until it hears the share was opened.
+    await markOpened([number]);
     // Read the cache, not the render: two quick closes must not bring the first one back.
     const tabs = queryClient.getQueryData<Me>(keys.me)?.preferences.taskTabs ?? taskTabs;
     const tabsLeft = closeTaskTab(tabs, number);
@@ -355,7 +382,8 @@ export function TabStrip() {
     goTo(whereToGoAfterClosing({ origin, tabsLeft, nextTab, boardId }));
   };
 
-  const closeAll = () => {
+  const closeAll = async () => {
+    await markOpened(taskTabs);
     update({ taskTabs: [] });
     const origin = active.task === null ? null : taskOriginOf(active.task);
     for (const number of taskTabs) forgetTaskOrigin(number);
@@ -376,7 +404,8 @@ export function TabStrip() {
             number={number}
             current={active.task === number}
             arrivalId={arrivalIdOf(number)}
-            onClose={close}
+            shared={shares.sharedOf(number)}
+            onClose={(closing) => void close(closing)}
           />
         ))}
       </div>
@@ -386,8 +415,8 @@ export function TabStrip() {
           tabs={taskTabs}
           current={active.task}
           boardId={boardId}
-          onClose={close}
-          onCloseAll={closeAll}
+          onClose={(closing) => void close(closing)}
+          onCloseAll={() => void closeAll()}
         />
       )}
       <ArrivalAnnouncement arrival={arrival} />

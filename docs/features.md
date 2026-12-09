@@ -52,6 +52,9 @@ non-sprint until enabled.
 
 Tasks have comments, attachments, followers, tags, priorities, estimates, links to other tasks
 and a full history (**Registro**). **Clonar** and **Criar a partir desta** copy a task.
+**Compartilhar** sends a task, with an optional note, to other people in the company: it opens in
+a tab of theirs that glows until they look at it, and their bell says who shared it. Someone who
+cannot see the task becomes a follower, after the sender confirms.
 
 A task can carry an ordered list of **follow-up tasks**, for example implementação → revisão →
 teste. A board's automation rule per task type defines the chain; the person creating the task

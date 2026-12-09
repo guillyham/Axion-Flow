@@ -753,7 +753,7 @@ test('task.shared names each person a task was shared with, with the note; task.
 
 test('task.follower_added says when a share made the person a follower', () => {
   const userId = newId();
-  expect(
-    eventPayloads['task.follower_added'].parse({ after: { userId }, viaShare: true }),
-  ).toEqual({ after: { userId }, viaShare: true });
+  expect(eventPayloads['task.follower_added'].parse({ after: { userId }, viaShare: true })).toEqual(
+    { after: { userId }, viaShare: true },
+  );
 });

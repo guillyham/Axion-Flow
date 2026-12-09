@@ -109,7 +109,11 @@ export function SharePanel({
         <div className="task-share__ask" role="alert">
           <p>{t('taskShare.askFollowers', { count: unseen.length, names: namesOf(unseen) })}</p>
           <div className="task-share__actions">
-            <button type="button" className="button button--ghost" onClick={() => setIsAsking(false)}>
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={() => setIsAsking(false)}
+            >
               {t('taskShare.back')}
             </button>
             <button

@@ -18,9 +18,21 @@ vi.mock('../api.js', () => ({
   api: { me: vi.fn(), sharePeople: vi.fn(), shareTask: vi.fn() },
 }));
 
-const marcio: SharePersonResponse = { id: '01JUSER0000000000000MARCIO', name: 'Márcio Quadro', seesTask: true };
-const bia: SharePersonResponse = { id: '01JUSER000000000000000BIA0', name: 'Bia Lima', seesTask: true };
-const otto: SharePersonResponse = { id: '01JUSER00000000000000OTTO0', name: 'Otto Fora', seesTask: false };
+const marcio: SharePersonResponse = {
+  id: '01JUSER0000000000000MARCIO',
+  name: 'Márcio Quadro',
+  seesTask: true,
+};
+const bia: SharePersonResponse = {
+  id: '01JUSER000000000000000BIA0',
+  name: 'Bia Lima',
+  seesTask: true,
+};
+const otto: SharePersonResponse = {
+  id: '01JUSER00000000000000OTTO0',
+  name: 'Otto Fora',
+  seesTask: false,
+};
 
 let container: HTMLDivElement;
 let root: Root;

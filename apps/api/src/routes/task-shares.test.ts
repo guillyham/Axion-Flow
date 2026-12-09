@@ -131,7 +131,10 @@ describe('sharing a task', () => {
     ]);
     const [event] = await eventsOfType(task.id, 'task.shared');
     expect(event!.payload).toEqual({
-      after: { shares: [{ shareId: expect.any(String), userId: people.marcio.id }], note: 'Dá uma olhada' },
+      after: {
+        shares: [{ shareId: expect.any(String), userId: people.marcio.id }],
+        note: 'Dá uma olhada',
+      },
     });
     const preferenceEvents = await eventsOfType(people.marcio.id, 'user.preferences_updated');
     expect(preferenceEvents.at(-1)!.payload).toMatchObject({
