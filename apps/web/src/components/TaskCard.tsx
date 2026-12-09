@@ -13,8 +13,9 @@
 // - Done row: a box with the type stripe; `#n`, "entregue 25/11" and the time spent on top, the
 //   title on one line under it; its window button and ⋯ show on hover or focus.
 // All are dragged to move them (spec §27, `drag`); the keyboard moves them with the handle, the
-// ⋯ menu (Entregar tarefa) or the task screen's stage stepper. A checkbox, shown on hover,
-// selects them for a bulk action.
+// ⋯ menu (Entregar tarefa) or the task screen's stage stepper. A click anywhere on one, or Enter
+// while it has focus, opens the task as its title does, except on its own controls
+// (board/cardClick.ts). A checkbox, shown on hover, selects them for a bulk action.
 // "Personalizar cards" hides fields of the card and the Backlog row (number, date, project, type,
 // tags, counts, assignees, play) for this board and this person (board/cardFields.ts); the title
 // always shows. Play hides the timer and the card's time bar together, as in the prototype. The
@@ -25,8 +26,10 @@
 // anything is dragged) around a memoised content that does not: its props are the task and
 // stable callbacks that take the task, so a drag draws the cards again only where they move.
 import type { StageResponse, TaskResponse, TaskTypeResponse } from '@rr/shared';
-import { memo } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { memo, type KeyboardEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isCardOpeningClick, isCardOpeningKey } from '../board/cardClick.js';
 import { deliveredAt } from '../board/doneColumns.js';
 import { useShownCardFields } from '../board/useCardFields.js';
 import type { TaskDrag, TaskHandle } from '../board/useSortableTask.js';
@@ -79,6 +82,15 @@ function itemClass(
   return classes.join(' ');
 }
 
+/**
+ * Opens the task the way its title link does: a navigation to its page, which
+ * TaskNavigationGuard.tsx turns into a tab or a stay, as the person chose.
+ */
+function useOpenTask(number: number) {
+  const navigate = useNavigate();
+  return () => void navigate({ to: '/tasks/$number', params: { number: String(number) } });
+}
+
 /** The draggable box around an item's content, the same for the three layouts. */
 function DraggableItem({
   base,
@@ -92,11 +104,23 @@ function DraggableItem({
   children: React.ReactNode;
 }) {
   const { task, type, selected, moving } = props;
+  const openTask = useOpenTask(task.number);
+  const onClick = (event: MouseEvent<HTMLElement>) => {
+    if (isCardOpeningClick(event)) openTask();
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    // The keyboard drag listens here too, for keys on the handle (useSortableTask.ts).
+    drag.listeners?.onKeyDown?.(event);
+    if (isCardOpeningKey(event)) openTask();
+  };
   return (
     <article
       ref={drag.setNodeRef}
       style={{ ...drag.style, ...stripeStyle(type) }}
       {...drag.listeners}
+      onClick={onClick}
+      onKeyDown={onKeyDown}
+      tabIndex={0}
       className={itemClass(base, task, selected, drag.isDragging)}
       aria-label={`#${task.number} ${task.title}`}
       aria-busy={moving || undefined}

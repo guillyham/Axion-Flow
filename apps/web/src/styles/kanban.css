@@ -27,6 +27,16 @@
 .row,
 .done-row {
   touch-action: manipulation;
+  /* A click anywhere on it opens the task (board/cardClick.ts). */
+  cursor: pointer;
+}
+
+/* Focusable for Enter, which opens the task: the ring shows where the keyboard is. */
+.card:focus-visible,
+.row:focus-visible,
+.done-row:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
 }
 
 /* The card's own place while it is dragged: it shows where the card will land. */
@@ -97,8 +107,10 @@
 }
 
 /* ---------- Selecting cards ---------- */
-/* The checkbox takes no room until the pointer is over the card, the card has focus, or any card
-   is selected; hidden, it is still reachable by Tab. */
+/* The checkbox takes no room until the pointer is over the card, the keyboard is on it, or any
+   card is selected; hidden, it is still reachable by Tab. Only a pointer that really hovers shows
+   it, and only keyboard focus: a tap (which hovers and focuses the card) would otherwise slide it
+   under the finger and select the card instead of opening it (board/cardClick.ts). */
 .card-checkbox {
   width: 0;
   height: 15px;
@@ -109,17 +121,27 @@
   cursor: pointer;
 }
 
-.card:hover .card-checkbox,
-.card:focus-within .card-checkbox,
-.row:hover .card-checkbox,
-.row:focus-within .card-checkbox,
-.done-row:hover .card-checkbox,
-.done-row:focus-within .card-checkbox,
+.card:has(:focus-visible) .card-checkbox,
+.card:focus-visible .card-checkbox,
+.row:has(:focus-visible) .card-checkbox,
+.row:focus-visible .card-checkbox,
+.done-row:has(:focus-visible) .card-checkbox,
+.done-row:focus-visible .card-checkbox,
 .board--selecting .card-checkbox,
 .card-checkbox:checked {
   width: 15px;
   margin-right: var(--space-3);
   opacity: 1;
+}
+
+@media (hover: hover) {
+  .card:hover .card-checkbox,
+  .row:hover .card-checkbox,
+  .done-row:hover .card-checkbox {
+    width: 15px;
+    margin-right: var(--space-3);
+    opacity: 1;
+  }
 }
 
 .row .card-checkbox {
