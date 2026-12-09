@@ -1,5 +1,5 @@
 // Dragging cards on the board with @dnd-kit (spec §27): within a column to reorder, across
-// columns to change stage, by pointer or by keyboard (Space or Enter on a card's handle, the
+// columns to change stage, by pointer, finger or keyboard (boardSensors.ts; Space or Enter on a card's handle, the
 // arrows, Space or Enter again; Esc puts it back). While dragging, the card is shown where it
 // would land (`withDrop`). Letting go hands the move to `onDrop`, which talks to the server; the
 // card stays where it was dropped until that answers, and goes back if the move was refused
@@ -12,12 +12,8 @@
 import {
   closestCenter,
   closestCorners,
-  KeyboardSensor,
   pointerWithin,
   rectIntersection,
-  PointerSensor,
-  useSensor,
-  useSensors,
   type Announcements,
   type Collision,
   type CollisionDetection,
@@ -26,10 +22,10 @@ import {
   type DragStartEvent,
   type UniqueIdentifier,
 } from '@dnd-kit/core';
-import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import type { TaskResponse } from '@rr/shared';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useBoardSensors } from './boardSensors.js';
 import type { CardMoveTarget } from './useCardMoves.js';
 import {
   columnDropStage,
@@ -128,9 +124,6 @@ const collisionDetection: CollisionDetection = (args) => {
   return columnCollisions({ ...args, droppableContainers });
 };
 
-/** A few pixels of movement before a drag starts, so clicks on the card's links still work. */
-const POINTER_DRAG_DISTANCE = 6;
-
 export function useBoardDrag(
   tasksByStage: TasksByStage,
   onDrop: OnDrop,
@@ -145,10 +138,8 @@ export function useBoardDrag(
   const [lastDragWasColumn, setLastDragWasColumn] = useState(false);
   const shown = useMemo(() => withDrop(tasksByStage, drop), [tasksByStage, drop]);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: POINTER_DRAG_DISTANCE } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
+  // A click on a card opens it; a press that moves (or a finger's hold) drags it.
+  const sensors = useBoardSensors();
 
   const taskOf = (number: number) =>
     [...tasksByStage.values()].flat().find((task) => task.number === number);

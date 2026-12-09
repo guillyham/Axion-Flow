@@ -1108,13 +1108,35 @@
   font-weight: var(--weight-semibold);
 }
 
+/* Entregar: the last segment, an icon as wide as the back button, quiet beside the filled forward
+   button; its check takes the colour of time that is counting toward a delivery. */
+.stage-stepper__deliver {
+  width: 44px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--color-popover-edge);
+  background: transparent;
+  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stage-stepper__deliver .icon {
+  color: var(--color-live);
+}
+
 .stage-stepper__back:hover:not(:disabled),
-.stage-stepper__current:hover:not(:disabled) {
+.stage-stepper__current:hover:not(:disabled),
+.stage-stepper__deliver:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--color-hover);
 }
 
 .stage-stepper__back:disabled,
-.stage-stepper__next:disabled {
+.stage-stepper__next:disabled,
+.stage-stepper__deliver:disabled,
+.stage-stepper__deliver[aria-disabled='true'] {
   opacity: 0.35;
   cursor: default;
 }
