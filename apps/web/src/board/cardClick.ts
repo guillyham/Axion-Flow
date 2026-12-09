@@ -8,7 +8,8 @@
 const CARD_CONTROLS =
   'a, button, input, label, select, textarea, dialog, [role="menu"], [role="dialog"]';
 
-type CardClick = {
+/** The parts of a mouse click on the card that decide whether it opens the task. */
+type CardMouseEvent = {
   target: EventTarget | null;
   currentTarget: EventTarget;
   button: number;
@@ -21,7 +22,7 @@ type CardClick = {
 type CardKey = { key: string; target: EventTarget | null; currentTarget: EventTarget };
 
 /** Whether a click on the card opens its task. */
-export function isCardOpeningClick(click: CardClick): boolean {
+export function isCardOpeningClick(click: CardMouseEvent): boolean {
   // Ctrl/⌘/Shift-click and the middle button belong to the title link (a new browser tab).
   if (click.button !== 0) return false;
   if (click.ctrlKey || click.metaKey || click.shiftKey || click.altKey) return false;
