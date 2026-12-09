@@ -669,6 +669,22 @@ export type {
   WorkScheduleResponse,
 } from './schemas/work-schedule.js';
 export {
+  MAX_SHARE_RECEIVERS,
+  shareTaskBody,
+  shareTaskResponse,
+  sharePeopleResponse,
+  sharePersonResponse,
+  sharedTabResponse,
+  TASK_SHARE_NOTE_MAX,
+} from './schemas/task-share.js';
+export type {
+  SharedTabResponse,
+  SharePeopleResponse,
+  SharePersonResponse,
+  ShareTaskBody,
+  ShareTaskResponse,
+} from './schemas/task-share.js';
+export {
   addTaskFollowerBody,
   followablePeopleResponse,
   followablePersonResponse,

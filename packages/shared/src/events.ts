@@ -68,6 +68,7 @@ import {
   smtpSecurities,
 } from './schemas/email-settings.js';
 import { notificationKinds } from './schemas/notification.js';
+import { TASK_SHARE_NOTE_MAX } from './schemas/task-share.js';
 import { characterCount } from './text.js';
 import { TIME_OFF_NOTE_MAX, workDayInput } from './schemas/work-schedule.js';
 import { APP_LOCALES } from './schemas/profile.js';
@@ -1011,7 +1012,22 @@ export const eventPayloads = {
    * One person starts following the task (Seguidores): any active person of the company. They see
    * the task from then on, even without its board (packages/db/src/visibility.ts).
    */
-  'task.follower_added': created({ userId: id }),
+  'task.follower_added': created(
+    { userId: id },
+    // Set when a share made them a follower (tasks.share): the share's own bell entry tells them,
+    // so the worker does not add a "seguidor" one.
+    { viaShare: z.literal(true).optional() },
+  ),
+  /**
+   * Compartilhar: the task was sent to these people, each with their own share row, and put into
+   * their tabs. `note` is the sender's, null for none. Entity: the task.
+   */
+  'task.shared': created({
+    shares: z.array(z.strictObject({ shareId: id, userId: id })).min(1),
+    note: text(TASK_SHARE_NOTE_MAX).nullable(),
+  }),
+  /** The receiver opened (or closed) the tab of these shares of the task: it stops glowing. */
+  'task.share_opened': created({ userId: id, shareIds: z.array(id).min(1) }),
   /** One person stops following the task. */
   'task.follower_removed': z.strictObject({ before: z.strictObject({ userId: id }) }),
   /**

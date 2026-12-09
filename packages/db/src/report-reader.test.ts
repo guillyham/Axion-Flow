@@ -99,6 +99,7 @@ test('the reader reads every report view', async () => {
     'report_task_followups',
     'report_task_history',
     'report_task_reopenings',
+    'report_task_shares',
     'report_task_types',
     'report_tasks',
     'report_team_task_types',

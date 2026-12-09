@@ -557,6 +557,28 @@ veio em `0032_task_follower_edit.sql`.
 | `company_name`    | A empresa.                                          |
 | `task_id`, `user_id`, `board_id`, `stage_id`, `company_id` | Códigos para juntar com outras visões. |
 
+### `report_task_shares` — uma linha por pessoa com quem uma tarefa foi compartilhada
+
+Compartilhar (no topo da tarefa) manda a tarefa, com um recado opcional, para outras pessoas: ela
+abre como aba para cada uma e brilha até a pessoa abri-la. Compartilhar não dá acesso por si: quem
+não via a tarefa passa a segui-la (aparece em `report_task_followers`), depois que quem compartilhou
+confirma. A tabela `task_shares` guarda cada envio. Compartilhar de novo com a mesma pessoa é outra
+linha. Criada em `0007_task_shares.sql`; eventos `task.shared` e `task.share_opened`.
+
+| Coluna                | O que é                                                         |
+| --------------------- | --------------------------------------------------------------- |
+| `task_number`         | O número da tarefa.                                             |
+| `task_title`          | O título da tarefa.                                             |
+| `board`               | O quadro da tarefa.                                             |
+| `shared_with`         | O nome de quem recebeu.                                         |
+| `shared_by`           | O nome de quem compartilhou; vazio se não foi uma pessoa.       |
+| `note`                | O recado, ou vazio.                                             |
+| `shared_at`           | Quando foi compartilhada, no fuso da empresa.                   |
+| `is_opened`           | "Sim" se a pessoa já abriu (ou fechou) a aba.                   |
+| `opened_at`           | Quando abriu, ou vazio.                                         |
+| `company_name`        | A empresa.                                                      |
+| `task_id`, `shared_with_user_id`, `shared_by_user_id`, `share_id`, `company_id` | Códigos para juntar com outras visões. |
+
 ### `report_task_reopenings` — uma linha por reabertura
 
 Uma tarefa entregue ou abortada não pode ter o conteúdo alterado (título, descrição, tipo,

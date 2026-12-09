@@ -505,6 +505,23 @@
     "event_id",
     "company_id"
   ],
+  "report_task_shares": [
+    "task_number",
+    "task_title",
+    "board",
+    "shared_with",
+    "shared_by",
+    "note",
+    "shared_at",
+    "is_opened",
+    "opened_at",
+    "company_name",
+    "task_id",
+    "shared_with_user_id",
+    "shared_by_user_id",
+    "share_id",
+    "company_id"
+  ],
   "report_task_types": [
     "company",
     "task_type",

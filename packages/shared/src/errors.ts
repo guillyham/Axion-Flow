@@ -55,6 +55,8 @@ export const appErrorCodes = [
   'planned_project_locked',
   'invalid_planned_title',
   'planned_title_locked',
+  'invalid_share_person',
+  'needs_followers',
   'planned_estimate_locked',
   'custom_reports_unavailable',
   'report_query_failed',
@@ -127,6 +129,9 @@ export type AppErrorCode = (typeof appErrorCodes)[number];
  * not apply to the task), planned_project_locked 409 (the same lock for the project chosen there),
  * invalid_planned_title 422 (a title planned for a rule that does not apply to the task),
  * planned_title_locked 409 (the same lock for the title planned there),
+ * invalid_share_person 422 (someone a task cannot be shared with: not an active person of the
+ * company, a bot, or the sender; `details.userId`), needs_followers 409 (some of the people chosen
+ * cannot see the task and the sender has not agreed they become followers; `details.userIds`),
  * planned_estimate_locked 409 (the same for the Planejamento hours of a type that rule
  * created: the created task's estimate came from them; `details.taskTypeId`),
  * custom_reports_unavailable 409 (Relatórios › Personalizados cannot run SQL on this server;
@@ -205,6 +210,8 @@ export const appErrorStatus = {
   planned_project_locked: 409,
   invalid_planned_title: 422,
   planned_title_locked: 409,
+  invalid_share_person: 422,
+  needs_followers: 409,
   planned_estimate_locked: 409,
   custom_reports_unavailable: 409,
   report_query_failed: 422,
@@ -275,6 +282,8 @@ const defaultMessages: Record<AppErrorCode, string> = {
   planned_project_locked: 'The rule already created its task in its project',
   invalid_planned_title: 'No rule of this task creates a task whose title could be planned',
   planned_title_locked: 'The rule already created its task with its title',
+  invalid_share_person: 'The task cannot be shared with this person',
+  needs_followers: 'Some of these people cannot see the task: they would become its followers',
   planned_estimate_locked: 'The rule already created its task with these hours',
   custom_reports_unavailable: 'Custom reports cannot run SQL on this server',
   report_query_failed: 'The database refused the report’s SQL',

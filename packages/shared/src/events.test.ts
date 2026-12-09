@@ -95,6 +95,8 @@ test('the foundation catalogue has a payload schema for every event type', () =>
       'task.assigned',
       'task.unassigned',
       'task.follower_added',
+      'task.shared',
+      'task.share_opened',
       'task.follower_removed',
       'task.follower_edit_granted',
       'task.follower_edit_revoked',
@@ -733,4 +735,25 @@ test('a user.updated from before 0038 with Cargo, Telefone, Data de nascimento o
   };
 
   expect(eventPayloads['user.updated'].safeParse(storedBefore0038).success).toBe(true);
+});
+
+test('task.shared names each person a task was shared with, with the note; task.share_opened who opened it', () => {
+  const shareId = newId();
+  const userId = newId();
+  expect(
+    eventPayloads['task.shared'].parse({ after: { shares: [{ shareId, userId }], note: 'Veja' } }),
+  ).toEqual({ after: { shares: [{ shareId, userId }], note: 'Veja' } });
+  expect(
+    eventPayloads['task.shared'].safeParse({ after: { shares: [], note: null } }).success,
+  ).toBe(false);
+  expect(
+    eventPayloads['task.share_opened'].parse({ after: { userId, shareIds: [shareId] } }),
+  ).toEqual({ after: { userId, shareIds: [shareId] } });
+});
+
+test('task.follower_added says when a share made the person a follower', () => {
+  const userId = newId();
+  expect(
+    eventPayloads['task.follower_added'].parse({ after: { userId }, viaShare: true }),
+  ).toEqual({ after: { userId }, viaShare: true });
 });
