@@ -181,7 +181,7 @@ export function BacklogRow({ drag, ...props }: TaskItemProps & { drag: TaskDrag 
   );
 }
 
-/** "entregue 25/11": when the task entered its done stage (nothing in Abortada). */
+/** "entregue 25/11": when the task entered its done stage, Abortada included. */
 function DeliveredOn({ task, stages }: { task: TaskResponse; stages: readonly StageResponse[] }) {
   const { t } = useTranslation();
   const deliveredOn = deliveredAt(task, stages);

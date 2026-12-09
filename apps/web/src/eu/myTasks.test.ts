@@ -142,9 +142,13 @@ describe('delivered tasks', () => {
     expect(deliveredDayOf(delivered, stages)).toBe('03/12/26');
   });
 
-  it('a task still open, or dropped in Abortada, has no delivery day', () => {
+  it('a task still open has no delivery day', () => {
     expect(deliveredDayOf(task(1, { stageId: 'working' }), stages)).toBeNull();
-    expect(deliveredDayOf(task(2, { stageId: 'aborted' }), stages)).toBeNull();
+  });
+
+  it('a task in Abortada reads the day it got there too', () => {
+    const aborted = task(2, { stageId: 'aborted', enteredStageAt: deliveredOn });
+    expect(deliveredDayOf(aborted, stages)).toBe('03/12/26');
   });
 
   it('"Data de entrega" sorts Entregues by when they were delivered', () => {

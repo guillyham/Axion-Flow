@@ -113,7 +113,7 @@ function dayName(due: string, today: string): string {
 /**
  * The day a delivered task was delivered, `dd/mm/aa`, for the ENTREGA column: when it entered its
  * delivery stage, as the board's done columns tell it (for an imported task, Runrun.it's "Data de
- * entrega"). Null for a task still open, dropped in Abortada, or whose board is not known yet.
+ * entrega"), Abortada included. Null for a task still open, or whose board is not known yet.
  */
 export function deliveredDayOf(
   task: TaskResponse,
