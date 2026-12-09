@@ -5,7 +5,9 @@
 // initials with the title and, at the right, Cancelar and Salvar (owner, 2026-12-03). Below, two
 // columns (owner sketch, 2026-12-03): the main one with the form's cards (Dados, Jornada) and what
 // follows them, and a narrow side one (the person's calendar, Férias e folgas). Parts that save
-// on their own sit outside the form, since a form cannot hold another.
+// on their own sit outside the form, since a form cannot hold another. Opened from a cell of the
+// Usuários table (owner, 2026-12-09), it scrolls to that cell's part (`data-person-section`) and
+// puts the focus there.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { initials } from '../components/AppShell.js';
@@ -14,6 +16,25 @@ import { PersonPhoto } from '../components/PersonPhoto.js';
 import { saveErrorText } from './useListSave.js';
 
 const FIRST_FIELD = 'input:not(:disabled), select:not(:disabled)';
+/** In a part opened at: its first field, or its first button (a picker, "Adicionar …"). */
+const FIRST_CONTROL = 'input:not(:disabled), select:not(:disabled), button:not(:disabled)';
+
+/** Focuses `openAt`'s part and scrolls it into view; the form's first field otherwise. */
+function focusOpeningField(
+  editor: HTMLElement | null,
+  form: HTMLFormElement | null,
+  openAt?: string,
+) {
+  const part = openAt
+    ? (editor?.querySelector<HTMLElement>(`[data-person-section="${openAt}"]`) ?? null)
+    : null;
+  const field =
+    part?.querySelector<HTMLElement>(FIRST_CONTROL) ??
+    form?.querySelector<HTMLElement>(FIRST_FIELD);
+  // The part's own scroll below puts it under the editor's top bar, not behind it.
+  field?.focus({ preventScroll: part !== null });
+  part?.scrollIntoView?.({ block: 'start' });
+}
 
 export function PersonEditorFrame({
   title,
@@ -28,6 +49,7 @@ export function PersonEditorFrame({
   afterForm,
   side,
   extraAction,
+  openAt,
 }: {
   title: string;
   /** Under the title: "username · email" for someone saved. */
@@ -48,18 +70,21 @@ export function PersonEditorFrame({
   side?: ReactNode;
   /** Before Cancelar: an action that saves on its own (Desativar, Reativar). */
   extraAction?: ReactNode;
+  /** The part to open at, marked `data-person-section`; the top when none. */
+  openAt?: string;
 }) {
   const { t } = useTranslation();
   const headingId = useId();
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
+  const editor = useRef<HTMLElement>(null);
   // What opened the editor ("Adicionar usuário", a person's name), read before the editor takes
   // the focus; the list stays mounted (hidden) under it, so going back can return there.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   useEffect(() => {
-    form.current?.querySelector<HTMLElement>(FIRST_FIELD)?.focus();
+    focusOpeningField(editor.current, form.current, openAt);
     return () => opener?.focus();
-  }, [opener]);
+  }, [opener, openAt]);
   // The error sits at the end of the form, but Excluir and Desativar are up in the header: a
   // refusal from them would land out of view on a short screen (an install at 800 x 600).
   const errorText = useRef<HTMLParagraphElement>(null);
@@ -69,6 +94,7 @@ export function PersonEditorFrame({
 
   return (
     <section
+      ref={editor}
       className="person-editor"
       aria-labelledby={headingId}
       onKeyDown={(event) => {

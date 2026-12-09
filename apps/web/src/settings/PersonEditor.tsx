@@ -8,7 +8,8 @@
 // Name, username, email, teams, the time zone and Jornada need `people.edit`; the profile needs
 // `people.bind_profiles`. One Salvar saves them all; Cancelar, "← Usuários" or Esc go back to the
 // list without saving. Under the form, administrators get Acesso (PersonAccessSection.tsx):
-// Redefinir senha and Encerrar sessões, which act at once.
+// Redefinir senha and Encerrar sessões, which act at once. A cell of the Usuários table opens it at
+// its part (`openAt`, owner 2026-12-09): E-mail, Perfil, Jornada or Férias e folgas.
 import type { PermissionProfileResponse, TeamResponse, UserResponse } from '@rr/shared';
 import { useQuery, type QueryFilters } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -28,6 +29,7 @@ import { TimeOffSection } from './TimeOffSection.js';
 import { useListSave } from './useListSave.js';
 import { useWeekDraft } from './useWeekDraft.js';
 import { WorkWeekField } from './WorkWeekField.js';
+import type { PersonColumnKey } from './peopleTable.js';
 
 /** A person's profile and teams show in Perfis and Equipes too; their week in Usuários. */
 export const PEOPLE_REFRESH: readonly QueryFilters[] = [
@@ -48,6 +50,7 @@ export function PersonEditor({
   onDeleted,
   mayManageAccess,
   onBack,
+  openAt,
 }: {
   person: UserResponse;
   teams: readonly TeamResponse[];
@@ -67,6 +70,8 @@ export function PersonEditor({
   mayManageAccess: boolean;
   /** Back to the list. */
   onBack: () => void;
+  /** The part of the Usuários table's column that was clicked; the top when none. */
+  openAt?: PersonColumnKey;
 }) {
   const { t } = useTranslation();
   const currentTeamIds = teamIdsOf(teams, person.id);
@@ -121,6 +126,7 @@ export function PersonEditor({
       canSave={canSave}
       error={save.error ?? activate.error ?? remove.error}
       onSubmit={() => save.mutate(undefined, { onSuccess: onBack })}
+      openAt={openAt}
       extraAction={
         <>
           {mayDelete && (
@@ -170,7 +176,9 @@ export function PersonEditor({
       side={
         <>
           <PersonCalendarCard person={person} />
-          <TimeOffSection person={person} mayEdit={mayEdit} />
+          <div data-person-section="timeOff">
+            <TimeOffSection person={person} mayEdit={mayEdit} />
+          </div>
         </>
       }
     >
@@ -194,7 +202,7 @@ export function PersonEditor({
               onChange={(event) => set({ username: event.target.value })}
             />
           </Field>
-          <Field label={t('settings.users.email')}>
+          <Field label={t('settings.users.email')} section="email">
             <input
               className="input"
               type="email"
@@ -207,7 +215,7 @@ export function PersonEditor({
           {profiles.length > 0 && (
             // A div, not Field's <label> around the field: that label would click the field
             // again when an option of its list is clicked, opening the list once more.
-            <div className="form-field">
+            <div className="form-field" data-person-section="profile">
               {t('settings.users.profile')}
               <SelectField
                 label={t('settings.users.profileOf', { name: person.name })}
@@ -234,7 +242,7 @@ export function PersonEditor({
           onChange={(teamIds) => set({ teamIds })}
         />
       </PersonCard>
-      <PersonCard>
+      <PersonCard section="schedule">
         <WorkWeekField personName={person.name} week={week} disabled={!mayEdit} />
       </PersonCard>
     </PersonEditorFrame>

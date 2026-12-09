@@ -8,6 +8,7 @@ import {
   minutesFromHoursText,
   readWeek,
   sameWeek,
+  shortDay,
   weekMinutes,
 } from './workSchedule.js';
 
@@ -68,6 +69,11 @@ describe('the week being edited', () => {
 describe('time off', () => {
   it('shows days the Brazilian way', () => {
     expect(formatDay('2026-12-24')).toBe('24/12/2026');
+  });
+
+  it('leaves the year out of a day of this year, in the Usuários table', () => {
+    expect(shortDay('2026-12-24', '2026-12-09')).toBe('24/12');
+    expect(shortDay('2027-01-04', '2026-12-09')).toBe('04/01/2027');
   });
 
   it('is past once its last day is before today', () => {

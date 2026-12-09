@@ -5,10 +5,21 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChipPicker } from '../components/ChipPicker.js';
 
-/** A field of the grid: its visible label over the box. */
-export function Field({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * A field of the grid: its visible label over the box. `section` marks it as a part the editor
+ * can open at (PersonEditorFrame.tsx).
+ */
+export function Field({
+  label,
+  section,
+  children,
+}: {
+  label: string;
+  section?: string;
+  children: ReactNode;
+}) {
   return (
-    <label className="form-field">
+    <label className="form-field" data-person-section={section}>
       {label}
       {children}
     </label>
@@ -58,10 +69,21 @@ export function PersonTeams({
   );
 }
 
-/** One group of the person editor (Dados, Jornada): a raised card with its heading. */
-export function PersonCard({ title, children }: { title?: string; children: ReactNode }) {
+/**
+ * One group of the person editor (Dados, Jornada): a raised card with its heading. `section` marks
+ * it as a part the editor can open at (PersonEditorFrame.tsx).
+ */
+export function PersonCard({
+  title,
+  section,
+  children,
+}: {
+  title?: string;
+  section?: string;
+  children: ReactNode;
+}) {
   return (
-    <section className="person-card">
+    <section className="person-card" data-person-section={section}>
       {title && <h4 className="person-card__title">{title}</h4>}
       {children}
     </section>

@@ -1,79 +1,90 @@
-// One person in the Configurações › Usuários table (UsersTab.tsx), owner choice L1 (2026-12-03):
-// Pessoa (photo or initials, the name, and the username under it; no email, owner 2026-12-03),
-// Perfil as a badge,
-// the first two teams as small chips and "+N" for the rest, and the weekly hours of Jornada. No ⋯:
-// a click anywhere on the row opens the person editor (PersonEditor.tsx, choice U3) in place of
-// the list, where Desativar and Reativar are too (owner, 2026-12-03); for the keyboard, the name
-// is that same button.
-import type { PermissionProfileResponse, TeamResponse, UserResponse } from '@rr/shared';
-import { useQuery } from '@tanstack/react-query';
-import { useId, type MouseEvent } from 'react';
+// One person in the Configurações › Usuários table (UsersTab.tsx): Pessoa (photo or initials, the
+// name, and the username under it), E-mail, Perfil as a badge, the weekly hours of Jornada, and
+// Férias (away until when, or off next from when). Owner, 2026-12-09, after Runrun.it's users
+// list; Equipes left the table then ("unnecessary"), the team filter stays. No ⋯: a click on the
+// row opens the person editor (PersonEditor.tsx, choice U3) in place of the list, at the part the
+// clicked cell shows (`data-opens-at`): Jornada at Jornada, Férias at Férias e folgas. For the
+// keyboard, the name is that same button and opens the editor at the top.
+import type { UserResponse } from '@rr/shared';
+import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { initials } from '../components/AppShell.js';
 import { PersonPhoto } from '../components/PersonPhoto.js';
-import { workScheduleQuery } from '../queries.js';
-import { splitTeamNames, teamsOf } from './people.js';
-import { hoursText, weekMinutes } from './workSchedule.js';
+import type { PersonColumnKey, PersonFacts, TimeOffStatus } from './peopleTable.js';
+import { hoursText, shortDay, todayHere } from './workSchedule.js';
 
-/** The table's columns, in order. */
-export const PERSON_COLUMNS = [
-  { key: 'person', label: 'settings.users.person' },
-  { key: 'profile', label: 'settings.users.profile' },
-  { key: 'teams', label: 'settings.users.teams' },
-  { key: 'schedule', label: 'settings.users.schedule.title' },
-] as const;
-
-/** Clicks on the row's own buttons (the name, "+N") do their own thing. */
+/** Clicks on the row's own buttons (the name) do their own thing. */
 const isOnControl = (event: MouseEvent) =>
   (event.target as HTMLElement).closest('button, a, input, select') !== null;
+
+/** The column of the clicked cell, which says where the editor opens. */
+function clickedColumn(event: MouseEvent): PersonColumnKey | undefined {
+  const cell = (event.target as HTMLElement).closest<HTMLElement>('[data-opens-at]');
+  return cell?.dataset.opensAt as PersonColumnKey | undefined;
+}
 
 export function PersonRow({
   person,
   isMe,
-  teams,
-  profiles,
+  facts,
+  showProfile,
   mayOpen,
   onOpen,
 }: {
   person: UserResponse;
   isMe: boolean;
-  teams: readonly TeamResponse[];
-  profiles: readonly PermissionProfileResponse[];
+  facts: PersonFacts;
+  /** Perfil is a column only for those who see the profiles' names. */
+  showProfile: boolean;
   /** Whether the person editor opens: `people.edit`, `people.bind_profiles` or `people.deactivate`. */
   mayOpen: boolean;
-  onOpen: () => void;
+  /** Opens the editor, at the part of `column` when given. */
+  onOpen: (column?: PersonColumnKey) => void;
 }) {
-  const profileName = profiles.find((profile) => profile.id === person.profileId)?.name;
-  const teamNames = teamsOf(teams, person.id).map((team) => team.name);
-
+  const { t } = useTranslation();
   return (
-    <>
-      <tr
-        className="settings-table__row"
-        data-archived={!person.isActive || undefined}
-        data-opens={mayOpen || undefined}
-        onClick={(event) => {
-          if (mayOpen && !isOnControl(event)) onOpen();
-        }}
-      >
-        <td>
-          <PersonCell person={person} isMe={isMe} mayOpen={mayOpen} onOpen={onOpen} />
-        </td>
-        <td>
-          {profileName !== undefined && (
-            <span className="settings-row__chip" title={profileName}>
-              {profileName}
+    <tr
+      className="settings-table__row"
+      data-archived={!person.isActive || undefined}
+      data-opens={mayOpen || undefined}
+      onClick={(event) => {
+        if (mayOpen && !isOnControl(event)) onOpen(clickedColumn(event));
+      }}
+    >
+      <td data-opens-at="person">
+        <PersonCell person={person} isMe={isMe} mayOpen={mayOpen} onOpen={() => onOpen()} />
+      </td>
+      <td data-opens-at="email">
+        {person.email ? (
+          <span className="settings-table__clip person-row__value" title={person.email}>
+            {person.email}
+          </span>
+        ) : (
+          <span className="settings-table__muted">–</span>
+        )}
+      </td>
+      {showProfile && (
+        <td data-opens-at="profile">
+          {facts.profileName !== undefined && (
+            <span className="settings-row__chip" title={facts.profileName}>
+              {facts.profileName}
             </span>
           )}
         </td>
-        <td>
-          <TeamsCell teamNames={teamNames} />
-        </td>
-        <td>
-          <WeeklyHours userId={person.id} />
-        </td>
-      </tr>
-    </>
+      )}
+      <td data-opens-at="schedule">
+        {facts.weekMinutes === undefined ? (
+          <span className="settings-table__muted">–</span>
+        ) : (
+          <span className="settings-table__number person-row__value">
+            {t('settings.users.weeklyHours', { hours: hoursText(facts.weekMinutes) })}
+          </span>
+        )}
+      </td>
+      <td data-opens-at="timeOff">
+        <TimeOffCell status={facts.timeOff} />
+      </td>
+    </tr>
   );
 }
 
@@ -128,52 +139,23 @@ function PersonCell({
   );
 }
 
-/**
- * The first two teams as small chips, then "+N": a button whose tooltip lists every team, shown
- * on hover and on keyboard focus (CSS), and read out as its description.
- */
-function TeamsCell({ teamNames }: { teamNames: readonly string[] }) {
+/** "Até 11/12" as a badge while away, "A partir de 20/12" for the next period, else "–". */
+function TimeOffCell({ status }: { status: TimeOffStatus | undefined }) {
   const { t } = useTranslation();
-  const tooltipId = useId();
-  const { shown, hidden } = splitTeamNames(teamNames);
-  if (shown.length === 0) {
-    return <span className="settings-table__muted">{t('settings.users.noTeams')}</span>;
+  const today = todayHere();
+  if (status?.kind === 'away') {
+    return (
+      <span className="settings-row__chip person-row__away">
+        {t('settings.users.timeOff.awayUntil', { day: shortDay(status.endsOn, today) })}
+      </span>
+    );
   }
-
-  return (
-    <div className="person-teams">
-      {shown.map((name) => (
-        <span key={name} className="person-teams__team" title={name}>
-          {name}
-        </span>
-      ))}
-      {hidden.length > 0 && (
-        <span className="person-teams__more-wrap">
-          <button
-            type="button"
-            className="person-teams__more"
-            aria-label={t('settings.users.moreTeams', { count: hidden.length })}
-            aria-describedby={tooltipId}
-          >
-            +{hidden.length}
-          </button>
-          <span className="person-teams__all" role="tooltip" id={tooltipId}>
-            {teamNames.join(', ')}
-          </span>
-        </span>
-      )}
-    </div>
-  );
-}
-
-/** "40 h/semana": the week of the person's work schedule (8 hours Monday to Friday by default). */
-function WeeklyHours({ userId }: { userId: string }) {
-  const { t } = useTranslation();
-  const schedule = useQuery(workScheduleQuery(userId));
-  if (!schedule.data) return <span className="settings-table__muted">–</span>;
-  return (
-    <span className="settings-table__number">
-      {t('settings.users.weeklyHours', { hours: hoursText(weekMinutes(schedule.data.days)) })}
-    </span>
-  );
+  if (status?.kind === 'coming') {
+    return (
+      <span className="settings-table__number person-row__value">
+        {t('settings.users.timeOff.comingFrom', { day: shortDay(status.startsOn, today) })}
+      </span>
+    );
+  }
+  return <span className="settings-table__muted">–</span>;
 }

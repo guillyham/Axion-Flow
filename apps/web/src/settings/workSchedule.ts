@@ -103,6 +103,13 @@ export function formatDay(day: string): string {
   return `${date}/${month}/${year}`;
 }
 
+/** `2026-12-24` → `24/12` when `today` is in 2026 too; the whole date otherwise. */
+export function shortDay(day: string, today: string): string {
+  const [year, month, date] = day.split('-');
+  if (year !== today.slice(0, 4)) return formatDay(day);
+  return `${date}/${month}`;
+}
+
 /** Past once its last day is before `today` (`YYYY-MM-DD`); past periods stay as history. */
 export function isPastPeriod(period: { startsOn: string; endsOn: string }, today: string): boolean {
   return period.endsOn < today;

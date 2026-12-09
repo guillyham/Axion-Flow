@@ -3,18 +3,34 @@
 // and the rows. Archived items are hidden
 // until asked for, as they are in the pickers. Usuários words it as inactive people instead.
 // With `columns` the rows are a table under column headers (Usuários and Tipos: each row is a <tr>);
-// without, a list of <li>.
+// without, a list of <li>. With `sort` too, every heading sorts the table (SortableHeader.tsx); the
+// tab puts `items` in that order.
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SortableHeader, type SortDirection, type SortState } from '../lists/SortableHeader.js';
 import { filterRows } from './listFilter.js';
 import { SectionHeader } from './SectionHeader.js';
 import { Toggle } from '../components/Toggle.js';
 import { SettingsAddFormTarget } from './SettingsAddFormTarget.js';
 
-/** A column of a table list: its header, and whether only screen readers hear it (actions). */
-export type SettingsColumn = { key: string; label: string; isHidden?: boolean };
+/**
+ * A column of a table list: its header, whether only screen readers hear it (actions), and which
+ * way its first click sorts, when the table sorts.
+ */
+export type SettingsColumn<Key extends string = string> = {
+  key: Key;
+  label: string;
+  isHidden?: boolean;
+  firstDirection?: SortDirection;
+};
 
-export function SettingsList<T extends { id: string }>({
+/** The order the table is in, and what a click on a heading asks for. */
+export type SettingsSort<Key extends string> = {
+  current: SortState<Key>;
+  onSort: (sort: SortState<Key>) => void;
+};
+
+export function SettingsList<T extends { id: string }, Key extends string = string>({
   title,
   hint,
   addForm,
@@ -26,7 +42,10 @@ export function SettingsList<T extends { id: string }>({
   archiveHint,
   showArchivedLabel,
   columns,
+  sort,
   filters,
+  showArchived: shownArchived,
+  onShowArchivedChange,
 }: {
   /** The tab's name ("Tipos"); in lower case it names the search box and the list. */
   title: string;
@@ -44,15 +63,25 @@ export function SettingsList<T extends { id: string }>({
   /** The toggle's text, like "Mostrar inativos (2)"; "Mostrar arquivados (2)" by default. */
   showArchivedLabel?: (count: number) => string;
   /** The column headers, when the rows are table rows. */
-  columns?: readonly SettingsColumn[];
+  columns?: readonly SettingsColumn<Key>[];
+  /** Sortable headings (Usuários); `items` come already in this order. */
+  sort?: SettingsSort<Key>;
   /** More filters beside the search (Usuários' team), applied by the tab to `items`. */
   filters?: ReactNode;
+  /**
+   * Whether archived items show, when the tab needs to know (Usuários loads each shown person's
+   * week); kept here otherwise.
+   */
+  showArchived?: boolean;
+  onShowArchivedChange?: (show: boolean) => void;
 }) {
   const { t } = useTranslation();
   const listName = title.toLocaleLowerCase('pt-BR');
   const [query, setQuery] = useState('');
   const [addFormTarget, setAddFormTarget] = useState<HTMLDivElement | null>(null);
-  const [showArchived, setShowArchived] = useState(false);
+  const [ownShowArchived, setOwnShowArchived] = useState(false);
+  const showArchived = shownArchived ?? ownShowArchived;
+  const setShowArchived = onShowArchivedChange ?? setOwnShowArchived;
   const archivedCount = items.filter(isArchived).length;
   const rows = filterRows(items, { query, showArchived, isArchived, searchText });
 
@@ -96,7 +125,7 @@ export function SettingsList<T extends { id: string }>({
         </div>
         <div className="settings-list__add-form" ref={setAddFormTarget} />
         {rows.length > 0 && columns && (
-          <SettingsTable label={listName} columns={columns}>
+          <SettingsTable label={listName} columns={columns} sort={sort}>
             {rows.map(renderRow)}
           </SettingsTable>
         )}
@@ -115,13 +144,15 @@ export function SettingsList<T extends { id: string }>({
   );
 }
 
-function SettingsTable({
+function SettingsTable<Key extends string>({
   label,
   columns,
+  sort,
   children,
 }: {
   label: string;
-  columns: readonly SettingsColumn[];
+  columns: readonly SettingsColumn<Key>[];
+  sort: SettingsSort<Key> | undefined;
   children: ReactNode;
 }) {
   return (
@@ -134,15 +165,26 @@ function SettingsTable({
         </colgroup>
         <thead>
           <tr>
-            {columns.map((column) => (
-              <th key={column.key} scope="col">
-                {column.isHidden ? (
-                  <span className="visually-hidden">{column.label}</span>
-                ) : (
-                  column.label
-                )}
-              </th>
-            ))}
+            {columns.map((column) =>
+              sort && !column.isHidden ? (
+                <SortableHeader
+                  key={column.key}
+                  columnKey={column.key}
+                  label={column.label}
+                  current={sort.current}
+                  onSort={sort.onSort}
+                  firstDirection={column.firstDirection}
+                />
+              ) : (
+                <th key={column.key} scope="col">
+                  {column.isHidden ? (
+                    <span className="visually-hidden">{column.label}</span>
+                  ) : (
+                    column.label
+                  )}
+                </th>
+              ),
+            )}
           </tr>
         </thead>
         <tbody>{children}</tbody>

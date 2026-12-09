@@ -1,13 +1,15 @@
 // Configurações › Usuários (user request 2026-11-29; owner choices L1 and U3, 2026-12-03): the
-// company's people as a table, Pessoa, Perfil, Equipes and Jornada, one row each (PersonRow.tsx),
-// with a team filter beside the search. A click on a person opens them in place of the list
-// (PersonEditor.tsx: details, teams, profile, Jornada and Férias e folgas), with "← Usuários" to
-// come back; not as a modal over the panel (owner, 2026-12-03). "Adicionar usuário"
-// (`people.invite`) opens the same form empty (NewPersonEditor.tsx). Desativar and Reativar, in the
-// person editor, need `people.deactivate`. People are never deleted, since tasks and history point at
-// them: a deactivated person cannot log in and leaves the pickers. The one exception is install.sh's
-// `admin` setup account, which Excluir deletes for good (owner, 2026-12-07), also from itself. The
-// server checks every change; this only hides what it would refuse.
+// company's people as a table, one row each (PersonRow.tsx), with a team filter beside the search.
+// Its columns, Pessoa, E-mail, Perfil, Jornada and Férias, each sort it (owner, 2026-12-09, after
+// Runrun.it's users list; peopleTable.ts). A click on a person opens them in place of the list
+// (PersonEditor.tsx: details, teams, profile, Jornada and Férias e folgas), at the part of the
+// clicked cell, with "← Usuários" to come back; not as a modal over the panel (owner,
+// 2026-12-03). "Adicionar usuário" (`people.invite`) opens the same form empty
+// (NewPersonEditor.tsx). Desativar and Reativar, in the person editor, need `people.deactivate`.
+// People are never deleted, since tasks and history point at them: a deactivated person cannot
+// log in and leaves the pickers. The one exception is install.sh's `admin` setup account, which
+// Excluir deletes for good (owner, 2026-12-07), also from itself. The server checks every change;
+// this only hides what it would refuse.
 import type { TeamResponse, UserResponse } from '@rr/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -18,15 +20,28 @@ import { meQuery, permissionProfilesQuery, teamsQuery, usersQuery } from '../que
 import { PlusSmall } from '../components/icons.js';
 import { NewPersonEditor } from './NewPersonEditor.js';
 import { peopleInTeamFilter, type TeamFilter } from './people.js';
+import {
+  DEFAULT_PERSON_SORT,
+  PERSON_COLUMNS,
+  sortPeople,
+  type PersonColumnKey,
+} from './peopleTable.js';
 import { PersonEditor } from './PersonEditor.js';
-import { PERSON_COLUMNS, PersonRow } from './PersonRow.js';
+import { PersonRow } from './PersonRow.js';
 import { SettingsList } from './SettingsList.js';
 import { TabState } from './TabState.js';
+import { usePeopleFacts } from './usePeopleFacts.js';
 
-/** What the tab shows: the list, one person, or a new person's empty form. */
-type UsersView = { kind: 'list' } | { kind: 'person'; personId: string } | { kind: 'new' };
+/**
+ * What the tab shows: the list, one person (opened at the part of the clicked column, if any), or
+ * a new person's empty form.
+ */
+type UsersView =
+  | { kind: 'list' }
+  | { kind: 'person'; personId: string; openAt?: PersonColumnKey }
+  | { kind: 'new' };
 
-const byName = (a: UserResponse, b: UserResponse) => a.name.localeCompare(b.name, 'pt-BR');
+const NO_PEOPLE: readonly UserResponse[] = [];
 
 export function UsersTab() {
   const { t } = useTranslation();
@@ -40,11 +55,22 @@ export function UsersTab() {
   const mayBind = useCan('people.bind_profiles');
   const mayDeactivate = useCan('people.deactivate');
   const [teamFilter, setTeamFilter] = useState<TeamFilter>('all');
+  const [showInactive, setShowInactive] = useState(false);
+  const [sort, setSort] = useState(DEFAULT_PERSON_SORT);
   const [view, setView] = useState<UsersView>({ kind: 'list' });
   const queryClient = useQueryClient();
+  const inTeam = peopleInTeamFilter(users.data ?? NO_PEOPLE, teams.data ?? [], teamFilter);
+  // Each person's week and time off load one by one: only for the people the list can show.
+  const factsOf = usePeopleFacts(
+    inTeam.filter((person) => person.isActive || showInactive),
+    profiles,
+  );
   if (!users.data || !teams.data) return <TabState error={users.error ?? teams.error} />;
 
-  const people = peopleInTeamFilter([...users.data].sort(byName), teams.data, teamFilter);
+  const people = sortPeople(inTeam, sort, factsOf);
+  // Without the profiles' names (404 for whoever neither manages nor binds them), no Perfil.
+  const showProfile = profiles.length > 0;
+  const columns = PERSON_COLUMNS.filter((column) => showProfile || column.key !== 'profile');
   const openPerson =
     view.kind === 'person' ? users.data.find((person) => person.id === view.personId) : undefined;
   const backToList = () => setView({ kind: 'list' });
@@ -73,9 +99,12 @@ export function UsersTab() {
           }
           items={people}
           isArchived={(person) => !person.isActive}
+          showArchived={showInactive}
+          onShowArchivedChange={setShowInactive}
           searchText={(person) => [person.name, person.username, person.email]}
           emptyText={t('settings.users.empty')}
-          columns={PERSON_COLUMNS.map((column) => ({ ...column, label: t(column.label) }))}
+          columns={columns.map((column) => ({ ...column, label: t(column.label) }))}
+          sort={{ current: sort, onSort: setSort }}
           filters={
             <TeamFilterSelect teams={teams.data} value={teamFilter} onChange={setTeamFilter} />
           }
@@ -84,10 +113,10 @@ export function UsersTab() {
               key={person.id}
               person={person}
               isMe={person.id === me.data?.id}
-              teams={teams.data}
-              profiles={profiles}
+              facts={factsOf(person.id)}
+              showProfile={showProfile}
               mayOpen={mayEdit || mayBind || mayDeactivate}
-              onOpen={() => setView({ kind: 'person', personId: person.id })}
+              onOpen={(openAt) => setView({ kind: 'person', personId: person.id, openAt })}
             />
           )}
         />
@@ -96,6 +125,7 @@ export function UsersTab() {
         <PersonEditor
           key={openPerson.id}
           person={openPerson}
+          openAt={view.kind === 'person' ? view.openAt : undefined}
           teams={teams.data}
           profiles={profiles}
           mayEdit={mayEdit}
