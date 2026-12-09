@@ -1,5 +1,5 @@
 // Eu lists filter and sort in SQL and load the next page only when asked.
-import type { TaskFilterParams, TaskListOrder } from '@rr/shared';
+import type { TaskFilterParams, TaskListDirection, TaskListOrder } from '@rr/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api, COLUMN_FIRST_PAGE, COLUMN_NEXT_PAGE } from '../api.js';
@@ -20,6 +20,8 @@ export function usePagedTasks(
   search: string,
   sort: SortOrder | 'number',
   fields: TaskFilterParams,
+  /** Which way the order runs; its usual way when left out. */
+  direction?: TaskListDirection,
 ) {
   const [searchTerm, setSearchTerm] = useState(search);
   useEffect(() => {
@@ -34,7 +36,7 @@ export function usePagedTasks(
   const filters: TaskFilterParams = { ...fields, ...scope };
   const order = orderOf(sort);
   const query = useInfiniteQuery({
-    queryKey: [...euKeys.tasks, 'paged', personId, tab, filters, order],
+    queryKey: [...euKeys.tasks, 'paged', personId, tab, filters, order, direction ?? 'usual'],
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) =>
       api.taskPage(
@@ -42,6 +44,7 @@ export function usePagedTasks(
         order,
         pageParam,
         pageParam === null ? COLUMN_FIRST_PAGE : COLUMN_NEXT_PAGE,
+        direction,
       ),
     getNextPageParam: (page) => page.nextCursor,
   });

@@ -20,9 +20,11 @@ import type {
   DateRange,
   StageKind,
   TaskFilters,
+  TaskListDirection,
   TaskListOrder,
   TaskResponse,
 } from '@rr/shared';
+import { usualTaskListDirection } from '@rr/shared';
 import {
   and,
   asc,
@@ -41,9 +43,8 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import {
-  afterCursor,
-  beforeCursorNewestFirst,
   numericCursorKey,
+  textCursorKey,
   type Cursor,
   type PageRequest,
 } from '../http/pagination.js';
@@ -191,27 +192,15 @@ export type TaskPageRequest = PageRequest & {
   boardId?: string | undefined;
   stageId?: string | undefined;
   order: TaskListOrder;
+  /** Which way the order runs; its usual way when not given (`usualTaskListDirection`). */
+  direction?: TaskListDirection | undefined;
   filters: TaskFilters;
 };
 
 /** One page of the tasks the actor sees (and one row more, to tell whether a page follows). */
 export function taskPageQuery(db: Db, actor: Actor, page: TaskPageRequest) {
-  const dateColumn = dateColumnForOrder(page.order);
-  let cursorCondition: SQL | undefined;
-  let order = [asc(tasks.position), asc(tasks.id)];
-  if (page.order === 'due') {
-    cursorCondition = afterDueCursor(page.cursor);
-    order = [asc(sql`${tasks.desiredDueAt} is null`), asc(tasks.desiredDueAt), asc(tasks.id)];
-  } else if (page.order === 'number') {
-    cursorCondition =
-      page.cursor === null ? undefined : gt(tasks.number, numericCursorKey(page.cursor));
-    order = [asc(tasks.number)];
-  } else if (dateColumn) {
-    cursorCondition = beforeCursorNewestFirst(dateColumn, tasks.id, page.cursor);
-    order = [desc(dateColumn), desc(tasks.id)];
-  } else {
-    cursorCondition = afterCursor(tasks.position, tasks.id, page.cursor);
-  }
+  const direction = page.direction ?? usualTaskListDirection(page.order);
+  const { orderBy, afterCursor } = taskPageOrdering(page.order, direction, page.cursor);
   return db
     .select()
     .from(tasks)
@@ -221,14 +210,72 @@ export function taskPageQuery(db: Db, actor: Actor, page: TaskPageRequest) {
         page.boardId === undefined ? undefined : eq(tasks.boardId, page.boardId),
         page.stageId === undefined ? undefined : eq(tasks.stageId, page.stageId),
         ...taskFilterConditions(db, page.filters, page.boardId),
-        cursorCondition,
+        afterCursor,
       ),
     )
-    .orderBy(...order)
+    .orderBy(...orderBy)
     .limit(page.limit + 1);
 }
 
 const NO_DUE_DATE_KEY = Date.parse('9999-12-31T00:00:00Z');
+
+/**
+ * How a page of tasks is sorted, and the condition "after the cursor" that picks the next page.
+ * Every order ends with the id, in the same direction, so pages never repeat or skip a task.
+ */
+function taskPageOrdering(
+  order: TaskListOrder,
+  direction: TaskListDirection,
+  cursor: Cursor | null,
+): { orderBy: SQL[]; afterCursor: SQL | undefined } {
+  const sortBy = direction === 'asc' ? asc : desc;
+  if (order === 'due') {
+    return {
+      orderBy: [
+        asc(sql`${tasks.desiredDueAt} is null`),
+        sortBy(tasks.desiredDueAt),
+        sortBy(tasks.id),
+      ],
+      afterCursor: afterDueCursor(cursor, direction),
+    };
+  }
+  if (order === 'number') {
+    const after =
+      cursor === null ? undefined : beyond(direction)(tasks.number, numericCursorKey(cursor));
+    return { orderBy: [sortBy(tasks.number)], afterCursor: after };
+  }
+  const dateColumn = dateColumnForOrder(order);
+  if (dateColumn) {
+    const at = cursor === null ? null : new Date(numericCursorKey(cursor));
+    return {
+      orderBy: [sortBy(dateColumn), sortBy(tasks.id)],
+      afterCursor: at === null ? undefined : pastKey(dateColumn, at, cursor!.id, direction),
+    };
+  }
+  return {
+    orderBy: [sortBy(tasks.position), sortBy(tasks.id)],
+    afterCursor:
+      cursor === null
+        ? undefined
+        : pastKey(tasks.position, textCursorKey(cursor), cursor.id, direction),
+  };
+}
+
+/** `>` for an ascending order, `<` for a descending one. */
+function beyond(direction: TaskListDirection) {
+  return direction === 'asc' ? gt : lt;
+}
+
+/** The rows past (`key`, `id`) in `direction`, for a list sorted by `column` and then by id. */
+function pastKey(
+  column: AnyColumn,
+  key: unknown,
+  id: string,
+  direction: TaskListDirection,
+): SQL | undefined {
+  const past = beyond(direction);
+  return or(past(column, key), and(eq(column, key), past(tasks.id, id)));
+}
 
 function dateColumnForOrder(order: TaskListOrder) {
   if (order === 'newestInStage') return tasks.enteredStageAt;
@@ -237,15 +284,15 @@ function dateColumnForOrder(order: TaskListOrder) {
   return null;
 }
 
-/** Due dates ascend with undated tasks last; the id breaks ties on every page. */
-function afterDueCursor(cursor: Cursor | null): SQL | undefined {
+/** Due dates in `direction` with undated tasks last either way; the id breaks ties. */
+function afterDueCursor(cursor: Cursor | null, direction: TaskListDirection): SQL | undefined {
   if (cursor === null) return undefined;
   const key = numericCursorKey(cursor);
-  if (key === NO_DUE_DATE_KEY) return and(isNull(tasks.desiredDueAt), gt(tasks.id, cursor.id));
-  const at = new Date(key);
+  if (key === NO_DUE_DATE_KEY) {
+    return and(isNull(tasks.desiredDueAt), beyond(direction)(tasks.id, cursor.id));
+  }
   return or(
-    gt(tasks.desiredDueAt, at),
-    and(eq(tasks.desiredDueAt, at), gt(tasks.id, cursor.id)),
+    pastKey(tasks.desiredDueAt, new Date(key), cursor.id, direction),
     isNull(tasks.desiredDueAt),
   );
 }

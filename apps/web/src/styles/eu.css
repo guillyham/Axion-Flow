@@ -176,6 +176,30 @@
   width: 190px;
 }
 
+/* Crescente / Decrescente: a square with the fields' own look, right after Ordenar. */
+.eu-sort-direction {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--color-popover-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-column);
+  color: var(--color-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.eu-sort-direction:hover:not(:disabled) {
+  background: var(--color-hover);
+}
+
+.eu-sort-direction:disabled {
+  color: var(--color-text-muted);
+  opacity: 0.55;
+}
+
 .eu-filters__count {
   margin-left: auto;
   font-size: var(--text-md);

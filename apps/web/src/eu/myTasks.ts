@@ -2,6 +2,7 @@
 // situations and the sort orders they offer, when a task counts as delivered or late, and how its
 // due day reads. Which tasks a list shows is decided in SQL (usePagedTasks.ts).
 import type { TaskResponse } from '@rr/shared';
+import type { SortDirection } from '../lists/SortableHeader.js';
 import { isoDate } from './week.js';
 
 export type EuListTab = 'mine' | 'created' | 'follow';
@@ -14,6 +15,15 @@ export const DEFAULT_SORT: Record<EuListTab, SortOrder> = {
   created: 'recent',
   follow: 'news',
 };
+
+/**
+ * The way each order runs until the person turns it around (Crescente / Decrescente): due dates
+ * soonest first, Mais recentes and Última novidade newest first. "Por prioridade" is the person's
+ * own order, which runs one way only.
+ */
+export function usualSortDirection(sort: SortOrder): SortDirection {
+  return sort === 'recent' || sort === 'news' ? 'desc' : 'asc';
+}
 
 /**
  * Delivered: in a `done` stage of its board (where "Entregar" moves it), or closed. A delivery

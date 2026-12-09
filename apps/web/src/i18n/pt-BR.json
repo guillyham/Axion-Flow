@@ -2003,7 +2003,14 @@
       "priority": "Por prioridade",
       "due": "Data de entrega",
       "recent": "Mais recentes",
-      "news": "Última novidade"
+      "news": "Última novidade",
+      "direction": {
+        "ascending": "Crescente",
+        "descending": "Decrescente",
+        "ascendingTitle": "Ordem crescente. Clique para decrescente",
+        "descendingTitle": "Ordem decrescente. Clique para crescente",
+        "fixed": "A prioridade segue a ordem que você definiu"
+      }
     },
     "column": {
       "number": "#",

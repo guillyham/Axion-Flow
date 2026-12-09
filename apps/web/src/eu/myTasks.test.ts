@@ -1,6 +1,6 @@
 import type { TaskResponse } from '@rr/shared';
 import { describe, expect, it } from 'vitest';
-import { dueOf, isDelivered, isLate, sortTasks } from './myTasks.js';
+import { dueOf, isDelivered, isLate, sortTasks, usualSortDirection } from './myTasks.js';
 
 function task(number: number, changes: Partial<TaskResponse> = {}): TaskResponse {
   return {
@@ -106,5 +106,14 @@ describe('due dates', () => {
     expect(due('2026-11-29T15:00:00.000Z')).toEqual({ late: false, day: 'tomorrow' });
     expect(due('2026-12-05T15:00:00.000Z')).toEqual({ late: false, day: '05/12' });
     expect(dueOf(task(1), today, delivered)).toBeNull();
+  });
+});
+
+describe('usualSortDirection', () => {
+  it('runs due dates soonest first, and Mais recentes and Última novidade newest first', () => {
+    expect(usualSortDirection('due')).toBe('asc');
+    expect(usualSortDirection('priority')).toBe('asc');
+    expect(usualSortDirection('recent')).toBe('desc');
+    expect(usualSortDirection('news')).toBe('desc');
   });
 });

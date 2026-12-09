@@ -26,10 +26,13 @@ import {
   dueOf,
   isDelivered,
   sortTasks,
+  usualSortDirection,
   type EuListTab,
   type Situation,
   type SortOrder,
 } from './myTasks.js';
+import type { SortDirection } from '../lists/SortableHeader.js';
+import { SortDirectionButton } from './SortDirectionButton.js';
 import { useBoardDetails } from './queries.js';
 import { TaskList, type RowData } from './TaskList.js';
 import { useDeliverTask } from './useDeliverTask.js';
@@ -55,6 +58,13 @@ export function TaskListView({
   const [fieldFilters, setFieldFilters] = useState(NO_FILTERS);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortOrder>(DEFAULT_SORT[tab]);
+  // Null: the order's usual way. A new order starts its usual way again.
+  const [chosenDirection, setChosenDirection] = useState<SortDirection | null>(null);
+  const direction = chosenDirection ?? usualSortDirection(sort);
+  const changeSort = (next: SortOrder) => {
+    setSort(next);
+    setChosenDirection(null);
+  };
   // Only the person's own: someone else's list (PersonPage) is not ranked by it.
   const savedPriorities = useMyPriorities({ enabled: isOwnProfile });
   const saveMyPriorities = useSaveMyPriorities();
@@ -62,7 +72,17 @@ export function TaskListView({
   const hiddenFields = [PERSON_SCOPE_FIELDS[tab]];
   const effectiveFilters = withoutListFields(fieldFilters, hiddenFields);
   const params = taskFilterParams(effectiveFilters, { onlyMine: false, personId }, new Date());
-  const page = usePagedTasks(personId, tab, situation, search, sort, params);
+  // "Por prioridade" is sorted here, from the due-date pages, and runs one way only.
+  const canTurnAround = sort !== 'priority';
+  const page = usePagedTasks(
+    personId,
+    tab,
+    situation,
+    search,
+    sort,
+    params,
+    canTurnAround ? direction : undefined,
+  );
   const tasks = page.tasks;
   const deliveredStageIds = new Set(
     tasks.filter((task) => task.isLocked).map((task) => task.stageId),
@@ -117,16 +137,23 @@ export function TaskListView({
       label: t('eu.sort.label'),
       active: false,
       control: (
-        <ListPicker
-          className="eu-filters__sort"
-          label={t('eu.sort.label')}
-          icon={<SortLines />}
-          value={sort}
-          onChange={setSort}
-          groups={plainGroups(
-            SORT_ORDERS.map((value) => ({ value, label: t(`eu.sort.${value}`) })),
-          )}
-        />
+        <>
+          <ListPicker
+            className="eu-filters__sort"
+            label={t('eu.sort.label')}
+            icon={<SortLines />}
+            value={sort}
+            onChange={changeSort}
+            groups={plainGroups(
+              SORT_ORDERS.map((value) => ({ value, label: t(`eu.sort.${value}`) })),
+            )}
+          />
+          <SortDirectionButton
+            direction={canTurnAround ? direction : 'asc'}
+            isDisabled={!canTurnAround}
+            onChange={setChosenDirection}
+          />
+        </>
       ),
     },
   ];
@@ -141,7 +168,7 @@ export function TaskListView({
         setFieldFilters(NO_FILTERS);
         setSituation('all');
         setSearch('');
-        setSort(DEFAULT_SORT[tab]);
+        changeSort(DEFAULT_SORT[tab]);
       }}
       fields={screenFields}
     >

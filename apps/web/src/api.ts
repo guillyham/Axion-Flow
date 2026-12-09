@@ -136,6 +136,7 @@ import type {
   TagListResponse,
   TagResponse,
   TaskFilterParams,
+  TaskListDirection,
   TaskListOrder,
   TaskFollowerResponse,
   TaskFollowersResponse,
@@ -668,10 +669,11 @@ export const api = {
     order: TaskListOrder,
     cursor: string | null,
     limit: number,
+    direction?: TaskListDirection,
   ) =>
     request<Page<TaskResponse>>(
       'GET',
-      `/tasks${queryString({ ...filters, order, cursor: cursor ?? undefined, limit: String(limit) })}`,
+      `/tasks${queryString({ ...filters, order, direction, cursor: cursor ?? undefined, limit: String(limit) })}`,
     ),
   /** A page of the delivered tasks matching `filters`, newest delivered first (Eu). */
   deliveredPage: (filters: TaskFilterParams, cursor: string | null, limit: number) =>

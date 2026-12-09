@@ -438,6 +438,19 @@ export const SortLines = () => (
   </Icon>
 );
 
+// Which way a list runs (Eu's Crescente / Decrescente): the arrow and bars growing the same way.
+export const SortAscending = () => (
+  <Icon size={14}>
+    <path d="M4 13V3M2 5l2-2 2 2M8 4.5h3M8 8h4.5M8 11.5h6" />
+  </Icon>
+);
+
+export const SortDescending = () => (
+  <Icon size={14}>
+    <path d="M4 3v10M2 11l2 2 2-2M8 4.5h6M8 8h4.5M8 11.5h3" />
+  </Icon>
+);
+
 // The board's tools on the tab strip (board.dc.html): alerts, sprint charts, card fields.
 export const Warning = () => (
   <Icon size={15}>
