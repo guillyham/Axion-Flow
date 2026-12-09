@@ -1,7 +1,8 @@
 // The rules of the Eu screen's task lists (eu.html) that run in the browser: the sub-tabs, the
 // situations and the sort orders they offer, when a task counts as delivered or late, and how its
 // due day reads. Which tasks a list shows is decided in SQL (usePagedTasks.ts).
-import type { TaskResponse } from '@rr/shared';
+import type { StageResponse, TaskListOrder, TaskResponse } from '@rr/shared';
+import { deliveredAt } from '../board/doneColumns.js';
 import type { SortDirection } from '../lists/SortableHeader.js';
 import { isoDate } from './week.js';
 import { shortDate } from '../time/dateText.js';
@@ -107,4 +108,28 @@ function dayName(due: string, today: string): string {
   if (offset === 1) return 'tomorrow';
   // The local due day at noon, so the shared dd/mm/aa formatter cannot slip to another day.
   return shortDate(`${due}T12:00:00`);
+}
+
+/**
+ * The day a delivered task was delivered, `dd/mm/aa`, for the ENTREGA column: when it entered its
+ * delivery stage, as the board's done columns tell it (for an imported task, Runrun.it's "Data de
+ * entrega"). Null for a task still open, dropped in Abortada, or whose board is not known yet.
+ */
+export function deliveredDayOf(
+  task: TaskResponse,
+  stages: readonly StageResponse[],
+): string | null {
+  const delivered = deliveredAt(task, stages);
+  return delivered === null ? null : shortDate(delivered);
+}
+
+/**
+ * The order the API sorts a list by. "Data de entrega" is the due day, except in Entregues, where
+ * it is the day the tasks were delivered (owner, 2026-12-09), as the ENTREGA column shows there.
+ */
+export function listOrderOf(sort: SortOrder | 'number', situation: Situation): TaskListOrder {
+  if (sort === 'number') return 'number';
+  if (sort === 'recent') return 'newestCreated';
+  if (sort === 'news') return 'newestUpdated';
+  return situation === 'delivered' ? 'newestInStage' : 'due';
 }

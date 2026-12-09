@@ -971,6 +971,7 @@
     "summary": "Resumo da tarefa",
     "pick": "{{field}}: {{value}}. Trocar",
     "due": "Entrega",
+    "delivered": "Entregue em",
     "startLabel": "Início",
     "noStart": "Sem início",
     "copyLink": "Copiar o link da tarefa",
@@ -2041,6 +2042,7 @@
     "due": {
       "late": "atrasada, {{day}}",
       "until": "até {{day}}",
+      "delivered": "entregue {{day}}",
       "yesterday": "ontem",
       "today": "hoje",
       "tomorrow": "amanhã"

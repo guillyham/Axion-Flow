@@ -126,6 +126,31 @@ test.describe('Eu', () => {
     await expect(forMe.getByText(task.title)).toBeVisible();
   });
 
+  // Owner, 2026-12-09: Entregues showed the due day, and the task screen no delivery date at all.
+  test('a delivered task shows when it was delivered, in Entregues and on its screen', async ({
+    page,
+  }) => {
+    await logIn(page, seed.userA);
+    const { ana } = await people(page);
+    const task = await newTask(page, { title: 'Eu: data de entrega', assigneeIds: [ana.id] });
+    await page.goto('/eu');
+    const forMe = euList(page, 'Tarefas para mim');
+    const today = new Intl.DateTimeFormat('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: '2-digit',
+    }).format(new Date());
+
+    await forMe.getByRole('button', { name: `Entregar a tarefa ${task.number}` }).click();
+    await pickIn(page.locator('body'), 'Situação', 'Entregues');
+    const row = forMe.locator('.eu-row', { hasText: task.title });
+    await expect(row.locator('.eu-due')).toHaveText(`entregue ${today}`);
+
+    await page.goto(`/tasks/${task.number}`);
+    const delivered = page.getByRole('group', { name: 'Entregue em' });
+    await expect(delivered).toContainText(today);
+  });
+
   test('Tempo: the week, the day records and the Ajustar dialog', async ({ page }) => {
     await logIn(page, seed.userA);
     const { ana } = await people(page);
