@@ -61,9 +61,15 @@ const items = () =>
     (item) => item.textContent,
   );
 
-it('lists Abrir em janela, Criar a partir desta, Copiar link and Apagar, in that order', () => {
+it('lists Abrir em janela, Criar a partir desta, Copiar link, Compartilhar tarefa and Apagar, in that order', () => {
   showMenu();
-  expect(items()).toEqual(['Abrir em janela', 'Criar a partir desta', 'Copiar link', 'Apagar']);
+  expect(items()).toEqual([
+    'Abrir em janela',
+    'Criar a partir desta',
+    'Copiar link',
+    'Compartilhar tarefa',
+    'Apagar',
+  ]);
 });
 
 it('Copiar link copies the task’s address and closes the menu', async () => {
@@ -82,15 +88,20 @@ it('Copiar link copies the task’s address and closes the menu', async () => {
 
 it('without the switch to create tasks there is no Criar a partir desta', () => {
   showMenu({ permissions: ['tasks.delete'] });
-  expect(items()).toEqual(['Abrir em janela', 'Copiar link', 'Apagar']);
+  expect(items()).toEqual(['Abrir em janela', 'Copiar link', 'Compartilhar tarefa', 'Apagar']);
 });
 
 it('someone who may not change the task has no Apagar', () => {
   showMenu({ canChangeTask: false });
-  expect(items()).toEqual(['Abrir em janela', 'Criar a partir desta', 'Copiar link']);
+  expect(items()).toEqual([
+    'Abrir em janela',
+    'Criar a partir desta',
+    'Copiar link',
+    'Compartilhar tarefa',
+  ]);
 });
 
 it('someone who sees the task only as a follower has no Abrir em janela: it opens over the board', () => {
   showMenu({ task: { ...TASK, canOpenBoard: false }, canChangeTask: false });
-  expect(items()).toEqual(['Criar a partir desta', 'Copiar link']);
+  expect(items()).toEqual(['Criar a partir desta', 'Copiar link', 'Compartilhar tarefa']);
 });

@@ -356,6 +356,57 @@ describe('follower_added', () => {
   });
 });
 
+describe('shared', () => {
+  const share = (who: Who, number: number, body: object) =>
+    call(who, 'POST', `/tasks/${number}/shares`, body);
+
+  test('tells the person a task was shared with, with the sender’s note', async () => {
+    const task = await newTask('manager', { title: 'Compartilhada' });
+    await dispatch();
+    await share('manager', task.number, { userIds: [reviewer.id], note: 'Olha isso' });
+    await dispatch();
+
+    expect(await notificationsOf(reviewer, task.id)).toEqual([
+      { kind: 'shared', actorId: manager.id, data: { note: 'Olha isso' } },
+    ]);
+  });
+
+  test('a share without a note tells them with no note', async () => {
+    const task = await newTask('manager', { title: 'Compartilhada sem recado' });
+    await dispatch();
+    await share('manager', task.number, { userIds: [colleague.id] });
+    await dispatch();
+
+    expect(await notificationsOf(colleague, task.id)).toEqual([
+      { kind: 'shared', actorId: manager.id, data: {} },
+    ]);
+  });
+
+  test('someone the share made a follower hears of the share only, not of following', async () => {
+    const outsider = await createTestUser(db, admin, { role: 'member', name: 'Otto Fora' });
+    const task = await newTask('manager', { title: 'Compartilhada para fora' });
+    await dispatch();
+    await share('manager', task.number, { userIds: [outsider.id], addAsFollowers: true });
+    await dispatch();
+
+    expect(await notificationsOf(outsider, task.id)).toEqual([
+      { kind: 'shared', actorId: manager.id, data: {} },
+    ]);
+  });
+
+  test('a receiver no longer active when the event is handled is not told', async () => {
+    const leaving = await createTestUser(db, admin, { role: 'member', name: 'Lia Saindo 2' });
+    await call('manager', 'POST', `/boards/${board.id}/members`, { userId: leaving.id });
+    const task = await newTask('manager', { title: 'Compartilhada com quem sai' });
+    await dispatch();
+    await share('manager', task.number, { userIds: [leaving.id] });
+    await db.update(users).set({ isActive: false }).where(eq(users.id, leaving.id));
+    await dispatch();
+
+    expect(await notificationsOf(leaving, task.id)).toEqual([]);
+  });
+});
+
 describe('urgent', () => {
   const edit = (who: Who, number: number, changes: object) =>
     call(who, 'PATCH', `/tasks/${number}`, changes);

@@ -14,12 +14,22 @@ export const SAVE_DELAY_MS = 800;
 
 const DEFAULT_PREFERENCES: UserPreferences = normalisePreferences(undefined);
 
-/** `n` added at the end when not open yet; at `MAX_TASK_TABS`, the leftmost tab that is not `active` goes. */
-export function openTaskTab(tabs: number[], n: number, active: number | null): number[] {
+/**
+ * `n` added at the end when not open yet. At `MAX_TASK_TABS` the leftmost tab goes that is not
+ * `active` and not a shared tab still `waiting` to be opened (task/sharedTabs.ts `waitingTabs`);
+ * with only those left, the leftmost that is not `active`.
+ */
+export function openTaskTab(
+  tabs: number[],
+  n: number,
+  active: number | null,
+  waiting: ReadonlySet<number> = new Set(),
+): number[] {
   if (tabs.includes(n)) return tabs;
   let kept = tabs;
   if (tabs.length >= MAX_TASK_TABS) {
-    const drop = tabs.findIndex((tab) => tab !== active);
+    const ordinary = tabs.findIndex((tab) => tab !== active && !waiting.has(tab));
+    const drop = ordinary !== -1 ? ordinary : tabs.findIndex((tab) => tab !== active);
     kept = tabs.filter((_, i) => i !== drop);
   }
   return [...kept, n].slice(-MAX_TASK_TABS);

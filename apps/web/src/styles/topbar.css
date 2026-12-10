@@ -505,6 +505,13 @@
   font-size: 12px;
 }
 
+/* The note someone sent with a share (Compartilhar). */
+.notification__note {
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
 /* ---------- The board's tools on the tab strip ---------- */
 .strip-tools {
   flex: none;

@@ -1,4 +1,5 @@
-// "Salvo há 3 segundos" at the right of the task's meta line (task.dc.html): changes save by
+// "Salvo há 3 segundos" at the right of the task's tab row (it was under the title, as in
+// task.dc.html, until the owner moved it on 2026-12-09; TaskParts.tsx): changes save by
 // themselves (the description too, while typing), so this says they did. "Salvando…" while a change
 // is on its way. It counts from the task's last save, whoever made it, and ticks on its own.
 import { useEffect, useState } from 'react';

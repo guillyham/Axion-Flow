@@ -37,6 +37,14 @@ type Data = Record<string, unknown>;
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
+/** Everyone a share went to, as one phrase ("Márcio e Bia"). The log never carries its note. */
+function sharedWith(data: Data, context: LogContext): string {
+  const userIds = Array.isArray(data.userIds) ? data.userIds : [];
+  return new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(
+    userIds.map((id) => context.personName(text(id))),
+  );
+}
+
 function moved(data: Data, context: LogContext): LogSentence {
   const from = text(data.fromStageId);
   const to = text(data.toStageId);
@@ -347,6 +355,8 @@ export function logSentence(entry: TaskLogEntryResponse, context: LogContext): L
       return { key: 'unassigned', values: { person: context.personName(text(data.userId)) } };
     case 'task.follower_added':
       return { key: 'followerAdded', values: { person: personAfter(data, context) } };
+    case 'task.shared':
+      return { key: 'shared', values: { people: sharedWith(data, context) } };
     case 'task.follower_removed':
       return { key: 'followerRemoved', values: { person: personBefore(data, context) } };
     case 'task.follower_edit_granted':

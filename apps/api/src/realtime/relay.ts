@@ -129,13 +129,24 @@ const PERMISSION_EVENTS = new Set([
   'user.profile_assigned',
 ]);
 
+/**
+ * The payload a live message carries. A share's note is for its receivers (their bell entry, which
+ * the worker writes from the stored event), not for everyone on the task's or board's topic.
+ */
+function livePayload(event: StoredEvent): unknown {
+  if (event.type !== 'task.shared') return event.payload;
+  const payload = (event.payload ?? {}) as Record<string, unknown>;
+  const { note: _note, ...after } = (payload.after ?? {}) as Record<string, unknown>;
+  return { ...payload, after };
+}
+
 export function toLiveEvent(event: StoredEvent): LiveEvent {
   return {
     id: event.id,
     type: event.type,
     entityType: event.entityType,
     entityId: event.entityId,
-    payload: event.payload,
+    payload: livePayload(event),
     occurredAt: event.occurredAt.toISOString(),
     actor: { kind: event.actorType, id: event.actorId },
   };

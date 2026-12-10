@@ -13,7 +13,7 @@ import {
   visibleNotifications,
   type Tx,
 } from '@rr/db';
-import { AppError, idInput, newId, notificationKinds } from '@rr/shared';
+import { AppError, idInput, newId, notificationKinds, TASK_SHARE_NOTE_MAX } from '@rr/shared';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand, type Emit } from './bus.js';
@@ -28,7 +28,12 @@ const notificationItem = z.strictObject({
   kind: z.enum(notificationKinds),
   taskId: ulid,
   actorId: ulid.nullable(),
-  data: z.strictObject({ commentId: ulid.optional(), followupId: ulid.optional() }),
+  data: z.strictObject({
+    commentId: ulid.optional(),
+    followupId: ulid.optional(),
+    /** The sender's note, for `shared`. */
+    note: z.string().max(TASK_SHARE_NOTE_MAX).optional(),
+  }),
 });
 export type NotificationItem = z.infer<typeof notificationItem>;
 

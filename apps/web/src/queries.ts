@@ -58,6 +58,8 @@ export const keys = {
   descriptionEdit: (number: number) => ['task', number, 'description-edit'] as const,
   /** Under the task, so its live events (task.follower_added / _removed) reload it. */
   taskFollowers: (number: number) => ['task', number, 'followers'] as const,
+  /** Compartilhar's people; under the task, so its follower events reload who sees it. */
+  sharePeople: (number: number) => ['task', number, 'share-people'] as const,
   taskChainHistory: (number: number) => ['task', number, 'chain-history'] as const,
   /** Planejamento; under the task, so its live events reload it. */
   taskPlanning: (number: number) => ['task', number, 'planning'] as const,
@@ -305,6 +307,9 @@ export const taskChainHistoryQuery = (number: number) =>
 // People and task types change rarely; the task screen reads them for names and pickers.
 export const taskFollowersQuery = (number: number) =>
   queryOptions({ queryKey: keys.taskFollowers(number), queryFn: () => api.taskFollowers(number) });
+
+export const sharePeopleQuery = (number: number) =>
+  queryOptions({ queryKey: keys.sharePeople(number), queryFn: () => api.sharePeople(number) });
 
 export const followablePeopleQuery = queryOptions({
   queryKey: keys.followablePeople,

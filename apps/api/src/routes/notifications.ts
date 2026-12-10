@@ -92,6 +92,7 @@ export async function notificationResponses(
               id: row.data.automationId,
               name: automationNameOf.get(row.data.automationId) ?? null,
             },
+      note: row.data.note ?? null,
       createdAt: row.createdAt.toISOString(),
       readAt: row.readAt?.toISOString() ?? null,
     };

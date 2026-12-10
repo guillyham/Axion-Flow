@@ -22,6 +22,15 @@ describe('openTaskTab', () => {
     expect(openTaskTab(tabs, 2, 7)).toEqual([4, 2, 7]);
   });
 
+  it(`at ${MAX_TASK_TABS} tabs a shared tab not opened yet is not the one dropped`, () => {
+    const full = Array.from({ length: MAX_TASK_TABS }, (_, i) => i + 1);
+    const next = openTaskTab(full, 100, 5, new Set([1, 2]));
+    expect(next).toHaveLength(MAX_TASK_TABS);
+    expect(next.slice(0, 2)).toEqual([1, 2]);
+    expect(next).not.toContain(3);
+    expect(next.at(-1)).toBe(100);
+  });
+
   it(`at ${MAX_TASK_TABS} tabs drops the leftmost one that is not active`, () => {
     const full = Array.from({ length: MAX_TASK_TABS }, (_, i) => i + 1);
     const next = openTaskTab(full, 100, 1);

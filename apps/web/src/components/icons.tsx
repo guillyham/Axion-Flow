@@ -184,8 +184,8 @@ export const ChevronRight = ({ size = 14 }: { size?: number }) => (
   </Icon>
 );
 
-export const Close = () => (
-  <Icon size={12}>
+export const Close = ({ size = 12 }: { size?: number }) => (
+  <Icon size={size}>
     <path d="M4 4l8 8M12 4l-8 8" strokeWidth="1.6" />
   </Icon>
 );
@@ -323,6 +323,16 @@ export const LinkIcon = () => (
   <Icon size={18} viewBox="0 0 24 24">
     <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" strokeWidth="2" />
     <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" strokeWidth="2" />
+  </Icon>
+);
+
+// "Compartilhar": three linked dots, the common share sign.
+export const ShareIcon = () => (
+  <Icon size={18} viewBox="0 0 24 24">
+    <circle cx="18" cy="5" r="2.5" strokeWidth="2" />
+    <circle cx="6" cy="12" r="2.5" strokeWidth="2" />
+    <circle cx="18" cy="19" r="2.5" strokeWidth="2" />
+    <path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" strokeWidth="2" />
   </Icon>
 );
 

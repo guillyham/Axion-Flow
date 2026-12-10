@@ -13,6 +13,7 @@ import type { Me } from '../api.js';
 import { activeTab } from '../components/TabStrip.js';
 import { openTaskTab, usePreferences } from '../preferences.js';
 import { keys, meQuery } from '../queries.js';
+import { waitingTabs } from '../task/sharedTabs.js';
 import { focusBack } from './focusBack.js';
 import { MiniTaskWindow } from './MiniTaskWindow.js';
 import { MiniWindowsContext } from './miniWindowsContext.js';
@@ -102,7 +103,8 @@ export function MiniWindowsProvider({ children }: { children: ReactNode }) {
     const tabs =
       queryClient.getQueryData<Me>(keys.me)?.preferences.taskTabs ?? preferences.taskTabs;
     const shownTab = activeTab(window.location.pathname).task;
-    update({ taskTabs: openTaskTab(tabs, number, shownTab) });
+    const waiting = waitingTabs(queryClient.getQueryData<Me>(keys.me));
+    update({ taskTabs: openTaskTab(tabs, number, shownTab, waiting) });
     close(number);
   };
 

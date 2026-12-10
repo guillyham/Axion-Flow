@@ -1,6 +1,6 @@
 {
   "id": "7380658d-062d-44ce-a171-858f682e84e1",
-  "prevId": "a686a87d-fcbe-4ff4-aac0-5343f239d22d",
+  "prevId": "0ddc6ba9-d897-481f-bdb9-ccc8cf8f8195",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6697,6 +6697,157 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.task_shares": {
+      "name": "task_shares",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "char(26) COLLATE \"C\"",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "char(26) COLLATE \"C\"",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "char(26) COLLATE \"C\"",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shared_with_user_id": {
+          "name": "shared_with_user_id",
+          "type": "char(26) COLLATE \"C\"",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shared_by_user_id": {
+          "name": "shared_by_user_id",
+          "type": "char(26) COLLATE \"C\"",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "varchar(500) COLLATE rr_ci",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shared_at": {
+          "name": "shared_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opened_at": {
+          "name": "opened_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "task_shares_shared_with_user_id_task_id_idx": {
+          "name": "task_shares_shared_with_user_id_task_id_idx",
+          "columns": [
+            {
+              "expression": "shared_with_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "task_shares_task_id_idx": {
+          "name": "task_shares_task_id_idx",
+          "columns": [
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "task_shares_company_id_companies_id_fk": {
+          "name": "task_shares_company_id_companies_id_fk",
+          "tableFrom": "task_shares",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "task_shares_task_id_tasks_id_fk": {
+          "name": "task_shares_task_id_tasks_id_fk",
+          "tableFrom": "task_shares",
+          "tableTo": "tasks",
+          "columnsFrom": [
+            "task_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "task_shares_shared_with_user_id_users_id_fk": {
+          "name": "task_shares_shared_with_user_id_users_id_fk",
+          "tableFrom": "task_shares",
+          "tableTo": "users",
+          "columnsFrom": [
+            "shared_with_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "task_shares_shared_by_user_id_users_id_fk": {
+          "name": "task_shares_shared_by_user_id_users_id_fk",
+          "tableFrom": "task_shares",
+          "tableTo": "users",
+          "columnsFrom": [
+            "shared_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.task_tags": {
       "name": "task_tags",
       "schema": "",
@@ -8962,7 +9113,8 @@
         "board_automation_created",
         "board_automation_missing_estimate",
         "board_automation_not_created",
-        "urgent"
+        "urgent",
+        "shared"
       ]
     },
     "public.permission_profiles_built_in_role": {

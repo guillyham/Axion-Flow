@@ -1,12 +1,14 @@
 // The parts of the task screen, as tabs: Descrição, Comentários, Anexos, Registro (§21, §25).
 // Each tab but Descrição shows how many it holds (task.dc.html: "Comentários 4"). The counts come
 // from the same lists the parts show, so they follow the task live like the parts do. At the right
-// of the tabs, who else has the task open now (Presence), then, on Descrição while it is read,
-// Editar as a pencil. It sits at the row's right end, not inside the tab list (a tab list holds
-// only tabs), over the right edge of the text it edits. Both come from taskRights: a finished
-// task's description is locked until it is reopened, so in the pencil's place a quiet "Tarefa
-// finalizada. Reabra para editar." with Reabrir (LockedHint). Comments, files and the log stay as
-// they are.
+// of the tabs, who else has the task open now (Presence), "Salvo há …" (SaveState, moved here from
+// under the title, owner request 2026-12-09), then, on Descrição while it is read, Editar as a
+// pencil. They sit at the row's right end, not inside the tab list (a tab list holds only tabs),
+// Editar over the right edge of the text it edits; when the row is too narrow for all of it, that
+// right end goes up onto a line of its own above the tabs (task.css). Editar's place comes from
+// taskRights: a finished task's description is locked until it is reopened, so there a quiet
+// "Tarefa finalizada. Reabra para editar." with Reabrir (LockedHint). Comments, files and the log
+// stay as they are.
 // The screen's title block comes in as `header` and sits with the tab row in one block that stays
 // at the top while only the open part scrolls (owner request 2026-12-09; task.css, mini-windows.css).
 import type { TaskResponse } from '@rr/shared';
@@ -27,6 +29,7 @@ import {
 } from './Description.js';
 import type { MentionedPerson } from './mentions.js';
 import { Presence } from './Presence.js';
+import { SaveState } from './SaveState.js';
 import { TaskLog } from './TaskLog.js';
 import { useDescriptionEdit } from './useDescriptionEdit.js';
 import { useTopHeight } from './useTopHeight.js';
@@ -52,6 +55,7 @@ export function TaskParts({
   task,
   me,
   mentionable,
+  isSaving,
   onSaveDescription,
   onReopen,
   unsavedEdits,
@@ -62,6 +66,8 @@ export function TaskParts({
   me: Me;
   /** Who a comment can @ mention: the people who see the task. */
   mentionable: readonly MentionedPerson[];
+  /** A change to the task is on its way ("Salvando…"). */
+  isSaving: boolean;
   onSaveDescription: (
     description: string | null,
     version?: string,
@@ -139,23 +145,26 @@ export function TaskParts({
               </button>
             ))}
           </div>
-          <Presence taskNumber={task.number} />
-          {current === 'description' && rights.canEditContent && !isEditingDescription && (
-            <>
-              {editing.blockedBy && (
-                <span className="task-description__editing" role="status">
-                  {t('descriptionEdit.occupied', { name: editing.blockedBy.name })}
-                </span>
-              )}
-              <EditDescriptionButton
-                onClick={() => setIsEditingDescription(true)}
-                disabled={Boolean(editing.blockedBy) || editing.isStarting || !editing.isReady}
-              />
-            </>
-          )}
-          {current === 'description' && rights.isLockedUntilReopened && (
-            <LockedHint onReopen={onReopen} />
-          )}
+          <div className="task-parts-row__end">
+            <Presence taskNumber={task.number} />
+            <SaveState updatedAt={task.updatedAt} isSaving={isSaving} />
+            {current === 'description' && rights.canEditContent && !isEditingDescription && (
+              <>
+                {editing.blockedBy && (
+                  <span className="task-description__editing" role="status">
+                    {t('descriptionEdit.occupied', { name: editing.blockedBy.name })}
+                  </span>
+                )}
+                <EditDescriptionButton
+                  onClick={() => setIsEditingDescription(true)}
+                  disabled={Boolean(editing.blockedBy) || editing.isStarting || !editing.isReady}
+                />
+              </>
+            )}
+            {current === 'description' && rights.isLockedUntilReopened && (
+              <LockedHint onReopen={onReopen} />
+            )}
+          </div>
         </div>
       </div>
       <div

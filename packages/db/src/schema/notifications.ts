@@ -31,10 +31,10 @@ export const notifications = pgTable(
     eventId: ulid('event_id').notNull(),
     /**
      * `{ commentId }` for comment and mention, `{ followupId }` for followup_pending,
-     * `{ automationId }` for automation, else `{}`.
+     * `{ automationId }` for automation, `{ note }` for shared (the sender's note), else `{}`.
      */
     data: json('data')
-      .$type<{ commentId?: string; followupId?: string; automationId?: string }>()
+      .$type<{ commentId?: string; followupId?: string; automationId?: string; note?: string }>()
       .notNull(),
     createdAt: at('created_at').notNull(),
     readAt: at('read_at'),
