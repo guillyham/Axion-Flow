@@ -138,6 +138,13 @@ it for quoting. A concurrent edit makes an obsolete batch discard its work. Dele
 removes its passages at once, even while workers are offline. The index is a rebuildable
 projection: its bookkeeping writes no task-history events.
 
+A task asked for in the last two hours (created, edited, commented) is indexed first, newest
+first, at any hour. Older requests are the backlog: an import, a model change. The worker
+indexes them only when `RR_SEARCH_BACKLOG_HOURS` allows, as a window such as `18:00-07:00` in
+the company's time zone, and all day on weekends; on a small server that keeps the model from
+competing with people at work. The default is `always`; docker compose uses `18:00-07:00`. The
+worker logs `search backlog waiting` and `search backlog running` when it changes.
+
 Searching embeds only the question, reads stored vectors and passages, groups the best passage
 per task and checks visibility before pagination. If the model cannot load, text search keeps
 working and the worker retries failed jobs. Before the first indexing catches up, excerpts can be

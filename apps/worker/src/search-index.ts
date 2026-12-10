@@ -1,10 +1,13 @@
 // Outbox work only queues identifiers/revisions. Inference cannot hold up notifications/webhooks:
-// the search loop runs the model on a thread of its own (embedding-thread.ts).
+// the search loop runs the model on a thread of its own (embedding-thread.ts). Recent edits are
+// indexed at any hour; the backlog may be kept for quiet hours (backlog-hours.ts).
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Db } from '@rr/db';
+import { companies, type Db } from '@rr/db';
+import { asc } from 'drizzle-orm';
 import { E5_MODEL, type Embedder } from '@rr/api/src/search/embedding.js';
 import { requestTaskIndex, searchDatabase } from '@rr/api/src/search/index-store.js';
 import { indexPendingBatch } from '@rr/api/src/search/indexer.js';
+import { isBacklogTime, type BacklogHours } from './backlog-hours.js';
 import { createLocalThreadEmbedder } from './embedding-thread.js';
 import type { EventHandler, DispatcherLogger } from './outbox.js';
 // People's comments are searched too (index-batch.ts), so their changes queue the task again.
@@ -41,18 +44,45 @@ export function createSearchIndexHandler({ db }: { db: Db }): EventHandler {
     },
   };
 }
+/** The time zone the backlog hours are read in: the company's (one company per installation). */
+async function installationTimeZone(db: Db): Promise<string> {
+  const [company] = await db
+    .select({ timezone: companies.timezone })
+    .from(companies)
+    .orderBy(asc(companies.createdAt), asc(companies.id))
+    .limit(1);
+  return company?.timezone || 'America/Sao_Paulo';
+}
+
 export async function runSearchIndex(options: {
   db: Db;
   signal: AbortSignal;
   logger: DispatcherLogger;
   embedder?: Embedder;
+  /** When the backlog may run (backlog-hours.ts); recent edits run at any hour. Default: always. */
+  backlogHours?: BacklogHours;
+  /** The clock, for tests. */
+  now?: () => Date;
 }): Promise<void> {
   const embedder = options.embedder ?? createLocalThreadEmbedder(E5_MODEL),
-    store = searchDatabase(options.db);
+    store = searchDatabase(options.db),
+    backlogHours = options.backlogHours ?? { kind: 'always' },
+    now = options.now ?? (() => new Date());
+  let timeZone: string | undefined;
+  let backlogWasAllowed: boolean | undefined;
   try {
     while (!options.signal.aborted) {
       try {
+        timeZone ??= await installationTimeZone(options.db);
+        const backlog = isBacklogTime(now(), backlogHours, timeZone);
+        if (backlog !== backlogWasAllowed) {
+          options.logger.info(backlog ? 'search backlog running' : 'search backlog waiting', {
+            timeZone,
+          });
+          backlogWasAllowed = backlog;
+        }
         const count = await indexPendingBatch(store, embedder, {
+          backlog,
           onError: () => options.logger.error('search indexing failed; retry scheduled'),
         });
         if (count) continue;

@@ -160,6 +160,9 @@ services:
     environment:
       <<: [*database, *app]
       RR_WEBHOOKS_ALLOW_PRIVATE: ${RR_WEBHOOKS_ALLOW_PRIVATE:-false}
+      # The search backlog (an import, a model change) waits for evenings, nights and weekends,
+      # in the company's time zone; edits are indexed at any hour. "always" lifts the wait.
+      RR_SEARCH_BACKLOG_HOURS: ${RR_SEARCH_BACKLOG_HOURS:-18:00-07:00}
     # The same files as the api: it removes the files of deleted tasks, comments and attachments.
     volumes:
       - rr-files:/var/lib/rr/files

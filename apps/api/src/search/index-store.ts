@@ -36,10 +36,13 @@ export async function hasTaskVectors(db: SearchSql): Promise<boolean> {
 }
 export async function requestTaskIndex(db: SearchSql, taskId: string, seq: number): Promise<void> {
   // FK-backed existence check: a delayed create/update cannot resurrect a deleted task.
+  // A newer revision is a fresh request (requested_at), so an edit is never stuck behind the
+  // backlog (indexer.ts); a replayed older event changes nothing.
   await db.query(
     `INSERT INTO task_search_state(task_id,requested_seq) SELECT id,$2 FROM tasks WHERE id=$1
  ON CONFLICT(task_id) DO UPDATE SET requested_seq=greatest(task_search_state.requested_seq,excluded.requested_seq),
- next_attempt_at=CASE WHEN excluded.requested_seq>task_search_state.requested_seq THEN now() ELSE task_search_state.next_attempt_at END`,
+ next_attempt_at=CASE WHEN excluded.requested_seq>task_search_state.requested_seq THEN now() ELSE task_search_state.next_attempt_at END,
+ requested_at=CASE WHEN excluded.requested_seq>task_search_state.requested_seq THEN now() ELSE task_search_state.requested_at END`,
     [taskId, seq],
   );
 }
