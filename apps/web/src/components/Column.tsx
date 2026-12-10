@@ -299,7 +299,8 @@ export function Column({
           })}
         </p>
       )}
-      <div className="column__body">
+      {/* Its scroll is part of the board's place, kept when the person leaves (boardScroll.ts). */}
+      <div className="column__body" data-board-scroll={stage.id}>
         <SortableContext id={stage.id} items={numbers} strategy={verticalListSortingStrategy}>
           <div className={layouts[layout].listClass}>
             {loading && <ColumnSkeleton layout={layout} stageName={stage.name} />}

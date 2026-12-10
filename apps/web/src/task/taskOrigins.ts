@@ -8,7 +8,7 @@
 // Kept for this browser tab (sessionStorage), so a reload of the task still knows; another browser
 // tab has its own history and so its own origins.
 import { readSessionStorage, writeSessionStorage } from '../browserStorage.js';
-import type { ScrollPositions } from '../components/pageScroll.js';
+import { isScrollPositions, type ScrollPositions } from '../components/pageScroll.js';
 import { taskNumberOfPath } from './openTaskPlaces.js';
 
 /** A screen of this app: its address (path and query) and how far it was scrolled. */
@@ -35,12 +35,7 @@ function isOwnPath(href: string): boolean {
 function isOrigin(value: unknown): value is TaskOrigin {
   if (typeof value !== 'object' || value === null) return false;
   const { href, scroll } = value as Record<string, unknown>;
-  return typeof href === 'string' && isOwnPath(href) && isScroll(scroll);
-}
-
-function isScroll(value: unknown): value is ScrollPositions {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-  return Object.values(value).every((top) => typeof top === 'number');
+  return typeof href === 'string' && isOwnPath(href) && isScrollPositions(scroll);
 }
 
 function readOrigins(): StoredOrigins {

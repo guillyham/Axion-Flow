@@ -11,7 +11,8 @@
 // change does not move the board under the person's hand.
 // `?task=<number>` shows that task's window over the board (spec §25), opened by a card's "Abrir
 // em janela" (taskOpening.ts); opening and closing keep the scroll, and the filters live outside
-// the URL, so both stay. A click on a card's title opens the task as a tab (taskNavigation.ts).
+// the URL, so both stay. A click on a card's title opens the task as a tab (taskNavigation.ts);
+// coming back from it finds the board scrolled as it was left (boardScroll.ts).
 // Kanban (spec §27): cards are dragged within and across columns (useBoardDrag), selected for the
 // selection bar (useSelection), and changed in bulk from the bar or a column's ⋯ (useBulkActions).
 // A drop moves the card at once and the server confirms it (useCardMoves.ts).
@@ -35,6 +36,7 @@ import { columnGroup } from '../board/columnOrder.js';
 import { columnSortId } from '../board/dnd.js';
 import { isCollapsed, isDoneStage } from '../board/doneColumns.js';
 import { taskFilterParams } from '../board/serverFilters.js';
+import { useBoardPlace } from '../board/boardScroll.js';
 import { useBoardColumns } from '../board/useBoardColumns.js';
 import { useCardMoves, type CardMoveTarget } from '../board/useCardMoves.js';
 import { canOnBoard } from '../permissions/can.js';
@@ -81,6 +83,8 @@ export function BoardScreen() {
   const { preferences, update } = usePreferences();
   const offerFollowup = useOfferFollowup();
 
+  // Coming back to the board finds it scrolled as the person left it (boardScroll.ts).
+  useBoardPlace(boardId);
   const { setDoneColumnOpen, collapseColumn } = useDoneColumnToggle();
   const onDragActiveChange = useHoldLiveWhileDragging();
 
@@ -266,6 +270,7 @@ export function BoardScreen() {
                   <main
                     className={selection.selected.size > 0 ? 'board board--selecting' : 'board'}
                     aria-label={board.data.name}
+                    data-board-scroll="board"
                   >
                     <SortableContext
                       items={sortableColumnIds}
