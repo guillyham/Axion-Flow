@@ -1,6 +1,7 @@
 // Batch inference/publication keeps initial indexing bounded without one transaction per task.
 import { createHash } from 'node:crypto';
 import { taskSearchChunks, type SearchComment } from './chunking.js';
+import { embeddingBatches } from './embedding-batches.js';
 import { checkEmbedding, type Embedder } from './embedding.js';
 import type { SearchDatabase, SearchSql } from './index-store.js';
 import { withoutPastedCode } from './readable-excerpt.js';
@@ -99,16 +100,16 @@ async function prepareEmbeddings(
           .map((chunk) => [chunk.contentHash, chunk]),
       ).values(),
     ].sort((a, b) => a.content.length - b.content.length);
-    for (let start = 0; start < missing.length; start += 16) {
-      const batch = missing.slice(start, start + 16),
-        // The stored passage keeps its code for quoting; the model sees its prose only.
-        result = await embedder.embed(
-          batch.map((chunk) => withoutPastedCode(chunk.content)),
-          'passage',
-        );
+    // The stored passage keeps its code for quoting; the model sees its prose only.
+    const readable = missing.map((chunk) => ({ chunk, text: withoutPastedCode(chunk.content) }));
+    for (const batch of embeddingBatches(readable, (item) => item.text)) {
+      const result = await embedder.embed(
+        batch.map((item) => item.text),
+        'passage',
+      );
       if (result.length !== batch.length) throw new Error('Embedding batch size mismatch');
-      batch.forEach((chunk, index) =>
-        cached.set(chunk.contentHash, checkEmbedding(result[index]!)),
+      batch.forEach((item, index) =>
+        cached.set(item.chunk.contentHash, checkEmbedding(result[index]!)),
       );
     }
   }
