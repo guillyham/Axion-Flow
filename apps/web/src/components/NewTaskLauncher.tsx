@@ -1,7 +1,8 @@
-// A button that opens the new-task form on the board tab's board, in its Backlog (board.dc.html):
-// "Nova tarefa" in the top bar and the + at the end of a task's tab strip (tab-dark.html). Nothing
-// shows before the person has opened a board, since the form needs one, nor for someone whose
-// profile does not let them create tasks (`tasks.create`, spec §23).
+// "Nova tarefa" in the top bar: opens the new-task form on the board the person last opened, in
+// its Backlog (board.dc.html). Someone who has not opened a board yet gets the form with no board,
+// and picks one there (Quadro). It shows on every screen for whoever's profile lets them create
+// tasks (`tasks.create`, spec §23), and only for them. Regression (production, 2026-12-10): it
+// also waited for a last board, so a person given the switch saw no button until they opened one.
 import { useState, type ReactNode } from 'react';
 import { useCan } from '../permissions/can.js';
 import { usePreferences } from '../preferences.js';
@@ -20,7 +21,7 @@ export function NewTaskLauncher({
   const { preferences } = usePreferences();
   const [isOpen, setIsOpen] = useState(false);
   const mayCreateTasks = useCan('tasks.create');
-  if (preferences.boardId === null || !mayCreateTasks) return null;
+  if (!mayCreateTasks) return null;
   return (
     <>
       <button

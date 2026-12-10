@@ -50,7 +50,8 @@ export type NewTaskForm = {
 
 /** Where a new task starts: W6's column "+" passes the column as `stageId`. */
 export type NewTaskPreset = {
-  boardId: string;
+  /** Null when there is no board to start from: the form asks for one. */
+  boardId: string | null;
   stageId?: string;
   /** Equipes' + opens the form with the person already as Responsável. */
   assigneeIds?: string[];
