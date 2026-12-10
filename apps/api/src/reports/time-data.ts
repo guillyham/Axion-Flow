@@ -88,7 +88,12 @@ export async function readTeamsAndTags(db: Db, actor: Actor, userIds: string[], 
   const [memberships, taskTagRows] = await Promise.all([
     userIds.length
       ? db
-          .select({ userId: teamMembers.userId, id: teams.id, name: teams.name })
+          .select({
+            userId: teamMembers.userId,
+            id: teams.id,
+            name: teams.name,
+            joinedAt: teamMembers.createdAt,
+          })
           .from(teamMembers)
           .innerJoin(teams, eq(teams.id, teamMembers.teamId))
           .where(

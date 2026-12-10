@@ -1,25 +1,8 @@
 // Report periods use company calendar dates, never the browser's UTC offset.
-export type ReportPeriod =
-  | 'today'
-  | 'yesterday'
-  | 'last7'
-  | 'last30'
-  | 'thisWeek'
-  | 'lastWeek'
-  | 'thisMonth'
-  | 'lastMonth'
-  | 'custom';
-export const reportPeriods: ReportPeriod[] = [
-  'today',
-  'yesterday',
-  'last7',
-  'last30',
-  'thisWeek',
-  'lastWeek',
-  'thisMonth',
-  'lastMonth',
-  'custom',
-];
+import { reportPeriod, type ReportPeriod } from '@rr/shared';
+
+export type { ReportPeriod };
+export const reportPeriods: ReportPeriod[] = reportPeriod.options;
 export function shiftDay(day: string, count: number): string {
   return new Date(Date.parse(day) + count * 86_400_000).toISOString().slice(0, 10);
 }

@@ -393,3 +393,72 @@ it('pages justifications independently even when task filters return no time rec
   expect(response.json().justifications).toHaveLength(10);
   expect(response.json().justifications[0][0]).toBe('2025-02-20');
 });
+
+it("lists a person's lines by task number before day, as the Runrun.it export does", async () => {
+  const lowerTask = await made('/tasks', { boardId, projectId, title: 'Tarefa ordem A' });
+  const higherTask = await made('/tasks', { boardId, projectId, title: 'Tarefa ordem B' });
+  expect(lowerTask.number).toBeLessThan(higherTask.number);
+  for (const [task, workedOn] of [
+    [higherTask, '2026-12-01'],
+    [lowerTask, '2026-12-02'],
+  ] as const) {
+    await test.db.insert(timeEntries).values({
+      id: newId(),
+      companyId,
+      taskId: task.id,
+      userId,
+      source: 'manual',
+      workedOn,
+      durationSeconds: 600,
+    });
+  }
+  const period = { ...filters(), from: '2026-12-01', to: '2026-12-02' };
+  const consulted = await test.app.inject({
+    method: 'POST',
+    url: '/api/v1/reports/timesheet',
+    headers: { cookie },
+    payload: period,
+  });
+  expect(consulted.json().rows.map((row: unknown[]) => row[9])).toEqual([
+    lowerTask.number,
+    higherTask.number,
+  ]);
+  const exported = await test.app.inject({
+    method: 'POST',
+    url: '/api/v1/reports/timesheet/export',
+    headers: { cookie },
+    payload: { ...period, format: 'xlsx' },
+  });
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(exported.rawPayload as never);
+  const sheet = workbook.getWorksheet('Timesheet Por Cliente')!;
+  expect([sheet.getCell('J2').value, sheet.getCell('J3').value]).toEqual([
+    lowerTask.number,
+    higherTask.number,
+  ]);
+});
+
+it('names the chosen period on the export cover, after the filters, as the Runrun.it export does', async () => {
+  const coverLines = async (extra: object) => {
+    const response = await test.app.inject({
+      method: 'POST',
+      url: '/api/v1/reports/timesheet/export',
+      headers: { cookie },
+      payload: { ...filters(), format: 'xlsx', ...extra },
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(response.rawPayload as never);
+    const cover = workbook.getWorksheet('Filtro aplicado')!;
+    return [9, 10, 11, 12, 13, 14].map((row) => cover.getCell(`B${row}`).value);
+  };
+  expect(await coverLines({ period: 'last30' })).toEqual([
+    'Todos os quadros',
+    'Cliente: Cliente relatório',
+    'Projeto: Projeto relatório',
+    'Todas as equipes',
+    'Todos os usuários',
+    'Últimos 30 dias',
+  ]);
+  expect((await coverLines({}))[5]).toBeNull();
+});

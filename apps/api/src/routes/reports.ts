@@ -16,7 +16,7 @@ import { errorResponse } from '../http/errors.js';
 import { exportTimesheetPdf } from '../reports/export-pdf.js';
 import { exportTimesheetXlsx } from '../reports/export-xlsx.js';
 import { hoursReport } from '../reports/hours-report.js';
-import { reportOptions } from '../reports/options.js';
+import { reportOptions, withPeriodLabel } from '../reports/options.js';
 import { reportHoursData } from '../reports/hours-data.js';
 import { reportTimeData } from '../reports/time-data.js';
 import { reportTimesheetData } from '../reports/timesheet-data.js';
@@ -58,8 +58,9 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, 
       },
     },
     async (request, reply) => {
-      const { format, ...filters } = request.body;
-      const data = await reportTimeData(db, requireActor(request), filters, now());
+      const { format, period, ...filters } = request.body;
+      const timeData = await reportTimeData(db, requireActor(request), filters, now());
+      const data = { ...timeData, filterLabels: withPeriodLabel(timeData.filterLabels, period) };
       const bytes =
         format === 'pdf' ? await exportTimesheetPdf(data) : await exportTimesheetXlsx(data);
       return reply

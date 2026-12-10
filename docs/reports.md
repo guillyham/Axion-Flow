@@ -33,33 +33,44 @@ numeric. Pages beyond the last page are clamped. Consultation and export share d
 visibility, authorization and column mapping. There is no new migration or dependency.
 
 `POST /api/v1/reports/timesheet/export` accepts `from`, `to`, optional `clientId`, `projectId`,
-`boardId`, `teamId`, `userId`, `tagIds` (array), and `format: "xlsx" | "pdf"`.
+`boardId`, `teamId`, `userId`, `tagIds` (array), `format: "xlsx" | "pdf"`, and optional `period`
+(the form's choice: `today`, `yesterday`, `last7`, `last30`, `thisWeek`, `lastWeek`, `thisMonth`,
+`lastMonth`, `custom`), whose name the cover lists after the filters, as the reference does.
 It returns a private attachment download. Excel means modern `.xlsx`, matching the reference.
 
 The reference is `timesheet-por-cliente-2026-12-01-09h-49m-27s.xlsx` provided by the user.
 Its three tabs and exact column order are preserved:
 
-1. **Filtro aplicado**: title, date range, generation time and selected filters.
+1. **Filtro aplicado**: title, date range, generation time (`dd/mm/yy hh:mm:ss`, company time
+   zone) and one line per filter in the reference's order (Quadro, Cliente, Projeto, Equipe,
+   Usuário, Tags when chosen, then the period's name), Arial, gridlines hidden.
 2. **Timesheet Por Cliente**: Quadro, Cliente, Projeto, Tipo, Equipe, Centro de custo, Usuário,
    ID da tarefa principal, Título da tarefa principal, ID da Tarefa, Título da tarefa, Urgente,
    Data, Total de horas, Horas registradas automaticamente?, Etapa, Tags,
    Código customizado de cliente.
 3. **Justificativa**: Data, Usuário, Justificativa, ID da Tarefa, Título da tarefa.
 
+Lines are ordered by client, project, person, task number, then day, as in the reference.
 One detail row is a saved time record/day. Hours are numeric decimal hours, including negative
 manual corrections; dates are native Excel dates and IDs are numbers. Text remains literal,
 including task titles beginning with `=`. Timers are automatic, manual adjustments are not, and
 imported records have unknown origin. Running timers are split at company-local midnights
 through the generation instant. The recorded stage, rather than the task's current stage, is
-used; missing historical stages remain blank. Team names and team filtering use the user's
-current memberships because entries do not record a historical team. Multiple memberships do
-not multiply hours. Cost centres are unavailable and remain blank. Main-task details are only
+used; missing historical stages remain blank. Equipe names one team: the filtered team, or else
+the first team the person joined (earliest membership, then team name; owner, 2026-12-10). The
+reference names the task's team instead, which this database does not record. Multiple
+memberships do not multiply hours. Cost centres are unavailable and remain blank (the
+reference fills them from the team's cost centre). The reference's last column, Custo por hora,
+is left out (owner, 2026-12-10). Main-task details are only
 included when the reader can see that task. Daily justifications are user/day records, so task,
 client, project, tag and board selections do not filter them; team/user/date selections do.
 They have no task link, leaving the two task columns blank.
 
 PDF retains all 18 columns on landscape A2 pages, with wrapped text and repeated headers, plus
-a justification section. XLSX has frozen headers, filters and the reference's tab order.
+a justification section. XLSX keeps the reference's tab order and lays both lists out as Excel
+tables (`Table1`, `Table2`, style TableStyleMedium2 without stripes; an empty list keeps one
+blank row so Excel opens it without repairs), with the reference's cell formats: text columns
+`@`, task ids `0`, Data `d/m/yy`, Total de horas `0.00` (the stored value keeps full precision).
 ExcelJS 4.4.0 and PDFKit 0.21.0 are MIT licensed; exact versions are pinned. ExcelJS is a mature
 release (registry last modified 2024-12-20); PDFKit's registry update was 2026-11-20.
 Upstream: <https://github.com/exceljs/exceljs>, <https://github.com/foliojs/pdfkit>.
