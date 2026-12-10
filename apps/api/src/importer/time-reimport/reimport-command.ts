@@ -41,7 +41,8 @@ function asWanted(row: ImportedRow): WantedEntry {
   };
 }
 
-const sameEntries = (stored: ImportedRow[], wanted: WantedEntry[]) =>
+/** Whether the stored imported entries are already the wanted ones. */
+export const sameEntries = (stored: ImportedRow[], wanted: WantedEntry[]) =>
   JSON.stringify(sortEntries(stored.map(asWanted))) === JSON.stringify(sortEntries(wanted));
 
 function removeEntry(io: CommandIO, row: ImportedRow) {

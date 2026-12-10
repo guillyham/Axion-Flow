@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { cacheFileFor } from '../response-cache.js';
 import { reportPath, workPeriodsPath, type Month } from './fetch-plan.js';
 import type { TaskTime } from './reconcile.js';
-import { reportAnswer, typedEntry, workPeriod } from './runrunit-time.js';
+import { reportAnswer, typedEntry, workPeriod, type ReportRow } from './runrunit-time.js';
 
 const BUCKETS = 512;
 /** Lines kept in memory before they are appended to their bucket files. */
@@ -26,6 +26,17 @@ async function cachedBody(cacheDir: string, path: string): Promise<unknown> {
   const file = cacheFileFor(cacheDir, path);
   if (!existsSync(file)) return null;
   return (JSON.parse(await readFile(file, 'utf8')) as { body: unknown }).body;
+}
+
+/** The saved day report of `month`; fails when the fetch never saved it. */
+export async function readCachedReport(cacheDir: string, month: Month): Promise<ReportRow[]> {
+  const body = await cachedBody(cacheDir, reportPath(month));
+  if (body === null) {
+    throw new Error(
+      `Runrun.it's report for ${month.first} to ${month.last} is not saved: run --fetch first`,
+    );
+  }
+  return reportAnswer.parse(body).result;
 }
 
 /** Collects lines by bucket and appends them to the files now and then. */
@@ -78,13 +89,7 @@ export async function bucketTaskTime(
   const writer = bucketWriter(bucketDir);
   for (const taskId of scope) await writer.add({ kind: 'task', taskId });
   for (const month of months) {
-    const body = await cachedBody(cacheDir, reportPath(month));
-    if (body === null) {
-      throw new Error(
-        `Runrun.it's report for ${month.first} to ${month.last} is not saved: run --fetch first`,
-      );
-    }
-    for (const row of reportAnswer.parse(body).result) {
+    for (const row of await readCachedReport(cacheDir, month)) {
       if (scope.has(row.task_id))
         await writer.add({ kind: 'cell', taskId: row.task_id, item: row });
     }
