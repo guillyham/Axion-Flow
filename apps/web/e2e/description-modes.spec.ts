@@ -1,5 +1,5 @@
 // The task screen's Descrição opens for reading (no toolbar); Editar opens the editor, Concluir
-// (at the right end of the toolbar) saves and goes back to reading, and a checklist box can be
+// (at the right end of the toolbar, before Expandir) saves and goes back to reading, and a checklist box can be
 // ticked while reading. Switching modes never moves the page.
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
@@ -161,7 +161,7 @@ test('Editar, Concluir and Esc on a long description keep the page where it was'
   expect(Math.abs((await laterLine.boundingBox())!.y - laterBefore)).toBeLessThanOrEqual(12);
 });
 
-test('while editing, Concluir stands at the right end of the one-row toolbar, with no full screen', async ({
+test('while editing, the one-row toolbar ends with Concluir and then Expandir', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -185,12 +185,11 @@ test('while editing, Concluir stands at the right end of the one-row toolbar, wi
   const names = await controls.evaluateAll((elements) =>
     elements.map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim()),
   );
-  expect(names.at(-1)).toBe('Concluir');
-  expect(names).not.toContain('Tela cheia');
+  expect(names.slice(-2)).toEqual(['Concluir', 'Expandir']);
 
-  // Concluir sits at the right end, lined up with the text box's right edge.
-  const finish = (await toolbar.getByRole('button', { name: 'Concluir' }).boundingBox())!;
+  // Expandir sits at the right end, lined up with the text box's right edge, Concluir before it.
+  const expand = (await toolbar.getByRole('button', { name: 'Expandir' }).boundingBox())!;
   const textBox = (await descriptionOf(page).text.boundingBox())!;
-  expect(Math.abs(finish.x + finish.width - (textBox.x + textBox.width))).toBeLessThanOrEqual(2);
+  expect(Math.abs(expand.x + expand.width - (textBox.x + textBox.width))).toBeLessThanOrEqual(2);
   await page.screenshot({ path: screenshot('editing-toolbar') });
 });

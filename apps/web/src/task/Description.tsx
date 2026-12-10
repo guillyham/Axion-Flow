@@ -27,6 +27,7 @@ import { useTranslation } from 'react-i18next';
 import { Pencil } from '../components/icons.js';
 import { sameEditorContent } from '../richText/editorForm.js';
 import { RichTextEditor } from '../richText/RichTextEditor.js';
+import { SaveState } from './SaveState.js';
 import { useTextStaysInPlace } from './useTextStaysInPlace.js';
 import { api } from '../api.js';
 
@@ -49,6 +50,13 @@ function saveNow(timer: RefObject<number | undefined>, pending: RefObject<Unsave
   if (unsaved && !sameEditorContent(unsaved.html, unsaved.saved)) {
     unsaved.onSave(unsaved.html === '' ? null : unsaved.html);
   }
+}
+
+/** "#64211 Mudanças na fatura": the expanded editor's heading, as much of it as is known. */
+function expandedTitle(taskNumber: number | undefined, title: string | undefined) {
+  const parts = [taskNumber === undefined ? null : `#${taskNumber}`, title ?? null];
+  const known = parts.filter((part) => part !== null);
+  return known.length === 0 ? undefined : known.join(' ');
 }
 
 /** Editar: a pencil with no text, named and titled "Editar", that opens the editor. */
@@ -100,6 +108,9 @@ export function Description({
   onSave,
   version,
   taskNumber,
+  title,
+  updatedAt,
+  isSaving = false,
   isFinishing = false,
   autosaveMinutes = DEFAULT_DESCRIPTION_AUTOSAVE_MINUTES,
   unsavedEdits,
@@ -116,6 +127,11 @@ export function Description({
   onSave: (description: string | null, version?: string) => void;
   version?: string;
   taskNumber?: number;
+  /** The task's title, with its number the expanded editor's heading. */
+  title?: string;
+  /** The task's last save, for "Salvo há …" under the expanded editor. */
+  updatedAt?: string;
+  isSaving?: boolean;
   isFinishing?: boolean;
   /** How long after the first unsaved change it saves by itself; null: only on Concluir. */
   autosaveMinutes?: DescriptionAutosaveMinutes;
@@ -250,6 +266,12 @@ export function Description({
           canTickWhileReading={canEdit}
           boardId={boardId}
           taskNumber={taskNumber}
+          expandedTitle={expandedTitle(taskNumber, title)}
+          expandedFooter={
+            updatedAt === undefined ? undefined : (
+              <SaveState updatedAt={updatedAt} isSaving={isSaving} />
+            )
+          }
           onImagesPendingChange={setImagesPending}
           onUploadImage={
             taskNumber === undefined

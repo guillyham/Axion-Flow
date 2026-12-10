@@ -1,10 +1,11 @@
 // The description toolbar: undo, redo | text style | bold, italic, underline, strike, text colour,
 // highlight, link, link to a task ("#" opens the task picker) | numbered list, bullet list,
-// alignment, checklist | paragraph, quote, code — and, at the right, full screen (or what the
-// screen puts there instead, such as the task screen's Concluir). There are no image or file
+// alignment, checklist | paragraph, quote, code — and, at the right, what the screen puts there
+// (the task screen's Concluir) and last Expandir / Recolher, which grows the editor into a panel
+// over almost the whole window and back (RichTextEditor.tsx). There are no image or file
 // buttons: files go to the task's Anexos, and the description holds no uploads.
 //
-// Código / Visual, at the right before full screen, switches the editor to its Markdown source
+// Código / Visual, at the right before the shortcuts, switches the editor to its Markdown source
 // and back (markdownSource.ts). In Código the formatting buttons are hidden, since the text is
 // formatted by typing Markdown; the switch stays in the same place in both views.
 //
@@ -120,26 +121,24 @@ type ToolbarEndProps = {
   onToggleMode: () => void;
   isExpanded: boolean;
   onToggleExpanded: () => void;
-  /** Takes the place of the full-screen button at the right end of the row. */
+  /** The screen's own control, just before Expandir (the task screen's Concluir). */
   end?: ReactNode;
 };
 
-/** The row's right end: Código / Visual, the shortcuts, and full screen (or the screen's own). */
+/** The row's right end: Código / Visual, the shortcuts, the screen's own, then Expandir. */
 function ToolbarEnd({ mode, onToggleMode, isExpanded, onToggleExpanded, end }: ToolbarEndProps) {
   const { t } = useTranslation();
   return (
     <div className="rich-toolbar__end">
       <EditorModeButton mode={mode} onClick={onToggleMode} />
       <ShortcutHelpButton className="rich-toolbar__button" preserveSelection />
-      {end ?? (
-        <ToolbarButton
-          label={isExpanded ? t('richText.shrink') : t('richText.expand')}
-          isOn={isExpanded}
-          onClick={onToggleExpanded}
-        >
-          {isExpanded ? <Icons.Shrink /> : <Icons.Expand />}
-        </ToolbarButton>
-      )}
+      {end}
+      <ToolbarButton
+        label={isExpanded ? t('richText.shrink') : t('richText.expand')}
+        onClick={onToggleExpanded}
+      >
+        {isExpanded ? <Icons.Shrink /> : <Icons.Expand />}
+      </ToolbarButton>
     </div>
   );
 }
