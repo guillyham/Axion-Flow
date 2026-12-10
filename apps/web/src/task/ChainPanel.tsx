@@ -91,6 +91,14 @@ export function ChainPanel({ task, creatingFollowupId, onCreate }: Props) {
   const ruleMenu = (planned: RuleCreatedRow, isInOwnChain = false) =>
     canEditPlanning ? ruleStepMenu(rule, planned, isInOwnChain) : null;
   const chainSwitch = useChainSwitch(task);
+  // Nothing to switch on a main task with no steps and no rule, unless it is off: then it stays,
+  // to be turned on again.
+  const hasSwitch = isMainTask && (steps.length > 0 || groups.length > 0 || !chainSwitch.isOn);
+  // The one line under the title: what delivering does, or that the chain is off and why.
+  const chainHint = () => {
+    if (!chainSwitch.isOn) return isMainTask ? t('chain.off') : t('chain.offOnMain');
+    return groups.length > 0 ? t('chain.hintPlanned') : t('chain.hint');
+  };
 
   return (
     <section
@@ -100,16 +108,12 @@ export function ChainPanel({ task, creatingFollowupId, onCreate }: Props) {
       <div className="chain__top">
         <h2 className="chain__heading" id={headingId}>
           {t('chain.title')}
-          <span className="chain__hint">
-            {' · '}
-            {groups.length > 0 ? t('chain.hintPlanned') : t('chain.hint')}
-          </span>
         </h2>
-        {isMainTask && <ChainSwitch state={chainSwitch} canEdit={taskRights(task).canEdit} />}
+        {hasSwitch && <ChainSwitch state={chainSwitch} canEdit={taskRights(task).canEdit} />}
       </div>
-      {!chainSwitch.isOn && (
-        <p className="chain__off">{isMainTask ? t('chain.off') : t('chain.offOnMain')}</p>
-      )}
+      <p className={chainSwitch.isOn ? 'chain__hint' : 'chain__hint chain__hint--off'}>
+        {chainHint()}
+      </p>
       {/* Off, the steps stay in view as they are, greyed out and out of reach (inert). */}
       <div className="chain__content" inert={!chainSwitch.isOn}>
         {groups.map((group) => (

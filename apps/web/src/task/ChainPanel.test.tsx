@@ -303,8 +303,9 @@ test('one list: the heading, Vai para, the main task, each step with its person 
   vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([600, 90, null]));
   await show(noChainTask);
 
-  expect(container.querySelector('h2')!.textContent).toBe(
-    'Tarefas encadeadas · quem faz e horas da planning · criadas ao entregar esta tarefa',
+  expect(container.querySelector('h2')!.textContent).toBe('Tarefas encadeadas');
+  expect(container.querySelector('.chain__hint')!.textContent).toBe(
+    'quem faz e horas da planning · criadas ao entregar esta tarefa',
   );
   expect(goesTo().textContent).toBe('Sprint atual (Sprint 161)');
   expect(container.querySelector('.chain__item .chain__head')!.textContent).toBe(
@@ -663,9 +664,8 @@ test('a task no rule acts on looks as before: no Vai para, no foot, every pendin
   vi.mocked(api.taskPlanning).mockResolvedValue(noRule);
   await show(specTask);
 
-  expect(container.querySelector('h2')!.textContent).toBe(
-    'Tarefas encadeadas · oferecidas ao entregar',
-  );
+  expect(container.querySelector('h2')!.textContent).toBe('Tarefas encadeadas');
+  expect(container.querySelector('.chain__hint')!.textContent).toBe('oferecidas ao entregar');
   expect(container.querySelector('.planning__target')).toBeNull();
   expect(container.querySelector('.chain__foot')).toBeNull();
   expect(steps().map((step) => step.hasCreate)).toEqual([true, true, true]);
@@ -985,7 +985,35 @@ test('the heading ends with the chain’s switch, on; turning it off sends one r
   expect(api.setChainEnabled).toHaveBeenCalledWith(64228, false);
 });
 
-test('switched off, the steps are greyed out and out of reach, and a line says why', async () => {
+// Owner, 2026-12-10: the heading looked "like a mess": the hint wrapped beside the title and the
+// switch always read "Ligadas". Now the heading is the title and the switch alone; what the chain
+// does, or that it is off, is the one line under it.
+test('the heading is the title and a switch without words; the line under it says what it does', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(noRule);
+  await show(specTask);
+
+  const top = container.querySelector('.chain__top')!;
+  expect(top.querySelector('h2')!.textContent).toBe('Tarefas encadeadas');
+  expect(top.querySelector('.toggle__text')).toBeNull();
+  expect(container.querySelector('.chain__hint')!.textContent).toBe('oferecidas ao entregar');
+});
+
+test('a task with no chain and nothing to switch shows no switch', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(noRule);
+  await show(noChainTask);
+
+  expect(chainSwitch()).toBeNull();
+  expect(container.textContent).toContain('Nenhuma tarefa encadeada.');
+});
+
+test('a task with no steps but switched off keeps the switch, to turn it on again', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(noRule);
+  await show({ ...noChainTask, chain: { ...noChainTask.chain, isEnabled: false } });
+
+  expect(chainSwitch()!.checked).toBe(false);
+});
+
+test('switched off, the steps are greyed out and out of reach, and the line under the title says why', async () => {
   vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([600, 90, null]));
   await show({ ...specTask, chain: { ...specTask.chain, isEnabled: false } });
 
@@ -994,9 +1022,10 @@ test('switched off, the steps are greyed out and out of reach, and a line says w
   const steps = container.querySelector('.chain__content')!;
   expect(steps.hasAttribute('inert')).toBe(true);
   expect(steps.contains(chainSwitch())).toBe(false);
-  expect(container.querySelector('.chain__off')!.textContent).toBe(
+  expect(container.querySelector('.chain__hint')!.textContent).toBe(
     'Desligadas: entregar esta tarefa não oferece nem cria as seguintes.',
   );
+  expect(container.querySelector('.chain__off')).toBeNull();
 });
 
 test('whoever may not edit the task sees the switch but may not turn it', async () => {
@@ -1020,7 +1049,7 @@ test('a follow-up task has no switch: off on its main task, it says so', async (
   await show(followupTask);
 
   expect(chainSwitch()).toBeNull();
-  expect(container.querySelector('.chain__off')!.textContent).toBe(
+  expect(container.querySelector('.chain__hint')!.textContent).toBe(
     'Desligadas na tarefa principal: entregar não oferece nem cria as seguintes.',
   );
 });

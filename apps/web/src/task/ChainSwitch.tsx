@@ -2,7 +2,8 @@
 // there to enable or disable the generation of the nested tasks in 1 command, default is on").
 // It is the main task's: off, delivering it neither offers nor creates its chain's tasks, and a
 // "Criar em outro quadro" rule creates nothing from it; the steps stay as they were for when it is
-// turned on again. Whoever may not edit the task sees it, greyed out.
+// turned on again. Whoever may not edit the task sees it, greyed out. It carries no words: the line
+// under the heading says whether the chain is on (ChainPanel.tsx), and hovering it says too.
 import type { TaskResponse } from '@rr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -35,10 +36,9 @@ export function ChainSwitch({ state, canEdit }: { state: ChainSwitchState; canEd
         checked={state.isOn}
         disabled={!canEdit || state.isSaving}
         ariaLabel={t('chain.switchLabel')}
+        title={state.isOn ? t('chain.switchOn') : t('chain.switchOff')}
         onChange={state.turn}
-      >
-        {t('chain.switch')}
-      </Toggle>
+      />
       <HelpTip field={t('chain.title')} text={t('chain.switchHelp')} />
     </span>
   );

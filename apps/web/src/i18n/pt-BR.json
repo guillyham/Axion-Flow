@@ -1190,7 +1190,8 @@
   "chain": {
     "title": "Tarefas encadeadas",
     "hint": "oferecidas ao entregar",
-    "switch": "Ligadas",
+    "switchOn": "Ligadas",
+    "switchOff": "Desligadas",
     "switchLabel": "Tarefas encadeadas ligadas",
     "switchHelp": "Ligadas, entregar esta tarefa oferece a próxima etapa (ou a regra do quadro cria as tarefas dela). Desligadas, nada é oferecido nem criado; as etapas ficam guardadas e voltam como estavam quando você ligar de novo.",
     "off": "Desligadas: entregar esta tarefa não oferece nem cria as seguintes.",

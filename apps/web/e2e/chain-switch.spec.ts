@@ -64,7 +64,7 @@ test('off, delivering asks nothing and the Registro says who; on again, the step
 
   await chainSwitch(chain).click();
   await expect(chainSwitch(chain)).toBeChecked();
-  await expect(chain.locator('.chain__off')).toHaveCount(0);
+  await expect(chain.locator('.chain__hint')).toHaveText('oferecidas ao entregar');
   const back = await getJson<Task>(page, `/api/v1/tasks/${main.number}`);
   expect(back.chain).toMatchObject({
     isEnabled: true,
