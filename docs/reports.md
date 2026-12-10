@@ -79,8 +79,29 @@ Upstream: <https://github.com/exceljs/exceljs>, <https://github.com/foliojs/pdfk
 
 `POST /api/v1/reports/hours` takes the same filters without a format. It returns company/period
 metadata, applied filter labels, total seconds, client totals, and each person's client/project
-totals and useful seconds. The screen presents these directly without an export flow.
+totals and useful seconds. Its form has the same Formato choice as the Timesheet: Consultar na
+tela shows the report, Excel and PDF download it through `POST /api/v1/reports/hours/export`,
+which takes the same body as `/reports/timesheet/export` (filters, `format`, optional `period`)
+and reads exactly the data of `POST /reports/hours`.
 `GET /api/v1/reports/options` supplies complete visible choices and the company-local date.
+
+The PDF (`apps/api/src/reports/export-hours-pdf.ts`) follows Runrun.it's "Horas por projeto"
+report on A4 pages, without its logo or branding: title, "Relatório gerado em Quinta, 10 de
+Dezembro de 2026, 09:31 hs", Filtro aplicado with every filter on one line (Todos os quadros
+included, the period's name last), company, "Período: De … Até …", the Resumo por Cliente
+table (Total, then clients), then one table per person in name order with "Horas Úteis: …" and
+"· Férias: N dias" when they had any, as on screen. Inside a table clients, and each client's
+projects, come with the most hours first. A person's table starts on a new page when it does not
+fit what is left of one; pages read "Página n/total". Durations are written `760h 39m 52s` and
+shares `3,17%` (`reportDuration`/`reportPercentage` in `@rr/shared`, also used on screen).
+
+Runrun.it has no Excel version of this report, so the XLSX (`export-hours-xlsx.ts`) has its own
+plain layout built from the Timesheet workbook's pieces (`xlsx-layout.ts`): the Filtro aplicado
+cover, a **Resumo por Cliente** table (Cliente, Horas Registradas, % Horas Registradas: Total,
+then clients) and a **Horas por pessoa** table with one row per person, client and project
+(Usuário, Horas Úteis, Férias (dias), Cliente, Projeto, Horas Registradas, Horas Registradas /
+Horas Úteis). Hours are decimal numbers (`0.00`), shares percentages (`0.00%`); a person without
+Horas Úteis has no share (empty cell).
 
 All sums use signed integer seconds. Client percentages divide by report total; per-person
 total, client and project percentages divide by that person's useful seconds. A denominator

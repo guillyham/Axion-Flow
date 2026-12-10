@@ -1,5 +1,6 @@
 export { actorKinds, actorRoles } from './actor.js';
 export { mayReopenTask } from './task-reopening.js';
+export { reportDuration, reportPercentage } from './report-text.js';
 export { taskReopenOptionsResponse } from './schemas/task-reopen.js';
 export type { TaskReopenOptions } from './schemas/task-reopen.js';
 export type { Actor } from './actor.js';

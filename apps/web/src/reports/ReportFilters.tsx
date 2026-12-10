@@ -7,7 +7,7 @@ import { SearchPicker } from '../components/SearchPicker.js';
 import { SelectField, type SelectChoice } from '../components/SelectField.js';
 import { periodDates, reportPeriods, type ReportPeriod } from './period.js';
 
-export type TimesheetFormat = 'screen' | 'xlsx' | 'pdf';
+export type ReportFormat = 'screen' | 'xlsx' | 'pdf';
 
 function periodChoices(t: TFunction): SelectChoice[] {
   return reportPeriods.map((value) => ({ value, label: t(`reports.periods.${value}`) }));
@@ -27,8 +27,8 @@ type Props = {
   period: ReportPeriod;
   onPeriod: (value: ReportPeriod) => void;
   timesheet: boolean;
-  format: TimesheetFormat;
-  onFormat: (value: TimesheetFormat) => void;
+  format: ReportFormat;
+  onFormat: (value: ReportFormat) => void;
   pending: boolean;
   onGenerate: () => void;
 };
@@ -198,18 +198,16 @@ export function ReportFilterForm({
           >
             {t('reports.clear')}
           </button>
-          {timesheet && (
-            <div className="reports__field">
-              <label htmlFor="report-format">{t('reports.format')}</label>
-              <SelectField
-                id="report-format"
-                label={t('reports.format')}
-                value={format}
-                choices={formatChoices(t)}
-                onChange={(value) => onFormat(value as TimesheetFormat)}
-              />
-            </div>
-          )}
+          <div className="reports__field">
+            <label htmlFor="report-format">{t('reports.format')}</label>
+            <SelectField
+              id="report-format"
+              label={t('reports.format')}
+              value={format}
+              choices={formatChoices(t)}
+              onChange={(value) => onFormat(value as ReportFormat)}
+            />
+          </div>
           <button className="button" disabled={pending} type="submit">
             {t(
               pending

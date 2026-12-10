@@ -556,6 +556,13 @@ export const api = {
   timesheetReport: (filters: ReportFilters, page = 1, justificationPage = 1) =>
     request<TimesheetReport>('POST', '/reports/timesheet', { ...filters, page, justificationPage }),
   hoursReport: (filters: ReportFilters) => request<HoursReport>('POST', '/reports/hours', filters),
+  exportHoursReport: (filters: ReportFilters, format: 'xlsx' | 'pdf', period: ReportPeriod) =>
+    request<{ blob: Blob; filename: string }>(
+      'POST',
+      '/reports/hours/export',
+      { ...filters, format, period },
+      { download: true },
+    ),
   exportTimesheet: (filters: ReportFilters, format: 'xlsx' | 'pdf', period: ReportPeriod) =>
     request<{ blob: Blob; filename: string }>(
       'POST',

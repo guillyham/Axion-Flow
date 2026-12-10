@@ -1,4 +1,5 @@
-// Optional downloads from either the filter form or the on-screen consultation.
+// Report downloads (Timesheet and Horas por projeto), from the filter form or the on-screen
+// consultation.
 import type { ReportFilters, ReportPeriod } from '@rr/shared';
 import { api } from '../api.js';
 
@@ -21,4 +22,13 @@ export async function downloadTimesheet(
   period: ReportPeriod,
 ) {
   saveDownload(await api.exportTimesheet(filters, format, period));
+}
+
+/** The Horas por projeto report as a file; `period` is named on its first page. */
+export async function downloadHoursReport(
+  filters: ReportFilters,
+  format: 'xlsx' | 'pdf',
+  period: ReportPeriod,
+) {
+  saveDownload(await api.exportHoursReport(filters, format, period));
 }

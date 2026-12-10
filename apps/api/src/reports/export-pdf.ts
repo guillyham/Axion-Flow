@@ -43,7 +43,7 @@ export async function exportTimesheetPdf(data: ReportTimeData): Promise<Buffer> 
   document
     .fontSize(9)
     .text(
-      'Equipe: vínculos atuais do usuário. Centro de custo: não disponível. Origem importada: não informada.',
+      'Equipe: a primeira equipe do usuário. Centro de custo: não disponível. Origem importada: não informada.',
     );
   document.moveDown();
 

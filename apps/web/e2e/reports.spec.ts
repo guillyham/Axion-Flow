@@ -105,3 +105,28 @@ test('Timesheet exports and Horas por projeto retain filters and show matching t
   ).toBe(true);
   await page.screenshot({ path: 'e2e/screenshots/report-timesheet-mobile.png', fullPage: true });
 });
+
+test('Horas por projeto downloads Excel and PDF from its Formato choice', async ({ page }) => {
+  await logIn(page, seed.userA);
+  await page.goto('/relatorios');
+  await page.getByRole('link', { name: 'Abrir Horas por projeto' }).click();
+  const form = page.locator('.reports__form');
+  await expect(pickerField(form, 'Formato')).toHaveText('Consultar na tela');
+  const files = [
+    {
+      choice: 'Excel (.xlsx)',
+      name: /^horas-por-projeto-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.xlsx$/,
+    },
+    { choice: 'PDF', name: /^horas-por-projeto-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.pdf$/ },
+  ];
+  for (const { choice, name } of files) {
+    await pickIn(form, 'Formato', choice);
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Gerar', exact: true }).click();
+    expect((await download).suggestedFilename()).toMatch(name);
+    await expect(page.getByRole('status').filter({ hasText: 'Relatório gerado' })).toBeVisible();
+  }
+  await pickIn(form, 'Formato', 'Consultar na tela');
+  await page.getByRole('button', { name: 'Gerar', exact: true }).click();
+  await expect(page.getByRole('table', { name: 'Resumo por Cliente' })).toBeVisible();
+});

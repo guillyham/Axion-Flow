@@ -23,6 +23,7 @@ import {
   seedCompany,
   type TestApp,
 } from '../test/helpers.js';
+import { pdfPageTexts } from '../test/pdf-text.js';
 
 let test: TestApp;
 let cookie: string;
@@ -461,4 +462,39 @@ it('names the chosen period on the export cover, after the filters, as the Runru
     'Últimos 30 dias',
   ]);
   expect((await coverLines({}))[5]).toBeNull();
+});
+
+it('exports Horas por projeto as Excel and PDF, with every filter label and the period', async () => {
+  const exported = (format: 'xlsx' | 'pdf', headers = { cookie }) =>
+    test.app.inject({
+      method: 'POST',
+      url: '/api/v1/reports/hours/export',
+      headers,
+      payload: { ...filters(), format, period: 'custom' },
+    });
+  const excel = await exported('xlsx');
+  expect(excel.statusCode, excel.body).toBe(200);
+  expect(excel.headers['content-disposition']).toBe(
+    'attachment; filename="horas-por-projeto-2026-11-23-2026-11-24.xlsx"',
+  );
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(excel.rawPayload as never);
+  const cover = workbook.getWorksheet('Filtro aplicado')!;
+  expect([9, 14].map((row) => cover.getCell(`B${row}`).value)).toEqual([
+    'Todos os quadros',
+    'Personalizado',
+  ]);
+  const summary = workbook.getWorksheet('Resumo por Cliente')!;
+  expect([summary.getCell('A2').value, summary.getCell('B2').value]).toEqual(['Total', 1.5]);
+  expect(workbook.getWorksheet('Horas por pessoa')!.getCell('E2').value).toBe('Projeto relatório');
+
+  const pdf = await exported('pdf');
+  expect(pdf.statusCode, pdf.body).toBe(200);
+  expect(pdf.headers['content-type']).toContain('application/pdf');
+  const text = pdfPageTexts(pdf.rawPayload).flat();
+  expect(text.slice(0, 1)).toEqual(['Horas por projeto']);
+  expect(text).toContain('Cliente relatório');
+  expect(text).toContain('1h 30m 00s');
+
+  expect((await exported('xlsx', { cookie: memberCookie })).statusCode).toBe(403);
 });
