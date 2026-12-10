@@ -66,7 +66,7 @@ async function run(binary: string, args: string[]): Promise<void> {
     });
   });
 }
-function freePort(): Promise<number> {
+export function freePort(): Promise<number> {
   return new Promise((done, fail) => {
     const server = createServer();
     server.once('error', fail);
@@ -219,7 +219,10 @@ export async function startLocalPostgres(
       flags.push('-c', `${name}=${value}`);
     child = spawn(bin.postgres, flags, {
       windowsHide: true,
-      detached: !temporary,
+      // A dev server must not get the terminal's Ctrl+C: dev.ts stops it cleanly, last. On Windows
+      // its own hidden console does that, shared by all its processes; detached, it would have no
+      // console at all and each of them would open a window.
+      detached: !temporary && process.platform !== 'win32',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let output = '';
