@@ -218,10 +218,12 @@ it('undo.sql puts the old imported rows back exactly, and history shows it', asy
   expect((await production.db.select().from(events)).length).toBe(eventsAfterChanges + 3 + 2);
 });
 
-it('says to stop the API while changes.sql runs, and the files are UTF-8', async () => {
+it('is applied with the app running (owner, 2026-12-10), once, and the files are UTF-8', async () => {
   const summary = await readFile(join(out.path, 'summary.md'), 'utf8');
-  expect(summary).toContain('docker compose stop api');
-  expect(summary).toContain('docker compose start api');
+  expect(summary).not.toContain('docker compose stop api');
+  expect(summary).not.toContain('docker compose start api');
+  expect(summary).toContain('with the app running');
+  expect(summary).toContain('runs once');
   for (const name of ['changes.sql', 'undo.sql']) {
     expect(await readFile(join(out.path, name), 'utf8')).toContain("SET client_encoding = 'UTF8';");
   }

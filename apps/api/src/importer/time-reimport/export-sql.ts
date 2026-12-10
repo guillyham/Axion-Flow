@@ -445,19 +445,20 @@ Made ${counts.now.toISOString()} from the local copy.
 Before applying: the app on production must be at commit ${appCommit()} or later (it reads these
 events and shows Sim/Não for imported hours), and a fresh backup must exist.
 
-Apply (one transaction; a guard refuses, changing nothing, if production's imported entries are
-not the ones the backup had). Stop the API first: its live feed reads every new event, and these
-are many; started again, it begins after them. The app is unavailable for those minutes.
+Apply with the app running (owner, 2026-12-10: the app never goes down for this). It is one
+transaction; a guard refuses, changing nothing, if production's imported entries are not the ones
+the backup had. People keep working meanwhile: only an edit to an imported entry waits for it to
+end. At commit the live feed passes the events on and open pages refresh the hours. Rehearsed on a
+restored copy with the API up: requests stayed under 200 ms, without errors.
 
-    docker compose stop api
     docker compose exec -T --user postgres db psql --dbname=rr -v ON_ERROR_STOP=1 < changes.sql
-    docker compose start api
 
 Undo, if needed, the same way:
 
-    docker compose stop api
     docker compose exec -T --user postgres db psql --dbname=rr -v ON_ERROR_STOP=1 < undo.sql
-    docker compose start api
+
+Each file runs once: its events have fixed ids. To apply again after undo.sql, export again from a
+fresh backup.
 `,
   );
 }

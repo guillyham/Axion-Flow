@@ -182,21 +182,22 @@ it writes at the end. Every step can be repeated and continues where it stopped.
    ```
 
 6. On production, after deploying the release that has `time:reimport` (it reads the new events)
-   and taking a backup, stop the API, apply it as the database owner, and start the API again.
-   It is one transaction behind a guard: if production's imported entries are not exactly the
-   backup's (a task deleted since is allowed), it refuses and changes nothing. Entries of tasks
-   deleted since are skipped. Its history events are written as already delivered, so the worker
-   sends no notification or webhook; the API is stopped because its live feed reads every new
-   event, and started again it begins after them. The app is unavailable for those minutes.
+   and taking a backup, apply it as the database owner with the app running: the app does not
+   go down for it. It is one transaction behind a guard: if production's imported entries are
+   not exactly the backup's (a task deleted since is allowed), it refuses and changes nothing.
+   Entries of tasks deleted since are skipped. Its history events are written as already
+   delivered, so the worker sends no notification or webhook; at commit the API's live feed
+   passes them on and open pages refresh the hours. Meanwhile only an edit to an imported entry
+   waits for it to end. Rehearsed on a restored copy with the API up (11 155 events, about 80 s):
+   requests stayed under 200 ms, without errors.
 
    ```bash
-   docker compose stop api
    docker compose exec -T --user postgres db psql --dbname=rr -v ON_ERROR_STOP=1 < changes.sql
-   docker compose start api
    ```
 
    `undo.sql`, applied the same way, puts the old imported entries back and removes the new ones,
-   with history events of its own.
+   with history events of its own. Each file runs once (its events have fixed ids): to apply again
+   after `undo.sql`, export again from a fresh backup.
 
    An `--apply` that stopped halfway must be run again until it ends before `--export`, which
    refuses an unfinished run. If `--fetch` stopped, the dry run and `--apply` refuse until it
