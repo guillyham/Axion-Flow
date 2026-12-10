@@ -2,7 +2,13 @@
 // behind it; a failed save puts the server's order back. Saves run one after another, so the last
 // drag is the one that stays.
 import { MAX_TASK_PRIORITIES, type MyTaskPrioritiesResponse } from '@rr/shared';
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { api } from '../api.js';
 import { euKeys } from './queries.js';
 
@@ -35,6 +41,30 @@ export function orderAfterDrag(
   const savedIndex = runningTaskNumber === null ? -1 : saved.indexOf(runningTaskNumber);
   if (savedIndex !== -1) order.splice(savedIndex, 0, runningTaskNumber!);
   return order.slice(0, MAX_TASK_PRIORITIES);
+}
+
+/**
+ * Play with "Fica em primeiro" (`priorityOnPlay`, owner 2026-12-10): the server saves the played
+ * task at the top of the person's order, as a drag would; this shows it there at once. The order
+ * is read again once the play is answered, so a refused play puts it back.
+ */
+export function putFirstInShownPriorities(queryClient: QueryClient, taskNumber: number): void {
+  void queryClient.cancelQueries({ queryKey: euKeys.priorities, exact: true });
+  queryClient.setQueryData<MyTaskPrioritiesResponse>(euKeys.priorities, (saved) =>
+    saved === undefined
+      ? saved
+      : {
+          taskNumbers: [
+            taskNumber,
+            ...saved.taskNumbers.filter((number) => number !== taskNumber),
+          ].slice(0, MAX_TASK_PRIORITIES),
+        },
+  );
+}
+
+/** Reads the person's order again (after a play that may have put a task first). */
+export function rereadPriorities(queryClient: QueryClient): Promise<void> {
+  return queryClient.invalidateQueries({ queryKey: euKeys.priorities, exact: true });
 }
 
 /** The person's saved order, task numbers most important first. Empty while loading. */

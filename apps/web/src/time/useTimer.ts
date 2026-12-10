@@ -8,7 +8,9 @@ import { useMutation, useQueryClient, type Query } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useColumnRules } from '../components/ColumnRulePrompt.js';
+import { putFirstInShownPriorities, rereadPriorities } from '../eu/myPriorities.js';
 import { ownWrites } from '../live/ownWrites.js';
+import { usePreferences } from '../preferences.js';
 import { keys } from '../queries.js';
 
 /**
@@ -59,13 +61,25 @@ export function useTimerActions() {
   const refreshAfterTimer = (_answer: unknown, _error: unknown, taskNumber: number) =>
     refreshTime([taskNumber]);
   const runWithColumnRules = useColumnRules();
+  const queryClient = useQueryClient();
+  // "Fica em primeiro": the server saves a played task first in the person's order (Eu › Por
+  // prioridade), so it stays first after pause; it shows there at once and is read again after.
+  const putsFirst = usePreferences().preferences.priorityOnPlay === 'staysFirst';
   // Play may move the task into the working column, whose rules (Regras de colunas) may refuse it.
   const start = useMutation({
     mutationFn: (taskNumber: number) =>
       runWithColumnRules({ taskNumber, isDelivery: false }, (override) =>
         override ? api.startTimerAnyway(taskNumber) : api.startTimer(taskNumber),
       ),
-    onSettled: refreshAfterTimer,
+    onMutate: (taskNumber) => {
+      if (putsFirst) putFirstInShownPriorities(queryClient, taskNumber);
+    },
+    onSettled: async (answer, error, taskNumber) => {
+      await Promise.all([
+        refreshAfterTimer(answer, error, taskNumber),
+        putsFirst ? rereadPriorities(queryClient) : undefined,
+      ]);
+    },
   });
   const pause = useMutation({ mutationFn: api.pauseTimer, onSettled: refreshAfterTimer });
   // Pending until the time read after it has come back (onSettled waits for it), so the change

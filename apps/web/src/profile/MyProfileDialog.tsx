@@ -3,8 +3,8 @@
 // docs/design/my-profile-redesign-mocks.html) its sections sit in a list on the left, like
 // Configurações, and the chosen one beside it:
 // - Perfil: the photo beside Nome, E-mail and Língua (IdentityFields.tsx);
-// - Preferências: Fuso horário, "Ao abrir uma tarefa" and "Salvar descrição automaticamente",
-//   personal preferences sent to `PATCH /me/preferences` with the rest;
+// - Preferências: Fuso horário, "Ao abrir uma tarefa", "Play em Por prioridade" and "Salvar
+//   descrição automaticamente", personal preferences sent to `PATCH /me/preferences` with the rest;
 // - Senha: Redefinir senha with its own button (PasswordSection.tsx);
 // - API: the credentials, masked until asked for (ApiCredentialsSection.tsx).
 // The modal keeps one size whichever section shows, so switching never resizes it; the header and
@@ -30,6 +30,7 @@ import { PasswordSection } from './PasswordSection.js';
 import type { PhotoChoice } from './PhotoField.js';
 import { ProfileFields } from './ProfileFields.js';
 import { TaskOpeningField } from './TaskOpeningField.js';
+import { PriorityOnPlayField } from './PriorityOnPlayField.js';
 import { profileChanges, profileDraftOf, type ProfileDraft } from './profileForm.js';
 
 const SECTIONS = ['profile', 'preferences', 'password', 'api'] as const;
@@ -103,6 +104,7 @@ function ProfileForm({ saved, onDone }: { saved: MyProfileResponse; onDone: () =
   const [photo, setPhoto] = useState<PhotoChoice>({ kind: 'keep' });
   const preferences = usePreferences();
   const [openTasksIn, setOpenTasksIn] = useState(preferences.preferences.openTasksIn);
+  const [priorityOnPlay, setPriorityOnPlay] = useState(preferences.preferences.priorityOnPlay);
   const [descriptionAutosaveMinutes, setDescriptionAutosaveMinutes] = useState(
     preferences.preferences.descriptionAutosaveMinutes,
   );
@@ -115,6 +117,7 @@ function ProfileForm({ saved, onDone }: { saved: MyProfileResponse; onDone: () =
     Object.keys(profileChanges(saved, draft)).length > 0 || photo.kind !== 'keep';
   const preferenceChanges = {
     ...(openTasksIn === preferences.preferences.openTasksIn ? {} : { openTasksIn }),
+    ...(priorityOnPlay === preferences.preferences.priorityOnPlay ? {} : { priorityOnPlay }),
     ...(descriptionAutosaveMinutes === preferences.preferences.descriptionAutosaveMinutes
       ? {}
       : { descriptionAutosaveMinutes }),
@@ -176,6 +179,7 @@ function ProfileForm({ saved, onDone }: { saved: MyProfileResponse; onDone: () =
             <>
               <ProfileFields draft={draft} companyTimeZone={saved.companyTimeZone} onChange={set} />
               <TaskOpeningField value={openTasksIn} onChange={setOpenTasksIn} />
+              <PriorityOnPlayField value={priorityOnPlay} onChange={setPriorityOnPlay} />
               <DescriptionAutosaveField
                 value={descriptionAutosaveMinutes}
                 onChange={setDescriptionAutosaveMinutes}

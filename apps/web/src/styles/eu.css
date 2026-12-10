@@ -176,6 +176,11 @@
   width: 190px;
 }
 
+/* Ao dar play (Fica em primeiro / Volta ao lugar): only beside Por prioridade. */
+.eu-filters__on-play {
+  width: 180px;
+}
+
 /* Crescente / Decrescente: a square with the fields' own look, right after Ordenar. */
 .eu-sort-direction {
   width: 34px;

@@ -93,14 +93,40 @@ test('each preference has a one-line hint, with the longer explanation behind it
   );
   expect(hints).toEqual([
     'Ctrl+clique abre numa nova aba do navegador.',
+    'Em Eu › Tarefas para mim, ordenado Por prioridade.',
     'Concluir e sair da tarefa sempre salvam.',
   ]);
   const helpTexts = [...visiblePanel().querySelectorAll('[role="tooltip"]')].map(
     (tip) => tip.textContent,
   );
-  expect(helpTexts).toHaveLength(2);
+  expect(helpTexts).toHaveLength(3);
   expect(helpTexts[0]).toContain('Um clique numa tarefa sempre a abre numa aba.');
-  expect(helpTexts[1]).toContain('conta a partir da primeira alteração ainda não salva');
+  expect(helpTexts[1]).toContain('Fica em primeiro: o play leva a tarefa para o 1º lugar');
+  expect(helpTexts[2]).toContain('conta a partir da primeira alteração ainda não salva');
+});
+
+// Owner request 2026-12-10: what play does in Eu › Por prioridade is the person's own setting.
+test('"Play em Por prioridade" starts on Fica em primeiro, and Salvar saves the other choice', async () => {
+  const saved = vi.spyOn(api, 'updatePreferences').mockImplementation(async (changes) => ({
+    ...(await import('@rr/shared')).normalisePreferences(undefined),
+    ...changes,
+  }));
+  vi.spyOn(api, 'updateMyProfile').mockResolvedValue(profile);
+  act(() => tabNamed('Preferências').click());
+  const choice = (name: string) =>
+    [...visiblePanel().querySelectorAll<HTMLButtonElement>('.segmented__option')].find(
+      (button) => button.textContent === name,
+    )!;
+  expect(choice('Fica em primeiro').getAttribute('aria-pressed')).toBe('true');
+  expect(choice('Volta ao lugar').getAttribute('aria-pressed')).toBe('false');
+
+  act(() => choice('Volta ao lugar').click());
+  await act(async () => {
+    container.querySelector('form')!.requestSubmit();
+  });
+
+  await vi.waitFor(() => expect(saved).toHaveBeenCalled());
+  expect(saved.mock.calls[0]![0]).toEqual({ priorityOnPlay: 'returnsToPlace' });
 });
 
 test('opening Meu perfil, even on the API section, does not fetch the API credentials', () => {

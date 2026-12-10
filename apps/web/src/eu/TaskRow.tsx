@@ -45,6 +45,8 @@ export type TaskRowProps = {
   handle?: PriorityHandle;
   rowRef?: Ref<HTMLDivElement>;
   rowStyle?: CSSProperties;
+  /** "Fica em primeiro" (`priorityOnPlay`): play put the running task first for good. */
+  playStaysFirst?: boolean;
 };
 
 export function TaskRow(props: TaskRowProps) {
@@ -116,8 +118,16 @@ export function TaskRow(props: TaskRowProps) {
   );
 }
 
-function PriorityNumber({ task, position, ranked, handle, isRunning }: TaskRowProps) {
+function PriorityNumber({
+  task,
+  position,
+  ranked,
+  handle,
+  isRunning,
+  playStaysFirst,
+}: TaskRowProps) {
   const { t } = useTranslation();
+  const runningTitle = playStaysFirst ? 'eu.priorityRunningStays' : 'eu.priorityRunning';
   if (!ranked || !handle) {
     return (
       <div className="eu-row__priority">
@@ -134,7 +144,7 @@ function PriorityNumber({ task, position, ranked, handle, isRunning }: TaskRowPr
         ref={handle.setActivatorRef}
         className="eu-priority"
         data-ranked
-        title={isRunning ? t('eu.priorityRunning') : t('eu.priority', { position })}
+        title={isRunning ? t(runningTitle) : t('eu.priority', { position })}
         aria-label={t('eu.priorityMove', { number: task.number })}
         {...handle.attributes}
         {...handle.listeners}

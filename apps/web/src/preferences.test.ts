@@ -100,6 +100,7 @@ const me: Me = {
     clientListColumns: null,
     openTasksIn: 'goToTab',
     descriptionAutosaveMinutes: 5,
+    priorityOnPlay: 'staysFirst',
   },
 };
 
@@ -147,6 +148,7 @@ describe('createPreferencesSaver', () => {
       clientListColumns: null,
       openTasksIn: 'goToTab',
       descriptionAutosaveMinutes: 5,
+      priorityOnPlay: 'staysFirst',
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -200,6 +202,7 @@ describe('createPreferencesSaver', () => {
       clientListColumns: null,
       openTasksIn: 'goToTab',
       descriptionAutosaveMinutes: 5,
+      priorityOnPlay: 'staysFirst',
     };
     fetchMock.mockImplementation(async (url: string) =>
       url.endsWith('/me/preferences')

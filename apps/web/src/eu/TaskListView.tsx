@@ -27,6 +27,7 @@ import { useListRunningTaskNumber } from './timeData.js';
 import { boardsQuery, projectsQuery, taskTypesQuery } from '../queries.js';
 import { deliveryStage } from '../task/stages.js';
 import { ListPicker, plainGroups } from './ListPicker.js';
+import { PriorityOnPlayPicker, usePlayStaysFirst } from './PriorityOnPlayPicker.js';
 import {
   DEFAULT_SORT,
   deliveredDayOf,
@@ -116,6 +117,7 @@ export function TaskListView({
   const shown = sort === 'priority' ? sortTasks(tasks, sort, priorities, leadingTaskNumber) : tasks;
   const rows = useRows(shown, today, deliveredStageIds, timer, runningTaskNumber);
   const sortable = isOwnProfile && tab === 'mine' && sort === 'priority';
+  const playStaysFirst = usePlayStaysFirst();
 
   const screenFields: ScreenFilter[] = [
     {
@@ -175,6 +177,7 @@ export function TaskListView({
             isDisabled={!canTurnAround}
             onChange={changeDirection}
           />
+          {sortable && <PriorityOnPlayPicker />}
         </>
       ),
     },
@@ -207,6 +210,7 @@ export function TaskListView({
         ranked={isOwnProfile && tab === 'mine'}
         sortable={sortable}
         isLoading={page.isLoading}
+        playStaysFirst={playStaysFirst}
         onReorder={(dragged) => saveMyPriorities(dragged, leadingTaskNumber)}
       />
       {page.isError && (

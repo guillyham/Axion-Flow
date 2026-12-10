@@ -40,6 +40,7 @@ import {
   MAX_OPEN_DONE_STAGES,
   MAX_TASK_TABS,
   TASK_OPENING_CHOICES,
+  PRIORITY_ON_PLAY_CHOICES,
   THEME_NAMES,
 } from './preferences.js';
 import { stageTimeBehaviours } from './schemas/board.js';
@@ -557,7 +558,8 @@ export const eventPayloads = {
    * The person's own settings (theme, board tab, task tabs, open done columns, only my tasks,
    * notificações do sistema, the card fields hidden per board, the columns of Todos os projetos
    * and Todos os clientes, null for the list's own, whether a click on a task goes to its tab, and
-   * how often the description saves by itself, null for only on Concluir). Entity: the user.
+   * how often the description saves by itself, null for only on Concluir, and what play does to
+   * the person's own order on Eu, Fica em primeiro or Volta ao lugar). Entity: the user.
    */
   'user.preferences_updated': updated({
     theme: z.enum(THEME_NAMES),
@@ -574,6 +576,7 @@ export const eventPayloads = {
     // The former choices stay readable: events are permanent history.
     openTasksIn: z.enum([...TASK_OPENING_CHOICES, ...FORMER_TASK_OPENING_PLACES]),
     descriptionAutosaveMinutes: z.literal(DESCRIPTION_AUTOSAVE_MINUTES).nullable(),
+    priorityOnPlay: z.enum(PRIORITY_ON_PLAY_CHOICES),
   }),
   /** A board starred in the board switcher (★), listed first there. Entity: the user. */
   'user.board_favourited': created({ boardId: id }),

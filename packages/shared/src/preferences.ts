@@ -47,6 +47,15 @@ export const TASK_OPENING_CHOICES = ['goToTab', 'stayHere'] as const;
 export type TaskOpeningChoice = (typeof TASK_OPENING_CHOICES)[number];
 
 /**
+ * What play does to the person's own order on Eu › Tarefas para mim › Por prioridade (owner,
+ * 2026-12-10). "staysFirst" (Fica em primeiro): play puts the task at the top of the saved order,
+ * so it stays first after pause. "returnsToPlace" (Volta ao lugar): the running task shows first
+ * only while it runs; pause puts it back where the person had placed it.
+ */
+export const PRIORITY_ON_PLAY_CHOICES = ['staysFirst', 'returnsToPlace'] as const;
+export type PriorityOnPlayChoice = (typeof PRIORITY_ON_PLAY_CHOICES)[number];
+
+/**
  * The choices of the first version of the preference (2026-12-03): the task's page or the task
  * window. Stored preferences holding them read as the default; `user.preferences_updated` events,
  * which are permanent history, still accept them.
@@ -135,6 +144,8 @@ export const userPreferencesSchema = z.object({
   descriptionAutosaveMinutes: descriptionAutosaveMinutes.default(
     DEFAULT_DESCRIPTION_AUTOSAVE_MINUTES,
   ),
+  /** "Ao dar play em Por prioridade": what play does to the person's own order. */
+  priorityOnPlay: z.enum(PRIORITY_ON_PLAY_CHOICES).default('staysFirst'),
 });
 
 export type UserPreferences = z.output<typeof userPreferencesSchema>;
@@ -153,6 +164,7 @@ export const updatePreferencesBody = z
     clientListColumns: clientListColumns.optional(),
     openTasksIn: z.enum(TASK_OPENING_CHOICES).optional(),
     descriptionAutosaveMinutes: descriptionAutosaveMinutes.optional(),
+    priorityOnPlay: z.enum(PRIORITY_ON_PLAY_CHOICES).optional(),
   })
   .refine(hasAnyField, { error: NO_FIELDS_MESSAGE });
 
@@ -186,6 +198,7 @@ export function normalisePreferences(raw: unknown): UserPreferences {
     clientListColumns: withoutRepeats(field('clientListColumns')),
     openTasksIn: field('openTasksIn'),
     descriptionAutosaveMinutes: field('descriptionAutosaveMinutes'),
+    priorityOnPlay: field('priorityOnPlay'),
   };
 }
 

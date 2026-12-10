@@ -34,6 +34,7 @@ import { and, eq, ne, sum } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand } from './bus.js';
 import { assertCan } from './permissions.js';
+import { putFirstInMyPriorities } from './task-priorities.js';
 import { assignIfNobodyIs, movePausedTask, moveToWorkingStage, pausedStageFor } from './play.js';
 import { assertSeesBoardOfTask, numberInput, visibleTaskByNumber, type TaskRow } from './tasks.js';
 import { companyTimeZone, stopTimer, type TimeEntryRow } from './timers.js';
@@ -185,6 +186,8 @@ export const startTimer = defineCommand({
     };
     const { runningUserId: _, ...row } = entry;
     await tx.insert(timeEntries).values(row);
+    // "Fica em primeiro": the played task becomes the person's first priority (owner, 2026-12-10).
+    await putFirstInMyPriorities(tx, ctx, io, task.number);
     io.emit({
       type: 'time_entry.started',
       entityType: 'time_entry',
