@@ -76,6 +76,12 @@ export const taskFilterQuery = z.object({
   followerIds: idListInput.optional(),
   /** Only the tasks in open stages, or only those in done stages. */
   stageKind: z.enum(stageKinds).optional(),
+  /**
+   * The tasks that entered a done stage on this day (`YYYY-MM-DD`, the company's time zone). With
+   * `stageKind`, a task of either kind is kept: `stageKind=open&deliveredOn=…` is Ajustar horas
+   * with "Mostrar as feitas no dia atual" on, the open tasks plus those delivered that day.
+   */
+  deliveredOn: z.iso.date().optional(),
   /** Only the tasks this person is assigned to ("Só as minhas", Eu). */
   assignedTo: idInput.optional(),
   createdBy: idInput.optional(),

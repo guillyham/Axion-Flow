@@ -6,6 +6,7 @@ import { foldedLike as like } from '@rr/db';
 // awaited, so the routes run them and board-paging.explain.test.ts checks their plans.
 import {
   boardStages,
+  companies,
   projects,
   taskAssignees,
   taskFollowers,
@@ -62,6 +63,45 @@ import {
  */
 function inStagesOfKind(db: Db, kind: StageKind, boardId: string | undefined): SQL {
   return inArray(tasks.stageId, stageIdsOfKind(db, kind, boardId));
+}
+
+/**
+ * Tasks that entered a done stage on `day` (`YYYY-MM-DD`) in their company's time zone: the day
+ * runs from its midnight there to the next one, so a delivery at 23h30 in São Paulo stays on that
+ * day even though it is the next one in UTC. A task's `entered_stage_at` stays put while it waits
+ * in its done stage, so it is when the task was delivered (board/doneColumns.ts says the same).
+ */
+function deliveredOnDay(db: Db, day: string, boardId: string | undefined): SQL {
+  const companyTimeZone = db
+    .select({ timezone: companies.timezone })
+    .from(companies)
+    .where(eq(companies.id, tasks.companyId));
+  const dayStarts = sql`(${day}::date)::timestamp at time zone (${companyTimeZone})`;
+  const nextDayStarts = sql`(${day}::date + 1)::timestamp at time zone (${companyTimeZone})`;
+  return and(
+    inStagesOfKind(db, 'done', boardId),
+    gte(tasks.enteredStageAt, dayStarts),
+    lt(tasks.enteredStageAt, nextDayStarts),
+  )!;
+}
+
+/**
+ * `stageKind` and `deliveredOn` together keep a task of either: Ajustar horas lists the open tasks
+ * and, when asked, those delivered on the day being adjusted. Either alone keeps only its own.
+ */
+function stageConditions(
+  db: Db,
+  filters: TaskFilters,
+  boardId: string | undefined,
+): SQL | undefined {
+  const ofKind =
+    filters.stageKind === undefined ? undefined : inStagesOfKind(db, filters.stageKind, boardId);
+  const delivered =
+    filters.deliveredOn === undefined
+      ? undefined
+      : deliveredOnDay(db, filters.deliveredOn, boardId);
+  if (ofKind !== undefined && delivered !== undefined) return or(ofKind, delivered);
+  return ofKind ?? delivered;
 }
 
 /** The ids of the stages of this kind, of one board or of every board, as a subquery. */
@@ -203,7 +243,9 @@ export function taskFilterConditions(
   const conditions: (SQL | undefined)[] = [];
   // Eu's sub-tabs ask for one person's tasks of a stage kind: the kind is also checked among that
   // person's task ids, in the indexes, so their delivered history is not read (migration 0010).
-  const kind = filters.stageKind;
+  // With `deliveredOn` some delivered tasks belong in the list too, so their ids are all kept here
+  // and `stageConditions` picks among them.
+  const kind = filters.deliveredOn === undefined ? filters.stageKind : undefined;
   if (filters.createdBy !== undefined) {
     conditions.push(createdByPerson(db, filters.createdBy, kind));
   }
@@ -216,9 +258,7 @@ export function taskFilterConditions(
       .where(inArray(taskFollowers.userId, filters.followerIds));
     conditions.push(inArray(tasks.id, followedTaskIds));
   }
-  if (filters.stageKind !== undefined) {
-    conditions.push(inStagesOfKind(db, filters.stageKind, boardId));
-  }
+  conditions.push(stageConditions(db, filters, boardId));
   if (filters.assignedTo !== undefined) {
     conditions.push(assignedToAnyOf(db, [filters.assignedTo], kind));
   }

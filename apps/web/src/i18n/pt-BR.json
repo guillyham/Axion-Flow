@@ -2128,6 +2128,7 @@
         "label": "Buscar tarefa",
         "placeholder": "Buscar por número ou nome"
       },
+      "deliveredThatDay": "Mostrar as feitas no dia atual",
       "undo": "Desfazer o ajuste da tarefa {{number}}",
       "add": "Adicionar horas na tarefa {{number}}",
       "addTitle": "Adicionar horas",
