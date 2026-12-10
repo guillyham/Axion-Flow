@@ -547,9 +547,9 @@ export const EyeOffIcon = () => (
   </Icon>
 );
 
-/** A warning next to an error message (the login's wrong password). */
-export const AlertIcon = () => (
-  <Icon size={16}>
+/** A warning next to an error message (the login's wrong password), or time off ahead (Equipes). */
+export const AlertIcon = ({ size = 16 }: { size?: number }) => (
+  <Icon size={size}>
     <circle cx="8" cy="8" r="6.25" />
     <path d="M8 4.75v3.75" />
     <path d="M8 11.1v.01" />

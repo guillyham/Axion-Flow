@@ -73,11 +73,9 @@ test('Equipes can open capacity even when the person has no current sprint', asy
   await postJson(page, `/api/v1/teams/${team.id}/members`, { userId: person.id });
   await page.goto('/equipes');
   const section = page.getByRole('region', { name: 'Capacity empty state', exact: true });
-  const capacity = section
-    .getByRole('row')
-    .filter({ hasText: person.name })
-    .getByRole('button', { name: /^Capacidade de / });
-  await expect(capacity).toContainText(/livres/);
+  const row = section.getByRole('row').filter({ hasText: person.name });
+  const capacity = row.getByRole('button', { name: /^Capacidade de / });
+  await expect(row.locator('.capacity-bar__text')).toContainText(/livres/);
   await capacity.click();
   const dialog = page.getByRole('dialog', { name: 'Capacidade', exact: true });
   await expect(dialog.getByRole('region', { name: 'Semana atual', exact: true })).toContainText(

@@ -1,11 +1,12 @@
 // A small (?) beside a label that holds the longer explanation, so the form itself keeps one short
 // line. It opens on hover or keyboard focus, Esc closes it, and it is the button's description for
 // screen readers. Used by the new-task form, Meu perfil's preferences and Relatórios' Criar novo.
+// `Hint` is the same bubble on another marker: Equipes' "!" for time off ahead.
 //
 // The bubble is fixed to the screen beside its (?) and kept inside the window (useScreenPlacement),
 // like every floating list: centred under a (?) near the window's edge it was cut off (owner,
 // 2026-12-04), and a dialog's scrolling body would clip it too.
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useScreenPlacement } from './useScreenPlacement.js';
 
@@ -14,6 +15,29 @@ const BUBBLE_GAP = 6;
 
 export function HelpTip({ field, text }: { field: string; text: string }) {
   const { t } = useTranslation();
+  return (
+    <Hint label={t('app.helpLabel', { field })} text={text}>
+      ?
+    </Hint>
+  );
+}
+
+/**
+ * A small button showing `children` (a "?", an icon) whose bubble holds `text`; `label` names the
+ * button for screen readers, which read `text` as its description.
+ */
+export function Hint({
+  label,
+  text,
+  className,
+  children,
+}: {
+  label: string;
+  text: string;
+  /** Added to `help-tip`, for a marker drawn differently from the (?). */
+  className?: string;
+  children: ReactNode;
+}) {
   const tipId = useId();
   const [isOpen, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -27,7 +51,7 @@ export function HelpTip({ field, text }: { field: string; text: string }) {
 
   return (
     <span
-      className="help-tip"
+      className={className ? `help-tip ${className}` : 'help-tip'}
       data-open={isOpen || undefined}
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
@@ -39,10 +63,10 @@ export function HelpTip({ field, text }: { field: string; text: string }) {
         type="button"
         ref={button}
         className="help-tip__button"
-        aria-label={t('app.helpLabel', { field })}
+        aria-label={label}
         aria-describedby={tipId}
       >
-        ?
+        {children}
       </button>
       <span
         className="help-tip__bubble"

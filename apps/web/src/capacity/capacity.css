@@ -910,24 +910,39 @@
   font-size: var(--text-md);
   line-height: 1.5;
 }
-/* Equipes › Capacidade: a compact allocated-against-available bar, the overload in warning. */
+/* Equipes › Capacidade: a compact allocated-against-available bar, the overload in warning. The
+   bar's button (CapacityMeter.tsx) stretches its click area and focus ring over the whole cell, so
+   the time-off "!" beside the hours stays a separate control, painted above it. */
 .capacity-cell {
-  display: block;
+  position: relative;
   width: 100%;
   min-width: 168px;
   max-width: 260px;
   padding: var(--space-2) 0;
+  cursor: pointer;
+}
+.capacity-bar__open {
+  display: block;
+  width: 100%;
+  padding: 0;
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
-  text-align: left;
   cursor: pointer;
 }
-.capacity-cell:focus-visible {
+.capacity-bar__open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sm);
+}
+.capacity-bar__open:focus-visible {
+  outline: none;
+}
+.capacity-bar__open:focus-visible::after {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
-  border-radius: var(--radius-sm);
 }
 .capacity-cell__content {
   display: grid;
@@ -940,7 +955,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.capacity-cell:hover .capacity-bar__text {
+/* Not over the time-off "!": a click there shows its hint, not the person's capacity. */
+.capacity-cell:hover:not(:has(.capacity-bar__time-off-hint:hover)) .capacity-bar__text {
   color: var(--color-link);
 }
 .capacity-bar {
@@ -976,6 +992,28 @@
 }
 .capacity-bar[data-over='true'] .capacity-bar__text {
   color: var(--color-warning);
+}
+/* Time off ahead: a "!" after the hours, its dates in the hint (owner, 2026-12-10). Positioned
+   after the bar's button in the page, so it paints, and takes the pointer, above its click area. */
+.capacity-bar__time-off-hint {
+  vertical-align: -2px;
+}
+.capacity-bar__time-off-hint .help-tip__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--color-warning);
+  cursor: help;
+}
+.capacity-bar__time-off-hint .help-tip__button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+/* Above the next rows' markers, which come later in the page. */
+.capacity-bar__time-off-hint .help-tip__bubble {
+  z-index: 2;
+  white-space: normal;
 }
 .capacity-week,
 .capacity-person-view {
