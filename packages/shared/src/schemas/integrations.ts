@@ -47,7 +47,8 @@ export const WEBHOOK_EVENT_TYPES = eventTypes.filter((type) =>
 const webhookEvents = z
   .array(z.enum(WEBHOOK_EVENT_TYPES))
   .min(1)
-  .max(64)
+  // Every event once at most: the limit grows with the list.
+  .max(WEBHOOK_EVENT_TYPES.length)
   .transform((types) => [...new Set(types)].sort());
 export const createWebhookBody = z.strictObject({
   name: nameInput,

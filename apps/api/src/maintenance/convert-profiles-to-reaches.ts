@@ -128,15 +128,34 @@ const sameReaches = (a: object, b: object) =>
 type ProfileToConvert = { id: string; companyId: string };
 
 /**
+ * What a conversion did: the ids of the profiles whose switches changed and, among them, how many
+ * took each of the two changes the owner accepted (see the top).
+ */
+export type ConversionResult = {
+  changedProfileIds: string[];
+  /** Edited only others' tasks, and now their own too. */
+  gainedOwnTasks: number;
+  /** Adjusted others' hours, and no longer do. */
+  lostAdjustingOthersTime: number;
+};
+
+const nothingConverted = (): ConversionResult => ({
+  changedProfileIds: [],
+  gainedOwnTasks: 0,
+  lostAdjustingOthersTime: 0,
+});
+
+/**
  * Converts one profile. Writes its grants and one event only when what it holds changes; marks it
- * converted either way. Returns whether it changed.
+ * converted either way. Adds what it did to `result`.
  */
 async function convertProfile(
   tx: Tx,
   now: Date,
   io: CommandIO,
   profile: ProfileToConvert,
-): Promise<boolean> {
+  result: ConversionResult,
+): Promise<void> {
   const rows = await tx
     .select({ key: permissionProfileGrants.permissionKey, reach: permissionProfileGrants.reach })
     .from(permissionProfileGrants)
@@ -152,7 +171,7 @@ async function convertProfile(
       .update(permissionProfiles)
       .set({ hasReaches: true })
       .where(eq(permissionProfiles.id, profile.id));
-    return false;
+    return;
   }
 
   await writeGrants(tx, profile, converted, now);
@@ -176,17 +195,21 @@ async function convertProfile(
       },
     },
   });
-  return true;
+
+  const held = new Set(rows.map((row) => row.key));
+  result.changedProfileIds.push(profile.id);
+  if (held.has('tasks.edit_others') && !held.has('tasks.work_on_own')) result.gainedOwnTasks += 1;
+  if (held.has('time.adjust_others')) result.lostAdjustingOthersTime += 1;
 }
 
 /**
  * Converts every profile of the actor's company not yet converted, except Administrador and
- * read-only ones. Only the system runs it. Returns the ids of the profiles whose switches changed.
+ * read-only ones. Only the system runs it.
  */
 export const convertProfilesToReaches = defineCommand({
   name: 'permissionProfiles.convertToReaches',
   input: z.strictObject({}),
-  async run(tx, ctx, _input, io): Promise<string[]> {
+  async run(tx, ctx, _input, io): Promise<ConversionResult> {
     if (ctx.actor.kind !== 'system') throw new AppError('forbidden', 403);
     const profiles = await tx
       .select({ id: permissionProfiles.id, companyId: permissionProfiles.companyId })
@@ -202,18 +225,19 @@ export const convertProfilesToReaches = defineCommand({
       .orderBy(permissionProfiles.id)
       .for('update');
 
-    const changed: string[] = [];
-    for (const profile of profiles) {
-      if (await convertProfile(tx, ctx.now, io, profile)) changed.push(profile.id);
-    }
-    return changed;
+    const result = nothingConverted();
+    for (const profile of profiles) await convertProfile(tx, ctx.now, io, profile, result);
+    return result;
   },
 });
 
-/** Runs `convertProfilesToReaches` for every company. Returns the ids of the profiles changed. */
-export async function convertProfilesOfEveryCompany(db: Db, now = new Date()): Promise<string[]> {
+/** Runs `convertProfilesToReaches` for every company. Returns what it did in all of them. */
+export async function convertProfilesOfEveryCompany(
+  db: Db,
+  now = new Date(),
+): Promise<ConversionResult> {
   const everyCompany = await db.select({ id: companies.id }).from(companies);
-  const changed: string[] = [];
+  const total = nothingConverted();
   for (const company of everyCompany) {
     const { result } = await executeCommand(
       db,
@@ -221,7 +245,9 @@ export async function convertProfilesOfEveryCompany(db: Db, now = new Date()): P
       convertProfilesToReaches,
       {},
     );
-    changed.push(...result);
+    total.changedProfileIds.push(...result.changedProfileIds);
+    total.gainedOwnTasks += result.gainedOwnTasks;
+    total.lostAdjustingOthersTime += result.lostAdjustingOthersTime;
   }
-  return changed;
+  return total;
 }

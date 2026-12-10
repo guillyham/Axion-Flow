@@ -37,6 +37,7 @@ import {
   canSeeBoardOfTask,
   canSeeClientsAndProjects,
   canSeeTask,
+  canSeeArchivedJustificationReasons,
   canSeeJustificationReasons,
   canSeeTags,
   canSeeTaskTypes,
@@ -1212,6 +1213,24 @@ describe('task types', () => {
     '%s: may list its company justification reasons, as for task types',
     async (who) => {
       expect(await canSeeJustificationReasons(db, actors[who])).toBe(seeTypes.includes(who));
+    },
+  );
+  // Nobody here has the switch but administrators; with it, routes/justification-reasons.test.ts.
+  const keepTheList: ActorName[] = [
+    'admin',
+    'otherAdmin',
+    'serviceBoth',
+    'otherService',
+    'system',
+    'importer',
+    'rule',
+  ];
+  test.each(actorNames)(
+    '%s: may list its archived justification reasons only when it keeps the list',
+    async (who) => {
+      expect(await canSeeArchivedJustificationReasons(db, actors[who])).toBe(
+        keepTheList.includes(who),
+      );
     },
   );
 });

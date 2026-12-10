@@ -47,10 +47,8 @@ describe('the catalogue', () => {
     expect(tempo.permissions).toEqual(['time.adjust_own', 'time.see_others', 'time.justify_days']);
   });
 
-  it('lists every switch once, but the company rules, which do nothing', () => {
-    expect([...permissionKeys()].sort()).toEqual(
-      permissionKeyList.filter((key) => key !== 'automations.company_rules').sort(),
-    );
+  it('lists every switch once', () => {
+    expect([...permissionKeys()].sort()).toEqual([...permissionKeyList].sort());
   });
 });
 

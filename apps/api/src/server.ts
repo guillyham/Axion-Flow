@@ -26,8 +26,19 @@ async function main(): Promise<void> {
     const repaired = await alignRolesOfEveryCompany(db);
     if (repaired > 0) app.log.info({ repaired }, 'roles put back in step with their profiles');
     const converted = await convertProfilesOfEveryCompany(db);
-    if (converted.length > 0) {
-      app.log.info({ profileIds: converted }, 'permission profiles converted to reaches');
+    if (converted.changedProfileIds.length > 0) {
+      const { changedProfileIds, gainedOwnTasks, lostAdjustingOthersTime } = converted;
+      app.log.info({ profileIds: changedProfileIds }, 'permission profiles converted to reaches');
+      // The only two things the conversion changes in what a profile allows: said on their own, so
+      // whoever installs the version knows whom to tell.
+      app.log.info(
+        { profiles: gainedOwnTasks },
+        'of those, profiles that edited only the tasks of others and now edit their own too',
+      );
+      app.log.info(
+        { profiles: lostAdjustingOthersTime },
+        'of those, profiles that no longer adjust the hours of others',
+      );
     }
   } catch (error) {
     await db.$client.end();

@@ -295,7 +295,7 @@ test('the built-in profiles are converted too; Administrador and read-only ones 
   // As stored before reaches: the built-in profiles not yet converted.
   await db.update(permissionProfiles).set({ hasReaches: false });
 
-  const changed = await convertProfilesOfEveryCompany(db, now);
+  const { changedProfileIds: changed } = await convertProfilesOfEveryCompany(db, now);
 
   expect(await storedGrants(idOf('member'))).toEqual([
     ...ADMINISTERED_BOARD_LINES,
@@ -348,6 +348,19 @@ test('the event of an edit-others-only profile names what changed, by the system
   });
 });
 
+test('the two accepted changes are counted apart, each only for the profiles that take it', async () => {
+  const onlyOthersTasks = await oldProfile(['tasks.edit_others']);
+  const everyTask = await oldProfile(['tasks.work_on_own', 'tasks.edit_others']);
+  const othersTime = await oldProfile(['time.adjust_others']);
+  const othersTimeToo = await oldProfile(['tasks.work_on_own', 'time.adjust_others']);
+
+  expect(await convertProfilesOfEveryCompany(db, now)).toEqual({
+    changedProfileIds: [onlyOthersTasks, everyTask, othersTime, othersTimeToo].sort(),
+    gainedOwnTasks: 1,
+    lostAdjustingOthersTime: 2,
+  });
+});
+
 test('a profile that needs no change is only marked converted, with no event', async () => {
   const profileId = await oldProfile(
     [
@@ -365,7 +378,7 @@ test('a profile that needs no change is only marked converted, with no event', a
     },
   );
 
-  const changed = await convertProfilesOfEveryCompany(db, now);
+  const { changedProfileIds: changed } = await convertProfilesOfEveryCompany(db, now);
 
   expect(changed).not.toContain(profileId);
   expect(await hasReaches(profileId)).toBe(true);
@@ -374,10 +387,15 @@ test('a profile that needs no change is only marked converted, with no event', a
 
 test('running it again changes nothing and writes no second event', async () => {
   const profileId = await oldProfile(['tasks.work_on_own', 'time.adjust_others']);
-  expect(await convertProfilesOfEveryCompany(db, now)).toContain(profileId);
+  const firstRun = await convertProfilesOfEveryCompany(db, now);
+  expect(firstRun.changedProfileIds).toContain(profileId);
   const afterFirstRun = await storedGrants(profileId);
 
-  expect(await convertProfilesOfEveryCompany(db, now)).toEqual([]);
+  expect(await convertProfilesOfEveryCompany(db, now)).toEqual({
+    changedProfileIds: [],
+    gainedOwnTasks: 0,
+    lostAdjustingOthersTime: 0,
+  });
 
   expect(await storedGrants(profileId)).toEqual(afterFirstRun);
   expect(await updatedEvents(profileId)).toHaveLength(1);

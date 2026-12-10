@@ -96,8 +96,11 @@ function actorsOwnReach(holder: PermissionHolder): (key: PermissionKey) => Permi
 
 const keysOf = (grants: readonly Grant[]) => grants.map((grant) => grant.key);
 
-/** The two sides of a grants change, as events carry them: the keys, and the reaches when any. */
-function grantFields(grants: readonly Grant[]): { grants: PermissionKey[]; reaches?: Reaches } {
+/** Grants as events carry them: the keys, and the reaches when there is any. */
+export function grantFields(grants: readonly Grant[]): {
+  grants: PermissionKey[];
+  reaches?: Reaches;
+} {
   const reaches = reachesByKey(grants);
   return Object.keys(reaches).length === 0
     ? { grants: keysOf(grants) }

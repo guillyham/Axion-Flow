@@ -817,6 +817,21 @@ export function canSeeJustificationReasons(db: Queryable, actor: Actor): Promise
 }
 
 /**
+ * Whether the actor may also list the archived reasons: whoever keeps the list, so people whose
+ * profile has `lists.justification_reasons`, service tokens that may write it, our own code.
+ */
+export async function canSeeArchivedJustificationReasons(
+  db: Queryable,
+  actor: Actor,
+): Promise<boolean> {
+  const user = userOf(actor);
+  if (actor.kind !== 'user') return isTrue(db, companyWide(db, actor, 'admin'));
+  if (!user) return false;
+  const holder = await permissionsOfUser(db, actor.companyId, user.id);
+  return holder !== null && can(holder, 'lists.justification_reasons');
+}
+
+/**
  * Whether the actor may see the company's permission profiles and who is bound to each (spec
  * §23): people whose profile manages profiles or binds them to people; service tokens with
  * `read:all`; our own code. Everyone else gets a 404, and sees only their own profile (`/auth/me`).

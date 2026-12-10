@@ -54,6 +54,14 @@ test('what is delivered is about these entities only, the ones a bot can read ag
   ]);
 });
 
+test('a webhook may ask for every event at once, and for no more entries than that', () => {
+  const body = { name: 'Tudo', url: 'https://receiver.example/hook', botUserId: 'A'.repeat(26) };
+  const accepts = (types: string[]) =>
+    createWebhookBody.safeParse({ ...body, eventTypes: types }).success;
+  expect(accepts(WEBHOOK_EVENT_TYPES)).toBe(true);
+  expect(accepts([...WEBHOOK_EVENT_TYPES, 'task.updated'])).toBe(false);
+});
+
 test('a webhook cannot be asked for an event that is never delivered', () => {
   const body = { name: 'Horas', url: 'https://receiver.example/hook', botUserId: 'A'.repeat(26) };
   const accepts = (type: string) =>

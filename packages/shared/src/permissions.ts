@@ -49,7 +49,6 @@ export const permissionKeyList = [
   'reports.custom',
   'integrations.api_tokens',
   'integrations.webhooks',
-  'automations.company_rules',
 ] as const;
 
 export type PermissionKey = (typeof permissionKeyList)[number];

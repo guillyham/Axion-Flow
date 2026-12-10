@@ -17,10 +17,10 @@ import type { PermissionHolder, PermissionKey } from './permissions.js';
 
 const nobody = { isAdministrator: false, permissions: [], reaches: {} };
 
-test('every key is in exactly one group of Perfis, but the company rules, which do nothing', () => {
+test('the catalogue has 31 keys, each in exactly one group of Perfis', () => {
+  expect(permissionKeyList).toHaveLength(31);
   const grouped = PERMISSION_GROUPS.flatMap((group) => [...group.permissions]);
-  const shown = permissionKeyList.filter((key) => key !== 'automations.company_rules');
-  expect([...grouped].sort()).toEqual([...shown].sort());
+  expect(grouped.sort()).toEqual([...permissionKeyList].sort());
 });
 
 test('keys are readable English: area.action in snake_case', () => {

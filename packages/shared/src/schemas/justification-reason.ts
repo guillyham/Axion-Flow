@@ -21,10 +21,12 @@ export function isOtherReason(name: string): boolean {
   return ignoringCaseAndAccents.compare(name.trim(), OTHER_REASON) === 0;
 }
 
-const reasonNameInput = textInput({ max: JUSTIFICATION_REASON_MAX }).refine(
-  (name) => !isOtherReason(name),
-  { error: `"${OTHER_REASON}" is always offered: it cannot be one of the company's reasons` },
-);
+/** A reason's text, in the list and on a justified day alike: cleaned, then counted. */
+export const reasonTextInput = textInput({ max: JUSTIFICATION_REASON_MAX });
+
+const reasonNameInput = reasonTextInput.refine((name) => !isOtherReason(name), {
+  error: `"${OTHER_REASON}" is always offered: it cannot be one of the company's reasons`,
+});
 
 export const justificationReasonResponse = z.object({
   id: z.string(),
@@ -38,7 +40,7 @@ export const justificationReasonResponse = z.object({
 });
 export type JustificationReasonResponse = z.infer<typeof justificationReasonResponse>;
 
-/** The active reasons in their order, then the archived ones by name when asked for. Not paged. */
+/** The active reasons in their order; when asked for, the archived ones after them. Not paged. */
 export const justificationReasonListResponse = z.object({
   items: z.array(justificationReasonResponse),
 });

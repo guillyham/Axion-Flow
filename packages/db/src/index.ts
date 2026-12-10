@@ -45,6 +45,7 @@ export {
   canSeeIntegrationBot,
   canSeeWebhook,
   canSeeDeletedTaskNotice,
+  canSeeArchivedJustificationReasons,
   canSeeJustificationReasons,
   canSeeTags,
   canSeeTask,

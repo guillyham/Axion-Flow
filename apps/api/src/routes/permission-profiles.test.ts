@@ -1,7 +1,7 @@
 // Permission profiles (spec §23) through `/api/v1/permission-profiles` and `/auth/me`: the
 // built-in profiles every company starts with, creating, copying, editing, deleting and binding
 // profiles, the safety rules, the events each change writes, and a change applying at once.
-import { events, type Db } from '@rr/db';
+import { events, permissionProfileGrants, type Db } from '@rr/db';
 import {
   DEFAULT_GRANTS,
   newId,
@@ -286,6 +286,35 @@ describe('creating and copying', () => {
       grants: ['tarefas.create'],
     });
     expect(res.status).toBe(400);
+  });
+
+  test('the key of company rules, gone from the catalogue, is unknown too: 400', async () => {
+    const created = await call('admin', 'POST', '/permission-profiles', {
+      name: unique('Regras da empresa'),
+      grants: ['automations.company_rules'],
+    });
+    expect(created.status).toBe(400);
+    const profile = await ok('admin', 'POST', '/permission-profiles', { name: unique('Cópia') });
+    const edited = await call('admin', 'PATCH', `/permission-profiles/${profile.id}`, {
+      grants: ['lists.tags', 'automations.company_rules'],
+    });
+    expect(edited.status).toBe(400);
+  });
+
+  test('a stored grant of company rules is left out of the profile and of what it allows', async () => {
+    const { profile, cookie } = await personWith(['lists.tags']);
+    await db.insert(permissionProfileGrants).values({
+      profileId: profile.id,
+      companyId: admin.companyId,
+      permissionKey: 'automations.company_rules',
+      createdAt: new Date(),
+    });
+
+    const listed = (await profiles()).find(({ id }) => id === profile.id);
+    const me = await app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: { cookie } });
+
+    expect(listed.grants).toEqual(['lists.tags']);
+    expect(me.json().profile.permissions).toEqual(['lists.tags']);
   });
 });
 

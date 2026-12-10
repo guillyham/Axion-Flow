@@ -1,7 +1,11 @@
 // `/justification-reasons`: the company's Motivos de justificativa, offered to every signed-in
 // person in Eu › Ajustar › Justificar o dia and kept in Configurações by people with
 // `lists.justification_reasons`.
-import { canSeeJustificationReasons, justificationReasons } from '@rr/db';
+import {
+  canSeeArchivedJustificationReasons,
+  canSeeJustificationReasons,
+  justificationReasons,
+} from '@rr/db';
 import {
   AppError,
   createJustificationReasonBody,
@@ -24,7 +28,7 @@ import {
   updateJustificationReason,
   type JustificationReasonRow,
 } from '../commands/justification-reasons.js';
-import { assertCan } from '../commands/permissions.js';
+import { missingPermission } from '../commands/permissions.js';
 import { errorResponse } from '../http/errors.js';
 
 function toResponse(reason: JustificationReasonRow): JustificationReasonResponse {
@@ -74,7 +78,9 @@ export const justificationReasonRoutes: FastifyPluginAsyncZod<RouteDeps> = async
       const actor = requireActor(request);
       if (!(await canSeeJustificationReasons(db, actor))) throw new AppError('not_found', 404);
       const { includeArchived } = request.query;
-      if (includeArchived) await assertCan(db, actor, 'lists.justification_reasons');
+      if (includeArchived && !(await canSeeArchivedJustificationReasons(db, actor))) {
+        throw missingPermission('lists.justification_reasons');
+      }
       const rows = await db
         .select()
         .from(justificationReasons)

@@ -50,6 +50,7 @@ async function defaultReadOnlyProfile(tx: Tx, actor: Actor, now: Date, emit: Emi
     description: 'Consulta dados sem alterar tarefas ou configurações.',
     builtInRole: null,
     isReadOnly: true,
+    hasReaches: true,
     createdAt: now,
     updatedAt: now,
   };

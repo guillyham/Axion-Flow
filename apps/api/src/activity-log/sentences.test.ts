@@ -392,6 +392,40 @@ describe('activity log sentences', () => {
     });
   });
 
+  const renamed = { before: { name: 'Finanças' }, after: { name: 'Financeiro' } };
+
+  test.each([
+    {
+      also: 'its switches',
+      before: { grants: ['tasks.create'] },
+      after: { grants: ['tasks.create', 'tasks.reopen'] },
+      key: 'profileRenamedAndGrantsChanged',
+    },
+    {
+      also: 'how far they reach',
+      before: { reaches: { 'tasks.edit': 'all' } },
+      after: { reaches: { 'tasks.edit': 'team' } },
+      key: 'profileRenamedAndReachesChanged',
+    },
+  ])('a profile renamed while changing $also says both', ({ before, after, key }) => {
+    const description = profileChange({
+      before: { ...renamed.before, ...before },
+      after: { ...renamed.after, ...after },
+    });
+
+    expect(description).toEqual({ key, values: { from: 'Finanças', to: 'Financeiro' } });
+    expect(pt.activityLog.description).toHaveProperty(key);
+  });
+
+  test('a profile renamed and described again says only that it was renamed', () => {
+    const description = profileChange({
+      before: { ...renamed.before, description: '' },
+      after: { ...renamed.after, description: 'Cuida das contas' },
+    });
+
+    expect(description.key).toBe('profileRenamed');
+  });
+
   test('a profile the system converted to reaches says so, whatever the conversion changed', () => {
     const replacedSwitch = profileChange({
       reason: 'reach_conversion',

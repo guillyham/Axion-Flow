@@ -4,12 +4,12 @@ import {
   nameInput,
   BUILT_IN_PROFILES,
   permissionKeyList,
-  reachesByKey,
   type Actor,
   type BuiltInRole,
 } from '@rr/shared';
 import { z } from 'zod';
 import { defineCommand } from './bus.js';
+import { grantFields } from './permission-profiles.js';
 
 /**
  * The actor for work nobody is logged in for (the seed script, later the scheduler).
@@ -58,8 +58,10 @@ export const createCompany = defineCommand({
     // Every company starts with the four built-in permission profiles (spec §23).
     const profileIds = await insertBuiltInProfiles(tx, company.id, ctx.now);
     for (const [role, profileId] of Object.entries(profileIds)) {
-      const grants = defaultGrantsOf(role as BuiltInRole);
-      const reaches = reachesByKey(grants);
+      const granted =
+        role === 'admin'
+          ? { grants: [...permissionKeyList] }
+          : grantFields(defaultGrantsOf(role as BuiltInRole));
       io.emit({
         type: 'permission_profile.created',
         entityType: 'permission_profile',
@@ -67,8 +69,7 @@ export const createCompany = defineCommand({
         payload: {
           after: {
             ...BUILT_IN_PROFILES[role as BuiltInRole],
-            grants: role === 'admin' ? [...permissionKeyList] : grants.map((grant) => grant.key),
-            ...(Object.keys(reaches).length === 0 ? {} : { reaches }),
+            ...granted,
             builtInRole: role as BuiltInRole,
           },
         },

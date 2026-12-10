@@ -63,10 +63,11 @@ export const peopleSentences: SentenceBuilders<PeopleTypes> = {
       return sentence('profileConverted', { profile: context.name('profile', context.entityId) });
     }
     if (changed.has('name')) {
-      return sentence('profileRenamed', {
-        from: payload.before.name ?? null,
-        to: payload.after.name ?? null,
-      });
+      const names = { from: payload.before.name ?? null, to: payload.after.name ?? null };
+      // What people may do weighs more than the name, so a rename never hides it.
+      if (changed.has('grants')) return sentence('profileRenamedAndGrantsChanged', names);
+      if (changed.has('reaches')) return sentence('profileRenamedAndReachesChanged', names);
+      return sentence('profileRenamed', names);
     }
     const profile = context.name('profile', context.entityId);
     if (changed.has('grants')) return sentence('profileGrantsChanged', { profile });

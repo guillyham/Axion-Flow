@@ -13,7 +13,11 @@
 -- Views: report_permission_profiles shows the reach in words after each key, such as
 --   `tasks.delete (da equipe)`, and report_activity_log lists those reasons too. Same columns, so
 --   both are replaced in place, keeping the read-only user's access. New:
---   report_justification_reasons.
+--   report_justification_reasons. Run `pnpm report-reader` after migrating: until then the
+--   read-only user has no access to that new view.
+-- Locks: `events` and the permission tables stay locked until the migration commits, while
+--   events_activity_log_idx is rebuilt (a few seconds for each million events). The app waits
+--   meanwhile, so migrate at a quiet time.
 ALTER TABLE "permission_profile_grants" ADD COLUMN "reach" varchar(16) COLLATE rr_ci;--> statement-breakpoint
 ALTER TABLE "permission_profile_grants" ADD CONSTRAINT "permission_profile_grants_reach_check" CHECK ("permission_profile_grants"."reach" in ('own', 'team', 'all', 'administered'));
 --> statement-breakpoint
