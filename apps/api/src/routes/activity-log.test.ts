@@ -194,6 +194,17 @@ describe('GET /activity-log', () => {
     expect(bySystem.body.items[0].actor).toEqual({ kind: 'system', name: null });
   });
 
+  test('what the Runrun.it import wrote is left out, total included', async () => {
+    const before = await logOf();
+    const byImport = await insertEvent({ actorType: 'importer', occurredAt: new Date() });
+
+    const after = await logOf();
+    expect(after.body.items.map((item: any) => item.id)).not.toContain(byImport);
+    expect(after.body.total).toBe(before.body.total);
+    const bySystem = await logOf('?actor=system');
+    expect(bySystem.body.items.map((item: any) => item.id)).not.toContain(byImport);
+  });
+
   test('the period is in days of the company time zone, both included', async () => {
     // 02:30 UTC on 1 March is still 28 February in São Paulo (UTC-3).
     const lateEvening = await insertEvent({ occurredAt: new Date('2026-03-01T02:30:00Z') });
@@ -240,19 +251,19 @@ describe('GET /activity-log', () => {
  */
 async function insertEvent(options: {
   occurredAt: Date;
-  actorType?: 'user' | 'system';
+  actorType?: 'user' | 'system' | 'importer';
   name?: string;
 }): Promise<string> {
   const id = newId();
-  const isSystem = options.actorType === 'system';
+  const actorType = options.actorType ?? 'user';
   await db.insert(events).values({
     id,
     companyId: admin.companyId,
     type: 'tag.created',
     entityType: 'tag',
     entityId: newId(),
-    actorType: isSystem ? 'system' : 'user',
-    actorId: isSystem ? 'system' : admin.id,
+    actorType,
+    actorId: actorType === 'user' ? admin.id : actorType,
     payload: { after: { name: options.name ?? 'Cliente VIP', color: null, isArchived: false } },
     occurredAt: options.occurredAt,
   });

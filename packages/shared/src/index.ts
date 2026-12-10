@@ -25,6 +25,7 @@ export {
   ACTIVITY_LOG_SYSTEM_ACTOR,
   activityLogActionOf,
   activityLogActions,
+  activityLogScreenActions,
   activityLogDescription,
   activityLogEntry,
   activityLogQuery,
@@ -831,6 +832,14 @@ export type {
   ProblemReportResponse,
   UpdateErrorGroupBody,
 } from './schemas/error-report.js';
+export {
+  PAGE_FROZEN_MS,
+  SLOW_LOAD_MS,
+  SLOW_LOAD_REPORTS_PER_MINUTE,
+  SLOW_LOADS_PER_REPORT,
+  slowLoadsBody,
+} from './schemas/slow-load.js';
+export type { SlowLoad, SlowLoadsBody } from './schemas/slow-load.js';
 export {
   EMAIL_ADDRESS_MAX,
   emailProblemCodes,

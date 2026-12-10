@@ -25,6 +25,8 @@ export const testConfig: Config = {
   filesDir: join(tmpdir(), 'rr-test-files'),
   // Never written either: `buildTestApp` gives each app a temporary folder for the import.
   runrunitDir: join(tmpdir(), 'rr-test-runrunit'),
+  // No lag log unless a test gives it a folder (buildTestApp).
+  lagLogDir: null,
   // A key for tests only (encrypts the SMTP password a test saves); never a real one.
   secretsKey: '0123456789abcdef'.repeat(4),
   previousSecretsKeys: [],
@@ -74,6 +76,8 @@ export async function buildTestApp(
     publicUrl?: string;
     db?: Db;
     secretsKey?: string | null;
+    /** RR_LAG_LOG_DIR; default none. */
+    lagLogDir?: string;
     /** The reporting role's URL, so custom reports can run (REPORT_READER_DATABASE_URL). */
     reportReaderDatabaseUrl?: string;
     /** RR_SMTP_ALLOW_PRIVATE; the tests' default is true (their fake SMTP servers are local). */
@@ -92,6 +96,7 @@ export async function buildTestApp(
     publicUrl: opts.publicUrl ?? testConfig.publicUrl,
     filesDir,
     runrunitDir,
+    lagLogDir: opts.lagLogDir ?? null,
     ...(opts.secretsKey === undefined ? {} : { secretsKey: opts.secretsKey }),
     ...(opts.reportReaderDatabaseUrl === undefined
       ? {}

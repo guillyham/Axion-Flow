@@ -107,6 +107,15 @@ describe('environment and secrets', () => {
     expect(dockerfiles.api).toMatch(/chown node:node [^\n]*\/var\/lib\/rr\/runrunit/);
   });
 
+  test('the lag log outlives the API container, in a volume its user can write', () => {
+    const api = service('api');
+    expect(api).toMatch(/\n\s+RR_LAG_LOG_DIR: \/var\/lib\/rr\/lag-log\n/);
+    expect(api).toMatch(/\n\s+- rr-lag-log:\/var\/lib\/rr\/lag-log\n/);
+    expect(composeKeys).toMatch(/^volumes:[\s\S]*\n {2}rr-lag-log:\n/m);
+    expect(dockerfiles.api).toMatch(/mkdir -p [^\n]*\/var\/lib\/rr\/lag-log/);
+    expect(dockerfiles.api).toMatch(/chown node:node [^\n]*\/var\/lib\/rr\/lag-log/);
+  });
+
   test('each container gets only the secrets it uses', () => {
     const api = environmentOf('api');
     for (const secret of ['DATABASE_URL', 'RR_SECRETS_KEY', 'REPORT_READER_DATABASE_URL'])

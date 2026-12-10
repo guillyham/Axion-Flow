@@ -75,6 +75,7 @@ set `RR_WRITE_REPORTS=true` to save a fresh report (the database-port benchmark 
 | Live updates                         | `apps/api/src/realtime/`, `apps/web/src/live/eventKeys.ts`                                                    |
 | Worker handlers                      | `apps/worker/src/handlers.ts`                                                                                 |
 | Webhook deliveries                   | `apps/worker/src/webhooks.ts`                                                                                 |
+| Lag log                              | `apps/api/src/performance/`, `apps/web/src/performance/slowLoads.ts`                                          |
 | Search and history answers           | `apps/api/src/search/`, `apps/api/src/routes/ask.ts`                                                          |
 | MCP tools                            | `apps/mcp/`                                                                                                   |
 | Importer                             | `apps/api/src/importer/` (synthetic Runrun.it answers in `fixtures/`)                                         |

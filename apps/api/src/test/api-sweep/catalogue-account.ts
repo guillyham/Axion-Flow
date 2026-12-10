@@ -272,6 +272,30 @@ export const accountRoutes: RouteCase[] = [
     outcomes('200 200 200 200 403 200'),
   ),
   route(
+    'POST /api/v1/slow-loads',
+    [api('routes/slow-loads.test.ts')],
+    async () => ({
+      url: '/slow-loads',
+      payload: {
+        page: '/quadros',
+        appBuild: null,
+        inBackground: false,
+        loads: [
+          {
+            kind: 'frozen',
+            path: null,
+            startedMsAgo: 2000,
+            ms: 1500,
+            phases: null,
+            protocol: null,
+            bytes: null,
+          },
+        ],
+      },
+    }),
+    outcomes('204 204 204 204 403 204'),
+  ),
+  route(
     'GET /api/v1/error-groups',
     [api('routes/error-reports.test.ts')],
     async () => ({ url: '/error-groups?status=open' }),

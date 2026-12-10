@@ -17,6 +17,11 @@ export type Config = {
    */
   runrunitDir: string;
   /**
+   * RR_LAG_LOG_DIR: where the API writes the lag log, a line for each slow moment
+   * (apps/api/src/performance/lag-log.ts). Null when unset: nothing is measured or written.
+   */
+  lagLogDir: string | null;
+  /**
    * Key that encrypts secrets stored in the database (the company's SMTP password), 32 bytes as
    * 64 hex characters; null when unset, and then nothing secret can be saved (the API says so).
    */
@@ -143,6 +148,7 @@ const envSchema = z.object({
     .default('development'),
   RR_FILES_DIR: z.string().default('.data/files'),
   RR_RUNRUNIT_DIR: z.string().default('.data/runrunit'),
+  RR_LAG_LOG_DIR: z.string().optional(),
   RR_SECRETS_KEY: z
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, 'must be 64 hexadecimal characters (openssl rand -hex 32)')
@@ -227,6 +233,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     nodeEnv: e.NODE_ENV,
     filesDir: e.RR_FILES_DIR,
     runrunitDir: e.RR_RUNRUNIT_DIR,
+    lagLogDir: e.RR_LAG_LOG_DIR ?? null,
     secretsKey: e.RR_SECRETS_KEY ?? null,
     previousSecretsKeys: e.RR_SECRETS_KEY_PREVIOUS ?? [],
     reportReaderDatabaseUrl: e.REPORT_READER_DATABASE_URL ?? null,

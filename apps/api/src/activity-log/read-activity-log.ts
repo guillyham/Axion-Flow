@@ -15,14 +15,14 @@ import {
   type ActivityLogQuery,
   type ActivityLogResponse,
 } from '@rr/shared';
-import { and, asc, count, desc, eq, gte, inArray, lt, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, lt, ne, sql, type SQL } from 'drizzle-orm';
 import { companyTimeZone } from '../commands/company-time-zone.js';
 import { lookUpNames } from './names.js';
 import type { NameLookup } from './sentence-kit.js';
 import { describeActivity, namesNeededBy, type NameReference } from './sentences.js';
 
 /** Actor kinds that are our own code: the log calls them all "Sistema". */
-const SYSTEM_ACTOR_KINDS = ['system', 'importer', 'rule'];
+const SYSTEM_ACTOR_KINDS = ['system', 'rule'];
 
 type EventRow = {
   id: string;
@@ -41,7 +41,12 @@ function startOfDay(day: string, timeZone: string): SQL {
 
 /** The rows the filters keep, as conditions on `events`. */
 function filtersOf(companyId: string, query: ActivityLogQuery, timeZone: string): SQL {
-  const conditions: SQL[] = [eq(events.companyId, companyId), isActivityLogEvent];
+  const conditions: SQL[] = [
+    eq(events.companyId, companyId),
+    isActivityLogEvent,
+    // An import is thousands of lines that nobody here did (packages/shared/src/activity-log.ts).
+    ne(events.actorType, 'importer'),
+  ];
   if (query.action !== undefined) {
     conditions.push(inArray(events.type, [...ACTIVITY_LOG_ACTIONS[query.action]]));
   }

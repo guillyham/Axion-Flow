@@ -18,6 +18,11 @@ import { isLiveFeedRead, tableRowsReadBy } from '../test/plan-reads.js';
 const TASK_EVENTS = 60_000;
 /** The administrative events among them: what the log lists. */
 const LOG_EVENTS = 300;
+/**
+ * The most a request may read: the log's events once for the page, once for the total (which looks
+ * at who wrote each, to leave the import out) and once for the names of what they are about.
+ */
+const MOST_READ = 3 * LOG_EVENTS;
 
 let t: TestApp;
 let admin: TestUser;
@@ -82,14 +87,14 @@ async function eventsReadBy(query: string): Promise<number> {
 
 test('the first page reads the log events, not the task work', async () => {
   // Before the index: all 60,000 events of the company, for the page and again for the total.
-  expect(await eventsReadBy('')).toBeLessThanOrEqual(2 * LOG_EVENTS);
+  expect(await eventsReadBy('')).toBeLessThanOrEqual(MOST_READ);
 });
 
 test('a later page, oldest first, reads no more than that', async () => {
-  expect(await eventsReadBy('?page=5&sort=oldest')).toBeLessThanOrEqual(2 * LOG_EVENTS);
+  expect(await eventsReadBy('?page=5&sort=oldest')).toBeLessThanOrEqual(MOST_READ);
 });
 
 test('filtered by person, Ação and period, it still reads only log events', async () => {
   const query = `?actor=${admin.id}&action=stageCreated&from=2026-01-05&to=2026-02-10`;
-  expect(await eventsReadBy(query)).toBeLessThanOrEqual(2 * LOG_EVENTS);
+  expect(await eventsReadBy(query)).toBeLessThanOrEqual(MOST_READ);
 });

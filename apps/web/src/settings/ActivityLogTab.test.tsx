@@ -138,6 +138,13 @@ test('filters by Ação and by person go to the server, from the first page', as
   expect(lastQuery()).toMatchObject({ actor: 'system' });
 });
 
+test('Ação offers no "Importação do Runrun.it": the log leaves the import out', async () => {
+  await click(fieldNamed('Ação'));
+  const options = [...document.querySelectorAll('[role="option"]')].map((one) => one.textContent);
+  expect(options).toContain('Apagar tarefa');
+  expect(options).not.toContain('Importação do Runrun.it');
+});
+
 test('the period goes to the server as days', async () => {
   const from = container.querySelector<HTMLInputElement>('input[aria-label="De"]')!;
   await act(async () => {

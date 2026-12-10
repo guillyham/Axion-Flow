@@ -5,10 +5,11 @@
 // The log lists administrative and destructive actions, never the daily work on tasks (moves,
 // edits, comments, time): people, profiles and teams; deleted tasks; boards, stages and access;
 // rules and automations; projects, clients, types, tags and the reasons a day is justified with;
-// company settings and integrations; custom reports; and what the Runrun.it importer brought in.
-// Of the importer's events it lists the company's lists (people, teams, clients, projects, boards,
-// stages, types), never the tasks and comments, which are thousands per run and would bury
-// everything else.
+// company settings and integrations; and custom reports.
+//
+// What the Runrun.it importer wrote is not on the screen (owner, 2026-12-10: "not useful"): an
+// import is thousands of lines that nobody here did. The history keeps them, and spreadsheets
+// still find the company's lists it brought in, under `imported` (`report_activity_log`).
 //
 // Left out on purpose: the board work an ordinary member does all day (sprint participants, the
 // Organizar coluna order), personal settings (preferences, favourites, schedules, time off,
@@ -97,6 +98,10 @@ export type ActivityLogAction = keyof typeof ACTIVITY_LOG_ACTIONS;
 /** An event type the log lists. */
 export type ActivityLogEventType = (typeof ACTIVITY_LOG_ACTIONS)[ActivityLogAction][number];
 export const activityLogActions = Object.keys(ACTIVITY_LOG_ACTIONS) as ActivityLogAction[];
+/** The actions the screen offers as a filter: all but the import's, whose events it leaves out. */
+export const activityLogScreenActions = activityLogActions.filter(
+  (action) => action !== 'imported',
+);
 
 /** Every event type the log lists, in the order of the actions. */
 export const ACTIVITY_LOG_EVENT_TYPES: readonly ActivityLogEventType[] =
@@ -142,7 +147,7 @@ export type ActivityLogQuery = z.infer<typeof activityLogQuery>;
 
 /**
  * Who did it: a person or bot by name, an integration's API token by name, or our own code
- * (`system`: the importer, a board rule, a repair). `name` is null when the name is lost.
+ * (`system`: a board rule, a repair). `name` is null when the name is lost.
  */
 const activityLogActor = z.object({
   kind: z.enum(['person', 'integration', 'system']),

@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { installErrorCapture, reportApiFailure } from './errors/capture.js';
 import { AppErrorBoundary } from './errors/ErrorScreen.js';
 import { errorReporter } from './errors/reporter.js';
+import { installSlowLoadReports } from './performance/slowLoads.js';
 import './i18n/index.js';
 import { createAppQueryClient } from './queryClient.js';
 import { createAppRouter } from './router.js';
@@ -51,6 +52,8 @@ import './styles/api-wiki.css';
 
 // Everything that goes wrong in the browser goes to the error registry (errors/), by itself.
 installErrorCapture(errorReporter);
+// And the loads people felt as slow go to the server's lag log.
+installSlowLoadReports();
 const reportFailedCall = (error: unknown) => {
   reportApiFailure(errorReporter, error);
 };
