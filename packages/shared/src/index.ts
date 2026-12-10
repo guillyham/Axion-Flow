@@ -16,6 +16,27 @@ export type { Config } from './config.js';
 export { AppError, appErrorCodes, appErrorStatus } from './errors.js';
 export type { AppErrorCode } from './errors.js';
 export { eventPayloads, eventTypes, isEventType } from './events.js';
+export {
+  ACTIVITY_LOG_ACTIONS,
+  ACTIVITY_LOG_CHANGED_FIELDS,
+  ACTIVITY_LOG_EVENT_TYPES,
+  ACTIVITY_LOG_PAGE_SIZE,
+  ACTIVITY_LOG_SYSTEM_ACTOR,
+  activityLogActionOf,
+  activityLogActions,
+  activityLogDescription,
+  activityLogEntry,
+  activityLogQuery,
+  activityLogResponse,
+} from './activity-log.js';
+export type {
+  ActivityLogAction,
+  ActivityLogDescription,
+  ActivityLogEntry,
+  ActivityLogEventType,
+  ActivityLogQuery,
+  ActivityLogResponse,
+} from './activity-log.js';
 export type { EventPayload, EventType, StoredEvent } from './events.js';
 export { newId } from './ids.js';
 export {

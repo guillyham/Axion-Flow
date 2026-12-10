@@ -127,6 +127,13 @@
       "when": 1796914041110,
       "tag": "0017_task_chain_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796918534427,
+      "tag": "0018_activity_log",
+      "breakpoints": true
     }
   ]
 }

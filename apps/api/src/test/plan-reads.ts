@@ -55,16 +55,30 @@ function tableRowsRead(node: PlanNode, table: string): number {
   return own + (node.Plans ?? []).reduce((sum, child) => sum + tableRowsRead(child, table), 0);
 }
 
-/** Rows of `table` the read statements `action` sends take from that table, all together. */
+/**
+ * The live feed's reads of new events (apps/api/src/realtime/feed.ts), which run in the
+ * background while a test that just wrote thousands of events measures a request.
+ */
+export function isLiveFeedRead(statement: Statement): boolean {
+  return /^select "id", "seq", "company_id", .* from "events" where "events"\."id" in /.test(
+    statement.text,
+  );
+}
+
+/**
+ * Rows of `table` the read statements `action` sends take from that table, all together, except
+ * those `skip` says are not the action's.
+ */
 export async function tableRowsReadBy(
   db: Db,
   table: string,
   action: () => Promise<unknown>,
+  skip: (statement: Statement) => boolean = () => false,
 ): Promise<number> {
   const statements = await statementsOf(db, action);
   let total = 0;
   for (const statement of statements) {
-    if (!/^\s*(select|with)/i.test(statement.text)) continue;
+    if (!/^\s*(select|with)/i.test(statement.text) || skip(statement)) continue;
     const { rows } = await db.$client.query<{ 'QUERY PLAN': [{ Plan: PlanNode }] }>(
       `EXPLAIN (ANALYZE, FORMAT JSON) ${statement.text}`,
       statement.values,

@@ -53,6 +53,9 @@
  * - The error registry (`error_groups`, their occurrences and stacks): only the company's
  *   administrators and our own code. Not service tokens, not other profiles: a stack can show how
  *   the system works inside, so nobody else gets even a list (404).
+ * - The activity log (Configurações › Log de atividades, read from `events`): only the company's
+ *   administrators, as the error registry. It names everything done to the company, deleted
+ *   things too, so nobody else gets even a page (404).
  * - Custom reports (Relatórios › Personalizados, `custom_reports` and their runs): only people
  *   whose profile has `reports.custom` (Administrador by default). Their SQL reads the report
  *   views as the reporting role, company-wide data with no per-person visibility, so nobody else
@@ -632,6 +635,15 @@ export function canSeeErrorRegistry(db: Queryable, actor: Actor): Promise<boolea
  * administrators only, since it holds the SMTP login. When not: 404.
  */
 export function canManageEmailSettings(db: Queryable, actor: Actor): Promise<boolean> {
+  return isTrue(db, adminOnlyScope(db, actor));
+}
+
+/**
+ * Whether the actor may read Configurações › Log de atividades: administrators only, like the
+ * error registry, since it names everything done to the company, deleted things included. Not
+ * service tokens. When not: 404.
+ */
+export function canSeeActivityLog(db: Queryable, actor: Actor): Promise<boolean> {
   return isTrue(db, adminOnlyScope(db, actor));
 }
 

@@ -1,0 +1,377 @@
+// Every event type Configurações › Log de atividades lists becomes a pt-BR sentence: a key the web
+// app translates (apps/web/src/i18n/pt-BR.json, `activityLog.description`) and its values, which
+// are names, never ids. The samples are real payloads: each one passes the event catalogue.
+import { readFileSync } from 'node:fs';
+import {
+  ACTIVITY_LOG_EVENT_TYPES,
+  eventPayloads,
+  newId,
+  type ActivityLogEventType,
+} from '@rr/shared';
+import { describe, expect, test } from 'vitest';
+import { describeActivity, namesNeededBy, type NameKind } from './sentences.js';
+
+const ID = /[0-9A-HJKMNP-TV-Z]{26}/;
+const pt = JSON.parse(
+  readFileSync(new URL('../../../web/src/i18n/pt-BR.json', import.meta.url), 'utf8'),
+) as { activityLog: { description: Record<string, string> } };
+
+const userId = newId();
+const boardId = newId();
+const stageId = newId();
+const teamId = newId();
+const typeId = newId();
+const profileId = newId();
+const clientId = newId();
+const ruleId = newId();
+const imported = { source: 'runrunit', externalId: '42' } as const;
+const stage = {
+  name: 'Em revisão',
+  position: 'a0',
+  timeBehaviour: 'not_counting',
+  isAborted: false,
+  isOrganizedAutomatically: false,
+  isFixed: false,
+} as const;
+const columnRule = {
+  stageId,
+  requirement: { kind: 'description_text', text: 'Critérios de aceite' },
+  taskTypeIds: null,
+} as const;
+const boardAutomation = {
+  name: 'Criar revisão',
+  isEnabled: true,
+  triggerStageId: stageId,
+  taskTypeId: null,
+  targetMode: 'fixed_board',
+  targetNameStem: null,
+  targetBoardId: boardId,
+  createdTypeId: typeId,
+  missingEstimatePolicy: 'create_and_warn',
+  savedBy: userId,
+} as const;
+const taskType = {
+  name: 'Revisão',
+  color: null,
+  isHidden: false,
+  standardEffortMinutes: null,
+  isDefault: false,
+  shortName: 'REV',
+  isChainable: true,
+} as const;
+const holiday = { name: 'Carnaval', holidayOn: '2027-02-08', isAnnual: false, userId: null };
+const customReport = { name: 'Horas do mês', description: '', sql: 'select 1' };
+const webhook = {
+  name: 'Avisos do ERP',
+  botUserId: userId,
+  eventTypes: ['task.created'],
+  isActive: true,
+  destinationHash: 'a'.repeat(64),
+};
+const profile = { name: 'Financeiro', description: '', grants: ['reports.company'] };
+
+/** One real payload for each listed type: the entity the event is about, and its payload. */
+const SAMPLES: Record<ActivityLogEventType, { entityId: string; payload: unknown }> = {
+  'user.created': {
+    entityId: userId,
+    payload: {
+      after: {
+        username: 'ana',
+        email: null,
+        name: 'Ana Souza',
+        role: 'member',
+        isActive: true,
+        locale: 'pt-BR',
+      },
+    },
+  },
+  'user.updated': {
+    entityId: userId,
+    payload: { before: { isActive: true }, after: { isActive: false } },
+  },
+  'user.profile_assigned': {
+    entityId: userId,
+    payload: {
+      before: { profileId: newId(), role: 'member' },
+      after: { profileId, role: 'admin' },
+    },
+  },
+  'user.password_reset': { entityId: userId, payload: {} },
+  'user.password_set': { entityId: userId, payload: {} },
+  'user.deleted': { entityId: userId, payload: { before: { username: 'admin', name: 'Admin' } } },
+  'permission_profile.created': {
+    entityId: profileId,
+    payload: { after: { ...profile, builtInRole: null } },
+  },
+  'permission_profile.updated': {
+    entityId: profileId,
+    payload: { before: { grants: [] }, after: { grants: ['reports.company'] } },
+  },
+  'permission_profile.deleted': { entityId: profileId, payload: { before: profile } },
+  'team.created': { entityId: teamId, payload: { after: { name: 'Suporte' } } },
+  'team.updated': {
+    entityId: teamId,
+    payload: { before: { name: 'Suporte' }, after: { name: 'Suporte N1' } },
+  },
+  'team.member_added': { entityId: teamId, payload: { after: { userId, isManager: true } } },
+  'team.member_removed': { entityId: teamId, payload: { before: { userId, isManager: false } } },
+  'team.task_types_set': {
+    entityId: teamId,
+    payload: { before: { taskTypeIds: [] }, after: { taskTypeIds: [typeId] } },
+  },
+  'team.deleted': {
+    entityId: teamId,
+    payload: {
+      before: { name: 'Suporte', isArchived: true, isLocked: false },
+      snapshot: { members: [], boards: [] },
+    },
+  },
+  'task.deleted': {
+    entityId: newId(),
+    payload: {
+      number: 64246,
+      boardId,
+      snapshot: {
+        title: 'Ajustar o relatório de vendas',
+        boardName: 'Produto',
+        stageName: 'Backlog',
+        projectName: null,
+        typeName: null,
+        assignees: [],
+        createdBy: null,
+        createdAt: '2026-12-01T12:00:00.000Z',
+        commentsDeleted: 0,
+        attachmentsDeleted: 0,
+      },
+    },
+  },
+  'board.created': { entityId: boardId, payload: { after: { name: 'Especificação' } } },
+  'board.updated': {
+    entityId: boardId,
+    payload: { before: { isLocked: false }, after: { isLocked: true } },
+  },
+  'board.team_added': { entityId: boardId, payload: { after: { teamId } } },
+  'board.team_removed': { entityId: boardId, payload: { before: { teamId } } },
+  'board.member_added': { entityId: boardId, payload: { after: { userId, isAdmin: true } } },
+  'board.member_removed': { entityId: boardId, payload: { before: { userId, isAdmin: false } } },
+  'board.deleted': {
+    entityId: boardId,
+    payload: {
+      before: { name: 'Especificação', isLocked: false },
+      snapshot: { teamNames: [], stages: ['Backlog'], members: [] },
+    },
+  },
+  'board.stage_created': {
+    entityId: boardId,
+    payload: { stageId, after: { ...stage, name: 'Aguardando Estimativa' } },
+  },
+  'board.stage_updated': {
+    entityId: boardId,
+    payload: { stageId, before: { name: 'Revisão' }, after: { name: 'Em revisão' } },
+  },
+  'board.stage_removed': { entityId: boardId, payload: { stageId, before: stage } },
+  'board.chain_rules_set': {
+    entityId: boardId,
+    payload: {
+      before: [],
+      after: [{ triggerTypeId: typeId, followups: [{ typeId, maxDurationMinutes: null }] }],
+    },
+  },
+  'board.column_rule_created': { entityId: boardId, payload: { ruleId, after: columnRule } },
+  'board.column_rule_updated': {
+    entityId: boardId,
+    payload: { ruleId, before: { taskTypeIds: null }, after: { taskTypeIds: [typeId] } },
+  },
+  'board.column_rule_deleted': { entityId: boardId, payload: { ruleId, before: columnRule } },
+  'board.automation_created': {
+    entityId: boardId,
+    payload: { automationId: ruleId, after: boardAutomation },
+  },
+  'board.automation_updated': {
+    entityId: boardId,
+    payload: { automationId: ruleId, before: { isEnabled: true }, after: { isEnabled: false } },
+  },
+  'board.automation_deleted': {
+    entityId: boardId,
+    payload: { automationId: ruleId, before: boardAutomation },
+  },
+  'project.created': {
+    entityId: newId(),
+    payload: { after: { clientId, name: 'Portal', isClosed: false } },
+  },
+  'project.updated': {
+    entityId: newId(),
+    payload: { before: { isClosed: false }, after: { isClosed: true } },
+  },
+  'client.created': { entityId: clientId, payload: { after: { name: 'ACME', isActive: true } } },
+  'client.updated': {
+    entityId: clientId,
+    payload: { before: { isActive: true }, after: { isActive: false } },
+  },
+  'task_type.created': { entityId: typeId, payload: { after: taskType } },
+  'task_type.updated': {
+    entityId: typeId,
+    payload: { before: { isHidden: false }, after: { isHidden: true } },
+  },
+  'tag.created': {
+    entityId: newId(),
+    payload: { after: { name: 'Cliente VIP', color: null, isArchived: false } },
+  },
+  'tag.updated': {
+    entityId: newId(),
+    payload: { before: { name: 'VIP' }, after: { name: 'Cliente VIP' } },
+  },
+  'company.created': {
+    entityId: newId(),
+    payload: { after: { name: 'Empresa', timezone: 'America/Sao_Paulo' } },
+  },
+  'company.updated': {
+    entityId: newId(),
+    payload: { before: { name: 'Empresa ' }, after: { name: 'Empresa' } },
+  },
+  'company.holiday_added': { entityId: newId(), payload: { holidayId: newId(), after: holiday } },
+  'company.holiday_updated': {
+    entityId: newId(),
+    payload: { holidayId: newId(), before: { isAnnual: false }, after: { isAnnual: true } },
+  },
+  'company.holiday_removed': {
+    entityId: newId(),
+    payload: { holidayId: newId(), before: holiday },
+  },
+  'company.email_settings_saved': {
+    entityId: newId(),
+    payload: {
+      isFirstSave: false,
+      before: { port: 25 },
+      after: { port: 587 },
+      password: 'unchanged',
+    },
+  },
+  'webhook.created': { entityId: newId(), payload: { after: webhook } },
+  'webhook.updated': {
+    entityId: newId(),
+    payload: { before: { isActive: true }, after: { isActive: false } },
+  },
+  'api_token.created': {
+    entityId: newId(),
+    payload: {
+      after: {
+        kind: 'service',
+        userId: null,
+        name: 'ERP',
+        scopes: ['read:all'],
+        explicitValue: false,
+      },
+    },
+  },
+  'api_token.revoked': { entityId: newId(), payload: { kind: 'service', userId: null } },
+  'user.api_credentials_created': { entityId: userId, payload: {} },
+  'user.api_credentials_regenerated': { entityId: userId, payload: {} },
+  'custom_report.created': { entityId: newId(), payload: { after: customReport } },
+  'custom_report.updated': {
+    entityId: newId(),
+    payload: { before: { description: '' }, after: { description: 'Para o fechamento' } },
+  },
+  'custom_report.deleted': { entityId: newId(), payload: { before: customReport } },
+  'user.imported': {
+    entityId: userId,
+    payload: {
+      ...imported,
+      before: null,
+      after: {
+        username: 'bia',
+        email: null,
+        name: 'Bia Lima',
+        role: 'member',
+        isActive: true,
+        locale: 'pt-BR',
+      },
+    },
+  },
+  'team.imported': {
+    entityId: teamId,
+    payload: { ...imported, before: null, after: { name: 'TI' } },
+  },
+  'client.imported': {
+    entityId: clientId,
+    payload: { ...imported, before: { name: 'Acme' }, after: { name: 'ACME' } },
+  },
+  'project.imported': {
+    entityId: newId(),
+    payload: { ...imported, before: null, after: { clientId, name: 'Portal', isClosed: false } },
+  },
+  'board.imported': {
+    entityId: boardId,
+    payload: { ...imported, before: null, after: { name: 'Especificação' } },
+  },
+  'board.stage_imported': {
+    entityId: boardId,
+    payload: { ...imported, stageId, before: null, after: stage },
+  },
+  'task_type.imported': {
+    entityId: typeId,
+    payload: { ...imported, before: null, after: taskType },
+  },
+};
+
+/** Names as the database would give them: every id it is asked about has one. */
+const knownNames = { name: (kind: NameKind, id: string) => `${kind} ${id.slice(-4)}` };
+const lostNames = { name: () => null };
+
+describe('activity log sentences', () => {
+  test.each(ACTIVITY_LOG_EVENT_TYPES)('%s has a sentence with names, never ids', (type) => {
+    const sample = SAMPLES[type];
+    eventPayloads[type].parse(sample.payload);
+    const event = { type, ...sample };
+
+    const description = describeActivity(event, knownNames);
+
+    expect(pt.activityLog.description[description.key], description.key).toEqual(
+      expect.any(String),
+    );
+    for (const value of Object.values(description.values)) expect(String(value)).not.toMatch(ID);
+    for (const reference of namesNeededBy(event)) {
+      expect(Object.values(description.values)).toContain(
+        knownNames.name(reference.kind, reference.id),
+      );
+    }
+  });
+
+  test('a name that is lost is null, for the screen to say so, never the id', () => {
+    const event = { type: 'board.team_added' as const, ...SAMPLES['board.team_added'] };
+
+    expect(describeActivity(event, lostNames)).toEqual({
+      key: 'boardTeamAdded',
+      values: { board: null, team: null },
+    });
+  });
+
+  test('a deleted task reads as Runrun.it wrote it: its number and title', () => {
+    const event = { type: 'task.deleted' as const, ...SAMPLES['task.deleted'] };
+
+    expect(describeActivity(event, knownNames)).toEqual({
+      key: 'taskDeleted',
+      values: { number: 64246, title: 'Ajustar o relatório de vendas' },
+    });
+  });
+
+  test('a profile given to someone says which profile and who', () => {
+    const event = { type: 'user.profile_assigned' as const, ...SAMPLES['user.profile_assigned'] };
+    const names = { name: (kind: NameKind) => (kind === 'profile' ? 'Gestor' : 'Ana Souza') };
+
+    expect(describeActivity(event, names)).toEqual({
+      key: 'profileAssigned',
+      values: { profile: 'Gestor', person: 'Ana Souza' },
+    });
+  });
+
+  test('a stage created names the stage and the board, as Runrun.it did', () => {
+    const event = { type: 'board.stage_created' as const, ...SAMPLES['board.stage_created'] };
+    const names = { name: () => 'Especificação' };
+
+    expect(describeActivity(event, names)).toEqual({
+      key: 'stageCreated',
+      values: { stage: 'Aguardando Estimativa', board: 'Especificação' },
+    });
+  });
+});

@@ -4,6 +4,7 @@
 // under `['board', id, 'tasks']`; live/eventKeys.ts reloads only the parts each event changes.
 import { timerRefetchInterval } from './time/runningTime.js';
 import type {
+  ActivityLogQuery,
   ErrorGroupStatus,
   OverviewList,
   ProjectFileQuery,
@@ -111,6 +112,8 @@ export const keys = {
   emailSettings: ['email-settings'] as const,
   currentImport: ['imports', 'current'] as const,
   runrunitImportState: ['imports', 'runrunit'] as const,
+  /** Configurações › Log de atividades: every page and filter under it. */
+  activityLog: ['activity-log'] as const,
   errorGroups: ['error-groups'] as const,
   errorGroupList: (sort: string, status: string | null) =>
     ['error-groups', 'list', sort, status] as const,
@@ -294,6 +297,18 @@ export const errorGroupsQuery = (sort: 'recent' | 'frequent', status: ErrorGroup
   queryOptions({
     queryKey: keys.errorGroupList(sort, status),
     queryFn: () => api.errorGroups(sort, status),
+    retry: false,
+  });
+
+/**
+ * One page of Configurações › Log de atividades. The page shown stays while the next one comes,
+ * so the table does not jump to placeholders at each Próxima.
+ */
+export const activityLogQuery = (query: ActivityLogQuery) =>
+  queryOptions({
+    queryKey: [...keys.activityLog, query] as const,
+    queryFn: () => api.activityLog(query),
+    placeholderData: keepPreviousData,
     retry: false,
   });
 
