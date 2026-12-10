@@ -245,6 +245,72 @@ describe('GET /projects/summaries (Todos os projetos)', () => {
   test('a guest sees no projects at all: 404', async () => {
     expect((await call(guestCookie, 'GET', '/projects/summaries')).status).toBe(404);
   });
+
+  // Owner, 2026-12-10: the list is slow at 61,000 tasks, and the default columns show no total;
+  // adding up every task of the page was most of its time (docs/reports/2026-12-10-projects-load.md).
+  test('totals=without answers the same page without the totals', async () => {
+    for (const cookie of [adminCookie, felipeCookie]) {
+      for (const view of ['', 'sort=name&direction=asc&', 'sort=totalTasks&', 'filter=closed&']) {
+        const whole = await read(cookie, `/projects/summaries?${view}`);
+        const lean = await read(cookie, `/projects/summaries?${view}totals=without`);
+
+        expect(lean.items.every((item: any) => !('totals' in item))).toBe(true);
+        const withoutTotals = whole.items.map(({ totals: _totals, ...rest }: any) => rest);
+        expect({ ...lean, items: lean.items }).toEqual({ ...whole, items: withoutTotals });
+      }
+    }
+  });
+
+  // Aberto as a switch in the list (owner, 2026-12-10) sends what Configurações sends.
+  test("the Aberto switch's request closes and reopens a project, and the list follows", async () => {
+    const isClosedInList = async () =>
+      (await read(adminCookie, '/projects/summaries?search=Produto&totals=without')).items.find(
+        (item: any) => item.id === projectIds.produto,
+      ).isClosed;
+
+    const closed = await call(adminCookie, 'PATCH', `/projects/${projectIds.produto}`, {
+      isClosed: true,
+    });
+    expect(closed.status).toBe(200);
+    expect(await isClosedInList()).toBe(true);
+    const [event] = await db
+      .select()
+      .from(events)
+      .where(eq(events.entityId, projectIds.produto))
+      .orderBy(asc(events.seq))
+      .then((rows) => rows.filter((row) => row.type === 'project.updated').slice(-1));
+    expect(event!.payload).toMatchObject({
+      before: { isClosed: false, closedAt: null },
+      after: { isClosed: true },
+    });
+
+    const reopened = await call(adminCookie, 'PATCH', `/projects/${projectIds.produto}`, {
+      isClosed: false,
+    });
+    expect(reopened.status).toBe(200);
+    expect(await isClosedInList()).toBe(false);
+  });
+
+  test('someone without the clientes e projetos switch cannot flip Aberto: 403', async () => {
+    const refused = await call(felipeCookie, 'PATCH', `/projects/${projectIds.produto}`, {
+      isClosed: true,
+    });
+
+    expect(refused.status).toBe(403);
+    const page = await read(adminCookie, '/projects/summaries?search=Produto&totals=without');
+    expect(page.items.find((item: any) => item.id === projectIds.produto).isClosed).toBe(false);
+  });
+
+  test('totals=with, or no totals at all, brings every row its totals', async () => {
+    const asked = await read(adminCookie, '/projects/summaries?totals=with&sort=name');
+    const unsaid = await read(adminCookie, '/projects/summaries?sort=name');
+
+    expect(asked).toEqual(unsaid);
+    expect(unsaid.items.find((item: any) => item.id === projectIds.build2).totals).toMatchObject({
+      taskCount: 3,
+      deliveredTaskCount: 1,
+    });
+  });
 });
 
 describe('GET /projects/:id (Estatísticas)', () => {

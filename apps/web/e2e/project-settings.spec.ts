@@ -1,6 +1,6 @@
 // A project's Configurações tab (Empresa › Projetos › a project): only people with the "clientes e
 // projetos" switch see it, first, before Descrição. In it an admin changes the project's fields
-// and closes it after confirming; a closed project reads "Não" under Aberto in Todos os projetos
+// and closes it after confirming; a closed project's Aberto switch is off in Todos os projetos
 // and leaves the new-task project picker; reopening brings it back. The project and its open task
 // are made through the API with a word ("Ajustável") no other spec uses.
 import { expect, test, type Page } from '@playwright/test';
@@ -105,12 +105,12 @@ test('an admin closes the project after confirming; it leaves the picker; reopen
   await expect(panel.getByRole('button', { name: 'Reabrir projeto' })).toBeVisible();
   await expect(panel).toContainText(/Fechado em \d{2}\/\d{2}\/\d{4}\./);
 
-  // Todos os projetos: "Não" under Aberto.
+  // Todos os projetos: Aberto's switch off.
   const name = (await findProject(page, PROJECT))?.name ?? RENAMED;
   await page.goto(`/projetos?search=${encodeURIComponent(name)}`);
   const row = page.locator('tbody tr').filter({ hasText: name });
   await expect(row).toHaveAttribute('data-closed', 'true');
-  await expect(row).toContainText('Não');
+  await expect(row.getByRole('switch', { name: `Projeto ${name} aberto` })).not.toBeChecked();
 
   // The new-task Projeto picker leaves it out.
   let list = await searchProjectPicker(page, 'Ajustável e2e');

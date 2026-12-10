@@ -162,7 +162,9 @@ test('Empresa › Projetos opens Todos os projetos, the most active first', asyn
   // The project's name is the row's first link; its client is a link too.
   await expect(firstRow.getByRole('link').first()).toHaveText(MAIN_PROJECT);
   await expect(firstRow).toContainText(CLIENT);
-  await expect(firstRow).toContainText('Sim');
+  await expect(
+    firstRow.getByRole('switch', { name: `Projeto ${MAIN_PROJECT} aberto` }),
+  ).toBeChecked();
   await expect(firstRow).toContainText('19/10/2026');
 });
 
@@ -177,7 +179,9 @@ test('the filter shows the open or the closed projects, and a closed row is dimm
   const closedRow = page.locator('tbody tr');
   await expect(closedRow.getByRole('link').first()).toHaveText(CLOSED_PROJECT);
   await expect(closedRow).toHaveAttribute('data-closed', 'true');
-  await expect(closedRow).toContainText('Não');
+  await expect(
+    closedRow.getByRole('switch', { name: `Projeto ${CLOSED_PROJECT} aberto` }),
+  ).not.toBeChecked();
   await expect(page).toHaveURL(/filter=closed/);
 
   await pickIn(page.locator('body'), 'Filtro', 'Abertos');

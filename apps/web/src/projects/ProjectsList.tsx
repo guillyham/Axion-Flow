@@ -8,11 +8,13 @@ import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ColumnChooser } from '../lists/ColumnChooser.js';
 import { shownColumns } from '../lists/columns.js';
+import { isTotalColumn } from '../lists/TotalCell.js';
 import { ScreenFilters } from '../components/ScreenFilters.js';
 import { ListFilter, RangeAndPager, SearchBox } from '../lists/ListControls.js';
 import { pageCount, pageRange } from '../lists/listNumbers.js';
+import { can } from '../permissions/can.js';
 import { usePreferences } from '../preferences.js';
-import { projectSummariesQuery } from '../queries.js';
+import { meQuery, projectSummariesQuery } from '../queries.js';
 import type { ProjectListView } from './listSearch.js';
 import { CHOOSABLE_PROJECT_COLUMNS, ProjectsTable } from './ProjectsTable.js';
 import { encodeProjectFilters, readProjectFilters } from './projectFilters.js';
@@ -31,12 +33,16 @@ export function ProjectsList({
 }) {
   const { t } = useTranslation();
   const { preferences, update } = usePreferences();
-  const list = useQuery(projectSummariesQuery({ ...view, clientId }));
   const shown = shownColumns(
     preferences.projectListColumns,
     DEFAULT_PROJECT_LIST_COLUMNS,
     CHOOSABLE_PROJECT_COLUMNS,
   );
+  // Adding up every task of the page is most of the request's time: only while a total shows.
+  const totals = shown.some(isTotalColumn) ? 'with' : 'without';
+  const list = useQuery(projectSummariesQuery({ ...view, clientId, totals }));
+  const me = useQuery(meQuery).data;
+  const canEdit = me !== undefined && can(me, 'lists.clients_and_projects');
 
   const show = useCallback(
     (changes: Partial<ProjectListView>) => onView({ ...view, page: 1, ...changes }),
@@ -102,18 +108,24 @@ export function ProjectsList({
           onChange={(columns) => update({ projectListColumns: columns }, { immediate: true })}
         />
       </div>
-      {list.isPending && <p className="notice">{t('projects.loading')}</p>}
+      {list.isPending && (
+        <p className="visually-hidden" role="status">
+          {t('projects.loading')}
+        </p>
+      )}
       {list.isError && (
         <p className="error-text" role="alert">
           {t('app.error')}
         </p>
       )}
-      {page && (
+      {/* Drawn at once, with grey rows until the page comes; left out only when it failed. */}
+      {(page !== undefined || !list.isError) && (
         <ProjectsTable
-          projects={page.items}
+          projects={page?.items}
           shown={shown}
           sort={{ sort: view.sort, direction: view.direction }}
           onSort={(sort) => show(sort)}
+          canEdit={canEdit}
         />
       )}
     </ScreenFilters>

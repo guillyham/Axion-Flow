@@ -3442,6 +3442,12 @@
     "selectedPeople": "Apenas usuários selecionados",
     "yes": "Sim",
     "no": "Não",
+    "openSwitch": {
+      "label": "Projeto {{name}} aberto",
+      "readOnly": "Só quem pode editar clientes e projetos abre ou fecha um projeto",
+      "closeFailed": "Não deu para fechar o projeto {{name}}: {{message}}",
+      "reopenFailed": "Não deu para reabrir o projeto {{name}}: {{message}}"
+    },
     "noStart": "Sem data de início",
     "noDelivery": "Sem data de entrega",
     "sortBy": "Ordenar por {{column}}",

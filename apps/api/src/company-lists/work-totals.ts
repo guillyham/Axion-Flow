@@ -296,12 +296,21 @@ export function activityBy(db: Db, actor: Actor, group: WorkGroup, fromDay: stri
     .as('activity');
 }
 
-/** Seconds per group and day from `fromDay` on, for the rows of one page. */
+/** Every group, for `dailyActivityOf`. */
+export const EVERY_GROUP = 'every';
+
+/**
+ * Seconds per group and day from `fromDay` on: for the rows of one page, or for every group
+ * (`EVERY_GROUP`). Every group costs no more than a page's: each of the last days' entries is
+ * looked up either way, and with no condition on its group it is looked up once instead of twice
+ * (the entries of hidden tasks, under no group, are left out here instead). So a list can ask for
+ * it alongside its page instead of after it (docs/reports/2026-12-10-projects-load.md).
+ */
 export async function dailyActivityOf(
   db: Db,
   actor: Actor,
   group: WorkGroup,
-  groupIds: string[],
+  groupIds: string[] | typeof EVERY_GROUP,
   fromDay: string,
 ): Promise<Map<string, { workedOn: string; seconds: number }[]>> {
   const byGroup = new Map<string, { workedOn: string; seconds: number }[]>();
@@ -309,14 +318,15 @@ export async function dailyActivityOf(
   const entry = entriesFrom(db, actor, group, fromDay);
   const rows = await db
     .select({
-      groupId: sql<string>`${entry.groupId}`,
+      groupId: sql<string | null>`${entry.groupId}`,
       workedOn: entry.workedOn,
       seconds: sql<number>`cast(sum(${entry.seconds}) as bigint)`.mapWith(Number),
     })
     .from(entry)
-    .where(inArray(entry.groupId, groupIds))
+    .where(groupIds === EVERY_GROUP ? undefined : inArray(entry.groupId, groupIds))
     .groupBy(entry.groupId, entry.workedOn);
   for (const row of rows) {
+    if (row.groupId === null) continue;
     const list = byGroup.get(row.groupId) ?? [];
     list.push({ workedOn: row.workedOn, seconds: row.seconds });
     byGroup.set(row.groupId, list);
