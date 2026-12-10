@@ -1374,6 +1374,11 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   que cada um cita. Com ele os Gráficos do sprint acham as tarefas que já passaram por um quadro
   sem ler todos os eventos da empresa. Não muda nada no que as planilhas leem. Criado em
   `0013_events_task_board_index.sql`.
+- `events_task_chart_idx`: um índice (não uma coluna) dos eventos de tarefa que os Gráficos do
+  sprint leem (criada, importada, mudou de etapa ou de quadro, apagada, e as edições que mudam a
+  estimativa ou o título), por tarefa e ordem. Deixa de fora os salvamentos de descrição, que
+  numa tarefa longa são a maior parte do seu histórico. Não muda nada no que as planilhas leem.
+  Criado em `0014_sprint_chart_events_index.sql`.
 - `task_assignees_user_task_idx`, `task_followers_user_task_idx`, `tasks_id_stage_idx` e
   `tasks_created_by_stage_idx`: índices (não colunas) com que o Eu acha as tarefas abertas de uma
   pessoa (para mim, que criei, que sigo) sem ler do disco cada tarefa já entregue que ela teve.

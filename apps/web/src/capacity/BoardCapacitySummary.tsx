@@ -7,6 +7,7 @@ import { boardCapacityQuery, boardQuery } from '../queries.js';
 import { canOnBoard } from '../permissions/can.js';
 import { useOpenBoardSettings } from '../board-settings/BoardSettingsDialog.js';
 import { CapacityDialog } from './CapacityDialog.js';
+import { SprintBalancePlaceholder } from './CapacityPlaceholders.js';
 import { SprintBalance } from './SprintBalance.js';
 
 export function BoardCapacitySummary({ boardId }: { boardId: string }) {
@@ -57,7 +58,7 @@ export function BoardCapacitySummary({ boardId }: { boardId: string }) {
 function SprintAmounts({ boardId }: { boardId: string }) {
   const { t } = useTranslation();
   const capacity = useQuery(boardCapacityQuery(boardId));
-  if (capacity.isPending) return <p>{t('app.loading')}</p>;
+  if (capacity.isPending) return <SprintBalancePlaceholder />;
   if (capacity.isError)
     return (
       <p className="error-text" role="alert">

@@ -45,6 +45,7 @@
     "noSprintHint": "A capacidade considera os sprints em andamento dos quais esta pessoa participa, entre os quadros visíveis para você.",
     "editParticipants": "Editar participantes",
     "participants": "Participantes do sprint",
+    "loading": "Carregando a capacidade…",
     "participantsHint": "Somente as pessoas selecionadas entram na capacidade. Adicionar ou remover alguém aqui não altera seu acesso ao quadro nem suas tarefas.",
     "searchParticipants": "Buscar participante",
     "saveParticipants": "Salvar participantes",

@@ -57,6 +57,11 @@
   line-height: 1.4;
 }
 
+/* Where a chart will be while it loads (SprintChartsDialog's ChartsPlaceholder). */
+.sprint-chart__placeholder {
+  width: 100%;
+}
+
 .sprint-chart__empty {
   margin: auto 0;
   color: var(--color-text-muted);

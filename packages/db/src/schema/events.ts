@@ -18,6 +18,16 @@ export const isTaskPlacementEvent = sql`entity_type = 'task' AND type IN ('task.
 export const isTaskMove = sql`type = 'task.moved'`;
 
 /**
+ * The task events the sprint charts read (apps/api/src/charts/task-histories.ts): those that put
+ * a task on a board, move it or take it off, and the changes to its estimate or title. Leaves out
+ * every other change (a description saved, a due date): description autosaves carry the whole
+ * text twice and were half of a sprint's history (docs/reports/2026-12-10-sprint-screens-load.md).
+ * A condition on `events`, written out so it can be the predicate of `events_task_chart_idx` and
+ * repeated word for word by the queries that use it.
+ */
+export const isTaskChartEvent = sql`entity_type = 'task' AND (type IN ('task.created', 'task.imported', 'task.moved', 'task.deleted') OR (type = 'task.updated' AND (payload -> 'after') ?| ARRAY['estimateMinutes', 'title']))`;
+
+/**
  * Every board a task placement event names, as a text array: where the task was created or
  * imported (`after.boardId`, `before.boardId`), moved to or from (`toBoardId`, `fromBoardId`),
  * deleted from (`boardId`). Indexed by `events_task_board_idx`, so the sprint charts find the
@@ -73,5 +83,8 @@ export const events = pgTable(
     // from the moves alone, without reading the rest of each task's history (its creation,
     // assignments and changes) to find them (migration 0011).
     index('events_task_moves_idx').on(t.entityId, t.occurredAt).where(isTaskMove),
+    // Each task's history as the sprint charts read it, in order, without touching the events
+    // they do not draw (migration 0014).
+    index('events_task_chart_idx').on(t.entityId, t.seq).where(isTaskChartEvent),
   ],
 );
