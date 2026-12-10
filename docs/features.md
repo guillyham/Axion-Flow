@@ -150,8 +150,9 @@ rule runs once per event, and **Simular** tries a rule on a task without changin
 a task on another board when a task enters one of its columns (optionally only for one type):
 either on the current sprint of a family of boards (the sprint whose dates include the delivery
 day, else the highest-numbered one) or always on one board. The created task keeps the source's
-title, has nobody assigned, links back ("Criada a partir de") and gets the target board's
-follow-up chain.
+title and description (its inline images become the new task's own files, so people who see only
+the target board can open them; one whose file was deleted is left out), has nobody assigned,
+links back ("Criada a partir de") and gets the target board's follow-up chain.
 
 Its estimate, and each follow-up's, come from the source task's **Planejamento**: the hours
 agreed per type, shown on the task panel only where a rule applies. Planejamento's "Vai para" lets
