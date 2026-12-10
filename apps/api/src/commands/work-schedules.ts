@@ -1,10 +1,10 @@
 // A person's work schedule and time off (Configurações › Usuários, user request 2026-11-29):
 // Carga horária, Turno and Intervalo de almoço for each weekday, and Férias / folgas. Writing
-// either needs `people.edit` reaching the person, or Hor�rios e calend�rio (calendar-access.ts); a person the actor cannot
-// see is `not_found`. The rules (a shift ends after it starts, lunch sits inside the shift, time
-// off does not end before it starts) are `workDayProblems` and `timeOffProblems` of @rr/shared,
-// which the request schemas already check; editing one side of a period checks the merged result
-// here.
+// either needs `people.edit` reaching the person, or Horários e calendário (calendar-access.ts);
+// a person the actor cannot see is `not_found`. The rules (a shift ends after it starts, lunch
+// sits inside the shift, time off does not end before it starts) are `workDayProblems` and
+// `timeOffProblems` of @rr/shared, which the request schemas already check; editing one side of a
+// period checks the merged result here.
 //
 // Time reports and Eu read the schedule later through `readWorkSchedule` (hours expected per
 // weekday) and `user_time_off` (days off).

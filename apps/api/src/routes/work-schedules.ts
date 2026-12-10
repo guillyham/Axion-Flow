@@ -1,7 +1,7 @@
 // A person's work schedule and time off (Configurações › Usuários, user request 2026-11-29).
 // Whoever sees the person reads them (time reports and Eu will too: hours expected per weekday,
-// days off); writing needs `people.edit` reaching the person or Horários e calendário (commands/work-schedules.ts). Someone the actor cannot
-// see → 404.
+// days off); writing needs `people.edit` reaching the person or Horários e calendário
+// (commands/work-schedules.ts). Someone the actor cannot see → 404.
 import { assertCanSee, userTimeOff } from '@rr/db';
 import {
   idParams,

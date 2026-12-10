@@ -1,4 +1,5 @@
-// Company calendar or the effective calendar of a visible person. The company calendar needs Horários e calendário; a person's also Editar pessoas reaching them.
+// Company calendar or the effective calendar of a visible person. The company calendar needs
+// Horários e calendário; a person's also Editar pessoas reaching them.
 import { assertCanSee } from '@rr/db';
 import {
   createHolidayBody,
