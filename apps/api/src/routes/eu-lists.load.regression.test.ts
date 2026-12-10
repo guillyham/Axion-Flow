@@ -47,6 +47,12 @@ const IMPORTED = {
 };
 
 const TRIES = 5;
+/**
+ * Task rows any one request may read: its few open tasks and their page's lookups. On a quiet
+ * machine the whole company fits in memory, so reading the person's 6,000 delivered tasks took
+ * only 30 ms here (0.7 s on the busy production server, from disk); the rows read are what tell.
+ */
+const MAX_TASK_ROWS = 50;
 /** One of Eu's lists or badges: a page of a few tasks, or one count. Measured: under 10 ms. */
 const QUICK_MS = 150;
 /** Everything Eu sends when it opens, at once, as the browser does. Measured: about 50 ms. */
@@ -147,6 +153,7 @@ describe.each(['admin', 'member'] as const)(
         const pages = await pagesTouchedBy(t.db, () => get(cookie, url));
         report.push(`${label}: ${ms} ms, ${rows} task rows, ${pages} pages`);
         expect(ms, label).toBeLessThanOrEqual(QUICK_MS);
+        expect(rows, label).toBeLessThanOrEqual(MAX_TASK_ROWS);
       }
       print(`Eu as ${name}:\n  ${report.join('\n  ')}`);
     });
