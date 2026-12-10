@@ -2,11 +2,15 @@
 -- things, those of their team, all, or (for boards) the ones they administer.
 -- * permission_profile_grants.reach: empty for a switch without reaches and for one stored before
 --   this migration, which then reaches as far as its key can.
+-- * permission_profiles.has_reaches: whether the profile's grants carry reaches. False on every
+--   profile stored before this migration, until the API converts it as it starts
+--   (apps/api/src/maintenance/convert-profiles-to-reaches.ts); every profile written since is true.
 -- View: report_permission_profiles shows the reach in words after each key, such as
 --   `tasks.delete (da equipe)`. Same columns, so it is replaced in place.
 ALTER TABLE "permission_profile_grants" ADD COLUMN "reach" varchar(16) COLLATE rr_ci;--> statement-breakpoint
 ALTER TABLE "permission_profile_grants" ADD CONSTRAINT "permission_profile_grants_reach_check" CHECK ("permission_profile_grants"."reach" in ('own', 'team', 'all', 'administered'));
 --> statement-breakpoint
+ALTER TABLE "permission_profiles" ADD COLUMN "has_reaches" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 CREATE OR REPLACE VIEW "report_permission_profiles" AS
 SELECT
   "profile"."name" AS "profile",

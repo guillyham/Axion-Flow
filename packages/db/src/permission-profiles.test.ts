@@ -4,8 +4,12 @@ import { newId } from '@rr/shared';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import type { Db } from './client.js';
-import { grantsOfProfile, insertBuiltInProfiles } from './permission-profiles.js';
-import { companies, permissionProfileGrants, permissionProfiles } from './schema/index.js';
+import {
+  grantsOfProfile,
+  insertBuiltInProfiles,
+  permissionsOfUser,
+} from './permission-profiles.js';
+import { companies, permissionProfileGrants, permissionProfiles, users } from './schema/index.js';
 import { createTestDb } from './testing.js';
 
 let db: Db;
@@ -16,15 +20,13 @@ const now = new Date('2026-12-10T12:00:00Z');
 
 beforeAll(async () => {
   ({ db, drop } = await createTestDb());
-  await db
-    .insert(companies)
-    .values({
-      id: companyId,
-      name: 'Acme',
-      timezone: 'America/Sao_Paulo',
-      createdAt: now,
-      updatedAt: now,
-    });
+  await db.insert(companies).values({
+    id: companyId,
+    name: 'Acme',
+    timezone: 'America/Sao_Paulo',
+    createdAt: now,
+    updatedAt: now,
+  });
   await db.insert(permissionProfiles).values({
     id: profileId,
     companyId,
@@ -100,4 +102,54 @@ test('built-in profiles are written with no reach, so every switch keeps its wid
   );
 
   expect(Number(rows.rows[0]?.count)).toBe(0);
+});
+
+test('built-in profiles are written as already holding reaches, so the conversion skips them', async () => {
+  const thirdCompany = newId();
+  await db
+    .insert(companies)
+    .values({ id: thirdCompany, name: 'Gama', timezone: 'UTC', createdAt: now, updatedAt: now });
+  await insertBuiltInProfiles(db, thirdCompany, now);
+
+  const rows = await db.execute<{ has_reaches: boolean }>(
+    sql`SELECT has_reaches FROM permission_profiles WHERE company_id = ${thirdCompany}`,
+  );
+
+  expect(rows.rows.map((row) => row.has_reaches)).toEqual([true, true, true, true]);
+});
+
+test('a profile stored before this column is marked as not yet holding reaches', async () => {
+  const [row] = await db
+    .select({ hasReaches: permissionProfiles.hasReaches })
+    .from(permissionProfiles)
+    .where(sql`${permissionProfiles.id} = ${profileId}`);
+
+  expect(row?.hasReaches).toBe(false);
+});
+
+test('permissionsOfUser carries each stored reach, and leaves a switch without one to its widest', async () => {
+  await db.execute(sql`DELETE FROM permission_profile_grants WHERE profile_id = ${profileId}`);
+  await storeGrant('tasks.delete', 'team');
+  await storeGrant('people.edit', null);
+  await storeGrant('tasks.create', null);
+  const userId = newId();
+  await db.insert(users).values({
+    id: userId,
+    companyId,
+    profileId,
+    username: 'pessoa-com-alcance',
+    name: 'Pessoa',
+    role: 'member',
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const holder = await permissionsOfUser(db, companyId, userId);
+
+  expect([...(holder?.permissions ?? [])].sort()).toEqual([
+    'people.edit',
+    'tasks.create',
+    'tasks.delete',
+  ]);
+  expect(holder?.reaches).toEqual({ 'tasks.delete': 'team' });
 });

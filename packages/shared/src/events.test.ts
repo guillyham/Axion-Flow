@@ -168,6 +168,37 @@ test('a profile event keeps its switches by their readable keys, and refuses unk
   expect(eventPayloads['user.profile_assigned'].safeParse(assigned).success).toBe(true);
 });
 
+test('a profile event may carry reaches, and the conversion its reason', () => {
+  const converted = {
+    reason: 'reach_conversion',
+    before: { grants: ['tasks.work_on_own', 'time.adjust_others'], reaches: {} },
+    after: {
+      grants: ['tasks.edit', 'tasks.assign'],
+      reaches: { 'tasks.edit': 'own', 'tasks.assign': 'all' },
+    },
+  };
+  expect(eventPayloads['permission_profile.updated'].safeParse(converted).success).toBe(true);
+  const plainEdit = { before: { grants: ['tasks.create'] }, after: { grants: [] } };
+  expect(eventPayloads['permission_profile.updated'].safeParse(plainEdit).success).toBe(true);
+  const badReach = {
+    before: { reaches: { 'tasks.delete': 'all' } },
+    after: { reaches: { 'tasks.delete': 'everyone' } },
+  };
+  expect(eventPayloads['permission_profile.updated'].safeParse(badReach).success).toBe(false);
+  const otherReason = { ...converted, reason: 'cleanup' };
+  expect(eventPayloads['permission_profile.updated'].safeParse(otherReason).success).toBe(false);
+  const created = {
+    after: {
+      name: 'Equipe',
+      description: '',
+      grants: ['tasks.delete'],
+      reaches: { 'tasks.delete': 'team' },
+      builtInRole: null,
+    },
+  };
+  expect(eventPayloads['permission_profile.created'].safeParse(created).success).toBe(true);
+});
+
 test('a favourite board event carries the board, on the side that changed', () => {
   const boardId = newId();
   const added = { after: { boardId } };

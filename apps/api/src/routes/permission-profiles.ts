@@ -3,6 +3,7 @@
 // others); who changes them: `people.manage_profiles`; who binds people: `people.bind_profiles`.
 import {
   canSeePermissionProfiles,
+  grantOfRow,
   permissionProfileGrants,
   permissionProfiles,
   users,
@@ -14,12 +15,13 @@ import {
   createPermissionProfileBody,
   expandPermissions,
   idParams,
-  isPermissionKey,
   permissionProfileListResponse,
   permissionProfileResponse,
+  reachesByKey,
+  reachesOfHolder,
   updatePermissionProfileBody,
   type Actor,
-  type PermissionKey,
+  type PermissionHolder,
   type PermissionProfileResponse,
 } from '@rr/shared';
 import { and, asc, eq, inArray } from 'drizzle-orm';
@@ -66,6 +68,7 @@ async function readProfiles(
     .select({
       profileId: permissionProfileGrants.profileId,
       key: permissionProfileGrants.permissionKey,
+      reach: permissionProfileGrants.reach,
     })
     .from(permissionProfileGrants)
     .where(inArray(permissionProfileGrants.profileId, profileIds));
@@ -82,21 +85,22 @@ async function readProfiles(
       const isLocked = row.builtInRole === 'admin' || row.isReadOnly;
       const stored = grants
         .filter((grant) => sameId(grant.profileId, row.id))
-        .map((grant) => grant.key)
-        .filter(isPermissionKey) as PermissionKey[];
+        .map(grantOfRow)
+        .filter((grant) => grant !== null);
+      const holder: PermissionHolder = {
+        isAdministrator: row.builtInRole === 'admin',
+        permissions: row.isReadOnly ? [] : stored.map((grant) => grant.key),
+        reaches: reachesByKey(stored),
+      };
       return {
         id: row.id,
         name: row.name,
         description: row.description,
         builtInRole: row.builtInRole,
         isLocked,
-        grants: expandPermissions({
-          isAdministrator: row.builtInRole === 'admin',
-          permissions: row.isReadOnly ? [] : stored,
-          reaches: {},
-        }),
-        // Reaches are stored from Task 3 on; until then every switch is at its widest.
-        reaches: {},
+        grants: expandPermissions(holder),
+        // A switch stored without a reach shows at its widest, which is how far it reaches.
+        reaches: reachesOfHolder(holder),
         people: people
           .filter((person) => sameId(person.profileId, row.id))
           .map(({ id, name }) => ({ id, name })),

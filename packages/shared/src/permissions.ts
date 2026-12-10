@@ -217,6 +217,58 @@ export type PermissionTarget = {
   relation?: 'own' | 'team' | 'other';
 };
 
+/**
+ * The switches a new profile starts with when none are chosen ("+ Novo perfil"): a board's
+ * settings, stages, members and rules on the boards the person administers, as board admins have
+ * always had them. The conversion to reaches gives them to every profile that lacked them too.
+ */
+export const NEW_PROFILE_GRANTS: readonly Grant[] = [
+  { key: 'boards.edit_settings', reach: 'administered' },
+  { key: 'boards.edit_stages', reach: 'administered' },
+  { key: 'boards.manage_members', reach: 'administered' },
+  { key: 'boards.manage_rules', reach: 'administered' },
+];
+
+/**
+ * Switches that reaches replace (docs/permissions.md): Editar tarefas and Atribuir take over the
+ * first two, adjusting others' hours is for administrators only, and company rules are gone. Kept
+ * by name so stored rows and older events that hold them still read after they leave the
+ * catalogue.
+ */
+export const KEYS_REPLACED_BY_REACHES = [
+  'tasks.work_on_own',
+  'tasks.edit_others',
+  'time.adjust_others',
+  'automations.company_rules',
+] as const;
+
+/** The reach of each grant that has one, by key: how a `PermissionHolder` carries them. */
+export function reachesByKey(
+  grants: readonly Grant[],
+): Partial<Record<PermissionKey, PermissionReach>> {
+  const reaches: Partial<Record<PermissionKey, PermissionReach>> = {};
+  for (const { key, reach } of grants) {
+    if (reach !== null) reaches[key] = reach;
+  }
+  return reaches;
+}
+
+/**
+ * How far each switch the holder has reaches, for every one that has reaches: the stored reach,
+ * or the widest when none was stored (Administrador: every switch at its widest). What the
+ * screens are told, so they never have to know that an empty reach means the widest.
+ */
+export function reachesOfHolder(
+  holder: PermissionHolder,
+): Partial<Record<PermissionKey, PermissionReach>> {
+  const reaches: Partial<Record<PermissionKey, PermissionReach>> = {};
+  for (const key of expandPermissions(holder)) {
+    const reach = reachOf(holder, key);
+    if (reach !== null) reaches[key] = reach;
+  }
+  return reaches;
+}
+
 /** The reach the holder has on `key`: null when it is off or has no reaches. */
 export function reachOf(holder: PermissionHolder, key: PermissionKey): PermissionReach | null {
   if (!holder.isAdministrator && !holder.permissions.includes(key)) return null;

@@ -55,7 +55,12 @@ import {
   MAX_COMMENT_ATTACHMENTS,
 } from './schemas/attachment.js';
 import { COMMENT_BODY_MAX, MAX_COMMENT_MENTIONS } from './schemas/comment.js';
-import { builtInRoles, permissionKeyList } from './permissions.js';
+import {
+  builtInRoles,
+  KEYS_REPLACED_BY_REACHES,
+  permissionKeyList,
+  reachList,
+} from './permissions.js';
 import { errorGroupStatuses } from './schemas/error-report.js';
 import {
   CUSTOM_REPORT_DESCRIPTION_MAX,
@@ -217,10 +222,18 @@ const projectFields = {
 };
 
 /** What can change on a permission profile (spec §23); `grants` sorted, the switches that are on. */
+/** A switch of a profile: one of the catalogue, or one reaches replaced (older profiles hold it). */
+const profileGrantKey = z.union([z.enum(permissionKeyList), z.enum(KEYS_REPLACED_BY_REACHES)]);
+
 const profileEditableFields = {
   name,
   description: text(PROFILE_DESCRIPTION_MAX, 0),
-  grants: z.array(z.enum(permissionKeyList)),
+  grants: z.array(profileGrantKey),
+  /**
+   * How far each switch with a reach goes (`reachList`), the whole set. Added with reaches:
+   * present when there is any to tell, absent from older events.
+   */
+  reaches: z.partialRecord(z.enum(permissionKeyList), z.enum(reachList)).optional(),
 };
 
 /** Every field of a new profile. */
@@ -495,8 +508,14 @@ export const eventPayloads = {
 
   /** A permission profile (spec §23). `copyOfProfileId`: made with "Copiar" from that one. */
   'permission_profile.created': created(profileFields, { copyOfProfileId: id.optional() }),
-  /** Renamed, described again, or switches changed (`grants`: the whole set, both sides). */
-  'permission_profile.updated': updated(profileEditableFields),
+  /**
+   * Renamed, described again, or switches changed (`grants`: the whole set, both sides; `reaches`:
+   * the whole set, both sides, when a reach changed). `reason: 'reach_conversion'` when the
+   * system converted the profile to reaches at start (apps/api/src/maintenance).
+   */
+  'permission_profile.updated': updated(profileEditableFields, {
+    reason: z.enum(['reach_conversion']).optional(),
+  }),
   /** Deleted while nobody was bound to it. `before` is the profile as it was. */
   'permission_profile.deleted': z.strictObject({ before: z.strictObject(profileEditableFields) }),
 

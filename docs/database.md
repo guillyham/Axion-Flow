@@ -1515,7 +1515,10 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
 - `permission_profiles`: os perfis de permissão (spec §23). `name`, `description` e
   `built_in_role` (o papel para o qual um dos quatro perfis da empresa foi feito: `admin`,
   `manager`, `member`, `guest`; vazio nos perfis que a empresa criou). Aparece em
-  `report_permission_profiles`. Criada em `0019_permission_profiles.sql`.
+  `report_permission_profiles`. Criada em `0019_permission_profiles.sql`. `has_reaches` diz se as
+  permissões do perfil já têm alcance; é `false` só num perfil gravado antes dos alcances, até a
+  API convertê-lo ao iniciar (criado em `0017_permission_reach.sql`; não aparece nas visões, pois é
+  controle interno da conversão).
 - `permission_profile_grants`: uma linha por permissão ligada num perfil: `profile_id`,
   `permission_key` (a chave do catálogo, como `tasks.create`), `reach` (o alcance: `own`, `team`,
   `all` ou `administered`; vazio numa permissão sem alcances e numa gravada antes deles, que

@@ -12,6 +12,7 @@ export type {
 export {
   builtInProfileId,
   defaultGrantsOf,
+  grantOfRow,
   grantsOfProfile,
   insertBuiltInProfiles,
   permissionsOfUser,

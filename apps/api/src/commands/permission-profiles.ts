@@ -7,7 +7,8 @@
 // `people.manage_profiles`, and who may bind them `people.bind_profiles` (403). Those switches can
 // be delegated, so they never lead to Administrador (hardening 2026-12-07): only a company
 // administrator binds anyone to Administrador, binds themself to any profile, changes their own
-// profile, or turns on a switch they do not hold themself (403, `reason: 'administrator_only'`).
+// profile, turns on a switch they do not hold themself, or gives one a wider reach than their own
+// (403, `reason: 'administrator_only'`).
 import {
   assertCanSee,
   builtInProfileId,
@@ -22,16 +23,24 @@ import {
 import {
   AppError,
   bindProfilePeopleBody,
-  can,
+  canSomewhere,
   createPermissionProfileBody,
-  expandPermissions,
   idInput,
+  isWithinReach,
   newId,
+  NEW_PROFILE_GRANTS,
   permissionKeyList,
+  reachesByKey,
+  reachOf,
+  REACHES,
   updatePermissionProfileBody,
+  widestReach,
   type Actor,
   type BuiltInRole,
+  type Grant,
+  type PermissionHolder,
   type PermissionKey,
+  type PermissionReach,
 } from '@rr/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -58,6 +67,43 @@ function inCatalogueOrder(keys: readonly PermissionKey[]): PermissionKey[] {
   return permissionKeyList.filter((key) => keys.includes(key));
 }
 
+/** Reaches by key, as the API takes them. */
+type Reaches = Partial<Record<PermissionKey, PermissionReach>>;
+
+/**
+ * The grants for `keys`: each switch with a reach gets the one `requested` names, else
+ * `fallback`'s; a switch without reaches gets none. In catalogue order.
+ */
+function grantsWithReaches(
+  keys: readonly PermissionKey[],
+  requested: Reaches,
+  fallback: (key: PermissionKey) => PermissionReach | null,
+): Grant[] {
+  return inCatalogueOrder(keys).map((key) => {
+    if (REACHES[key] === undefined) return { key, reach: null };
+    return { key, reach: requested[key] ?? fallback(key) };
+  });
+}
+
+/**
+ * The reach a switch the actor turns on gets when none was sent: their own (Administrador: the
+ * widest).
+ */
+function actorsOwnReach(holder: PermissionHolder): (key: PermissionKey) => PermissionReach | null {
+  // A switch the actor lacks has no reach of theirs; the ceiling refuses it anyway.
+  return (key) => reachOf(holder, key) ?? widestReach(key);
+}
+
+const keysOf = (grants: readonly Grant[]) => grants.map((grant) => grant.key);
+
+/** The two sides of a grants change, as events carry them: the keys, and the reaches when any. */
+function grantFields(grants: readonly Grant[]): { grants: PermissionKey[]; reaches?: Reaches } {
+  const reaches = reachesByKey(grants);
+  return Object.keys(reaches).length === 0
+    ? { grants: keysOf(grants) }
+    : { grants: keysOf(grants), reaches };
+}
+
 const isAdministratorProfile = (profile: ProfileRow) => profile.builtInRole === 'admin';
 
 function locked(message: string): AppError {
@@ -81,24 +127,34 @@ async function lockVisibleProfile(tx: Tx, actor: Actor, profileId: string): Prom
   return profile;
 }
 
-/** The switches a profile has on, Administrador's being every one. */
-async function grantsOf(tx: Tx, profile: ProfileRow): Promise<PermissionKey[]> {
+/**
+ * The switches a profile has on, in catalogue order, each with how far it reaches: a switch
+ * stored without a reach is at its widest, and Administrador has every switch at its widest.
+ */
+async function grantsOf(tx: Tx, profile: ProfileRow): Promise<Grant[]> {
+  if (isAdministratorProfile(profile)) {
+    return permissionKeyList.map((key) => ({ key, reach: widestReach(key) }));
+  }
   const stored = await grantsOfProfile(tx, profile.id);
-  return expandPermissions({
-    isAdministrator: isAdministratorProfile(profile),
-    permissions: stored.map((grant) => grant.key),
-    reaches: {},
-  });
+  const storedReaches = reachesByKey(stored);
+  return grantsWithReaches(keysOf(stored), storedReaches, widestReach);
 }
 
-async function writeGrants(tx: Tx, profile: ProfileRow, grants: PermissionKey[], now: Date) {
+/** Replaces the grants of a profile with `grants`, each with its reach. */
+export async function writeGrants(
+  tx: Tx,
+  profile: Pick<ProfileRow, 'id' | 'companyId'>,
+  grants: readonly Grant[],
+  now: Date,
+): Promise<void> {
   await tx.delete(permissionProfileGrants).where(eq(permissionProfileGrants.profileId, profile.id));
   if (grants.length === 0) return;
   await tx.insert(permissionProfileGrants).values(
-    grants.map((permissionKey) => ({
+    grants.map((grant) => ({
       profileId: profile.id,
       companyId: profile.companyId,
-      permissionKey,
+      permissionKey: grant.key,
+      reach: grant.reach,
       createdAt: now,
     })),
   );
@@ -169,15 +225,28 @@ export async function assertMayBind(
   }
 }
 
+/** Whether `holder` holds the switch of `grant` themself, at least as far as it reaches. */
+function mayGrant(holder: PermissionHolder, grant: Grant): boolean {
+  if (!canSomewhere(holder, grant.key)) return false;
+  if (grant.reach === null) return true;
+  const ownReach = reachOf(holder, grant.key);
+  return ownReach !== null && isWithinReach(grant.reach, ownReach, grant.key);
+}
+
 /**
- * Throws `administrator_only` unless the actor holds every switch in `grants` themself: turning on
- * a switch one does not have is for an administrator only, or "Gerenciar perfis" alone would hand
- * out every other switch.
+ * Throws `administrator_only` unless the actor holds every switch in `grants` themself, each at
+ * least as far as it reaches there: turning on a switch one does not have, or a reach wider than
+ * one's own, is for an administrator only, or "Gerenciar perfis" alone would hand out every other
+ * switch at every reach.
  */
-async function assertMayGrant(tx: Tx, actor: Actor, grants: readonly PermissionKey[]) {
+async function assertMayGrant(tx: Tx, actor: Actor, grants: readonly Grant[]) {
   const holder = await permissionsOf(tx, actor);
-  if (grants.every((permission) => can(holder, permission))) return;
-  await assertAdministrator(tx, actor, 'Only an administrator turns on a switch they do not have');
+  if (grants.every((grant) => mayGrant(holder, grant))) return;
+  await assertAdministrator(
+    tx,
+    actor,
+    'Only an administrator turns on a switch, or a reach, wider than their own',
+  );
 }
 
 /**
@@ -196,9 +265,31 @@ async function assertNotOwnProfile(tx: Tx, actor: Actor, profile: ProfileRow): P
 }
 
 /**
+ * The grants a new profile starts with: a copy's, the switches sent (each at the reach sent, else
+ * the actor's own), or with nothing sent `NEW_PROFILE_GRANTS`, less any line the actor does not
+ * hold: they chose none of those, so the default never trips the ceiling.
+ */
+async function startingGrants(
+  tx: Tx,
+  actor: Actor,
+  input: z.infer<typeof createPermissionProfileBody>,
+): Promise<Grant[]> {
+  if (input.copyOfProfileId !== undefined) {
+    const source = await lockVisibleProfile(tx, actor, input.copyOfProfileId);
+    return grantsOf(tx, source);
+  }
+  const holder = await permissionsOf(tx, actor);
+  if (input.grants === undefined) {
+    return NEW_PROFILE_GRANTS.filter((grant) => mayGrant(holder, grant));
+  }
+  return grantsWithReaches(input.grants, input.reaches ?? {}, actorsOwnReach(holder));
+}
+
+/**
  * Creates a profile ("+ Novo perfil", or "Copiar" with `copyOfProfileId`: it starts with that
- * profile's switches, Administrador's being every one). Input: `createPermissionProfileBody`.
- * A name the company already has → `conflict`. Emits `permission_profile.created`.
+ * profile's switches and reaches, Administrador's being every one at its widest). Input:
+ * `createPermissionProfileBody`. A name the company already has → `conflict`. Emits
+ * `permission_profile.created`.
  */
 export const createPermissionProfile = defineCommand({
   name: 'permissionProfiles.create',
@@ -208,11 +299,7 @@ export const createPermissionProfile = defineCommand({
     if (!(await canSeePermissionProfiles(tx, actor))) throw new AppError('not_found', 404);
     await assertCan(tx, actor, 'people.manage_profiles');
 
-    let grants = inCatalogueOrder(input.grants ?? []);
-    if (input.copyOfProfileId !== undefined) {
-      const source = await lockVisibleProfile(tx, actor, input.copyOfProfileId);
-      grants = await grantsOf(tx, source);
-    }
+    const grants = await startingGrants(tx, actor, input);
     await assertMayGrant(tx, actor, grants);
     const profile: ProfileRow = {
       id: newId(),
@@ -221,6 +308,7 @@ export const createPermissionProfile = defineCommand({
       description: input.description ?? '',
       builtInRole: null,
       isReadOnly: false,
+      hasReaches: true,
       createdAt: ctx.now,
       updatedAt: ctx.now,
     };
@@ -231,7 +319,12 @@ export const createPermissionProfile = defineCommand({
       entityType: 'permission_profile',
       entityId: profile.id,
       payload: {
-        after: { name: profile.name, description: profile.description, grants, builtInRole: null },
+        after: {
+          name: profile.name,
+          description: profile.description,
+          ...grantFields(grants),
+          builtInRole: null,
+        },
         ...(input.copyOfProfileId === undefined ? {} : { copyOfProfileId: input.copyOfProfileId }),
       },
     });
@@ -240,12 +333,41 @@ export const createPermissionProfile = defineCommand({
 });
 
 /**
+ * The grants after an edit: the keys sent (else the current ones), each switch with a reach at the
+ * reach sent, else the one it has now, else (newly on) the actor's own.
+ */
+function editedGrants(
+  current: readonly Grant[],
+  changes: z.infer<typeof updatePermissionProfileBody>,
+  holder: PermissionHolder,
+): Grant[] {
+  const currentReaches = reachesByKey(current);
+  const ownReach = actorsOwnReach(holder);
+  return grantsWithReaches(
+    changes.grants ?? keysOf(current),
+    changes.reaches ?? {},
+    (key) => currentReaches[key] ?? ownReach(key),
+  );
+}
+
+/** The grants of `next` that `current` does not have, or has at another reach. */
+function grantsChanged(current: readonly Grant[], next: readonly Grant[]): Grant[] {
+  return next.filter(
+    (grant) => !current.some((had) => had.key === grant.key && had.reach === grant.reach),
+  );
+}
+
+const sameReaches = (a: Reaches, b: Reaches) =>
+  JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+
+/**
  * Renames a profile, changes its description, or sets its switches (`grants`: the whole set that
- * is on). Input: `{ id, changes }`. It applies at once to everyone bound to it. The Administrador
- * profile → `profile_locked`; another profile's name → `conflict`; the actor's own profile, or a
- * switch turned on that the actor does not hold, without being an administrator →
- * `administrator_only` (403). Emits
- * `permission_profile.updated` with only what changed (`grants` whole on both sides).
+ * is on; `reaches`: how far those with a reach go, see `editedGrants`). Input: `{ id, changes }`.
+ * It applies at once to everyone bound to it. The Administrador profile → `profile_locked`;
+ * another profile's name → `conflict`; the actor's own profile, or a switch turned on or a reach
+ * set that the actor does not hold that far, without being an administrator →
+ * `administrator_only` (403). Emits `permission_profile.updated` with only what changed
+ * (`grants` and `reaches` each whole on both sides).
  */
 export const updatePermissionProfile = defineCommand({
   name: 'permissionProfiles.update',
@@ -261,9 +383,14 @@ export const updatePermissionProfile = defineCommand({
 
     const { name, description } = input.changes;
     const currentGrants = await grantsOf(tx, profile);
-    const nextGrants =
-      input.changes.grants === undefined ? currentGrants : inCatalogueOrder(input.changes.grants);
-    const before: { name?: string; description?: string; grants?: PermissionKey[] } = {};
+    const holder = await permissionsOf(tx, actor);
+    const nextGrants = editedGrants(currentGrants, input.changes, holder);
+    const before: {
+      name?: string;
+      description?: string;
+      grants?: PermissionKey[];
+      reaches?: Reaches;
+    } = {};
     const after: typeof before = {};
     if (name !== undefined && name !== profile.name) {
       before.name = profile.name;
@@ -273,12 +400,18 @@ export const updatePermissionProfile = defineCommand({
       before.description = profile.description;
       after.description = description;
     }
-    if (nextGrants.join() !== currentGrants.join()) {
-      const turnedOn = nextGrants.filter((permission) => !currentGrants.includes(permission));
-      await assertMayGrant(tx, actor, turnedOn);
-      before.grants = currentGrants;
-      after.grants = nextGrants;
+    const changedGrants = grantsChanged(currentGrants, nextGrants);
+    if (keysOf(nextGrants).join() !== keysOf(currentGrants).join()) {
+      before.grants = keysOf(currentGrants);
+      after.grants = keysOf(nextGrants);
     }
+    const currentReaches = reachesByKey(currentGrants);
+    const nextReaches = reachesByKey(nextGrants);
+    if (!sameReaches(currentReaches, nextReaches)) {
+      before.reaches = currentReaches;
+      after.reaches = nextReaches;
+    }
+    await assertMayGrant(tx, actor, changedGrants);
     if (Object.keys(after).length === 0) return profile;
 
     const fields = {
@@ -289,7 +422,9 @@ export const updatePermissionProfile = defineCommand({
     await withUniqueName(() =>
       tx.update(permissionProfiles).set(fields).where(eq(permissionProfiles.id, profile.id)),
     );
-    if (after.grants !== undefined) await writeGrants(tx, profile, after.grants, ctx.now);
+    if (after.grants !== undefined || after.reaches !== undefined) {
+      await writeGrants(tx, profile, nextGrants, ctx.now);
+    }
     io.emit({
       type: 'permission_profile.updated',
       entityType: 'permission_profile',
@@ -328,7 +463,9 @@ export const deletePermissionProfile = defineCommand({
       type: 'permission_profile.deleted',
       entityType: 'permission_profile',
       entityId: profile.id,
-      payload: { before: { name: profile.name, description: profile.description, grants } },
+      payload: {
+        before: { name: profile.name, description: profile.description, ...grantFields(grants) },
+      },
     });
     return profile;
   },

@@ -4717,6 +4717,13 @@
           "notNull": true,
           "default": false
         },
+        "has_reaches": {
+          "name": "has_reaches",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp (3) with time zone",

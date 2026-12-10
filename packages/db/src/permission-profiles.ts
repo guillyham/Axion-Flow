@@ -11,6 +11,7 @@ import {
   isPermissionKey,
   newId,
   REACHES,
+  reachesByKey,
   reachList,
   SETUP_ACCOUNT_PERMISSIONS,
   type BuiltInRole,
@@ -35,7 +36,9 @@ export function defaultGrantsOf(role: BuiltInRole): readonly string[] {
 
 /**
  * Writes the four built-in profiles of a new company, with their default grants, and returns
- * their ids. For a company that has none yet.
+ * their ids. For a company that has none yet. They are written as already holding reaches
+ * (`has_reaches`), so the start-up conversion never rewrites them; a grant without a reach is at
+ * its widest.
  */
 export async function insertBuiltInProfiles(
   db: Queryable,
@@ -53,6 +56,7 @@ export async function insertBuiltInProfiles(
       name,
       description,
       builtInRole: role,
+      hasReaches: true,
       createdAt: now,
       updatedAt: now,
     });
@@ -98,10 +102,20 @@ export async function grantsOfProfile(db: Queryable, profileId: string): Promise
     .where(eq(permissionProfileGrants.profileId, profileId));
   const grants: Grant[] = [];
   for (const row of rows) {
-    if (!isPermissionKey(row.key)) continue;
-    grants.push({ key: row.key, reach: offeredReach(row.key, row.reach) });
+    const grant = grantOfRow(row);
+    if (grant) grants.push(grant);
   }
   return grants;
+}
+
+/**
+ * One stored grant row read as `grantsOfProfile` reads it: null for a key no longer in the
+ * catalogue, and no reach for one the key does not offer. For callers that read many profiles'
+ * rows at once.
+ */
+export function grantOfRow(row: { key: string; reach: string | null }): Grant | null {
+  if (!isPermissionKey(row.key)) return null;
+  return { key: row.key, reach: offeredReach(row.key, row.reach) };
 }
 
 /** The stored reach when the key offers it; otherwise null. */
@@ -109,15 +123,6 @@ function offeredReach(key: PermissionKey, stored: string | null): PermissionReac
   const reach = reachList.find((candidate) => candidate === stored);
   if (!reach || !REACHES[key]?.includes(reach)) return null;
   return reach;
-}
-
-/** The reaches of the grants that have one, by key, as a `PermissionHolder` carries them. */
-function reachesOf(grants: Grant[]): Partial<Record<PermissionKey, PermissionReach>> {
-  const reaches: Partial<Record<PermissionKey, PermissionReach>> = {};
-  for (const { key, reach } of grants) {
-    if (reach) reaches[key] = reach;
-  }
-  return reaches;
 }
 
 /**
@@ -162,6 +167,6 @@ export async function permissionsOfUser(
     isAdministrator,
     isSetupAccount: false,
     permissions: grants.map((grant) => grant.key),
-    reaches: reachesOf(grants),
+    reaches: reachesByKey(grants),
   };
 }

@@ -7,6 +7,7 @@ import {
   normalisePreferences,
   ownProfileResponse,
   photoUrlOf,
+  reachesOfHolder,
   sharedTabResponse,
 } from '@rr/shared';
 import { eq } from 'drizzle-orm';
@@ -191,7 +192,7 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, co
         name: holder.profileName,
         isAdministrator: holder.isAdministrator,
         permissions: expandPermissions(holder),
-        reaches: {},
+        reaches: reachesOfHolder(holder),
       };
       const accountToDelete =
         profile.permissions.includes('people.deactivate') &&

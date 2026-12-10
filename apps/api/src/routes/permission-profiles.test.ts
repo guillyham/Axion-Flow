@@ -2,7 +2,13 @@
 // built-in profiles every company starts with, creating, copying, editing, deleting and binding
 // profiles, the safety rules, the events each change writes, and a change applying at once.
 import { events, type Db } from '@rr/db';
-import { DEFAULT_GRANTS, newId, permissionKeyList, type StoredEvent } from '@rr/shared';
+import {
+  DEFAULT_GRANTS,
+  newId,
+  permissionKeyList,
+  widestReach,
+  type StoredEvent,
+} from '@rr/shared';
 import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
@@ -73,6 +79,38 @@ async function builtIn(role: string): Promise<any> {
 let sequence = 0;
 const unique = (prefix: string) => `${prefix} ${++sequence}`;
 
+/** Every switch that has a reach, at its widest: what Administrador has. */
+function everyReachAtItsWidest(): Record<string, string> {
+  const reaches: Record<string, string> = {};
+  for (const key of permissionKeyList) {
+    const widest = widestReach(key);
+    if (widest !== null) reaches[key] = widest;
+  }
+  return reaches;
+}
+
+/** A person bound to a new profile with these switches and reaches, made by the administrator. */
+async function personWith(grants: string[], reaches: Record<string, string> = {}) {
+  const profile = await ok('admin', 'POST', '/permission-profiles', {
+    name: unique('Delegado'),
+    grants,
+    reaches,
+  });
+  const person = await createTestUser(db, admin, { role: 'member' });
+  await ok('admin', 'PUT', `/permission-profiles/${profile.id}/people`, { userIds: [person.id] });
+  return { profile, cookie: await loginAs(app, person) };
+}
+
+async function patchAs(cookie: string, profileId: string, payload: object) {
+  const res = await app.inject({
+    method: 'PATCH',
+    url: `/api/v1/permission-profiles/${profileId}`,
+    headers: { cookie },
+    payload,
+  });
+  return { status: res.statusCode, body: res.json() };
+}
+
 beforeAll(async () => {
   t = await buildTestApp();
   app = t.app;
@@ -140,10 +178,12 @@ test('/auth/me shows the person’s own profile and everything it allows', async
     name: 'Membro',
     isAdministrator: false,
     permissions: permissionKeyList.filter((key) => DEFAULT_GRANTS.member.includes(key)),
+    // Stored without a reach, so at its widest.
+    reaches: { 'tasks.delete': 'all' },
   });
-  expect((await ok('admin', 'GET', '/auth/me')).profile.permissions).toEqual([
-    ...permissionKeyList,
-  ]);
+  const administrator = (await ok('admin', 'GET', '/auth/me')).profile;
+  expect(administrator.permissions).toEqual([...permissionKeyList]);
+  expect(administrator.reaches).toEqual(everyReachAtItsWidest());
 });
 
 describe('creating and copying', () => {
@@ -173,8 +213,56 @@ describe('creating and copying', () => {
       copyOfProfileId: gestor.id,
     });
     expect(copy.grants).toEqual(gestor.grants);
+    expect(copy.reaches).toEqual(gestor.reaches);
     const [event] = await eventsOf(copy.id, 'permission_profile.created');
     expect(event?.payload).toMatchObject({ copyOfProfileId: gestor.id });
+  });
+
+  test('a new profile with no switches sent starts with the four board-admin lines', async () => {
+    const created = await ok('admin', 'POST', '/permission-profiles', { name: unique('Novo') });
+    const boardAdminLines = [
+      'boards.edit_settings',
+      'boards.edit_stages',
+      'boards.manage_members',
+      'boards.manage_rules',
+    ];
+    expect(created.grants).toEqual(boardAdminLines);
+    expect(created.reaches).toEqual(
+      Object.fromEntries(boardAdminLines.map((key) => [key, 'administered'])),
+    );
+  });
+
+  test('someone without the board-admin lines starts a new profile without them', async () => {
+    const { cookie } = await personWith(['people.manage_profiles']);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/permission-profiles',
+      headers: { cookie },
+      payload: { name: unique('Em branco') },
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    expect(res.json().grants).toEqual([]);
+  });
+
+  test('the reaches sent are kept, and the event carries them', async () => {
+    const created = await ok('admin', 'POST', '/permission-profiles', {
+      name: unique('Com alcance'),
+      grants: ['tasks.delete', 'tasks.reopen'],
+      reaches: { 'tasks.delete': 'team' },
+    });
+    expect(created.reaches).toEqual({ 'tasks.delete': 'team' });
+    const [event] = await eventsOf(created.id, 'permission_profile.created');
+    expect(event?.payload).toMatchObject({
+      after: { grants: ['tasks.delete', 'tasks.reopen'], reaches: { 'tasks.delete': 'team' } },
+    });
+  });
+
+  test('a switch sent without its reach gets the administrator’s own, the widest', async () => {
+    const created = await ok('admin', 'POST', '/permission-profiles', {
+      name: unique('Sem alcance'),
+      grants: ['tasks.delete'],
+    });
+    expect(created.reaches).toEqual({ 'tasks.delete': 'all' });
   });
 
   test('a name the company already has → 409', async () => {
@@ -232,6 +320,91 @@ describe('editing', () => {
     });
     await ok('admin', 'PATCH', `/permission-profiles/${profile.id}`, { grants: ['lists.tags'] });
     expect(await eventsOf(profile.id, 'permission_profile.updated')).toEqual([]);
+  });
+
+  test('switches sent without reaches keep the stored ones; a newly on one gets the actor’s own', async () => {
+    const target = await ok('admin', 'POST', '/permission-profiles', {
+      name: unique('Alvo'),
+      grants: ['tasks.delete', 'people.edit'],
+      reaches: { 'tasks.delete': 'own', 'people.edit': 'team' },
+    });
+    const { cookie } = await personWith(['people.manage_profiles', 'time.see_others'], {
+      'time.see_others': 'team',
+    });
+
+    const res = await patchAs(cookie, target.id, {
+      grants: ['tasks.delete', 'people.edit', 'time.see_others'],
+    });
+
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.reaches).toEqual({
+      'tasks.delete': 'own',
+      'people.edit': 'team',
+      'time.see_others': 'team',
+    });
+    const [event] = await eventsOf(target.id, 'permission_profile.updated');
+    expect(event?.payload).toEqual({
+      before: {
+        grants: ['tasks.delete', 'people.edit'],
+        reaches: { 'tasks.delete': 'own', 'people.edit': 'team' },
+      },
+      after: {
+        grants: ['tasks.delete', 'time.see_others', 'people.edit'],
+        reaches: { 'tasks.delete': 'own', 'people.edit': 'team', 'time.see_others': 'team' },
+      },
+    });
+  });
+
+  test('an administrator turning a switch on gives it the widest reach', async () => {
+    const target = await ok('admin', 'POST', '/permission-profiles', {
+      name: unique('Alvo amplo'),
+      grants: ['lists.tags'],
+    });
+    const updated = await ok('admin', 'PATCH', `/permission-profiles/${target.id}`, {
+      grants: ['lists.tags', 'tasks.assign'],
+    });
+    expect(updated.reaches).toEqual({ 'tasks.assign': 'all' });
+  });
+
+  test('only the reach changes: the event carries the reaches alone', async () => {
+    const target = await ok('admin', 'POST', '/permission-profiles', {
+      name: unique('Só alcance'),
+      grants: ['tasks.delete'],
+      reaches: { 'tasks.delete': 'all' },
+    });
+    const updated = await ok('admin', 'PATCH', `/permission-profiles/${target.id}`, {
+      reaches: { 'tasks.delete': 'team' },
+    });
+    expect(updated.reaches).toEqual({ 'tasks.delete': 'team' });
+    const [event] = await eventsOf(target.id, 'permission_profile.updated');
+    expect(event?.payload).toEqual({
+      before: { reaches: { 'tasks.delete': 'all' } },
+      after: { reaches: { 'tasks.delete': 'team' } },
+    });
+  });
+
+  test('a reach wider than the actor’s own: 403 administrator_only; as wide is allowed', async () => {
+    const target = await ok('admin', 'POST', '/permission-profiles', {
+      name: unique('Alvo excluir'),
+      grants: ['lists.tags'],
+    });
+    const { cookie } = await personWith(['people.manage_profiles', 'tasks.delete'], {
+      'tasks.delete': 'team',
+    });
+
+    const wider = await patchAs(cookie, target.id, {
+      grants: ['lists.tags', 'tasks.delete'],
+      reaches: { 'tasks.delete': 'all' },
+    });
+    expect(wider.status).toBe(403);
+    expect(wider.body.error.details).toEqual({ reason: 'administrator_only' });
+
+    const asWide = await patchAs(cookie, target.id, {
+      grants: ['lists.tags', 'tasks.delete'],
+      reaches: { 'tasks.delete': 'team' },
+    });
+    expect(asWide.status, JSON.stringify(asWide.body)).toBe(200);
+    expect(asWide.body.reaches).toEqual({ 'tasks.delete': 'team' });
   });
 
   test('Administrador (P.O.) cannot be edited: 422', async () => {

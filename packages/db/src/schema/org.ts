@@ -49,6 +49,12 @@ export const permissionProfiles = pgTable(
     builtInRole: permissionProfilesBuiltInRoleEnum('built_in_role'),
     /** Fixed reading-only profile used by integrations; no mutation grants apply. */
     isReadOnly: boolean('is_read_only').notNull().default(false),
+    /**
+     * Its grants carry reaches (docs/permissions.md). False only on a profile stored before
+     * reaches existed, until the API converts it as it starts (apps/api/src/maintenance/
+     * convert-profiles-to-reaches.ts); every profile written since is created true.
+     */
+    hasReaches: boolean('has_reaches').notNull().default(false),
     ...timestamps(),
   },
   (t) => [
