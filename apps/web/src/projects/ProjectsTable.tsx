@@ -1,7 +1,8 @@
 // The table of Todos os projetos (and of a client's page): one row per project, the columns the
 // person chose (the eye; a default set until they choose), every one sortable, the name a link to the
-// project's page. A closed project's row is dimmed (it stays readable, and its link works). Until
-// the projects come, the headings show over placeholder rows (owner request 2026-12-10).
+// project's page. A closed project's row is dimmed (it stays readable, and its link works). Aberto
+// is a switch that opens or closes the project in place (ProjectOpenSwitch.tsx). Until the projects
+// come, the headings show over placeholder rows (owner request 2026-12-10).
 import { projectSortKeys, type ProjectSortKey, type ProjectSummaryResponse } from '@rr/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +11,7 @@ import { ActivityCell } from '../lists/Bars.js';
 import { formatDay, formatMomentDay } from '../lists/listDates.js';
 import { SortableHeader, type SortState } from '../lists/SortableHeader.js';
 import { isTotalColumn, TotalCell } from '../lists/TotalCell.js';
+import { ProjectOpenSwitch } from './ProjectOpenSwitch.js';
 
 /** Every column the list can show, in its order; the name always shows. */
 export const PROJECT_COLUMNS = projectSortKeys;
@@ -21,6 +23,7 @@ export function ProjectsTable({
   shown,
   sort,
   onSort,
+  canEdit,
 }: {
   /** The page's projects; undefined while they come. */
   projects: readonly ProjectSummaryResponse[] | undefined;
@@ -28,6 +31,8 @@ export function ProjectsTable({
   shown: readonly ProjectSortKey[];
   sort: SortState<ProjectSortKey>;
   onSort: (sort: SortState<ProjectSortKey>) => void;
+  /** The person may open and close projects (the "clientes e projetos" switch). */
+  canEdit: boolean;
 }) {
   const { t } = useTranslation();
   const columns = PROJECT_COLUMNS.filter((column) => column === 'name' || shown.includes(column));
@@ -65,7 +70,7 @@ export function ProjectsTable({
             >
               {columns.map((column) => (
                 <td key={column}>
-                  <ProjectCell column={column} project={project} />
+                  <ProjectCell column={column} project={project} canEdit={canEdit} />
                 </td>
               ))}
             </tr>
@@ -79,12 +84,18 @@ export function ProjectsTable({
 function ProjectCell({
   column,
   project,
+  canEdit,
 }: {
   column: ProjectSortKey;
   project: ProjectSummaryResponse;
+  canEdit: boolean;
 }) {
   const { t } = useTranslation();
-  if (isTotalColumn(column)) return <TotalCell column={column} totals={project.totals} />;
+  if (isTotalColumn(column)) {
+    // A total column just chosen in the eye: its figures come with the next page.
+    if (project.totals === undefined) return null;
+    return <TotalCell column={column} totals={project.totals} />;
+  }
   switch (column) {
     case 'name':
       return (
@@ -103,7 +114,7 @@ function ProjectCell({
     case 'activity':
       return <ActivityCell seconds={project.activitySeconds} byDay={project.activityByDay} />;
     case 'isOpen':
-      return project.isClosed ? t('projects.no') : t('projects.yes');
+      return <ProjectOpenSwitch project={project} canEdit={canEdit} />;
     case 'client':
       return (
         <Link

@@ -51,9 +51,14 @@ export const projectSortKeys = [
 ] as const;
 export type ProjectSortKey = (typeof projectSortKeys)[number];
 
+/** Whether a page of projects comes with each row's totals (`with`, the default) or without. */
+export const projectSummaryTotals = ['with', 'without'] as const;
+
 /**
  * `GET /projects/summaries`. By default every project, the most active first. `clientId` keeps
- * one client's projects (the client's page).
+ * one client's projects (the client's page). `totals=without` leaves out each row's totals,
+ * which add up every task of the page's projects: the list asks for them only while it shows a
+ * total column (docs/reports/2026-12-10-projects-load.md). Filters and sorts by a total still work.
  */
 export const projectSummaryQuery = z.object({
   fields: encodedProjectFilters,
@@ -64,6 +69,7 @@ export const projectSummaryQuery = z.object({
   direction: sortDirection.default('desc'),
   page: pageNumber,
   pageSize: z.coerce.number().int().min(1).max(100).default(PROJECT_LIST_PAGE_SIZE),
+  totals: z.enum(projectSummaryTotals).default('with'),
 });
 /** What a client sends: any of the fields, the rest take their defaults. */
 export type ProjectSummaryQuery = Partial<Omit<z.output<typeof projectSummaryQuery>, 'fields'>> & {
@@ -90,7 +96,8 @@ export const projectSummaryResponse = z.object({
   /** Seconds worked over the last `ACTIVITY_DAYS` days, on the tasks the person can see. */
   activitySeconds: z.number().int(),
   activityByDay,
-  totals: workTotals,
+  /** Left out when the page was asked for `totals=without`. */
+  totals: workTotals.optional(),
 });
 export type ProjectSummaryResponse = z.infer<typeof projectSummaryResponse>;
 

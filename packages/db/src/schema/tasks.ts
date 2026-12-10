@@ -163,6 +163,19 @@ export const tasks = pgTable(
       t.isUrgent,
       t.estimateMinutes,
     ),
+    // Todos os clientes and Todos os projetos add up the tasks of a page's projects: found by
+    // project and read from this index alone, with the stage (done or not), the estimate, and what
+    // the visibility check names. Their rows are scattered over the whole table: reading them read
+    // 15,000 rows for a page of clients (migration 0012, docs/reports/2026-12-10-projects-load.md).
+    // The id is here for each task's time and people.
+    index('tasks_project_totals_idx').on(
+      t.projectId,
+      t.stageId,
+      t.id,
+      t.companyId,
+      t.boardId,
+      t.estimateMinutes,
+    ),
     // Eu's lists and badges want a person's open tasks out of years of delivered ones (owner,
     // 2026-12-09). These hold the stage beside the id and beside the creator, so PostgreSQL tells
     // open from delivered in the index and reads only the open rows from the table (migration

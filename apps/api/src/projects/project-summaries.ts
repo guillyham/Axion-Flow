@@ -3,6 +3,11 @@
 // word in the project's or the client's name), sorted by any column and cut into numbered pages.
 // "Atividade" is the time worked over the last `ACTIVITY_DAYS` days, and
 // the totals (tasks by state, hours) add up only the tasks the person can see (work-totals.ts).
+//
+// Speed (docs/reports/2026-12-10-projects-load.md): at 61,000 tasks the page's totals were most of
+// the time, though the default columns show none, so the list asks for them only while it shows a
+// total column (`totals=without` otherwise). The page, its count and the days of "Atividade" are
+// three statements sent together, not one after the other.
 import { clients, projects, visibleProjectIds, type Db } from '@rr/db';
 import type {
   Actor,
@@ -16,6 +21,7 @@ import type { z } from 'zod';
 import {
   activityBy,
   dailyActivityOf,
+  EVERY_GROUP,
   isTotalSortKey,
   NO_WORK,
   neededFor,
@@ -146,7 +152,7 @@ export async function projectSummaries(
     sortsByTotal || filteredTotals.length > 0
       ? base.leftJoin(totals, eq(totals.groupId, projects.id))
       : base;
-  const rows = await sorted
+  const pageRows = sorted
     .where(where)
     .orderBy(
       sql`${direction(sortColumn(query.sort, activity, totals, today))} ${sql.raw(query.direction === 'asc' ? 'NULLS FIRST' : 'NULLS LAST')}`,
@@ -168,20 +174,22 @@ export async function projectSummaries(
     filteredTotals.length > 0
       ? countActivity.leftJoin(totals, eq(totals.groupId, projects.id))
       : countActivity;
-  const [counted] = await countTotals.where(where);
+  const [rows, [counted], perDay] = await Promise.all([
+    pageRows,
+    countTotals.where(where),
+    dailyActivityOf(db, actor, 'project', EVERY_GROUP, days[0]!),
+  ]);
 
   const projectIds = rows.map((row) => row.id);
-  const [perDay, pageTotals] = await Promise.all([
-    dailyActivityOf(db, actor, 'project', projectIds, days[0]!),
-    totalsOfGroups(db, actor, 'project', projectIds),
-  ]);
+  const pageTotals =
+    query.totals === 'with' ? await totalsOfGroups(db, actor, 'project', projectIds) : null;
   const items: ProjectSummaryResponse[] = rows.map((row) => ({
     ...row,
     createdAt: row.createdAt.toISOString(),
     closedAt: row.closedAt?.toISOString() ?? null,
     daysLate: daysLateOf(row, today),
     activityByDay: secondsPerDay(days, perDay.get(row.id) ?? []),
-    totals: pageTotals.get(row.id) ?? NO_WORK,
+    ...(pageTotals === null ? {} : { totals: pageTotals.get(row.id) ?? NO_WORK }),
   }));
   return { items, total: counted?.total ?? 0, page: query.page, pageSize: query.pageSize };
 }
