@@ -21,6 +21,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { TaskListPlaceholders } from './TaskListPlaceholders.js';
 import { TaskRow, type TaskRowProps } from './TaskRow.js';
 import { useRowMoves } from './useRowMoves.js';
 
@@ -31,6 +32,7 @@ export function TaskList({
   rows,
   ranked,
   sortable,
+  isLoading = false,
   onReorder,
 }: {
   label: string;
@@ -38,6 +40,8 @@ export function TaskList({
   ranked: boolean;
   /** Whether dragging the number reorders the list. */
   sortable: boolean;
+  /** Its first page is on its way: grey rows stand where the tasks will be. */
+  isLoading?: boolean;
   onReorder: (taskNumbers: number[]) => void;
 }) {
   const { t } = useTranslation();
@@ -66,6 +70,7 @@ export function TaskList({
       aria-label={label}
       className="eu-list"
       data-remember-scroll="eu-list"
+      aria-busy={isLoading || undefined}
     >
       <div className="eu-list__head" aria-hidden="true">
         <span className="eu-list__head-number">{t('eu.column.number')}</span>
@@ -77,7 +82,8 @@ export function TaskList({
         <span />
         <span />
       </div>
-      {rows.length === 0 && <p className="eu-list__empty">{t('eu.empty')}</p>}
+      {isLoading && <TaskListPlaceholders />}
+      {!isLoading && rows.length === 0 && <p className="eu-list__empty">{t('eu.empty')}</p>}
       {sortable ? (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={numbers} strategy={verticalListSortingStrategy}>

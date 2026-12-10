@@ -4,7 +4,7 @@
 // Filters and ordering run in SQL: 30 tasks first, then 20 more on request. The view lives in the
 // address (euView.ts), so it is the same when the person comes back from a task.
 import { QuickFilters, type ScreenFilter } from '../components/QuickFilters.js';
-import type { BoardDetailResponse, TaskResponse } from '@rr/shared';
+import type { BoardDetailResponse, TaskCardResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Search, SortLines } from '../components/icons.js';
@@ -193,15 +193,20 @@ export function TaskListView({
     >
       <div className="eu-filters">
         <QuickFilters fields={screenFields} />
-        <span className="eu-filters__count">
-          {t(page.hasMore ? 'eu.countLoaded' : 'eu.count', { count: shown.length })}
-        </span>
+        {page.isLoading ? (
+          <span className="skeleton skeleton--count" aria-hidden="true" />
+        ) : (
+          <span className="eu-filters__count">
+            {t(page.hasMore ? 'eu.countLoaded' : 'eu.count', { count: shown.length })}
+          </span>
+        )}
       </div>
       <TaskList
         label={taskTabLabel(t, tab, personName)}
         rows={rows}
         ranked={isOwnProfile && tab === 'mine'}
         sortable={sortable}
+        isLoading={page.isLoading}
         onReorder={(dragged) => saveMyPriorities(dragged, leadingTaskNumber)}
       />
       {page.isError && (
@@ -210,8 +215,8 @@ export function TaskListView({
         </p>
       )}
       {page.isLoading && (
-        <p className="eu-list__more" role="status">
-          {t('eu.deliveries.loading')}
+        <p className="visually-hidden" role="status">
+          {t('eu.loading')}
         </p>
       )}
       {page.hasMore && (
@@ -225,7 +230,7 @@ export function TaskListView({
 
 /** Everything a row shows, put together from the real data and the pending module. */
 function useRows(
-  tasks: TaskResponse[],
+  tasks: TaskCardResponse[],
   today: string,
   deliveredStageIds: ReadonlySet<string>,
   timer: ReturnType<typeof useTimerActions>,
@@ -262,6 +267,6 @@ function useRows(
   });
 }
 
-function stageOf(board: BoardDetailResponse | undefined, task: TaskResponse) {
+function stageOf(board: BoardDetailResponse | undefined, task: TaskCardResponse) {
   return board?.stages.find((stage) => stage.id === task.stageId) ?? null;
 }

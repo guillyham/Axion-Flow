@@ -86,8 +86,9 @@ export function PersonTaskScreen({
   const panelId = useId();
   const today = isoDate(new Date());
 
+  // The screen is drawn at once; the counts fill in when they come (grey until then).
   const summary = useEuTaskCounts(person.id, today);
-  const counts = summary.data ?? { mine: 0, created: 0, follow: 0, late: 0 };
+  const counts = summary.data ?? {};
 
   return (
     <TaskWindowOpenerContext.Provider value={onShowWindow}>
@@ -97,6 +98,7 @@ export function PersonTaskScreen({
           <EuTabs
             tab={tab}
             counts={counts}
+            isCounting={summary.isPending}
             panelId={panelId}
             onChange={showTab}
             personName={personName}

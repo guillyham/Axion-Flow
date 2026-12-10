@@ -1,7 +1,7 @@
 // The rules of the Eu screen's task lists (eu.html) that run in the browser: the sub-tabs, the
 // situations and the sort orders they offer, when a task counts as delivered or late, and how its
 // due day reads. Which tasks a list shows is decided in SQL (usePagedTasks.ts).
-import type { StageResponse, TaskListOrder, TaskResponse } from '@rr/shared';
+import type { StageResponse, TaskListOrder, TaskCardResponse } from '@rr/shared';
 import { deliveredAt } from '../board/doneColumns.js';
 import type { SortDirection } from '../lists/SortableHeader.js';
 import { isoDate } from './week.js';
@@ -31,12 +31,15 @@ export function usualSortDirection(sort: SortOrder): SortDirection {
  * Delivered: in a `done` stage of its board (where "Entregar" moves it), or closed. A delivery
  * does not close the task, so the stage is what tells (`deliveredStageIds`: every done stage).
  */
-export function isDelivered(task: TaskResponse, deliveredStageIds: ReadonlySet<string>): boolean {
+export function isDelivered(
+  task: TaskCardResponse,
+  deliveredStageIds: ReadonlySet<string>,
+): boolean {
   return task.isClosed || deliveredStageIds.has(task.stageId);
 }
 
 /** Soonest due first; tasks without a due date go last. */
-function byDueDate(a: TaskResponse, b: TaskResponse): number {
+function byDueDate(a: TaskCardResponse, b: TaskCardResponse): number {
   if (a.desiredDueAt === b.desiredDueAt) return a.number - b.number;
   if (a.desiredDueAt === null) return 1;
   if (b.desiredDueAt === null) return -1;
@@ -45,7 +48,7 @@ function byDueDate(a: TaskResponse, b: TaskResponse): number {
 
 /** Newest `field` first. */
 function newestFirst(field: 'createdAt' | 'updatedAt') {
-  return (a: TaskResponse, b: TaskResponse) => (a[field] < b[field] ? 1 : -1);
+  return (a: TaskCardResponse, b: TaskCardResponse) => (a[field] < b[field] ? 1 : -1);
 }
 
 /**
@@ -55,16 +58,16 @@ function newestFirst(field: 'createdAt' | 'updatedAt') {
  * 2026-12-03): it is what the person is doing now.
  */
 export function sortTasks(
-  tasks: readonly TaskResponse[],
+  tasks: readonly TaskCardResponse[],
   order: SortOrder,
   priorities: readonly number[],
   runningTaskNumber: number | null = null,
-): TaskResponse[] {
+): TaskCardResponse[] {
   const sorted = [...tasks];
   if (order === 'due') return sorted.sort(byDueDate);
   if (order === 'recent') return sorted.sort(newestFirst('createdAt'));
   if (order === 'news') return sorted.sort(newestFirst('updatedAt'));
-  const rank = (task: TaskResponse) => {
+  const rank = (task: TaskCardResponse) => {
     if (task.number === runningTaskNumber) return -1;
     const index = priorities.indexOf(task.number);
     return index === -1 ? priorities.length : index;
@@ -73,13 +76,13 @@ export function sortTasks(
 }
 
 /** The local day a task is due, `YYYY-MM-DD`, or null. */
-function dueDate(task: TaskResponse): string | null {
+function dueDate(task: TaskCardResponse): string | null {
   return task.desiredDueAt === null ? null : isoDate(new Date(task.desiredDueAt));
 }
 
 /** Due before `today` and not delivered yet. */
 export function isLate(
-  task: TaskResponse,
+  task: TaskCardResponse,
   today: string,
   deliveredStageIds: ReadonlySet<string>,
 ): boolean {
@@ -91,7 +94,7 @@ export function isLate(
 export type Due = { late: boolean; day: 'yesterday' | 'today' | 'tomorrow' | string };
 
 export function dueOf(
-  task: TaskResponse,
+  task: TaskCardResponse,
   today: string,
   deliveredStageIds: ReadonlySet<string>,
 ): Due | null {
@@ -116,7 +119,7 @@ function dayName(due: string, today: string): string {
  * entrega"), Abortada included. Null for a task still open, or whose board is not known yet.
  */
 export function deliveredDayOf(
-  task: TaskResponse,
+  task: TaskCardResponse,
   stages: readonly StageResponse[],
 ): string | null {
   const delivered = deliveredAt(task, stages);

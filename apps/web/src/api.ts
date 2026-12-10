@@ -667,6 +667,21 @@ export const api = {
     all<TaskResponse>('/tasks', filters as Record<string, string>),
   taskCount: async (filters: TaskFilterParams) =>
     (await request<{ count: number }>('GET', `/tasks/count${queryString(filters)}`)).count,
+  /**
+   * The same page as `taskPage`, as cards: what a list row shows, without the description, chain
+   * or editing rights (Eu's lists; GET /tasks/cards).
+   */
+  taskCardPage: (
+    filters: TaskFilterParams,
+    order: TaskListOrder,
+    cursor: string | null,
+    limit: number,
+    direction?: TaskListDirection,
+  ) =>
+    request<Page<TaskCardResponse>>(
+      'GET',
+      `/tasks/cards${queryString({ ...filters, order, direction, cursor: cursor ?? undefined, limit: String(limit) })}`,
+    ),
   taskPage: (
     filters: TaskFilterParams,
     order: TaskListOrder,

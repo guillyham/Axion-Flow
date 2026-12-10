@@ -1983,7 +1983,6 @@
       "automations": "Automações"
     },
     "deliveries": {
-      "loading": "Carregando as entregues…",
       "loadMore": "Carregar mais 20 entregues"
     },
     "situation": {
@@ -2056,6 +2055,7 @@
     "deliverTitle": "Entregar",
     "listHint": "Arraste pelo número para mudar a prioridade. A tarefa com play fica em primeiro até ser pausada. Clique no título para abrir em uma aba; o play numa tarefa pausa a que estiver rodando.",
     "empty": "Nenhuma tarefa aqui.",
+    "loading": "Carregando as tarefas…",
     "time": {
       "week": "Semana",
       "previous": "Semana anterior",
