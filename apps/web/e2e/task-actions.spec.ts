@@ -1,6 +1,6 @@
 // Task actions (plan: delivery 1, Task W2; spec §22 and §26): the new-task form, "Criar a partir
-// desta", the card and task-screen menu (Abrir em janela, Clonar, Criar a partir desta, Entregar
-// tarefa, Apagar), the delivery prompt and Clonar. Delivering never creates the next chained task
+// desta", the card and task-screen menu (Abrir em janela, Criar a partir desta, Copiar link,
+// Apagar; owner, 2026-12-09) and the delivery prompt. Delivering never creates the next chained task
 // by itself: the prompt asks, and a pending follow-up keeps its Criar button.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
@@ -74,16 +74,6 @@ async function tasksTitled(page: Page, title: string): Promise<Task[]> {
     `/api/v1/tasks?boardId=${seed.boardId}&search=${search}&limit=100`,
   );
   return items.filter((task) => task.title === title);
-}
-
-/** Opens the board's done columns (they start collapsed, spec §27) for the signed-in person. */
-async function openDoneColumns(page: Page): Promise<void> {
-  const res = await page.request.get(`/api/v1/boards/${seed.boardId}`);
-  const board = (await res.json()) as { stages: { id: string; timeBehaviour: string }[] };
-  const done = board.stages.filter((stage) => stage.timeBehaviour === 'done');
-  await page.request.patch('/api/v1/me/preferences', {
-    data: { openDoneStages: done.map((stage) => stage.id) },
-  });
 }
 
 function card(page: Page, stage: string, number: number, title: string): Locator {
@@ -221,33 +211,32 @@ test('delivering asks before creating the next chained task; Agora não leaves C
   const number = await createTask(page, title, {
     followups: [{ typeId: await typeId(page, 'Revisão') }],
   });
-  await openDoneColumns(page);
-  await page.goto(`/boards/${seed.boardId}`);
+  await page.goto(`/tasks/${number}`);
+  const screen = page.getByRole('main').locator('.task-screen');
 
-  // Entregar tarefa from the card menu: the prompt asks, nothing is created yet.
-  let menu = await openMenu(await shownCard(page, 'Backlog', number, title), number);
-  await menu.getByRole('menuitem', { name: 'Entregar tarefa' }).click();
+  // Entregar on the task screen: the prompt asks, nothing is created yet.
+  await screen.getByRole('button', { name: 'Entregar', exact: true }).click();
   const followupTitle = `[REVISÃO] ${number} - ${title}`;
   const prompt = page.getByRole('alertdialog', {
     name: `Criar a próxima tarefa: ${followupTitle}?`,
   });
   await expect(prompt).toBeVisible();
-  await expect(card(page, 'Entregue', number, title)).toBeVisible();
   await expectAaContrast(page, 'delivery prompt (dark)');
   await page.screenshot({ path: screenshot('delivery-prompt') });
   await prompt.getByRole('button', { name: 'Agora não' }).click();
   await expect(prompt).toHaveCount(0);
   expect(await tasksTitled(page, followupTitle)).toEqual([]);
 
+  expect((await getJson<{ stageName: string }>(page, `/api/v1/tasks/${number}`)).stageName).toBe(
+    'Entregue',
+  );
+
   // The chain panel keeps the pending follow-up, with Criar.
-  menu = await openMenu(card(page, 'Entregue', number, title), number);
-  await menu.getByRole('menuitem', { name: 'Abrir em janela' }).click();
-  const window = page.getByRole('dialog', { name: `Tarefa ${number}` });
-  const chain = window.getByRole('region', { name: 'Tarefas encadeadas' });
+  const chain = screen.getByRole('region', { name: 'Tarefas encadeadas' });
   await chain.getByRole('button', { name: 'Criar a tarefa seguinte Revisão' }).click();
   await expect(chain.getByRole('link', { name: followupTitle })).toBeVisible();
-  await page.keyboard.press('Escape');
   const followup = (await tasksTitled(page, followupTitle))[0]!;
+  await page.goto(`/boards/${seed.boardId}`);
   await expect(await shownCard(page, 'Backlog', followup.number, followupTitle)).toBeVisible();
   await context.close();
 });
@@ -307,9 +296,12 @@ test('a second Criar on the same follow-up says it already exists', async ({ bro
   const number = await createTask(page, title, {
     followups: [{ typeId: await typeId(page, 'Revisão') }],
   });
-  await page.goto(`/boards/${seed.boardId}`);
-  const menu = await openMenu(await shownCard(page, 'Backlog', number, title), number);
-  await menu.getByRole('menuitem', { name: 'Entregar tarefa' }).click();
+  await page.goto(`/tasks/${number}`);
+  await page
+    .getByRole('main')
+    .locator('.task-screen')
+    .getByRole('button', { name: 'Entregar', exact: true })
+    .click();
   const prompt = page.getByRole('alertdialog');
   await expect(prompt).toBeVisible();
 
@@ -325,51 +317,6 @@ test('a second Criar on the same follow-up says it already exists', async ({ bro
   await expect(prompt).toHaveCount(0);
   const copies = await tasksTitled(page, `[REVISÃO] ${number} - ${title}`);
   expect(copies).toHaveLength(1);
-  await context.close();
-});
-
-test('Clonar copies only what is ticked', async ({ browser }) => {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  await logIn(page, seed.userA);
-  const { ana, marcio } = await people(page);
-  const title = 'Original para clonar';
-  const number = await createTask(page, title, {
-    description: 'Não vai junto',
-    assigneeIds: [ana.id, marcio.id],
-    followups: [{ typeId: await typeId(page, 'Revisão') }],
-  });
-  await page.goto(`/boards/${seed.boardId}`);
-
-  const menu = await openMenu(await shownCard(page, 'Backlog', number, title), number);
-  await menu.getByRole('menuitem', { name: 'Clonar' }).click();
-  const dialog = page.getByRole('dialog', { name: `Clonar a tarefa #${number}` });
-  await expect(dialog.getByRole('textbox', { name: 'Título' })).toHaveValue(`(cópia) ${title}`);
-  await expect(pickerField(dialog, 'Quadro')).toHaveText(seed.boardName);
-  const copy = dialog.getByRole('group', { name: 'Copiar' });
-  await expect(copy.getByRole('checkbox', { name: 'Todos' })).toBeChecked();
-  await copy.getByRole('checkbox', { name: 'Todos' }).uncheck();
-  for (const part of ['Alocados', 'Anexos', 'Descrição', 'Tarefas seguintes']) {
-    await expect(copy.getByRole('checkbox', { name: part })).not.toBeChecked();
-  }
-  await copy.getByRole('checkbox', { name: 'Alocados' }).check();
-  await pickIn(dialog, 'Etapa', 'Trabalhando');
-  await expectAaContrast(page, 'clone dialog (dark)');
-  await page.screenshot({ path: screenshot('clone-dialog') });
-  await dialog.getByRole('button', { name: 'Clonar' }).click();
-
-  // The clone opens in its window over the board.
-  const window = page.getByRole('dialog', { name: /^Tarefa \d+$/ });
-  await expect(window.getByRole('heading', { level: 1 })).toHaveText(`(cópia) ${title}`);
-  await page.keyboard.press('Escape');
-  const clone = (await tasksTitled(page, `(cópia) ${title}`))[0]!;
-  expect(clone.number).not.toBe(number);
-  expect(clone.assignees.map((person) => person.id)).toEqual([ana.id, marcio.id]);
-  expect(clone.description).toBeNull();
-  expect(clone.chain.followups).toEqual([]);
-  await expect(
-    await shownCard(page, 'Trabalhando', clone.number, `(cópia) ${title}`),
-  ).toBeVisible();
   await context.close();
 });
 

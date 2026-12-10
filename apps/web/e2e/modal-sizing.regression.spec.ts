@@ -201,14 +201,6 @@ const MODALS: { name: string; open: (page: Page) => Promise<void>; fitsContent?:
     },
   },
   {
-    name: 'clone-task',
-    open: async (page) => {
-      await page.goto(`/boards/${board.id}`);
-      await page.getByRole('button', { name: `Ações da tarefa ${taskNumber}` }).click();
-      await page.getByRole('menuitem', { name: 'Clonar' }).click();
-    },
-  },
-  {
     name: 'delete-task',
     open: async (page) => {
       await page.goto(`/boards/${board.id}`);
