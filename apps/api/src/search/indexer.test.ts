@@ -219,3 +219,53 @@ test('the model embeds a passage without its pasted code, while the stored passa
   expect(rows[0]!.content).toContain('"code"');
   expect(embedded).toEqual(['Pix A prefeitura rejeitava a nota de serviço.']);
 });
+
+/** Adds a task to the stand-in table and queues it, as if asked for `hoursAgo` hours ago. */
+async function queueTask(taskId: string, seq: number, hoursAgo: number): Promise<void> {
+  await pg.query(`INSERT INTO tasks VALUES($1,'company',$2,'Texto')`, [taskId, taskId]);
+  await requestTaskIndex(db, taskId, seq);
+  await pg.query(
+    `UPDATE task_search_state SET requested_at=now()-make_interval(mins=>$2) WHERE task_id=$1`,
+    [taskId, Math.round(hoursAgo * 60)],
+  );
+}
+
+async function indexedTaskIds(): Promise<string[]> {
+  const { rows } = await pg.query<{ task_id: string }>(
+    'SELECT task_id FROM task_search_state WHERE indexed_seq>=requested_seq ORDER BY task_id',
+  );
+  return rows.map((row) => String(row.task_id).trim());
+}
+
+test('outside the backlog hours only recent requests are indexed, the newest first', async () => {
+  await queueTask('backlog', 1, 30);
+  await queueTask('morning', 2, 1);
+  await queueTask('justnow', 3, 0);
+
+  expect(await indexPendingBatch(db, embedder, { backlog: false, limit: 1 })).toBe(1);
+  expect(await indexedTaskIds()).toEqual(['justnow']);
+  expect(await indexPendingBatch(db, embedder, { backlog: false })).toBe(1);
+  expect(await indexedTaskIds()).toEqual(['justnow', 'morning']);
+  expect(await indexPendingBatch(db, embedder, { backlog: false })).toBe(0);
+
+  expect(await indexPendingBatch(db, embedder, { backlog: true })).toBe(1);
+  expect(await indexedTaskIds()).toEqual(['backlog', 'justnow', 'morning']);
+});
+
+test('in the backlog hours recent requests still go before the older backlog', async () => {
+  await queueTask('backlog', 1, 30);
+  await queueTask('justnow', 2, 0);
+
+  expect(await indexPendingBatch(db, embedder, { backlog: true, limit: 1 })).toBe(1);
+  expect(await indexedTaskIds()).toEqual(['justnow']);
+});
+
+test('a new revision of a waiting task makes it a recent request; a replayed one does not', async () => {
+  await queueTask('replayed', 5, 30);
+  await queueTask('edited', 5, 30);
+  await requestTaskIndex(db, 'replayed', 4);
+  await requestTaskIndex(db, 'edited', 6);
+
+  expect(await indexPendingBatch(db, embedder, { backlog: false })).toBe(1);
+  expect(await indexedTaskIds()).toEqual(['edited']);
+});

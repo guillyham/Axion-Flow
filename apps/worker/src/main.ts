@@ -11,6 +11,7 @@ import { FileStore } from '@rr/api/src/files/store.js';
 import { createWebhookProjector } from '@rr/api/src/webhooks/project-entity.js';
 import { assertServerSupported, createDb } from '@rr/db';
 import { loadConfig } from '@rr/shared';
+import { parseBacklogHours } from './backlog-hours.js';
 import { createHandlers } from './handlers.js';
 import { jsonLogger, runDispatcher } from './outbox.js';
 import { runSearchIndex } from './search-index.js';
@@ -20,6 +21,8 @@ const SHUTDOWN_GRACE_MS = 30_000;
 
 async function main(): Promise<void> {
   const config = loadConfig();
+  // Read before starting, so a mistyped setting stops the worker with its message.
+  const backlogHours = parseBacklogHours(process.env.RR_SEARCH_BACKLOG_HOURS);
   const logger = jsonLogger;
   const db = createDb(config.databaseUrl);
   const stop = new AbortController();
@@ -44,7 +47,12 @@ async function main(): Promise<void> {
     await assertServerSupported(db);
     logger.info('worker started');
     await Promise.all([
-      runSearchIndex({ db, signal: stop.signal, logger }),
+      runSearchIndex({
+        db,
+        signal: stop.signal,
+        logger,
+        backlogHours,
+      }),
       runDispatcher({
         db,
         handlers: createHandlers({ logger, db, files: new FileStore(config.filesDir) }),
