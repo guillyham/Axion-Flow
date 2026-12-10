@@ -179,7 +179,7 @@ test('/auth/me shows the person’s own profile and everything it allows', async
     isAdministrator: false,
     permissions: permissionKeyList.filter((key) => DEFAULT_GRANTS.member.includes(key)),
     // Stored without a reach, so at its widest.
-    reaches: { 'tasks.edit': 'all', 'tasks.delete': 'all' },
+    reaches: { 'tasks.edit': 'all', 'tasks.delete': 'all', 'tasks.assign': 'all' },
   });
   const administrator = (await ok('admin', 'GET', '/auth/me')).profile;
   expect(administrator.permissions).toEqual([...permissionKeyList]);

@@ -182,7 +182,10 @@ beforeEach(() => {
     { ...felipe, isActive: true },
     { ...rafael, isActive: true },
   ] as UserResponse[]);
-  vi.mocked(api.boardPeople).mockResolvedValue({ userIds: [felipe.id, rafael.id] });
+  vi.mocked(api.boardPeople).mockResolvedValue({
+    userIds: [felipe.id, rafael.id],
+    people: [felipe, rafael].map(({ id }) => ({ id, assignable: true })),
+  });
   vi.mocked(api.clients).mockResolvedValue([
     { id: 'c1', name: 'Agência' },
     { id: 'c2', name: 'Loja' },

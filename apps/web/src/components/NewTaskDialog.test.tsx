@@ -140,7 +140,10 @@ beforeEach(() => {
     { id: SPRINT, name: 'Sprint 161', acceptsNewTasks: true },
   ] as BoardListItemResponse[]);
   vi.mocked(api.board).mockResolvedValue(board);
-  vi.mocked(api.boardPeople).mockResolvedValue({ userIds: [ana.id, rafael.id] });
+  vi.mocked(api.boardPeople).mockResolvedValue({
+    userIds: [ana.id, rafael.id],
+    people: [ana, rafael].map(({ id }) => ({ id, assignable: true })),
+  });
   vi.mocked(api.users).mockResolvedValue([
     { ...ana, isActive: true },
     { ...rafael, isActive: true },

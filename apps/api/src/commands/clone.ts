@@ -25,7 +25,7 @@ import { defineCommand, type Emit } from './bus.js';
 import { chainRuleFor } from './chain-rules.js';
 import { chainStepsOf, insertChainItems } from './chain.js';
 import { organizedEntryGap } from './organized-entry.js';
-import { assertCan } from './permissions.js';
+import { actorCan, assertCan } from './permissions.js';
 import { materializeDescriptionImages } from './description-images.js';
 import {
   assign,
@@ -47,8 +47,9 @@ export function defaultCloneTitle(title: string): string {
 
 /**
  * The original's assignees, in order, who may be assigned on the clone's board: active people
- * who see it. The others are left out rather than refusing the clone: the person asked to copy
- * the assignees, not to choose them, and the dialog has no way to pick some.
+ * who see it, and whom the actor may assign (Atribuir tarefas). The others are left out rather
+ * than refusing the clone: the person asked to copy the assignees, not to choose them, and the
+ * dialog has no way to pick some.
  */
 async function assignableAssignees(
   tx: Tx,
@@ -63,7 +64,14 @@ async function assignableAssignees(
     .where(eq(taskAssignees.taskId, originalId))
     .orderBy(asc(taskAssignees.position));
   const seeing = new Set(await activePeopleWhoSeeBoard(tx, actor.companyId, boardId));
-  return rows.filter((row) => seeing.has(row.userId)).map((row) => row.userId);
+  const assignable: string[] = [];
+  for (const row of rows) {
+    if (!seeing.has(row.userId)) continue;
+    if (await actorCan(tx, actor, 'tasks.assign', { personId: row.userId })) {
+      assignable.push(row.userId);
+    }
+  }
+  return assignable;
 }
 
 /**

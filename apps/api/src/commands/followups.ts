@@ -17,14 +17,14 @@ import {
   taskTypes,
   type Tx,
 } from '@rr/db';
-import { AppError, idInput, newId, positionBetween } from '@rr/shared';
+import { AppError, idInput, newId, positionBetween, type Actor } from '@rr/shared';
 import { and, asc, desc, eq, lt } from 'drizzle-orm';
 import { z } from 'zod';
 import { assertBoardOpen, lockStateOf } from './board-lock.js';
 import { defineCommand } from './bus.js';
 import { followupTitle } from './chain.js';
 import { organizedEntryGap } from './organized-entry.js';
-import { assertCan } from './permissions.js';
+import { actorCan, assertCan } from './permissions.js';
 import {
   assertSeesBoardOfTask,
   assign,
@@ -189,12 +189,7 @@ export const createFollowup = defineCommand({
         typeId: type.id,
       },
     });
-    const assigneeIds = await stillAssignable(
-      tx,
-      actor.companyId,
-      board.id,
-      item.plannedAssigneeId,
-    );
+    const assigneeIds = await stillAssignable(tx, actor, board.id, item.plannedAssigneeId);
     await assign(tx, io.emit, task.id, assigneeIds, 0, ctx.now);
     // Creating never fails over a planned person; the new task's Registro says who was left out.
     if (item.plannedAssigneeId !== null && assigneeIds.length === 0) {
@@ -211,17 +206,20 @@ export const createFollowup = defineCommand({
 
 /**
  * The step's planned person, when they may still be assigned on the board (the assignee pickers'
- * list); a person who left the board or the company since is left out, so creating never fails
- * (the caller tells the new task's Registro).
+ * list) and the actor creating the task may assign them (Atribuir tarefas, whoever planned it);
+ * a person who left the board or the company since, or beyond the actor's reach, is left out, so
+ * creating never fails (the caller tells the new task's Registro).
  */
 async function stillAssignable(
   tx: Tx,
-  companyId: string,
+  actor: Actor,
   boardId: string,
   plannedAssigneeId: string | null,
 ): Promise<string[]> {
   if (plannedAssigneeId === null) return [];
-  const seeing = await activePeopleWhoSeeBoard(tx, companyId, boardId);
+  const seeing = await activePeopleWhoSeeBoard(tx, actor.companyId, boardId);
   const isOffered = seeing.some((id) => id.toUpperCase() === plannedAssigneeId.toUpperCase());
-  return isOffered ? [plannedAssigneeId] : [];
+  if (!isOffered) return [];
+  const mayAssign = await actorCan(tx, actor, 'tasks.assign', { personId: plannedAssigneeId });
+  return mayAssign ? [plannedAssigneeId] : [];
 }

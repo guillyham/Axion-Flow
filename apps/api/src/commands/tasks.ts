@@ -212,11 +212,12 @@ function plannedAssigneesOf(details: { plannedAssigneeId?: string }[] = []): str
 }
 
 /**
- * Checks that each of `userIds` may be assigned to a task on the board: an active person of the
- * actor's company who sees the board. The first who may not → `invalid_assignee` (422), with
- * the id in `details.userId`; unknown ids and people of other companies are refused the same way.
+ * Checks that each of `userIds` can be assigned to a task on the board at all: an active person
+ * of the actor's company who sees the board. The first who cannot → `invalid_assignee` (422),
+ * with the id in `details.userId`; unknown ids and people of other companies are refused the
+ * same way. Not about what the actor may do: `assertCanBeAssigned` adds that.
  */
-export async function assertCanBeAssigned(
+export async function assertAssignableOnBoard(
   tx: Tx,
   actor: Actor,
   boardId: string,
@@ -232,6 +233,32 @@ export async function assertCanBeAssigned(
       throw new AppError('invalid_assignee', 422, { userId });
     }
   }
+}
+
+/**
+ * Atribuir tarefas for each of `userIds`: the switch must be on, and each person within its reach
+ * ("só a si", the actor's team, or everyone). The first beyond it → 403 `{ permission, reach }`.
+ * Asked for whoever is put on a task and for whoever is taken off it.
+ */
+export async function assertMayAssign(tx: Tx, actor: Actor, userIds: string[]) {
+  for (const personId of userIds) {
+    await assertCan(tx, actor, 'tasks.assign', { personId });
+  }
+}
+
+/**
+ * Every door that chooses assignees asks this: the people are assignable on the board
+ * (`assertAssignableOnBoard`, 422), then the actor may assign each of them (`assertMayAssign`, 403).
+ * Starting a timer, which assigns only the person who starts it, asks the first alone (play.ts).
+ */
+export async function assertCanBeAssigned(
+  tx: Tx,
+  actor: Actor,
+  boardId: string,
+  userIds: string[],
+) {
+  await assertAssignableOnBoard(tx, actor, boardId, userIds);
+  await assertMayAssign(tx, actor, userIds);
 }
 
 /** The task's assignees, in order. */
@@ -855,6 +882,11 @@ export const updateTask = defineCommand({
     const added = wanted === undefined ? [] : wanted.filter((userId) => !already.has(userId));
     if (!changed && removed.length === 0 && added.length === 0) return row;
     await assertCanBeAssigned(tx, actor, row.boardId, added);
+    await assertMayAssign(
+      tx,
+      actor,
+      removed.map((person) => person.userId),
+    );
 
     const { desiredStartAt: startsAt, desiredDueAt: dueAt, ...plain } = after;
     const set = {

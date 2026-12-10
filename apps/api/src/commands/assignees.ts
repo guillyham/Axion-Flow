@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { defineCommand } from './bus.js';
 import {
   assertCanBeAssigned,
+  assertMayAssign,
   assign,
   assigneesOf,
   lockVisibleTask,
@@ -24,7 +25,8 @@ import {
  * Adds people to a task's assignees, after those already there, in the order sent. Input:
  * `{ number, userIds }`. People already on the task are left where they are; when nobody is new,
  * nothing is written or emitted. A task the actor cannot see → `not_found`; someone who may not
- * be assigned on the task's board → `invalid_assignee`; more than `MAX_TASK_ASSIGNEES` in all →
+ * be assigned on the task's board → `invalid_assignee`; someone beyond Atribuir tarefas'
+ * reach → `forbidden`; more than `MAX_TASK_ASSIGNEES` in all →
  * `validation`. Emits one `task.assigned` per person added.
  */
 export const addAssignees = defineCommand({
@@ -69,6 +71,8 @@ export const removeAssignees = defineCommand({
       .filter((a) => input.userIds === 'all' || named.has(a.userId))
       .map((a) => a.userId);
     if (removed.length === 0) return row;
+    // Taking someone off is as much a choice about them as putting them on.
+    await assertMayAssign(tx, ctx.actor, removed);
 
     await tx.update(tasks).set({ updatedAt: ctx.now }).where(eq(tasks.id, row.id));
     await unassign(tx, io.emit, row, removed, ctx.now);

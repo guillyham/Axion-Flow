@@ -109,7 +109,11 @@ export type BoardDetailResponse = z.infer<typeof boardDetailResponse>;
  * `GET /boards/:id/people`: the active people who see the board (its admins, its people list, the
  * people of its teams), by name. Who a task on it can be assigned to (`activePeopleWhoSeeBoard`).
  */
-export const boardPeopleResponse = z.object({ userIds: z.array(z.string()) });
+export const boardPeopleResponse = z.object({
+  userIds: z.array(z.string()),
+  /** The same people, each with whether the reader may assign them (Atribuir tarefas' reach). */
+  people: z.array(z.object({ id: z.string(), assignable: z.boolean() })),
+});
 export type BoardPeopleResponse = z.infer<typeof boardPeopleResponse>;
 
 /** `GET /me/board-favourites`: the boards the person starred (and still sees), in board-name order. */

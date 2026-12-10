@@ -338,7 +338,8 @@ export const boardRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, n
   );
 
   // The active people who see the board: who its tasks can be assigned to, as the server checks
-  // it (`assertCanBeAssigned`). 404 unless the actor can see the board.
+  // it (`assertCanBeAssigned`), each marked `assignable` when the actor's Atribuir tarefas reaches
+  // them. 404 unless the actor can see the board.
   app.get(
     '/boards/:id/people',
     {
@@ -350,9 +351,16 @@ export const boardRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, n
     async (request) => {
       const actor = requireActor(request);
       await assertCanSee('board', db, actor, request.params.id);
-      return {
-        userIds: await activePeopleWhoSeeBoard(db, actor.companyId, request.params.id),
-      };
+      const userIds = await activePeopleWhoSeeBoard(db, actor.companyId, request.params.id);
+      const people = [];
+      for (const id of userIds) {
+        // Each person as the Atribuir check of the assigning doors sees them (`assertMayAssign`).
+        people.push({
+          id,
+          assignable: await actorCan(db, actor, 'tasks.assign', { personId: id }),
+        });
+      }
+      return { userIds, people };
     },
   );
 

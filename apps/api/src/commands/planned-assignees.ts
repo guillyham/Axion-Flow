@@ -12,7 +12,7 @@ import {
   savedStep,
   saveStep,
 } from './planned-estimates.js';
-import { lockVisibleTask, numberInput } from './tasks.js';
+import { assertMayAssign, lockVisibleTask, numberInput } from './tasks.js';
 
 /**
  * Picks, changes or clears (null) the person for one type on a task. Input: `{ number,
@@ -20,7 +20,8 @@ import { lockVisibleTask, numberInput } from './tasks.js';
  * `not_found`, a follower → `forbidden`. The type must be a row of a rule that applies to the task
  * (`invalid_planned_type`, 422), except to clear a person left from a rule changed since. The
  * person must be someone the assignee pickers offer on the board the rule goes to today, which
- * never includes a bot (`invalid_assignee`, 422). Refused once the rule has created its task
+ * never includes a bot (`invalid_assignee`, 422); one beyond Atribuir tarefas' reach is
+ * `forbidden` (403). Refused once the rule has created its task
  * (`planned_estimate_locked`, 409). Clearing the person keeps the step's hours. Emits
  * `task.planned_assignee_set`; nothing when it is already that person.
  */
@@ -51,6 +52,12 @@ export const setPlannedAssignee = defineCommand({
       typeId = planned.row.typeId;
       userId = person.id;
     }
+    // Replacing or clearing a person is a choice about them as much as picking them (Atribuir).
+    await assertMayAssign(
+      tx,
+      actor,
+      [before, userId].filter((person): person is string => person !== null),
+    );
     if (typeId === null) return { changed: false };
 
     await saveStep(

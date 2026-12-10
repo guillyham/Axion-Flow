@@ -7,12 +7,14 @@ import { activePeopleWhoSeeBoard, assertCanSee, taskFollowups, tasks } from '@rr
 import { AppError, followupPlannedAssigneeBody, idInput } from '@rr/shared';
 import { and, eq } from 'drizzle-orm';
 import { defineCommand } from './bus.js';
+import { assertMayAssign } from './tasks.js';
 import { assertCanWriteTask } from './task-write-access.js';
 
 /**
  * Picks, changes or clears (null) the person for one chain step. Input: `{ id, userId }` (the
  * step). A step the actor does not see → `not_found`; someone who may not edit its main task →
  * `forbidden`; a person not offered on the main task's board, or a bot → `invalid_assignee` (422);
+ * a person, picked or replaced, beyond Atribuir tarefas' reach → `forbidden`;
  * a step whose task exists already → `already_created` (409): its real assignees are on that task.
  * Emits `followup.planned_assignee_set` on the main task; nothing when it is already that person.
  */
@@ -47,6 +49,12 @@ export const setFollowupPlannedAssignee = defineCommand({
       after = person;
     }
     if (before?.toUpperCase() === after?.toUpperCase()) return { changed: false };
+    // Replacing or clearing a person is a choice about them as much as picking them (Atribuir).
+    await assertMayAssign(
+      tx,
+      actor,
+      [before, after].filter((person): person is string => person !== null),
+    );
 
     await tx
       .update(taskFollowups)

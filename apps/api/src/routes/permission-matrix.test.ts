@@ -8,6 +8,7 @@
 //
 // Switches with no action of their own yet have no row (docs/permissions.md lists them); a row
 // joins here with the feature.
+import { taskTypes } from '@rr/db';
 import {
   newId,
   permissionKeyList,
@@ -574,6 +575,225 @@ describe('task reaches × whose task it is', () => {
     });
     expect(notEdited.status, JSON.stringify(notEdited.body)).toBe(403);
     expect(notEdited.body.error.details).toEqual({ permission: 'tasks.edit' });
+  });
+});
+
+// Atribuir tarefas: wherever a person chooses who a task goes to, each person chosen is asked
+// against the reach, the way Editar tarefas asks whose the task is. "Só a si" is the person alone.
+describe('tasks.assign × who is assigned', () => {
+  type Whom = 'self' | 'teammate' | 'someoneElse';
+  /** Active, sees the team board (a member of it), and shares no team with the probe. */
+  let someoneElse: TestUser;
+  let dev: string;
+  let review: string;
+  const idOf = (whom: Whom) =>
+    whom === 'self' ? probe.id : whom === 'teammate' ? teammate.id : someoneElse.id;
+  const cases: [PermissionReach, Whom, boolean][] = [
+    ['own', 'self', true],
+    ['own', 'teammate', false],
+    ['own', 'someoneElse', false],
+    ['team', 'self', true],
+    ['team', 'teammate', true],
+    ['team', 'someoneElse', false],
+    ['all', 'self', true],
+    ['all', 'teammate', true],
+    ['all', 'someoneElse', true],
+  ];
+
+  beforeAll(async () => {
+    someoneElse = await createTestUser(t.db, admin, { role: 'member', name: 'Outra equipe' });
+    await asAdmin('POST', `/boards/${boardId}/members`, { userId: someoneElse.id });
+    const typeRow = async (name: string, isChainable: boolean) => {
+      const [row] = await t.db
+        .insert(taskTypes)
+        .values({ companyId: admin.companyId, name, shortName: name, isChainable })
+        .returning();
+      return row!.id;
+    };
+    dev = await typeRow('Desenvolvimento', false);
+    review = await typeRow('Revisão', true);
+  });
+
+  /** Both the allowed and the refused answer of a door, against `allowed`. */
+  function expectReach(res: Reply, reach: PermissionReach, allowed: boolean) {
+    if (allowed) {
+      expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+      return;
+    }
+    expect(res.status, JSON.stringify(res.body)).toBe(403);
+    expect(res.body.error.details).toEqual({ permission: 'tasks.assign', reach });
+  }
+
+  /** A task with a one-step chain whose step has not been created yet: its id is the step's. */
+  async function chainedTask(): Promise<{ number: number; followupId: string }> {
+    const main = await asAdmin('POST', '/tasks', {
+      boardId,
+      projectId: taskProjectId,
+      title: unique('Com encadeada'),
+      typeId: dev,
+      followups: [{ typeId: review }],
+    });
+    const full = await call(adminCookie, 'GET', `/tasks/${main.number}`);
+    return { number: main.number, followupId: full.body.chain.followups[0].id };
+  }
+
+  describe.each(cases)('at %s, assigning %s: allowed %s', (reach, whom, allowed) => {
+    beforeEach(() => grantProbe(permissionKeyList, { 'tasks.assign': reach }));
+
+    test('a new task', async () => {
+      const res = await call(probeCookie, 'POST', '/tasks', {
+        boardId,
+        projectId: taskProjectId,
+        title: unique('Nova'),
+        assigneeIds: [idOf(whom)],
+      });
+      expectReach(res, reach, allowed);
+    });
+
+    test('a new task whose step is planned for the person', async () => {
+      const res = await call(probeCookie, 'POST', '/tasks', {
+        boardId,
+        projectId: taskProjectId,
+        title: unique('Nova'),
+        typeId: dev,
+        followups: [{ typeId: review }],
+        followupDetails: [
+          { typeId: review, maxDurationMinutes: null, plannedAssigneeId: idOf(whom) },
+        ],
+      });
+      expectReach(res, reach, allowed);
+    });
+
+    test('editing the assignees of a task', async () => {
+      const res = await call(probeCookie, 'PATCH', `/tasks/${await adminTask()}`, {
+        assigneeIds: [idOf(whom)],
+      });
+      expectReach(res, reach, allowed);
+    });
+
+    test('adding an assignee in bulk', async () => {
+      const inBulk = await adminTask();
+      const res = await call(probeCookie, 'POST', '/tasks/bulk', {
+        numbers: [inBulk],
+        action: { kind: 'addAssignees', userIds: [idOf(whom)] },
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(res.body.changed).toEqual(allowed ? [inBulk] : []);
+      if (!allowed) expect(res.body.refused).toMatchObject([{ number: inBulk, code: 'forbidden' }]);
+    });
+
+    test('taking an assignee off, and clearing them all in bulk', async () => {
+      const assigned = () => adminTask({ assigneeIds: [idOf(whom)] });
+      expectReach(
+        await call(probeCookie, 'PATCH', `/tasks/${await assigned()}`, { assigneeIds: [] }),
+        reach,
+        allowed,
+      );
+      const inBulk = await assigned();
+      const res = await call(probeCookie, 'POST', '/tasks/bulk', {
+        numbers: [inBulk],
+        action: { kind: 'clearAssignees' },
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(res.body.changed).toEqual(allowed ? [inBulk] : []);
+    });
+
+    test('a clone leaves out the assignees who are beyond the reach', async () => {
+      const original = await adminTask({ assigneeIds: [idOf(whom)] });
+      const res = await call(probeCookie, 'POST', `/tasks/${original}/clone`, {
+        boardId,
+        stageId: backlogId,
+        copy: { assignees: true },
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      expect((res.body.assignees as { id: string }[]).map((a) => a.id)).toEqual(
+        allowed ? [idOf(whom)] : [],
+      );
+    });
+
+    test('a chain step’s planned person', async () => {
+      const { followupId } = await chainedTask();
+      const res = await call(probeCookie, 'PUT', `/followups/${followupId}/planned-assignee`, {
+        userId: idOf(whom),
+      });
+      expectReach(res, reach, allowed);
+    });
+
+    test('creating a chain step’s task leaves out a planned person beyond the reach', async () => {
+      const { followupId } = await chainedTask();
+      await asAdmin('PUT', `/followups/${followupId}/planned-assignee`, { userId: idOf(whom) });
+      const res = await call(probeCookie, 'POST', `/followups/${followupId}/create`);
+      expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+      const created = await call(adminCookie, 'GET', `/tasks/${res.body.number}`);
+      const assigned = (created.body.assignees as { id: string }[]).map((a) => a.id);
+      expect(assigned).toEqual(allowed ? [idOf(whom)] : []);
+    });
+  });
+
+  test('switched off: 403 naming the permission alone', async () => {
+    await grantProbe(allBut('tasks.assign'));
+    const res = await call(probeCookie, 'POST', '/tasks', {
+      boardId,
+      projectId: taskProjectId,
+      title: unique('Nova'),
+      assigneeIds: [probe.id],
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(403);
+    expect(res.body.error.details).toEqual({ permission: 'tasks.assign' });
+  });
+
+  test('a person who may not be assigned at all is still a 422 before any reach', async () => {
+    await grantProbe(permissionKeyList, { 'tasks.assign': 'own' });
+    const res = await call(probeCookie, 'POST', '/tasks', {
+      boardId,
+      projectId: taskProjectId,
+      title: unique('Nova'),
+      assigneeIds: [newId()],
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    expect(res.body.error.code).toBe('invalid_assignee');
+  });
+
+  test('starting the timer on a task nobody has assigns the person, with the switch off too', async () => {
+    await grantProbe(allBut('tasks.assign'));
+    const number = await adminTask();
+    const res = await call(probeCookie, 'POST', `/tasks/${number}/timer/start`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const task = await call(adminCookie, 'GET', `/tasks/${number}`);
+    expect((task.body.assignees as { id: string }[]).map((a) => a.id)).toEqual([probe.id]);
+  });
+
+  test('the people of a board are marked assignable only within the reach', async () => {
+    await grantProbe(permissionKeyList, { 'tasks.assign': 'team' });
+    const res = await call(probeCookie, 'GET', `/boards/${boardId}/people`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const assignable = (id: string) =>
+      res.body.people.find((person: { id: string }) => person.id === id)?.assignable;
+    expect(assignable(probe.id)).toBe(true);
+    expect(assignable(teammate.id)).toBe(true);
+    expect(assignable(someoneElse.id)).toBe(false);
+    expect(res.body.userIds).toContain(someoneElse.id);
+  });
+
+  test('the capacity suggestions offer Atribuir only for people within the reach', async () => {
+    await grantProbe(permissionKeyList, { 'tasks.assign': 'team' });
+    await asAdmin('POST', '/tasks', {
+      boardId,
+      projectId: taskProjectId,
+      title: unique('Sugerida'),
+      estimateMinutes: 30,
+    });
+    const canAssignFor = async (person: TestUser) => {
+      const res = await call(probeCookie, 'GET', `/users/${person.id}/capacity`);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return res.body.week.suggestions.map((s: { canAssign: boolean }) => s.canAssign);
+    };
+    const forTeammate = await canAssignFor(teammate);
+    const forSomeoneElse = await canAssignFor(someoneElse);
+    expect(forTeammate.length).toBeGreaterThan(0);
+    expect(forTeammate.every(Boolean)).toBe(true);
+    expect(forSomeoneElse.length).toBeGreaterThan(0);
+    expect(forSomeoneElse.some(Boolean)).toBe(false);
   });
 });
 

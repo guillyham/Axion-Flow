@@ -23,7 +23,7 @@ import { and, asc, eq, isNull, ne } from 'drizzle-orm';
 import type { CommandContext, CommandIO } from './bus.js';
 import { unmetColumnRules } from './column-rules.js';
 import {
-  assertCanBeAssigned,
+  assertAssignableOnBoard,
   assertCanMoveOn,
   assertCanWriteTask,
   assign,
@@ -156,6 +156,7 @@ export async function assignIfNobodyIs(
   await tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, task.id)).for('update');
   const assigned = await assigneesOf(tx, task.id);
   if (assigned.length > 0) return;
-  await assertCanBeAssigned(tx, ctx.actor, task.boardId, [userId]);
+  // Whoever starts a timer assigns themselves: not a choice of assignees, so no Atribuir.
+  await assertAssignableOnBoard(tx, ctx.actor, task.boardId, [userId]);
   await assign(tx, io.emit, task.id, [userId], 0, ctx.now);
 }
