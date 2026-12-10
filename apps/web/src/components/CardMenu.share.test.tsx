@@ -16,7 +16,13 @@ vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('../permissions/can.js', () => ({ useCan: () => true }));
 vi.mock('../task/taskOpening.js', () => ({ useOpenInWindowOnce: () => vi.fn() }));
 
-const task = { number: 64263, boardId: 'b1', stageId: 's1', canOpenBoard: true } as TaskResponse;
+const task = {
+  number: 64263,
+  boardId: 'b1',
+  stageId: 's1',
+  canOpenBoard: true,
+  canDelete: true,
+} as TaskResponse;
 
 let container: HTMLDivElement;
 let root: Root;

@@ -24,7 +24,7 @@ test('an adjustment defaults to today and can remove time from yesterday', async
   client.setQueryData(keys.me, {
     id: 'ana',
     name: 'Ana',
-    profile: { permissions: ['time.adjust_own'] },
+    profile: { isAdministrator: false, permissions: ['time.adjust_own'], reaches: {} },
   });
   const day = {
     workedOn: yesterday,
@@ -66,6 +66,8 @@ test('an adjustment defaults to today and can remove time from yesterday', async
     const date = container.querySelector<HTMLInputElement>('input[type="date"]')!;
     expect(date.value).toBe(today);
     expect(date.max).toBe(today);
+    // Other people's hours are for administrators only, so there is nobody to choose.
+    expect(container.textContent).not.toContain('Pessoa');
     await type(date, yesterday);
     await type(container.querySelector<HTMLInputElement>('input[placeholder="HH"]')!, '01');
     await act(async () =>

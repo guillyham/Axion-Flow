@@ -7,6 +7,9 @@
 // less the step's own hours (Pessoa | Disponível; AssigneeCapacity). The person already picked has
 // the step in their load (person-load.ts), so it is not charged to them twice.
 //
+// The server refuses a change to whom Atribuir tarefas does not reach, taking them off included
+// (useAssigning.ts): then the person shows as text, with nothing to open.
+//
 // As every select (owner rule 2026-12-08), the list has a search box on top (PeopleMenuSearch.tsx)
 // and always opens below the button (useFixedMenu belowOnly).
 import { useState } from 'react';
@@ -15,6 +18,7 @@ import { AssigneeCapacity } from '../capacity/AssigneeCapacity.js';
 import { PeopleMenuSearch, peopleMatching } from '../components/PeopleMenuSearch.js';
 import { useFixedMenu } from '../components/PopoverMenu.js';
 import { Avatar } from './Avatar.js';
+import { useAssignReach } from './useAssigning.js';
 
 export type PlannedPerson = { id: string; name: string };
 
@@ -44,10 +48,11 @@ export function PlannedPersonPicker({
   // is narrow and clips what overflows it, and the main column would cover it.
   const picker = useFixedMenu({ belowOnly: true });
   const [search, setSearch] = useState('');
-  const everyone =
-    person === null || offered.some((each) => each.id === person.id)
-      ? offered
-      : [person, ...offered];
+  const assignReach = useAssignReach();
+  const isPersonOffered = person === null || offered.some((each) => each.id === person.id);
+  if (assignReach === 'none' || (assignReach === 'limited' && !isPersonOffered))
+    return <PlannedPersonText person={person} />;
+  const everyone = isPersonOffered ? offered : [person, ...offered];
   const listed = peopleMatching(everyone, search);
   const toggle = () => {
     setSearch('');

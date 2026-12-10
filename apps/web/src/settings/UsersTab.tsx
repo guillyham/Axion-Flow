@@ -21,6 +21,7 @@ import { meQuery, permissionProfilesQuery, teamsQuery, usersQuery } from '../que
 import { PlusSmall } from '../components/icons.js';
 import { NewPersonEditor } from './NewPersonEditor.js';
 import { peopleInTeamFilter, type TeamFilter } from './people.js';
+import { rightsOnNewPerson, rightsOnPerson, type PersonRights } from './permissions.js';
 import {
   DEFAULT_PERSON_SORT,
   PERSON_COLUMNS,
@@ -44,6 +45,12 @@ type UsersView =
 const NO_PEOPLE: readonly UserResponse[] = [];
 const NO_TEAMS: readonly TeamResponse[] = [];
 const NO_PROFILES: readonly PermissionProfileResponse[] = [];
+const NO_RIGHTS: PersonRights = {
+  mayEdit: false,
+  mayEditCalendar: false,
+  mayBind: false,
+  mayDeactivate: false,
+};
 
 export function UsersTab() {
   const { t } = useTranslation();
@@ -54,9 +61,7 @@ export function UsersTab() {
   const profilesQuery = useQuery(permissionProfilesQuery);
   const profiles = profilesQuery.data ?? NO_PROFILES;
   const mayInvite = useCan('people.invite');
-  const mayEdit = useCan('people.edit');
   const mayBind = useCan('people.bind_profiles');
-  const mayDeactivate = useCan('people.deactivate');
   const maySeeProfiles = useCan('people.manage_profiles') || mayBind;
   const [teamFilter, setTeamFilter] = useState<TeamFilter>('all');
   const [showInactive, setShowInactive] = useState(false);
@@ -77,6 +82,11 @@ export function UsersTab() {
   const columns = PERSON_COLUMNS.filter((column) => showProfile || column.key !== 'profile');
   const openPerson =
     view.kind === 'person' ? users.data?.find((person) => person.id === view.personId) : undefined;
+  // Each person apart: Editar and Desativar pessoas may reach only the team's.
+  const rightsOn = (personId: string): PersonRights =>
+    me.data ? rightsOnPerson(me.data, personId, teams.data ?? NO_TEAMS) : NO_RIGHTS;
+  const openRights = openPerson ? rightsOn(openPerson.id) : NO_RIGHTS;
+  const newRights = me.data ? rightsOnNewPerson(me.data) : NO_RIGHTS;
   const backToList = () => setView({ kind: 'list' });
 
   return (
@@ -125,7 +135,7 @@ export function UsersTab() {
               isMe={person.id === me.data?.id}
               facts={factsOf(person.id)}
               showProfile={showProfile}
-              mayOpen={mayEdit || mayBind || mayDeactivate}
+              mayOpen={Object.values(rightsOn(person.id)).some(Boolean)}
               onOpen={(openAt) => setView({ kind: 'person', personId: person.id, openAt })}
             />
           )}
@@ -138,10 +148,11 @@ export function UsersTab() {
           openAt={view.kind === 'person' ? view.openAt : undefined}
           teams={teams.data}
           profiles={profiles}
-          mayEdit={mayEdit}
-          mayBind={mayBind}
-          mayToggleActive={mayDeactivate && openPerson.id !== me.data?.id}
-          mayDelete={mayDeactivate && openPerson.isSetupAccount}
+          mayEdit={openRights.mayEdit}
+          mayEditCalendar={openRights.mayEditCalendar}
+          mayBind={openRights.mayBind}
+          mayToggleActive={openRights.mayDeactivate && openPerson.id !== me.data?.id}
+          mayDelete={openRights.mayDeactivate && openPerson.isSetupAccount}
           onDeleted={
             openPerson.id === me.data?.id
               ? () => {
@@ -161,7 +172,8 @@ export function UsersTab() {
         <NewPersonEditor
           teams={teams.data}
           profiles={mayBind ? profiles : []}
-          mayEdit={mayEdit}
+          mayEdit={newRights.mayEdit}
+          mayEditCalendar={newRights.mayEditCalendar}
           onBack={backToList}
         />
       )}

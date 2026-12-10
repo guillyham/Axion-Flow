@@ -24,7 +24,13 @@ beforeEach(async () => {
   await act(async () => {
     root.render(
       <QueryClientProvider client={new QueryClient()}>
-        <NewPersonEditor teams={[]} profiles={[]} mayEdit={false} onBack={() => {}} />
+        <NewPersonEditor
+          teams={[]}
+          profiles={[]}
+          mayEdit={false}
+          mayEditCalendar={false}
+          onBack={() => {}}
+        />
       </QueryClientProvider>,
     );
   });

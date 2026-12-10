@@ -2,7 +2,8 @@
 // The task's ⋯ menu, one list on a board card and in the task screen (owner, 2026-12-09):
 // Abrir em janela, Criar a partir desta, Copiar link, Apagar. No Clonar and no Entregar tarefa
 // (the task screen has its Entregar button; a card is delivered by moving it). Criar a partir desta
-// needs the "criar tarefas" switch, Apagar the right to change the task and "apagar tarefas".
+// needs the "criar tarefas" switch; Apagar shows where the server says the person may delete this
+// very task (`canDelete`, Excluir tarefas at its reach).
 import type { TaskResponse } from '@rr/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
@@ -31,13 +32,13 @@ const TASK = {
   boardId: 'board-1',
   stageId: 'Trabalhando',
   canOpenBoard: true,
+  canDelete: true,
 } as TaskResponse;
 
 function showMenu({
   permissions = ['tasks.create', 'tasks.delete'],
-  canChangeTask = true,
   task = TASK,
-}: { permissions?: string[]; canChangeTask?: boolean; task?: TaskResponse } = {}) {
+}: { permissions?: string[]; task?: TaskResponse } = {}) {
   const client = new QueryClient();
   client.setQueryData(keys.me, {
     id: 'user-ana',
@@ -49,7 +50,7 @@ function showMenu({
   act(() =>
     root!.render(
       <QueryClientProvider client={client}>
-        <CardMenu task={task} canChangeTask={canChangeTask} />
+        <CardMenu task={task} />
       </QueryClientProvider>,
     ),
   );
@@ -91,8 +92,8 @@ it('without the switch to create tasks there is no Criar a partir desta', () => 
   expect(items()).toEqual(['Abrir em janela', 'Copiar link', 'Compartilhar tarefa', 'Apagar']);
 });
 
-it('someone who may not change the task has no Apagar', () => {
-  showMenu({ canChangeTask: false });
+it('a task beyond the reach of Excluir tarefas has no Apagar, even with the switch on', () => {
+  showMenu({ task: { ...TASK, canDelete: false } });
   expect(items()).toEqual([
     'Abrir em janela',
     'Criar a partir desta',
@@ -102,6 +103,6 @@ it('someone who may not change the task has no Apagar', () => {
 });
 
 it('someone who sees the task only as a follower has no Abrir em janela: it opens over the board', () => {
-  showMenu({ task: { ...TASK, canOpenBoard: false }, canChangeTask: false });
+  showMenu({ task: { ...TASK, canOpenBoard: false, canDelete: false } });
   expect(items()).toEqual(['Criar a partir desta', 'Copiar link', 'Compartilhar tarefa']);
 });

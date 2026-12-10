@@ -8,9 +8,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { boardPeopleQuery, usersQuery } from '../queries.js';
+import { usersQuery } from '../queries.js';
 import { assignablePeople } from '../task/assignees.js';
 import { Avatar } from '../task/Avatar.js';
+import { useAssigning } from '../task/useAssigning.js';
 import { usePopover } from '../task/usePopover.js';
 import { PeopleMenuSearch, peopleMatching } from './PeopleMenuSearch.js';
 import { useScreenPlacement } from './useScreenPlacement.js';
@@ -35,10 +36,10 @@ export function NewTaskStepPerson({
   });
   const [search, setSearch] = useState('');
   const users = useQuery(usersQuery);
-  const seeing = useQuery(boardPeopleQuery(boardId));
+  const { assignableIds } = useAssigning(boardId);
   const offered = assignablePeople(
     users.data ?? [],
-    seeing.data?.userIds ?? [],
+    assignableIds,
     personId === null ? [] : [personId],
   );
   const person = offered.find((each) => each.id === personId) ?? null;

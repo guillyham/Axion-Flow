@@ -52,6 +52,7 @@ function weekDayNote(day: TimeDay): string {
       biggestDay={510}
       isToday={false}
       isSelected={false}
+      changes={['hours', 'justify']}
       onPick={() => {}}
       onAdjust={() => {}}
     />,
@@ -72,6 +73,7 @@ test('hours logged during time off stay as they are and still read Férias, not 
       biggestDay={510}
       isToday={false}
       isSelected={false}
+      changes={['hours', 'justify']}
       onPick={() => {}}
       onAdjust={() => {}}
     />,
@@ -88,7 +90,13 @@ test('a holiday keeps its own note: only time off says Férias', () => {
 
 test('Registros do dia says the day was Férias', () => {
   const screen = show(
-    <DayRecords date="2026-12-08" day={dayOff('timeOff', 30)} goal={0} onAdjust={() => {}} />,
+    <DayRecords
+      date="2026-12-08"
+      day={dayOff('timeOff', 30)}
+      goal={0}
+      changes={['hours']}
+      onAdjust={() => {}}
+    />,
   );
 
   expect(screen.querySelector('.eu-records__total')!.textContent).toBe('0h30 · Férias');

@@ -7,7 +7,7 @@
 //
 // Names end in "e2e" so they never clash with the seed's or other specs' items.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { permissionKeyList } from '@rr/shared';
+import { PERMISSION_GROUPS } from '@rr/shared';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
 import { pickerField, pickIn } from './support/pickers.js';
@@ -135,11 +135,13 @@ test('the panel opens over a task tab and closing it leaves the tab as it was', 
     'Equipes',
     'Usuários',
     'Feriados',
+    'Motivos de justificativa',
     'Perfis',
     'Integrações',
     'E-mail',
     'Importar',
     'Erros',
+    'Log de atividades',
   ]);
 
   // The sections stand in a left column, as in profiles.dc.html, beside the open one.
@@ -455,7 +457,9 @@ test('Perfis: the company’s profiles and the permission catalogue', async ({ p
   await expect(tab.getByRole('option', { name: /^Convidado/ })).toBeVisible();
   // The six groups of §23 with their switches (plus "own tasks"): Administrador's, all on and fixed.
   await expect(tab.getByRole('group')).toHaveCount(6);
-  await expect(tab.getByRole('switch')).toHaveCount(permissionKeyList.length);
+  await expect(tab.getByRole('switch')).toHaveCount(
+    PERMISSION_GROUPS.flatMap((group) => group.permissions).length,
+  );
   await expect(tab.getByRole('switch', { name: 'Criar quadros' })).toBeDisabled();
   await expect(tab.getByRole('button', { name: '+ Novo perfil' })).toBeEnabled();
   // Membro's switches can be changed.

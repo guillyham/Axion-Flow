@@ -840,6 +840,16 @@ button.eu-priority {
   text-overflow: ellipsis;
 }
 
+/* The reason of a justified day, for someone who may not change it. */
+.eu-day__justified {
+  max-width: 100%;
+  font-size: var(--text-sm);
+  color: var(--color-live);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .eu-day__adjust[data-under] {
   border-color: var(--color-danger-text);
   color: var(--color-text);
@@ -1325,6 +1335,13 @@ button.eu-priority {
 .eu-justify__failed {
   grid-column: 1 / -1;
   margin: 0;
+}
+
+.eu-justify__loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding-block: var(--space-3);
 }
 
 .eu-justify__empty {

@@ -70,7 +70,7 @@ beforeEach(async () => {
   vi.setSystemTime(new Date('2026-12-09T12:00:00'));
   vi.mocked(api.me).mockResolvedValue({
     id: 'u1',
-    profile: { permissions: ['people.edit'], isAdministrator: true },
+    profile: { permissions: ['people.edit'], isAdministrator: true, reaches: {} },
   } as unknown as Awaited<ReturnType<typeof api.me>>);
   vi.mocked(api.users).mockResolvedValue([carla, ana, bruno]);
   vi.mocked(api.teams).mockResolvedValue([] as TeamResponse[]);

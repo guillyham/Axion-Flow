@@ -33,12 +33,16 @@ export function NewPersonEditor({
   teams,
   profiles,
   mayEdit,
+  mayEditCalendar,
   onBack,
 }: {
   teams: readonly TeamResponse[];
   /** The profiles one may choose from: none without `people.bind_profiles`. */
   profiles: readonly PermissionProfileResponse[];
+  /** Whether the new person's teams may be chosen. */
   mayEdit: boolean;
+  /** Whether their Jornada may be set. */
+  mayEditCalendar: boolean;
   /** Back to the list. */
   onBack: () => void;
 }) {
@@ -154,7 +158,7 @@ export function NewPersonEditor({
           />
         )}
       </PersonCard>
-      {mayEdit && (
+      {mayEditCalendar && (
         <PersonCard>
           <WorkWeekField
             personName={filled.name.trim() || t('settings.users.new')}

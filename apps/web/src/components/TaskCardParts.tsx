@@ -148,7 +148,10 @@ export function OpenInWindow({ task }: { task: TaskCardResponse }) {
   );
 }
 
-/** The card's flag: shows whether the task is urgent and switches it (board.dc.html). */
+/**
+ * The card's flag: shows whether the task is urgent and switches it (board.dc.html). Absent for
+ * someone who may not edit this task; the mark beside its number still says it is urgent.
+ */
 export function UrgentToggle({ task }: { task: TaskCardResponse }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -161,6 +164,7 @@ export function UrgentToggle({ task }: { task: TaskCardResponse }) {
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.boardTasks(task.boardId) }),
   });
+  if (!task.canEdit) return null;
   const label = task.isUrgent
     ? t('task.unmarkUrgent', { number: task.number })
     : t('task.markUrgent', { number: task.number });

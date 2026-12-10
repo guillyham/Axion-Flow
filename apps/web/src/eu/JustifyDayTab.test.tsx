@@ -76,11 +76,22 @@ test('with no reasons there is nothing to choose: the details explain the day', 
   expect(container.textContent).toContain(NO_REASONS);
 });
 
-test('while the reasons are on their way it does not say there are none', async () => {
+test('while the reasons are on their way it says it is loading, not that there are none', async () => {
   vi.mocked(api.justificationReasons).mockReturnValue(new Promise(() => {}));
   await show();
 
   expect(container.textContent).not.toContain(NO_REASONS);
+  const group = container.querySelector('[role="radiogroup"]')!;
+  expect(group.getAttribute('aria-busy')).toBe('true');
+  expect(group.querySelector('[role="status"]')!.textContent).toBe('Carregando…');
+});
+
+test('once they arrive nothing is loading', async () => {
+  vi.mocked(api.justificationReasons).mockResolvedValue(listed('Greve'));
+  await show();
+
+  expect(container.querySelector('[role="status"]')).toBeNull();
+  expect(container.querySelector('[aria-busy="true"]')).toBeNull();
 });
 
 test('reasons that cannot be read say so, and the details still explain the day', async () => {

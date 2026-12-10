@@ -1,9 +1,16 @@
 // The selection bar at the top of the board (spec §27): "N tarefas selecionadas", × to clear the
 // selection, and the bulk actions as icon buttons with tooltips. Alocados and Datas open a small
-// menu of their three actions. Each action opens its dialog (BulkActionDialog) through `onAction`.
+// menu of their three actions. Only what the person may do to some task shows
+// (`isBulkActionOffered`). Each action opens its dialog (BulkActionDialog) through `onAction`.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ASSIGNEE_ACTIONS, DATE_ACTIONS, type BulkActionId } from '../board/bulkActions.js';
+import {
+  ASSIGNEE_ACTIONS,
+  DATE_ACTIONS,
+  isBulkActionOffered,
+  type BulkActionId,
+} from '../board/bulkActions.js';
+import { useMay } from '../permissions/can.js';
 import {
   CalendarLarge,
   Close,
@@ -59,6 +66,7 @@ function BarGroup({
 }) {
   const { t } = useTranslation();
   const menu = useFixedMenu();
+  if (actions.length === 0) return null;
   return (
     <div className="card-menu" ref={menu.root} onKeyDown={menu.onKeyDown}>
       <button
@@ -110,15 +118,18 @@ export function SelectionBar({
 }) {
   const { t } = useTranslation();
   const label = t('selection.count', { count });
-  const button = (action: BulkActionId, icon: ReactNode) => (
-    <BarButton
-      label={t(`bulk.${action}.label`)}
-      danger={action === 'delete'}
-      onClick={() => onAction(action)}
-    >
-      {icon}
-    </BarButton>
-  );
+  const may = useMay();
+  const isOffered = (action: BulkActionId) => isBulkActionOffered(action, may);
+  const button = (action: BulkActionId, icon: ReactNode) =>
+    isOffered(action) && (
+      <BarButton
+        label={t(`bulk.${action}.label`)}
+        danger={action === 'delete'}
+        onClick={() => onAction(action)}
+      >
+        {icon}
+      </BarButton>
+    );
 
   return (
     <div className="selection-bar" role="toolbar" aria-label={label}>
@@ -126,20 +137,28 @@ export function SelectionBar({
         <Close />
       </BarButton>
       <span className="selection-bar__count">{label}</span>
-      <span className="selection-bar__divider" aria-hidden="true" />
+      {isOffered('deliver') && <span className="selection-bar__divider" aria-hidden="true" />}
       {button('deliver', <Deliver />)}
       {button('move', <MoveStage />)}
-      <BarGroup label={t('bulk.assignees')} actions={ASSIGNEE_ACTIONS} onAction={onAction}>
+      <BarGroup
+        label={t('bulk.assignees')}
+        actions={ASSIGNEE_ACTIONS.filter(isOffered)}
+        onAction={onAction}
+      >
         <People />
       </BarGroup>
-      <BarGroup label={t('bulk.dates')} actions={DATE_ACTIONS} onAction={onAction}>
+      <BarGroup
+        label={t('bulk.dates')}
+        actions={DATE_ACTIONS.filter(isOffered)}
+        onAction={onAction}
+      >
         <CalendarLarge />
       </BarGroup>
       {button('setProject', <FolderLarge />)}
       {/* The grid and the square: read as type and urgent, to confirm (spec §27). */}
       {button('setType', <Grid />)}
       {button('setUrgent', <Square />)}
-      <span className="selection-bar__divider" aria-hidden="true" />
+      {isOffered('delete') && <span className="selection-bar__divider" aria-hidden="true" />}
       {button('delete', <Trash />)}
     </div>
   );

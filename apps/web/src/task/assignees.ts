@@ -12,16 +12,18 @@ export function withoutAssignee(ids: readonly string[], id: string): string[] {
 }
 
 /**
- * Who the picker offers: the active people who see the board (`GET /boards/:id/people`: its
- * admins, its people list and the people of its teams, the list the server checks against), plus
- * anyone already assigned (so they can be taken off), in the order of `users`.
+ * Who the picker offers: the active people the person may assign on the board (useAssigning.ts:
+ * of those who see the board, the ones Atribuir tarefas reaches), plus anyone already assigned (so
+ * they stay in sight, and can be taken off), in the order of `users`.
  */
 export function assignablePeople(
   users: readonly UserResponse[],
-  seeingIds: readonly string[],
+  assignableIds: readonly string[],
   assignedIds: readonly string[],
 ): UserResponse[] {
-  const members = new Set(seeingIds);
+  const assignable = new Set(assignableIds);
   const assigned = new Set(assignedIds);
-  return users.filter((user) => assigned.has(user.id) || (user.isActive && members.has(user.id)));
+  return users.filter(
+    (user) => assigned.has(user.id) || (user.isActive && assignable.has(user.id)),
+  );
 }

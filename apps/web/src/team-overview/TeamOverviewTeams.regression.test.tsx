@@ -86,6 +86,10 @@ async function show() {
   document.body.append(container);
   root = createRoot(container);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(['me'], {
+    id: 'ana',
+    profile: { isAdministrator: false, permissions: ['tasks.assign'], reaches: {} },
+  } as never);
   await act(async () =>
     root!.render(
       <QueryClientProvider client={client}>

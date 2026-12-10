@@ -4,6 +4,7 @@
 import { OTHER_REASON } from '@rr/shared';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingStatus, PlaceholderBar } from '../components/LoadingPlaceholder.js';
 import { reasonChoices, useJustificationReasons } from './justifications.js';
 
 export function JustifyDayTab({
@@ -28,7 +29,20 @@ export function JustifyDayTab({
   return (
     <div className="eu-justify">
       <p className="eu-justify__intro">{t('eu.adjust.justifyIntro')}</p>
-      <div role="radiogroup" aria-label={t('eu.adjust.reason')} className="eu-justify__reasons">
+      <div
+        role="radiogroup"
+        aria-label={t('eu.adjust.reason')}
+        aria-busy={reasons.isPending || undefined}
+        className="eu-justify__reasons"
+      >
+        {reasons.isPending && (
+          <div className="eu-justify__loading">
+            <LoadingStatus />
+            <PlaceholderBar width="medium" />
+            <PlaceholderBar width="wide" />
+            <PlaceholderBar width="narrow" />
+          </div>
+        )}
         {choices.map((each) => (
           <button
             key={each}

@@ -5,7 +5,7 @@
 // `setType` (the grid icon) and `setUrgent` (the square icon) are still to confirm with the user
 // (§27). Each is one entry here and one button in SelectionBar, so changing or dropping one
 // touches only those lines.
-import type { BulkTaskAction } from '@rr/shared';
+import type { BulkTaskAction, PermissionKey } from '@rr/shared';
 
 export type BulkActionId =
   | 'deliver'
@@ -44,6 +44,26 @@ export const ASSIGNEE_ACTIONS: readonly BulkActionId[] = [
   'clearAssignees',
 ];
 export const DATE_ACTIONS: readonly BulkActionId[] = ['setStartDate', 'setDueDate', 'setBothDates'];
+
+const ALSO_NEEDS: Partial<Record<BulkActionId, PermissionKey>> = {
+  addAssignees: 'tasks.assign',
+  removeAssignees: 'tasks.assign',
+  clearAssignees: 'tasks.assign',
+  delete: 'tasks.delete',
+};
+
+/**
+ * Whether to offer the action: every one changes tasks, so it needs Editar tarefas, some another
+ * permission too. `may` says whether the person has one at any reach; on which of the tasks it
+ * reaches, the server decides one by one and the dialog's answer says (apps/api commands/bulk.ts).
+ */
+export function isBulkActionOffered(
+  action: BulkActionId,
+  may: (permission: PermissionKey) => boolean,
+): boolean {
+  const also = ALSO_NEEDS[action];
+  return may('tasks.edit') && (also === undefined || may(also));
+}
 
 /** Which date fields each "Datas" action shows. */
 export const DATE_FIELDS: Partial<Record<BulkActionId, { start: boolean; due: boolean }>> = {

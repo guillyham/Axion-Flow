@@ -1,5 +1,5 @@
 // "Ajustar registros" (eu-adj.html, eu-just.html; spec §24): one modal per day with two tabs,
-// Ajustar horas and Justificar o dia. The top shows the day's total against the goal, with the
+// Ajustar horas and Justificar o dia, each for whoever may do it (dayChanges.ts). The top shows the day's total against the goal, with the
 // unsaved changes added in blue. Hours are saved as manual time entries (eu/timeData.ts); the
 // justification is saved separately, without changing the day's hours.
 import type { TFunction } from 'i18next';
@@ -10,6 +10,7 @@ import { Close } from '../components/icons.js';
 import { useModal } from '../components/useModal.js';
 import { api } from '../api.js';
 import { canSaveJustification, justificationKey, useDayJustifications } from './justifications.js';
+import type { DayChange } from './dayChanges.js';
 import { AdjustHoursTab } from './AdjustHoursTab.js';
 import type { AdjustDraft } from './adjustDraft.js';
 import { DaySummary } from './DaySummary.js';
@@ -17,24 +18,24 @@ import { JustifyDayTab } from './JustifyDayTab.js';
 import { useSaveTimeAdjustments, type TimeDay } from './timeData.js';
 import { shortDate, weekdayName } from './week.js';
 
-type AdjustTab = 'hours' | 'justify';
-const TABS: AdjustTab[] = ['hours', 'justify'];
-
 export function AdjustDialog({
   date,
   day,
   goal,
+  changes,
   onClose,
 }: {
   date: string;
   day: TimeDay | undefined;
   goal: number | null;
+  /** What the person may change about the day: the tabs, in order. At least one. */
+  changes: readonly DayChange[];
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const { ref, onCancel } = useModal(onClose);
   const titleId = useId();
-  const [tab, setTab] = useState<AdjustTab>('hours');
+  const [tab, setTab] = useState<DayChange>(changes[0] ?? 'hours');
   const [draft, setDraft] = useState<AdjustDraft>({});
   const [reason, setReason] = useState<string | null>(null);
   const [details, setDetails] = useState('');
@@ -53,10 +54,10 @@ export function AdjustDialog({
   const [failed, setFailed] = useState(false);
   const saveTimeAdjustments = useSaveTimeAdjustments();
 
-  const changes = Object.keys(draft).length;
+  const draftCount = Object.keys(draft).length;
   const canSave =
     tab === 'hours'
-      ? changes > 0
+      ? draftCount > 0
       : savedJustification.isSuccess && canSaveJustification(reason, details);
 
   const save = async () => {
@@ -104,7 +105,7 @@ export function AdjustDialog({
           offReason={day?.offReason ?? null}
           draft={draft}
         />
-        <AdjustTabs tab={tab} onChange={setTab} />
+        <AdjustTabs tabs={changes} tab={tab} onChange={setTab} />
       </div>
       <div className="eu-adjust__body" role="tabpanel" aria-label={t(`eu.adjust.${tab}Tab`)}>
         {tab === 'justify' && savedJustification.isError && (
@@ -145,25 +146,34 @@ export function AdjustDialog({
           {t('eu.adjust.cancel')}
         </button>
         <button type="button" className="button" disabled={!canSave || saving} onClick={save}>
-          {saveLabel(tab, changes, t)}
+          {saveLabel(tab, draftCount, t)}
         </button>
       </div>
     </dialog>
   );
 }
 
-function saveLabel(tab: AdjustTab, changes: number, t: TFunction) {
+function saveLabel(tab: DayChange, draftCount: number, t: TFunction) {
   if (tab === 'justify') return t('eu.adjust.saveJustification');
-  if (changes === 0) return t('eu.adjust.save');
-  return t('eu.adjust.saveCount', { count: changes });
+  if (draftCount === 0) return t('eu.adjust.save');
+  return t('eu.adjust.saveCount', { count: draftCount });
 }
 
 /** "Ajustar horas | Justificar o dia", with arrow keys between them (ARIA tabs pattern). */
-function AdjustTabs({ tab, onChange }: { tab: AdjustTab; onChange: (tab: AdjustTab) => void }) {
+function AdjustTabs({
+  tabs,
+  tab,
+  onChange,
+}: {
+  tabs: readonly DayChange[];
+  tab: DayChange;
+  onChange: (tab: DayChange) => void;
+}) {
   const { t } = useTranslation();
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-    const next = tab === 'hours' ? 'justify' : 'hours';
+    const next = tabs.find((each) => each !== tab);
+    if (next === undefined) return;
     onChange(next);
     event.currentTarget.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
   };
@@ -174,7 +184,7 @@ function AdjustTabs({ tab, onChange }: { tab: AdjustTab; onChange: (tab: AdjustT
       className="eu-tabs eu-tabs--dialog"
       onKeyDown={onKeyDown}
     >
-      {TABS.map((each) => (
+      {tabs.map((each) => (
         <button
           key={each}
           type="button"

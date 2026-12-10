@@ -5,8 +5,9 @@
 // personal holidays, which save one by one as before. "Adicionar usuário" opens the same form
 // empty (NewPersonEditor.tsx).
 //
-// Name, username, email, teams, the time zone and Jornada need `people.edit`; the profile needs
-// `people.bind_profiles`. One Salvar saves them all; Cancelar, "← Usuários" or Esc go back to the
+// Name, username, email, teams and the time zone need `people.edit` reaching the person; Jornada,
+// the time off and the holidays that or `lists.schedules_and_calendar`; the profile needs
+// `people.bind_profiles` (settings/permissions.ts `rightsOnPerson`). One Salvar saves them all; Cancelar, "← Usuários" or Esc go back to the
 // list without saving. Under the form, administrators get Acesso (PersonAccessSection.tsx):
 // Redefinir senha and Encerrar sessões, which act at once. A cell of the Usuários table opens it at
 // its part (`openAt`, owner 2026-12-09): Perfil, Jornada or Férias e folgas.
@@ -44,6 +45,7 @@ export function PersonEditor({
   teams,
   profiles,
   mayEdit,
+  mayEditCalendar,
   mayBind,
   mayToggleActive,
   mayDelete = false,
@@ -56,6 +58,8 @@ export function PersonEditor({
   teams: readonly TeamResponse[];
   profiles: readonly PermissionProfileResponse[];
   mayEdit: boolean;
+  /** Jornada, Férias e folgas and personal holidays. */
+  mayEditCalendar: boolean;
   mayBind: boolean;
   /** Desativar or Reativar: `people.deactivate`, and never on oneself. */
   mayToggleActive: boolean;
@@ -170,14 +174,14 @@ export function PersonEditor({
       afterForm={
         <>
           {mayManageAccess && <PersonAccessSection person={person} />}
-          <HolidaysSection userId={person.id} mayEdit={mayEdit} />
+          <HolidaysSection userId={person.id} mayEdit={mayEditCalendar} />
         </>
       }
       side={
         <>
           <PersonCalendarCard person={person} />
           <div data-person-section="timeOff">
-            <TimeOffSection person={person} mayEdit={mayEdit} />
+            <TimeOffSection person={person} mayEdit={mayEditCalendar} />
           </div>
         </>
       }
@@ -243,7 +247,7 @@ export function PersonEditor({
         />
       </PersonCard>
       <PersonCard section="schedule">
-        <WorkWeekField personName={person.name} week={week} disabled={!mayEdit} />
+        <WorkWeekField personName={person.name} week={week} disabled={!mayEditCalendar} />
       </PersonCard>
     </PersonEditorFrame>
   );

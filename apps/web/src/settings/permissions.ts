@@ -6,9 +6,9 @@
 // server decides each change (`assertCan` in apps/api/src/commands/permissions.ts); this mirrors
 // it only to show the tabs and the menu item, so nobody is offered a screen whose every change
 // would be refused.
-import type { PermissionKey } from '@rr/shared';
+import type { PermissionKey, TeamResponse } from '@rr/shared';
 import type { Me } from '../api.js';
-import { canAny } from '../permissions/can.js';
+import { can, canAny, canOnPerson, reachOf } from '../permissions/can.js';
 
 export const SETTINGS_TABS = [
   'types',
@@ -47,9 +47,16 @@ const TAB_PERMISSIONS: Record<Exclude<SettingsTab, AdminOnlyTab>, readonly Permi
   clients: ['lists.clients_and_projects'],
   tags: ['lists.tags'],
   teams: ['lists.teams'],
-  // Pessoas: whoever invites, edits, deactivates people or binds their profiles.
-  users: ['people.invite', 'people.edit', 'people.deactivate', 'people.bind_profiles'],
-  holidays: ['people.edit'],
+  // Pessoas: whoever invites, edits, deactivates people, binds their profiles or sets their hours
+  // and days off.
+  users: [
+    'people.invite',
+    'people.edit',
+    'people.deactivate',
+    'people.bind_profiles',
+    'lists.schedules_and_calendar',
+  ],
+  holidays: ['lists.schedules_and_calendar'],
   justificationReasons: ['lists.justification_reasons'],
   // Binding people without changing switches is a job of its own (Pessoas › Vincular perfis).
   profiles: ['people.manage_profiles', 'people.bind_profiles'],
@@ -62,6 +69,39 @@ export function settingsTabsFor(me: Me): SettingsTab[] {
     if (isAdminOnly(tab)) return me.profile.isAdministrator;
     return canAny(me, TAB_PERMISSIONS[tab]);
   });
+}
+
+/** What someone may change about one person in Usuários (their editor's parts). */
+export type PersonRights = {
+  /** Name, username, email, teams, time zone: Editar pessoas reaching them. */
+  mayEdit: boolean;
+  /**
+   * Jornada, Férias e folgas, personal holidays: Editar pessoas reaching them, or Horários e
+   * calendário (apps/api/src/commands/calendar-access.ts).
+   */
+  mayEditCalendar: boolean;
+  mayBind: boolean;
+  mayDeactivate: boolean;
+};
+
+export function rightsOnPerson(
+  me: Me,
+  personId: string,
+  teams: readonly TeamResponse[],
+): PersonRights {
+  const mayEdit = canOnPerson(me, 'people.edit', personId, teams);
+  return {
+    mayEdit,
+    mayEditCalendar: mayEdit || can(me, 'lists.schedules_and_calendar'),
+    mayBind: can(me, 'people.bind_profiles'),
+    mayDeactivate: canOnPerson(me, 'people.deactivate', personId, teams),
+  };
+}
+
+/** The same about someone being added, who is in no team yet: only the widest reach gets to them. */
+export function rightsOnNewPerson(me: Me): Pick<PersonRights, 'mayEdit' | 'mayEditCalendar'> {
+  const mayEdit = reachOf(me, 'people.edit') === 'all';
+  return { mayEdit, mayEditCalendar: mayEdit || can(me, 'lists.schedules_and_calendar') };
 }
 
 /** Whether the account menu offers Configurações at all. */

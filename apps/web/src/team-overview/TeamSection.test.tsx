@@ -71,11 +71,26 @@ const team: TeamOverviewResponse['teams'][number] = {
   ],
 };
 
-function show() {
+function show(assignReach: 'own' | 'all' = 'all') {
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
-  const client = new QueryClient();
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  client.setQueryData(['me'], {
+    id: 'rafael',
+    profile: {
+      isAdministrator: false,
+      permissions: ['tasks.assign'],
+      reaches: { 'tasks.assign': assignReach },
+    },
+  } as never);
+  client.setQueryData(['board', 'board', 'people'], {
+    userIds: ['ana', 'rafael'],
+    people: [
+      { id: 'ana', assignable: assignReach === 'all' },
+      { id: 'rafael', assignable: true },
+    ],
+  });
   // The screen gets the people, their tasks and their capacity apart (TeamOverviewTeams.tsx).
   const people = team.people.map(({ userId, name, isManager }) => ({ userId, name, isManager }));
   const tasks = new Map(
@@ -146,6 +161,12 @@ test('Abertas shows the late and urgent counts beside the number', () => {
   const ana = rowOf('Ana Lima');
   expect(ana.textContent).toContain('2 atrasadas');
   expect(ana.textContent).toContain('1 urgente');
+});
+
+test('+ Tarefa is only for whom the person may assign there', () => {
+  show('own');
+  expect(rowOf('Rafael Moura').querySelector('.team-overview__add-button')).not.toBeNull();
+  expect(rowOf('Ana Lima').querySelector('.team-overview__add-button')).toBeNull();
 });
 
 test('+ Tarefa is named for the person', () => {

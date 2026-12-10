@@ -55,7 +55,11 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.mocked(api.me).mockResolvedValue({
     id: 'u1',
-    profile: { permissions: ['people.edit', 'people.bind_profiles'], isAdministrator: true },
+    profile: {
+      permissions: ['people.edit', 'people.bind_profiles'],
+      isAdministrator: true,
+      reaches: {},
+    },
   } as unknown as Awaited<ReturnType<typeof api.me>>);
   vi.mocked(api.teams).mockResolvedValue([] as TeamResponse[]);
   vi.mocked(api.workSchedule).mockReturnValue(new Promise(() => undefined));

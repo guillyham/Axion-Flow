@@ -1,8 +1,9 @@
 // "Registros do dia" under the Tempo week (eu-time.html): the day picked, its total against the
-// goal (or "Férias" on a day of time off), "Ajustar este dia", and one line per counted period
-// (span, task, source, duration).
+// goal (or "Férias" on a day of time off), "Ajustar este dia" ("Justificar este dia" for someone who
+// may only do that), and one line per counted period (span, task, source, duration).
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import type { DayChange } from './dayChanges.js';
 import type { TimeDay, TimeEntry } from './timeData.js';
 import { formatMinutesAsHours } from '../time/durationText.js';
 import { shortDate, weekdayName } from './week.js';
@@ -16,11 +17,14 @@ export function DayRecords({
   date,
   day,
   goal,
+  changes,
   onAdjust,
 }: {
   date: string;
   day: TimeDay | undefined;
   goal: number | null;
+  /** What the person may change about the day; none: no button. */
+  changes: readonly DayChange[];
   onAdjust: () => void;
 }) {
   const { t } = useTranslation();
@@ -36,9 +40,11 @@ export function DayRecords({
       <div className="eu-records__head">
         <h2 className="eu-records__title">{`${shortDate(date)}, ${weekdayName(date)}`}</h2>
         <span className="eu-records__total">{total + justified}</span>
-        <button type="button" className="eu-records__adjust" onClick={onAdjust}>
-          {t('eu.time.adjustDay')}
-        </button>
+        {changes[0] && (
+          <button type="button" className="eu-records__adjust" onClick={onAdjust}>
+            {t(`eu.time.changeDay.${changes[0]}`)}
+          </button>
+        )}
       </div>
       <div className="eu-records__list">
         {entries.map((entry) => (

@@ -3,7 +3,8 @@
 // "client · project · na etapa desde …" under it, or "Nenhuma tarefa em andamento"; their capacity
 // bar (hours allocated against the sprint's or the week's); their open tasks with how many are
 // late or urgent, and what they delivered in 7 days, each count opening its tasks; and "+ Tarefa"
-// to create a task with them as Responsável. A green edge marks the rows with a task in progress.
+// to create a task with them as Responsável, where the viewer may assign them. A green edge marks
+// the rows with a task in progress.
 // The person comes first; their counts and capacity fill in as they arrive (overviewParts.ts), a
 // placeholder in each of those cells meanwhile, and nothing if they could not be read. The tasks
 // under a count come when it opens (TaskCountButton.tsx).
@@ -21,6 +22,7 @@ import { NewTaskDialog } from '../components/NewTaskDialog.js';
 import { Plus } from '../components/icons.js';
 import { Avatar } from '../task/Avatar.js';
 import { OpenInWindowButton } from '../task/OpenInWindowButton.js';
+import { useAssigning, useAssignReach } from '../task/useAssigning.js';
 import type { PersonPiece } from './overviewParts.js';
 import { stageSinceDay } from './overviewRules.js';
 import { Placeholder } from './Placeholder.js';
@@ -201,6 +203,10 @@ function NewTaskForPerson({
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const label = t('teams.newTaskFor', { name: person.name });
+  // Asked only of someone whose Atribuir stops short of everyone: the same answer for every row.
+  const isLimited = useAssignReach() === 'limited';
+  const { mayAssign, isBeyondReach } = useAssigning(isLimited ? boardId : null);
+  if (!mayAssign || isBeyondReach(person.userId)) return null;
 
   return (
     <>

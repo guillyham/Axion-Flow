@@ -1977,6 +1977,12 @@
   background: var(--color-hover);
 }
 
+/* Someone assigned whom the person's profile does not let them take off. */
+.people-menu__item:has(input:disabled) {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
 /* Tarefas encadeadas: a timeline at the foot of the column. */
 .chain {
   margin-top: auto;

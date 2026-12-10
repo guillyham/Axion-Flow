@@ -13,12 +13,13 @@ import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
-import { boardPeopleQuery, keys, usersQuery } from '../queries.js';
+import { keys, usersQuery } from '../queries.js';
 import { assignablePeople } from './assignees.js';
 import { ChainAssignees, ChainItem, itemState, TaskName } from './ChainItem.js';
 import { ChainRuleItem } from './ChainRuleItem.js';
 import { formatDuration } from './duration.js';
 import { PlannedPersonPicker, PlannedPersonText } from './PlannedPersonPicker.js';
+import { useAssigning } from './useAssigning.js';
 import type { RuleCreatedRow } from './planningRows.js';
 import { taskRights } from './taskRights.js';
 
@@ -172,8 +173,8 @@ function StepPersonPicker({
 }) {
   const client = useQueryClient();
   const users = useQuery(usersQuery);
-  const seeing = useQuery({ ...boardPeopleQuery(task.boardId), enabled: task.canOpenBoard });
-  const offered = assignablePeople(users.data ?? [], seeing.data?.userIds ?? [], []);
+  const { assignableIds } = useAssigning(task.canOpenBoard ? task.boardId : null);
+  const offered = assignablePeople(users.data ?? [], assignableIds, []);
   const save = useMutation({
     mutationFn: (userId: string | null) => api.setFollowupPlannedAssignee(followup.id, userId),
     onSuccess: async () => {

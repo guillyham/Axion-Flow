@@ -10,7 +10,8 @@ import { keys } from '../queries.js';
 
 /**
  * Puts the person's fresh profile into the cached `/auth/me`, and reads again what shows the
- * switches: the profiles and the boards (their `allowedBoardActions`). Only the profile and role
+ * switches: the profiles, the boards, opened or listed (their `allowedBoardActions`), and the tasks
+ * (`canEdit`, `canDelete`). Only the profile and role
  * are taken from the answer: the cached preferences may hold a change still waiting to be saved
  * (see `meQuery`), which a plain refetch would undo.
  */
@@ -22,6 +23,8 @@ export async function refreshOwnPermissions(queryClient: QueryClient): Promise<v
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: keys.permissionProfiles }),
     queryClient.invalidateQueries({ queryKey: ['board'] }),
+    queryClient.invalidateQueries({ queryKey: keys.boards }),
+    queryClient.invalidateQueries({ queryKey: keys.tasks }),
     queryClient.invalidateQueries({ queryKey: keys.capacity }),
   ]);
 }

@@ -17,7 +17,7 @@ import { UrgentToggle } from './TaskCardParts.js';
 
 const ME = 'user-ana';
 const BOARD = 'board-1';
-const task = { number: 7, boardId: BOARD, isUrgent: false } as TaskResponse;
+const task = { number: 7, boardId: BOARD, isUrgent: false, canEdit: true } as TaskResponse;
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
 

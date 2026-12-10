@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import {
   boardAutomationsQuery,
   boardChainRulesQuery,
+  boardPeopleQuery,
   boardQuery,
   followablePeopleQuery,
   taskQuery,
@@ -30,6 +31,7 @@ import {
 } from '../queries.js';
 import { matchesAppShortcut } from '../shortcuts/shortcuts.js';
 import { pasteClipboardImages } from '../task/clipboardImages.js';
+import { assignableAmong, useAssignReach } from '../task/useAssigning.js';
 import { fileLimitLabel, isTooLarge } from '../task/fileSize.js';
 import { useShowNotice } from './Notice.js';
 import { newTaskErrorText } from './newTaskBoards.js';
@@ -65,17 +67,36 @@ type Props = {
   onCreated: (task: TaskWriteResponse) => void;
 };
 
-/** Waits for what the form starts from (the task types, and the task when filling from one). */
+/**
+ * Waits for what the form starts from: the task types, the task when filling from one, and, for
+ * someone who may not assign everybody, which of the people it would start with they may.
+ */
 export function NewTaskDialog({ preset, prefillFrom, onClose, onCreated }: Props) {
   const types = useQuery(taskTypesQuery);
   const source = useQuery({ ...taskQuery(prefillFrom ?? 0), enabled: prefillFrom !== undefined });
-  if (!types.data) return null;
-  if (prefillFrom !== undefined && !source.data) return null;
+  const isFilled = prefillFrom === undefined || source.data !== undefined;
+  const filled = isFilled ? initialForm(source.data ?? null, preset) : null;
+  const mustCheckPeople =
+    useAssignReach() !== 'everyone' && filled !== null && filled.assigneeIds.length > 0;
+  const people = useQuery({
+    ...boardPeopleQuery(filled?.boardId ?? ''),
+    enabled: mustCheckPeople && filled.boardId !== null,
+  });
+  // Settled once: the form open reads these same queries, and must not close while one loads again.
+  const [start, setStart] = useState<NewTaskForm | null>(null);
+  if (start === null && filled !== null && !(mustCheckPeople && people.isLoading)) {
+    setStart(
+      mustCheckPeople
+        ? { ...filled, assigneeIds: assignableAmong(filled.assigneeIds, people.data) }
+        : filled,
+    );
+  }
+  if (!types.data || start === null) return null;
   return (
     <NewTaskFormDialog
       types={types.data}
       source={source.data ?? null}
-      preset={preset}
+      start={start}
       onClose={onClose}
       onCreated={onCreated}
     />
@@ -104,20 +125,21 @@ function useBoardFlow(boardId: string | null) {
 function NewTaskFormDialog({
   types,
   source,
-  preset,
+  start,
   onClose,
   onCreated,
 }: {
   types: readonly TaskTypeResponse[];
   source: TaskResponse | null;
-  preset: NewTaskPreset | undefined;
+  /** What the fields open with. */
+  start: NewTaskForm;
   onClose: () => void;
   onCreated: (task: TaskWriteResponse) => void;
 }) {
   const { t } = useTranslation();
   const modal = useModal(onClose);
   const titleInput = useRef<HTMLInputElement>(null);
-  const [form, setForm] = useState(() => initialForm(source, preset));
+  const [form, setForm] = useState(start);
   const flow = useBoardFlow(form.boardId);
   const followable = useQuery({ ...followablePeopleQuery, enabled: form.followerIds.length > 0 });
   const [files, setFiles] = useState<File[]>([]);

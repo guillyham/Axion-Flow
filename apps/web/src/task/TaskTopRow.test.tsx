@@ -219,7 +219,7 @@ it('the ⋯ menu here is the board card’s: Abrir em janela, Criar a partir des
 });
 
 it('someone who follows the task without its board still has the ⋯ menu, with Copiar link and Compartilhar tarefa', () => {
-  showTopRow(taskIn('Trabalhando', { canOpenBoard: false }), null);
+  showTopRow(taskIn('Trabalhando', { canOpenBoard: false, canDelete: false }), null);
 
   act(() => container!.querySelector<HTMLButtonElement>('.card-menu__button')!.click());
 

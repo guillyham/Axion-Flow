@@ -1,8 +1,10 @@
 // One day of the Tempo week (eu-time.html): its label (with HOJE), a bar filled up to the goal
 // line (red when below or above it, green when met), the hours, a note (folga, Férias, faltam 2h00,
-// +0h29 · 106%, em andamento) and its Ajustar button, which shows the reason once the day is justified.
+// +0h29 · 106%, em andamento) and its Ajustar button, which shows the reason once the day is
+// justified. Someone who may change nothing about a day sees the reason as text.
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import type { DayChange } from './dayChanges.js';
 import type { TimeDay } from './timeData.js';
 import { formatMinutesAsHours } from '../time/durationText.js';
 import { dayBarHeights, dayLabel, dayStatus, type DayStatus } from './week.js';
@@ -14,6 +16,7 @@ export function WeekDay({
   biggestDay,
   isToday,
   isSelected,
+  changes,
   onPick,
   onAdjust,
 }: {
@@ -24,6 +27,8 @@ export function WeekDay({
   biggestDay: number;
   isToday: boolean;
   isSelected: boolean;
+  /** What the person may change about the day; none: no button. */
+  changes: readonly DayChange[];
   onPick: () => void;
   onAdjust: () => void;
 }) {
@@ -42,6 +47,9 @@ export function WeekDay({
   // Even a completely missing workday needs a visible red marker, while its number stays zero.
   const fill = status.kind === 'under' ? Math.max(6, heights.fill) : heights.fill;
   const over = heights.over;
+  const justified = day?.justification
+    ? t('eu.time.justified', { reason: day.justification })
+    : null;
 
   return (
     <div className="eu-day" data-selected={isSelected || undefined} data-status={status.kind}>
@@ -68,17 +76,23 @@ export function WeekDay({
         <span className="eu-day__hours">{worked > 0 ? formatMinutesAsHours(worked) : '—'}</span>
         <span className="eu-day__note">{noteOf(status, t)}</span>
       </button>
-      <button
-        type="button"
-        className="eu-day__adjust"
-        data-justified={day?.justification ? true : undefined}
-        data-under={status.kind === 'under' || undefined}
-        onClick={onAdjust}
-      >
-        {day?.justification
-          ? t('eu.time.justified', { reason: day.justification })
-          : t('eu.time.adjust')}
-      </button>
+      {changes[0] ? (
+        <button
+          type="button"
+          className="eu-day__adjust"
+          data-justified={justified !== null || undefined}
+          data-under={status.kind === 'under' || undefined}
+          onClick={onAdjust}
+        >
+          {justified ?? t(`eu.time.change.${changes[0]}`)}
+        </button>
+      ) : (
+        justified !== null && (
+          <span className="eu-day__justified" title={justified}>
+            {justified}
+          </span>
+        )
+      )}
     </div>
   );
 }

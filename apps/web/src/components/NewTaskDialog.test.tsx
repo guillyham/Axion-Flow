@@ -151,7 +151,7 @@ beforeEach(() => {
   vi.mocked(api.me).mockResolvedValue({
     id: rafael.id,
     name: rafael.name,
-    profile: { permissions: ['tasks.create'] },
+    profile: { permissions: ['tasks.create', 'tasks.assign'], reaches: {} },
   } as never);
   vi.mocked(api.projects).mockResolvedValue([portal] as never);
   vi.mocked(api.clients).mockResolvedValue([]);
@@ -184,12 +184,16 @@ async function settle() {
   }
 }
 
-async function open(stageId?: string) {
+async function open(stageId?: string, assigneeIds?: string[]) {
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
         <NewTaskDialog
-          preset={{ boardId: SPRINT, ...(stageId ? { stageId } : {}) }}
+          preset={{
+            boardId: SPRINT,
+            ...(stageId ? { stageId } : {}),
+            ...(assigneeIds ? { assigneeIds } : {}),
+          }}
           onClose={() => {}}
           onCreated={onCreated}
         />
@@ -346,6 +350,51 @@ test('a type whose rule creates on another board shows those tasks, made later f
   expect(container.querySelector('.flow-step--other-board .flow-step__sub')!.textContent).toBe(
     'Criada quando esta tarefa chegar em Em andamento. Pessoa e horas ficam no Planejamento da tarefa.',
   );
+});
+
+// Ana may assign only herself; the form must not start with someone the server would refuse.
+test('the form starts only with the people one may assign', async () => {
+  vi.mocked(api.me).mockResolvedValue({
+    id: ana.id,
+    name: ana.name,
+    profile: {
+      isAdministrator: false,
+      permissions: ['tasks.create', 'tasks.assign'],
+      reaches: { 'tasks.assign': 'own' },
+    },
+  } as never);
+  vi.mocked(api.boardPeople).mockResolvedValue({
+    userIds: [ana.id, rafael.id],
+    people: [
+      { id: ana.id, assignable: true },
+      { id: rafael.id, assignable: false },
+    ],
+  });
+  await open(undefined, [rafael.id, ana.id]);
+
+  await chooseType('Implementação');
+  const alocados = container.querySelector('.assignees-field')!;
+  expect(alocados.textContent).toContain('Você');
+  expect(alocados.textContent).not.toContain('Rafael');
+});
+
+// Opening Alocados reads the board's people; the form waits for them only before it shows.
+test('reading the board’s people keeps the form as it was filled', async () => {
+  let answer = () => {};
+  vi.mocked(api.boardPeople).mockReturnValue(
+    new Promise((resolve) => {
+      answer = () => resolve({ userIds: [ana.id], people: [{ id: ana.id, assignable: true }] });
+    }),
+  );
+  await open();
+  await chooseType('Implementação');
+
+  await click(container.querySelector('.assignees-field__button')!);
+  expect(container.querySelector('.assignees-field__popover')).not.toBeNull();
+  answer();
+  await settle();
+
+  expect(container.querySelector('.assignees-field__popover')!.textContent).toContain('Ana Souza');
 });
 
 test('Criar tarefa waits for a title and a type', async () => {

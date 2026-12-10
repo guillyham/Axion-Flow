@@ -79,8 +79,7 @@ export function TaskTopRow({
         </button>
       )}
       <CopyLinkButton taskNumber={task.number} />
-      {/* Apagar needs the task's board (taskRights); a follower without it still copies the link. */}
-      <CardMenu task={task} canChangeTask={rights.canWorkOnBoard} onDeleted={onDeleted} />
+      <CardMenu task={task} onDeleted={onDeleted} />
     </div>
   );
 }

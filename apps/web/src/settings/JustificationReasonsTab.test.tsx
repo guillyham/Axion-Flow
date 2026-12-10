@@ -206,6 +206,35 @@ test('dragging a reason saves the whole new order, shown at once', async () => {
   expect(names()).toEqual(['Atendimento externo', 'Consulta médica']);
 });
 
+// Regression (permission reach, Task 9 review): the second of two quick drags was dropped in
+// silence, since the first one was still being saved.
+test('a second drag while the first is being saved is saved after it, not lost', async () => {
+  const folga = reason('r4', 'Folga', 3);
+  vi.mocked(api.allJustificationReasons).mockResolvedValue([consulta, externo, folga]);
+  let finishFirst = () => {};
+  vi.mocked(api.setJustificationReasonOrder).mockImplementationOnce(
+    () => new Promise((resolve) => (finishFirst = () => resolve([] as never))),
+  );
+  vi.mocked(api.setJustificationReasonOrder).mockResolvedValueOnce([] as never);
+  await show();
+
+  await dragByKeyboard('Folga', 'ArrowUp');
+  await dragByKeyboard('Folga', 'ArrowUp');
+  const readsBefore = vi.mocked(api.allJustificationReasons).mock.calls.length;
+
+  expect(names()).toEqual(['Folga', 'Consulta médica', 'Atendimento externo']);
+  expect(api.setJustificationReasonOrder).toHaveBeenCalledTimes(1);
+
+  finishFirst();
+  await settle();
+  expect(vi.mocked(api.setJustificationReasonOrder).mock.calls.map(([body]) => body)).toEqual([
+    { reasonIds: ['r1', 'r4', 'r2'] },
+    { reasonIds: ['r4', 'r1', 'r2'] },
+  ]);
+  // Read again once, after the last: a read between the two would bring the older order back.
+  expect(vi.mocked(api.allJustificationReasons).mock.calls.length).toBe(readsBefore + 1);
+});
+
 test('an order refused because the list changed puts the rows back and says so', async () => {
   vi.mocked(api.setJustificationReasonOrder).mockRejectedValue(new ApiError(409, 'conflict', 'x'));
   await show();

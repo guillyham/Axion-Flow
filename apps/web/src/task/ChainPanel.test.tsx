@@ -205,6 +205,11 @@ beforeEach(() => {
   document.body.append(container);
   root = createRoot(container);
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // Atribuir tarefas at "todos": the server's list of who may be planned is the whole answer.
+  client.setQueryData(['me'], {
+    id: 'ana',
+    profile: { isAdministrator: false, permissions: ['tasks.assign'], reaches: {} },
+  } as never);
 });
 
 afterEach(() => {

@@ -61,6 +61,11 @@ export function canOnBoard(
 
 /** `can` for the signed-in person; false while `/auth/me` is still loading. */
 export function useCan(permission: PermissionKey): boolean {
-  const me = useQuery(meQuery);
-  return me.data !== undefined && can(me.data, permission);
+  return useMay()(permission);
+}
+
+/** `useCan` for a screen that asks about several permissions. */
+export function useMay(): (permission: PermissionKey) => boolean {
+  const me = useQuery(meQuery).data;
+  return (permission) => me !== undefined && can(me, permission);
 }

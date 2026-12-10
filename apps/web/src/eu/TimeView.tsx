@@ -1,11 +1,12 @@
 // The Tempo sub-tab of the Eu screen (eu-time.html, spec §24): the week against the daily goal,
-// one column per day with its Ajustar button, and the records of the day picked. The week ends
-// today until the person goes back; the next-week arrow stops at today. All of it reads
-// eu/timeData.ts; "Ajustar" opens the AdjustDialog for that day.
+// one column per day with its Ajustar button (what the person may change: dayChanges.ts), and the
+// records of the day picked. The week ends today until the person goes back; the next-week arrow
+// stops at today. All of it reads eu/timeData.ts; "Ajustar" opens the AdjustDialog for that day.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight } from '../components/icons.js';
 import { AdjustDialog } from './AdjustDialog.js';
+import { useDayChanges } from './dayChanges.js';
 import { DayRecords } from './DayRecords.js';
 import { formatMinutesAsHours } from '../time/durationText.js';
 import { useTimeWeek, type TimeDay } from './timeData.js';
@@ -17,6 +18,7 @@ export function TimeView({ today }: { today: string }) {
   const [lastDate, setLastDate] = useState(today);
   const [selected, setSelected] = useState(today);
   const [adjusting, setAdjusting] = useState<string | null>(null);
+  const changes = useDayChanges();
   const week = useTimeWeek(lastDate);
   const goal = week.dailyGoalMinutes;
   const dayOf = (date: string): TimeDay | undefined => week.days.find((day) => day.date === date);
@@ -77,6 +79,7 @@ export function TimeView({ today }: { today: string }) {
               biggestDay={biggestDay}
               isToday={date === today}
               isSelected={date === selected}
+              changes={changes}
               onPick={() => setSelected(date)}
               onAdjust={() => {
                 setSelected(date);
@@ -90,13 +93,15 @@ export function TimeView({ today }: { today: string }) {
         date={selected}
         day={dayOf(selected)}
         goal={dayOf(selected)?.expectedMinutes ?? null}
+        changes={changes}
         onAdjust={() => setAdjusting(selected)}
       />
-      {adjusting !== null && (
+      {adjusting !== null && changes.length > 0 && (
         <AdjustDialog
           date={adjusting}
           day={dayOf(adjusting)}
           goal={dayOf(adjusting)?.expectedMinutes ?? null}
+          changes={changes}
           onClose={() => setAdjusting(null)}
         />
       )}

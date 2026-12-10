@@ -25,12 +25,9 @@ type OpenDialog = 'createFrom' | 'share' | 'delete' | null;
 
 export function CardMenu({
   task,
-  canChangeTask = true,
   onDeleted,
 }: {
   task: TaskCardResponse;
-  /** False: Apagar is left out (someone who may not edit the task). */
-  canChangeTask?: boolean;
   /** After Apagar; a card needs nothing (it leaves the board), the task screen leaves. */
   onDeleted?: () => void;
 }) {
@@ -39,9 +36,9 @@ export function CardMenu({
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const label = t('taskMenu.label', { number: task.number });
-  // Criar a partir desta makes a task; Apagar deletes one (spec §23 switches).
+  // Criar a partir desta makes a task, on any board; Apagar is about this task, which the server
+  // says the person may delete or not (`canDelete`: Excluir tarefas at its reach).
   const mayCreateTasks = useCan('tasks.create');
-  const mayDeleteTasks = useCan('tasks.delete');
   const offersWindow = task.canOpenBoard;
   // Guests see no other people, so there is nobody to offer them.
   const me = useQuery(meQuery);
@@ -113,7 +110,7 @@ export function CardMenu({
                 {t('taskMenu.share')}
               </MenuItem>
             )}
-            {canChangeTask && mayDeleteTasks && (
+            {task.canDelete && (
               <MenuItem danger onSelect={() => choose(() => setDialog('delete'))}>
                 {t('taskMenu.delete')}
               </MenuItem>

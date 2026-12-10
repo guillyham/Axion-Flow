@@ -1,17 +1,17 @@
 // The column's options (⋯, spec §27): "Nova tarefa nesta coluna" (the prototype's header has no
 // +, so creating on a stage starts here), "Selecionar todas as tarefas da coluna", "Organizar
 // coluna" (OrganizeColumnDialog.tsx: put its tasks in a chosen order), then every bulk
-// action applied to all the column's cards. Each action opens its dialog, which names the count
-// before anything changes ("Vale para N tarefas."). For people who may edit the board's stages
-// (`ColumnEditing`), it also has "Editar coluna" (EditColumnDialog.tsx: name and type; only the
-// name for the Backlog), moves the column left or right (the keyboard's way to reorder; the
+// action the person may take on some task (`isBulkActionOffered`), applied to all the column's cards.
+// Each action opens its dialog, which names the count before anything changes ("Vale para N
+// tarefas."). For people who may edit the board's stages (`ColumnEditing`), it also has "Editar
+// coluna" (EditColumnDialog.tsx: name and type; only the name for the Backlog), moves the column left or right (the keyboard's way to reorder; the
 // pointer drags the header; never the Backlog, which stays first) and, at the bottom, "Apagar
 // coluna": disabled with its reason while the column holds tasks or is the board's last done or
 // last open column (columnOrder.ts). An open done column shows only those column entries.
 import { useTranslation } from 'react-i18next';
-import { BULK_ACTIONS, type BulkActionId } from '../board/bulkActions.js';
+import { BULK_ACTIONS, isBulkActionOffered, type BulkActionId } from '../board/bulkActions.js';
 import type { ColumnDeletion, SideDirection } from '../board/columnOrder.js';
-import { useCan } from '../permissions/can.js';
+import { useMay } from '../permissions/can.js';
 import { More } from './icons.js';
 import { MenuItem, moveFocusWithArrows, useFixedMenu } from './PopoverMenu.js';
 
@@ -60,8 +60,8 @@ export function ColumnMenu({
   showTaskActions?: boolean;
 }) {
   // The server refuses these without the switch (spec §23); the menu says so up front.
-  const mayCreateTasks = useCan('tasks.create');
-  const mayDeleteTasks = useCan('tasks.delete');
+  const may = useMay();
+  const bulkActions = BULK_ACTIONS.filter((action) => isBulkActionOffered(action, may));
   const { t } = useTranslation();
   const menu = useFixedMenu();
   const label = t('column.options', { stage: stageName });
@@ -99,7 +99,11 @@ export function ColumnMenu({
           onKeyDown={moveFocusWithArrows}
         >
           {showTaskActions && (
-            <MenuItem autoFocus disabled={!mayCreateTasks} onSelect={() => menu.choose(onNewTask)}>
+            <MenuItem
+              autoFocus
+              disabled={!may('tasks.create')}
+              onSelect={() => menu.choose(onNewTask)}
+            >
               {t('column.newTaskHere')}
             </MenuItem>
           )}
@@ -138,14 +142,17 @@ export function ColumnMenu({
               <MenuItem disabled={isEmpty} onSelect={() => menu.choose(onSelectAll)}>
                 {t('column.selectAll')}
               </MenuItem>
-              <MenuItem disabled={isEmpty} onSelect={() => menu.choose(onOrganize)}>
-                {t('column.organize')}
-              </MenuItem>
-              <div className="menu__separator" role="separator" />
-              {BULK_ACTIONS.map((action) => (
+              {/* Organizar moves the column's tasks, as dragging each would. */}
+              {may('tasks.edit') && (
+                <MenuItem disabled={isEmpty} onSelect={() => menu.choose(onOrganize)}>
+                  {t('column.organize')}
+                </MenuItem>
+              )}
+              {bulkActions.length > 0 && <div className="menu__separator" role="separator" />}
+              {bulkActions.map((action) => (
                 <MenuItem
                   key={action}
-                  disabled={isEmpty || (action === 'delete' && !mayDeleteTasks)}
+                  disabled={isEmpty}
                   danger={action === 'delete'}
                   onSelect={() => menu.choose(() => onBulkAction(action, numbers))}
                 >

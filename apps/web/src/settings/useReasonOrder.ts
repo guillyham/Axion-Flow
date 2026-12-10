@@ -1,6 +1,6 @@
 // The order of Configurações › Motivos de justificativa: a dropped reason takes its place on screen
-// at once, and the whole order is saved behind it. A refused save puts the rows back as the server
-// has them.
+// at once, and the whole order is saved behind it, one save at a time: one dropped while another is
+// on its way waits its turn. A refused save puts the rows back as the server has them.
 import type { JustificationReasonResponse } from '@rr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { arrayMove } from '@dnd-kit/sortable';
@@ -8,11 +8,19 @@ import type { TFunction } from 'i18next';
 import { api, ApiError } from '../api.js';
 import { keys } from '../queries.js';
 
+const SAVE_ORDER_KEY = ['reason-order'];
+
 export function useReasonOrder(reasons: readonly JustificationReasonResponse[]) {
   const queryClient = useQueryClient();
   const activeIds = reasons.filter((reason) => !reason.isArchived).map((reason) => reason.id);
 
+  // Asked inside a save: whether no other one waits behind it.
+  const isLastSave = () => queryClient.isMutating({ mutationKey: SAVE_ORDER_KEY }) === 1;
+
   const saveOrder = useMutation({
+    mutationKey: SAVE_ORDER_KEY,
+    // Saves with the same scope run one after the other, in the order they were dropped.
+    scope: { id: 'reason-order' },
     mutationFn: (reasonIds: string[]) => api.setJustificationReasonOrder({ reasonIds }),
     onMutate: async (reasonIds) => {
       // A read already on its way would bring the old order back over the new one.
@@ -24,13 +32,17 @@ export function useReasonOrder(reasons: readonly JustificationReasonResponse[]) 
       );
       return { before };
     },
-    onError: (_error, _reasonIds, context) =>
-      queryClient.setQueryData(keys.allJustificationReasons, context?.before),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.justificationReasons }),
+    onError: (_error, _reasonIds, context) => {
+      if (isLastSave()) queryClient.setQueryData(keys.allJustificationReasons, context?.before);
+    },
+    // Read again once, after the last: before that, the answer would bring an older order back.
+    onSettled: () => {
+      if (isLastSave()) void queryClient.invalidateQueries({ queryKey: keys.justificationReasons });
+    },
   });
 
   const moveReason = (moved: string, target: string) => {
-    if (moved === target || saveOrder.isPending) return;
+    if (moved === target) return;
     const from = activeIds.indexOf(moved);
     const to = activeIds.indexOf(target);
     if (from === -1 || to === -1) return;

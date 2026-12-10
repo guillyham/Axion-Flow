@@ -1,7 +1,17 @@
-import { DEFAULT_GRANTS, permissionKeyList, type PermissionKey } from '@rr/shared';
+import {
+  DEFAULT_GRANTS,
+  permissionKeyList,
+  type PermissionKey,
+  type TeamResponse,
+} from '@rr/shared';
 import { describe, expect, it } from 'vitest';
 import type { Me } from '../api.js';
-import { canManageCompanySettings, settingsTabsFor } from './permissions.js';
+import {
+  canManageCompanySettings,
+  rightsOnNewPerson,
+  rightsOnPerson,
+  settingsTabsFor,
+} from './permissions.js';
 
 function me(
   permissions: readonly PermissionKey[],
@@ -91,11 +101,14 @@ describe('settingsTabsFor', () => {
   it.each(['people.invite', 'people.edit', 'people.deactivate'] as const)(
     'shows Usuários to someone with only %s',
     (permission) => {
-      expect(settingsTabsFor(me([permission]))).toEqual(
-        permission === 'people.edit' ? ['users', 'holidays'] : ['users'],
-      );
+      expect(settingsTabsFor(me([permission]))).toEqual(['users']);
     },
   );
+
+  // The company's holidays ask this switch; a person's schedule and days off take it too.
+  it('shows Usuários and Feriados to whoever keeps Horários e calendário', () => {
+    expect(settingsTabsFor(me(['lists.schedules_and_calendar']))).toEqual(['users', 'holidays']);
+  });
 
   it.each(['integrations.api_tokens', 'integrations.webhooks'] as const)(
     'shows integrations for %s',
@@ -128,5 +141,40 @@ describe('canManageCompanySettings', () => {
       false,
     );
     expect(canManageCompanySettings(me(['lists.tags']))).toBe(true);
+  });
+});
+
+describe('what may be changed about one person', () => {
+  const teams = [
+    { id: 't1', members: [{ userId: 'ana' }, { userId: 'bia' }] },
+  ] as unknown as TeamResponse[];
+  const atTeam = (...permissions: PermissionKey[]): Me => {
+    const ana = me(permissions);
+    const reaches = Object.fromEntries(
+      permissions.filter((key) => key.startsWith('people.')).map((key) => [key, 'team']),
+    );
+    return { ...ana, profile: { ...ana.profile, reaches } };
+  };
+
+  it('at "sua equipe", Editar and Desativar pessoas are about those who share a team', () => {
+    const ana = atTeam('people.edit', 'people.deactivate');
+    const everything = {
+      mayEdit: true,
+      mayEditCalendar: true,
+      mayBind: false,
+      mayDeactivate: true,
+    };
+    expect(rightsOnPerson(ana, 'bia', teams)).toEqual(everything);
+    expect(Object.values(rightsOnPerson(ana, 'caio', teams))).not.toContain(true);
+  });
+
+  it('Horários e calendário alone opens only the hours and days off, of anyone', () => {
+    const rights = rightsOnPerson(me(['lists.schedules_and_calendar']), 'caio', teams);
+    expect(rights).toMatchObject({ mayEdit: false, mayEditCalendar: true, mayDeactivate: false });
+  });
+
+  it('someone being added is in no team yet, so only "todas" reaches them', () => {
+    expect(rightsOnNewPerson(atTeam('people.edit')).mayEdit).toBe(false);
+    expect(rightsOnNewPerson(me(['people.edit'])).mayEdit).toBe(true);
   });
 });
