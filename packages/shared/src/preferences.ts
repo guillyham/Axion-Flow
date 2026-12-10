@@ -5,8 +5,9 @@
 // notifications also show as the system's own (Windows) notifications. Stored as one JSON value
 // on `users` (`NULL` = defaults). Also the columns each Empresa list shows (the eye, "Escolher
 // colunas"), whether a click on a task goes to its tab or stays on the screen ("Ao abrir uma
-// tarefa", Meu perfil), and how often the description editor saves by itself ("Salvar descrição
-// automaticamente", Meu perfil).
+// tarefa", Meu perfil), how often the description editor saves by itself ("Salvar descrição
+// automaticamente", Meu perfil), and what a middle-button click on a task tab does ("Botão do meio
+// numa aba", Meu perfil).
 // Changed through `PATCH /api/v1/me/preferences`, read in `GET /auth/me`.
 import { z } from 'zod';
 import { hasAnyField, idInput, NO_FIELDS_MESSAGE } from './schemas/common.js';
@@ -54,6 +55,16 @@ export type TaskOpeningChoice = (typeof TASK_OPENING_CHOICES)[number];
  */
 export const PRIORITY_ON_PLAY_CHOICES = ['staysFirst', 'returnsToPlace'] as const;
 export type PriorityOnPlayChoice = (typeof PRIORITY_ON_PLAY_CHOICES)[number];
+
+/**
+ * What a middle-button click (the wheel) on a task tab does (owner request 2026-12-10, "Botão do
+ * meio numa aba" in Meu perfil). `closeTab` (Fecha a aba, the default, the owner's first choice):
+ * the tab closes as its × closes it. `openInBrowserTab` (Abre numa nova aba do navegador): the
+ * browser opens the task in a new browser tab, as it did before the choice existed (a tab is a
+ * link to its task).
+ */
+export const TAB_MIDDLE_CLICK_CHOICES = ['closeTab', 'openInBrowserTab'] as const;
+export type TabMiddleClickChoice = (typeof TAB_MIDDLE_CLICK_CHOICES)[number];
 
 /**
  * The choices of the first version of the preference (2026-12-03): the task's page or the task
@@ -146,6 +157,8 @@ export const userPreferencesSchema = z.object({
   ),
   /** "Ao dar play em Por prioridade": what play does to the person's own order. */
   priorityOnPlay: z.enum(PRIORITY_ON_PLAY_CHOICES).default('staysFirst'),
+  /** "Botão do meio numa aba": a middle-button click on a task tab closes it, or opens it. */
+  tabMiddleClick: z.enum(TAB_MIDDLE_CLICK_CHOICES).default('closeTab'),
 });
 
 export type UserPreferences = z.output<typeof userPreferencesSchema>;
@@ -165,6 +178,7 @@ export const updatePreferencesBody = z
     openTasksIn: z.enum(TASK_OPENING_CHOICES).optional(),
     descriptionAutosaveMinutes: descriptionAutosaveMinutes.optional(),
     priorityOnPlay: z.enum(PRIORITY_ON_PLAY_CHOICES).optional(),
+    tabMiddleClick: z.enum(TAB_MIDDLE_CLICK_CHOICES).optional(),
   })
   .refine(hasAnyField, { error: NO_FIELDS_MESSAGE });
 
@@ -199,6 +213,7 @@ export function normalisePreferences(raw: unknown): UserPreferences {
     openTasksIn: field('openTasksIn'),
     descriptionAutosaveMinutes: field('descriptionAutosaveMinutes'),
     priorityOnPlay: field('priorityOnPlay'),
+    tabMiddleClick: field('tabMiddleClick'),
   };
 }
 

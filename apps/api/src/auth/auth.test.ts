@@ -148,6 +148,7 @@ describe('login', () => {
         openTasksIn: 'goToTab',
         descriptionAutosaveMinutes: 5,
         priorityOnPlay: 'staysFirst',
+        tabMiddleClick: 'closeTab',
       },
     });
   });
