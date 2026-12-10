@@ -402,6 +402,7 @@ test('all tables are present and instants use millisecond timestamptz', async ()
     'task_search_chunks',
     'task_search_reindex',
     'task_search_state',
+    'task_shares',
     'task_tags',
     'task_types',
     'tasks',

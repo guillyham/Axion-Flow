@@ -13,7 +13,7 @@ import { Bell } from '../components/icons.js';
 import { onNotification } from '../live/socket.js';
 import { keys, notificationsQuery } from '../queries.js';
 import { useWhenText } from '../task/useWhenText.js';
-import { notificationParts } from './notificationText.js';
+import { notificationNote, notificationParts } from './notificationText.js';
 import { useDismiss } from '../components/useDismiss.js';
 import { SystemNotificationsToggle } from './SystemNotificationsToggle.js';
 import { useSystemNotifications } from './useSystemNotifications.js';
@@ -29,6 +29,8 @@ function NotificationItem({
   const { t } = useTranslation();
   const when = useWhenText('comment');
   const parts = notificationParts(t, notification);
+  const note = notificationNote(notification);
+  const sentence = parts.map((part) => part.text).join('');
   const unread = notification.readAt === null;
   return (
     <li className={unread ? 'notification notification--unread' : 'notification'}>
@@ -36,7 +38,7 @@ function NotificationItem({
         to="/tasks/$number"
         params={{ number: String(notification.task.number) }}
         className="notification__link"
-        aria-label={parts.map((part) => part.text).join('')}
+        aria-label={note ? `${sentence}: ${note}` : sentence}
         onClick={() => onOpen(notification)}
       >
         <span className="notification__dot" aria-hidden="true" />
@@ -46,6 +48,7 @@ function NotificationItem({
               part.strong ? <strong key={index}>{part.text}</strong> : part.text,
             )}
           </span>
+          {note && <span className="notification__note">{note}</span>}
           <span className="notification__when">{when(notification.createdAt)}</span>
         </span>
       </Link>

@@ -7,6 +7,7 @@ import {
   normalisePreferences,
   ownProfileResponse,
   photoUrlOf,
+  sharedTabResponse,
 } from '@rr/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
@@ -28,6 +29,7 @@ import { errorResponse } from '../http/errors.js';
 import { setupAccountExists } from '../initial-admin.js';
 import { PUBLIC } from '../http/openapi.js';
 import { preferencesResponse, visiblePreferences } from './me.js';
+import { unopenedSharedTabs } from './task-shares.js';
 
 // Not `usernameInput`: a malformed username gets the same 401 as an unknown one, not a 400 that
 // would tell the two apart.
@@ -47,6 +49,12 @@ export const meResponse = z.object({
   profile: ownProfileResponse,
   /** Without boards and task tabs the person can no longer see. */
   preferences: preferencesResponse,
+  /**
+   * The tasks someone shared with the person that they have not opened yet and still see
+   * (Compartilhar): the web app shows each as a glowing tab, putting it back among the tabs if a
+   * save left it out. One per task, the newest share.
+   */
+  sharedTabs: z.array(sharedTabResponse),
   /** Meu perfil's photo for the top bar's avatar; null: the initials. */
   photoUrl: z.string().nullable(),
   /**
@@ -192,6 +200,7 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, co
         ...fields,
         profile,
         preferences,
+        sharedTabs: await unopenedSharedTabs(db, actor),
         photoUrl: photoUrlOf(user.id, avatarFileKey),
         setupAccountExists: accountToDelete,
         isSetupAccount: holder.isSetupAccount,

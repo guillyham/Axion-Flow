@@ -40,6 +40,12 @@ function sentenceKey(notification: NotificationResponse): string {
   return `notifications.kind.${notification.kind}`;
 }
 
+/** The sender's note of a share, in quotes, shown under the sentence; null for anything else. */
+export function notificationNote(notification: NotificationResponse): string | null {
+  if (notification.kind !== 'shared' || !notification.note) return null;
+  return `“${notification.note}”`;
+}
+
 export function notificationParts(
   t: TFunction,
   notification: NotificationResponse,

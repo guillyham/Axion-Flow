@@ -12,6 +12,7 @@ import { pageQuery } from './pagination.js';
  * - `followup_pending`: a task you delivered has a follow-up waiting to be created;
  * - `follower_added`: someone made you a follower of a task (Seguidores);
  * - `urgent`: someone made a task you are assigned to or created urgent;
+ * - `shared`: someone shared a task with you (Compartilhar), with their note if any;
  * - `automation`: one of your own automations told you ("Avisar a mim"). One per event and
  *   person, even when two of your rules ask for it.
  * - `board_automation_created`: a board rule created a task (the notification's task) after you
@@ -33,6 +34,7 @@ export const notificationKinds = [
   'board_automation_missing_estimate',
   'board_automation_not_created',
   'urgent',
+  'shared',
 ] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 
@@ -57,6 +59,8 @@ export const notificationResponse = z.object({
   commentId: z.string().nullable(),
   /** The rule that told you, for `automation`; its name is null once the rule is deleted. */
   automation: z.object({ id: z.string(), name: z.string().nullable() }).nullable(),
+  /** The sender's note, for `shared`; null otherwise or without one. */
+  note: z.string().nullable(),
   createdAt: isoDateTime,
   readAt: isoDateTime.nullable(),
 });

@@ -10,6 +10,7 @@ import { ApiError, type Me } from '../api.js';
 import { AppShell } from '../components/AppShell.js';
 import { closeTaskTab, openTaskTab, usePreferences } from '../preferences.js';
 import { keys, meQuery, taskQuery } from '../queries.js';
+import { waitingTabs } from '../task/sharedTabs.js';
 import { TaskScreen } from '../task/TaskScreen.js';
 import { NotFoundScreen } from './not-found.js';
 import { useMiniWindows } from '../task-windows/miniWindowsContext.js';
@@ -39,7 +40,12 @@ export function TaskPage() {
   useEffect(() => {
     if (number === null) return;
     const tabs = currentTabs();
-    const next = openTaskTab(tabs, number, number);
+    const next = openTaskTab(
+      tabs,
+      number,
+      number,
+      waitingTabs(queryClient.getQueryData<Me>(keys.me)),
+    );
     if (next !== tabs) update({ taskTabs: next });
     // Only when the task in the URL changes; the tabs are read from the cache above.
   }, [number]);

@@ -33,7 +33,7 @@ import {
   type EventPayload,
   type TaskLogEntryResponse,
 } from '@rr/shared';
-import { and, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { RouteDeps } from '../app.js';
 import { requireActor } from '../auth/plugin.js';
@@ -49,6 +49,8 @@ export function logScope(companyId: string, taskId: string): SQL {
   const isCopySide = sql`${events.payload} ?| array['copiedTo', 'copyOf']`;
   return and(
     eq(events.companyId, companyId),
+    // Opening a shared tab is the receiver's own bookkeeping, not something done to the task.
+    ne(events.type, 'task.share_opened'),
     or(
       eq(events.entityId, taskId),
       and(eq(events.entityType, 'attachment'), eq(events.taskId, taskId)),
@@ -321,6 +323,12 @@ type LogNames = {
   rules: BoardRuleNames;
 };
 
+/** A share names who got it; its note was meant for them, not for everyone who reads the log. */
+function sharedEntry(row: EventRow) {
+  const payload = row.payload as EventPayload<'task.shared'>;
+  return { type: row.type, data: { userIds: payload.after.shares.map((share) => share.userId) } };
+}
+
 /** The type and data an event shows in the log. */
 function entryOf(row: EventRow, { numberOf, hiddenCloneSources, rules: names }: LogNames) {
   if (row.type === 'board_automation.ran') return boardRuleRunEntry(row, numberOf, names);
@@ -335,6 +343,7 @@ function entryOf(row: EventRow, { numberOf, hiddenCloneSources, rules: names }: 
     if (rule)
       return { type: row.type, data: { ...(row.payload as object), boardAutomation: rule } };
   }
+  if (row.type === 'task.shared') return sharedEntry(row);
   if (row.type === 'comment.created') return copyEntry(row, numberOf);
   if (row.entityType === 'attachment') return attachmentEntry(row);
   if (row.type === 'task.deleted') {

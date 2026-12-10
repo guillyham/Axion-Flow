@@ -200,7 +200,7 @@ it('someone who may not change the urgency sees an icon-only mark on an urgent t
   expect(mark.textContent).toBe('');
 });
 
-it('the ⋯ menu here is the board card’s: Abrir em janela, Criar a partir desta, Copiar link, Apagar', () => {
+it('the ⋯ menu here is the board card’s: Abrir em janela, Criar a partir desta, Copiar link, Compartilhar tarefa, Apagar', () => {
   showTopRow(taskIn('Trabalhando'), boardWith([WORKING, DELIVERED]));
 
   act(() => container!.querySelector<HTMLButtonElement>('.card-menu__button')!.click());
@@ -208,10 +208,16 @@ it('the ⋯ menu here is the board card’s: Abrir em janela, Criar a partir des
   const items = [...container!.querySelectorAll('[role="menuitem"]')].map(
     (item) => item.textContent,
   );
-  expect(items).toEqual(['Abrir em janela', 'Criar a partir desta', 'Copiar link', 'Apagar']);
+  expect(items).toEqual([
+    'Abrir em janela',
+    'Criar a partir desta',
+    'Copiar link',
+    'Compartilhar tarefa',
+    'Apagar',
+  ]);
 });
 
-it('someone who follows the task without its board still has the ⋯ menu, with Copiar link', () => {
+it('someone who follows the task without its board still has the ⋯ menu, with Copiar link and Compartilhar tarefa', () => {
   showTopRow(taskIn('Trabalhando', { canOpenBoard: false }), null);
 
   act(() => container!.querySelector<HTMLButtonElement>('.card-menu__button')!.click());
@@ -219,5 +225,5 @@ it('someone who follows the task without its board still has the ⋯ menu, with 
   const items = [...container!.querySelectorAll('[role="menuitem"]')].map(
     (item) => item.textContent,
   );
-  expect(items).toEqual(['Criar a partir desta', 'Copiar link']);
+  expect(items).toEqual(['Criar a partir desta', 'Copiar link', 'Compartilhar tarefa']);
 });

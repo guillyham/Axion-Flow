@@ -47,6 +47,7 @@ export function logKind(entry: TaskLogEntryResponse): LogKind {
     case 'task.assigned':
     case 'task.unassigned':
     case 'task.follower_added':
+    case 'task.shared':
     case 'task.follower_removed':
     case 'task.follower_edit_granted':
     case 'task.follower_edit_revoked':

@@ -96,6 +96,7 @@ describe('preferences', () => {
       email: user.email,
       mustChangePassword: false,
       role: 'manager',
+      sharedTabs: [],
       profile: {
         id: expect.any(String),
         name: 'Gestor',

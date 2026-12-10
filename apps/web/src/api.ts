@@ -19,6 +19,10 @@ import type {
   UpdatedWebhookResponse,
   WebhookDeliveryResponse,
   WebhookBotChoicesResponse,
+  SharedTabResponse,
+  SharePersonResponse,
+  ShareTaskBody,
+  ShareTaskResponse,
 } from '@rr/shared';
 // The web app's only way to the server: `fetch` on the public `/api/v1`, with the session cookie.
 // Every failure is thrown as `ApiError`, built from the API's error body
@@ -324,6 +328,11 @@ export type Me = {
    * (routes/password-change.tsx); until then the server refuses everything else.
    */
   mustChangePassword: boolean;
+  /**
+   * Tabs someone shared with the person that they have not opened yet (Compartilhar): they glow
+   * in the tab strip. Left out by test fixtures that do not need it.
+   */
+  sharedTabs?: SharedTabResponse[];
 };
 
 /**
@@ -1006,6 +1015,14 @@ export const api = {
     request<TaskFollower>('POST', `/tasks/${number}/followers`, { userId }),
   removeTaskFollower: (number: number, userId: string) =>
     request<void>('DELETE', `/tasks/${number}/followers/${encodeURIComponent(userId)}`),
+  /** Who the task may be shared with: every active person but the reader, and who sees it now. */
+  sharePeople: async (number: number) =>
+    (await request<{ items: SharePersonResponse[] }>('GET', `/tasks/${number}/share-people`)).items,
+  /** Shares the task (Compartilhar); 409 `needs_followers` names who cannot see it. */
+  shareTask: (number: number, body: ShareTaskBody) =>
+    request<ShareTaskResponse>('POST', `/tasks/${number}/shares`, body),
+  /** The person opened (or closed) the tab of a task shared with them: it stops glowing. */
+  markShareOpened: (number: number) => request<void>('POST', `/tasks/${number}/shares/opened`),
   /** The company's active people, by name (a guest gets only themselves). */
   followablePeople: async () =>
     (await request<{ items: FollowablePerson[] }>('GET', '/people/followable')).items,

@@ -210,6 +210,12 @@ describe('queries a live event refreshes', () => {
     }
   });
 
+  // Compartilhar: a share shows only in the task's Registro; its opening shows nowhere.
+  it('a share reaches only the task’s Registro, and its opening reaches nothing', () => {
+    expect(refreshedBy(event('task.shared', 'task', onTask))).toEqual(['task Registro']);
+    expect(queriesToRefresh(event('task.share_opened', 'task', onTask))).toEqual([]);
+  });
+
   it('no task event reloads who is editing a description, a lease that is not an event', () => {
     for (const type of ['task.updated', 'task.assigned', 'task.chain_set']) {
       expect(refreshedBy(event(type, 'task', onTask)), type).not.toContain('task description lock');

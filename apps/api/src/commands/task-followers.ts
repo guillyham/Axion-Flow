@@ -13,7 +13,7 @@ import { canGrantTaskEdit, taskFollowers, users, type Tx } from '@rr/db';
 import { AppError, idInput, type Actor } from '@rr/shared';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { defineCommand } from './bus.js';
+import { defineCommand, type CommandIO } from './bus.js';
 import { assertSeesBoardOfTask, numberInput, visibleTaskByNumber } from './tasks.js';
 
 export type TaskFollowerRow = { userId: string; name: string; followedAt: Date; canEdit: boolean };
@@ -57,6 +57,27 @@ async function followerRow(tx: Tx, taskId: string, userId: string) {
 }
 
 /**
+ * Writes one follower and its `task.follower_added`. The caller has checked who may add whom.
+ * `viaShare`: a share (tasks.share) made them a follower; the share's own bell entry tells them.
+ */
+export async function startFollowing(
+  tx: Tx,
+  now: Date,
+  io: CommandIO,
+  taskId: string,
+  userId: string,
+  options: { viaShare?: true } = {},
+): Promise<void> {
+  await tx.insert(taskFollowers).values({ taskId, userId, createdAt: now });
+  io.emit({
+    type: 'task.follower_added',
+    entityType: 'task',
+    entityId: taskId,
+    payload: { after: { userId }, ...(options.viaShare ? { viaShare: true } : {}) },
+  });
+}
+
+/**
  * Starts `userId` following the task. Input: `{ number, userId }`. A task the actor cannot see →
  * `not_found`; seen only as a follower → `forbidden` (`follower_only`); a guest naming someone
  * else → `forbidden`; not an active person of the company → `invalid_follower`; already following
@@ -77,15 +98,7 @@ export const addTaskFollower = defineCommand({
       throw new AppError('conflict', 409, undefined, 'Already following this task');
     }
 
-    await tx
-      .insert(taskFollowers)
-      .values({ taskId: task.id, userId: person.id, createdAt: ctx.now });
-    io.emit({
-      type: 'task.follower_added',
-      entityType: 'task',
-      entityId: task.id,
-      payload: { after: { userId: person.id } },
-    });
+    await startFollowing(tx, ctx.now, io, task.id, person.id);
     return { userId: person.id, name: person.name, followedAt: ctx.now, canEdit: false };
   },
 });

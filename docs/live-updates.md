@@ -48,7 +48,9 @@ and records the audit of every screen against the server's events (2026-11-29).
 
 The same socket also carries three messages that are not events: `notification` (the bell),
 `permissions_changed` (`permissions/refresh.ts`) and `access_changed`
-(`board-list/accessRefresh.ts`).
+(`board-list/accessRefresh.ts`). A `notification` of kind `shared` (Compartilhar) also puts the task
+among the receiver's tabs at once, glowing (`task/useSharedTabs.ts`): the server already saved it
+there, so the web app only merges it into its `/auth/me` cache.
 
 The person's own changes reach their screens the same way: their mutations still invalidate what
 they know about at once, and the event that follows reloads everything else (play on Eu moving two
@@ -79,6 +81,8 @@ tasks between Trabalhando and Pausada, for example).
 | `task.created`, `task.moved`, `task.reopened`, `task.deleted`, `task.cloned`, `followup.created` | also `['board', id]` itself (which columns hold tasks) and `['board', id, 'time']`                                                                    |
 | `task.assigned`, `task.unassigned`, `task.moved`, `task.reopened`, `task.follower_*`     | every part of the task's screen (what the reader may do there may change), never the description lock                                                                      |
 | `task.follower_*`                                                                        | the task's screen, links, Eu, search and filter choices only: no card, count or capacity                                                                                    |
+| `task.shared`                                                                            | the task's Registro only (`['task', n, 'log']`)                                                                                                                             |
+| `task.share_opened`                                                                      | nothing                                                                                                                                                                     |
 | `task.deleted`, `task.chain_set`, `task.chain_round_started`, `task.cloned`, `task.link_cut`, `followup.created` | also every task's summary and chain (`['task', any, 'chain-history']`): other tasks link to it                                                    |
 | `time_entry.*`                                                                           | the task's time and Registro, `['board', id, 'time']`, Eu's `['tasks-time', numbers]` that list the task, `['my-timer']`, `['time-entries']`, `['teams','overview']`, `['project-pages']` |
 | `comment.*`                                                                              | the task's comments, summary (its count) and Registro, `['search']`, `['project-pages']`                                                                                   |

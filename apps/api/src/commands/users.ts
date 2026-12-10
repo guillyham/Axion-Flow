@@ -224,7 +224,9 @@ export const endSessions = defineCommand({
  * (`normalisePreferences`: duplicate task tabs dropped, at most `MAX_TASK_TABS`).
  *
  * A `boardId` the actor cannot see → `not_found`. Task tabs are not checked here: they are only
- * numbers, and whoever reads them filters out the ones the person cannot see.
+ * numbers, and whoever reads them filters out the ones the person cannot see. A save that leaves
+ * out a tab shared with the person and not opened yet is taken as sent: `/auth/me` keeps listing
+ * the share (`sharedTabs`) and the web app puts the tab back (task/useSharedTabs.ts).
  * Returns the stored value. Nothing changed → nothing written, no event.
  */
 export const updatePreferences = defineCommand({

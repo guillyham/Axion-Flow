@@ -33,6 +33,7 @@ const assigned: NotificationResponse = {
   actor: { id: 'u2', name: 'Rafael' },
   commentId: null,
   automation: null,
+  note: null,
   createdAt: '2026-12-03T12:00:00.000Z',
   readAt: null,
 };

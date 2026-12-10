@@ -347,6 +347,14 @@ describe('logSentence', () => {
     });
   });
 
+  it('names everyone a task was shared with', () => {
+    const shared = logSentence(entry('task.shared', { userIds: ['u1', 'u2'] }), {
+      ...context,
+      personName: (id) => ({ u1: 'Márcio Membro', u2: 'Bia Lima' })[id] ?? '?',
+    });
+    expect(shared).toEqual({ key: 'shared', values: { people: 'Márcio Membro e Bia Lima' } });
+  });
+
   it('lists every field an edit changed, with the new value', () => {
     const data = {
       before: { isUrgent: false, title: 'A', typeId: null, desiredDueAt: null },

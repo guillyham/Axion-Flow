@@ -33,6 +33,7 @@ GRANT SELECT ON public.report_task_followers TO :user;
 GRANT SELECT ON public.report_task_followups TO :user;
 GRANT SELECT ON public.report_task_history TO :user;
 GRANT SELECT ON public.report_task_reopenings TO :user;
+GRANT SELECT ON public.report_task_shares TO :user;
 GRANT SELECT ON public.report_task_types TO :user;
 GRANT SELECT ON public.report_tasks TO :user;
 GRANT SELECT ON public.report_team_task_types TO :user;

@@ -11,6 +11,7 @@ import { ApiError, type Me } from '../api.js';
 import { NotFound } from '../errors/NotFound.js';
 import { closeTaskTab, usePreferences } from '../preferences.js';
 import { boardPeopleQuery, boardQuery, keys, meQuery, taskQuery, usersQuery } from '../queries.js';
+import { useMarkShareOpened } from './useSharedTabs.js';
 import { assignablePeople } from './assignees.js';
 import { Avatar } from './Avatar.js';
 import { SaveState } from './SaveState.js';
@@ -39,6 +40,8 @@ export function TaskScreen({
   const { t } = useTranslation();
   const task = useQuery(taskQuery(number));
   const me = useQuery(meQuery);
+  // Read here, in its tab or in a window: a share of it stops glowing (Compartilhar).
+  useMarkShareOpened(task.isSuccess ? number : null);
 
   if (task.isPending) return <p className="notice task-screen__state">{t('app.loading')}</p>;
   // In a task window (the task tab draws its own screen, routes/task.tsx): the same panel as

@@ -273,6 +273,34 @@ export const taskRoutes: RouteCase[] = [
     },
     outcomes('204 204 403 404 403 404'),
   ),
+  // Compartilhar: the sender shares a task of the shared board with a new person, who becomes a
+  // follower (they see no board). Guests and the read-only bot may not share.
+  route(
+    'GET /api/v1/tasks/:number/share-people',
+    [api('routes/task-shares.test.ts')],
+    async (w) => ({ url: `/tasks/${await w.make.task()}/share-people` }),
+    outcomes('200 200 404 404 200 404'),
+  ),
+  route(
+    'POST /api/v1/tasks/:number/shares',
+    [api('routes/task-shares.test.ts')],
+    async (w) => {
+      const number = await w.make.task();
+      const person = await w.make.person();
+      return {
+        url: `/tasks/${number}/shares`,
+        payload: { userIds: [person.id], note: 'Dá uma olhada', addAsFollowers: true },
+      };
+    },
+    outcomes('200 200 403 404 403 404'),
+  ),
+  route(
+    'POST /api/v1/tasks/:number/shares/opened',
+    [api('routes/task-shares.test.ts')],
+    async (w) => ({ url: `/tasks/${await w.make.task()}/shares/opened` }),
+    outcomes('204 204 204 404 403 404'),
+    { invalid: 'bad number' },
+  ),
   route(
     'GET /api/v1/people/followable',
     [api('routes/task-followers.test.ts')],

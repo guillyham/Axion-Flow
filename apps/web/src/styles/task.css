@@ -1113,6 +1113,72 @@
   color: var(--color-text);
 }
 
+/* Compartilhar tarefa (⋯ menu): the share dialog's body (task/ShareTaskDialog.tsx). The people
+   list scrolls on its own, so the note and the buttons stay in view. */
+.task-share {
+  gap: var(--space-5);
+}
+
+.task-share__people {
+  flex: none;
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  margin: calc(-1 * var(--space-3)) 0;
+}
+
+.task-share__person {
+  height: auto;
+  min-height: 40px;
+  padding-block: var(--space-2);
+}
+
+.task-share__person-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.task-share__person-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-share__person-hint {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.task-share__person.is-locked {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.task-share__person.is-locked:hover {
+  background: transparent;
+}
+
+.task-share__note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.task-share__note textarea {
+  resize: vertical;
+  min-height: 64px;
+}
+
+.task-share__ask {
+  margin: 0;
+  font-size: var(--text-base);
+  color: var(--color-text);
+}
+
 /* Stage stepper: back, current (opens the list), forward. */
 .stage-stepper {
   position: relative;
