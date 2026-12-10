@@ -157,7 +157,6 @@
 }
 
 .task-description__editing {
-  margin-left: auto;
   color: var(--color-text-soft);
   font-size: var(--text-sm);
   max-width: 50%;
@@ -386,10 +385,14 @@
   min-width: 0;
 }
 
+/* The title on one line with "…", the pencil just after its text; opened in full, the text
+   wraps and the pencil follows the end of its last line (owner request 2026-12-09). The button
+   that opens and closes it lies over the whole title (TaskTitle.tsx), under the pencil. */
 .task-title {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-4);
+  align-items: center;
+  gap: var(--space-3);
   margin: 0;
   font-size: var(--text-task-title);
   line-height: 1.2;
@@ -397,34 +400,43 @@
   letter-spacing: -0.3px;
 }
 
-.task-title__button {
-  display: block;
-  flex: 1;
+.task-title__text {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.task-title__button {
+  position: absolute;
+  inset: 0;
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-align: left;
   cursor: pointer;
 }
 
-.task-title__button[aria-expanded='true'] {
+.task-title__edit {
+  position: relative;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.task-title--expanded {
+  display: block;
+}
+
+.task-title--expanded .task-title__text {
+  overflow: visible;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.task-title__edit {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  margin-top: var(--space-2);
+.task-title--expanded .task-title__edit {
+  margin-left: var(--space-3);
+  vertical-align: middle;
 }
 
 .task-title__input {
@@ -439,27 +451,41 @@
   letter-spacing: -0.3px;
 }
 
+/* "#n, criada por … em …": softer than the title, but readable (owner request 2026-12-09: the
+   prototype's muted grey was too faint at this size); text-soft is WCAG AA on every surface
+   (src/theme/contrast.test.ts). */
 .task-screen__meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
+  margin: 0;
   font-size: var(--text-md);
-  color: var(--color-text-muted);
+  color: var(--color-text-soft);
 }
 
+/* "Salvo há …", in the tab row just left of Editar. */
 .task-screen__saved {
-  margin-left: auto;
   flex: none;
+  font-size: var(--text-md);
+  color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
 /* ---------- Parts: Descrição, Comentários, Anexos, Registro ---------- */
-/* The tabs, and at their right who else is here now (Presence), on one line. */
+/* The tabs, and at their right who else is here now (Presence), "Salvo há …" and Editar, on one
+   line. When the row is too narrow (the mini window, a phone), that right end goes up onto a line
+   of its own above the tabs, so the tabs keep their line on the border. */
 .task-parts-row {
   flex: none;
   display: flex;
+  flex-wrap: wrap-reverse;
   align-items: center;
-  gap: var(--space-6);
+  gap: var(--space-2) var(--space-6);
   border-bottom: 1px solid var(--color-divider);
+}
+
+.task-parts-row__end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
 }
 
 .task-parts {
@@ -468,7 +494,7 @@
 }
 
 .presence {
-  margin: 0 0 0 auto;
+  margin: 0;
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -552,7 +578,6 @@
   width: 28px;
   height: 28px;
   flex: none;
-  margin-left: auto;
   padding: 0;
   border: 0;
   border-radius: var(--radius-md);
@@ -561,11 +586,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-.presence + .task-description__edit,
-.task-description__editing + .task-description__edit {
-  margin-left: 0;
 }
 
 .task-description__edit:hover,
@@ -577,16 +597,11 @@
 /* A finished task: in Editar's place, a quiet hint and Reabrir (packages/db/src/editability.ts). */
 .task-description__locked {
   flex: none;
-  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
   color: var(--color-text-muted);
   font-size: var(--text-sm);
-}
-
-.presence + .task-description__locked {
-  margin-left: 0;
 }
 
 .task-description__reopen {
@@ -1411,6 +1426,48 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Room around the chips for the × at each one's top right, so neither it nor its hit area sits on
+   the chip beside it or on the line above. */
+.task-tags__list--removable {
+  gap: var(--space-5) var(--space-6);
+  padding-top: var(--space-2);
+}
+
+.task-tags__list--removable .tag-chip {
+  position: relative;
+}
+
+/* The × that takes a tag off (owner request 2026-12-09): a small round badge over the chip's top
+   right corner, bordered so it shows in light mode too; its hit area is 24 × 24 (::before). */
+.tag-chip__remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid var(--color-edge);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tag-chip__remove::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.tag-chip__remove:hover,
+.tag-chip__remove:focus-visible {
+  border-color: var(--color-edge-hover);
+  background: var(--color-hover);
+  color: var(--color-text);
 }
 
 /* The tag picker (TagPicker.tsx) opens under the Tags line like the summary's other pickers, with the

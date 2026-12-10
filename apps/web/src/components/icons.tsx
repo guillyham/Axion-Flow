@@ -184,8 +184,8 @@ export const ChevronRight = ({ size = 14 }: { size?: number }) => (
   </Icon>
 );
 
-export const Close = () => (
-  <Icon size={12}>
+export const Close = ({ size = 12 }: { size?: number }) => (
+  <Icon size={size}>
     <path d="M4 4l8 8M12 4l-8 8" strokeWidth="1.6" />
   </Icon>
 );

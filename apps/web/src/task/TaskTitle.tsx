@@ -1,7 +1,11 @@
 // Titles start on one line; clicking reveals the full text even on read-only/finished tasks.
 // The pencil, or a double click on the title, edits in place: Enter or blur saves, Escape cancels.
 // Only people who may edit get either; a finished task stays read-only until it is reopened.
-import { useRef, useState } from 'react';
+// The pencil sits just after the title's text, and after the end of its last line when the title
+// is shown in full (owner request 2026-12-09). A button cannot flow over several lines like text,
+// so the text is a plain span and the button that opens and closes it lies over the whole title,
+// named by that span; the pencil sits above it (task.css).
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pencil } from '../components/icons.js';
 
@@ -25,6 +29,7 @@ export function TaskTitle({
   const [expandedTitle, setExpandedTitle] = useState<string | null>(null);
   const expanded = expandedTitle === title;
   const startedVersion = useRef(version);
+  const textId = useId();
 
   const finish = () => {
     if (draft === null || !canEdit) return;
@@ -68,17 +73,19 @@ export function TaskTitle({
   }
 
   return (
-    <h1 className="task-title" aria-label={title}>
+    <h1 className={expanded ? 'task-title task-title--expanded' : 'task-title'} aria-label={title}>
       <button
         type="button"
         className="task-title__button"
+        aria-labelledby={textId}
         aria-expanded={expanded}
         title={t(expanded ? 'taskScreen.collapseTitle' : 'taskScreen.expandTitle')}
         onClick={() => setExpandedTitle(expanded ? null : title)}
         onDoubleClick={canEdit ? startEditing : undefined}
-      >
+      />
+      <span className="task-title__text" id={textId}>
         {title}
-      </button>
+      </span>
       {canEdit && (
         <button
           type="button"

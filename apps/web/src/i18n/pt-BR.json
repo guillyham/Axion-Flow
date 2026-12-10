@@ -2519,6 +2519,7 @@
   "taskTags": {
     "title": "Tags",
     "add": "Adicionar tag",
+    "remove": "Remover a etiqueta {{name}}",
     "list": "Tags da tarefa",
     "search": "Buscar tag",
     "new": "NOVO",
