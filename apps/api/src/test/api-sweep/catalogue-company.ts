@@ -372,6 +372,16 @@ export const companyRoutes: RouteCase[] = [
     { invalid: async (w) => ({ url: `/projects/${w.projectId}/attachments?page=0` }) },
   ),
   route(
+    'GET /api/v1/projects/:id/attachments/zip',
+    [api('routes/project-files-zip.test.ts')],
+    async (w) => ({ url: `/projects/${w.projectId}/attachments/zip` }),
+    outcomes('200 200 404 200 200 404'),
+    {
+      invalid: async (w) => ({ url: `/projects/${w.projectId}/attachments/zip?ids=` }),
+      binary: 'application/zip',
+    },
+  ),
+  route(
     'POST /api/v1/projects/:id/tasks/export',
     [api('routes/project-task-export.test.ts')],
     async (w) => ({ url: `/projects/${w.projectId}/tasks/export`, payload: { filter: 'all' } }),

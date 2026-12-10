@@ -1,11 +1,12 @@
 // The project page's Anexos: every file of the project's tasks and their comments that the person
 // can see (GET /projects/:id/attachments), newest first, with Buscar and pages. The name downloads
-// the file; "Anexado a" opens its task.
+// the file; "Anexado a" opens its task. Rows can be checked, page by page, for Baixar (.zip); the
+// checks hold across pages and go when the search changes, like the Tarefas tab's.
 import { QuickFilters, type ScreenFilter } from '../components/QuickFilters.js';
 import { PROJECT_FILES_PAGE_SIZE, type ProjectFileResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScreenFilters } from '../components/ScreenFilters.js';
 import { API_BASE } from '../api.js';
@@ -15,6 +16,10 @@ import { formatFileSize } from '../task/fileSize.js';
 import { RangeAndPager, SearchBox } from '../lists/ListControls.js';
 import { formatMoment } from '../lists/listDates.js';
 import { pageCount, pageRange } from '../lists/listNumbers.js';
+import { ProjectFilesZip } from './ProjectFilesZip.js';
+
+/** The checked files: kept for one project and search, so a new search starts with none. */
+type Checked = { key: string; ids: ReadonlySet<string> };
 
 export function ProjectFiles({ projectId }: { projectId: string }) {
   const { t } = useTranslation();
@@ -29,6 +34,17 @@ export function ProjectFiles({ projectId }: { projectId: string }) {
   );
   const page = list.data;
   const range = page ? pageRange(page.page, page.pageSize, page.total) : null;
+  const checkedKey = JSON.stringify({ projectId, search });
+  const [checkedState, setChecked] = useState<Checked>({ key: '', ids: new Set() });
+  const checked = checkedState.key === checkedKey ? checkedState.ids : new Set<string>();
+  const check = (ids: string[], isChecked: boolean) => {
+    const next = new Set(checked);
+    for (const id of ids) {
+      if (isChecked) next.add(id);
+      else next.delete(id);
+    }
+    setChecked({ key: checkedKey, ids: next });
+  };
 
   const screenFields: ScreenFilter[] = [
     {
@@ -48,6 +64,13 @@ export function ProjectFiles({ projectId }: { projectId: string }) {
         <div className="list-toolbar">
           <QuickFilters fields={screenFields} />
           <h2 className="list-toolbar__title">{t('projects.files.title')}</h2>
+          <ProjectFilesZip
+            projectId={projectId}
+            search={search}
+            checked={checked}
+            total={page?.total ?? 0}
+            onClear={() => setChecked({ key: checkedKey, ids: new Set() })}
+          />
           {range && (
             <RangeAndPager
               text={
@@ -70,6 +93,13 @@ export function ProjectFiles({ projectId }: { projectId: string }) {
           <table className="list-table project-files-table">
             <thead>
               <tr>
+                <th scope="col" className="task-table__selection">
+                  <PageCheckbox
+                    ids={page?.items.map((file) => file.id) ?? []}
+                    checked={checked}
+                    onCheck={check}
+                  />
+                </th>
                 {(
                   ['extension', 'name', 'size', 'uploadedBy', 'attachedTo', 'attachedAt'] as const
                 ).map((column) => (
@@ -82,13 +112,18 @@ export function ProjectFiles({ projectId }: { projectId: string }) {
             <tbody>
               {page?.items.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="list-table__empty">
+                  <td colSpan={7} className="list-table__empty">
                     {t('projects.files.empty')}
                   </td>
                 </tr>
               )}
               {page?.items.map((file) => (
-                <FileRow key={file.id} file={file} />
+                <FileRow
+                  key={file.id}
+                  file={file}
+                  isChecked={checked.has(file.id)}
+                  onCheck={(isChecked) => check([file.id], isChecked)}
+                />
               ))}
             </tbody>
           </table>
@@ -98,10 +133,54 @@ export function ProjectFiles({ projectId }: { projectId: string }) {
   );
 }
 
-function FileRow({ file }: { file: ProjectFileResponse }) {
+/** Checks or unchecks every row of the page; half-checked when only some are. */
+function PageCheckbox({
+  ids,
+  checked,
+  onCheck,
+}: {
+  ids: string[];
+  checked: ReadonlySet<string>;
+  onCheck: (ids: string[], isChecked: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const input = useRef<HTMLInputElement>(null);
+  const checkedCount = ids.filter((id) => checked.has(id)).length;
+  useEffect(() => {
+    if (input.current) input.current.indeterminate = checkedCount > 0 && checkedCount < ids.length;
+  }, [checkedCount, ids.length]);
+  return (
+    <input
+      ref={input}
+      type="checkbox"
+      aria-label={t('projects.files.zip.checkPage')}
+      disabled={ids.length === 0}
+      checked={ids.length > 0 && checkedCount === ids.length}
+      onChange={(event) => onCheck(ids, event.target.checked)}
+    />
+  );
+}
+
+function FileRow({
+  file,
+  isChecked,
+  onCheck,
+}: {
+  file: ProjectFileResponse;
+  isChecked: boolean;
+  onCheck: (isChecked: boolean) => void;
+}) {
   const { t } = useTranslation();
   return (
     <tr className="list-table__row">
+      <td className="task-table__selection">
+        <input
+          type="checkbox"
+          aria-label={t('projects.files.zip.checkFile', { name: file.fileName })}
+          checked={isChecked}
+          onChange={(event) => onCheck(event.target.checked)}
+        />
+      </td>
       <td>
         <FileTag fileName={file.fileName} />
       </td>

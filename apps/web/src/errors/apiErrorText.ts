@@ -28,6 +28,15 @@ function reportQueryText(details: unknown): string {
   return i18n.t('reports.custom.queryFailed', { message });
 }
 
+/** Anexos › Baixar past what one .zip holds: the limits, when the answer names them. */
+function zipTooLargeText(details: unknown): string {
+  const { maxFiles, maxBytes } = (details ?? {}) as { maxFiles?: unknown; maxBytes?: unknown };
+  if (typeof maxFiles !== 'number' || typeof maxBytes !== 'number') {
+    return i18n.t('apiError.code.zip_too_large');
+  }
+  return i18n.t('projects.files.zip.tooLarge', { files: maxFiles, size: formatFileSize(maxBytes) });
+}
+
 /**
  * The pt-BR text for a refusal, from `code` in the error body (or `internal` / `network`) and its
  * `details`; never the server's English. A board rule's refusal (`blocked`) keeps the rule's
@@ -50,6 +59,7 @@ export function apiErrorText(code: string, details: unknown): string {
     const limit = (details as { limitPerHour?: unknown }).limitPerHour;
     if (typeof limit === 'number') return i18n.t('attachments.uploadsPerHour', { count: limit });
   }
+  if (code === 'zip_too_large') return zipTooLargeText(details);
   if (code === 'blocked') return detailOf(details, 'message') ?? i18n.t('apiError.code.blocked');
   // Relatórios personalizados: the database's own words, which say what to fix in the SQL.
   if (code === 'report_query_failed') return reportQueryText(details);

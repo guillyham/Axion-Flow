@@ -180,6 +180,7 @@ import type {
   UserResponse,
   ProjectDetailResponse,
   ProjectFilePage,
+  ProjectFileZipQuery,
   ProjectFileQuery,
   ProjectSummaryPage,
   ProjectSummaryQuery,
@@ -255,6 +256,22 @@ function isErrorBody(
 /** `keepalive`: the browser finishes the request even when the page goes away meanwhile. */
 type RequestOptions = { keepalive?: boolean; download?: boolean };
 
+/**
+ * The name a download is saved under: the exact UTF-8 one (`filename*`, RFC 6266) when the answer
+ * gives it, else its ASCII stand-in, where accents became `_`.
+ */
+export function downloadName(disposition: string | null): string | null {
+  const exact = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  if (exact) {
+    try {
+      return decodeURIComponent(exact);
+    } catch {
+      // A broken encoding: the ASCII name below is still a name.
+    }
+  }
+  return disposition?.match(/filename="([^"]+)"/)?.[1] ?? null;
+}
+
 async function request<T>(
   method: string,
   path: string,
@@ -283,9 +300,7 @@ async function request<T>(
   if (res.ok && options.download) {
     return {
       blob: await res.blob(),
-      filename:
-        res.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1] ??
-        'timesheet.xlsx',
+      filename: downloadName(res.headers.get('content-disposition')) ?? 'timesheet.xlsx',
     } as T;
   }
   const text = await res.text();
@@ -1017,6 +1032,14 @@ export const api = {
     request<ProjectFilePage>(
       'GET',
       `/projects/${encodeURIComponent(id)}/attachments${listQueryString(query)}`,
+    ),
+  /** Anexos › Baixar: the files as one .zip (every match, or the checked `ids`). */
+  projectFilesZip: (id: string, query: ProjectFileZipQuery) =>
+    request<{ blob: Blob; filename: string }>(
+      'GET',
+      `/projects/${encodeURIComponent(id)}/attachments/zip${listQueryString(query)}`,
+      undefined,
+      { download: true },
     ),
   createClient: (body: CreateClientBody) => request<ClientResponse>('POST', '/clients', body),
   updateClient: (id: string, body: UpdateClientBody) =>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError } from './api.js';
+import { api, ApiError, downloadName } from './api.js';
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -133,5 +133,20 @@ describe('api', () => {
     );
     const error = await api.me().catch((e) => e);
     expect(error.message).toBe('Sem conexão com o servidor. Confira a internet e tente de novo.');
+  });
+});
+
+describe('downloadName', () => {
+  it('saves a download under its exact UTF-8 name, accents included', () => {
+    const disposition =
+      'attachment; filename="Anexos - Vers_o - 2026-12-10.zip"; ' +
+      "filename*=UTF-8''Anexos%20-%20Vers%C3%A3o%20-%202026-12-10.zip";
+
+    expect(downloadName(disposition)).toBe('Anexos - Versão - 2026-12-10.zip');
+  });
+
+  it('falls back to the ASCII name, and to nothing without a header', () => {
+    expect(downloadName('attachment; filename="tarefas.xlsx"')).toBe('tarefas.xlsx');
+    expect(downloadName(null)).toBeNull();
   });
 });

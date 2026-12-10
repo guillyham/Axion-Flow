@@ -67,6 +67,7 @@ export const appErrorCodes = [
   'import_not_running',
   'import_source_refused',
   'import_prerequisites_missing',
+  'zip_too_large',
 ] as const;
 
 export type AppErrorCode = (typeof appErrorCodes)[number];
@@ -151,7 +152,8 @@ export type AppErrorCode = (typeof appErrorCodes)[number];
  * import_source_refused 422 (the source answered the credentials check with a refusal;
  * `details.reason` is one of `importRefusalReasons`), import_prerequisites_missing 422 (a chosen
  * stage needs another that is neither chosen nor imported before; `details.missing` lists
- * `{ stage, neededBy }`).
+ * `{ stage, neededBy }`), zip_too_large 413 (Anexos › Baixar: more files or bytes than one .zip
+ * holds; `details` is `{ maxFiles, maxBytes }`).
  */
 export const appErrorStatus = {
   validation: 400,
@@ -222,6 +224,7 @@ export const appErrorStatus = {
   import_not_running: 409,
   import_source_refused: 422,
   import_prerequisites_missing: 422,
+  zip_too_large: 413,
 } as const satisfies Record<AppErrorCode, number>;
 
 const defaultMessages: Record<AppErrorCode, string> = {
@@ -294,6 +297,7 @@ const defaultMessages: Record<AppErrorCode, string> = {
   import_not_running: 'No import of the company is running',
   import_source_refused: 'The source refused the credentials check',
   import_prerequisites_missing: 'A chosen stage needs another that was not imported yet',
+  zip_too_large: 'More files or bytes than one .zip holds: pick fewer files',
 };
 
 /**

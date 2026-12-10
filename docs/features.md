@@ -232,6 +232,16 @@ says to wait. The company's attachments may take 20 GB in all (`RR_UPLOADS_COMPA
 `0` for no limit); a file that would go over is refused with `413 upload_quota_exceeded` and not
 kept. Copies of one file (a comment copied to the main task, a cloned task) count once.
 
+A project's **Anexos** tab downloads its files as one .zip (`GET /api/v1/projects/:id/attachments/zip`,
+a read like a single file's download, so read-only bots may use it too). With no row checked,
+**Baixar todos (.zip)** takes every file that matches the search, not only the page shown; with
+rows checked, **Baixar N (.zip)** takes those (at most 200 per download). Files the person cannot
+see are left out, never refused. The archive is written while it downloads and is named after the
+project and the day (`Anexos - <projeto> - <data>.zip`). Inside it, names hold no folders or
+characters Windows refuses, and a repeated name is numbered (`relatorio.pdf`,
+`relatorio (2).pdf`). One .zip holds at most 1000 files and 1 GB before compression; past that
+the answer is `413 zip_too_large`, and the screen asks for fewer files.
+
 ## Teams and who may join them
 
 A team opens its boards (Quadros › ⋯ › Configurações › Geral › Acesso) and its chosen projects
