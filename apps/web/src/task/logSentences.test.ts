@@ -8,7 +8,7 @@ const context: LogContext = {
   mainNumber: 10,
   stageName: (id) => ({ s1: 'Backlog', s2: 'Trabalhando' })[id] ?? '?',
   personName: (id) => ({ u1: 'Márcio Membro' })[id] ?? '?',
-  typeName: (id) => ({ t1: 'Teste' })[id] ?? '?',
+  typeName: (id) => ({ t1: 'Teste', t2: 'Revisão', t3: 'Documentação' })[id] ?? '?',
   projectName: (id) => ({ p1: 'V7.1' })[id] ?? '?',
   reopenReasonName: (reason) => ({ fix_problem: 'Corrigir um problema' })[reason] ?? '?',
   day: (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7),
@@ -100,6 +100,88 @@ describe('logSentence', () => {
     expect(logSentence(cleared, context)).toEqual({
       key: 'plannedEstimateCleared',
       values: { type: 'Teste' },
+    });
+  });
+
+  it('says a planned step was made Contínua, or no longer is', () => {
+    const ongoing = entry('task.planned_estimate_set', {
+      taskTypeId: 't1',
+      before: null,
+      after: null,
+      wasOngoing: false,
+      isOngoing: true,
+    });
+    const notOngoing = entry('task.planned_estimate_set', {
+      taskTypeId: 't1',
+      before: null,
+      after: null,
+      wasOngoing: true,
+      isOngoing: false,
+    });
+    const hours = entry('task.planned_estimate_set', {
+      taskTypeId: 't1',
+      before: null,
+      after: 60,
+      wasOngoing: true,
+      isOngoing: false,
+    });
+    expect(logSentence(ongoing, context)).toEqual({
+      key: 'plannedStepOngoing',
+      values: { type: 'Teste' },
+    });
+    expect(logSentence(notOngoing, context)).toEqual({
+      key: 'plannedStepNotOngoing',
+      values: { type: 'Teste' },
+    });
+    expect(logSentence(hours, context)).toEqual({
+      key: 'plannedEstimateSet',
+      values: { type: 'Teste', hours: '1h' },
+    });
+  });
+
+  it('says which step of a rule’s chain was added, removed or moved on the task', () => {
+    const steps = (before: string[], after: string[]) =>
+      logSentence(entry('task.planned_steps_set', { automationId: 'a1', before, after }), context);
+    expect(steps(['t2'], ['t2', 't1'])).toEqual({
+      key: 'chainStepAdded',
+      values: { type: 'Teste' },
+    });
+    expect(steps(['t2', 't1'], ['t1'])).toEqual({
+      key: 'chainStepRemoved',
+      values: { type: 'Revisão' },
+    });
+    expect(steps(['t2', 't1'], ['t1', 't2'])).toEqual({
+      key: 'chainStepsMoved',
+      values: { steps: 'Teste, Revisão' },
+    });
+    expect(steps(['t2'], ['t1', 't3'])).toEqual({
+      key: 'chainSet',
+      values: { steps: 'Teste, Documentação' },
+    });
+    expect(steps(['t2'], [])).toEqual({ key: 'chainStepRemoved', values: { type: 'Revisão' } });
+    expect(steps(['t2', 't1'], [])).toEqual({ key: 'chainSetEmpty' });
+  });
+
+  it('says what changed in the task’s own chain: a step added, removed, moved or made Contínua', () => {
+    const item = (id: string, typeId: string, isOngoing = false) => ({
+      id,
+      typeId,
+      maxDurationMinutes: null,
+      ...(isOngoing ? { isOngoing: true } : {}),
+    });
+    const chain = (before: object[], after: object[]) =>
+      logSentence(entry('task.chain_set', { before, after, round: 1 }), context);
+    expect(chain([item('a', 't2')], [item('a', 't2'), item('b', 't1')])).toEqual({
+      key: 'chainStepAdded',
+      values: { type: 'Teste' },
+    });
+    expect(chain([item('a', 't2')], [item('a', 't2', true)])).toEqual({
+      key: 'chainStepOngoing',
+      values: { type: 'Revisão' },
+    });
+    expect(chain([item('a', 't2', true)], [item('a', 't2')])).toEqual({
+      key: 'chainStepNotOngoing',
+      values: { type: 'Revisão' },
     });
   });
 

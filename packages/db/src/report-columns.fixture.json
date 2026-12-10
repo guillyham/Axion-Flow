@@ -318,6 +318,7 @@
     "task_title",
     "planned_task_type",
     "planned_hours",
+    "is_ongoing",
     "planned_assignee",
     "created_task_numbers",
     "worked_hours",
@@ -341,6 +342,21 @@
     "task_id",
     "automation_id",
     "project_id",
+    "company_id"
+  ],
+  "report_planned_steps": [
+    "company",
+    "board",
+    "task_number",
+    "task_title",
+    "automation",
+    "step_number",
+    "planned_task_type",
+    "set_by",
+    "set_at",
+    "task_id",
+    "automation_id",
+    "task_type_id",
     "company_id"
   ],
   "report_planned_targets": [
@@ -488,6 +504,7 @@
     "task_type_name",
     "planned_title",
     "maximum_duration_hours",
+    "is_ongoing",
     "planned_assignee",
     "created_task_number",
     "created_task_title",

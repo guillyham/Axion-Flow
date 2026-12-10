@@ -155,6 +155,7 @@ lado das gastas nas tarefas desse tipo que nasceram dela:
 | `company`, `board` | Nomes da empresa e do quadro da tarefa planejada |
 | `task_number`, `task_title` | A tarefa em que a planning anotou as horas |
 | `planned_task_type`, `planned_hours` | O tipo da tarefa que vai nascer e as horas combinadas |
+| `is_ongoing` | `Sim` quando a etapa é Contínua: nasce sem horas, como tarefa contínua |
 | `created_task_numbers` | Os números das tarefas desse tipo criadas a partir dela (a criada pela regra e as seguintes dela), separados por vírgula |
 | `worked_hours` | Horas já trabalhadas nessas tarefas, com os plays em andamento |
 | `planned_assignee` | Quem vai fazer a tarefa desse tipo; vazio quando ninguém foi escolhido |
@@ -176,6 +177,38 @@ entrega, ela nasce com essa pessoa alocada; a pessoa escolhida vale mais que os 
 regra. Depois disso a escolha não muda mais. Se a pessoa não pode mais ser alocada naquele quadro (saiu do quadro
 ou da empresa), a tarefa nasce sem ela e o evento `task.planned_assignee_skipped` (na tarefa
 criada) deixa isso no Registro.
+
+#### Etapas mudadas na tarefa e etapas contínuas (PostgreSQL `0016_task_chain_edits`)
+
+Pedido do dono, 2026-12-10: em cada tarefa, sem mudar o tipo nem a cadeia do quadro, as Tarefas
+encadeadas podem tirar uma etapa, acrescentar outra (de qualquer tipo, no fim), mudar a ordem e
+marcar uma etapa como Contínua. Só as etapas ainda não criadas mudam; as criadas são registro.
+
+- **Contínua**: a tarefa da etapa nasce como contínua (`tasks.is_ongoing`), sem estimativa e sem
+  tempo máximo, e a etapa não conta como "Falta a estimativa". Numa etapa da cadeia da própria
+  tarefa fica em `task_followups.is_ongoing` (então `max_duration_minutes` fica vazio); numa etapa
+  que a regra cria, em `task_planned_estimates.is_ongoing` (então `estimate_minutes` fica vazio).
+  Pôr horas tira o Contínua. O evento é o das horas, `task.planned_estimate_set`, com
+  `wasOngoing` e `isOngoing`.
+- **Tirar, acrescentar, mover** na cadeia da própria tarefa muda as linhas de `task_followups` da
+  rodada mais recente (as etapas mantidas guardam pessoa, título e duração). O evento é
+  `task.chain_set`, com a cadeia antes e depois.
+- Nas etapas que a regra cria, `task_planned_steps` guarda a lista da tarefa, em ordem, quando ela
+  muda: `position` 0 é a tarefa da própria regra, as seguintes são a cadeia. Sem linhas valem a regra
+  e a cadeia do quadro de destino no dia. Voltar à lista do quadro apaga as linhas. O evento é
+  `task.planned_steps_set` (`automationId`, tipos antes e depois). Quando a regra cria a tarefa, a
+  cadeia dela é essa lista, com o evento `task.chain_set` na tarefa criada.
+
+`report_planned_steps` tem uma linha por etapa das tarefas que mudaram as etapas da regra:
+
+| Coluna | Conteúdo |
+| --- | --- |
+| `company`, `board` | Nomes da empresa e do quadro da tarefa |
+| `task_number`, `task_title` | A tarefa que mudou as etapas |
+| `automation` | A regra |
+| `step_number`, `planned_task_type` | A ordem (1 é a tarefa da regra) e o tipo de cada tarefa que vai nascer |
+| `set_by`, `set_at` | Quem mudou por último e quando, no fuso da empresa |
+| `task_id`, `automation_id`, `task_type_id`, `company_id` | Chaves para relacionamentos |
 
 #### Quadro escolhido na tarefa (PostgreSQL `0010_planned_targets`)
 
@@ -621,7 +654,8 @@ Uma linha por etapa e rodada da cadeia, mesmo antes da criação da tarefa segui
 indicam a ordem. `task_type_name` mostra o tipo; `planned_title` é o título digitado em Nova
 tarefa (vazio quando ninguém o mudou e nas cadeias antigas: o título é gerado na criação, como
 `[REVISÃO] 9 - Título`). `maximum_duration_hours`
-é a duração máxima em horas. `planned_assignee` é quem vai fazer a etapa (vazio quando ninguém foi
+é a duração máxima em horas. `is_ongoing` é `Sim` quando a etapa é Contínua (nasce sem estimativa,
+então sem duração máxima). `planned_assignee` é quem vai fazer a etapa (vazio quando ninguém foi
 escolhido). `created_task_number` e `created_task_title` ficam vazios enquanto
 a etapa está pendente. `company_id`, `main_task_id`, `followup_id` e `planned_assignee_id`
 permitem juntar outras visões.

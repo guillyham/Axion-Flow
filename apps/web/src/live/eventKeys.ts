@@ -159,6 +159,7 @@ const PLANNING_EVENTS = new Set([
   'task.planned_project_set',
   'task.planned_title_set',
   'task.planned_assignee_set',
+  'task.planned_steps_set',
 ]);
 
 /** Planejamento's hours count as previstas in Capacidade; nothing else shows them. */

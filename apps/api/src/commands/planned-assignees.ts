@@ -57,7 +57,11 @@ export const setPlannedAssignee = defineCommand({
       tx,
       task,
       typeId,
-      { estimateMinutes: existing?.estimateMinutes ?? null, plannedAssigneeId: userId },
+      {
+        estimateMinutes: existing?.estimateMinutes ?? null,
+        isOngoing: existing?.isOngoing ?? false,
+        plannedAssigneeId: userId,
+      },
       plannerOf(actor),
       ctx.now,
     );

@@ -157,9 +157,10 @@ export const createFollowup = defineCommand({
       createdFromTaskId: null,
       createdFromTaskNumber: null,
       mainTaskId: main.id,
-      // The chain step's "most it should take" is the follow-up's estimate.
-      estimateMinutes: item.maxDurationMinutes,
-      isOngoing: false,
+      // The chain step's "most it should take" is the follow-up's estimate; a Contínua step's task
+      // is Contínua, with none.
+      estimateMinutes: item.isOngoing ? null : item.maxDurationMinutes,
+      isOngoing: item.isOngoing,
       createdAt: ctx.now,
       updatedAt: ctx.now,
     };

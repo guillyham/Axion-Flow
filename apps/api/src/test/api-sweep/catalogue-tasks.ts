@@ -133,6 +133,15 @@ export const taskRoutes: RouteCase[] = [
     outcomes('204 204 403 404 403 404'),
   ),
   route(
+    'PUT /api/v1/tasks/:number/chain-steps',
+    [api('routes/chain-steps.test.ts')],
+    async (w) => ({
+      url: `/tasks/${(await w.make.taskWithFollowup()).number}/chain-steps`,
+      payload: { steps: [] },
+    }),
+    outcomes('204 204 403 404 403 404'),
+  ),
+  route(
     'POST /api/v1/followups/:id/create',
     [api('routes/followups.test.ts')],
     async (w) => ({ url: `/followups/${(await w.make.taskWithFollowup()).followupId}/create` }),
@@ -199,6 +208,15 @@ export const taskRoutes: RouteCase[] = [
     async (w) => ({
       url: `/tasks/${await w.make.plannedTask()}/planned-titles/${await w.make.plannedRule()}`,
       payload: { title: null },
+    }),
+    outcomes('200 200 403 404 403 404'),
+  ),
+  route(
+    'PUT /api/v1/tasks/:number/planned-steps/:automationId',
+    [api('routes/planned-steps.test.ts')],
+    async (w) => ({
+      url: `/tasks/${await w.make.plannedTask()}/planned-steps/${await w.make.plannedRule()}`,
+      payload: { typeIds: [] },
     }),
     outcomes('200 200 403 404 403 404'),
   ),

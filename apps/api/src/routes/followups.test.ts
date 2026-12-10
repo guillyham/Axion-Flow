@@ -186,6 +186,7 @@ describe('the chain on create', () => {
         typeId: types.revisao,
         typeName: 'Revisão',
         maxDurationMinutes: 60,
+        isOngoing: false,
         task: null,
       },
       {
@@ -195,6 +196,7 @@ describe('the chain on create', () => {
         typeId: types.teste,
         typeName: 'Teste',
         maxDurationMinutes: null,
+        isOngoing: false,
         task: null,
       },
     ]);

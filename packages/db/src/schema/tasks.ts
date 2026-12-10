@@ -317,6 +317,11 @@ export const taskFollowups = pgTable(
      * on the task a board rule created this chain from. Null: nobody, as any follow-up.
      */
     plannedAssigneeId: ulid('planned_assignee_id').references(() => users.id),
+    /**
+     * Contínua (owner, 2026-12-10): the step's task is created as Contínua, with no estimate, so
+     * the step has no maximum duration.
+     */
+    isOngoing: boolean('is_ongoing').notNull().default(false),
     /** Cleared when that task is deleted (spec §28): the step is pending again. */
     createdTaskId: ulid('created_task_id').references(() => tasks.id, { onDelete: 'set null' }),
     createdAt: at('created_at')
@@ -331,6 +336,10 @@ export const taskFollowups = pgTable(
     check('task_followups_round_check', sql`${t.round} >= 1`),
     check('task_followups_position_check', sql`${t.position} >= 0`),
     check('task_followups_max_duration_check', sql`${t.maxDurationMinutes} > 0`),
+    check(
+      'task_followups_ongoing_without_duration_check',
+      sql`NOT (${t.isOngoing} AND ${t.maxDurationMinutes} IS NOT NULL)`,
+    ),
   ],
 );
 

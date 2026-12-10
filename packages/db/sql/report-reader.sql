@@ -23,6 +23,7 @@ GRANT SELECT ON public.report_personal_automation_runs TO :user;
 GRANT SELECT ON public.report_personal_automations TO :user;
 GRANT SELECT ON public.report_planned_estimates TO :user;
 GRANT SELECT ON public.report_planned_projects TO :user;
+GRANT SELECT ON public.report_planned_steps TO :user;
 GRANT SELECT ON public.report_planned_targets TO :user;
 GRANT SELECT ON public.report_planned_titles TO :user;
 GRANT SELECT ON public.report_project_viewers TO :user;

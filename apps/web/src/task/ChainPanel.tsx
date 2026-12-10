@@ -11,7 +11,18 @@
 // with their person and the hours planning poker agreed (ChainRuleItem.tsx), in order: the task's
 // own chain steps, then the rule's steps that chain does not list. The foot says who agreed the
 // hours and when, and their total. A task no rule acts on looks as it did before.
-import type { ChainTaskResponse, TaskPlanningResponse, TaskResponse } from '@rr/shared';
+//
+// Per task (owner, 2026-12-10: "a per task option, set a stage ongoing and remove/add stage"):
+// on the main task, each step still to be created has a ⋯ menu (Contínua, Mover para cima/baixo,
+// Remover etapa) and "+ Adicionar etapa" closes the list. They change this task's chain only: the
+// steps a rule creates when a rule acts on the task, else the task's own chain. The task type and
+// the board's chain stay as they are; created steps are a record.
+import type {
+  ChainFollowupResponse,
+  ChainTaskResponse,
+  TaskPlanningResponse,
+  TaskResponse,
+} from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { useId } from 'react';
@@ -19,11 +30,14 @@ import { useTranslation } from 'react-i18next';
 import { AlertIcon } from '../components/icons.js';
 import { taskPlanningQuery } from '../queries.js';
 import { formatHoursInput } from '../time/hoursInput.js';
+import { AddChainStep } from './AddChainStep.js';
 import { ChainDestination } from './ChainDestination.js';
 import { ChainFollowupItem } from './ChainFollowupItem.js';
 import { ChainItem, itemState, TaskName } from './ChainItem.js';
 import { offeredFollowupId } from './chainNext.js';
 import { ChainRuleItem } from './ChainRuleItem.js';
+import { ChainStepMenu } from './ChainStepMenu.js';
+import { stepMoves } from './chainStepEdits.js';
 import {
   chainSteps,
   plannedTotalMinutes,
@@ -31,6 +45,13 @@ import {
   rowsMissingHours,
   type RuleCreatedRow,
 } from './planningRows.js';
+import { taskRights } from './taskRights.js';
+import {
+  useOwnStepEditing,
+  useRuleStepEditing,
+  type OwnStepEditing,
+  type RuleStepEditing,
+} from './useChainStepEditing.js';
 
 /** "03/12": the day the hours were last agreed, where the person is. */
 const dayAndMonth = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
@@ -54,6 +75,15 @@ export function ChainPanel({ task, creatingFollowupId, onCreate }: Props) {
   const createdByRule = rowsByType(isMainTask ? planning : undefined);
   const steps = chainSteps(followups, createdByRule);
   const canEditPlanning = planning?.canEdit ?? false;
+  const own = useOwnStepEditing(task);
+  const rule = useRuleStepEditing(task.number);
+  // The chain is the main task's: it changes there, by whoever may edit the task.
+  const canEditOwn = isMainTask && taskRights(task).canEdit;
+  const ownMenu = (followup: ChainFollowupResponse) =>
+    canEditOwn ? ownStepMenu(own, followup) : null;
+  // A step both chains have: the rule creates it, so only its Contínua (it moves with the chain).
+  const ruleMenu = (planned: RuleCreatedRow, isInOwnChain = false) =>
+    canEditPlanning ? ruleStepMenu(rule, planned, isInOwnChain) : null;
 
   return (
     <section className="chain" aria-labelledby={headingId}>
@@ -76,9 +106,8 @@ export function ChainPanel({ task, creatingFollowupId, onCreate }: Props) {
           showsName={groups.length > 1}
         />
       ))}
-      {steps.length === 0 ? (
-        <p className="chain__empty">{t('chain.none')}</p>
-      ) : (
+      {steps.length === 0 && <p className="chain__empty">{t('chain.none')}</p>}
+      {steps.length > 0 && (
         <ol className="chain__list">
           <MainItem task={task} main={main} plannedFrom={planning?.plannedFrom ?? null} />
           {steps.map((step) =>
@@ -92,6 +121,7 @@ export function ChainPanel({ task, creatingFollowupId, onCreate }: Props) {
                 isNext={step.followup.id === nextFollowupId}
                 isCreating={creatingFollowupId === step.followup.id}
                 onCreate={() => onCreate(step.followup.id)}
+                menu={step.planned === null ? ownMenu(step.followup) : ruleMenu(step.planned, true)}
               />
             ) : (
               <ChainRuleItem
@@ -100,15 +130,109 @@ export function ChainPanel({ task, creatingFollowupId, onCreate }: Props) {
                 planned={step.planned}
                 name={step.planned.row.typeName}
                 canEdit={canEditPlanning}
+                menu={ruleMenu(step.planned)}
               />
             ),
           )}
         </ol>
       )}
+      {isMainTask && (
+        <AddStep
+          task={task}
+          groups={groups}
+          own={canEditOwn ? own : null}
+          rule={canEditPlanning ? rule : null}
+        />
+      )}
       {groups.length > 0 && planning && (
         <PlanningFoot planning={planning} createdByRule={createdByRule} />
       )}
     </section>
+  );
+}
+
+/** A step of the task's own chain: a menu while it is still to be created, in the latest round. */
+function ownStepMenu(own: OwnStepEditing, followup: ChainFollowupResponse) {
+  const isEditable = own.steps.some(
+    (step) => step.typeId.toUpperCase() === followup.typeId.toUpperCase(),
+  );
+  if (followup.task !== null || followup.isTaskHidden === true || !isEditable) return null;
+  if (followup.round !== own.latestRound) return null;
+  return (
+    <ChainStepMenu
+      typeName={followup.typeName}
+      isOngoing={followup.isOngoing}
+      {...stepMoves(own.steps, followup.typeId)}
+      canRemove
+      disabled={own.isSaving}
+      onEdit={(edit) => own.edit(followup.typeId, edit)}
+    />
+  );
+}
+
+/**
+ * A step a rule creates: a menu until the rule has created its task. Its own task, and a step the
+ * task's own chain also lists, only Contínua.
+ */
+function ruleStepMenu(
+  rule: RuleStepEditing,
+  { group, row }: RuleCreatedRow,
+  isInOwnChain: boolean,
+) {
+  if (group.createdTask !== null) return null;
+  const steps = rule.stepsOf(group);
+  return (
+    <ChainStepMenu
+      typeName={row.typeName}
+      isOngoing={row.isOngoing}
+      {...stepMoves(steps, row.typeId)}
+      canRemove={row.role === 'followup' && !isInOwnChain}
+      disabled={rule.isSaving}
+      onEdit={(edit) => rule.edit(group, row.typeId, edit)}
+    />
+  );
+}
+
+/**
+ * "+ Adicionar etapa": to the steps of the first rule that has not created its task yet, when a
+ * rule acts on the task; else to the task's own chain. Nothing once every rule has created its
+ * task, or for someone who may not change the chain.
+ */
+function AddStep({
+  task,
+  groups,
+  own,
+  rule,
+}: {
+  task: TaskResponse;
+  groups: TaskPlanningResponse['groups'];
+  own: OwnStepEditing | null;
+  rule: RuleStepEditing | null;
+}) {
+  const ownTypeIds = task.chain.followups
+    .filter((followup) => followup.round === (own?.latestRound ?? 1))
+    .map((followup) => followup.typeId);
+  if (groups.length > 0) {
+    const group = groups.find((each) => each.createdTask === null);
+    if (!rule || !group) return null;
+    const typeIds = group.rows.map((row) => row.typeId);
+    return (
+      <AddChainStep
+        takenTypeIds={[...typeIds, ...ownTypeIds]}
+        stepCount={typeIds.length - 1}
+        disabled={rule.isSaving}
+        onAdd={(typeId) => rule.edit(group, typeId, { kind: 'add' })}
+      />
+    );
+  }
+  if (!own) return null;
+  return (
+    <AddChainStep
+      takenTypeIds={ownTypeIds}
+      stepCount={ownTypeIds.length}
+      disabled={own.isSaving}
+      onAdd={(typeId) => own.edit(typeId, { kind: 'add' })}
+    />
   );
 }
 

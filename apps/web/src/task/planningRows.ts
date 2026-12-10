@@ -72,9 +72,13 @@ export function plannedTotalMinutes(createdByRule: Map<string, RuleCreatedRow>):
   return total;
 }
 
-/** The rows still without hours, by type name, while their rule has not created its task. */
+/**
+ * The rows still without hours, by type name, while their rule has not created its task. A
+ * Contínua row has none on purpose (owner, 2026-12-10), so it is not missing any.
+ */
 export function rowsMissingHours(createdByRule: Map<string, RuleCreatedRow>): string[] {
   return [...createdByRule.values()]
-    .filter(({ group, row }) => group.createdTask === null && row.estimateMinutes === null)
+    .filter(({ group }) => group.createdTask === null)
+    .filter(({ row }) => row.estimateMinutes === null && !row.isOngoing)
     .map(({ row }) => row.typeName);
 }

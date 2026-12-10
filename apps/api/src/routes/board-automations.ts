@@ -16,6 +16,7 @@ import {
   plannedAssigneeBody,
   plannedEstimateBody,
   plannedProjectBody,
+  plannedStepsBody,
   plannedTitleBody,
   plannedTargetBody,
   taskNumberParams,
@@ -46,6 +47,7 @@ import { executeCommand } from '../commands/bus.js';
 import { readTaskPlanning, setPlannedEstimate } from '../commands/planned-estimates.js';
 import { setPlannedAssignee } from '../commands/planned-assignees.js';
 import { setPlannedProject } from '../commands/planned-projects.js';
+import { setPlannedSteps } from '../commands/planned-steps.js';
 import { setPlannedTitle } from '../commands/planned-titles.js';
 import { setPlannedTarget } from '../commands/planned-targets.js';
 import { visibleTaskByNumber } from '../commands/tasks.js';
@@ -400,6 +402,7 @@ export const boardAutomationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (ap
         number: request.params.number,
         taskTypeId: request.params.typeId,
         estimateMinutes: request.body.estimateMinutes,
+        ...(request.body.isOngoing === undefined ? {} : { isOngoing: request.body.isOngoing }),
       });
       return db.transaction((tx) => readTaskPlanning(tx, actor, request.params.number, now()));
     },
@@ -487,6 +490,28 @@ export const boardAutomationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (ap
         number: request.params.number,
         automationId: request.params.automationId,
         title: request.body.title,
+      });
+      return db.transaction((tx) => readTaskPlanning(tx, actor, request.params.number, now()));
+    },
+  );
+
+  // The steps one rule creates after its own task, for this task only (removed, added, moved);
+  // the board's own steps again give the task back to the rule. Answers the whole section again.
+  app.put(
+    '/tasks/:number/planned-steps/:automationId',
+    {
+      schema: {
+        params: taskNumberParams.extend({ automationId: idInput }),
+        body: plannedStepsBody,
+        response: { 200: taskPlanningResponse, ...errors },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      await executeCommand(db, { actor, now: now() }, setPlannedSteps, {
+        number: request.params.number,
+        automationId: request.params.automationId,
+        typeIds: request.body.typeIds,
       });
       return db.transaction((tx) => readTaskPlanning(tx, actor, request.params.number, now()));
     },

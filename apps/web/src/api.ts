@@ -468,6 +468,23 @@ export const api = {
       `/tasks/${number}/planned-estimates/${encodeURIComponent(taskTypeId)}`,
       { estimateMinutes },
     ),
+  /** One row made Contínua (no hours; its task created as Contínua), or not. */
+  setPlannedOngoing: (number: number, taskTypeId: string, isOngoing: boolean) =>
+    request<TaskPlanningResponse>(
+      'PUT',
+      `/tasks/${number}/planned-estimates/${encodeURIComponent(taskTypeId)}`,
+      { estimateMinutes: null, isOngoing },
+    ),
+  /** The steps one rule creates after its own task, for this task only, in order. */
+  setPlannedSteps: (number: number, automationId: string, typeIds: string[]) =>
+    request<TaskPlanningResponse>(
+      'PUT',
+      `/tasks/${number}/planned-steps/${encodeURIComponent(automationId)}`,
+      { typeIds },
+    ),
+  /** The main task's steps still to be created, in order (Tarefas encadeadas). */
+  setChainSteps: (number: number, steps: { typeId: string; isOngoing: boolean }[]) =>
+    request<void>('PUT', `/tasks/${number}/chain-steps`, { steps }),
   /** The person planning picked for one row; null leaves it to nobody yet. */
   setPlannedAssignee: (number: number, taskTypeId: string, userId: string | null) =>
     request<TaskPlanningResponse>(

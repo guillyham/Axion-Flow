@@ -4,7 +4,7 @@
 // hours planning agreed for it (Planejamento, `task_planned_estimates`).
 import { z } from 'zod';
 import { idInput, isoDateTime } from './common.js';
-import { chainTaskResponse, TASK_TITLE_MAX } from './task.js';
+import { chainTaskResponse, MAX_TASK_FOLLOWUPS, TASK_TITLE_MAX } from './task.js';
 import { textInput } from '../text.js';
 
 export const MAX_BOARD_AUTOMATIONS = 50;
@@ -205,11 +205,36 @@ export const boardAutomationPreviewResponse = z.object({
 });
 export type BoardAutomationPreviewResponse = z.infer<typeof boardAutomationPreviewResponse>;
 
-/** `PUT /tasks/:number/planned-estimates/:typeId`: hours for one row; null clears them. */
-export const plannedEstimateBody = z.strictObject({
+/**
+ * `PUT /tasks/:number/planned-estimates/:typeId`: hours for one row; null clears them. `isOngoing`
+ * (owner, 2026-12-10) makes the row Contínua, with no hours: both together are refused. Left out,
+ * Contínua stays as it is, except that hours end it.
+ */
+export const plannedEstimateFields = z.strictObject({
   estimateMinutes: z.number().int().positive().max(PLANNED_ESTIMATE_MINUTES_MAX).nullable(),
+  isOngoing: z.boolean().optional(),
 });
+export const plannedEstimateBody = plannedEstimateFields.refine(
+  (body) => !(body.isOngoing === true && body.estimateMinutes !== null),
+  { message: 'A Contínua step has no hours', path: ['estimateMinutes'] },
+);
 export type PlannedEstimateBody = z.infer<typeof plannedEstimateBody>;
+
+/**
+ * `PUT /tasks/:number/planned-steps/:automationId` (owner, 2026-12-10): the steps the rule creates
+ * after its own task, for this task only, in order; types of the company, each once, never the
+ * rule's own type. The board's own steps again give the task back to the rule.
+ */
+export const plannedStepsBody = z.strictObject({
+  typeIds: z
+    .array(idInput)
+    .max(MAX_TASK_FOLLOWUPS)
+    .refine(
+      (ids) => new Set(ids.map((typeId) => typeId.toUpperCase())).size === ids.length,
+      'Each type at most once',
+    ),
+});
+export type PlannedStepsBody = z.infer<typeof plannedStepsBody>;
 
 /**
  * `PUT /tasks/:number/planned-assignees/:typeId`: the person planning picked for one row; null
@@ -292,6 +317,8 @@ export const taskPlanningResponse = z.object({
       rows: z.array(
         boardAutomationRow.extend({
           estimateMinutes: z.number().int().nullable(),
+          /** Contínua: created as Contínua, with no hours, and not missing any (2026-12-10). */
+          isOngoing: z.boolean(),
           /** The person planning picked for the row; null for nobody yet. */
           plannedAssignee: plannedPerson.nullable(),
           /**
