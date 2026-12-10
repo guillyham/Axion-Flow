@@ -1,5 +1,6 @@
 // "Registros do dia" under the Tempo week (eu-time.html): the day picked, its total against the
-// goal, "Ajustar este dia", and one line per counted period (span, task, source, duration).
+// goal (or "Férias" on a day of time off), "Ajustar este dia", and one line per counted period
+// (span, task, source, duration).
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { TimeDay, TimeEntry } from './timeData.js';
@@ -24,10 +25,7 @@ export function DayRecords({
 }) {
   const { t } = useTranslation();
   const worked = formatMinutesAsHours(day?.workedMinutes ?? 0);
-  const isOff = day?.expectedMinutes === 0;
-  const total = isOff
-    ? t('eu.time.dayOff', { worked })
-    : t('eu.time.dayOf', { worked, goal: goal === null ? '—' : formatMinutesAsHours(goal) });
+  const total = dayTotal(day, worked, goal, t);
   const justified = day?.justification
     ? t('eu.time.dayJustified', { reason: day.justification })
     : '';
@@ -50,6 +48,13 @@ export function DayRecords({
       </div>
     </section>
   );
+}
+
+/** "6h08 de 8h30"; "0h30 · Férias" on a day of time off; "1h00 · folga" on another day off. */
+function dayTotal(day: TimeDay | undefined, worked: string, goal: number | null, t: TFunction) {
+  if (day?.offReason === 'timeOff') return t('eu.time.dayTimeOff', { worked });
+  if (day?.expectedMinutes === 0) return t('eu.time.dayOff', { worked });
+  return t('eu.time.dayOf', { worked, goal: goal === null ? '—' : formatMinutesAsHours(goal) });
 }
 
 function EntryLine({ entry }: { entry: TimeEntry }) {

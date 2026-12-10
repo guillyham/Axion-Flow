@@ -436,6 +436,7 @@ test('all tables are present and instants use millisecond timestamptz', async ()
     'report_holidays.holiday_date',
     'time_entries.worked_on',
     'report_time_entries.worked_on',
+    'report_daily_hours.worked_on',
     'time_day_justifications.worked_on',
     'report_time_day_justifications.worked_on',
     'user_time_off.starts_on',

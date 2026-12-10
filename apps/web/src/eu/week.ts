@@ -59,10 +59,14 @@ export function weekRange(lastDate: string): string {
   return `${first.day} ${first.month} a ${last.day} ${last.month}`;
 }
 
+/** Why a day has no target: the person's time off (Férias), a holiday, or neither. */
+export type DayOffReason = 'timeOff' | 'holiday' | null;
+
 /** How a day stands against the goal: what its note under the bar says. */
 export type DayStatus =
   | { kind: 'unknown' }
   | { kind: 'off' }
+  | { kind: 'timeOff' }
   | { kind: 'today' }
   | { kind: 'under'; missingMinutes: number }
   | { kind: 'met'; percent: number }
@@ -76,12 +80,16 @@ export function dayStatus({
   worked,
   expected,
   isToday,
+  offReason = null,
 }: {
   worked: number;
   expected: number | null;
   goal: number | null;
   isToday: boolean;
+  offReason?: DayOffReason;
 }): DayStatus {
+  // Férias count as the day's requirement met, with or without hours on it (owner, 2026-12-10).
+  if (offReason === 'timeOff') return { kind: 'timeOff' };
   if (expected === null) return isToday ? { kind: 'today' } : { kind: 'unknown' };
   if (expected === 0) return { kind: 'off' };
   const percent = expected > 0 ? Math.round((worked / expected) * 100) : null;

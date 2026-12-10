@@ -5,6 +5,8 @@
 // Dates are the `worked_on` day the server gave each entry, in the company's time zone, and
 // `YYYY-MM-DD` strings throughout, so no time zone moves an entry to another day here. Targets
 // come from the saved weekday schedule, with approved time off reducing a day's target to zero.
+// A day of time off is Férias (owner, 2026-12-10): its requirement counts as met and the screen
+// says so; the hours logged on it stay as they are.
 import {
   weekdays,
   isHolidayOn,
@@ -24,7 +26,7 @@ import {
   timeOffQuery,
 } from '../queries.js';
 import { runningTaskAsAsked, useRefreshTime, type PendingTimer } from '../time/useTimer.js';
-import { weekDates } from './week.js';
+import { weekDates, type DayOffReason } from './week.js';
 import { useDayJustifications } from './justifications.js';
 
 /** One counted period of a day ("08:30 – 10:05", task, source, duration). */
@@ -47,6 +49,8 @@ export type TimeDay = {
   workedMinutes: number;
   /** The saved target; 0 on a day off, null until the schedule is known. */
   expectedMinutes: number | null;
+  /** Why the day has no target: the person's time off (Férias), a holiday, or neither. */
+  offReason: DayOffReason;
   /** The reason the day was justified with, if it was. */
   justification: string | null;
   entries: TimeEntry[];
@@ -95,6 +99,17 @@ function useMyEntries(from: string, to: string): readonly TimeEntryResponse[] {
   return useQuery(timeEntriesQuery(from, to)).data ?? NO_ENTRIES;
 }
 
+/** Time off wins over a holiday on the same day: the person was on Férias either way. */
+function dayOffReason(
+  date: string,
+  timeOff: readonly TimeOffResponse[],
+  holidays: readonly HolidayDay[],
+): DayOffReason {
+  if (timeOff.some((period) => period.startsOn <= date && date <= period.endsOn)) return 'timeOff';
+  if (isHolidayOn(holidays, date)) return 'holiday';
+  return null;
+}
+
 /** Include empty days when their targets are known, so missing work remains visible. */
 export function weekDays(
   dates: readonly string[],
@@ -111,18 +126,18 @@ export function weekDays(
     if (ofDay.length === 0 && !justification && !schedule) continue;
     const weekdayIndex = (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7;
     const weekday = weekdays[weekdayIndex];
-    const isOff =
-      isHolidayOn(holidays, date) ||
-      timeOff.some((period) => period.startsOn <= date && date <= period.endsOn);
+    const offReason = dayOffReason(date, timeOff, holidays);
     let expectedMinutes: number | null = null;
     if (schedule)
-      expectedMinutes = isOff
-        ? 0
-        : (schedule.find((day) => day.weekday === weekday)?.workMinutes ?? null);
+      expectedMinutes =
+        offReason !== null
+          ? 0
+          : (schedule.find((day) => day.weekday === weekday)?.workMinutes ?? null);
     days.push({
       date,
       workedMinutes: Math.floor(sumMinutes(ofDay)),
       expectedMinutes,
+      offReason,
       justification: justification ? (justification.reason ?? justification.details) : null,
       entries: ofDay.map(toTimeEntry),
     });

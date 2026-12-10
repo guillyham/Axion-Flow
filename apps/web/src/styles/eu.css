@@ -720,7 +720,9 @@ button.eu-priority {
 }
 
 .eu-day[data-status='off'] .eu-day__label,
-.eu-day[data-status='off'] .eu-day__hours {
+.eu-day[data-status='off'] .eu-day__hours,
+.eu-day[data-status='timeOff'] .eu-day__label,
+.eu-day[data-status='timeOff'] .eu-day__hours {
   color: var(--color-text-muted);
 }
 

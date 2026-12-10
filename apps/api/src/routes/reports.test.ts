@@ -113,6 +113,8 @@ it('groups signed seconds by client, person and project and uses schedules minus
       id: userId,
       seconds: 5400,
       usefulSeconds: 14400,
+      // Tuesday 24 is time off: Férias, not hours missing (owner, 2026-12-10).
+      timeOffDays: 1,
       clients: [
         expect.objectContaining({
           seconds: 5400,

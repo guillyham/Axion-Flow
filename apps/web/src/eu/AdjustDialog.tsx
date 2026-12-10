@@ -11,8 +11,8 @@ import { useModal } from '../components/useModal.js';
 import { api } from '../api.js';
 import { canSaveJustification, justificationKey, useDayJustifications } from './justifications.js';
 import { AdjustHoursTab } from './AdjustHoursTab.js';
-import { dayGap, totalChange, type AdjustDraft } from './adjustDraft.js';
-import { formatMinutesAsHours } from '../time/durationText.js';
+import type { AdjustDraft } from './adjustDraft.js';
+import { DaySummary } from './DaySummary.js';
 import { JustifyDayTab } from './JustifyDayTab.js';
 import { useSaveTimeAdjustments, type TimeDay } from './timeData.js';
 import { shortDate, weekdayName } from './week.js';
@@ -98,7 +98,12 @@ export function AdjustDialog({
             <Close />
           </button>
         </div>
-        <DaySummary counted={day?.workedMinutes ?? 0} goal={goal} draft={draft} />
+        <DaySummary
+          counted={day?.workedMinutes ?? 0}
+          goal={goal}
+          offReason={day?.offReason ?? null}
+          draft={draft}
+        />
         <AdjustTabs tab={tab} onChange={setTab} />
       </div>
       <div className="eu-adjust__body" role="tabpanel" aria-label={t(`eu.adjust.${tab}Tab`)}>
@@ -150,56 +155,6 @@ function saveLabel(tab: AdjustTab, changes: number, t: TFunction) {
   if (tab === 'justify') return t('eu.adjust.saveJustification');
   if (changes === 0) return t('eu.adjust.save');
   return t('eu.adjust.saveCount', { count: changes });
-}
-
-/** "Registrado 6h08 de 8h30 … faltam 2h22", the bar, and the unsaved part in blue. */
-function DaySummary({
-  counted,
-  goal,
-  draft,
-}: {
-  counted: number;
-  goal: number | null;
-  draft: AdjustDraft;
-}) {
-  const { t } = useTranslation();
-  const added = totalChange(draft);
-  const done = Math.max(0, counted + added);
-  const gap = dayGap(done, goal);
-  const changes = Object.keys(draft).length;
-  const scale = goal !== null && goal > 0 ? goal : Math.max(done, 1);
-  const basePercent = Math.min(100, Math.round((Math.min(counted, done) / scale) * 100));
-  const addedPercent = Math.max(0, Math.min(100 - basePercent, Math.round((added / scale) * 100)));
-
-  return (
-    <div className="eu-summary">
-      <div className="eu-summary__line">
-        {t('eu.adjust.registered')}
-        <strong className="eu-summary__done">{formatMinutesAsHours(done)}</strong>
-        {t('eu.time.of', { hours: goal === null ? '—' : formatMinutesAsHours(goal) })}
-        {gap && (
-          <span className="eu-summary__gap" data-kind={gap.kind}>
-            {gap.kind === 'met'
-              ? t('eu.adjust.met')
-              : t(`eu.adjust.${gap.kind}`, { hours: formatMinutesAsHours(gap.minutes) })}
-          </span>
-        )}
-      </div>
-      <div className="eu-summary__bar" aria-hidden="true">
-        <span className="eu-summary__base" style={{ width: `${basePercent}%` }} />
-        <span className="eu-summary__added" style={{ width: `${addedPercent}%` }} />
-      </div>
-      {changes > 0 && (
-        <div className="eu-summary__unsaved">
-          {t('eu.adjust.unsaved', {
-            count: changes,
-            sign: added >= 0 ? '+' : '−',
-            hours: formatMinutesAsHours(Math.abs(added)),
-          })}
-        </div>
-      )}
-    </div>
-  );
 }
 
 /** "Ajustar horas | Justificar o dia", with arrow keys between them (ARIA tabs pattern). */

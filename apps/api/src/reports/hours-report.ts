@@ -1,7 +1,9 @@
 // Client totals and each person's client/project breakdown share exactly the same filtered records.
+// Each person's Horas Úteis leave out their time off, and timeOffDays says how many workdays it
+// covered, so the report can say Férias (owner, 2026-12-10).
 import type { HoursReport } from '@rr/shared';
 import type { HoursReportData } from './hours-data.js';
-import { usefulSeconds } from './useful-hours.js';
+import { timeOffDays, usefulSeconds } from './useful-hours.js';
 
 export function hoursReport(data: HoursReportData): HoursReport {
   const clients = new Map<string, HoursReport['clients'][number]>();
@@ -17,20 +19,25 @@ export function hoursReport(data: HoursReportData): HoursReport {
     client.seconds += row.seconds;
     let person = people.get(row.userId);
     if (!person) {
+      const schedule = data.schedules.filter((s) => s.userId === row.userId);
+      const timeOff = data.timeOff.filter((s) => s.userId === row.userId);
+      const { from, to } = data.filters;
+      const timezone = data.company.timezone;
       person = {
         id: row.userId,
         name: row.user,
         seconds: 0,
         photoUrl: row.avatar ? `/api/v1/users/${row.userId}/photo` : null,
         usefulSeconds: usefulSeconds(
-          data.filters.from,
-          data.filters.to,
-          data.company.timezone,
+          from,
+          to,
+          timezone,
           data.now,
-          data.schedules.filter((s) => s.userId === row.userId),
-          data.timeOff.filter((s) => s.userId === row.userId),
+          schedule,
+          timeOff,
           data.holidays.filter((s) => s.userId === null || s.userId === row.userId),
         ),
+        timeOffDays: timeOffDays(from, to, timezone, data.now, schedule, timeOff),
         clients: [],
       };
       people.set(row.userId, person);

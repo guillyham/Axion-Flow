@@ -49,6 +49,8 @@ export const hoursReportResponse = z.object({
     amount.extend({
       photoUrl: z.string().nullable(),
       usefulSeconds: z.number(),
+      /** Workdays of the period, up to the report's day, the person had off (Férias). */
+      timeOffDays: z.number().int(),
       clients: z.array(clientHours),
     }),
   ),

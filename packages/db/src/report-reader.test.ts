@@ -81,6 +81,7 @@ test('the reader reads every report view', async () => {
     'report_comments',
     'report_custom_report_runs',
     'report_custom_reports',
+    'report_daily_hours',
     'report_errors',
     'report_holidays',
     'report_people',
