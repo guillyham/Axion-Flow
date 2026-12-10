@@ -719,3 +719,24 @@ test('a plain chain step’s person is assigned when Criar makes its task', asyn
   }
   await setTheme(page, 'dark');
 });
+
+// Bug 2026-12-10 (owner: "task on a cross board, aren't calling the confirm opening the other
+// tasks prompt"): Entregar on a task the rule created asks before creating its chain's next step.
+test('delivering the task the rule created asks to create its next step', async ({ page }) => {
+  const world = await worldFor(page, 'entrega');
+  await saveRule(page, world);
+  const spec = await specTask(page, world, 'Tela de login com lembrete');
+  await move(page, spec.number, stageId(world.spec, 'Entregue'));
+  const ran = await ranFrom(page, spec.number);
+  const createdNumber = ran.data.createdTaskNumber as number;
+
+  await page.goto(`/tasks/${createdNumber}`);
+  const screen = page.getByRole('main').locator('.task-screen');
+  await expect(screen.getByRole('region', { name: 'Tarefas encadeadas' })).toContainText(
+    'Oferecida quando esta for entregue',
+  );
+  await screen.getByRole('button', { name: 'Entregar', exact: true }).click();
+
+  const prompt = page.getByRole('alertdialog', { name: /^Criar a próxima tarefa: / });
+  await expect(prompt).toContainText('[REVISAR O CÓDIGO]');
+});
