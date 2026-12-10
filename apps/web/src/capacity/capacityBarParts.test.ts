@@ -52,8 +52,8 @@ test('no capacity at all (a bot, or an older server) shows nothing', () => {
   expect(capacityBar(null)).toEqual({ kind: 'none' });
 });
 
-// Owner, 2026-12-09: someone away for the whole period reads "0h / 0h · Férias 30/11 até 06/12",
-// not the tasks still allocated to them against no hours.
+// Owner, 2026-12-09: someone away for the whole period counts 0 h of 0 h, not the tasks still
+// allocated to them against no hours (the text then says only "Férias 30/11 até 06/12").
 test('time off for the whole period reads 0 h of 0 h on an empty bar, whatever is allocated', () => {
   const away = { startsOn: '2026-11-28', endsOn: '2026-12-08' };
   const bar = capacityBar({

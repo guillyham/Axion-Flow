@@ -2,8 +2,9 @@
 // the API; this only turns them into the bar's parts. When allocation fits, the filled part is
 // allocated over available and the rest is free. When it does not, the whole bar is the
 // allocation: the part the period holds, then the hours above it in the warning colour. Time off
-// that takes the whole period shows 0 h of 0 h on an empty bar (owner, 2026-12-09): the person is
-// away, and their tasks against no hours would read as an overload.
+// that takes the whole period counts 0 h of 0 h on an empty bar (owner, 2026-12-09): the person is
+// away, and their tasks against no hours would read as an overload. The text then says only the
+// dates (owner, 2026-12-10: "we dont show 0h/0h there is no need").
 import type { PersonCapacity } from '@rr/shared';
 
 export type CapacityBarState =
@@ -28,8 +29,7 @@ export function capacityBar(capacity: PersonCapacity | null): CapacityBarState {
   if (!capacity) return { kind: 'none' };
 
   const { capacityMinutes, timeOff } = capacity;
-  const isAwayAllPeriod = capacityMinutes === 0 && timeOff.length > 0;
-  const allocatedMinutes = isAwayAllPeriod ? 0 : capacity.allocatedMinutes;
+  const allocatedMinutes = isAwayAllPeriod(capacity) ? 0 : capacity.allocatedMinutes;
   const overMinutes = Math.max(0, allocatedMinutes - capacityMinutes);
   const freeMinutes = Math.max(0, capacityMinutes - allocatedMinutes);
   const balance = {
@@ -46,6 +46,14 @@ export function capacityBar(capacity: PersonCapacity | null): CapacityBarState {
   }
   const withinPercent = capacityMinutes === 0 ? 0 : (allocatedMinutes / capacityMinutes) * 100;
   return { ...balance, overMinutes: 0, withinPercent, overPercent: 0 };
+}
+
+/** Time off takes every hour of the period: there is nothing left to count. */
+export function isAwayAllPeriod(capacity: {
+  capacityMinutes: number;
+  timeOff: PersonCapacity['timeOff'];
+}): boolean {
+  return capacity.capacityMinutes === 0 && capacity.timeOff.length > 0;
 }
 
 /**

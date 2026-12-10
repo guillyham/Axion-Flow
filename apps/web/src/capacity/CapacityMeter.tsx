@@ -1,6 +1,7 @@
 // The capacity bar itself (allocated against available, free or overload as the rest) and the
 // label of the period it covers, for the Equipes cell. With time off in the period, its dates take
-// the place of the free or overload hours (owner, 2026-12-09: "0h / 0h · Férias 08/12 até 19/12");
+// the place of the free or overload hours (owner, 2026-12-09), alone when it takes the whole period
+// ("Férias 08/12 até 19/12", not "0h / 0h · …", owner 2026-12-10);
 // before it starts, in the month it starts in, the free or overload hours stay and a "!" after them
 // holds the dates in its hint; before that month the text reads as without time off (owner,
 // 2026-12-10).
@@ -10,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Hint } from '../components/HelpTip.js';
 import { AlertIcon } from '../components/icons.js';
 import { todayHere } from '../settings/workSchedule.js';
-import { timeOffDisplay, type CapacityBarState } from './capacityBarParts.js';
+import { isAwayAllPeriod, timeOffDisplay, type CapacityBarState } from './capacityBarParts.js';
 import { capacityDate, capacityDayAndMonth, capacityHours } from './format.js';
 
 /** "Semana atual" or the sprint names, with the dates when there is one period. */
@@ -89,6 +90,13 @@ function CapacityBarText({ state }: { state: BalanceState }) {
     );
   }
   const dates = timeOffText(state.timeOff, t);
+  if (display === 'dates' && isAwayAllPeriod(state)) {
+    return (
+      <span className="capacity-bar__text" aria-hidden="true">
+        {dates}
+      </span>
+    );
+  }
   if (display === 'dates') {
     return (
       // The dates go to a line of their own, whole, when they do not fit beside the hours.

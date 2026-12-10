@@ -1,8 +1,9 @@
-// Equipes › Capacidade with time off (owner, 2026-12-09): someone away the whole week reads
-// "0h / 0h · Férias dd/mm até dd/mm", with the time off's own dates; someone away for part of it
-// keeps the hours left, with the dates in place of the free hours; someone with no time off reads
-// as before. Time off not started yet adds a "!" after the free hours, its dates in the hint, but
-// only in the month it starts in (owner, 2026-12-10). Screenshots in e2e/screenshots/team-capacity-time-off/.
+// Equipes › Capacidade with time off (owner, 2026-12-09): someone away the whole week reads only
+// "Férias dd/mm até dd/mm", with the time off's own dates and no hours (owner, 2026-12-10); someone
+// away for part of it keeps the hours left, with the dates in place of the free hours; someone with
+// no time off reads as before. Time off not started yet adds a "!" after the free hours, its dates
+// in the hint, but only in the month it starts in (owner, 2026-12-10). Screenshots in
+// e2e/screenshots/team-capacity-time-off/.
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
@@ -150,7 +151,7 @@ for (const theme of ['dark', 'light'] as const)
       section.getByRole('row').filter({ hasText: person.name }).locator('.capacity-cell');
 
     await expect(cell(away).locator('.capacity-bar__text')).toHaveText(
-      `0h / 0h · Férias ${dayAndMonth(awayDays.startsOn)} até ${dayAndMonth(awayDays.endsOn)}`,
+      `Férias ${dayAndMonth(awayDays.startsOn)} até ${dayAndMonth(awayDays.endsOn)}`,
     );
     await expect(cell(away).locator('.capacity-bar__over')).toHaveCount(0);
     // Monday and Tuesday off: three days of 8h30 left, unless a holiday falls in the week.
