@@ -1,10 +1,36 @@
 // Description images own task-local attachment rows, including descriptions copied to another task.
 // Sharing the immutable file key preserves bytes while independent rows preserve lifetime/visibility.
-import { assertCanSee, attachments, type Tx } from '@rr/db';
-import { newId } from '@rr/shared';
+import { assertCanSee, attachments, canSee, type Tx } from '@rr/db';
+import { newId, type Actor } from '@rr/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { CommandContext, Emit } from './bus.js';
 import { storedDescription } from './description.js';
+
+/** An inline image of the description editor; its first group is the attachment id. */
+const INLINE_IMAGE = /<img\b[^>]*data-attachment-id="([0-9A-HJKMNP-TV-Z]{26})"[^>]*>/g;
+
+/**
+ * The description without the inline images whose file the actor may not open: deleted since, or
+ * on a task it does not see. For a copy made on someone's behalf (a board rule creating a task, a
+ * repair), where one missing image must not stop the whole copy as it would in
+ * `materializeDescriptionImages`, which answers 404 to a person who embeds what they cannot see.
+ */
+export async function withoutUnopenableImages(
+  tx: Tx,
+  actor: Actor,
+  description: string | null,
+): Promise<string | null> {
+  if (!description || !description.includes('data-attachment-id')) return description;
+  const ids = new Set([...description.matchAll(INLINE_IMAGE)].map((match) => match[1]!));
+  const unopenable = new Set<string>();
+  for (const id of ids) {
+    if (!(await canSee('attachment', tx, actor, id))) unopenable.add(id);
+  }
+  if (unopenable.size === 0) return description;
+  return storedDescription(
+    description.replace(INLINE_IMAGE, (tag, id: string) => (unopenable.has(id) ? '' : tag)),
+  );
+}
 
 export async function materializeDescriptionImages(
   tx: Tx,

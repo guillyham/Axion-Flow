@@ -20,6 +20,8 @@
 // that database and its files folder; it does not migrate, so it changes nothing.
 // `pnpm db:clean-text` cleans the free text already stored there the way new text is cleaned
 // (apps/api/src/maintenance/clean-stored-text.ts), writing the usual events; safe to run again.
+// `pnpm db:fill-rule-descriptions` fills the descriptions board rules left out before 2026-12-10
+// (apps/api/src/maintenance/fill-rule-created-descriptions.ts); a dry run unless `--apply`.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -241,6 +243,7 @@ const apiScripts: Record<string, string> = {
   'import-runrunit': 'src/importer/import-runrunit.ts',
   'db-check': '../../packages/db/src/integrity-check.ts',
   'clean-text': 'src/maintenance/clean-stored-text-cli.ts',
+  'fill-rule-descriptions': 'src/maintenance/fill-rule-descriptions-cli.ts',
   'search-reindex': 'src/search/reindex-cli.ts',
 };
 

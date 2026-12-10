@@ -373,6 +373,7 @@ things are in the code, and how to add a route or a migration.
 | `pnpm smoke`                                | the whole system end to end in separate processes, on a throwaway PostgreSQL            |
 | `pnpm db:check`                             | read-only integrity report of the dev database and files; exits 1 on a problem          |
 | `pnpm db:clean-text`                        | normalizes free text already stored (with events); safe to repeat                       |
+| `pnpm db:fill-rule-descriptions`            | fills descriptions board rules left out before 2026-12-10; dry run unless `--apply`     |
 | `pnpm search:reindex`                       | builds or resumes the search index (`--restart` rebuilds it)                            |
 | `pnpm report-reader`                        | creates or updates the read-only spreadsheet user                                       |
 | `pnpm license:check`                        | checks the licenses of the installed dependencies against the allowed list              |

@@ -29,6 +29,7 @@ To run PostgreSQL in Compose too, in production, see
 - [Sign-in and sessions](#sign-in-and-sessions)
 - [Backups](#backups)
 - [Updating](#updating)
+  - [Repairs after an update](#repairs-after-an-update)
 - [First-deployment checklist](#first-deployment-checklist)
 - [The bundled PostgreSQL](#the-bundled-postgresql)
 - [The local trial](#the-local-trial)
@@ -403,6 +404,26 @@ restore that backup and check out the previous version.
 
 A release that changes the search model or index version makes the worker reindex every task by
 itself; stop old workers before replacing a model version ([history-search.md](history-search.md)).
+
+### Repairs after an update
+
+Some fixes come with a command that mends data an earlier version left wrong. Each one is a dry
+run unless given `--apply`, writes through the app's own commands (so each change shows in the
+task's Registro, made by "Sistema"), and is safe to run again. Take a backup first, run the dry
+run, then the same command with `--apply`:
+
+- Tasks that a board rule "Criar em outro quadro" created before 2026-12-10 came out without their
+  source task's description. This fills each one from its source, inline images included, unless
+  someone has written (or erased) its description since. The dry run lists task numbers only;
+  `--company <id>` limits it to one company, `--since <YYYY-MM-DD>` to tasks created from that day.
+
+  ```bash
+  docker compose run --rm api node --import tsx src/maintenance/fill-rule-descriptions-cli.ts
+  docker compose run --rm api node --import tsx src/maintenance/fill-rule-descriptions-cli.ts --apply
+  ```
+
+  A task whose description is open in someone's editor at that moment is listed as `being_edited`
+  and left alone: run the command again later.
 
 ## First-deployment checklist
 
