@@ -1,7 +1,7 @@
 // The dry run and the apply of `pnpm time:reimport` on a throwaway database, from answers the fake
 // Runrun.it gave: what they report, what they change, and what they refuse. Synthetic data only.
 import { existsSync } from 'node:fs';
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { events, tasks, timeEntries, type Db } from '@rr/db';
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
@@ -12,7 +12,7 @@ import { fakeSource, type FakeOptions } from '../fake-runrunit.js';
 import { fetchRunrunitTime } from './fetch-time.js';
 import { firstRunrunitDay, importedTaskIdsFrom } from './imported-state.js';
 import { runReimport, type ReimportOptions } from './run-reimport.js';
-import type { ReportRow, WorkPeriod } from './runrunit-time.js';
+import type { ReportRow } from './runrunit-time.js';
 import { linkToRunrunit, seedEntry, seedImportedTask } from './test-setup.js';
 
 let db: Db;
@@ -50,18 +50,16 @@ function cell(
   automatic_time: number,
   user_id = 'ana-teste',
 ): ReportRow {
-  return { user_id, task_id, date, automatic_time, manual_time: 0, time: automatic_time };
-}
-
-let periodId = 0;
-function period(
-  task_id: number,
-  start: string,
-  worked_time: number,
-  user_id = 'ana-teste',
-): WorkPeriod {
-  periodId += 1;
-  return { id: periodId, task_id, user_id, start, end: start, worked_time };
+  return {
+    user_id,
+    task_id,
+    date,
+    task_status_id: null,
+    team_id: null,
+    automatic_time,
+    manual_time: 0,
+    time: automatic_time,
+  };
 }
 
 async function fetchAll(options: FakeOptions) {
@@ -70,7 +68,6 @@ async function fetchAll(options: FakeOptions) {
     firstDay: await firstRunrunitDay(db, admin.companyId),
     from: FROM,
     importedTaskIdsFrom: await importedTaskIdsFrom(db, admin.companyId, FROM),
-    cacheDir: cache.path,
     log: () => {},
   });
 }
@@ -114,10 +111,6 @@ it('the dry run reports totals before and after and changes nothing', async () =
   });
   await fetchAll({
     timeReport: [cell(100, '2026-03-02', 1200), cell(100, '2026-03-31', 600)],
-    workPeriods: [
-      period(100, '2026-03-02T10:00:00-03:00', 1200),
-      period(100, '2026-03-31T10:00:00-03:00', 600),
-    ],
   });
   const [entriesBefore, eventsBefore] = [await count(timeEntries), await count(events)];
   const summary = await run();
@@ -132,7 +125,6 @@ it('apply refuses while a Runrun.it person is unknown, and the mapping file unbl
   const taskId = await task(101);
   await fetchAll({
     timeReport: [cell(101, '2026-04-01', 600, 'cris-teste')],
-    workPeriods: [period(101, '2026-04-01T10:00:00-03:00', 600, 'cris-teste')],
   });
   const eventsBefore = await count(events);
   await expect(run({ apply: true })).rejects.toThrow(/cris-teste/);
@@ -169,11 +161,6 @@ it('tasks out of scope keep their imported rows exactly; tasks in scope get all 
       cell(103, '2025-11-03', 1200),
       cell(103, '2026-02-10', 300),
     ],
-    workPeriods: [
-      period(102, '2025-06-01T10:00:00-03:00', 600),
-      period(103, '2025-11-03T10:00:00-03:00', 1200),
-      period(103, '2026-02-10T10:00:00-03:00', 300),
-    ],
   });
   await run({ apply: true });
   expect(await importedOf(old)).toEqual([
@@ -198,7 +185,6 @@ it('a run stopped after its first batch continues and ends as one run would', as
   }
   await fetchAll({
     timeReport: [104, 105, 106].map((id) => cell(id, '2026-05-05', 600)),
-    workPeriods: [104, 105, 106].map((id) => period(id, '2026-05-05T10:00:00-03:00', 600)),
   });
   const limits = { tasks: 1, entries: 5000 };
   await expect(
@@ -241,7 +227,6 @@ it('the report lists time registered in Axion Flow on days up to 2026-12-07', as
   });
   await fetchAll({
     timeReport: [cell(107, '2026-11-03', 600)],
-    workPeriods: [period(107, '2026-11-03T10:00:00-03:00', 600)],
   });
   await run();
   const native = await readFile(join(out.path, 'native-before-cutoff.csv'), 'utf8');
@@ -261,26 +246,12 @@ it("after apply, imported hours per person and month equal Runrun.it's", async (
   });
   await fetchAll({
     timeReport: [cell(108, '2026-07-01', 1000), cell(108, '2026-08-08', 500, 'bia-teste')],
-    workPeriods: [
-      period(108, '2026-07-01T10:00:00-03:00', 1000),
-      period(108, '2026-08-08T10:00:00-03:00', 500, 'bia-teste'),
-    ],
   });
   const summary = await run({ apply: true });
   expect(summary.differenceSeconds).toBe(0);
   expect((await run()).differenceSeconds).toBe(0);
   const months = await readFile(join(out.path, 'months.csv'), 'utf8');
   expect(months).toContain('2026-08,500,500,500');
-});
-
-it('apply refuses while some answers were never fetched', async () => {
-  const taskId = await task(109);
-  await fetchAll({ timeReport: [cell(109, '2026-04-01', 600)], workPeriods: [] });
-  await rm(join(cache.path, 'responses', 'work_periods'), { recursive: true, force: true });
-  const summary = await run();
-  expect(summary.findings.not_fetched).toBe(1);
-  await expect(run({ apply: true })).rejects.toThrow(/--fetch/);
-  expect(await importedOf(taskId)).toEqual([]);
 });
 
 it('an apply stopped between saving the entries and noting its start notes it when run again', async () => {
@@ -294,7 +265,6 @@ it('an apply stopped between saving the entries and noting its start notes it wh
   });
   await fetchAll({
     timeReport: [cell(110, '2026-04-01', 600)],
-    workPeriods: [period(110, '2026-04-01T10:00:00-03:00', 600)],
   });
   await run();
   await writeFile(join(out.path, 'before.jsonl'), '');

@@ -1,18 +1,27 @@
-// The saved Runrun.it answers, regrouped by task on disk so a batch reads only its tasks and the
-// whole history is never in memory at once. Synthetic data only.
+// The saved day reports, regrouped by task on disk so a batch reads only its tasks and the whole
+// history is never in memory at once. Synthetic data only.
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
 import { fakeSource, type FakeOptions } from '../fake-runrunit.js';
 import { monthsBetween } from './fetch-plan.js';
 import { fetchRunrunitTime } from './fetch-time.js';
+import type { TaskTime } from './reconcile.js';
 import { LAST_IMPORTED_DAY, type ReportRow } from './runrunit-time.js';
 import { bucketTaskTime, readTaskBatches } from './task-buckets.js';
-import type { TaskTime } from './reconcile.js';
 
 const cache = useTempDir('time-reimport-cache');
 const buckets = useTempDir('time-reimport-buckets');
 
-function cell(task_id: number, date: string): ReportRow {
-  return { user_id: 'ana-teste', task_id, date, automatic_time: 60, manual_time: 0, time: 60 };
+function line(task_id: number, date: string): ReportRow {
+  return {
+    user_id: 'ana-teste',
+    task_id,
+    date,
+    task_status_id: 77,
+    team_id: 5,
+    automatic_time: 60,
+    manual_time: 0,
+    time: 60,
+  };
 }
 
 async function bucketsOf(options: FakeOptions, scope: number[]) {
@@ -21,7 +30,6 @@ async function bucketsOf(options: FakeOptions, scope: number[]) {
     firstDay: '2026-01-01',
     from: '2026-01-01',
     importedTaskIdsFrom: new Set(scope),
-    cacheDir: cache.path,
     log: () => {},
   });
   const months = monthsBetween('2026-01-01', LAST_IMPORTED_DAY);
@@ -36,19 +44,7 @@ async function allBatches(limits = { tasks: 200, entries: 5000 }): Promise<TaskT
 
 it('a task spread over three months comes back whole in one batch', async () => {
   await bucketsOf(
-    {
-      timeReport: [cell(7, '2026-01-05'), cell(7, '2026-03-05'), cell(7, '2026-06-05')],
-      workPeriods: [
-        {
-          id: 1,
-          task_id: 7,
-          user_id: 'ana-teste',
-          start: '2026-01-05T10:00:00-03:00',
-          end: null,
-          worked_time: 60,
-        },
-      ],
-    },
+    { timeReport: [line(7, '2026-01-05'), line(7, '2026-03-05'), line(7, '2026-06-05')] },
     [7],
   );
   const tasks = (await allBatches()).flat();
@@ -58,28 +54,18 @@ it('a task spread over three months comes back whole in one batch', async () => 
     '2026-03-05',
     '2026-06-05',
   ]);
-  expect(tasks[0]!.periods).toHaveLength(1);
 });
 
 it('keeps only tasks in scope, and a task in scope with no Runrun.it time comes back empty', async () => {
-  await bucketsOf(
-    { timeReport: [cell(8, '2026-02-02'), cell(9, '2026-02-02')], workPeriods: [] },
-    [8, 10],
-  );
+  await bucketsOf({ timeReport: [line(8, '2026-02-02'), line(9, '2026-02-02')] }, [8, 10]);
   const tasks = (await allBatches()).flat().sort((a, b) => a.runrunitTaskId - b.runrunitTaskId);
   expect(tasks.map((task) => task.runrunitTaskId)).toEqual([8, 10]);
-  expect(tasks[1]).toEqual({
-    runrunitTaskId: 10,
-    cells: [],
-    periods: [],
-    typed: [],
-    fetched: { periods: false, typed: false },
-  });
+  expect(tasks[1]).toEqual({ runrunitTaskId: 10, cells: [] });
 });
 
 it('respects the batch limits', async () => {
   const ids = Array.from({ length: 5 }, (_, index) => 600 + index);
-  await bucketsOf({ timeReport: ids.map((id) => cell(id, '2026-02-02')), workPeriods: [] }, ids);
+  await bucketsOf({ timeReport: ids.map((id) => line(id, '2026-02-02')) }, ids);
   const batches = await allBatches({ tasks: 2, entries: 5000 });
   expect(batches.map((batch) => batch.length)).toEqual([2, 2, 1]);
 });

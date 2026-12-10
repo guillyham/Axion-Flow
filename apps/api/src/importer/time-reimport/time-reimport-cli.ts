@@ -120,7 +120,6 @@ async function fetchStep(
     firstDay: await firstRunrunitDay(io.db, companyId),
     from: options.from,
     importedTaskIdsFrom: await importedTaskIdsFrom(io.db, companyId, options.from),
-    cacheDir,
     log: io.print,
   });
   io.print(

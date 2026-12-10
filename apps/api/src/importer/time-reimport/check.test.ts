@@ -48,6 +48,8 @@ function cell(date: string, seconds: number): ReportRow {
     user_id: 'ana-teste',
     task_id: 700,
     date,
+    task_status_id: null,
+    team_id: null,
     automatic_time: seconds,
     manual_time: 0,
     time: seconds,
@@ -60,7 +62,6 @@ async function fetchReport(rows: ReportRow[]) {
     firstDay: '2026-01-02',
     from: FROM,
     importedTaskIdsFrom: new Set(),
-    cacheDir: cache.path,
     log: () => {},
   });
   await runSettings(out.path, db, admin.companyId, FROM);

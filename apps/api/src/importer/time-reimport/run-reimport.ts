@@ -13,7 +13,6 @@ import { tasks, timeEntries, users, type Db } from '@rr/db';
 import { withTempDir } from '@rr/db/temp-dirs';
 import { and, asc, eq, gt, inArray, lte, ne, sql } from 'drizzle-orm';
 import { executeCommand } from '../../commands/bus.js';
-import { companyTimeZone } from '../../commands/company-time-zone.js';
 import { importerActor } from '../imported-rows.js';
 import { isInScope, monthsBetween } from './fetch-plan.js';
 import {
@@ -136,14 +135,10 @@ type ReconciledTask = {
   findings: Finding[];
 };
 
-function reconcileBatch(batch: TaskTime[], ids: RunrunitIds, timeZone: string): ReconciledTask[] {
+function reconcileBatch(batch: TaskTime[], ids: RunrunitIds): ReconciledTask[] {
   return batch.map((task) => {
     const taskId = ids.tasks.get(task.runrunitTaskId) ?? null;
-    const result = reconcileTask(
-      task,
-      { taskId, userIds: ids.users, stageIds: ids.stages },
-      timeZone,
-    );
+    const result = reconcileTask(task, { taskId, userIds: ids.users, stageIds: ids.stages });
     return { runrunitTaskId: task.runrunitTaskId, taskId, ...result };
   });
 }
@@ -169,7 +164,6 @@ async function planAll(
   options: ReimportOptions,
   bucketDir: string,
   ids: RunrunitIds,
-  timeZone: string,
   totals: Totals,
 ): Promise<PlanResult> {
   const findingCounts = Object.fromEntries(findingKinds.map((kind) => [kind, 0])) as Record<
@@ -183,7 +177,7 @@ async function planAll(
   await startFindings(options.outDir);
   for await (const batch of readTaskBatches(bucketDir, options.batchLimits ?? BATCH_LIMITS)) {
     batches += 1;
-    const reconciled = reconcileBatch(batch, ids, timeZone);
+    const reconciled = reconcileBatch(batch, ids);
     const stored = await storedEntries(
       options.db,
       reconciled.flatMap((task) => (task.taskId === null ? [] : [task.taskId])),
@@ -268,18 +262,13 @@ async function saveBeforeOnce(options: ReimportOptions): Promise<void> {
 }
 
 /** Writes every batch, one command each. */
-async function applyAll(
-  options: ReimportOptions,
-  bucketDir: string,
-  ids: RunrunitIds,
-  timeZone: string,
-) {
+async function applyAll(options: ReimportOptions, bucketDir: string, ids: RunrunitIds) {
   const counts = { unchanged: 0, replaced: 0 };
   let index = 0;
   for await (const batch of readTaskBatches(bucketDir, options.batchLimits ?? BATCH_LIMITS)) {
     options.onBatch?.(index);
     index += 1;
-    const reconciled = reconcileBatch(batch, ids, timeZone).filter((task) => task.taskId !== null);
+    const reconciled = reconcileBatch(batch, ids).filter((task) => task.taskId !== null);
     const input = {
       tasks: reconciled.map((task) => ({ taskId: task.taskId!, wanted: task.wanted })),
     };
@@ -331,7 +320,6 @@ async function peopleNames(db: Db, companyId: string): Promise<Map<string, strin
 export async function runReimport(options: ReimportOptions): Promise<RunSummary> {
   const { db, companyId } = options;
   const settings = await runSettings(options.outDir, db, companyId, options.from);
-  const timeZone = await companyTimeZone(db, companyId);
   const mapping = options.peopleFile
     ? await readPeopleMapping(options.peopleFile, db, companyId)
     : new Map();
@@ -351,7 +339,7 @@ export async function runReimport(options: ReimportOptions): Promise<RunSummary>
       scope,
       bucketDir,
     );
-    const plan = await planAll(options, bucketDir, ids, timeZone, totals);
+    const plan = await planAll(options, bucketDir, ids, totals);
     await writeReport(options.outDir, {
       from: options.from,
       apply: options.apply,
@@ -369,12 +357,6 @@ export async function runReimport(options: ReimportOptions): Promise<RunSummary>
       differenceSeconds: totalDifference(totals),
     };
     if (!options.apply) return summary;
-    if (plan.findingCounts.not_fetched > 0) {
-      throw new Error(
-        `${plan.findingCounts.not_fetched} lines of Runrun.it time have no saved periods or typed entries ` +
-          '(findings.csv, not_fetched): run --fetch until it finishes; nothing was changed',
-      );
-    }
     if (plan.unknownPeople.size > 0) {
       throw new Error(
         `Runrun.it people not matched here: ${[...plan.unknownPeople].join(', ')}. ` +
@@ -382,7 +364,7 @@ export async function runReimport(options: ReimportOptions): Promise<RunSummary>
       );
     }
     await saveBeforeOnce(options);
-    const applied = await applyAll(options, bucketDir, ids, timeZone);
+    const applied = await applyAll(options, bucketDir, ids);
     await noteInRun(options.outDir, { finishedAt: options.now().toISOString() });
     return { ...summary, ...applied };
   });

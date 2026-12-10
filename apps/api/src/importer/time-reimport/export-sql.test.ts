@@ -13,7 +13,7 @@ import { exportChanges } from './export-sql.js';
 import { fetchRunrunitTime } from './fetch-time.js';
 import { firstRunrunitDay, importedTaskIdsFrom } from './imported-state.js';
 import { runReimport } from './run-reimport.js';
-import type { ReportRow, WorkPeriod } from './runrunit-time.js';
+import type { ReportRow } from './runrunit-time.js';
 import { linkToRunrunit, seedEntry, seedImportedTask } from './test-setup.js';
 
 const FROM = '2026-01-01';
@@ -74,13 +74,12 @@ function cell(task_id: number, date: string, seconds: number): ReportRow {
     user_id: 'ana-teste',
     task_id,
     date,
+    task_status_id: null,
+    team_id: null,
     automatic_time: seconds,
     manual_time: 0,
     time: seconds,
   };
-}
-function period(id: number, task_id: number, start: string, seconds: number): WorkPeriod {
-  return { id, task_id, user_id: 'ana-teste', start, end: start, worked_time: seconds };
 }
 
 beforeEach(async () => {
@@ -120,17 +119,11 @@ beforeEach(async () => {
       cell(801, '2026-06-30', 300),
       cell(802, '2026-06-02', 900),
     ],
-    workPeriods: [
-      period(1, 801, '2026-06-01T10:00:00-03:00', 600),
-      period(2, 801, '2026-06-30T10:00:00-03:00', 300),
-      period(3, 802, '2026-06-02T10:00:00-03:00', 900),
-    ],
   });
   await fetchRunrunitTime(source, {
     firstDay: await firstRunrunitDay(local.db, admin.companyId),
     from: FROM,
     importedTaskIdsFrom: await importedTaskIdsFrom(local.db, admin.companyId, FROM),
-    cacheDir: cache.path,
     log: () => {},
   });
   await runReimport({

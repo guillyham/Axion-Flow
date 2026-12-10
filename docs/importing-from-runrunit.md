@@ -110,17 +110,19 @@ After importing a long history, build the search index once with `pnpm search:re
 
 The first import only had each task's Runrun.it total per person, so it dated all of a task's time
 on the day the task closed (or started, or was created), and gave the time of people deactivated
-in Runrun.it to the task's first assignee. `time:reimport` replaces that imported time with what
-Runrun.it actually registered: every timer period with its start and end, every entry typed by
-hand with its day and stage, per person, task and day. It never touches time registered in Axion
-Flow (timer or typed), running timers, tasks, assignments or people.
+in Runrun.it to the task's first assignee. `time:reimport` replaces that imported time with the
+lines of Runrun.it's own "Timesheet por cliente": per person, task, day and stage, the seconds its
+timer counted and those typed by hand. It never touches time registered in Axion Flow (timer or
+typed), running timers, tasks, assignments or people.
 
-- **Source.** Runrun.it's day report (`GET /reports/time_worked`, grouped by person, task and
-  day) is the reference. Timer periods (`GET /work_periods?task_id=…`, not in Runrun.it's
-  documentation) and typed entries (`GET /manual_work_periods?task_id=…`) give the detail. Where
-  a day's periods or entries do not add up to the report, that day comes in as the report's
-  totals (a timer total carries the note "Runrun.it: tempo automático, total do dia"), and the
-  report says so. Totals per person, task and day therefore equal Runrun.it's.
+- **Source.** Runrun.it's day report (`GET /reports/time_worked`, grouped by person, task, day,
+  stage and team), one request per month. Grouped this way it gives exactly the lines of
+  Runrun.it's Timesheet export (checked against a real export: every line, to the second). Each
+  line comes in as one entry for its timer seconds (note "Runrun.it: tempo automático") and one
+  for its typed seconds, on the line's stage; lines that differ only by team are added up, since
+  entries have no team. Hours per person, task, day and stage therefore equal Runrun.it's, and so
+  do Horas por projeto and the Timesheet built from them. Clock times of timer periods are not
+  imported: Runrun.it's reports do not show them either.
 - **Scope.** Every task with Runrun.it time, or an imported entry, dated on or after `--from`
   (default 2026-01-01) is replaced whole, its older days included; other tasks are left as they
   are. Nothing after 2026-12-07 comes in: from 2026-12-08 Axion Flow is the record.
@@ -128,7 +130,7 @@ Flow (timer or typed), running timers, tasks, assignments or people.
   run lists anyone it cannot match, and `--apply` refuses until each is mapped in a CSV
   (`runrunit_id,username`) given with `--people=<file>`.
 - **History.** Each removal is a `time_entry.deleted` (with `source: imported` and all the entry
-  was) and each addition a `time_entry.added` (with the period's clock times). The task log says
+  was) and each addition a `time_entry.added`. The task log says
   imported time was replaced. The Timesheet's "Horas registradas automaticamente?" says Sim for
   Runrun.it's timer time and Não for its typed time.
 
@@ -141,8 +143,8 @@ it writes at the end. Every step can be repeated and continues where it stopped.
    point `DATABASE_URL` at it. Set `RR_RUNRUNIT_DIR` to a folder outside the repository (or the
    ignored `.data/runrunit` of the checkout that ran the import): the saved answers are real data.
    Put the Runrun.it keys in the environment for the fetch only.
-2. Ask Runrun.it, saving the answers in `RR_RUNRUNIT_DIR` (slow, one request at a time, stops at
-   the first 429; run it again to continue):
+2. Ask Runrun.it, saving the answers in `RR_RUNRUNIT_DIR` (one request per month of history, one
+   at a time, stops at the first 429; run it again to continue):
 
    ```powershell
    pnpm --filter @rr/api time:reimport -- --fetch
@@ -196,9 +198,8 @@ it writes at the end. Every step can be repeated and continues where it stopped.
    with history events of its own.
 
    An `--apply` that stopped halfway must be run again until it ends before `--export`, which
-   refuses an unfinished run. If `--fetch` stopped, the dry run lists the time it has no answers
-   for (`not_fetched`) and `--apply` refuses until the fetch ends. A task whose periods Runrun.it
-   refuses is noted by the fetch, and that task's day totals are used.
+   refuses an unfinished run. If `--fetch` stopped, the dry run and `--apply` refuse until it
+   ends (a month's report is missing).
 
 ## The Runrun.it-compatible API
 

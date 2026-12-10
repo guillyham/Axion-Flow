@@ -1,7 +1,7 @@
 // The timesheet's Equipe column names one team per line, as the Runrun.it export does (owner,
 // 2026-12-10: "we list the first team the person belongs to"). Synthetic data only.
 import { expect, it } from 'vitest';
-import { IMPORTED_TIMER_DAY_NOTE } from '@rr/shared';
+import { IMPORTED_TIMER_NOTE } from '@rr/shared';
 import type { TimeRecord } from './time-records.js';
 import { timesheetRows } from './timesheet-table.js';
 
@@ -58,7 +58,7 @@ it('says whether Runrun.it counted imported time automatically', () => {
   expect(
     automaticallyFor({ source: 'imported', startedAt: new Date('2026-11-23T12:00:00Z') }),
   ).toBe('Sim');
-  expect(automaticallyFor({ source: 'imported', note: IMPORTED_TIMER_DAY_NOTE })).toBe('Sim');
+  expect(automaticallyFor({ source: 'imported', note: IMPORTED_TIMER_NOTE })).toBe('Sim');
   expect(automaticallyFor({ source: 'imported' })).toBe('Não');
   expect(automaticallyFor({ source: 'timer', startedAt: new Date('2026-11-23T12:00:00Z') })).toBe(
     'Sim',
