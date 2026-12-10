@@ -49,10 +49,16 @@ export function capacityBar(capacity: PersonCapacity | null): CapacityBarState {
 }
 
 /**
- * Whether any of the time off has begun by `today` (`YYYY-MM-DD`). Until then the bar only marks
- * it with a "!" whose hint holds the dates; from its first day on, the dates are written out
- * (owner, 2026-12-10).
+ * How the bar's text shows the time off in the period on `today` (`YYYY-MM-DD`), owner 2026-12-10:
+ * once any of it has begun, its dates take the place of the free hours; earlier in the month one
+ * starts in, a "!" after the free hours holds the dates; before that month, nothing.
  */
-export function timeOffHasStarted(timeOff: PersonCapacity['timeOff'], today: string): boolean {
-  return timeOff.some((period) => period.startsOn <= today);
+export function timeOffDisplay(
+  timeOff: PersonCapacity['timeOff'],
+  today: string,
+): 'dates' | 'marker' | 'none' {
+  if (timeOff.some((period) => period.startsOn <= today)) return 'dates';
+  const thisMonth = today.slice(0, 7);
+  if (timeOff.some((period) => period.startsOn.startsWith(thisMonth))) return 'marker';
+  return 'none';
 }

@@ -1,6 +1,6 @@
 // The Equipes capacity bar: allocated against available, free hours as the rest, overload apart.
 import type { PersonCapacity } from '@rr/shared';
-import { capacityBar } from './capacityBarParts.js';
+import { capacityBar, timeOffDisplay } from './capacityBarParts.js';
 
 const week: PersonCapacity = {
   period: 'week',
@@ -90,5 +90,35 @@ test('time off for part of the period keeps the hours left, and comes with the b
     capacityMinutes: 960,
     withinPercent: 75,
     timeOff: [away],
+  });
+});
+
+// Time off in the text (owner, 2026-12-10): its dates once it has begun; a "!" holding them in the
+// month it starts in; nothing before that month.
+describe('how the time off in the period shows', () => {
+  const january = [{ startsOn: '2027-01-04', endsOn: '2027-01-15' }];
+
+  test('from its first day on, the dates are written out', () => {
+    expect(timeOffDisplay(january, '2027-01-04')).toBe('dates');
+    expect(timeOffDisplay(january, '2027-01-20')).toBe('dates');
+  });
+
+  test('earlier in the month it starts in, a "!"', () => {
+    expect(timeOffDisplay(january, '2027-01-01')).toBe('marker');
+  });
+
+  test('in an earlier month, nothing', () => {
+    expect(timeOffDisplay(january, '2026-12-31')).toBe('none');
+  });
+
+  test('several periods: any begun writes them out; else any starting this month marks them', () => {
+    const two = [{ startsOn: '2026-12-21', endsOn: '2026-12-22' }, ...january];
+    expect(timeOffDisplay(two, '2026-12-21')).toBe('dates');
+    expect(timeOffDisplay(two, '2026-12-10')).toBe('marker');
+    expect(timeOffDisplay(two, '2026-11-30')).toBe('none');
+  });
+
+  test('no time off, nothing', () => {
+    expect(timeOffDisplay([], '2026-12-10')).toBe('none');
   });
 });
