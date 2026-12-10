@@ -677,7 +677,8 @@
 }
 
 .avatars--row {
-  align-self: center;
+  /* Along the row's bottom, under the hover buttons in its top-right corner (.row__actions). */
+  align-self: flex-end;
 }
 
 .avatars--row .avatars__person {
@@ -698,6 +699,9 @@
   position: relative;
   display: flex;
   gap: var(--space-4);
+  /* Room for the hover buttons in the top-right corner (6px + 26px) above ▶ (28px) and the
+     bottom padding (9px), so they never cover each other (owner, 2026-12-10). */
+  min-height: 70px;
   padding: 9px var(--space-2) 9px var(--space-3);
   border-top: 1px solid var(--color-divider);
 }
@@ -784,7 +788,8 @@
 /* The round buttons at a row's right end: ⊕ assign (dashed) and ▶ play. */
 .row-button {
   flex: none;
-  align-self: center;
+  /* Along the row's bottom, like the assignees. */
+  align-self: flex-end;
   padding: 0;
   border-radius: var(--radius-round);
   background: transparent;
@@ -826,10 +831,11 @@
 /* The row's window button and ⋯ are not in the prototype's row: they float over its right end
    on hover or keyboard focus. */
 .row__actions {
-  /* No transform here: it would make the ⋯ menu's fixed list follow the row, not the screen. */
+  /* No transform here: it would make the ⋯ menu's fixed list follow the row, not the screen.
+     Placed in the row's corner, against its padding (TaskCard.tsx, BacklogRowContent). */
   position: absolute;
-  top: -3px;
-  right: 0;
+  top: 6px;
+  right: var(--space-2);
   display: flex;
   align-items: center;
   border-radius: var(--radius-md);
@@ -1035,6 +1041,8 @@
 }
 
 .done-row .row__actions {
+  top: -3px;
+  right: 0;
   background: var(--color-bg);
 }
 

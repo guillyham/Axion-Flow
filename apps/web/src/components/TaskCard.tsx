@@ -159,15 +159,17 @@ const BacklogRowContent = memo(function BacklogRowContent(props: ContentProps) {
           <CardLabels task={task} type={type} />
           <EstimateLine task={task} />
         </div>
-        <div className="row__actions">
-          <DragHandle handle={handle} />
-          <OpenInWindow task={task} />
-          <CardMenu task={task} />
-        </div>
       </div>
       {shown.assignee && <AssigneeAvatars task={task} size="row" />}
       <AssignButton task={task} onAssign={() => onAssign(task.number)} />
       {shown.play && <RowPlayButton task={task} meId={meId} />}
+      {/* In the row's own top-right corner, over the free space above the assignees, ⊕ and ▶;
+          inside the text block they floated beside the title (owner, 2026-12-10). */}
+      <div className="row__actions">
+        <DragHandle handle={handle} />
+        <OpenInWindow task={task} />
+        <CardMenu task={task} />
+      </div>
     </>
   );
 });
