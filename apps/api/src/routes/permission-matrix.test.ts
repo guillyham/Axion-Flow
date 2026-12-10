@@ -3,9 +3,11 @@
 // that one gets 403 naming it; with the switch on, the same request goes through. Board switches
 // are also tried as a board admin with no switch at all: on their own board they are allowed.
 //
-// Switches whose feature does not exist yet (time, reports, webhooks...) have no row; the plan
-// (docs/superpowers/plans/2026-11-28-permission-profiles.md) lists them, and a row joins here with
-// the feature.
+// A switch over a whole screen that is hidden without it (Relatórios › Personalizados, Webhooks)
+// answers 404, not 403: what the person cannot see does not exist for them (spec §11).
+//
+// Switches with no action of their own yet have no row (docs/permissions.md lists them); a row
+// joins here with the feature.
 import { newId, permissionKeyList, type PermissionKey } from '@rr/shared';
 import type { FastifyInstance } from 'fastify';
 import {
@@ -94,10 +96,24 @@ async function ruledStage(): Promise<string> {
   return ruledStageId;
 }
 
-type Action = { method: 'POST' | 'PATCH' | 'PUT' | 'DELETE'; path: string; payload?: unknown };
+type Action = {
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  path: string;
+  payload?: unknown;
+};
 
-/** Each guarded switch, with a request it guards (built fresh for each try). */
-const rows: { permission: PermissionKey; action: () => Promise<Action> }[] = [
+/** A past day for time and justifications: the company refuses days still to come. */
+const PAST_DAY = '2026-11-27';
+
+/**
+ * Each guarded switch, with a request it guards (built fresh for each try). `hiddenWithout`: the
+ * screen behind it is hidden without the switch, so the answer is a 404.
+ */
+const rows: {
+  permission: PermissionKey;
+  hiddenWithout?: true;
+  action: () => Promise<Action>;
+}[] = [
   {
     permission: 'boards.create',
     action: async () => ({ method: 'POST', path: '/boards', payload: { name: unique('Quadro') } }),
@@ -132,6 +148,17 @@ const rows: { permission: PermissionKey; action: () => Promise<Action> }[] = [
       path: `/boards/${boardId}/chain-rules`,
       payload: { rules: [] },
     }),
+  },
+  {
+    // Excluir quadro: an empty board the probe sees through the team.
+    permission: 'boards.archive',
+    action: async () => {
+      const board = await asAdmin('POST', '/boards', {
+        name: unique('Quadro vazio'),
+        teamIds: [teamId],
+      });
+      return { method: 'DELETE', path: `/boards/${board.id}` };
+    },
   },
   {
     permission: 'tasks.create',
@@ -186,6 +213,60 @@ const rows: { permission: PermissionKey; action: () => Promise<Action> }[] = [
       path: `/tasks/${await adminTask()}/move`,
       payload: { stageId: await ruledStage(), overrideColumnRules: true },
     }),
+  },
+  {
+    permission: 'time.adjust_own',
+    action: async () => ({
+      method: 'POST',
+      path: `/tasks/${await adminTask({ own: true })}/time-entries`,
+      payload: { workedOn: PAST_DAY, durationSeconds: 600 },
+    }),
+  },
+  {
+    permission: 'time.adjust_others',
+    action: async () => ({
+      method: 'POST',
+      path: `/tasks/${await adminTask()}/time-entries`,
+      payload: { workedOn: PAST_DAY, durationSeconds: 600, userId: admin.id },
+    }),
+  },
+  {
+    // Ajustar › Justificar o dia: its own switch, apart from adding or removing hours.
+    permission: 'time.justify_days',
+    action: async () => ({
+      method: 'POST',
+      path: '/me/time-justifications',
+      payload: { workedOn: PAST_DAY, reason: null, details: unique('Consulta médica') },
+    }),
+  },
+  {
+    permission: 'time.see_others',
+    action: async () => ({
+      method: 'GET',
+      path: `/time-entries?userId=${admin.id}&from=2026-11-01&to=2026-11-30`,
+    }),
+  },
+  {
+    permission: 'reports.company',
+    action: async () => ({ method: 'GET', path: '/reports/options' }),
+  },
+  {
+    permission: 'reports.custom',
+    hiddenWithout: true,
+    action: async () => ({ method: 'GET', path: '/reports/custom' }),
+  },
+  {
+    permission: 'integrations.api_tokens',
+    action: async () => ({
+      method: 'POST',
+      path: '/integrations/bots',
+      payload: { name: unique('Robô') },
+    }),
+  },
+  {
+    permission: 'integrations.webhooks',
+    hiddenWithout: true,
+    action: async () => ({ method: 'GET', path: '/integrations/webhooks' }),
   },
   {
     permission: 'people.invite',
@@ -306,11 +387,15 @@ test('team task types obey lists.teams independently of team creation', async ()
   ).toBe(200);
 });
 
-describe.each(rows)('$permission', ({ permission, action }) => {
-  test('without it: 403, naming the missing switch', async () => {
+describe.each(rows)('$permission', ({ permission, hiddenWithout, action }) => {
+  test('without it: 403 naming the missing switch, or 404 where the screen is hidden', async () => {
     await grantProbe(allBut(permission));
     const { method, path, payload } = await action();
     const res = await call(probeCookie, method, path, payload);
+    if (hiddenWithout) {
+      expect(res.status, JSON.stringify(res.body)).toBe(404);
+      return;
+    }
     expect(res.status, JSON.stringify(res.body)).toBe(403);
     expect(res.body.error).toMatchObject({ code: 'forbidden', details: { permission } });
   });

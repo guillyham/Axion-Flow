@@ -1,4 +1,5 @@
-// Saving a person's workday explanation is independent of the hours counted that day.
+// Saving a person's workday explanation is independent of the hours counted that day, so it has
+// its own switch, "Justificar dias" (`time.justify_days`), apart from adjusting hours.
 import { timeDayJustifications, users, visibleTimeJustificationUserId } from '@rr/db';
 import { AppError, dayJustificationBody } from '@rr/shared';
 import { and, eq } from 'drizzle-orm';
@@ -13,7 +14,7 @@ export const justifyDay = defineCommand({
     const { actor } = ctx;
     const userId = visibleTimeJustificationUserId(actor);
     if (!userId) throw new AppError('forbidden', 403);
-    await assertCan(tx, actor, 'time.adjust_own');
+    await assertCan(tx, actor, 'time.justify_days');
     const [person] = await tx
       .select({ id: users.id })
       .from(users)
