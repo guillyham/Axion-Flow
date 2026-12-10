@@ -186,8 +186,6 @@ export const startTimer = defineCommand({
     };
     const { runningUserId: _, ...row } = entry;
     await tx.insert(timeEntries).values(row);
-    // "Fica em primeiro": the played task becomes the person's first priority (owner, 2026-12-10).
-    await putFirstInMyPriorities(tx, ctx, io, task.number);
     io.emit({
       type: 'time_entry.started',
       entityType: 'time_entry',
@@ -202,6 +200,9 @@ export const startTimer = defineCommand({
         },
       },
     });
+    // "Fica em primeiro": the played task becomes the person's first priority (owner, 2026-12-10).
+    // After the play's own events, so the move, the assignment and the start stay side by side.
+    await putFirstInMyPriorities(tx, ctx, io, task.number);
     return { entry, task, stopped };
   },
 });
