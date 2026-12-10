@@ -1232,6 +1232,7 @@
     "moveDown": "Mover para baixo",
     "remove": "Remover etapa",
     "addStep": "Adicionar etapa",
+    "addFirstStep": "Adicionar tarefa encadeada",
     "addStepLabel": "Adicionar uma etapa às tarefas encadeadas",
     "addStepHelp": "A etapa entra no fim da lista, só nesta tarefa. O tipo da tarefa e a cadeia do quadro não mudam.",
     "stepType": "Tipo da etapa"

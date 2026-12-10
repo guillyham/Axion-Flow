@@ -15,6 +15,7 @@ export function AddChainStep({
   takenTypeIds,
   stepCount,
   disabled,
+  text,
   onAdd,
 }: {
   /** Types already in the chain (and the rule's own task): not offered again. */
@@ -22,6 +23,8 @@ export function AddChainStep({
   /** How many steps the chain has after its main task; none is added past the most it may have. */
   stepCount: number;
   disabled: boolean;
+  /** The button's words; "Adicionar etapa" by default. */
+  text?: string | undefined;
   onAdd: (typeId: string) => void;
 }) {
   const { t } = useTranslation();
@@ -39,7 +42,7 @@ export function AddChainStep({
           icon: (
             <>
               <PlusSmall />
-              {t('chain.addStep')}
+              {text ?? t('chain.addStep')}
             </>
           ),
         }}

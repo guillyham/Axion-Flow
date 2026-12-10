@@ -246,6 +246,34 @@ test('a rule’s steps: removed, added and Contínua on the task, then created t
   ]);
 });
 
+// Owner, 2026-12-10: a task with no chain is one quiet line, the way to add a first step; adding
+// it brings the whole block, title and switch included.
+test('a task with no chain is one line until a first step is added', async ({ page }) => {
+  const label = `primeira ${Date.now().toString(36)}`;
+  await newType(page, `Revisar ${label}`);
+  const task = await postTask<Task>(page, { boardId: seed.boardId, title: 'Sem cadeia' });
+
+  await page.goto(`/tasks/${task.number}`);
+  const chain = page.getByRole('region', { name: 'Tarefas encadeadas' });
+  const add = chain.getByRole('button', { name: 'Adicionar uma etapa às tarefas encadeadas' });
+  await expect(add).toHaveText('Adicionar tarefa encadeada');
+  await expect(chain.getByRole('heading')).toHaveCount(0);
+  await expect(chain.getByRole('switch')).toHaveCount(0);
+  for (const theme of ['dark', 'light'] as const) {
+    await setTheme(page, theme);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await chain.screenshot({
+      path: fileURLToPath(new URL(`./screenshots/chain-steps-none-${theme}.png`, import.meta.url)),
+    });
+  }
+
+  await addStep(page, chain, `Revisar ${label}`);
+  await expect(chain.getByRole('heading', { name: 'Tarefas encadeadas' })).toBeVisible();
+  await expect(stepNames(chain)).toHaveText([`Revisar ${label}`]);
+  await expect(chain.getByRole('switch', { name: 'Tarefas encadeadas ligadas' })).toBeChecked();
+});
+
 /** The panel with a step's menu open, dark and light, for the side-by-side with the prototype. */
 async function screenshots(page: Page, chain: Locator, name: string, type: string) {
   for (const theme of ['dark', 'light'] as const) {

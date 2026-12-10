@@ -998,12 +998,27 @@ test('the heading is the title and a switch without words; the line under it say
   expect(container.querySelector('.chain__hint')!.textContent).toBe('oferecidas ao entregar');
 });
 
-test('a task with no chain and nothing to switch shows no switch', async () => {
+// Owner, 2026-12-10: a task whose type has no chain showed four lines saying there was nothing.
+// It is one quiet line now, the way to add a first step; the full block comes with that step.
+test('a task with no chain is one line, + Adicionar tarefa encadeada, without title or switch', async () => {
   vi.mocked(api.taskPlanning).mockResolvedValue(noRule);
+  typesInCompany();
   await show(noChainTask);
 
+  const block = container.querySelector('section[aria-label="Tarefas encadeadas"]')!;
+  expect(block.querySelector('h2')).toBeNull();
+  expect(block.querySelector('.chain__hint')).toBeNull();
   expect(chainSwitch()).toBeNull();
-  expect(container.textContent).toContain('Nenhuma tarefa encadeada.');
+  expect(block.textContent).not.toContain('Nenhuma tarefa encadeada.');
+  expect(addStep()!.textContent).toBe('Adicionar tarefa encadeada');
+});
+
+test('someone who may not edit a task with no chain sees nothing of it', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(noRule);
+  typesInCompany();
+  await show({ ...noChainTask, canEdit: false });
+
+  expect(container.querySelector('.chain')).toBeNull();
 });
 
 test('a task with no steps but switched off keeps the switch, to turn it on again', async () => {

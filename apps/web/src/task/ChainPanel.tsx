@@ -100,6 +100,18 @@ export function ChainPanel({ task, creatingFollowupId, onCreate }: Props) {
     return groups.length > 0 ? t('chain.hintPlanned') : t('chain.hint');
   };
 
+  // No chain yet (owner, 2026-12-10): one quiet line to add a first step, or nothing for
+  // whoever may not; the full block, title and switch included, comes with the first step.
+  const hasNoChain = isMainTask && steps.length === 0 && groups.length === 0 && chainSwitch.isOn;
+  if (hasNoChain) {
+    if (!canEditOwn) return null;
+    return (
+      <section className="chain chain--empty" aria-label={t('chain.title')}>
+        <AddStep task={task} groups={groups} own={own} rule={null} text={t('chain.addFirstStep')} />
+      </section>
+    );
+  }
+
   return (
     <section
       className={chainSwitch.isOn ? 'chain' : 'chain chain--off'}
@@ -234,11 +246,14 @@ function AddStep({
   groups,
   own,
   rule,
+  text,
 }: {
   task: TaskResponse;
   groups: TaskPlanningResponse['groups'];
   own: OwnStepEditing | null;
   rule: RuleStepEditing | null;
+  /** The button's words, when not "Adicionar etapa". */
+  text?: string;
 }) {
   const ownTypeIds = task.chain.followups
     .filter((followup) => followup.round === (own?.latestRound ?? 1))
@@ -262,6 +277,7 @@ function AddStep({
       takenTypeIds={ownTypeIds}
       stepCount={ownTypeIds.length}
       disabled={own.isSaving}
+      text={text}
       onAdd={(typeId) => own.edit(typeId, { kind: 'add' })}
     />
   );

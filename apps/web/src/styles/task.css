@@ -2014,6 +2014,11 @@
   color: var(--color-text-muted);
 }
 
+/* No chain yet: only the one line to add a first step (ChainPanel.tsx). */
+.chain--empty .chain__add {
+  margin: 0;
+}
+
 /* Off: the steps stay as they were, plainly out of use until the switch is on again. */
 
 .chain--off .chain__content {
