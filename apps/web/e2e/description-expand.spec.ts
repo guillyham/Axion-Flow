@@ -54,7 +54,7 @@ async function editInTab(page: Page, number: number) {
   return description;
 }
 
-test('Expandir shows only while editing, at the right end of the toolbar', async ({ page }) => {
+test('Expandir shows only while editing, right after Bloco de código', async ({ page }) => {
   await logIn(page, seed.userA);
   const number = await createTask(page, '<p>Texto</p>');
   await page.goto(`/tasks/${number}`);
@@ -69,7 +69,9 @@ test('Expandir shows only while editing, at the right end of the toolbar', async
     .evaluateAll((elements) =>
       elements.map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim()),
     );
-  expect(names.slice(-2)).toEqual(['Concluir', 'Expandir']);
+  const afterCodeBlock = names.indexOf('Bloco de código') + 1;
+  expect(names[afterCodeBlock]).toBe('Expandir');
+  expect(names.at(-1)).toBe('Concluir');
   await expect(toolbar.getByRole('button', { name: 'Expandir' })).toHaveAttribute(
     'title',
     'Expandir',

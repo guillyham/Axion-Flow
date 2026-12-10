@@ -119,12 +119,11 @@ describe('Descrição on the task screen', () => {
     expect(textBox().getAttribute('contenteditable')).toBe('false');
   });
 
-  test("Concluir stands at the toolbar's right end, just before Expandir", () => {
+  test("Concluir stands at the toolbar's right end", () => {
     show('<p>Texto</p>');
     act(() => button('Editar').click());
     const end = toolbar()!.querySelector('.rich-toolbar__end')!;
-    expect(end.lastElementChild?.getAttribute('aria-label')).toBe('Expandir');
-    expect(end.lastElementChild?.previousElementSibling?.textContent?.trim()).toBe('Concluir');
+    expect(end.lastElementChild?.textContent?.trim()).toBe('Concluir');
     expect(end.querySelector('[aria-label="Abrir atalhos de teclado"]')).not.toBeNull();
   });
 
@@ -187,6 +186,9 @@ describe('Descrição on the task screen', () => {
 describe("Expandir on the task screen's Descrição", () => {
   const TASK = { taskNumber: 64211, title: 'Mudanças Fatura Personalizada' };
   const panel = () => container.querySelector<HTMLElement>('.rich-text[data-expanded]');
+  /** The toolbar group just after the one that ends with Bloco de código. */
+  const expandGroup = () =>
+    button('Bloco de código').closest('.rich-toolbar__group')!.nextElementSibling;
   /** Tiptap moves the focus on the next animation frame. */
   const nextFrame = () =>
     act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
@@ -198,6 +200,9 @@ describe("Expandir on the task screen's Descrição", () => {
     act(() => button('Editar').click());
 
     const expand = button('Expandir');
+    // In a group of its own, right after Bloco de código (owner, 2026-12-10), not by Concluir.
+    expect(expand.closest('.rich-toolbar__group')).toBe(expandGroup());
+    expect(expand.closest('.rich-toolbar__end')).toBeNull();
     expect(expand.getAttribute('title')).toBe('Expandir');
     expect(expand.querySelector('svg')).not.toBeNull();
     expect(expand.textContent?.trim()).toBe('');
@@ -248,7 +253,7 @@ describe("Expandir on the task screen's Descrição", () => {
 
     const shrink = button('Recolher');
     expect(shrink.getAttribute('title')).toBe('Recolher');
-    expect(toolbar()!.querySelector('.rich-toolbar__end')!.lastElementChild).toBe(shrink);
+    expect(shrink.closest('.rich-toolbar__group')).toBe(expandGroup());
     act(() => shrink.focus());
     act(() => shrink.click());
     await nextFrame();
@@ -293,5 +298,18 @@ describe("Expandir on the task screen's Descrição", () => {
     expect(onSave).toHaveBeenCalledWith('<p>Depois</p>');
     expect(panel()).toBeNull();
     expect(toolbar()).toBeNull();
+  });
+
+  test('in Código, Expandir is still there and the panel keeps the Markdown text', () => {
+    show('<p>Texto</p>', vi.fn(), true, TASK);
+    act(() => button('Editar').click());
+    act(() => button('Código').click());
+
+    act(() => button('Expandir').click());
+
+    expect(panel()).not.toBeNull();
+    expect(panel()!.querySelector('textarea')?.value).toBe('Texto');
+    act(() => button('Recolher').click());
+    expect(panel()).toBeNull();
   });
 });

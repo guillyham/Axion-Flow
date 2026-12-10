@@ -123,12 +123,12 @@
   padding-left: 0;
 }
 
-/* No divider before full screen, which stands apart at the end of the row. */
+/* No divider after the last group: the controls at the right end stand apart. */
 .rich-toolbar__group:has(+ .rich-toolbar__end) {
   border-right: 0;
 }
 
-/* Full screen at the right end of the row. */
+/* Código, the shortcuts and the screen's own control (Concluir) at the right end of the row. */
 .rich-toolbar__end {
   margin-left: auto;
   display: flex;
