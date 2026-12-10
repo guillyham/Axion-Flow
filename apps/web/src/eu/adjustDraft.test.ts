@@ -39,4 +39,9 @@ describe('dayGap', () => {
     expect(dayGap(510, 510)).toEqual({ kind: 'met' });
     expect(dayGap(100, null)).toBeNull();
   });
+
+  it('on a day of time off says Férias, whatever was logged (owner, 2026-12-10)', () => {
+    expect(dayGap(0, 0, 'timeOff')).toEqual({ kind: 'timeOff' });
+    expect(dayGap(60, 0, 'timeOff')).toEqual({ kind: 'timeOff' });
+  });
 });

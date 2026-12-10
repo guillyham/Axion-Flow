@@ -2,6 +2,8 @@
 // or taken on that day and the team and stage they belong to. Nothing is saved until the person
 // saves; the dialog's summary adds the draft to the day's total as they go.
 
+import type { DayOffReason } from './week.js';
+
 export type TaskChange = { minutes: number; teamId: string | null; stageId: string | null };
 
 /** Changes by task number. */
@@ -42,9 +44,18 @@ export function totalChange(draft: AdjustDraft): number {
 
 /** How the day stands against the goal, for the summary at the top of the dialog. */
 export type DayGap =
-  { kind: 'missing'; minutes: number } | { kind: 'beyond'; minutes: number } | { kind: 'met' };
+  | { kind: 'missing'; minutes: number }
+  | { kind: 'beyond'; minutes: number }
+  | { kind: 'met' }
+  | { kind: 'timeOff' };
 
-export function dayGap(done: number, goal: number | null): DayGap | null {
+/** On a day of time off the day is Férias: never missing, never beyond (owner, 2026-12-10). */
+export function dayGap(
+  done: number,
+  goal: number | null,
+  offReason: DayOffReason = null,
+): DayGap | null {
+  if (offReason === 'timeOff') return { kind: 'timeOff' };
   if (goal === null) return null;
   if (done < goal) return { kind: 'missing', minutes: goal - done };
   if (done > goal) return { kind: 'beyond', minutes: done - goal };

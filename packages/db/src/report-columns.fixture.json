@@ -182,6 +182,25 @@
     "report_id",
     "company_id"
   ],
+  "report_daily_hours": [
+    "person",
+    "person_username",
+    "worked_on",
+    "weekday",
+    "day_type",
+    "scheduled_hours",
+    "required_hours",
+    "worked_hours",
+    "missing_hours",
+    "is_requirement_met",
+    "time_off_note",
+    "holiday",
+    "justification",
+    "is_active_person",
+    "company_name",
+    "user_id",
+    "company_id"
+  ],
   "report_errors": [
     "error_message",
     "kind",

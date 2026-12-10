@@ -1,6 +1,6 @@
 // One day of the Tempo week (eu-time.html): its label (with HOJE), a bar filled up to the goal
-// line (red when below or above it, green when met), the hours, a note (folga, faltam 2h00, +0h29 · 106%,
-// em andamento) and its Ajustar button, which shows the reason once the day is justified.
+// line (red when below or above it, green when met), the hours, a note (folga, Férias, faltam 2h00,
+// +0h29 · 106%, em andamento) and its Ajustar button, which shows the reason once the day is justified.
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { TimeDay } from './timeData.js';
@@ -29,9 +29,16 @@ export function WeekDay({
 }) {
   const { t } = useTranslation();
   const worked = day?.workedMinutes ?? 0;
-  const status = dayStatus({ worked, expected: day?.expectedMinutes ?? null, goal, isToday });
+  const status = dayStatus({
+    worked,
+    expected: day?.expectedMinutes ?? null,
+    goal,
+    isToday,
+    offReason: day?.offReason ?? null,
+  });
   const label = dayLabel(date);
-  const heights = dayBarHeights({ worked, goal: status.kind === 'off' ? 0 : goal, biggestDay });
+  const isOff = status.kind === 'off' || status.kind === 'timeOff';
+  const heights = dayBarHeights({ worked, goal: isOff ? 0 : goal, biggestDay });
   // Even a completely missing workday needs a visible red marker, while its number stays zero.
   const fill = status.kind === 'under' ? Math.max(6, heights.fill) : heights.fill;
   const over = heights.over;
@@ -50,7 +57,7 @@ export function WeekDay({
           {isToday && <span className="eu-day__today">{t('eu.time.todayBadge')}</span>}
         </span>
         <span className="eu-day__bar" aria-hidden="true">
-          {status.kind !== 'off' && goal !== null && goal > 0 && <span className="eu-day__goal" />}
+          {!isOff && goal !== null && goal > 0 && <span className="eu-day__goal" />}
           {over > 0 && <span className="eu-day__over" style={{ height: `${over}px` }} />}
           <span
             className="eu-day__fill"
@@ -80,6 +87,8 @@ function noteOf(status: DayStatus, t: TFunction): string {
   switch (status.kind) {
     case 'off':
       return t('eu.time.off');
+    case 'timeOff':
+      return t('eu.time.timeOff');
     case 'today':
       return t('eu.time.inProgress');
     case 'under':

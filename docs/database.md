@@ -874,7 +874,8 @@ O total da semana de cada pessoa, somado de `report_work_schedules`. Criada em
 
 As férias e folgas de cada pessoa (Configurações › Usuários › Editar › Férias e folgas). Os
 períodos que já passaram continuam aqui, como histórico; um período removido some (fica o evento
-`user.time_off_removed`). Criada em `0033_work_schedules.sql`.
+`user.time_off_removed`). Criada em `0033_work_schedules.sql`. Dia a dia, com a meta de horas
+cumprida e o motivo "Férias", em `report_daily_hours`.
 
 | Coluna             | O que é                                                                                  |
 | ------------------ | ---------------------------------------------------------------------------------------- |
@@ -890,6 +891,40 @@ períodos que já passaram continuam aqui, como histórico; um período removido
 | `registered_at`    | Quando o período foi cadastrado.                                                         |
 | `company_name`     | A empresa.                                                                               |
 | `time_off_id`, `user_id`, `company_id` | Códigos para juntar com outras visões.                               |
+
+### `report_daily_hours` — uma linha por pessoa e dia
+
+Quantas horas o dia pedia, quantas a pessoa registrou e quanto faltou, contado como o aplicativo
+conta (Eu › Tempo e Relatórios › Horas Úteis). Um dia de férias ou folga (`report_time_off`) não
+pede horas e diz "Férias": a meta conta como cumprida e não falta nada. Um feriado também não pede
+horas e diz "Feriado"; um feriado dentro das férias continua "Férias" e mostra o nome do feriado.
+As horas registradas num dia desses ficam como estão. Vai do dia em que a pessoa foi cadastrada (ou
+do primeiro registro, se for antes, como no histórico importado) até hoje no fuso da empresa; para
+quem não entra mais no aplicativo, até o último dia em que registrou horas. Bots de integração não
+aparecem. O dia de hoje ainda está em andamento: `missing_hours` conta o que falta até o fim dele.
+Criada em `0015_daily_hours.sql`.
+
+| Coluna               | O que é                                                                                      |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| `person`             | O nome da pessoa.                                                                            |
+| `person_username`    | O usuário com que ela entra no aplicativo.                                                   |
+| `worked_on`          | O dia, no fuso da empresa.                                                                   |
+| `weekday`            | O dia da semana: "Segunda-feira" … "Domingo".                                                |
+| `day_type`           | "Dia de trabalho", "Férias", "Feriado" ou "Sem jornada" (a jornada não tem horas nesse dia). |
+| `scheduled_hours`    | As horas que a jornada pede nesse dia da semana (`8.00`), mesmo em férias ou feriado.        |
+| `required_hours`     | As horas que o dia pede de fato: `0.00` em "Férias" e "Feriado"; nos outros, a jornada.      |
+| `worked_hours`       | As horas registradas no dia, somadas como em `report_time_entries` (um cronômetro ligado conta até agora). |
+| `missing_hours`      | Quanto faltou para `required_hours`; `0.00` quando cumpriu, e sempre em "Férias".            |
+| `is_requirement_met` | "Sim" se as horas do dia foram cumpridas (sempre em "Férias" e "Feriado").                   |
+| `time_off_note`      | A observação das férias ou folga do dia; vazia fora delas ou sem observação.                 |
+| `holiday`            | O nome do feriado do dia, ou vazio.                                                          |
+| `justification`      | A justificativa do dia ("Motivo: detalhes"), ou vazio (`report_time_day_justifications`).    |
+| `is_active_person`   | "Sim" se a pessoa ainda pode entrar no aplicativo.                                           |
+| `company_name`       | A empresa.                                                                                   |
+| `user_id`, `company_id` | Códigos para juntar com outras visões.                                                    |
+
+Filtre sempre por um período (`WHERE worked_on BETWEEN …`): a visão tem uma linha por dia desde
+o cadastro de cada pessoa.
 
 ### `report_boards` — uma linha por quadro
 
@@ -1244,6 +1279,18 @@ SELECT person, starts_on, ends_on, work_hours_off, note
 FROM report_time_off
 WHERE starts_on <= '2026-12-31' AND ends_on >= '2026-12-01'
 ORDER BY starts_on;
+```
+
+**Horas que faltaram em novembro de 2026, por pessoa, sem contar férias e feriados**
+
+```sql
+SELECT person, SUM(required_hours) AS horas_pedidas, SUM(worked_hours) AS horas_registradas,
+       SUM(missing_hours) AS horas_que_faltaram,
+       COUNT(*) FILTER (WHERE day_type = 'Férias') AS dias_de_ferias
+FROM report_daily_hours
+WHERE worked_on BETWEEN '2026-11-01' AND '2026-11-30' AND is_active_person = 'Sim'
+GROUP BY person
+ORDER BY horas_que_faltaram DESC;
 ```
 
 ## Para quem administra o banco

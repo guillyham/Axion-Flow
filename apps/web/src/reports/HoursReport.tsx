@@ -1,4 +1,5 @@
 // The generated report keeps the reference's summary, person totals, client rows and project rows.
+// Next to each person's Horas Úteis it says how many workdays were Férias (owner, 2026-12-10).
 import type { HoursReport } from '@rr/shared';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -72,6 +73,8 @@ export function HoursReportView({
                         {person.name}
                         <small>
                           {t('reports.useful')}: {reportDuration(person.usefulSeconds)}
+                          {person.timeOffDays > 0 &&
+                            ` · ${t('reports.timeOffDays', { count: person.timeOffDays })}`}
                         </small>
                       </span>
                     </div>

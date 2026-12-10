@@ -14,6 +14,7 @@ GRANT SELECT ON public.report_column_rules TO :user;
 GRANT SELECT ON public.report_comments TO :user;
 GRANT SELECT ON public.report_custom_report_runs TO :user;
 GRANT SELECT ON public.report_custom_reports TO :user;
+GRANT SELECT ON public.report_daily_hours TO :user;
 GRANT SELECT ON public.report_errors TO :user;
 GRANT SELECT ON public.report_holidays TO :user;
 GRANT SELECT ON public.report_people TO :user;

@@ -74,3 +74,39 @@ test('holidays and other zero-hour days stay neutral even with recorded work', (
   expect(dayBarHeights({ worked: 118, goal: 0, biggestDay: 510 }).fill).toBeGreaterThan(0);
   expect(dayStatus({ worked: 0, expected: 0, goal: 0, isToday: false })).toEqual({ kind: 'off' });
 });
+
+// Regression (owner, 2026-12-10): a day of time off has to say "Férias", so the week keeps why a
+// day has no target. A holiday inside the time off is still the person's Férias.
+test('each day says whether it is off for time off (Férias) or for a holiday', () => {
+  const days = weekDays(
+    dates,
+    [],
+    [],
+    schedule,
+    [{ id: 'off', startsOn: '2026-11-30', endsOn: '2026-12-01', note: null }],
+    [
+      { holidayOn: '2026-11-27', isAnnual: false },
+      { holidayOn: '2026-12-01', isAnnual: false },
+    ],
+  );
+  expect(days.map((day) => day.offReason)).toEqual([
+    null,
+    'holiday',
+    null,
+    null,
+    'timeOff',
+    'timeOff',
+    null,
+  ]);
+  expect(days.map((day) => day.expectedMinutes)).toEqual([510, 0, 0, 0, 0, 0, 510]);
+});
+
+test('a day of time off is its own status, with or without hours logged on it', () => {
+  for (const worked of [0, 90])
+    expect(
+      dayStatus({ worked, expected: 0, goal: 0, isToday: false, offReason: 'timeOff' }),
+    ).toEqual({ kind: 'timeOff' });
+  expect(
+    dayStatus({ worked: 0, expected: 0, goal: 0, isToday: false, offReason: 'holiday' }),
+  ).toEqual({ kind: 'off' });
+});
