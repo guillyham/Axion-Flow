@@ -212,6 +212,23 @@ describe('the company topic', () => {
     expect(eventTypesOf(byOtherCompany, team.id)).toEqual([]);
   });
 
+  it('tells everyone in the company that a justification reason was added or moved', async () => {
+    const byOutsider = await onCompanyTopic('outsider');
+    const byOtherCompany = await onCompanyTopic('otherAdmin');
+    const first = await call('admin', 'POST', '/justification-reasons', { name: 'Consulta' });
+    const second = await call('admin', 'POST', '/justification-reasons', { name: 'Greve' });
+    await call('admin', 'PUT', '/justification-reasons/order', {
+      reasonIds: [second.id, first.id],
+    });
+    await flush(byOutsider, byOtherCompany);
+
+    expect(eventTypesOf(byOutsider, first.id)).toEqual([
+      'justification_reason.created',
+      'justification_reason.updated',
+    ]);
+    expect(eventTypesOf(byOtherCompany, first.id)).toEqual([]);
+  });
+
   it('tells only the person who starred a board', async () => {
     const byMember = await onCompanyTopic('member');
     const byManager = await onCompanyTopic('manager');

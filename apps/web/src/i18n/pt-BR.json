@@ -1500,6 +1500,11 @@
     "add": "Adicionar à ordem",
     "pickType": "Escolha um tipo",
     "rest": "Tarefas que não estão na lista vão para o fim. A ordem fica salva para todos, nas colunas deste quadro.",
+    "remove": "Tirar {{entry}} da ordem",
+    "submit": "Organizar",
+    "failed": "Não foi possível organizar a coluna. Tente de novo."
+  },
+  "orderDrag": {
     "drag": "Arrastar {{entry}}",
     "dragTitle": "Arrastar: Espaço pega, as setas movem, Espaço solta",
     "roleDescription": "item arrastável",
@@ -1507,10 +1512,7 @@
     "picked": "{{entry}} pego, na posição {{position}} de {{count}}.",
     "over": "{{entry}} na posição {{position}} de {{count}}.",
     "dropped": "{{entry}} solto na posição {{position}} de {{count}}.",
-    "cancelled": "{{entry}} voltou para a posição {{position}} de {{count}}.",
-    "remove": "Tirar {{entry}} da ordem",
-    "submit": "Organizar",
-    "failed": "Não foi possível organizar a coluna. Tente de novo."
+    "cancelled": "{{entry}} voltou para a posição {{position}} de {{count}}."
   },
   "columnMove": {
     "failed": "Não foi possível mover a coluna: {{message}}"
@@ -2184,6 +2186,7 @@
       "reason": "Motivo",
       "noReasons": "Não há motivos cadastrados. Descreva a justificativa nos detalhes para salvar.",
       "details": "DETALHES",
+      "reasonsFailed": "Não foi possível carregar os motivos. Descreva a justificativa nos detalhes.",
       "detailsOptional": "· opcional",
       "detailsRequired": "· obrigatório para \"Outro\"",
       "detailsPlaceholder": "Ex.: consulta às 14h, volto amanhã",
@@ -2686,6 +2689,7 @@
       "email": "E-mail",
       "errors": "Erros",
       "holidays": "Feriados",
+      "justificationReasons": "Motivos de justificativa",
       "integrations": "Integrações",
       "imports": "Importar"
     },
@@ -2762,6 +2766,16 @@
       "add": "Adicionar tag",
       "newName": "Nome da nova tag",
       "empty": "Nenhuma tag ainda."
+    },
+    "justificationReasons": {
+      "hint": "Os motivos que aparecem em Eu › Ajustar › Justificar o dia, nesta ordem. Arraste pela alça para mudar um motivo de lugar. “Outro” aparece sempre no fim e pede detalhes.",
+      "archiveHint": "Arquivar tira o motivo da lista de escolha. Os dias já justificados continuam com o texto que foi salvo.",
+      "new": "Novo motivo",
+      "add": "Adicionar motivo",
+      "newName": "Nome do novo motivo",
+      "empty": "Nenhum motivo ainda. Sem motivos, a justificativa do dia é só o texto dos detalhes.",
+      "otherIsFixed": "“Outro” já aparece sozinho no fim da lista.",
+      "orderChanged": "A lista mudou enquanto você a ordenava. Confira como ela está agora e arraste de novo."
     },
     "teams": {
       "hint": "As equipes da empresa e quem está em cada uma. Uma equipe arquivada mantém as pessoas e os quadros; uma bloqueada também, mas seus quadros não recebem nada novo.",

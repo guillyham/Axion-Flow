@@ -37,6 +37,7 @@ import {
   canSeeBoardOfTask,
   canSeeClientsAndProjects,
   canSeeTask,
+  canSeeJustificationReasons,
   canSeeTags,
   canSeeTaskTypes,
   userCanSeeBoard,
@@ -1207,6 +1208,12 @@ describe('task types', () => {
   test.each(actorNames)('%s: may list its company tags, as for task types', async (who) => {
     expect(await canSeeTags(db, actors[who])).toBe(seeTypes.includes(who));
   });
+  test.each(actorNames)(
+    '%s: may list its company justification reasons, as for task types',
+    async (who) => {
+      expect(await canSeeJustificationReasons(db, actors[who])).toBe(seeTypes.includes(who));
+    },
+  );
 });
 
 describe('many actors at once (the live relay asks for everyone connected)', () => {

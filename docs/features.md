@@ -103,7 +103,8 @@ pauses the first in the same instant (the database enforces it, so two tabs cann
 Running timers count only the seconds inside the person's work schedule: play before the shift,
 lunch and the time after the shift add no timer seconds, though the play itself is recorded.
 Time added by hand (a day, a duration and a note) counts in full on top of the timers, and each
-day can carry a written justification. Days are counted in the company's time zone.
+day can carry a written justification: one of the company's reasons (**Configurações › Motivos de
+justificativa**), "Outro" or just the details. Days are counted in the company's time zone.
 
 Company settings include shared holidays, and each person's editor has individual holidays and
 time off. Both calendars reduce expected hours and stop timer counting on those dates; finished

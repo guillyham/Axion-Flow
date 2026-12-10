@@ -65,7 +65,7 @@ tasks between Trabalhando and Pausada, for example).
 | `task.*`, `followup.created`, `time_entry.*`, `comment.*`, `attachment.*`                               | who sees the task now (`canSeeTask`)         |
 | `task.deleted`                                                                                          | who sees its board (payload's `boardId`)     |
 | `board.*`                                                                                               | who sees the board; `board.deleted`: everyone |
-| `user.*` (not preferences or password), `team.*`, `client.*`, `project.*`, `task_type.*`, `tag.*`, `permission_profile.*`, `company.updated` | everyone in the company                      |
+| `user.*` (not preferences or password), `team.*`, `client.*`, `project.*`, `task_type.*`, `tag.*`, `justification_reason.*`, `permission_profile.*`, `company.updated` | everyone in the company                      |
 | `user.board_favourited` / `_unfavourited`                                                               | that person                                  |
 | `user.task_priorities_set`                                                                             | that person                                  |
 | `notification.read`                                                                                     | the notification's person                    |
@@ -98,6 +98,7 @@ tasks between Trabalhando and Pausada, for example).
 | `board.automation_*`                                                                     | `['board', id, 'automations']`, every task's Planejamento, `['sprint-capacity']`; not the board's cards, columns or people                                                  |
 | `task.planned_estimate_set`, `task.planned_target_set`, `task.planned_project_set`, `task.planned_title_set` | the task's Planejamento and Registro, `['sprint-capacity']`, `['teams','overview']` (the hours count as previstas)                                                          |
 | `tag.*`                                                                                  | `['tags']`, every task's summary, every `['board', id, 'tasks']`                                                                                                            |
+| `justification_reason.*`                                                                 | `['justification-reasons']` only: Justificar o dia's choices and the Configurações tab |
 | `user.board_favourited` / `_unfavourited`                                                | `['me','board-favourites']`, `['boards']`                                                                                                                                   |
 | `user.task_priorities_set`                                                              | `['eu','priorities']`                                                                                                                                                       |
 | `notification.read`                                                                      | `['notifications']`                                                                                                                                                         |
@@ -126,7 +127,7 @@ the Coluna chips kept their old stage).
 | Equipes                         | `['teams','overview']`                                                                                                | access changes only                         | task, time, team, people, client, project changes |
 | Buscar em tudo                  | `['search', text]`                                                                                                    | never                                       | task, comment and file changes           |
 | Relatórios › custom reports      | `['reports','custom']` (the cards), `['reports','custom','report', id]`, `['reports','custom','filters', id]`          | own saves only                              | every save, rename and delete            |
-| Configurações (people, teams, profiles, types, projects, clients, tags, errors) | `['users']`, `['work-schedule', id]`, `['time-off', id]`, `['teams']`, `['permission-profiles']`, `['task-types']`, `['projects']`, `['clients']`, `['tags']`, `['error-groups']` | own saves only (profiles: permission changes) | every change in the company              |
+| Configurações (people, teams, profiles, types, projects, clients, tags, justification reasons, errors) | `['users']`, `['work-schedule', id]`, `['time-off', id]`, `['teams']`, `['permission-profiles']`, `['task-types']`, `['projects']`, `['clients']`, `['tags']`, `['justification-reasons']`, `['error-groups']` | own saves only (profiles: permission changes) | every change in the company              |
 
 ## Known limits
 

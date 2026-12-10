@@ -315,6 +315,42 @@
   border-top: 0;
 }
 
+/* A row being dragged to another place (Motivos de justificativa) rides above the others. */
+.settings-row--dragging {
+  position: relative;
+  z-index: 1;
+  outline: 1px solid var(--color-column-edge);
+  background: var(--color-field);
+  box-shadow: var(--shadow-popover);
+}
+
+/* The grip: the pointer drags the row by it, and the keyboard picks it up from it. */
+.settings-row__handle {
+  width: 22px;
+  height: 28px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+}
+
+.settings-row__handle:hover,
+.settings-row__handle:focus-visible {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.settings-row--dragging .settings-row__handle {
+  cursor: grabbing;
+}
+
 .settings-row__view,
 .settings-row__fields {
   display: flex;

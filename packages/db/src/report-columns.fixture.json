@@ -225,6 +225,15 @@
     "user_id",
     "company_id"
   ],
+  "report_justification_reasons": [
+    "reason",
+    "position",
+    "is_archived",
+    "created_at",
+    "company_name",
+    "reason_id",
+    "company_id"
+  ],
   "report_people": [
     "name",
     "username",

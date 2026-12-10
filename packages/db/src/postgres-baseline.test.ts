@@ -34,9 +34,9 @@ test('fresh PostgreSQL baseline contains all report views and domain functions a
       );
       // The 39 report views of 0000_baseline.sql, 0001's report_planned_projects, 0006's
       // report_planned_titles, 0007's report_board_organize_order, 0009's report_task_shares,
-      // 0015's report_daily_hours and 0016's report_planned_steps; a migration that adds one
-      // raises this number.
-      expect(views.rowCount).toBe(45);
+      // 0015's report_daily_hours, 0016's report_planned_steps and 0017's
+      // report_justification_reasons; a migration that adds one raises this number.
+      expect(views.rowCount).toBe(46);
       expect(
         (
           await client.query(

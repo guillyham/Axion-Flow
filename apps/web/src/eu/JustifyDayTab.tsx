@@ -1,32 +1,35 @@
 // "Justificar o dia" (eu-just.html, spec §24): pick a reason, optionally add details (required for
-// "Outro", or when no reason is selected). Without configured reasons, details alone explain the day.
+// "Outro", or when no reason is selected). The reasons are the company's own (Configurações ›
+// Motivos de justificativa); without any, details alone explain the day.
+import { OTHER_REASON } from '@rr/shared';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useJustificationReasons } from '../pending/eu.js';
-
-/** The reason whose details are required. */
-export const OTHER_REASON = 'Outro';
+import { reasonChoices, useJustificationReasons } from './justifications.js';
 
 export function JustifyDayTab({
   reason,
+  savedReason,
   details,
   onReason,
   onDetails,
 }: {
   reason: string | null;
+  /** What the day is saved with now, offered even when the list no longer has it. */
+  savedReason: string | null;
   details: string;
   onReason: (reason: string) => void;
   onDetails: (details: string) => void;
 }) {
   const { t } = useTranslation();
   const reasons = useJustificationReasons();
+  const choices = reasons.data ? reasonChoices(reasons.data, savedReason) : [];
   const hintId = useId();
 
   return (
     <div className="eu-justify">
       <p className="eu-justify__intro">{t('eu.adjust.justifyIntro')}</p>
       <div role="radiogroup" aria-label={t('eu.adjust.reason')} className="eu-justify__reasons">
-        {reasons.map((each) => (
+        {choices.map((each) => (
           <button
             key={each}
             type="button"
@@ -39,7 +42,14 @@ export function JustifyDayTab({
             {each}
           </button>
         ))}
-        {reasons.length === 0 && <p className="eu-justify__empty">{t('eu.adjust.noReasons')}</p>}
+        {reasons.isSuccess && choices.length === 0 && (
+          <p className="eu-justify__empty">{t('eu.adjust.noReasons')}</p>
+        )}
+        {reasons.isError && (
+          <p className="error-text eu-justify__failed" role="alert">
+            {t('eu.adjust.reasonsFailed')}
+          </p>
+        )}
       </div>
       <label className="eu-justify__details">
         <span>

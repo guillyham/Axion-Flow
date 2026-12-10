@@ -38,6 +38,7 @@ describe('settingsTabsFor', () => {
       'teams',
       'users',
       'holidays',
+      'justificationReasons',
       'profiles',
       'integrations',
     ]);
@@ -54,6 +55,7 @@ describe('settingsTabsFor', () => {
       'teams',
       'users',
       'holidays',
+      'justificationReasons',
       'profiles',
       'integrations',
       'email',
@@ -95,6 +97,11 @@ describe('settingsTabsFor', () => {
       expect(settingsTabsFor(me([permission]))).toEqual(['integrations']);
     },
   );
+
+  it('shows Motivos de justificativa only to whoever keeps that list', () => {
+    expect(settingsTabsFor(me(['lists.justification_reasons']))).toEqual(['justificationReasons']);
+    expect(settingsTabsFor(me(['time.justify_days', 'lists.tags']))).toEqual(['tags']);
+  });
 
   it('gives the default Gestor the lists it may change: projects, clients and teams', () => {
     expect(settingsTabsFor(me(DEFAULT_GRANTS.manager.map((grant) => grant.key)))).toEqual([

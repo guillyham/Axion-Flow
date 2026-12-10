@@ -5,8 +5,12 @@
 -- * permission_profiles.has_reaches: whether the profile's grants carry reaches. False on every
 --   profile stored before this migration, until the API converts it as it starts
 --   (apps/api/src/maintenance/convert-profiles-to-reaches.ts); every profile written since is true.
--- View: report_permission_profiles shows the reach in words after each key, such as
---   `tasks.delete (da equipe)`. Same columns, so it is replaced in place.
+-- * justification_reasons: the company's list of reasons a day can be justified with, which the
+--   switch lists.justification_reasons lets someone keep. A justification saves the reason's text,
+--   not its id, so the list can change without rewriting the days already justified.
+-- Views: report_permission_profiles shows the reach in words after each key, such as
+--   `tasks.delete (da equipe)`. Same columns, so it is replaced in place. New:
+--   report_justification_reasons.
 ALTER TABLE "permission_profile_grants" ADD COLUMN "reach" varchar(16) COLLATE rr_ci;--> statement-breakpoint
 ALTER TABLE "permission_profile_grants" ADD CONSTRAINT "permission_profile_grants_reach_check" CHECK ("permission_profile_grants"."reach" in ('own', 'team', 'all', 'administered'));
 --> statement-breakpoint
@@ -125,3 +129,31 @@ FROM (
         )
       )
 );
+--> statement-breakpoint
+CREATE TABLE "justification_reasons" (
+	"id" char(26) COLLATE "C" PRIMARY KEY NOT NULL,
+	"company_id" char(26) COLLATE "C" NOT NULL,
+	"name" varchar(120) COLLATE rr_ci NOT NULL,
+	"position" integer NOT NULL,
+	"is_archived" boolean DEFAULT false NOT NULL,
+	"created_at" timestamp (3) with time zone NOT NULL,
+	"updated_at" timestamp (3) with time zone NOT NULL,
+	CONSTRAINT "justification_reasons_company_name_unique" UNIQUE("company_id","name"),
+	CONSTRAINT "justification_reasons_position_check" CHECK ("justification_reasons"."position" >= 1)
+);
+--> statement-breakpoint
+ALTER TABLE "justification_reasons" ADD CONSTRAINT "justification_reasons_company_id_companies_id_fk" FOREIGN KEY ("company_id") REFERENCES "public"."companies"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+-- One row per reason, archived ones too; an archived one has no place in the order.
+CREATE VIEW "report_justification_reasons" AS
+SELECT
+  reason.name AS reason,
+  CASE WHEN reason.is_archived THEN NULL ELSE reason.position END AS position,
+  CASE WHEN reason.is_archived THEN 'Sim' ELSE 'Não' END AS is_archived,
+  reason.created_at AT TIME ZONE company.time_zone AS created_at,
+  company.name AS company_name,
+  reason.id AS reason_id,
+  reason.company_id
+FROM justification_reasons AS reason
+JOIN (
+  SELECT id, name, COALESCE(NULLIF(timezone, ''), 'America/Sao_Paulo') AS time_zone FROM companies
+) AS company ON company.id = reason.company_id;

@@ -113,7 +113,7 @@ the last one (bots and, since this branch, the setup account do not count).
 | `lists.tags` | Tags | | | | Create and edit tags (setting tags on a task is a task write) | `tags.create`/`update`, `tasks.createTag` | tab; TagPicker hides Criar |
 | `lists.teams` | Equipes | ✓ | | | Create, edit, delete teams; team task types; add and remove members (adding has the team rule below) | `teams.*` | tab |
 | `lists.clients_and_projects` | Clientes e projetos | ✓ | | | Clients and projects, including who may see a project | `clients.*`, `projects.*` | tabs, project Configurações |
-| `lists.justification_reasons` | Motivos de justificativa | | | | Nothing yet: the reasons are a fixed list | — | — |
+| `lists.justification_reasons` | Motivos de justificativa | | | | Create, rename, archive, restore and order the reasons everyone picks from in Ajustar › Justificar o dia | `justificationReasons.*`; `GET /justification-reasons?includeArchived=true` | tab |
 | `lists.schedules_and_calendar` | Horários e calendário | | | | Nothing: holidays and schedules check Editar pessoas | — | — |
 
 **The team rule** (`assertMayPutInTeam`, `teams.ts`): putting someone in a team opens to them
@@ -162,13 +162,12 @@ design: whoever has its password, or `reports.custom`, reads the whole company.
 ### What was checked
 
 - **Every switch is enforced on the server.** The permission matrix
-  (`apps/api/src/routes/permission-matrix.test.ts`) now has a row for each of the 30 switches
+  (`apps/api/src/routes/permission-matrix.test.ts`) now has a row for each of the 31 switches
   that guard an action: a profile with every switch but that one is refused (403 naming it, or
   404 where the screen is hidden), and with it the same request goes through. Board switches are
   also tried as a board admin with no switch. It also covers followers, "pode editar", project
-  changes, and what only an administrator may do with every switch on. The three switches with
-  no action (`lists.justification_reasons`, `lists.schedules_and_calendar`,
-  `automations.company_rules`) have no row.
+  changes, and what only an administrator may do with every switch on. The two switches with
+  no action (`lists.schedules_and_calendar`, `automations.company_rules`) have no row.
 - **404 never 403** for what the actor cannot see: visibility is asked before every switch; the
   matrix and `hidden-items.regression.test.ts` cover the cases.
 - **Live:** every event is filtered for each recipient at send time (`relay.ts` `sendToAllowed`),
@@ -194,11 +193,11 @@ Each has a test that failed before the fix.
 
 ### Still open: needs a decision, not a bug fix
 
-- **Three switches do nothing.** `lists.justification_reasons` (the reasons are a fixed list),
-  `automations.company_rules` (no company rules exist) and `lists.schedules_and_calendar`. The
-  last one's hint says "Jornadas, feriados, férias", but holidays, schedules and time off check
-  Editar pessoas, whose hint says "Nome, equipe, horário". Either Horários e calendário takes them
-  over (see P7) or the three are hidden from Perfis until their features exist.
+- **Two switches do nothing.** `automations.company_rules` (no company rules exist) and
+  `lists.schedules_and_calendar`. The last one's hint says "Jornadas, feriados, férias", but
+  holidays, schedules and time off check Editar pessoas, whose hint says "Nome, equipe, horário".
+  Either Horários e calendário takes them over (see P7) or both are hidden from Perfis until
+  their features exist.
 - **Other people's time on a task is visible without Ver o tempo de outras pessoas.** Anyone who
   sees a task reads each person's total and running timer (`GET /tasks/:n/time`), and the
   Registro and live `time_entry.*` events include manual-entry notes. The switch guards only the
@@ -302,8 +301,8 @@ settings row of P5).
 holders of Ver o tempo de outras pessoas (see "Still open"). *Build:* S–M, in the task log,
 `GET /tasks/:n/time` and the live relay, like the share note.
 
-**P12. Hide the switches that do nothing** (or build them): Motivos de justificativa, Regras de
-automação da empresa. *Build:* S to hide.
+**P12. Hide the switches that do nothing** (or build them): Regras de automação da empresa.
+*Build:* S to hide.
 
 **P13. A password policy.** Runrun.it's "expire every 90 days, no reuse of the last 5". *Build:*
 M: password history table, expiry at login, a company setting. Modern guidance (NIST 800-63B)

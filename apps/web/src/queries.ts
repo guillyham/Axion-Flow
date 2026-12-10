@@ -107,6 +107,9 @@ export const keys = {
     ['project-pages', id, 'files', query] as const,
   taskTypes: ['task-types'] as const,
   tags: ['tags'] as const,
+  /** Justificar o dia's reasons; the prefix of the list with the archived ones too. */
+  justificationReasons: ['justification-reasons'] as const,
+  allJustificationReasons: ['justification-reasons', 'with-archived'] as const,
   permissionProfiles: ['permission-profiles'] as const,
   emailSettings: ['email-settings'] as const,
   currentImport: ['imports', 'current'] as const,
@@ -359,6 +362,16 @@ export const tagsQuery = queryOptions({
   queryKey: keys.tags,
   queryFn: api.tags,
   retry: false,
+});
+// Motivos de justificativa: the active ones, which everyone picks from in Justificar o dia, and the
+// list with the archived ones too, which only whoever keeps it may read.
+export const justificationReasonsQuery = queryOptions({
+  queryKey: keys.justificationReasons,
+  queryFn: api.justificationReasons,
+});
+export const allJustificationReasonsQuery = queryOptions({
+  queryKey: keys.allJustificationReasons,
+  queryFn: api.allJustificationReasons,
 });
 // The bell. New ones arrive on the live socket (live/socket.ts), which invalidates this key.
 export const notificationsQuery = queryOptions({

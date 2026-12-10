@@ -76,6 +76,7 @@ import {
   smtpSecurities,
 } from './schemas/email-settings.js';
 import { notificationKinds } from './schemas/notification.js';
+import { JUSTIFICATION_REASON_MAX } from './schemas/justification-reason.js';
 import { TASK_SHARE_NOTE_MAX } from './schemas/task-share.js';
 import { characterCount } from './text.js';
 import { TIME_OFF_NOTE_MAX, workDayInput } from './schemas/work-schedule.js';
@@ -245,6 +246,12 @@ const profileFields = {
 
 /** Every field of a tag (spec §20). */
 const tagFields = { name, color: z.string().min(1).max(32).nullable(), isArchived: z.boolean() };
+
+const justificationReasonFields = {
+  name: text(JUSTIFICATION_REASON_MAX),
+  position: z.number().int().positive(),
+  isArchived: z.boolean(),
+};
 
 /** The stage fields `board.stage_updated` can change. `isAborted` was added with A8. */
 const stageEditableFields = {
@@ -842,6 +849,12 @@ export const eventPayloads = {
   'tag.created': created(tagFields),
   /** Renamed, recoloured, archived or restored. */
   'tag.updated': updated(tagFields),
+
+  /** A reason added to Configurações › Motivos de justificativa. Entity: the reason. */
+  'justification_reason.created': created(justificationReasonFields),
+  /** Renamed, archived, restored (at the end of the list) or moved; a reorder emits one per move. */
+  'justification_reason.updated': updated(justificationReasonFields),
+
   /**
    * The importer created or changed a type from Runrun.it (spec §10, I1). Entity: the type.
    * Created: `before` is null and `after` holds every field. Changed: `before` and `after` hold

@@ -374,6 +374,7 @@ test('all tables are present and instants use millisecond timestamptz', async ()
     'events',
     'external_refs',
     'holidays',
+    'justification_reasons',
     'notifications',
     'permission_profile_grants',
     'permission_profiles',

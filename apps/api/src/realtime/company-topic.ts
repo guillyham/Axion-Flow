@@ -14,8 +14,9 @@
 // - a task deleted: who sees its board (the task itself is gone);
 // - about a board: who sees the board; a deleted board, everyone in the company (no one can be
 //   asked any more; the id alone tells nothing);
-// - the company's catalogue (people, teams, clients, projects, types, tags, permission profiles):
-//   everyone in the company, since only the id travels and the reload decides what each person sees;
+// - the company's catalogue (people, teams, clients, projects, types, tags, justification reasons,
+//   permission profiles): everyone in the company, since only the id travels and the reload
+//   decides what each person sees;
 // - a person's own things (favourite boards, a notification read): that person;
 // - the error registry: who may open it;
 // - a custom report saved, renamed or deleted: who may open custom reports (its runs go to no one:
@@ -87,6 +88,8 @@ const CATALOGUE_EVENTS = new Set([
   'task_type.updated',
   'tag.created',
   'tag.updated',
+  'justification_reason.created',
+  'justification_reason.updated',
 ]);
 
 /** A person's own lists: the user the event's entity is. */

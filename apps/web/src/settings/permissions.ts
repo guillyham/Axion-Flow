@@ -17,6 +17,7 @@ export const SETTINGS_TABS = [
   'teams',
   'users',
   'holidays',
+  'justificationReasons',
   'profiles',
   'integrations',
   'email',
@@ -45,6 +46,7 @@ const TAB_PERMISSIONS: Record<Exclude<SettingsTab, AdminOnlyTab>, readonly Permi
   // Pessoas: whoever invites, edits, deactivates people or binds their profiles.
   users: ['people.invite', 'people.edit', 'people.deactivate', 'people.bind_profiles'],
   holidays: ['people.edit'],
+  justificationReasons: ['lists.justification_reasons'],
   // Binding people without changing switches is a job of its own (Pessoas › Vincular perfis).
   profiles: ['people.manage_profiles', 'people.bind_profiles'],
   integrations: ['integrations.api_tokens', 'integrations.webhooks'],

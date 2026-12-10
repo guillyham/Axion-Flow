@@ -80,6 +80,8 @@ test('the foundation catalogue has a payload schema for every event type', () =>
       'task_type.imported',
       'tag.created',
       'tag.updated',
+      'justification_reason.created',
+      'justification_reason.updated',
       'task.tags_set',
       'user.imported',
       'team.imported',
@@ -802,6 +804,16 @@ test('task.shared names each person a task was shared with, with the note; task.
   expect(
     eventPayloads['task.share_opened'].parse({ after: { userId, shareIds: [shareId] } }),
   ).toEqual({ after: { userId, shareIds: [shareId] } });
+});
+
+test('a justification reason keeps its whole row when created, and only what changed after', () => {
+  const created = eventPayloads['justification_reason.created'];
+  const updated = eventPayloads['justification_reason.updated'];
+  const after = { name: 'Consulta médica', position: 1, isArchived: false };
+  expect(created.safeParse({ after }).success).toBe(true);
+  expect(created.safeParse({ after: { name: 'Consulta médica' } }).success).toBe(false);
+  expect(updated.safeParse({ before: { position: 1 }, after: { position: 2 } }).success).toBe(true);
+  expect(updated.safeParse({ before: {}, after: {} }).success).toBe(false);
 });
 
 test('task.follower_added says when a share made the person a follower', () => {

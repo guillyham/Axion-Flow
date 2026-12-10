@@ -56,6 +56,7 @@ import { taskReopenRoutes } from './routes/task-reopen.js';
 import { boardBlockedCountRoutes } from './routes/board-blocked-count.js';
 import { taskHistoryRoutes } from './routes/task-history.js';
 import { taskLogRoutes } from './routes/task-log.js';
+import { justificationReasonRoutes } from './routes/justification-reasons.js';
 import { tagRoutes } from './routes/tags.js';
 import { taskLinkRoutes } from './routes/task-links.js';
 import { taskTypeRoutes } from './routes/task-types.js';
@@ -223,6 +224,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(taskLinkRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(taskTypeRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(tagRoutes, { ...routeDeps, prefix: API_PREFIX });
+  await app.register(justificationReasonRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(timeRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(timeJustificationRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(commentRoutes, { ...routeDeps, prefix: API_PREFIX });

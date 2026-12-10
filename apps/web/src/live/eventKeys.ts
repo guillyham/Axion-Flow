@@ -341,6 +341,7 @@ function baseQueriesToRefresh(event: LiveEvent): QueryFilters[] {
       byKey(keys.timeEntries),
     ];
   }
+  if (entityType === 'justification_reason') return [byKey(keys.justificationReasons)];
   if (type === 'error_group.updated') return [byKey(keys.errorGroups)];
   if (entityType === 'custom_report') return customReportQueriesOf(event.entityId);
   if (type.startsWith('board.automation_')) {

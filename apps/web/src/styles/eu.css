@@ -1321,9 +1321,13 @@ button.eu-priority {
   gap: var(--space-4);
 }
 
-.eu-justify__empty {
+.eu-justify__empty,
+.eu-justify__failed {
   grid-column: 1 / -1;
   margin: 0;
+}
+
+.eu-justify__empty {
   font-size: var(--text-md);
   color: var(--color-text-muted);
 }

@@ -344,6 +344,24 @@ export type {
   UpdateTaskTypeBody,
 } from './schemas/task.js';
 export {
+  createJustificationReasonBody,
+  isOtherReason,
+  JUSTIFICATION_REASON_MAX,
+  justificationReasonListQuery,
+  justificationReasonListResponse,
+  justificationReasonOrderBody,
+  justificationReasonResponse,
+  OTHER_REASON,
+  updateJustificationReasonBody,
+} from './schemas/justification-reason.js';
+export type {
+  CreateJustificationReasonBody,
+  JustificationReasonListResponse,
+  JustificationReasonOrderBody,
+  JustificationReasonResponse,
+  UpdateJustificationReasonBody,
+} from './schemas/justification-reason.js';
+export {
   createTagBody,
   hexColorInput,
   MAX_TASK_TAGS,

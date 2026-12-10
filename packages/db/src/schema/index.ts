@@ -32,6 +32,7 @@ export {
 } from './org.js';
 export { externalRefs } from './refs.js';
 export { timeZoneOffsets } from './reports.js';
+export { justificationReasons } from './justification-reasons.js';
 export { tags, taskTags } from './tags.js';
 export { timeEntries } from './time.js';
 export { timeDayJustifications } from './time-justifications.js';

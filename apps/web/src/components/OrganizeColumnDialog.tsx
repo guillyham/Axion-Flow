@@ -12,23 +12,8 @@
 // only drags them into place: the pointer grabs a row anywhere, the keyboard picks it up from its
 // handle (Space, arrows, Space), as on the board. "Adicionar à ordem" stays for types the loaded
 // cards do not show: a long column loads its cards a page at a time.
-import {
-  closestCenter,
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type Announcements,
-  type DragEndEvent,
-  type UniqueIdentifier,
-} from '@dnd-kit/core';
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
+import { DndContext } from '@dnd-kit/core';
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
   URGENT_ORGANIZE_ENTRY,
@@ -47,9 +32,7 @@ import { HelpTip } from './HelpTip.js';
 import { SearchPicker } from './SearchPicker.js';
 import { Toggle } from './Toggle.js';
 import { useModal } from './useModal.js';
-
-/** How far the pointer moves before a row is picked up: a click on its ✕ stays a click. */
-const POINTER_DRAG_DISTANCE = 4;
+import { useOrderDrag } from './useOrderDrag.js';
 
 export function OrganizeColumnDialog({
   stage,
@@ -208,52 +191,6 @@ export function OrganizeColumnDialog({
 }
 
 /**
- * The sensors and screen-reader words for dragging the order's rows, in pt-BR instead of the
- * library's English, saying the place the row would take; `onReorder` gets the dragged entry and
- * the one it was dropped on.
- */
-function useOrderDrag(
-  order: readonly string[],
-  nameOf: (entry: string) => string,
-  onReorder: (moved: string, target: string) => void,
-) {
-  const { t } = useTranslation();
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: POINTER_DRAG_DISTANCE } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-  const say = (
-    moment: 'picked' | 'over' | 'dropped' | 'cancelled',
-    active: UniqueIdentifier,
-    place: UniqueIdentifier = active,
-  ) =>
-    t(`organizeColumn.${moment}`, {
-      entry: nameOf(String(active)),
-      position: order.indexOf(String(place)) + 1,
-      count: order.length,
-    });
-  const announcements: Announcements = {
-    onDragStart: ({ active }) => say('picked', active.id),
-    onDragOver: ({ active, over }) => say('over', active.id, over?.id),
-    onDragEnd: ({ active, over }) => say(over ? 'dropped' : 'cancelled', active.id, over?.id),
-    onDragCancel: ({ active }) => say('cancelled', active.id),
-  };
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over) return;
-    onReorder(String(active.id), String(over.id));
-  };
-  return {
-    sensors,
-    collisionDetection: closestCenter,
-    onDragEnd,
-    accessibility: {
-      announcements,
-      screenReaderInstructions: { draggable: t('organizeColumn.instructions') },
-    },
-  };
-}
-
-/**
  * One row of the order: its handle, its place, its name and a button to take it out. The pointer
  * drags the whole row; the keyboard only from the handle, so Enter on ✕ still removes it.
  */
@@ -271,7 +208,7 @@ function OrderEntry({
   const { t } = useTranslation();
   const sortable = useSortable({
     id: entry,
-    attributes: { roleDescription: t('organizeColumn.roleDescription') },
+    attributes: { roleDescription: t('orderDrag.roleDescription') },
   });
   const className = sortable.isDragging
     ? 'organize-entry organize-entry--dragging'
@@ -291,8 +228,8 @@ function OrderEntry({
         className="organize-entry__handle"
         ref={sortable.setActivatorNodeRef}
         {...sortable.attributes}
-        aria-label={t('organizeColumn.drag', { entry: name })}
-        title={t('organizeColumn.dragTitle')}
+        aria-label={t('orderDrag.drag', { entry: name })}
+        title={t('orderDrag.dragTitle')}
       >
         <Grip />
       </button>

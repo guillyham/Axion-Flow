@@ -124,6 +124,7 @@ export function AdjustDialog({
         ) : (
           <JustifyDayTab
             reason={reason}
+            savedReason={savedJustification.data?.[0]?.reason ?? null}
             details={details}
             onReason={(value) => {
               setEditedJustification(true);

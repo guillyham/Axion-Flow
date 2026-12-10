@@ -46,6 +46,11 @@ const SECTIONS = [
   { tab: 'Tags', add: 'Adicionar tag', firstField: 'Nome da nova tag' },
   { tab: 'Equipes', add: 'Adicionar equipe', firstField: 'Nome da nova equipe' },
   { tab: 'Usuários', add: 'Adicionar usuário', firstField: 'Nome da nova pessoa' },
+  {
+    tab: 'Motivos de justificativa',
+    add: 'Adicionar motivo',
+    firstField: 'Nome do novo motivo',
+  },
 ] as const;
 
 test('each section opens with only its Adicionar button; clicking it shows the form', async ({

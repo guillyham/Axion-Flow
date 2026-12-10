@@ -15,6 +15,7 @@ import {
   clients,
   companies,
   events,
+  justificationReasons,
   projects,
   projectViewers,
   projectViewerTeams,
@@ -838,7 +839,7 @@ test('no report view reads a deleted_at column, which hard deletes remove', asyn
      WHERE TABLE_SCHEMA = 'public' AND TABLE_NAME LIKE 'report\\_%'`,
   );
 
-  expect(views.length).toBe(45);
+  expect(views.length).toBe(46);
   expect(views.filter((view) => String(view.definition).includes('deleted_at'))).toEqual([]);
 });
 
@@ -1202,6 +1203,29 @@ test('report_teams lists each team with its members', async () => {
       company_name: 'Agência Fluxo',
       team_id: ids.team,
     }),
+  ]);
+});
+
+test('report_justification_reasons lists the reasons in their order, an archived one with none', async () => {
+  const reason = { companyId: ids.company, createdAt: new Date('2026-01-12T12:00:00.000Z') };
+  await db.insert(justificationReasons).values([
+    { ...reason, name: 'Consulta médica', position: 2 },
+    { ...reason, name: 'Atendimento externo', position: 1 },
+    { ...reason, name: 'Greve', position: 3, isArchived: true },
+  ]);
+
+  const rows = await viewRows('report_justification_reasons', 'ORDER BY position');
+
+  expect(rows).toEqual([
+    expect.objectContaining({ reason: 'Atendimento externo', position: 1, is_archived: 'Não' }),
+    expect.objectContaining({
+      reason: 'Consulta médica',
+      position: 2,
+      created_at: '2026-01-12 09:00:00.000',
+      company_name: 'Agência Fluxo',
+      company_id: ids.company,
+    }),
+    expect.objectContaining({ reason: 'Greve', position: null, is_archived: 'Sim' }),
   ]);
 });
 

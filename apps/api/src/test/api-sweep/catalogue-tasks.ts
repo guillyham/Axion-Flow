@@ -524,6 +524,45 @@ export const taskRoutes: RouteCase[] = [
     { invalid: 'takes no input' },
   ),
   route(
+    'GET /api/v1/justification-reasons',
+    [api('routes/justification-reasons.test.ts')],
+    async () => ({ url: '/justification-reasons' }),
+    outcomes('200 200 200 200 200 200'),
+    { invalid: async () => ({ url: '/justification-reasons?includeArchived=talvez' }) },
+  ),
+  route(
+    'POST /api/v1/justification-reasons',
+    [api('routes/justification-reasons.test.ts')],
+    async () => ({ url: '/justification-reasons', payload: { name: unique('motivo') } }),
+    outcomes('201 403 403 403 403 201'),
+  ),
+  route(
+    'PATCH /api/v1/justification-reasons/:id',
+    [api('routes/justification-reasons.test.ts')],
+    async (w) => {
+      const reason = await w.admin('POST', '/justification-reasons', { name: unique('motivo') });
+      return {
+        url: `/justification-reasons/${reason.id}`,
+        payload: { name: unique('motivo renomeado') },
+      };
+    },
+    outcomes('200 403 403 403 403 404'),
+  ),
+  route(
+    'PUT /api/v1/justification-reasons/order',
+    [api('routes/justification-reasons.test.ts')],
+    async (w) => {
+      await w.admin('POST', '/justification-reasons', { name: unique('motivo') });
+      const { items } = await w.admin('GET', '/justification-reasons');
+      return {
+        url: '/justification-reasons/order',
+        payload: { reasonIds: items.map((reason: { id: string }) => reason.id).reverse() },
+      };
+    },
+    // The stranger's own list is another company's: these ids are not its active reasons.
+    outcomes('200 403 403 403 403 409'),
+  ),
+  route(
     'GET /api/v1/me/time-justifications',
     [api('routes/time.test.ts')],
     async () => ({ url: '/me/time-justifications?from=2026-11-01&to=2026-11-30' }),

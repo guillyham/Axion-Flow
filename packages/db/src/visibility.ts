@@ -799,6 +799,11 @@ export function canSeeTags(db: Queryable, actor: Actor): Promise<boolean> {
   return canSeeTaskTypes(db, actor);
 }
 
+/** Whether the actor may list the company's justification reasons: as for task types. */
+export function canSeeJustificationReasons(db: Queryable, actor: Actor): Promise<boolean> {
+  return canSeeTaskTypes(db, actor);
+}
+
 /**
  * Whether the actor may see the company's permission profiles and who is bound to each (spec
  * §23): people whose profile manages profiles or binds them to people; service tokens with

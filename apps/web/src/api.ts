@@ -1,4 +1,9 @@
 import type {
+  CreateJustificationReasonBody,
+  JustificationReasonListResponse,
+  JustificationReasonOrderBody,
+  JustificationReasonResponse,
+  UpdateJustificationReasonBody,
   CurrentImportResponse,
   ImportRunResponse,
   RunrunitImportStateResponse,
@@ -1080,6 +1085,28 @@ export const api = {
   updateClient: (id: string, body: UpdateClientBody) =>
     request<ClientResponse>('PATCH', `/clients/${encodeURIComponent(id)}`, body),
   tags: async () => (await request<TagListResponse>('GET', '/tags')).items,
+  /** Motivos de justificativa: the active reasons, in the order to offer them. */
+  justificationReasons: async () =>
+    (await request<JustificationReasonListResponse>('GET', '/justification-reasons')).items,
+  /** The archived ones too, last; only for whoever keeps the list. */
+  allJustificationReasons: async () =>
+    (
+      await request<JustificationReasonListResponse>(
+        'GET',
+        '/justification-reasons?includeArchived=true',
+      )
+    ).items,
+  createJustificationReason: (body: CreateJustificationReasonBody) =>
+    request<JustificationReasonResponse>('POST', '/justification-reasons', body),
+  updateJustificationReason: (id: string, body: UpdateJustificationReasonBody) =>
+    request<JustificationReasonResponse>(
+      'PATCH',
+      `/justification-reasons/${encodeURIComponent(id)}`,
+      body,
+    ),
+  /** Every active reason in its new order; 409 when the list changed meanwhile. */
+  setJustificationReasonOrder: (body: JustificationReasonOrderBody) =>
+    request<JustificationReasonListResponse>('PUT', '/justification-reasons/order', body),
   createTag: (body: CreateTagBody) => request<TagResponse>('POST', '/tags', body),
   createTaskTag: (number: number, body: CreateTagBody) =>
     request<TagResponse>('POST', `/tasks/${number}/tags`, body),

@@ -114,6 +114,8 @@ const SCREEN_QUERIES: Record<string, QueryKey> = {
   projects: keys.projects,
   'task types': keys.taskTypes,
   tags: keys.tags,
+  'justification reasons': keys.justificationReasons,
+  'justification reasons with archived ones': keys.allJustificationReasons,
   'permission profiles': keys.permissionProfiles,
   'work schedule': keys.workScheduleOf('x1'),
   'time off': keys.timeOffOf('x1'),
@@ -342,6 +344,13 @@ describe('queries a live event refreshes', () => {
       expect.arrayContaining(['tags', 'task screen', 'another task screen', 'board column']),
     );
     expect(refreshedBy(event('tag.updated', 'tag'))).not.toContain('task comments');
+  });
+
+  it('a changed justification reason reaches only its lists: Justificar o dia and Configurações', () => {
+    expect(refreshedBy(event('justification_reason.updated', 'justification_reason'))).toEqual([
+      'justification reasons',
+      'justification reasons with archived ones',
+    ]);
   });
 
   it('a board rule’s run reaches its board’s rule cards and the Registro and Planejamento of the task that started it', () => {

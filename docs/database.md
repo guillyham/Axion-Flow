@@ -824,6 +824,26 @@ no calendário da empresa. `reason` é o motivo opcional; `details` contém a ex
 `user_id` e `company_id` permitem juntar outras visões. Justificar não altera horas trabalhadas;
 as versões anteriores ficam nos eventos `user.day_justified`.
 
+### `report_justification_reasons` — uma linha por motivo de justificativa
+
+Os motivos que a empresa oferece em Eu › Ajustar › Justificar o dia (tabela
+`justification_reasons`, criada em `0017_permission_reach.sql`), mantidos em Configurações ›
+Motivos de justificativa.
+
+| Coluna         | O que é                                                                          |
+| -------------- | -------------------------------------------------------------------------------- |
+| `reason`       | O texto do motivo, como aparece na escolha (até 120 caracteres, sem repetir na empresa). |
+| `position`     | O lugar na lista: o menor aparece primeiro. Pode pular números; vazio se arquivado. |
+| `is_archived`  | "Sim" se o motivo não é mais oferecido.                                          |
+| `created_at`   | Quando o motivo foi criado.                                                      |
+| `company_name` | A empresa.                                                                       |
+| `reason_id`, `company_id` | Códigos para juntar com outras visões.                                |
+
+A justificativa guarda o texto do motivo, não um código: `reason` em
+`report_time_day_justifications` é o texto do dia em que foi salva, mesmo que o motivo tenha sido
+renomeado ou arquivado depois. "Outro" é oferecido sempre e não entra nesta lista. As mudanças
+ficam nos eventos `justification_reason.created` e `justification_reason.updated`.
+
 ### `report_people` — uma linha por pessoa
 
 Ninguém entra com e-mail: cada pessoa entra com um usuário (`users.username` no banco), em

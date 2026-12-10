@@ -4,7 +4,7 @@
 // its own under it (a team's people), and a tab may add its own chips and buttons (a team's
 // Bloqueada, Bloquear and Apagar).
 import type { QueryFilters } from '@tanstack/react-query';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ColorDot } from './ColorField.js';
 import { ArchiveAction, EditAction } from './RowActions.js';
@@ -18,6 +18,16 @@ export type RowPanel = {
   render: () => ReactNode;
 };
 
+/** How a row of a list people put in order is dragged to another place (dnd-kit's `useSortable`). */
+export type RowDrag = {
+  rowRef: (row: HTMLElement | null) => void;
+  /** Where the drag puts the row for now. */
+  style: CSSProperties;
+  isDragging: boolean;
+  /** The grip that picks the row up, first in it. */
+  handle: ReactNode;
+};
+
 export function SettingsRow({
   name,
   color,
@@ -29,6 +39,7 @@ export function SettingsRow({
   panel,
   chips,
   actions,
+  drag,
 }: {
   name: string;
   /** Types and tags have a colour (null: none); projects and clients have none (undefined). */
@@ -45,6 +56,8 @@ export function SettingsRow({
   chips?: ReactNode;
   /** More buttons after Arquivar, like a team's Bloquear and Apagar. */
   actions?: ReactNode;
+  /** Only in a list with an order of its own, like Motivos de justificativa. */
+  drag?: RowDrag;
 }) {
   const { t } = useTranslation();
   const [isEditing, setIsEditing] = useState(false);
@@ -57,8 +70,14 @@ export function SettingsRow({
   }
 
   return (
-    <li className="settings-row" data-archived={isArchived || undefined}>
+    <li
+      ref={drag?.rowRef}
+      className={drag?.isDragging ? 'settings-row settings-row--dragging' : 'settings-row'}
+      style={drag?.style}
+      data-archived={isArchived || undefined}
+    >
       <div className="settings-row__view">
+        {drag?.handle}
         {color !== undefined && <ColorDot color={color} />}
         <span className="settings-row__name" title={name}>
           {name}

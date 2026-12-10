@@ -344,6 +344,14 @@ const rows: {
     action: async () => ({ method: 'POST', path: '/tags', payload: { name: unique('Tag') } }),
   },
   {
+    permission: 'lists.justification_reasons',
+    action: async () => ({
+      method: 'POST',
+      path: '/justification-reasons',
+      payload: { name: unique('Motivo') },
+    }),
+  },
+  {
     permission: 'lists.teams',
     action: async () => ({ method: 'POST', path: '/teams', payload: { name: unique('Equipe') } }),
   },
