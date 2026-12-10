@@ -119,10 +119,24 @@ async function againstWorkbook(
   const reference = await readReferenceWorkbook(file);
   const rows = reference.rows.filter((row) => row.day <= LAST_IMPORTED_DAY);
   const to = reference.to > LAST_IMPORTED_DAY ? LAST_IMPORTED_DAY : reference.to;
+  const taskNumbers = [...new Set(rows.map((row) => row.taskNumber))];
+  const ours = await oursByTaskPersonDay(
+    options.db,
+    options.companyId,
+    taskNumbers,
+    reference.from,
+    to,
+  );
+  const oursByKey = new Map(
+    ours.map((row) => [`${row.taskNumber} ${row.userId} ${row.day}`, row.seconds]),
+  );
+  // Two people can share a name (a former account and a new one): the one with hours here counts.
+  const withHours = new Set(ours.map((row) => row.userId));
   const fileByKey = new Map<string, ReferenceRow>();
   const differences: Difference[] = [];
   for (const row of rows) {
-    const matches = people.byFoldedName.get(foldName(row.personName)) ?? [];
+    let matches = people.byFoldedName.get(foldName(row.personName)) ?? [];
+    if (matches.length > 1) matches = matches.filter((userId) => withHours.has(userId));
     if (matches.length !== 1) {
       if (!unmatchedNames.has(row.personName)) {
         unmatchedNames.add(row.personName);
@@ -136,19 +150,11 @@ async function againstWorkbook(
       }
       continue;
     }
-    fileByKey.set(`${row.taskNumber} ${matches[0]} ${row.day}`, row);
+    const key = `${row.taskNumber} ${matches[0]} ${row.day}`;
+    const earlier = fileByKey.get(key);
+    // Two spellings of one person's name on the same task and day are added up.
+    fileByKey.set(key, earlier ? { ...row, seconds: earlier.seconds + row.seconds } : row);
   }
-  const taskNumbers = [...new Set(rows.map((row) => row.taskNumber))];
-  const ours = await oursByTaskPersonDay(
-    options.db,
-    options.companyId,
-    taskNumbers,
-    reference.from,
-    to,
-  );
-  const oursByKey = new Map(
-    ours.map((row) => [`${row.taskNumber} ${row.userId} ${row.day}`, row.seconds]),
-  );
   for (const key of new Set([...fileByKey.keys(), ...oursByKey.keys()])) {
     const [taskNumber, userId, day] = key.split(' ') as [string, string, string];
     const mine = oursByKey.get(key) ?? 0;

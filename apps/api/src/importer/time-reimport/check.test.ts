@@ -7,7 +7,7 @@ import { useTempDir } from '@rr/db/temp-dirs-vitest';
 import { createTestDb } from '@rr/db/testing';
 import { eq } from 'drizzle-orm';
 import ExcelJS from 'exceljs';
-import { seedCompany, type TestUser } from '../../test/helpers.js';
+import { createTestUser, seedCompany, type TestUser } from '../../test/helpers.js';
 import { fakeSource } from '../fake-runrunit.js';
 import { checkReimport } from './check.js';
 import { fetchRunrunitTime } from './fetch-time.js';
@@ -150,4 +150,18 @@ it('lists a name in the reference file that matches nobody here', async () => {
   const { differences } = await check([file]);
   expect(differences).toBe(1);
   expect(await readFile(join(out.path, 'check.md'), 'utf8')).toContain('Pessoa Desconhecida');
+});
+
+it("two people with the same name: the one with hours on the export's tasks is compared", async () => {
+  await fetchReport([cell('2026-03-02', 1800)]);
+  await createTestUser(db, admin, { name: 'Ana Admin', isActive: false });
+  await seedEntry(db, admin.companyId, {
+    taskId,
+    userId: admin.id,
+    source: 'imported',
+    workedOn: '2026-03-02',
+    durationSeconds: 1800,
+  });
+  const file = await workbook([['Ana Admin', taskNumber, '2026-03-02', 0.5]]);
+  expect(await check([file])).toEqual({ differences: 0 });
 });
