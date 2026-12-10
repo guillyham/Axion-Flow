@@ -140,9 +140,9 @@ projection: its bookkeeping writes no task-history events.
 
 A task asked for in the last two hours (created, edited, commented) is indexed first, newest
 first, at any hour. Older requests are the backlog: an import, a model change. The worker
-indexes them only when `RR_SEARCH_BACKLOG_HOURS` allows, as a window such as `18:00-07:00` in
-the company's time zone, and all day on weekends; on a small server that keeps the model from
-competing with people at work. The default is `always`; docker compose uses `18:00-07:00`. The
+indexes them only when `RR_SEARCH_BACKLOG_HOURS` allows, as a window such as `00:10-07:00` in
+the company's time zone, every day; on a small server that keeps the model from competing with
+people at work. The default is `always`; docker compose uses `00:10-07:00`. The
 worker logs `search backlog waiting` and `search backlog running` when it changes.
 
 Searching embeds only the question, reads stored vectors and passages, groups the best passage
