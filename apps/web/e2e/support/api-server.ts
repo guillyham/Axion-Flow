@@ -1,6 +1,7 @@
 // The API for the e2e run: a throwaway PostgreSQL 17, a fresh migrated test
 // database, the real app listening on a free port, the worker draining the outbox (it creates the
-// notifications the bell shows), and a seeded board. Started by global-setup.ts
+// notifications the bell shows), and a seeded board; beside it, a second installation with one
+// company only, on a database and port of its own (`E2eSeed.singleCompany`). Started by global-setup.ts
 // as a child process (run with tsx, like the API's own scripts). Never connects to any other
 // PostgreSQL server.
 //
@@ -73,13 +74,29 @@ export type E2eSeed = {
    */
   importAdmin: { username: string; password: string; name: string };
   /**
+   * A second installation with one company only, as a real install has, served at its own web
+   * address (`webUrl`, global-setup.ts). The main one holds three companies (userA's, the import's
+   * and the setup account's), and a server with more than one runs no custom report
+   * (`several_companies`, docs/reports.md); custom-reports.spec.ts runs on this one.
+   */
+  singleCompany: SingleCompanySeed;
+  /**
    * The project specs put their tasks in when the project does not matter: every task belongs to
    * one (docs/features.md "Projeto obrigatório"). `postTask` (session.ts) uses it.
    */
   project: { id: string; name: string };
 };
 
+export type SingleCompanySeed = {
+  apiUrl: string;
+  webUrl: string;
+  userA: { username: string; password: string; name: string };
+  userB: { username: string; password: string; name: string };
+};
+
 const webOrigin = process.env.RR_E2E_WEB_ORIGIN ?? 'http://localhost:5174';
+const singleCompanyWebOrigin =
+  process.env.RR_E2E_SINGLE_COMPANY_WEB_ORIGIN ?? 'http://localhost:5175';
 
 async function call(
   app: FastifyInstance,
@@ -128,6 +145,46 @@ async function reportReaderUrl(databaseUrl: string): Promise<string> {
   url.username = user;
   url.password = password;
   return url.toString();
+}
+
+/**
+ * The single-company installation (`E2eSeed.singleCompany`): its own database on the same
+ * throwaway PostgreSQL, an admin and a member, and the reporting role, so custom reports run. No
+ * worker: nothing its spec does waits on the outbox. Adds what it starts to `cleanups`.
+ */
+async function startSingleCompanyServer(
+  tempPath: string,
+  cleanups: Array<() => Promise<unknown>>,
+): Promise<SingleCompanySeed> {
+  const testDb = await createTestDb();
+  cleanups.push(() => testDb.drop());
+  const filesDir = join(tempPath, 'single-company-files');
+  await mkdir(filesDir);
+  cleanups.push(() => removeTempDir(filesDir));
+
+  const app = await buildApp({
+    db: testDb.db,
+    config: {
+      ...testConfig,
+      publicUrl: singleCompanyWebOrigin,
+      filesDir,
+      reportReaderDatabaseUrl: await reportReaderUrl(testDb.url),
+      runrunitDir: join(tempPath, 'single-company-runrunit'),
+    },
+    live: { pollMs: 100 },
+  });
+  cleanups.push(() => app.close());
+  const { admin, member } = await seedCompany(testDb.db);
+
+  await app.listen({ host: '127.0.0.1', port: 0 });
+  const address = app.server.address();
+  if (address === null || typeof address === 'string') throw new Error('no port');
+  return {
+    apiUrl: `http://127.0.0.1:${address.port}`,
+    webUrl: singleCompanyWebOrigin,
+    userA: { username: admin.username, password: admin.password, name: admin.name },
+    userB: { username: member.username, password: member.password, name: member.name },
+  };
 }
 
 async function main(): Promise<void> {
@@ -274,6 +331,7 @@ async function main(): Promise<void> {
         password: importCompany.admin.password,
         name: importCompany.admin.name,
       },
+      singleCompany: await startSingleCompanyServer(temp.path, cleanups),
     };
     console.log(`RR_E2E_READY ${JSON.stringify(seed)}`);
   } catch (error) {

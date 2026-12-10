@@ -47,7 +47,12 @@ test(
 
     const { whileRunning, exitCode } = await runApiServer(tempDir);
 
-    expect(whileRunning).toEqual(['files', expect.stringMatching(/^rr-postgres-p\d+-/)]);
+    // `single-company-files`: the uploads of its single-company installation (custom reports).
+    expect(whileRunning).toEqual([
+      'files',
+      expect.stringMatching(/^rr-postgres-p\d+-/),
+      'single-company-files',
+    ]);
     expect(exitCode).toBe(0);
     expect(await readdir(tempDir)).toEqual([]);
   },

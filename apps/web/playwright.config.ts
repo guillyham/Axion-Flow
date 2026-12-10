@@ -1,8 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
 // `pnpm --filter @rr/web e2e`. globalSetup starts a throwaway PostgreSQL, the API and Vite on 5174
-// (or RR_E2E_WEB_PORT, so two checkouts can run their suites at once);
-// nothing here talks to a real server.
+// (or RR_E2E_WEB_PORT, so two checkouts can run their suites at once), and a single-company
+// installation on the next port; nothing here talks to a real server.
 //
 // Browser: RR_E2E_BROWSER_CHANNEL picks an installed one ('msedge', 'chrome'). On Windows it
 // defaults to Edge, which every machine has, so no Playwright browser download is needed; elsewhere
