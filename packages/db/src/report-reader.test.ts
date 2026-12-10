@@ -70,6 +70,7 @@ test('the reader reads every report view', async () => {
   );
 
   expect(views.map((view) => view.name)).toEqual([
+    'report_activity_log',
     'report_board_automation_runs',
     'report_board_automations',
     'report_board_organize_order',

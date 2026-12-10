@@ -220,9 +220,15 @@ test('a rule’s steps: removed, added and Contínua on the task, then created t
   await screenshots(page, chain, 'rule', 'Testar funcionalidade');
 
   // Delivered: the sprint task comes with this task's steps, the last one Contínua.
-  await postJson(page, `/api/v1/tasks/${task.number}/move`, {
-    stageId: spec.stages.find((stage) => stage.name === 'Entregue')!.id,
-  });
+  const moved = await postJson<{ ruleOffers: { taskNumber: number; automationId: string }[] }>(
+    page,
+    `/api/v1/tasks/${task.number}/move`,
+    { stageId: spec.stages.find((stage) => stage.name === 'Entregue')!.id },
+  );
+  // The rule asks whoever moved it first (2026-12-10): Criar.
+  for (const offer of moved.ruleOffers) {
+    await postJson(page, `/api/v1/tasks/${offer.taskNumber}/rule-tasks/${offer.automationId}`, {});
+  }
   let createdNumber = 0;
   await expect
     .poll(async () => {
@@ -238,6 +244,34 @@ test('a rule’s steps: removed, added and Contínua on the task, then created t
     { id: testing, isOngoing: false },
     { id: extra, isOngoing: true },
   ]);
+});
+
+// Owner, 2026-12-10: a task with no chain is one quiet line, the way to add a first step; adding
+// it brings the whole block, title and switch included.
+test('a task with no chain is one line until a first step is added', async ({ page }) => {
+  const label = `primeira ${Date.now().toString(36)}`;
+  await newType(page, `Revisar ${label}`);
+  const task = await postTask<Task>(page, { boardId: seed.boardId, title: 'Sem cadeia' });
+
+  await page.goto(`/tasks/${task.number}`);
+  const chain = page.getByRole('region', { name: 'Tarefas encadeadas' });
+  const add = chain.getByRole('button', { name: 'Adicionar uma etapa às tarefas encadeadas' });
+  await expect(add).toHaveText('Adicionar tarefa encadeada');
+  await expect(chain.getByRole('heading')).toHaveCount(0);
+  await expect(chain.getByRole('switch')).toHaveCount(0);
+  for (const theme of ['dark', 'light'] as const) {
+    await setTheme(page, theme);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await chain.screenshot({
+      path: fileURLToPath(new URL(`./screenshots/chain-steps-none-${theme}.png`, import.meta.url)),
+    });
+  }
+
+  await addStep(page, chain, `Revisar ${label}`);
+  await expect(chain.getByRole('heading', { name: 'Tarefas encadeadas' })).toBeVisible();
+  await expect(stepNames(chain)).toHaveText([`Revisar ${label}`]);
+  await expect(chain.getByRole('switch', { name: 'Tarefas encadeadas ligadas' })).toBeChecked();
 });
 
 /** The panel with a step's menu open, dark and light, for the side-by-side with the prototype. */

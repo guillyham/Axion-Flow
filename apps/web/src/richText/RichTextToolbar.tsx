@@ -1,12 +1,15 @@
 // The description toolbar: undo, redo | text style | bold, italic, underline, strike, text colour,
 // highlight, link, link to a task ("#" opens the task picker) | numbered list, bullet list,
-// alignment, checklist | paragraph, quote, code — and, at the right, full screen (or what the
-// screen puts there instead, such as the task screen's Concluir). There are no image or file
-// buttons: files go to the task's Anexos, and the description holds no uploads.
+// alignment, checklist | paragraph, quote, code | Expandir / Recolher, which grows the editor into
+// a panel over almost the whole window and back (RichTextEditor.tsx; owner placed it after the code
+// button, 2026-12-10) — and, at the right, what the screen puts there (the task screen's Concluir).
+// There are no image or file buttons: files go to the task's Anexos, and the description holds no
+// uploads.
 //
-// Código / Visual, at the right before full screen, switches the editor to its Markdown source
+// Código / Visual, at the right before the shortcuts, switches the editor to its Markdown source
 // and back (markdownSource.ts). In Código the formatting buttons are hidden, since the text is
-// formatted by typing Markdown; the switch stays in the same place in both views.
+// formatted by typing Markdown; the switch stays in the same place in both views, and Expandir,
+// with nothing before it, opens the row.
 //
 // Buttons keep the editor's selection: a mouse press does not take focus from the text. The text
 // style is a searchable select (SelectField.tsx), whose search box does take the focus; picking a
@@ -118,45 +121,54 @@ function EditorModeButton({ mode, onClick }: { mode: EditorMode; onClick: () => 
 type ToolbarEndProps = {
   mode: EditorMode;
   onToggleMode: () => void;
-  isExpanded: boolean;
-  onToggleExpanded: () => void;
-  /** Takes the place of the full-screen button at the right end of the row. */
+  /** The screen's own control at the right end (the task screen's Concluir). */
   end?: ReactNode;
 };
 
-/** The row's right end: Código / Visual, the shortcuts, and full screen (or the screen's own). */
-function ToolbarEnd({ mode, onToggleMode, isExpanded, onToggleExpanded, end }: ToolbarEndProps) {
+type ExpandProps = { isExpanded: boolean; onToggleExpanded: () => void };
+
+type ToolbarProps = ToolbarEndProps & ExpandProps & { editor: Editor };
+
+/** Expandir, or Recolher while expanded, in a group of its own. */
+function ExpandGroup({ isExpanded, onToggleExpanded }: ExpandProps) {
   const { t } = useTranslation();
   return (
-    <div className="rich-toolbar__end">
-      <EditorModeButton mode={mode} onClick={onToggleMode} />
-      <ShortcutHelpButton className="rich-toolbar__button" preserveSelection />
-      {end ?? (
-        <ToolbarButton
-          label={isExpanded ? t('richText.shrink') : t('richText.expand')}
-          isOn={isExpanded}
-          onClick={onToggleExpanded}
-        >
-          {isExpanded ? <Icons.Shrink /> : <Icons.Expand />}
-        </ToolbarButton>
-      )}
+    <div className="rich-toolbar__group">
+      <ToolbarButton
+        label={isExpanded ? t('richText.shrink') : t('richText.expand')}
+        onClick={onToggleExpanded}
+      >
+        {isExpanded ? <Icons.Shrink /> : <Icons.Expand />}
+      </ToolbarButton>
     </div>
   );
 }
 
-export function RichTextToolbar({ editor, ...endProps }: ToolbarEndProps & { editor: Editor }) {
+/** The row's right end: Código / Visual, the shortcuts, and the screen's own control. */
+function ToolbarEnd({ mode, onToggleMode, end }: ToolbarEndProps) {
+  return (
+    <div className="rich-toolbar__end">
+      <EditorModeButton mode={mode} onClick={onToggleMode} />
+      <ShortcutHelpButton className="rich-toolbar__button" preserveSelection />
+      {end}
+    </div>
+  );
+}
+
+export function RichTextToolbar({ editor, ...props }: ToolbarProps) {
   const { t } = useTranslation();
-  if (endProps.mode === 'source') {
+  if (props.mode === 'source') {
     return (
       <div className="rich-toolbar" role="toolbar" aria-label={t('richText.toolbar')}>
-        <ToolbarEnd {...endProps} />
+        <ExpandGroup {...props} />
+        <ToolbarEnd {...props} />
       </div>
     );
   }
-  return <FormattingToolbar editor={editor} {...endProps} />;
+  return <FormattingToolbar editor={editor} {...props} />;
 }
 
-function FormattingToolbar({ editor, ...endProps }: ToolbarEndProps & { editor: Editor }) {
+function FormattingToolbar({ editor, ...props }: ToolbarProps) {
   const { t } = useTranslation();
   const state = useEditorState({
     editor,
@@ -273,7 +285,8 @@ function FormattingToolbar({ editor, ...endProps }: ToolbarEndProps & { editor: 
           <Icons.CodeBlock />
         </ToolbarButton>
       </div>
-      <ToolbarEnd {...endProps} />
+      <ExpandGroup {...props} />
+      <ToolbarEnd {...props} />
     </div>
   );
 }

@@ -123,11 +123,21 @@ async function specTask(page: Page, world: World, title: string): Promise<Task> 
   });
 }
 
-async function move(page: Page, number: number, stage: string) {
-  return postJson<{ nextFollowup: { id: string } | null }>(page, `/api/v1/tasks/${number}/move`, {
-    stageId: stage,
-  });
+type RuleOffer = { taskNumber: number; automationId: string };
+type Moved = { nextFollowup: { id: string } | null; ruleOffers: RuleOffer[] };
+
+/**
+ * Moves the task through the API as the person signed in, who then says Criar to every board rule
+ * that asks (owner, 2026-12-10: a person's own move asks first; the prompt has its own test).
+ */
+async function move(page: Page, number: number, stage: string): Promise<Moved> {
+  const moved = await postJson<Moved>(page, `/api/v1/tasks/${number}/move`, { stageId: stage });
+  for (const offer of moved.ruleOffers) await sayCriar(page, offer);
+  return moved;
 }
+
+const sayCriar = (page: Page, offer: RuleOffer) =>
+  postJson(page, `/api/v1/tasks/${offer.taskNumber}/rule-tasks/${offer.automationId}`, {});
 
 /** What the rule did, from the source's Registro, once the worker has run it. */
 async function ranFrom(page: Page, number: number): Promise<LogEntry> {
@@ -719,3 +729,98 @@ test('a plain chain step’s person is assigned when Criar makes its task', asyn
   }
   await setTheme(page, 'dark');
 });
+
+// Bug 2026-12-10 (owner: "task on a cross board, aren't calling the confirm opening the other
+// tasks prompt"): Entregar on a task the rule created asks before creating its chain's next step.
+test('delivering the task the rule created asks to create its next step', async ({ page }) => {
+  const world = await worldFor(page, 'entrega');
+  await saveRule(page, world);
+  const spec = await specTask(page, world, 'Tela de login com lembrete');
+  await move(page, spec.number, stageId(world.spec, 'Entregue'));
+  const ran = await ranFrom(page, spec.number);
+  const createdNumber = ran.data.createdTaskNumber as number;
+
+  await page.goto(`/tasks/${createdNumber}`);
+  const screen = page.getByRole('main').locator('.task-screen');
+  await expect(screen.getByRole('region', { name: 'Tarefas encadeadas' })).toContainText(
+    'Oferecida quando esta for entregue',
+  );
+  await screen.getByRole('button', { name: 'Entregar', exact: true }).click();
+
+  const prompt = page.getByRole('alertdialog', { name: /^Criar a próxima tarefa: / });
+  await expect(prompt).toContainText('[REVISAR O CÓDIGO]');
+});
+
+// Owner, 2026-12-10: "the prompt has to show up to the user that moves the task to the stage that
+// procs the events" (ask before creating). Delivering the spec on its task screen asks; Criar
+// makes the sprint task and its chain. Agora não leaves a Criar in the spec's Tarefas encadeadas.
+test('delivering the spec asks its mover before the rule creates; Criar makes the sprint task', async ({
+  page,
+}) => {
+  const world = await worldFor(page, 'pergunta');
+  await saveRule(page, world);
+  const spec = await specTask(page, world, 'Cadastro com pergunta');
+  await page.goto(`/tasks/${spec.number}`);
+  const screen = page.getByRole('main').locator('.task-screen');
+
+  await screen.getByRole('button', { name: 'Entregar', exact: true }).click();
+  const prompt = page.getByRole('alertdialog', {
+    name: `Criar as tarefas em ${world.stem} 161?`,
+  });
+  await expect(prompt).toContainText('Implementação Web');
+  await expect(prompt).toContainText('depois Revisar o código, Testar funcionalidade');
+  await promptScreenshots(page, prompt);
+  await prompt.getByRole('button', { name: 'Criar', exact: true }).click();
+  await expect(prompt).toHaveCount(0);
+
+  const ran = await ranFrom(page, spec.number);
+  expect(ran.data).toMatchObject({ outcome: 'created' });
+  const created = await getJson<Task>(page, `/api/v1/tasks/${ran.data.createdTaskNumber}`);
+  expect(created).toMatchObject({ boardId: world.sprint.id, createdFrom: { number: spec.number } });
+  expect(created.chain.followups).toHaveLength(2);
+});
+
+test('Agora não leaves the rule waiting, with Criar in the spec’s Tarefas encadeadas', async ({
+  page,
+}) => {
+  const world = await worldFor(page, 'depois');
+  await saveRule(page, world);
+  const spec = await specTask(page, world, 'Cadastro para depois');
+  await page.goto(`/tasks/${spec.number}`);
+  const screen = page.getByRole('main').locator('.task-screen');
+
+  await screen.getByRole('button', { name: 'Entregar', exact: true }).click();
+  const prompt = page.getByRole('alertdialog', { name: /^Criar as tarefas em/ });
+  await prompt.getByRole('button', { name: 'Agora não' }).click();
+  await expect(prompt).toHaveCount(0);
+  const chain = screen.getByRole('region', { name: 'Tarefas encadeadas' });
+  const waiting = chain.locator('.chain__waiting');
+  await expect(waiting).toContainText(
+    `A regra espera o Criar para fazer as tarefas em ${world.stem} 161.`,
+  );
+  for (const theme of ['light', 'dark'] as const) {
+    await setTheme(page, theme);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await chain.screenshot({ path: screenshotPath(`cross-board-waiting-${theme}`) });
+  }
+
+  await chain.getByRole('button', { name: `Criar as tarefas em ${world.stem} 161` }).click();
+  const ran = await ranFrom(page, spec.number);
+  expect(ran.data).toMatchObject({ outcome: 'created' });
+  await expect(waiting).toHaveCount(0);
+});
+
+const screenshotPath = (name: string) =>
+  fileURLToPath(new URL(`./screenshots/${name}.png`, import.meta.url));
+
+/** The question in both themes, for the side-by-side check (kept out of git). */
+async function promptScreenshots(page: Page, prompt: Locator) {
+  for (const theme of ['light', 'dark'] as const) {
+    await page.evaluate(
+      (value) => document.documentElement.setAttribute('data-theme', value),
+      theme,
+    );
+    await prompt.screenshot({ path: screenshotPath(`cross-board-prompt-${theme}`) });
+  }
+}

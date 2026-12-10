@@ -405,6 +405,12 @@ restore that backup and check out the previous version.
 A release that changes the search model or index version makes the worker reindex every task by
 itself; stop old workers before replacing a model version ([history-search.md](history-search.md)).
 
+Docker keeps each build step to reuse it next time. The images reinstall their dependencies
+only when `pnpm-lock.yaml` or a dependency in a `package.json` changes, not for code or script
+changes (`deploy/docker/dependency-manifests.mjs`). The cache still grows with every update. Check
+`docker system df` now and then, and trim it to its newest few gigabytes with
+`docker builder prune --keep-storage 5GB`. That keeps updates fast and frees the rest.
+
 ### Repairs after an update
 
 Some fixes come with a command that mends data an earlier version left wrong. Each one is a dry

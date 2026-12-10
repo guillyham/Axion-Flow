@@ -55,6 +55,17 @@ export const boardAutomationSkipReasons = [
 ] as const;
 export type BoardAutomationSkipReason = (typeof boardAutomationSkipReasons)[number];
 
+/**
+ * `POST /tasks/:number/rule-tasks/:automationId` (Criar, owner 2026-12-10): what the rule did. The
+ * created task's number only for whoever sees it.
+ */
+export const ruleTasksCreateResponse = z.object({
+  outcome: z.enum(boardAutomationRunOutcomes),
+  createdTaskNumber: z.number().int().nullable(),
+  skipReason: z.enum(boardAutomationSkipReasons).nullable(),
+});
+export type RuleTasksCreateResponse = z.infer<typeof ruleTasksCreateResponse>;
+
 /** A rule chain stops after this many rules (cross-board-chain.md §6). */
 export const BOARD_AUTOMATION_CHAIN_LIMIT = 3;
 
@@ -314,6 +325,11 @@ export const taskPlanningResponse = z.object({
        * (the assignee pickers' list there, never a bot), by name. Empty without a board today.
        */
       assignablePeople: z.array(plannedPerson),
+      /**
+       * A person moved the task into the rule's column and the rule waits for their Criar (owner,
+       * 2026-12-10): Tarefas encadeadas offer it until someone says Criar or the task moves on.
+       */
+      isAwaitingCreation: z.boolean(),
       rows: z.array(
         boardAutomationRow.extend({
           estimateMinutes: z.number().int().nullable(),

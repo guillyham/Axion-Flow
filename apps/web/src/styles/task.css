@@ -1986,16 +1986,72 @@
   line-height: 1.45;
 }
 
+/* The heading, and the chain's switch at its right end (owner, 2026-12-10; ChainSwitch.tsx). */
+.chain__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  margin: 0;
+}
+
 .chain__heading {
-  margin: 0 0 var(--space-5);
+  margin: 0;
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
 }
 
+.chain__switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.chain__switch .toggle {
+  min-height: 24px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* No chain yet: only the one line to add a first step (ChainPanel.tsx). */
+.chain--empty .chain__add {
+  margin: 0;
+}
+
+/* Off: the steps stay as they were, plainly out of use until the switch is on again. */
+
+.chain--off .chain__content {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+/* A board rule waiting for Criar on this task (2026-12-10; RuleTasksWaiting.tsx). */
+.chain__waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border: 1px dashed var(--color-control-edge);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* The one line under the title: what delivering does, or that the chain is off. */
 .chain__hint {
+  margin: var(--space-2) 0 var(--space-6);
   font-size: 12px;
   font-weight: var(--weight-regular);
+  line-height: 1.4;
   color: var(--color-text-muted);
+}
+
+.chain__hint--off {
+  color: var(--color-warning);
 }
 
 .chain__list {

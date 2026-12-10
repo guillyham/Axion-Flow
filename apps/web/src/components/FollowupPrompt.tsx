@@ -5,24 +5,48 @@
 // keeps a Criar button on it).
 //
 // Moves happen on the board, in the task tab and in the task window, so the prompt lives once,
-// above every screen: `FollowupPromptProvider` shows it, `useOfferFollowup()` asks for it.
-import type { NextFollowupResponse } from '@rr/shared';
+// above every screen: `FollowupPromptProvider` shows it, `useOfferFollowup()` asks for it. A move
+// into a column whose board rules would create tasks elsewhere asks about those next
+// (RuleTasksPrompt.tsx); `useOfferAfterMove()` asks for both.
+import type { NextFollowupResponse, RuleTasksOfferResponse } from '@rr/shared';
 import { useMutation } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, useId, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useId,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api.js';
 import { FollowupListPrompt } from './FollowupListPrompt.js';
+import { RuleTasksPrompt } from './RuleTasksPrompt.js';
 import { useModal } from './useModal.js';
 
 type Offer = (followup: NextFollowupResponse | null) => void;
 type OfferMany = (followups: readonly NextFollowupResponse[]) => void;
 
-const OfferContext = createContext<OfferMany>(() => undefined);
+/** What a move (or a bulk move) answered that may need asking. */
+export type MoveAnswer = {
+  nextFollowup?: NextFollowupResponse | null;
+  nextFollowups?: readonly NextFollowupResponse[];
+  ruleOffers: readonly RuleTasksOfferResponse[];
+};
+
+const OfferContext = createContext<{
+  offerFollowups: OfferMany;
+  offerRuleTasks: (offers: readonly RuleTasksOfferResponse[]) => void;
+}>({ offerFollowups: () => undefined, offerRuleTasks: () => undefined });
 
 /** Shows the prompt for a move's `nextFollowup`; a `null` one (nothing to offer) is ignored. */
 export function useOfferFollowup(): Offer {
-  const offerMany = useContext(OfferContext);
-  return useCallback((followup) => offerMany(followup === null ? [] : [followup]), [offerMany]);
+  const { offerFollowups } = useContext(OfferContext);
+  return useCallback(
+    (followup) => offerFollowups(followup === null ? [] : [followup]),
+    [offerFollowups],
+  );
 }
 
 /**
@@ -30,23 +54,51 @@ export function useOfferFollowup(): Offer {
  * is shown once, listing the tasks that have a next follow-up"); an empty list is ignored.
  */
 export function useOfferFollowups(): OfferMany {
-  return useContext(OfferContext);
+  return useContext(OfferContext).offerFollowups;
+}
+
+/**
+ * Everything a move asks its mover: the chain's next step (`nextFollowup`, or a bulk move's
+ * `nextFollowups`), then what the board rules of the column it entered would create
+ * (`ruleOffers`, RuleTasksPrompt.tsx). Each question waits for the one before.
+ */
+export function useOfferAfterMove(): (answer: MoveAnswer) => void {
+  const { offerFollowups, offerRuleTasks } = useContext(OfferContext);
+  return useCallback(
+    (answer) => {
+      const single = answer.nextFollowup ? [answer.nextFollowup] : [];
+      offerFollowups(answer.nextFollowups ?? single);
+      offerRuleTasks(answer.ruleOffers);
+    },
+    [offerFollowups, offerRuleTasks],
+  );
 }
 
 export function FollowupPromptProvider({ children }: { children: ReactNode }) {
   const [offered, setOffered] = useState<readonly NextFollowupResponse[]>([]);
-  const offer = useCallback<OfferMany>((followups) => {
+  const [ruleOffers, setRuleOffers] = useState<readonly RuleTasksOfferResponse[]>([]);
+  const offerFollowups = useCallback<OfferMany>((followups) => {
     if (followups.length > 0) setOffered(followups);
   }, []);
+  const offerRuleTasks = useCallback((offers: readonly RuleTasksOfferResponse[]) => {
+    if (offers.length > 0) setRuleOffers(offers);
+  }, []);
+  const value = useMemo(
+    () => ({ offerFollowups, offerRuleTasks }),
+    [offerFollowups, offerRuleTasks],
+  );
   const close = () => setOffered([]);
   const [only] = offered;
   return (
-    <OfferContext.Provider value={offer}>
+    <OfferContext.Provider value={value}>
       {children}
       {offered.length === 1 && only && (
         <FollowupPrompt key={only.id} followup={only} onClose={close} />
       )}
       {offered.length > 1 && <FollowupListPrompt followups={offered} onClose={close} />}
+      {offered.length === 0 && ruleOffers.length > 0 && (
+        <RuleTasksPrompt offers={ruleOffers} onClose={() => setRuleOffers([])} />
+      )}
     </OfferContext.Provider>
   );
 }

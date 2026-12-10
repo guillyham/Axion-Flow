@@ -185,6 +185,9 @@ export function TaskParts({
             canEdit={rights.canEditContent && !editing.blockedBy}
             description={task.description}
             taskNumber={task.number}
+            title={task.title}
+            updatedAt={task.updatedAt}
+            isSaving={isSaving}
             version={task.version}
             boardId={task.boardId}
             isEditing={isEditingDescription}

@@ -4,7 +4,8 @@
 // squashed into migrations/0000_baseline.sql, which builds each table right the first time. That
 // baseline must build exactly the schema the retired chain built, and every database created
 // before the squash, finished or stopped partway, must reach that same schema with nothing
-// applied twice or skipped.
+// applied twice or skipped. So must an installed database that stopped at a later migration: the
+// one before the permission reaches (0020) keeps its profiles as they were.
 import { randomBytes } from 'node:crypto';
 import { cp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -23,11 +24,16 @@ const databases = {
   fresh: `rr_squash_fresh_${suffix}`,
   finishedChain: `rr_squash_finished_${suffix}`,
   stoppedChain: `rr_squash_stopped_${suffix}`,
+  beforeReaches: `rr_squash_before_reaches_${suffix}`,
 };
 /** Where the stopped database stopped: the last retired migration it applied. */
 const STOPPED_AFTER = '0010_planned_targets';
 const chainCutShort = useTempDir('squash-chain-cut', { per: 'file' });
+/** The last migration before 0020_permission_reach. */
+const LAST_BEFORE_REACHES = '0019_imported_negative_time';
+const migrationsBeforeReaches = useTempDir('migrations-before-reaches', { per: 'file' });
 const companyId = newId();
+const profileId = newId();
 
 let admin: Client;
 const connections: Client[] = [];
@@ -55,8 +61,8 @@ async function runAppMigrations(name: string): Promise<void> {
   }
 }
 
-/** Applies the retired chain in `folder` the way databases applied it before the squash. */
-async function applyRetiredChain(name: string, folder: string): Promise<void> {
+/** Applies the migrations in `folder` as they are, the way databases applied them at the time. */
+async function applyMigrationsIn(name: string, folder: string): Promise<void> {
   const db = createDb(databaseUrl(name));
   try {
     await migrate(db, {
@@ -69,17 +75,18 @@ async function applyRetiredChain(name: string, folder: string): Promise<void> {
   }
 }
 
-/** A copy of the retired chain whose journal ends at STOPPED_AFTER. */
-async function retiredChainThroughStop(): Promise<string> {
-  await cp(retiredChainFolder, chainCutShort.path, { recursive: true });
-  const journalPath = join(chainCutShort.path, 'meta', '_journal.json');
+/** Copies the migrations in `source` to `copy`, whose journal then ends at `lastTag`. */
+async function migrationsThrough(source: string, copy: string, lastTag: string): Promise<string> {
+  await cp(source, copy, { recursive: true });
+  const journalPath = join(copy, 'meta', '_journal.json');
   const journal = JSON.parse(await readFile(journalPath, 'utf8')) as {
     entries: { tag: string }[];
   };
-  const stop = journal.entries.findIndex((entry) => entry.tag === STOPPED_AFTER);
+  const stop = journal.entries.findIndex((entry) => entry.tag === lastTag);
+  expect(stop, `${lastTag} is in the journal`).toBeGreaterThanOrEqual(0);
   journal.entries = journal.entries.slice(0, stop + 1);
   await writeFile(journalPath, JSON.stringify(journal));
-  return chainCutShort.path;
+  return copy;
 }
 
 async function appliedMigrationTimes(client: Client): Promise<string[]> {
@@ -107,6 +114,25 @@ async function laterMigrationTimes(): Promise<string[]> {
   return journal.entries.slice(1).map((entry) => String(entry.when));
 }
 
+/** A company whose profile Atendimento has two switches, as stored before reaches. */
+async function insertProfileWithoutReaches(client: Client): Promise<void> {
+  await client.query(
+    `INSERT INTO companies (id, name, timezone, created_at, updated_at)
+     VALUES ($1, 'Agência Fluxo', 'America/Sao_Paulo', now(), now())`,
+    [companyId],
+  );
+  await client.query(
+    `INSERT INTO permission_profiles (id, company_id, name, description, created_at, updated_at)
+     VALUES ($1, $2, 'Atendimento', 'Cuida dos chamados', now(), now())`,
+    [profileId, companyId],
+  );
+  await client.query(
+    `INSERT INTO permission_profile_grants (profile_id, company_id, permission_key, created_at)
+     VALUES ($1, $2, 'tasks.create', now()), ($1, $2, 'tasks.edit_others', now())`,
+    [profileId, companyId],
+  );
+}
+
 let finishedChainTimesBefore: string[];
 
 beforeAll(async () => {
@@ -121,12 +147,15 @@ beforeAll(async () => {
   await runAppMigrations(databases.fresh);
 
   // The owner's development database: the whole retired chain, then the app after the squash.
-  await applyRetiredChain(databases.finishedChain, retiredChainFolder);
+  await applyMigrationsIn(databases.finishedChain, retiredChainFolder);
   finishedChainTimesBefore = await appliedMigrationTimes(await connect(databases.finishedChain));
   await runAppMigrations(databases.finishedChain);
 
   // A database stopped partway, with a company in it, then the app after the squash.
-  await applyRetiredChain(databases.stoppedChain, await retiredChainThroughStop());
+  await applyMigrationsIn(
+    databases.stoppedChain,
+    await migrationsThrough(retiredChainFolder, chainCutShort.path, STOPPED_AFTER),
+  );
   const stopped = await connect(databases.stoppedChain);
   await stopped.query(
     `INSERT INTO companies (id, name, timezone, created_at, updated_at)
@@ -134,6 +163,14 @@ beforeAll(async () => {
     [companyId],
   );
   await runAppMigrations(databases.stoppedChain);
+
+  // An installed database without reaches, with a profile of the company's own, then the app.
+  await applyMigrationsIn(
+    databases.beforeReaches,
+    await migrationsThrough(migrationsFolder, migrationsBeforeReaches.path, LAST_BEFORE_REACHES),
+  );
+  await insertProfileWithoutReaches(await connect(databases.beforeReaches));
+  await runAppMigrations(databases.beforeReaches);
 }, 240_000);
 
 afterAll(async () => {
@@ -170,6 +207,36 @@ test('a database stopped partway through the retired chain finishes it and keeps
   expect(new Set(times).size).toBe(times.length);
   expect(company.rows).toEqual([{ name: 'Agência Fluxo' }]);
   expect(await describeSchema(stopped)).toEqual(
+    await describeSchema(await connect(databases.fresh)),
+  );
+});
+
+test('a database stopped before the reaches gets them, its profiles as they were', async () => {
+  const upgraded = await connect(databases.beforeReaches);
+  const profiles = await upgraded.query(
+    'SELECT name, description, has_reaches FROM permission_profiles WHERE id = $1',
+    [profileId],
+  );
+  const grants = await upgraded.query(
+    `SELECT permission_key, reach FROM permission_profile_grants
+     WHERE profile_id = $1 ORDER BY permission_key`,
+    [profileId],
+  );
+  const report = await upgraded.query(
+    'SELECT permissions FROM report_permission_profiles WHERE profile_id = $1',
+    [profileId],
+  );
+
+  // The API turns them into reaches as it starts (convert-profiles-to-reaches.ts), not this.
+  expect(profiles.rows).toEqual([
+    { name: 'Atendimento', description: 'Cuida dos chamados', has_reaches: false },
+  ]);
+  expect(grants.rows).toEqual([
+    { permission_key: 'tasks.create', reach: null },
+    { permission_key: 'tasks.edit_others', reach: null },
+  ]);
+  expect(report.rows).toEqual([{ permissions: 'tasks.create, tasks.edit_others' }]);
+  expect(await describeSchema(upgraded)).toEqual(
     await describeSchema(await connect(databases.fresh)),
   );
 });

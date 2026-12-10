@@ -385,6 +385,30 @@ test('several events keep their emit order and carry the causation id', async ()
   }
 });
 
+// Regression: every event went into one INSERT, so a command with more than ~5 950 events went
+// over PostgreSQL's 65 535 parameters and failed (pnpm time:reimport on a long-lived task).
+test('a command may emit more events than one INSERT can carry, all in emit order', async () => {
+  const ctx = await setup();
+  const def = createClient({
+    afterWrite: (client, io) => {
+      for (let index = 1; index <= 7000; index++) {
+        io.emit({
+          type: 'client.updated',
+          entityType: 'client',
+          entityId: client.id,
+          payload: { before: { name: client.name }, after: { name: `Nome ${index}` } },
+        });
+      }
+    },
+  });
+
+  await executeCommand(db, ctx, def, { name: 'Muitos' });
+
+  const written = await eventRows(ctx);
+  expect(written).toHaveLength(7001);
+  expect((written.at(-1)!.payload as { after: { name: string } }).after.name).toBe('Nome 7000');
+});
+
 test('emit after the command finished is refused', async () => {
   const ctx = await setup();
   let leaked: CommandIO | undefined;

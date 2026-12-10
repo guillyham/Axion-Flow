@@ -1,4 +1,18 @@
 {
+  "report_activity_log": [
+    "happened_at",
+    "done_by",
+    "action",
+    "subject",
+    "detail_name",
+    "company_name",
+    "event_type",
+    "event_sequence",
+    "event_id",
+    "entity_id",
+    "actor_id",
+    "company_id"
+  ],
   "report_board_automation_runs": [
     "company",
     "board",
@@ -617,6 +631,7 @@
     "type_standard_effort_hours",
     "estimate_hours",
     "is_ongoing",
+    "is_chain_enabled",
     "worked_hours",
     "reopen_count",
     "chain_main_task_number",

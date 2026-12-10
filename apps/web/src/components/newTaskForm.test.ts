@@ -38,6 +38,7 @@ function task(changes: Partial<TaskResponse> = {}): TaskResponse {
     createdFrom: null,
     tags: [],
     chain: {
+      isEnabled: true,
       main: null,
       followups: [
         {

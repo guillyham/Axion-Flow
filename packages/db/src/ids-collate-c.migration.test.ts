@@ -25,7 +25,6 @@ import {
   taskFollowers,
   taskTags,
   taskTypes,
-  tasks,
   teamMembers,
   teams,
   timeEntries,
@@ -200,34 +199,27 @@ async function fillCompany(): Promise<void> {
   });
   await db.insert(taskTypes).values({ id: ids.design, companyId: ids.company, name: 'Design' });
   await db.insert(tags).values({ id: ids.tag, companyId: ids.company, name: 'Cliente VIP' });
-  await db.insert(tasks).values([
-    {
-      id: ids.logo,
-      companyId: ids.company,
-      number: 1,
-      title: 'Criar logo',
-      boardId: ids.board,
-      stageId: ids.working,
-      projectId: ids.project,
-      typeId: ids.design,
-      position: 'a0',
-      createdBy: ids.ana,
-      createdAt: now,
-    },
-    {
-      id: ids.logoReview,
-      companyId: ids.company,
-      number: 2,
-      title: 'Revisar logo',
-      boardId: ids.board,
-      stageId: ids.backlog,
-      typeId: ids.design,
-      position: 'a1',
-      createdBy: ids.bruno,
-      mainTaskId: ids.logo,
-      createdAt: now,
-    },
-  ]);
+  // Plain SQL rather than the tasks schema, as for the people above: tasks has columns a later
+  // migration added (such as is_chain_enabled, 0017).
+  await connection.query(
+    `INSERT INTO tasks (id, company_id, number, title, board_id, stage_id, project_id, type_id,
+                        position, created_by, main_task_id, created_at, updated_at)
+     VALUES ($1, $2, 1, 'Criar logo', $3, $4, $5, $6, 'a0', $7, NULL, $10, $10),
+            ($8, $2, 2, 'Revisar logo', $3, $9, NULL, $6, 'a1', $11, $1, $10, $10)`,
+    [
+      ids.logo,
+      ids.company,
+      ids.board,
+      ids.working,
+      ids.project,
+      ids.design,
+      ids.ana,
+      ids.logoReview,
+      ids.backlog,
+      now,
+      ids.bruno,
+    ],
+  );
   await db.insert(taskAssignees).values({ taskId: ids.logo, userId: ids.bruno, position: 0 });
   await db.insert(taskFollowers).values({ taskId: ids.logo, userId: ids.ana, createdAt: now });
   await db.insert(taskTags).values({ taskId: ids.logo, tagId: ids.tag });

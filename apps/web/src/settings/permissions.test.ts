@@ -44,7 +44,7 @@ describe('settingsTabsFor', () => {
     ]);
   });
 
-  it('gives an administrator E-mail, Importar and the error registry too, last', () => {
+  it('gives an administrator E-mail, Importar, the error registry and the activity log too, last', () => {
     expect(
       settingsTabsFor(me(permissionKeyList, { role: 'admin', isAdministrator: true })),
     ).toEqual([
@@ -61,6 +61,7 @@ describe('settingsTabsFor', () => {
       'email',
       'imports',
       'errors',
+      'activity',
     ]);
   });
 
@@ -76,10 +77,15 @@ describe('settingsTabsFor', () => {
     expect(settingsTabsFor(me(permissionKeyList, { role: 'manager' }))).not.toContain('errors');
   });
 
+  it('never gives the activity log to anyone but an admin, whatever their switches', () => {
+    expect(settingsTabsFor(me(permissionKeyList, { role: 'manager' }))).not.toContain('activity');
+  });
+
   it('goes by the profile, not the role: an admin role on another profile gets neither', () => {
     const tabs = settingsTabsFor(me(permissionKeyList, { role: 'admin' }));
     expect(tabs).not.toContain('email');
     expect(tabs).not.toContain('errors');
+    expect(tabs).not.toContain('activity');
   });
 
   it.each(['people.invite', 'people.edit', 'people.deactivate'] as const)(

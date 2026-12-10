@@ -161,9 +161,7 @@ test('Editar, Concluir and Esc on a long description keep the page where it was'
   expect(Math.abs((await laterLine.boundingBox())!.y - laterBefore)).toBeLessThanOrEqual(12);
 });
 
-test('while editing, Concluir stands at the right end of the one-row toolbar, with no full screen', async ({
-  page,
-}) => {
+test('while editing, Concluir stands at the right end of the one-row toolbar', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await logIn(page, seed.userA);
   const number = await createTask(page, 'Barra em uma linha', '<p>Texto</p>');
@@ -186,7 +184,6 @@ test('while editing, Concluir stands at the right end of the one-row toolbar, wi
     elements.map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim()),
   );
   expect(names.at(-1)).toBe('Concluir');
-  expect(names).not.toContain('Tela cheia');
 
   // Concluir sits at the right end, lined up with the text box's right edge.
   const finish = (await toolbar.getByRole('button', { name: 'Concluir' }).boundingBox())!;

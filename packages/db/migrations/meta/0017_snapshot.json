@@ -1,5 +1,5 @@
 {
-  "id": "d98700ee-898b-4f9a-ad67-a97ddedf0ff0",
+  "id": "d56b7aa8-2bc9-4db4-8e80-4b75e80f1ddc",
   "prevId": "e93d439b-f88f-4cf3-93b3-c65a99a948dd",
   "version": "7",
   "dialect": "postgresql",
@@ -4411,90 +4411,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.justification_reasons": {
-      "name": "justification_reasons",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "char(26) COLLATE \"C\"",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "company_id": {
-          "name": "company_id",
-          "type": "char(26) COLLATE \"C\"",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar(120) COLLATE rr_ci",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "is_archived": {
-          "name": "is_archived",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp (3) with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp (3) with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "justification_reasons_company_id_companies_id_fk": {
-          "name": "justification_reasons_company_id_companies_id_fk",
-          "tableFrom": "justification_reasons",
-          "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "justification_reasons_company_name_unique": {
-          "name": "justification_reasons_company_name_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "company_id",
-            "name"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "justification_reasons_position_check": {
-          "name": "justification_reasons_position_check",
-          "value": "\"justification_reasons\".\"position\" >= 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.notifications": {
       "name": "notifications",
       "schema": "",
@@ -4697,12 +4613,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "reach": {
-          "name": "reach",
-          "type": "varchar(16) COLLATE rr_ci",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp (3) with time zone",
@@ -4750,12 +4660,7 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "permission_profile_grants_reach_check": {
-          "name": "permission_profile_grants_reach_check",
-          "value": "\"permission_profile_grants\".\"reach\" in ('own', 'team', 'all', 'administered')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.permission_profiles": {
@@ -4796,13 +4701,6 @@
         },
         "is_read_only": {
           "name": "is_read_only",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "has_reaches": {
-          "name": "has_reaches",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -7542,6 +7440,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "is_chain_enabled": {
+          "name": "is_chain_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
         },
         "created_at": {
           "name": "created_at",

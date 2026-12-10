@@ -279,6 +279,13 @@ export const accountRoutes: RouteCase[] = [
     { invalid: async () => ({ url: '/error-groups?status=perdido' }) },
   ),
   route(
+    'GET /api/v1/activity-log',
+    [api('routes/activity-log.test.ts')],
+    async () => ({ url: '/activity-log?action=taskDeleted' }),
+    outcomes('200 404 404 404 404 200'),
+    { invalid: async () => ({ url: '/activity-log?sort=aleatorio' }) },
+  ),
+  route(
     'GET /api/v1/error-groups/export',
     [api('routes/error-reports.test.ts')],
     async () => ({ url: '/error-groups/export' }),

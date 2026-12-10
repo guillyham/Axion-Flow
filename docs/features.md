@@ -155,6 +155,16 @@ title and description (its inline images become the new task's own files, so peo
 the target board can open them; one whose file was deleted is left out), has nobody assigned,
 links back ("Criada a partir de") and gets the target board's follow-up chain.
 
+When a person moves the task into the rule's column (Entregar, the board, Eu, the selection bar),
+the rule asks that person first (owner, 2026-12-10): "Criar as tarefas em Sprint 161?", naming the
+task it creates and the steps that follow. **Criar** runs the rule, as the person who last saved
+it; **Agora não** leaves it waiting, and the task's Tarefas encadeadas say so with a Criar for
+whoever may edit the task, until someone says it or the task leaves the column. A rule that would
+create nothing (no board today, "não criar" with hours missing) asks nothing: it is logged and
+the mover told, as before. Tasks created in the column, and moves another rule made, still run the
+rule by themselves. A main task can switch its Tarefas encadeadas off, and then its rule creates
+nothing from it.
+
 Its estimate, and each follow-up's, come from the source task's **Planejamento**: the hours
 agreed per type, shown on the task panel only where a rule applies. Planejamento's "Vai para" lets
 one task go to another board than the rule's; the rule's target stays the default. Beside it,
@@ -188,7 +198,7 @@ board. Delivered and aborted tasks keep their recorded clocks, without play cont
 Each person has one permission profile (Configurações › Perfis), which decides what they may do.
 A company administrator is a person on the built-in Administrador (P.O.) profile: moving someone
 to another profile takes away everything only administrators see and do, such as every board,
-E-mail, Importar and Erros, on their very next request. The person's role (Administrador, Gestor, Membro,
+E-mail, Importar, Erros and Log de atividades, on their very next request. The person's role (Administrador, Gestor, Membro,
 Convidado) follows the profile: Administrador only on that profile, a built-in profile's own role,
 and on a profile the company made, the role they had, with Membro for a former Administrador.
 
@@ -214,6 +224,19 @@ displayed columns. Current filters and ordering apply to either export.
 
 **Buscar em tudo** searches tasks by number, words and, with pgvector, meaning; see
 [history-search.md](history-search.md).
+
+## Log de atividades
+
+Configurações › Log de atividades shows administrators what was done to the company, like
+Runrun.it's log: who (a person, a bot, an integration's token or Sistema), when in the company's
+time zone, the Ação and a sentence such as `Criou a etapa "Aguardando Estimativa" no quadro
+"Especificação"` or `A tarefa "#64246 - título" foi apagada.`, by name even when the thing is gone.
+It lists administrative and destructive actions (people, profiles, teams, deleted tasks, boards,
+stages, rules, company lists, settings, integrations, custom reports and what an import brought
+in), never the daily work on tasks, which stays in each task's Registro. It reads the permanent
+history, 25 a page, newest first, with filters by person, Ação and period. The list of events it
+shows is `packages/shared/src/activity-log.ts`; spreadsheets read it as `report_activity_log`
+([database.md](database.md)).
 
 ## Reports
 

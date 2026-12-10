@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { hasAnyField, idInput, isoDateTime, NO_FIELDS_MESSAGE } from './common.js';
 import {
   nextFollowupResponse,
+  ruleTasksOfferResponse,
   TASK_NUMBER_MAX,
   taskAssigneeIdsInput,
   taskProjectIdInput,
@@ -72,5 +73,7 @@ export const bulkTaskResponse = z.object({
   changed: z.array(z.number().int()),
   refused: z.array(z.object({ number: z.number().int(), code: z.string(), message: z.string() })),
   nextFollowups: z.array(z.object({ number: z.number().int(), followup: nextFollowupResponse })),
+  /** What the board rules would create from the tasks this moved, asking first. */
+  ruleOffers: z.array(ruleTasksOfferResponse),
 });
 export type BulkTaskResponse = z.infer<typeof bulkTaskResponse>;

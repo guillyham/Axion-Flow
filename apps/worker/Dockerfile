@@ -6,19 +6,31 @@
 
 # Base images are pinned by digest, so a rebuild gets exactly the reviewed image. To update one,
 # take the new tag's digest from Docker Hub (or `docker buildx imagetools inspect <image>:<tag>`).
-FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS deps
-WORKDIR /app
-ENV ONNXRUNTIME_NODE_INSTALL=skip
-RUN corepack enable
-# Every workspace manifest, so the frozen lockfile matches; only the worker and what it uses are installed.
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
-COPY vendor vendor
+# The workspace manifests without their scripts (deploy/docker/dependency-manifests.mjs): a
+# script change then leaves the install below cached instead of reinstalling every dependency.
+FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS manifests
+WORKDIR /project
+COPY deploy/docker/dependency-manifests.mjs /tools/
+COPY package.json ./
 COPY packages/shared/package.json packages/shared/
 COPY packages/db/package.json packages/db/
 COPY apps/mcp/package.json apps/mcp/
 COPY apps/api/package.json apps/api/
 COPY apps/worker/package.json apps/worker/
 COPY apps/web/package.json apps/web/
+RUN node /tools/dependency-manifests.mjs /manifests package.json \
+    packages/shared/package.json packages/db/package.json apps/mcp/package.json \
+    apps/api/package.json apps/worker/package.json apps/web/package.json
+
+FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS deps
+WORKDIR /app
+ENV ONNXRUNTIME_NODE_INSTALL=skip
+RUN corepack enable
+# The lockfile and every workspace manifest, so the frozen lockfile matches; only the worker and
+# what it uses are installed.
+COPY pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
+COPY vendor vendor
+COPY --from=manifests /manifests/ ./
 # Production dependencies only: no test databases, build tools or test servers in the image.
 RUN pnpm install --frozen-lockfile --prod --filter "@rr/worker..."
 

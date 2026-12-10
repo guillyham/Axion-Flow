@@ -1,0 +1,64 @@
+/* Configurações › Log de atividades (settings/ActivityLogTab.tsx): the filters in one row that
+   wraps, the table of Usuário, Data, Ação and Descrição, and the pages under it. The table and
+   its frame are the settings tables' (settings.css). */
+.activity-log__filters {
+  flex-wrap: wrap;
+  row-gap: var(--space-3);
+}
+
+.activity-log__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-md);
+  color: var(--color-text-soft);
+}
+
+/* The searchable selects grow to their row otherwise (SelectField). */
+.activity-log__filter .search-picker {
+  flex: none;
+  width: 190px;
+}
+
+.activity-log__filter--action .search-picker {
+  width: 230px;
+}
+
+.activity-log__day {
+  width: auto;
+}
+
+.activity-log__column--user {
+  width: 18%;
+}
+
+.activity-log__column--date {
+  width: 9.5rem;
+}
+
+.activity-log__column--action {
+  width: 20%;
+}
+
+.activity-log__date {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-log__description {
+  overflow-wrap: anywhere;
+}
+
+.activity-log__pages {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+  font-size: var(--text-md);
+  color: var(--color-text-soft);
+}
+
+.activity-log__pages > span:first-child {
+  margin-right: auto;
+}

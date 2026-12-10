@@ -3,7 +3,12 @@
 // With isEditable off it only shows the text, formatted, with no toolbar (the task screen's read
 // mode); links work and checklist boxes can still be ticked, unless `canTickWhileReading` is
 // false (someone who may not edit the task). A screen can put its own control at
-// the toolbar's right end in place of full screen (the task screen's Concluir).
+// the toolbar's right end, before Expandir (the task screen's Concluir).
+// Expandir, last in the toolbar, grows the editor into a panel over almost the whole window, as
+// Runrun.it's does (owner request, 2026-12-10), with the screen's heading above it and its footer
+// below. Only the frame around the editor changes, so it is never made again: the text, cursor,
+// undo history and anything waiting to be saved carry on. Recolher, Esc or leaving the editing
+// bring it back, and the cursor stays in the text both ways.
 // While writing, Código / Visual switches between this editor and its text as Markdown in a plain
 // text box (markdownSource.ts); every editor opens in Visual (editorMode.ts). The editor stays the one
 // source of the content: each change in Código is read into it, so saving, autosave and the
@@ -49,6 +54,8 @@ export function RichTextEditor({
   taskNumber,
   onUploadImage,
   onImagesPendingChange,
+  expandedTitle,
+  expandedFooter,
 }: {
   /** The text box's accessible name ("Descrição"). */
   label: string;
@@ -60,7 +67,7 @@ export function RichTextEditor({
   className?: string;
   /** False shows the text only, with no toolbar. Turning it on puts the cursor in the text. */
   isEditable?: boolean;
-  /** Shown at the right end of the toolbar instead of the full-screen button. */
+  /** Shown at the right end of the toolbar, just before Expandir. */
   toolbarEnd?: ReactNode;
   /** The board of the task being written: the # picker can list only its tasks. */
   boardId?: string | null;
@@ -69,6 +76,10 @@ export function RichTextEditor({
   taskNumber?: number | undefined;
   onUploadImage?: ((file: File) => Promise<InlineImageSource>) | undefined;
   onImagesPendingChange?: ((pending: boolean) => void) | undefined;
+  /** The expanded panel's heading and accessible name (the task's number and title). */
+  expandedTitle?: string | undefined;
+  /** Shown at the bottom of the expanded panel (the task screen's "Salvo há …"). */
+  expandedFooter?: ReactNode;
 }) {
   const { t } = useTranslation();
   const [isExpanded, setIsExpanded] = useState(false);
@@ -165,52 +176,71 @@ export function RichTextEditor({
     else editor.commands.focus('start', { scrollIntoView: false });
   }, [editor, isEditable]);
 
-  // Esc leaves full screen first, before it closes the dialog around the editor.
+  // Expandir and Recolher, by mouse or keyboard, leave the cursor where it was in the text.
+  const setExpanded = (expanded: boolean) => {
+    setIsExpanded(expanded);
+    if (isShowingSource) sourceBox.current?.focus({ preventScroll: true });
+    else editor?.commands.focus(null, { scrollIntoView: false });
+  };
+
+  // Esc collapses the panel first, before it ends the editing or closes a dialog around it.
   const onKeyDown = (event: KeyboardEvent) => {
     if (!isExpanded || event.key !== 'Escape') return;
     event.preventDefault();
     event.stopPropagation();
-    setIsExpanded(false);
+    setExpanded(false);
   };
 
   return (
     <div
       className={`rich-text ${className ?? ''}`}
       data-expanded={isExpanded || undefined}
+      role={isExpanded ? 'dialog' : undefined}
+      aria-modal={isExpanded || undefined}
+      aria-label={isExpanded ? (expandedTitle ?? label) : undefined}
       onKeyDown={onKeyDown}
     >
-      {uploadProblem && (
-        <p className="error-text" role="alert">
-          {uploadProblem}
-        </p>
-      )}
-      {editor && isEditable && (
-        <RichTextToolbar
-          editor={editor}
-          isExpanded={isExpanded}
-          onToggleExpanded={() => setIsExpanded(!isExpanded)}
-          mode={isShowingSource ? 'source' : 'visual'}
-          onToggleMode={sourceView.toggleMode}
-          end={toolbarEnd}
-        />
-      )}
-      {isShowingSource && (
-        <textarea
-          ref={sourceBox}
-          className="rich-text__source"
-          aria-label={t('richText.sourceLabel', { label })}
-          spellCheck={false}
-          value={sourceView.source}
-          onChange={sourceView.typeSource}
-          onBlur={() => onBlurRef.current?.()}
-        />
-      )}
-      {editor && (
-        <TaskLinkTitles editor={editor}>
-          {/* Kept mounted in Código: it holds the content and its undo history. */}
-          <EditorContent editor={editor} className="rich-text__body" hidden={isShowingSource} />
-        </TaskLinkTitles>
-      )}
+      {/* The panel's frame; while collapsed it adds no box of its own (rich-text.css). */}
+      <div className="rich-text__frame">
+        {isExpanded && expandedTitle && (
+          <h2 className="rich-text__expanded-heading">{expandedTitle}</h2>
+        )}
+        {uploadProblem && (
+          <p className="error-text" role="alert">
+            {uploadProblem}
+          </p>
+        )}
+        {editor && isEditable && (
+          <RichTextToolbar
+            editor={editor}
+            isExpanded={isExpanded}
+            onToggleExpanded={() => setExpanded(!isExpanded)}
+            mode={isShowingSource ? 'source' : 'visual'}
+            onToggleMode={sourceView.toggleMode}
+            end={toolbarEnd}
+          />
+        )}
+        {isShowingSource && (
+          <textarea
+            ref={sourceBox}
+            className="rich-text__source"
+            aria-label={t('richText.sourceLabel', { label })}
+            spellCheck={false}
+            value={sourceView.source}
+            onChange={sourceView.typeSource}
+            onBlur={() => onBlurRef.current?.()}
+          />
+        )}
+        {editor && (
+          <TaskLinkTitles editor={editor}>
+            {/* Kept mounted in Código: it holds the content and its undo history. */}
+            <EditorContent editor={editor} className="rich-text__body" hidden={isShowingSource} />
+          </TaskLinkTitles>
+        )}
+        {isExpanded && expandedFooter && (
+          <div className="rich-text__expanded-footer">{expandedFooter}</div>
+        )}
+      </div>
     </div>
   );
 }

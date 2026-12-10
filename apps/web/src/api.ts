@@ -45,12 +45,14 @@ import type {
   BoardAutomationPreviewResponse,
   BoardAutomationPreviewRule,
   BoardAutomationResponse,
+  RuleTasksCreateResponse,
   TaskPlanningResponse,
 } from '@rr/shared';
 
 import type { BoardCapacityResponse, UserCapacityResponse } from '@rr/shared';
 import type { OpenApiDocument } from './api-wiki/openApi.js';
 import type { DescriptionEditResponse } from '@rr/shared';
+import type { ActivityLogQuery, ActivityLogResponse } from '@rr/shared';
 import type {
   HoursReport,
   ReportFilters,
@@ -490,6 +492,15 @@ export const api = {
   /** The main task's steps still to be created, in order (Tarefas encadeadas). */
   setChainSteps: (number: number, steps: { typeId: string; isOngoing: boolean }[]) =>
     request<void>('PUT', `/tasks/${number}/chain-steps`, { steps }),
+  /** Criar for a board rule that waits on the task (asked of the person who moved it). */
+  createRuleTasks: (number: number, automationId: string) =>
+    request<RuleTasksCreateResponse>(
+      'POST',
+      `/tasks/${number}/rule-tasks/${encodeURIComponent(automationId)}`,
+    ),
+  /** Tarefas encadeadas on or off on the main task: off, its delivery offers and creates none. */
+  setChainEnabled: (number: number, isEnabled: boolean) =>
+    request<void>('PUT', `/tasks/${number}/chain-enabled`, { isEnabled }),
   /** The person planning picked for one row; null leaves it to nobody yet. */
   setPlannedAssignee: (number: number, taskTypeId: string, userId: string | null) =>
     request<TaskPlanningResponse>(
@@ -1220,6 +1231,15 @@ export const api = {
     request<ErrorGroupDetailResponse>('GET', `/error-groups/${encodeURIComponent(id)}`),
   updateErrorGroup: (id: string, status: ErrorGroupStatus) =>
     request<ErrorGroupResponse>('PATCH', `/error-groups/${encodeURIComponent(id)}`, { status }),
+  /** Configurações › Log de atividades (admins only; 404 for everyone else): one page. */
+  activityLog: (query: ActivityLogQuery) => {
+    const params = new URLSearchParams({ page: String(query.page), sort: query.sort });
+    for (const key of ['action', 'actor', 'from', 'to'] as const) {
+      const value = query[key];
+      if (value !== undefined) params.set(key, value);
+    }
+    return request<ActivityLogResponse>('GET', `/activity-log?${params}`);
+  },
   /** Configurações › E-mail (admins only; 404 for everyone else). Never the password. */
   emailSettings: () => request<EmailSettingsResponse>('GET', '/company/email-settings'),
   /** `password` left out keeps the saved one. */

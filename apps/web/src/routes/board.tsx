@@ -61,7 +61,7 @@ import { Column } from '../components/Column.js';
 import { CollapsedFilters, FilterSidebar } from '../components/FilterSidebar.js';
 import { NewColumnStrip } from '../components/NewColumnStrip.js';
 import { SelectionBar } from '../components/SelectionBar.js';
-import { useOfferFollowup } from '../components/FollowupPrompt.js';
+import { useOfferAfterMove } from '../components/FollowupPrompt.js';
 import { usePreferences } from '../preferences.js';
 import { boardQuery, meQuery, projectsQuery, taskTypesQuery } from '../queries.js';
 import { TaskWindow } from '../task/TaskWindow.js';
@@ -81,7 +81,7 @@ export function BoardScreen() {
   const sidebar = useFilterSidebarOpen();
   const cardFields = useCardFields(boardId);
   const { preferences, update } = usePreferences();
-  const offerFollowup = useOfferFollowup();
+  const offerAfterMove = useOfferAfterMove();
 
   // Coming back to the board finds it scrolled as the person left it (boardScroll.ts).
   useBoardPlace(boardId);
@@ -154,8 +154,9 @@ export function BoardScreen() {
       return stage !== undefined && stage.isOrganizedAutomatically && !isDoneStage(stage);
     },
     stageName: (stageId) => stages.find((candidate) => candidate.id === stageId)?.name ?? '',
-    // A delivery with a follow-up next in its chain: ask before creating it (§22).
-    onMoved: (moved) => offerFollowup(moved.nextFollowup),
+    // A delivery with a follow-up next in its chain, or a column whose board rules create tasks
+    // elsewhere: ask before creating them (§22; owner, 2026-12-10).
+    onMoved: offerAfterMove,
   });
   const { move } = cardMoves;
   const onDrop = useCallback(

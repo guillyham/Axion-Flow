@@ -5,7 +5,7 @@
 import type { BulkTaskResponse } from '@rr/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
-import { useOfferFollowups } from '../components/FollowupPrompt.js';
+import { useOfferAfterMove } from '../components/FollowupPrompt.js';
 import { ownWrites } from '../live/ownWrites.js';
 import { keys } from '../queries.js';
 import type { BulkActionId } from './bulkActions.js';
@@ -14,7 +14,7 @@ export type OpenBulkAction = { action: BulkActionId; numbers: readonly number[] 
 
 export function useBulkActions(boardId: string, clearSelection: () => void) {
   const queryClient = useQueryClient();
-  const offerFollowups = useOfferFollowups();
+  const offerAfterMove = useOfferAfterMove();
   const [open, setOpen] = useState<OpenBulkAction | null>(null);
   const [report, setReport] = useState<BulkTaskResponse | null>(null);
 
@@ -29,7 +29,10 @@ export function useBulkActions(boardId: string, clearSelection: () => void) {
     setOpen(null);
     clearSelection();
     setReport(result.refused.length > 0 ? result : null);
-    offerFollowups(result.nextFollowups.map((next) => next.followup));
+    offerAfterMove({
+      nextFollowups: result.nextFollowups.map((next) => next.followup),
+      ruleOffers: result.ruleOffers,
+    });
     void queryClient.invalidateQueries({ queryKey: keys.boardTasks(boardId) });
   };
 

@@ -383,6 +383,8 @@ export function logSentence(entry: TaskLogEntryResponse, context: LogContext): L
       return chainChanged(stepsOfTypeIds(data.before), stepsOfTypeIds(data.after), context);
     case 'task.chain_set':
       return chainChanged(stepsOfItems(data.before), stepsOfItems(data.after), context);
+    case 'task.chain_enabled_set':
+      return { key: data.isEnabled === true ? 'chainEnabled' : 'chainDisabled' };
     case 'task.planned_target_set':
       return plannedTargetSet(data);
     case 'task.planned_project_set':
@@ -456,7 +458,10 @@ export function logSentence(entry: TaskLogEntryResponse, context: LogContext): L
       return adjustmentChanged(data);
     case 'time_entry.deleted': {
       const before = (data.before ?? {}) as Data;
-      return { key: 'adjustmentDeleted', values: { delta: signedMinutes(before.durationSeconds) } };
+      const delta = signedMinutes(before.durationSeconds);
+      // `pnpm time:reimport` replaces imported time with Runrun.it's work periods.
+      if (data.source === 'imported') return { key: 'importedTimeReplaced', values: { delta } };
+      return { key: 'adjustmentDeleted', values: { delta } };
     }
     default:
       return { key: 'other', values: { type: entry.type } };

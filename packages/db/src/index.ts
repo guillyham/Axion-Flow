@@ -38,6 +38,7 @@ export {
   canManageEmailSettings,
   canSeeCustomReport,
   canSeeCustomReports,
+  canSeeActivityLog,
   canSeeErrorRegistry,
   canSeePermissionProfiles,
   canSeeIntegrationSettings,

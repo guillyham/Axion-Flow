@@ -664,6 +664,17 @@ describe('report_tasks', () => {
     });
   });
 
+  test('says whether the task’s Tarefas encadeadas are on, the default, or switched off', async () => {
+    await db.update(tasks).set({ isChainEnabled: false }).where(eq(tasks.id, ids.logo));
+    try {
+      const rows = await viewRows('report_tasks', 'ORDER BY task_number');
+
+      expect(rows.map((row) => row.is_chain_enabled)).toEqual(['Não', 'Sim']);
+    } finally {
+      await db.update(tasks).set({ isChainEnabled: true }).where(eq(tasks.id, ids.logo));
+    }
+  });
+
   test('shows times in the company time zone, daylight saving time included', async () => {
     const [logo, review] = await viewRows('report_tasks', 'ORDER BY task_number');
 
@@ -839,7 +850,7 @@ test('no report view reads a deleted_at column, which hard deletes remove', asyn
      WHERE TABLE_SCHEMA = 'public' AND TABLE_NAME LIKE 'report\\_%'`,
   );
 
-  expect(views.length).toBe(46);
+  expect(views.length).toBe(47);
   expect(views.filter((view) => String(view.definition).includes('deleted_at'))).toEqual([]);
 });
 

@@ -174,6 +174,13 @@ export const chainStepsBody = z.strictObject({
 export type ChainStepsBody = z.infer<typeof chainStepsBody>;
 
 /**
+ * `PUT /tasks/:number/chain-enabled` (owner, 2026-12-10): Tarefas encadeadas on or off on a main
+ * task. Off, delivering it neither offers nor creates its chain's tasks; the steps are kept.
+ */
+export const chainEnabledBody = z.strictObject({ isEnabled: z.boolean() });
+export type ChainEnabledBody = z.infer<typeof chainEnabledBody>;
+
+/**
  * A task's chain. On a main task: `main` null and its follow-ups. On a follow-up task: its main
  * task and the main task's follow-ups. A task outside any chain: `{ main: null, followups: [] }`.
  * A chain task the reader cannot see shows nothing of its own: a hidden main task is `main` null
@@ -183,6 +190,8 @@ export const taskChainResponse = z.object({
   main: chainTaskResponse.nullable(),
   isMainHidden: z.boolean().optional(),
   followups: z.array(chainFollowupResponse),
+  /** The main task's switch: off, its chain's tasks are neither offered nor created. */
+  isEnabled: z.boolean(),
 });
 export type TaskChainResponse = z.infer<typeof taskChainResponse>;
 
@@ -194,6 +203,23 @@ export const nextFollowupResponse = z.object({
   typeName: z.string(),
 });
 export type NextFollowupResponse = z.infer<typeof nextFollowupResponse>;
+
+/**
+ * What a "Criar em outro quadro" rule would create for a task a person just moved into its column
+ * (owner, 2026-12-10: the person who made the move is asked first). Criar sends
+ * `POST /tasks/:taskNumber/rule-tasks/:automationId`.
+ */
+export const ruleTasksOfferResponse = z.object({
+  taskNumber: z.number().int(),
+  automationId: z.string(),
+  automationName: z.string(),
+  targetBoardName: z.string(),
+  /** The task the rule creates first. */
+  createdTypeName: z.string(),
+  /** Its chain's steps, in order, offered when it is delivered. */
+  followupTypeNames: z.array(z.string()),
+});
+export type RuleTasksOfferResponse = z.infer<typeof ruleTasksOfferResponse>;
 
 /** Someone a task is assigned to. */
 export const taskAssigneeResponse = z.object({ id: z.string(), name: z.string() });
@@ -319,6 +345,8 @@ export type TaskWriteResponse = z.infer<typeof taskWriteResponse>;
  */
 export const taskMoveResponse = taskWriteResponse.extend({
   nextFollowup: nextFollowupResponse.nullable(),
+  /** The board rules that would create tasks from this move, asking first. */
+  ruleOffers: z.array(ruleTasksOfferResponse),
 });
 export type TaskMoveResponse = z.infer<typeof taskMoveResponse>;
 

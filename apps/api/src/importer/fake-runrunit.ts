@@ -33,7 +33,31 @@ export type FakeOptions = {
   rateLimitAt?: number;
   /** Paths answered 404, as Runrun.it does for a task deleted or hidden since it was listed. */
   notFound?: string[];
+  /** GET /reports/time_worked's lines (filtered by the period asked) and its `others`. */
+  timeReport?: unknown[];
+  timeReportOthers?: unknown[];
 };
+
+type Dated = { date?: string };
+
+function timeAnswer(path: string, url: URL, options: FakeOptions): unknown {
+  const query = url.searchParams;
+  if (path === '/reports/time_worked') {
+    const from = query.get('period_start') ?? '';
+    const to = query.get('period_end') ?? '';
+    const result = ((options.timeReport ?? []) as Dated[]).filter(
+      (row) => row.date! >= from && row.date! <= to,
+    );
+    return {
+      meta: { period_start: from, period_end: to, unit: 'day' },
+      result,
+      others: options.timeReportOthers ?? [],
+    };
+  }
+  throw new Error(`The fake Runrun.it has no answer for ${path}`);
+}
+
+const TIME_PATHS = ['/reports/time_worked'];
 
 function listAnswer(resource: string, url: URL, options: FakeOptions): unknown[] {
   const all = (options.lists?.[resource] ??
@@ -70,6 +94,7 @@ function answerFor(url: URL, options: FakeOptions): unknown {
       options.descriptions?.[id] ?? fixtureOr(`task_${id}_description`, { id, description: null })
     );
   }
+  if (TIME_PATHS.includes(path)) return timeAnswer(path, url, options);
   throw new Error(`The fake Runrun.it has no answer for ${path}`);
 }
 

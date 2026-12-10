@@ -210,6 +210,17 @@ marcar uma etapa como Contínua. Só as etapas ainda não criadas mudam; as cria
 | `set_by`, `set_at` | Quem mudou por último e quando, no fuso da empresa |
 | `task_id`, `automation_id`, `task_type_id`, `company_id` | Chaves para relacionamentos |
 
+#### Tarefas encadeadas ligadas ou desligadas (PostgreSQL `0017_task_chain_switch`)
+
+Pedido do dono, 2026-12-10: no fim da linha "Tarefas encadeadas" da tarefa principal há uma chave,
+ligada por padrão (`tasks.is_chain_enabled`). Desligada, entregar a tarefa (ou uma tarefa seguinte
+dela) não oferece nem cria a próxima etapa, uma nova entrega depois de reabrir não começa outra
+rodada, e uma regra "Criar em outro quadro" não cria nada a partir dela. Nada é apagado: as etapas
+ficam como estavam e voltam a valer quando a chave é ligada de novo. Só quem pode editar a tarefa
+muda a chave; cada mudança é o evento `task.chain_enabled_set` (`isEnabled`) no Registro.
+`report_tasks.is_chain_enabled` mostra "Sim" ou "Não". As horas previstas dessas etapas ainda
+contam em Capacidade enquanto a chave está desligada.
+
 #### Quadro escolhido na tarefa (PostgreSQL `0010_planned_targets`)
 
 A regra escolhe para onde vai a tarefa criada, mas uma tarefa pode mudar isso só para ela, no seu
@@ -538,6 +549,7 @@ ao apagar a tarefa, seu registro temporário é removido em cascata.
 | `type_standard_effort_hours` | O esforço padrão do tipo da tarefa, em horas (importado ou editado em Configurações → Tipos), ou vazio quando não foi gravado.         |
 | `estimate_hours`             | A estimativa da própria tarefa (o tempo máximo que ela deve levar), em horas, ou vazio quando não tem. Uma tarefa contínua nunca tem. |
 | `is_ongoing`                 | "Sim" se a tarefa é contínua ("ongoing" no Runrun.it): corre sem tempo máximo, então não tem estimativa.                              |
+| `is_chain_enabled`           | "Sim" quando as Tarefas encadeadas estão ligadas na tarefa (o padrão); "Não" quando alguém as desligou: entregar a tarefa principal não oferece nem cria as etapas seguintes, e uma regra "Criar em outro quadro" não cria nada a partir dela. As etapas ficam guardadas para quando forem ligadas de novo. Numa tarefa seguinte vale o que a principal diz. Desde `0017_task_chain_switch.sql`. |
 | `worked_hours`               | O tempo trabalhado na tarefa por todos, em horas (1.50 = 1h30): cronômetro e ajustes. Um cronômetro ligado conta até agora.           |
 | `reopen_count`               | Quantas vezes a tarefa foi reaberta (tirada da etapa de entrega). Conta a partir da migração 0035; reaberturas anteriores não entram. Os detalhes estão em `report_task_reopenings`. |
 | `chain_main_task_number`     | Para uma tarefa de uma cadeia (Revisão, Teste…), o número da tarefa principal; para a principal, o próprio número; vazio fora de cadeias. |
@@ -827,7 +839,7 @@ as versões anteriores ficam nos eventos `user.day_justified`.
 ### `report_justification_reasons` — uma linha por motivo de justificativa
 
 Os motivos que a empresa oferece em Eu › Ajustar › Justificar o dia (tabela
-`justification_reasons`, criada em `0017_permission_reach.sql`), mantidos em Configurações ›
+`justification_reasons`, criada em `0020_permission_reach.sql`), mantidos em Configurações ›
 Motivos de justificativa.
 
 | Coluna         | O que é                                                                          |
@@ -1169,6 +1181,34 @@ aconteceu. Boa para ver o que mais atrapalha e o que já foi resolvido. Os detal
 | `company_name`     | A empresa.                                                                                                                    |
 | `error_group_id`, `company_id` | Códigos para juntar com outras visões.                                                                            |
 
+### `report_activity_log` — uma linha por coisa feita na empresa
+
+O mesmo que Configurações › Log de atividades mostra aos administradores: o que foi feito na
+empresa, não o trabalho do dia a dia nas tarefas (esse fica em `report_task_history`). Entram
+pessoas criadas, desativadas, reativadas, renomeadas ou apagadas, perfis dados a alguém, senhas
+redefinidas; perfis de permissão; equipes e quem entra ou sai delas (e como líder); tarefas
+apagadas; quadros, suas etapas e quem os vê; regras de colunas, tarefas encadeadas e automações;
+projetos, clientes, tipos de tarefa e tags; feriados da empresa, e-mail, webhooks, tokens e
+credenciais de API; relatórios personalizados; e o que a importação do Runrun.it trouxe (pessoas,
+equipes, clientes, projetos, quadros, etapas e tipos; nunca as tarefas e comentários, que são
+milhares a cada importação). Vem da tabela `events`, que guarda para sempre tudo o que aconteceu.
+
+| Coluna           | O que é                                                                                                                       |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `happened_at`    | Quando aconteceu, no fuso da empresa.                                                                                         |
+| `done_by`        | Quem fez: o nome da pessoa (ou do bot), "Token: …" (uma integração), "Importação do Runrun.it", "Regra automática" ou "Sistema" (correções feitas pelo próprio sistema). |
+| `action`         | A Ação, como a tela a mostra: "Criação de usuário", "Alteração de usuário", "Apagar tarefa", "Criação de etapa", "Regras e automações", "Configurações da empresa", "Importação do Runrun.it"… |
+| `subject`        | Sobre o que foi: a pessoa, equipe, quadro, projeto, cliente, tipo, tag, perfil, webhook, token ou relatório, pelo nome de hoje; se já foi apagado, pelo nome que tinha. Uma tarefa apagada aparece como "#64246 - título". Para uma etapa, regra ou feriado, é o quadro ou a empresa. |
+| `detail_name`    | O nome da etapa, da automação ou do feriado, quando é disso que se trata; vazio nos outros casos.                             |
+| `company_name`   | A empresa.                                                                                                                    |
+| `event_type`     | O nome técnico do acontecimento (`board.stage_created`…), para quem precisar.                                                 |
+| `event_sequence` | A ordem em que foi gravado: ordene por esta coluna para ver a sequência exata.                                                |
+| `event_id`, `entity_id`, `actor_id`, `company_id` | Códigos para juntar com outras visões (`entity_id` é o código daquilo que mudou; `actor_id`, o da pessoa quando foi uma pessoa). |
+
+Uma mudança de idioma ou fuso da própria pessoa (Meu perfil) e uma coluna arrastada para outro
+lugar não entram: não são administração. A lista de acontecimentos que entram está em
+`packages/shared/src/activity-log.ts`.
+
 ### `report_custom_reports` — uma linha por relatório personalizado salvo
 
 Os relatórios em SQL que a empresa salvou em Relatórios › Personalizados (ver
@@ -1490,6 +1530,10 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   estimativa ou o título), por tarefa e ordem. Deixa de fora os salvamentos de descrição, que
   numa tarefa longa são a maior parte do seu histórico. Não muda nada no que as planilhas leem.
   Criado em `0014_sprint_chart_events_index.sql`.
+- `events_activity_log_idx`: um índice (não uma coluna) dos eventos que o Log de atividades
+  lista, por empresa e data. Com ele cada página do log e o seu total leem só esses eventos, e
+  não todo o histórico das tarefas. Não muda nada no que as planilhas leem. Criado em
+  `0018_activity_log.sql`.
 - `task_assignees_user_task_idx`, `task_followers_user_task_idx`, `tasks_id_stage_idx` e
   `tasks_created_by_stage_idx`: índices (não colunas) com que o Eu acha as tarefas abertas de uma
   pessoa (para mim, que criei, que sigo) sem ler do disco cada tarefa já entregue que ela teve.
@@ -1537,12 +1581,12 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   `manager`, `member`, `guest`; vazio nos perfis que a empresa criou). Aparece em
   `report_permission_profiles`. Criada em `0019_permission_profiles.sql`. `has_reaches` diz se as
   permissões do perfil já têm alcance; é `false` só num perfil gravado antes dos alcances, até a
-  API convertê-lo ao iniciar (criado em `0017_permission_reach.sql`; não aparece nas visões, pois é
+  API convertê-lo ao iniciar (criado em `0020_permission_reach.sql`; não aparece nas visões, pois é
   controle interno da conversão).
 - `permission_profile_grants`: uma linha por permissão ligada num perfil: `profile_id`,
   `permission_key` (a chave do catálogo, como `tasks.create`), `reach` (o alcance: `own`, `team`,
   `all` ou `administered`; vazio numa permissão sem alcances e numa gravada antes deles, que
-  alcança o máximo da chave; criado em `0017_permission_reach.sql`, e `report_permission_profiles`
+  alcança o máximo da chave; criado em `0020_permission_reach.sql`, e `report_permission_profiles`
   o mostra em palavras) e `created_at` (UTC). O Administrador (P.O.) não tem linhas: tem todas,
   sempre.
 - `users.profile_id`: o perfil da pessoa; nunca vazio. Aparece como `profile` em `report_people`.
@@ -1575,8 +1619,8 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   mostra a coluna `is_setup_account`.
 - `time_entries`: os períodos de tempo (spec §15, §24), lidos em `report_time_entries`.
   `source` (`timer`, `manual` ou `imported`), `started_at` e `ended_at` (UTC; vazios fora do
-  cronômetro), `worked_on` (o dia, no fuso da empresa), `duration_seconds` (negativo só num ajuste
-  que tira tempo), `stage_id`, `note`. `running_user_id` é calculada: o id da pessoa enquanto o
+  cronômetro), `worked_on` (o dia, no fuso da empresa), `duration_seconds` (negativo num ajuste
+  que tira tempo, ou no tempo importado que o Runrun.it lista como tirado), `stage_id`, `note`. `running_user_id` é calculada: o id da pessoa enquanto o
   cronômetro dela está ligado, com uma chave única, de modo que cada pessoa tem no máximo um
   cronômetro ligado. As linhas somem junto com a tarefa. Criada em `0024_time_entries.sql`.
 - `error_groups`: um erro diferente por linha (o registro de erros), lido em `report_errors`.

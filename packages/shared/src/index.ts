@@ -16,6 +16,28 @@ export type { Config } from './config.js';
 export { AppError, appErrorCodes, appErrorStatus } from './errors.js';
 export type { AppErrorCode } from './errors.js';
 export { eventPayloads, eventTypes, isEventType } from './events.js';
+export { IMPORTED_TIMER_NOTE, isAutomaticImport } from './imported-time.js';
+export {
+  ACTIVITY_LOG_ACTIONS,
+  ACTIVITY_LOG_CHANGED_FIELDS,
+  ACTIVITY_LOG_EVENT_TYPES,
+  ACTIVITY_LOG_PAGE_SIZE,
+  ACTIVITY_LOG_SYSTEM_ACTOR,
+  activityLogActionOf,
+  activityLogActions,
+  activityLogDescription,
+  activityLogEntry,
+  activityLogQuery,
+  activityLogResponse,
+} from './activity-log.js';
+export type {
+  ActivityLogAction,
+  ActivityLogDescription,
+  ActivityLogEntry,
+  ActivityLogEventType,
+  ActivityLogQuery,
+  ActivityLogResponse,
+} from './activity-log.js';
 export type { EventPayload, EventType, StoredEvent } from './events.js';
 export { newId } from './ids.js';
 export {
@@ -273,6 +295,7 @@ export { bulkTaskAction, bulkTaskBody, bulkTaskResponse, MAX_BULK_TASKS } from '
 export type { BulkTaskAction, BulkTaskBody, BulkTaskResponse } from './schemas/bulk.js';
 export {
   chainFollowupResponse,
+  chainEnabledBody,
   chainStepsBody,
   followupPlannedAssigneeBody,
   chainTaskResponse,
@@ -290,6 +313,7 @@ export {
   reopenReasonInput,
   reopenReasons,
   nextFollowupResponse,
+  ruleTasksOfferResponse,
   TASK_DESCRIPTION_MAX,
   TASK_ESTIMATE_MAX_MINUTES,
   TASK_NUMBER_MAX,
@@ -319,6 +343,7 @@ export {
 } from './schemas/task.js';
 export type {
   ChainFollowupResponse,
+  ChainEnabledBody,
   ChainStepsBody,
   FollowupPlannedAssigneeBody,
   ChainTaskResponse,
@@ -329,6 +354,7 @@ export type {
   ReopenReason,
   ReopenReasonInput,
   NextFollowupResponse,
+  RuleTasksOfferResponse,
   TaskCardResponse,
   TaskListRowResponse,
   TaskChainResponse,

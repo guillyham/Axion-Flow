@@ -30,6 +30,8 @@ import {
 } from '@rr/api/src/test/helpers.js';
 import type { BoardAutomationBody, StoredEvent } from '@rr/shared';
 import { and, asc, eq, gt } from 'drizzle-orm';
+import { createRuleTasks, ruleOffersFor } from '@rr/api/src/commands/board-automation-offers.js';
+import { userActor } from '@rr/api/src/commands/users.js';
 import { createBoardAutomationHandler } from './board-automations.js';
 import type { EventHandler } from './outbox.js';
 import { createPersonalAutomationHandler } from './personal-automations.js';
@@ -129,8 +131,32 @@ const plan = (number: number, typeId: string, minutes: number | null) =>
   ok('planner', 'PUT', `/tasks/${number}/planned-estimates/${typeId}`, {
     estimateMinutes: minutes,
   });
-const move = (who: Who, number: number, stageId: string) =>
+/** Moves the task as a person would, without answering what the rules ask. */
+const moveOnly = (who: Who, number: number, stageId: string) =>
   ok(who, 'POST', `/tasks/${number}/move`, { stageId });
+
+/**
+ * Moves the task as `who`, who then says Criar to every board rule that asks them (owner,
+ * 2026-12-10: a person's own move asks first), at the handlers' time. A rule that would create
+ * nothing asks nothing: the worker logs why.
+ */
+async function move(who: Who, number: number, stageId: string) {
+  const moved = await moveOnly(who, number, stageId);
+  const [task] = await db.select().from(tasks).where(eq(tasks.id, moved.id));
+  for (const offer of await ruleOffersFor(db, task!, HANDLED_AT)) {
+    const actor = userActor(people()[who]);
+    await createRuleTasks(
+      db,
+      { actor, now: HANDLED_AT },
+      {
+        number,
+        automationId: offer.automationId,
+      },
+    );
+  }
+  return moved;
+}
+const people = () => ({ admin, planner, follower });
 
 /** The events written since the last call, in `seq` order. */
 async function newEvents(): Promise<StoredEvent[]> {
@@ -386,6 +412,44 @@ describe('planning hours on the spec, then delivery', () => {
 
     expect(await createdFrom(other.id)).toEqual([]);
     expect(await runsOf(ruleId)).toEqual([]);
+  });
+});
+
+describe('a person’s own move asks them first', () => {
+  test('the worker creates nothing until they say Criar, and nothing twice after', async () => {
+    const ruleId = await saveRule(spec.boardId, specRule());
+    const source = await specTask('Espera o Criar');
+    await plan(source.number, types.web, 120);
+
+    await moveOnly('planner', source.number, spec.deliveredId);
+    await dispatch();
+
+    expect(await createdFrom(source.id)).toEqual([]);
+    expect(await runsOf(ruleId)).toEqual([]);
+    const actor = userActor(planner);
+    await createRuleTasks(
+      db,
+      { actor, now: HANDLED_AT },
+      { number: source.number, automationId: ruleId },
+    );
+    await dispatch();
+    expect(await createdFrom(source.id)).toHaveLength(1);
+    expect(await runsOf(ruleId)).toMatchObject([{ outcome: 'created' }]);
+  });
+
+  test('a rule that would create nothing still logs why and tells who moved it', async () => {
+    const ruleId = await saveRule(
+      spec.boardId,
+      specRule({ missingEstimatePolicy: 'skip_and_warn' }),
+    );
+    const source = await specTask('Sem horas, sem pergunta');
+
+    await moveOnly('planner', source.number, spec.deliveredId);
+    await dispatch();
+
+    expect(await runsOf(ruleId)).toMatchObject([
+      { outcome: 'skipped', skipReason: 'missing_estimate' },
+    ]);
   });
 });
 

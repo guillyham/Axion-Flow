@@ -1,7 +1,8 @@
 // Which tabs of Configurações a person gets, by the switches of their profile (spec §23), and
-// E-mail (the SMTP gateway), Importar (from another system) and Erros (the error registry) for
-// administrators only (the Administrador profile, never the role alone), as the server decides
-// (`canManageEmailSettings`, `isAdministrator`, `canSeeErrorRegistry`). The
+// E-mail (the SMTP gateway), Importar (from another system), Erros (the error registry) and Log
+// de atividades for administrators only (the Administrador profile, never the role alone), as the
+// server decides (`canManageEmailSettings`, `isAdministrator`, `canSeeErrorRegistry`,
+// `canSeeActivityLog`). The
 // server decides each change (`assertCan` in apps/api/src/commands/permissions.ts); this mirrors
 // it only to show the tabs and the menu item, so nobody is offered a screen whose every change
 // would be refused.
@@ -23,6 +24,7 @@ export const SETTINGS_TABS = [
   'email',
   'imports',
   'errors',
+  'activity',
 ] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
@@ -30,10 +32,12 @@ export type SettingsTab = (typeof SETTINGS_TABS)[number];
  * Tabs no switch gives, only the Administrador profile: they hold secrets or show the system
  * inside.
  */
-type AdminOnlyTab = 'email' | 'imports' | 'errors';
+type AdminOnlyTab = 'email' | 'imports' | 'errors' | 'activity';
+
+const ADMIN_ONLY_TABS: readonly SettingsTab[] = ['email', 'imports', 'errors', 'activity'];
 
 function isAdminOnly(tab: SettingsTab): tab is AdminOnlyTab {
-  return tab === 'email' || tab === 'imports' || tab === 'errors';
+  return ADMIN_ONLY_TABS.includes(tab);
 }
 
 /** A tab shows for anyone with one of its switches. */

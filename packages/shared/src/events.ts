@@ -829,6 +829,11 @@ export const eventPayloads = {
     createdTaskId: id.nullable(),
     targetBoardId: id.nullable(),
     missingTypeIds: z.array(id),
+    /**
+     * Who said Criar, when a person's own move fired the rule and it asked them first (owner,
+     * 2026-12-10); absent for a run nobody was asked about.
+     */
+    confirmedBy: id.optional(),
   }),
 
   /** A type made by hand in the Configurações panel. Entity: the type. */
@@ -1085,6 +1090,11 @@ export const eventPayloads = {
     round: z.number().int().min(2),
     items: z.array(chainItem),
   }),
+  /**
+   * Someone turned the main task's Tarefas encadeadas off or on (owner, 2026-12-10). Off, its
+   * delivery neither offers nor creates the chain's tasks; the steps stay as they were.
+   */
+  'task.chain_enabled_set': z.strictObject({ isEnabled: z.boolean() }),
   /** One person added to the task's assignees (create and edit emit one per person). */
   'task.assigned': z.strictObject({ userId: id }),
   /** One person taken off the task's assignees. */
@@ -1274,6 +1284,9 @@ export const eventPayloads = {
     durationSeconds: recordedSeconds,
     note: z.string().max(TIME_NOTE_MAX).nullable(),
     stageId: id.nullable(),
+    /** A Runrun.it work period's clock times, when the importer brought one (since 2026-12-10). */
+    startedAt: isoDateTime.nullable().optional(),
+    endedAt: isoDateTime.nullable().optional(),
   }),
   /** A manual entry changed: only the fields that did. */
   'time_entry.updated': updated(
@@ -1284,12 +1297,31 @@ export const eventPayloads = {
     },
     { taskId: id, userId: id },
   ),
-  /** A manual entry removed; `before` keeps what it was. */
-  'time_entry.deleted': z.strictObject({
-    taskId: id,
-    userId: id,
-    before: z.strictObject({ workedOn: day, durationSeconds: entrySeconds }),
-  }),
+  /**
+   * A manual entry removed, or an imported one replaced by `pnpm time:reimport` (`source:
+   * 'imported'`, since 2026-12-10); `before` keeps what it was. Only imported totals may be
+   * longer than a day.
+   */
+  'time_entry.deleted': z
+    .strictObject({
+      taskId: id,
+      userId: id,
+      source: z.enum(timeEntrySources).optional(),
+      before: z.strictObject({
+        workedOn: day,
+        durationSeconds: recordedSeconds,
+        startedAt: isoDateTime.nullable().optional(),
+        endedAt: isoDateTime.nullable().optional(),
+        stageId: id.nullable().optional(),
+        note: z.string().max(TIME_NOTE_MAX).nullable().optional(),
+      }),
+    })
+    .refine(
+      (payload) =>
+        payload.source === 'imported' ||
+        entrySeconds.safeParse(payload.before.durationSeconds).success,
+      { error: 'Only an imported entry can have been longer than a day' },
+    ),
 
   'user.day_justified': z.strictObject({
     workedOn: day,

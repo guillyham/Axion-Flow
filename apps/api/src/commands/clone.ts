@@ -187,6 +187,8 @@ export const cloneTask = defineCommand({
       // Like the dates, the estimate is the original's own plan and is not copied (spec §26).
       estimateMinutes: null,
       isOngoing: false,
+      // Tarefas encadeadas start on (chain-switch.ts); the switch is not copied.
+      isChainEnabled: true,
       createdAt: ctx.now,
       updatedAt: ctx.now,
     };

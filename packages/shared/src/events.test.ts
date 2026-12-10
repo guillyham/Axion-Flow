@@ -109,6 +109,7 @@ test('the foundation catalogue has a payload schema for every event type', () =>
       'task.column_rules_bypassed',
       'task.chain_set',
       'task.chain_round_started',
+      'task.chain_enabled_set',
       'followup.created',
       'comment.created',
       'comment.edited',
@@ -821,4 +822,47 @@ test('task.follower_added says when a share made the person a follower', () => {
   expect(eventPayloads['task.follower_added'].parse({ after: { userId }, viaShare: true })).toEqual(
     { after: { userId }, viaShare: true },
   );
+});
+
+test("an imported entry's removal keeps everything it was, even a total longer than a day", () => {
+  const taskId = newId();
+  const userId = newId();
+  const before = {
+    workedOn: '2020-01-02',
+    durationSeconds: 200_000,
+    startedAt: null,
+    endedAt: null,
+    stageId: null,
+    note: null,
+  };
+  expect(
+    eventPayloads['time_entry.deleted'].safeParse({ taskId, userId, source: 'imported', before })
+      .success,
+  ).toBe(true);
+  expect(
+    eventPayloads['time_entry.deleted'].safeParse({ taskId, userId, source: 'manual', before })
+      .success,
+  ).toBe(false);
+  expect(
+    eventPayloads['time_entry.deleted'].safeParse({
+      taskId,
+      userId,
+      before: { workedOn: '2020-01-02', durationSeconds: 3600 },
+    }).success,
+  ).toBe(true);
+});
+
+test("an imported period's addition keeps its clock times", () => {
+  const after = {
+    taskId: newId(),
+    userId: newId(),
+    source: 'imported',
+    workedOn: '2026-03-10',
+    durationSeconds: 1800,
+    note: null,
+    stageId: null,
+    startedAt: '2026-03-10T12:00:00.000Z',
+    endedAt: '2026-03-10T12:40:00.000Z',
+  };
+  expect(eventPayloads['time_entry.added'].safeParse({ after }).success).toBe(true);
 });
