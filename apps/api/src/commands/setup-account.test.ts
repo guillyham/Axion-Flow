@@ -122,6 +122,28 @@ describe('the setup account', () => {
     });
   });
 
+  // Regression (permissions review, 2026-12-10): the setup account is Administrador on paper only,
+  // so it never counts as the administrator who remains.
+  test('cannot leave itself as the only administrator: the company’s own one stays', async () => {
+    const [dona] = await db.select().from(users).where(eq(users.username, owner.username));
+    const [company] = await db.select().from(companies);
+    const memberProfileId = await builtInProfileId(db, company!.id, 'member');
+
+    const deactivated = await call(setupCookie, 'PATCH', `/users/${dona!.id}`, {
+      isActive: false,
+    });
+    const rebound = await call(setupCookie, 'PATCH', `/users/${dona!.id}`, {
+      profileId: memberProfileId,
+    });
+
+    for (const res of [deactivated, rebound]) {
+      expect(res.statusCode, res.body).toBe(422);
+      expect(res.json().error.code).toBe('last_administrator');
+    }
+    const [after] = await db.select().from(users).where(eq(users.id, dona!.id));
+    expect(after).toMatchObject({ isActive: true, profileId: administratorProfileId });
+  });
+
   test('nobody else is ever deleted, and a member may not delete', async () => {
     const ownerCookie = await loginAs(t.app, owner);
     const [dona] = await db.select().from(users).where(eq(users.username, 'dona'));

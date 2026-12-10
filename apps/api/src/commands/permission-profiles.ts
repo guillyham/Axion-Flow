@@ -336,7 +336,9 @@ export const deletePermissionProfile = defineCommand({
 /**
  * Throws `last_administrator` when moving `leaving` (people now on the Administrador profile)
  * would leave the company with nobody on it (spec §23). Locks everyone on it first, so two binds
- * at once cannot each move "the other" last one.
+ * at once cannot each move "the other" last one. Bots and the installer's setup account do not
+ * count: they are on the profile without its powers (`permissionsOfUser`), so neither can be the
+ * administrator who remains.
  */
 export async function assertAdministratorRemains(
   tx: Tx,
@@ -352,6 +354,7 @@ export async function assertAdministratorRemains(
         eq(users.profileId, administratorProfileId),
         eq(users.isActive, true),
         eq(users.isBot, false),
+        eq(users.isSetupAccount, false),
       ),
     )
     .for('update');
