@@ -108,20 +108,15 @@ export function ProjectsList({
           onChange={(columns) => update({ projectListColumns: columns }, { immediate: true })}
         />
       </div>
-      {list.isPending && (
-        <p className="visually-hidden" role="status">
-          {t('projects.loading')}
-        </p>
-      )}
+      {list.isPending && <p className="notice">{t('projects.loading')}</p>}
       {list.isError && (
         <p className="error-text" role="alert">
           {t('app.error')}
         </p>
       )}
-      {/* Drawn at once, with grey rows until the page comes; left out only when it failed. */}
-      {(page !== undefined || !list.isError) && (
+      {page && (
         <ProjectsTable
-          projects={page?.items}
+          projects={page.items}
           shown={shown}
           sort={{ sort: view.sort, direction: view.direction }}
           onSort={(sort) => show(sort)}

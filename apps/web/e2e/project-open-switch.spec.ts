@@ -1,10 +1,9 @@
 // Todos os projetos (owner request 2026-12-10): the Aberto column is a switch per row, on while the
 // project is open. Flipping it closes or reopens the project in place through the request
 // Configurações sends; a refusal puts it back and says why; people without the "clientes e
-// projetos" switch see the state on a disabled one. And the table is drawn at once, with grey
-// rows, while its page is on its way. The projects are made once, through the API, with a word
-// ("Interruptor") no other spec uses.
-import { expect, test, type Page, type Route } from '@playwright/test';
+// projetos" switch see the state on a disabled one. The project is made once, through the API,
+// with a word ("Interruptor") no other spec uses.
+import { expect, test, type Page } from '@playwright/test';
 import { lowContrast } from './support/contrast.js';
 import { getJson, logIn, postJson, seed } from './support/session.js';
 
@@ -124,28 +123,4 @@ test('someone without the clientes e projetos switch sees the state but cannot f
   const toggle = openSwitch(page);
   await expect(toggle).toBeChecked();
   await expect(toggle).toBeDisabled();
-});
-
-test('the table shows its headers and grey rows while the projects are on their way', async ({
-  page,
-}) => {
-  const held: Route[] = [];
-  let isReleased = false;
-  await page.route('**/api/v1/projects/summaries?**', (route) =>
-    isReleased ? route.continue() : void held.push(route),
-  );
-  await page.goto(`/projetos?search=${encodeURIComponent(SEARCH)}`);
-
-  const table = page.getByRole('table');
-  await expect(table).toHaveAttribute('aria-busy', 'true');
-  await expect(page.getByRole('columnheader', { name: 'Aberto' })).toBeVisible();
-  await expect(table.locator('tbody tr.list-table__row--placeholder').first()).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'Carregando projetos…' })).toHaveCount(1);
-  await expect(table).not.toContainText('Nenhum projeto encontrado.');
-
-  isReleased = true;
-  for (const route of held.splice(0)) await route.continue();
-  await expect(openSwitch(page)).toBeVisible();
-  await expect(table.locator('.list-table__row--placeholder')).toHaveCount(0);
-  await expect(table).not.toHaveAttribute('aria-busy', 'true');
 });

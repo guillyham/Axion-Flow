@@ -1,14 +1,12 @@
 // The table of Todos os projetos (and of a client's page): one row per project, the columns the
 // person chose (the eye; a default set until they choose), every one sortable, the name a link to the
 // project's page. A closed project's row is dimmed (it stays readable, and its link works). Aberto
-// is a switch that opens or closes the project in place (ProjectOpenSwitch.tsx). Until the page
-// comes, the table is drawn with grey rows (ListPlaceholderRows.tsx).
+// is a switch that opens or closes the project in place (ProjectOpenSwitch.tsx).
 import { projectSortKeys, type ProjectSortKey, type ProjectSummaryResponse } from '@rr/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityCell } from '../lists/Bars.js';
 import { formatDay, formatMomentDay } from '../lists/listDates.js';
-import { ListPlaceholderRows } from '../lists/ListPlaceholderRows.js';
 import { SortableHeader, type SortState } from '../lists/SortableHeader.js';
 import { isTotalColumn, TotalCell } from '../lists/TotalCell.js';
 import { ProjectOpenSwitch } from './ProjectOpenSwitch.js';
@@ -25,8 +23,7 @@ export function ProjectsTable({
   onSort,
   canEdit,
 }: {
-  /** The page's projects; undefined while it is on its way. */
-  projects: readonly ProjectSummaryResponse[] | undefined;
+  projects: readonly ProjectSummaryResponse[];
   /** The chosen columns besides the name. */
   shown: readonly ProjectSortKey[];
   sort: SortState<ProjectSortKey>;
@@ -38,7 +35,7 @@ export function ProjectsTable({
   const columns = PROJECT_COLUMNS.filter((column) => column === 'name' || shown.includes(column));
   return (
     <div className="list-table-scroll">
-      <table className="list-table projects-table" aria-busy={projects === undefined || undefined}>
+      <table className="list-table projects-table">
         <thead>
           <tr>
             {columns.map((column) => (
@@ -54,15 +51,14 @@ export function ProjectsTable({
           </tr>
         </thead>
         <tbody>
-          {projects === undefined && <ListPlaceholderRows columnCount={columns.length} />}
-          {projects?.length === 0 && (
+          {projects.length === 0 && (
             <tr>
               <td colSpan={columns.length} className="list-table__empty">
                 {t('projects.empty')}
               </td>
             </tr>
           )}
-          {projects?.map((project) => (
+          {projects.map((project) => (
             <tr
               key={project.id}
               className="list-table__row"
@@ -93,8 +89,7 @@ function ProjectCell({
   const { t } = useTranslation();
   if (isTotalColumn(column)) {
     // A total column just chosen in the eye: its figures come with the next page.
-    if (project.totals === undefined)
-      return <span className="skeleton skeleton--line skeleton--short" />;
+    if (project.totals === undefined) return null;
     return <TotalCell column={column} totals={project.totals} />;
   }
   switch (column) {

@@ -1385,6 +1385,11 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   Equipes precisam de cada tarefa (empresa, quadro, número, urgência, prazo e estimativa), e assim
   as tarefas abertas são achadas pelas suas etapas sem ler a tabela inteira. Não mudam nada no que
   as planilhas leem. Criados em `0011_equipes_open_work_indexes.sql`.
+- `tasks_project_totals_idx`: um índice (não uma coluna) para Todos os clientes e Todos os
+  projetos. Guarda, por projeto, o que os totais de uma página somam de cada tarefa (etapa,
+  estimativa) e o que a visibilidade confere (empresa, quadro, código), e assim os totais saem do
+  índice sem ler do disco as tarefas dos projetos da página, espalhadas pela tabela inteira. Não
+  muda nada no que as planilhas leem. Criado em `0012_project_client_totals_index.sql`.
 - `tasks.created_from_task_number`: o número da tarefa de onde esta foi criada. Fica quando
   aquela tarefa é apagada (`created_from_task_id` fica vazio). Aparece em `report_tasks`.
 - `tasks.entered_stage_at` (UTC): quando a tarefa entrou na etapa em que está (ao ser criada, ou

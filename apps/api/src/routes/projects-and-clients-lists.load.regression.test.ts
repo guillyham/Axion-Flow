@@ -1,14 +1,18 @@
-// Load: Empresa › Todos os projetos after a big import. The owner's installation (760 projects,
-// about 61,000 tasks, years of time) took long to show the list (owner, 2026-12-10). This builds a
+// Load: Empresa › Todos os projetos and Todos os clientes after a big import. The owner's
+// installation (760 projects, about 61,000 tasks, years of time) took long to show both lists
+// (owner, 2026-12-10). This builds a
 // company like it, made up, with the scale generator: 760 projects on 190 clients, a few of them
 // holding thousands of tasks and most a few dozen, a third closed, 61,000 tasks over five years and
 // 155,000 time entries. It times what the screen sends, as an administrator, a team manager and a
 // member, against budgets that keep it from slowing down again, and prints what it measured
 // (docs/reports/2026-12-10-projects-load.md). That the answers did not change: the `totals=without`
-// tests in project-pages.test.ts, and the report's before/after comparison on this data.
+// tests in project-pages.test.ts, the client tests in company-lists.test.ts, and the report's
+// before/after comparison on this data.
 import { userActor } from '../commands/users.js';
+import { clientSummaries } from '../company-lists/client-summaries.js';
+import { totalsOfGroups } from '../company-lists/work-totals.js';
 import { projectSummaries } from '../projects/project-summaries.js';
-import { projectSummaryQuery } from '@rr/shared';
+import { clientSummaryQuery, projectSummaryQuery } from '@rr/shared';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { buildTestApp, loginAs, type TestApp } from '../test/helpers.js';
 import { tableRowsReadBy } from '../test/plan-reads.js';
@@ -40,12 +44,16 @@ const TRIES = 5;
 // Budgets, in milliseconds, well above what a developer machine measures (docs/reports/
 // 2026-12-10-projects-load.md: what the screen sends in 40–60 ms; before, 195–240, most of it
 // adding up every task of the page's projects for totals the default columns do not show). A list
-// with a total column still adds them up: 185–315 ms, sorted by one 375–460. Reading the page's
-// tasks again for the screen is what the plan test below catches, whatever the machine.
+// with a total column still adds them up: 140–150 ms, sorted by one 240–310. Todos os clientes
+// shows its totals by default: 100–130 ms a page (before migration 0012, 190–240), sorted by a
+// total 160–230 (before, 285–400). Reading the page's tasks, or their rows, again is what the plan
+// tests below catch, whatever the machine.
 /** The page as the screen asks for it with the default columns (no totals). */
 const SCREEN_MS = 200;
 /** The page with every row's totals, when a total column is shown. */
 const WITH_TOTALS_MS = 800;
+/** Todos os clientes' page: its default columns show every client's totals. */
+const CLIENTS_PAGE_MS = 600;
 /** Sorted by a total, which adds up every task of the company. */
 const SORTED_BY_TOTAL_MS = 1_000;
 
@@ -139,6 +147,59 @@ describe.each(['admin', 'manager', 'member'] as const)('Todos os projetos, as %s
     for (const row of rows) expect(row.ms, row.request).toBeLessThan(row.budgetMs);
   });
 });
+
+describe.each(['admin', 'manager', 'member'] as const)('Todos os clientes, as %s', (who) => {
+  test('each page stays within its budget', async () => {
+    const requests = [
+      { path: '/clients/summaries', budgetMs: CLIENTS_PAGE_MS },
+      { path: '/clients/summaries?page=5', budgetMs: CLIENTS_PAGE_MS },
+      { path: '/clients/summaries?filter=active', budgetMs: CLIENTS_PAGE_MS },
+      { path: '/clients/summaries?sort=name&direction=asc', budgetMs: CLIENTS_PAGE_MS },
+      { path: '/clients/summaries?sort=remainingHours', budgetMs: SORTED_BY_TOTAL_MS },
+      { path: '/clients/summaries?sort=totalTasks', budgetMs: SORTED_BY_TOTAL_MS },
+    ];
+    const rows: { request: string; ms: number; kb: number; budgetMs: number }[] = [];
+    for (const { path, budgetMs } of requests) {
+      rows.push({ request: `GET ${path}`, budgetMs, ...(await timed(cookies[who], path)) });
+    }
+
+    print(`
+${who}, clients:`);
+    for (const row of rows) {
+      const ms = `${String(row.ms).padStart(6)} ms`;
+      print(
+        `  ${row.request.padEnd(52)} ${ms} ${String(row.kb).padStart(5)} KB  (at most ${row.budgetMs} ms)`,
+      );
+    }
+    for (const row of rows) expect(row.ms, row.request).toBeLessThan(row.budgetMs);
+  });
+});
+
+test.each(['admin', 'member'] as const)(
+  "Todos os clientes adds up its page's tasks from an index, not from the tasks' rows, as %s",
+  async (who) => {
+    const persona = world.personas[who];
+    const actor = userActor({ id: persona.id, companyId: world.companyId, role: who });
+    const now = new Date();
+    // The clients with the most tasks: their totals are the most to add up.
+    const busiest = await clientSummaries(
+      t.db,
+      actor,
+      clientSummaryQuery.parse({ sort: 'totalTasks' }),
+      'America/Sao_Paulo',
+      now,
+    );
+    const clientIds = busiest.items.map((client) => client.id);
+
+    const read = await tableRowsReadBy(t.db, 'tasks', () =>
+      totalsOfGroups(t.db, actor, 'client', clientIds),
+    );
+
+    // Before migration 0012 the busiest page read about 16,000 tasks' rows (a member's, 31,000),
+    // scattered over the whole table, for their project, stage and estimate.
+    expect(read).toBe(0);
+  },
+);
 
 test("the screen's page reads one task per entry of Atividade's days, not the page's tasks", async () => {
   const persona = world.personas.admin;
