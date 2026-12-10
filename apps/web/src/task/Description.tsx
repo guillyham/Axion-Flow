@@ -52,7 +52,7 @@ function saveNow(timer: RefObject<number | undefined>, pending: RefObject<Unsave
   }
 }
 
-/** "#64211 Mudanças na fatura": the expanded editor's heading, as much of it as is known. */
+/** The task's number and title: the expanded editor's heading, as much of it as is known. */
 function expandedTitle(taskNumber: number | undefined, title: string | undefined) {
   const parts = [taskNumber === undefined ? null : `#${taskNumber}`, title ?? null];
   const known = parts.filter((part) => part !== null);

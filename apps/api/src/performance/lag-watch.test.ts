@@ -14,12 +14,15 @@ const calm: ServerReading = {
   memoryMb: 300,
 };
 
+/** The request the last watched app started to answer. */
+let running: string | null = null;
 const closing: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const close of closing.splice(0)) await close();
 });
 
 async function watchedApp(options: Partial<LagWatchOptions> = {}) {
+  running = null;
   const entries: LagEntry[] = [];
   const app = Fastify();
   const watch = watchForLag(app, {
@@ -32,6 +35,7 @@ async function watchedApp(options: Partial<LagWatchOptions> = {}) {
     ...options,
   });
   app.get('/tasks/:number', async (request) => {
+    running = request.url;
     const { wait: ms } = request.query as { wait?: string };
     await wait(Number(ms ?? 0));
     return {};
@@ -109,8 +113,16 @@ test('a request still running past the limit is logged while it runs', async () 
 test('a browser that gives up waiting is logged, and its request no longer counts as running', async () => {
   const { app, watch, entries } = await watchedApp();
   const address = await app.listen({ host: '127.0.0.1', port: 0 });
-  await fetch(`${address}/tasks/9?wait=400`, { signal: AbortSignal.timeout(120) }).catch(() => {});
-  await expect.poll(() => entries).toMatchObject([{ kind: 'abandoned_request', path: '/tasks/9' }]);
+  const browser = new AbortController();
+  const answer = fetch(`${address}/tasks/9?wait=2000`, { signal: browser.signal }).catch(() => {});
+  // Gives up only once the server has been at it past the limit, however busy this machine is.
+  await expect.poll(() => running).toBe('/tasks/9?wait=2000');
+  await wait(100);
+  browser.abort();
+  await answer;
+  await expect
+    .poll(() => entries, { timeout: 5000 })
+    .toMatchObject([{ kind: 'abandoned_request', path: '/tasks/9' }]);
 
   await watch.sample();
   expect(entries).toHaveLength(1);
