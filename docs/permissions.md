@@ -64,7 +64,7 @@ that only guards an action needs nothing more there.
 | Switch | Label | G | M | C | Allows | API | Live | Web |
 |---|---|---|---|---|---|---|---|---|
 | `tasks.create` | Criar tarefas | ✓ | ✓ | | New tasks, clones, follow-ups; a board rule that creates a task as the person | `tasks.create`, `tasks.clone`, `followups.create` | n/a | hides Nova tarefa |
-| `tasks.edit` | Editar tarefas (as próprias / sua equipe / todas; G and M: todas) | ✓ | ✓ | | Every write on a task within reach: fields, tags, assignees, move, deliver, files, chain steps, bulk. Own: created by or assigned to the person; team: its creator or an assignee shares a team with them (`commands/reach.ts`). Posting a comment asks it on the task, a followed task counting as own; editing one's own comment asks it at any reach | `assertCanWriteTask` (`task-write-access.ts`) | n/a | server's `task.canEdit` |
+| `tasks.edit` | Editar tarefas (as próprias / sua equipe / todas; G and M: todas) | ✓ | ✓ | | Every write on a task within reach: fields, tags, assignees, move, deliver, files, chain steps and switch, Criar for a board rule that waits, bulk. Own: created by or assigned to the person; team: its creator or an assignee shares a team with them (`commands/reach.ts`). Posting a comment asks it on the task, a followed task counting as own; editing one's own comment asks it at any reach | `assertCanWriteTask` (`task-write-access.ts`) | n/a | server's `task.canEdit` |
 | `tasks.delete` | Excluir tarefas (as próprias / sua equipe / todas; G and M: todas) | ✓ | ✓ | | Delete a task within reach, alone or in bulk (up to 500; bulk also needs Editar tarefas at some reach; tasks out of reach are refused one by one) | `tasks.delete`, `POST /tasks/bulk` | `task.deleted` | server's `task.canDelete` |
 | `tasks.reopen` | Reabrir tarefas entregues | ✓ | ✓ | | Move a delivered task back; also needs being assigned to it (administrators need not) | `tasks.move`, `assertCanReopenTask` | n/a | hides Reabrir |
 | `tasks.move_outside_membership` | Mover tarefas em quadros dos quais não participa | ✓ | ✓ | | Move tasks on a board the person sees but is not a member of | `tasks.move` | n/a | not checked: the 403 is shown |
@@ -211,12 +211,13 @@ Each has a test that failed before the fix.
 - **Custom reports read every company.** The `report_*` views are not filtered by company. An
   installation has one company today, so nothing leaks now; it would matter if one ever held two.
 
-### The activity log (being built in another session)
+### The activity log
 
-`events` is the company's whole history, boards out of anyone's sight included, so it should be
-gated like Erros and E-mail: administrators only (`adminOnlyScope`, 404 to everyone else). If the
-owner wants to delegate it, it needs a switch of its own in Integrações e relatórios whose hint
-says it shows the whole company, as `reports.custom` does; no existing switch fits.
+Configurações › Log de atividades reads the company's whole history, boards out of anyone's sight
+included, so it is gated like Erros and E-mail: administrators only (`canSeeActivityLog`, 404 to
+everyone else). If the owner wants to delegate it, it needs a switch of its own in Integrações e
+relatórios whose hint says it shows the whole company, as `reports.custom` does; no existing
+switch fits.
 
 ## Proposed nested limits
 

@@ -1,4 +1,5 @@
-// `report_activity_log` (0018_activity_log.sql, docs/database.md): Configurações › Log de
+// `report_activity_log` (0018_activity_log.sql, and 0020_permission_reach.sql for the reasons a day
+// is justified with; docs/database.md): Configurações › Log de
 // atividades for spreadsheets, one row per thing done to the company, read the way a spreadsheet
 // reads it, as plain values. Its Ação must be the screen's (apps/web/src/i18n/pt-BR.json).
 import { readFileSync } from 'node:fs';
@@ -83,6 +84,9 @@ function payloadFor(type: ActivityLogEventType): unknown {
   if (type === 'user.updated') return { before: { isActive: true }, after: { isActive: false } };
   if (type === 'board.stage_updated') {
     return { stageId: newId(), before: { name: 'A' }, after: { name: 'B' } };
+  }
+  if (type === 'justification_reason.updated') {
+    return { before: { isArchived: false }, after: { isArchived: true } };
   }
   return { after: { name: 'Algo' } };
 }

@@ -58,6 +58,10 @@ export const peopleSentences: SentenceBuilders<PeopleTypes> = {
 
   'permission_profile.updated': (payload, context) => {
     const changed = changedFields(payload);
+    // The system, once, as the first version with reaches started (convert-profiles-to-reaches.ts).
+    if (payload.reason === 'reach_conversion') {
+      return sentence('profileConverted', { profile: context.name('profile', context.entityId) });
+    }
     if (changed.has('name')) {
       return sentence('profileRenamed', {
         from: payload.before.name ?? null,
@@ -66,6 +70,7 @@ export const peopleSentences: SentenceBuilders<PeopleTypes> = {
     }
     const profile = context.name('profile', context.entityId);
     if (changed.has('grants')) return sentence('profileGrantsChanged', { profile });
+    if (changed.has('reaches')) return sentence('profileReachesChanged', { profile });
     return sentence('profileDescribed', { profile });
   },
 

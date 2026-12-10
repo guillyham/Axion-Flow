@@ -1,6 +1,6 @@
-// What the activity log says about the company's lists (projects, clients, task types, tags),
-// its settings and calendar, integrations, custom reports, and what the Runrun.it importer
-// brought in.
+// What the activity log says about the company's lists (projects, clients, task types, tags and
+// the reasons a day is justified with), its settings and calendar, integrations, custom reports,
+// and what the Runrun.it importer brought in.
 import type { EventPayload } from '@rr/shared';
 import {
   changedFields,
@@ -20,6 +20,8 @@ type CompanyTypes =
   | 'task_type.updated'
   | 'tag.created'
   | 'tag.updated'
+  | 'justification_reason.created'
+  | 'justification_reason.updated'
   | 'company.created'
   | 'company.updated'
   | 'company.holiday_added'
@@ -51,7 +53,7 @@ type ListItemKeys = {
   edited: string;
 };
 
-/** A project, client, type or tag changed: renamed, a flag switched, or something else. */
+/** A project, client, type, tag or reason changed: renamed, a flag switched, or something else. */
 function listItemChange(
   payload: { before: { name?: string }; after: Record<string, unknown> & { name?: string } },
   /** The item's name now, asked only when the sentence names it (a rename carries both). */
@@ -131,6 +133,16 @@ export const companySentences: SentenceBuilders<CompanyTypes> = {
       renamed: 'tagRenamed',
       flags: [['isArchived', 'tagArchived', 'tagRestored']],
       edited: 'tagEdited',
+    }),
+
+  'justification_reason.created': ({ after }) =>
+    sentence('justificationReasonCreated', { name: after.name }),
+
+  'justification_reason.updated': (payload, context) =>
+    listItemChange(payload, () => context.name('justificationReason', context.entityId), {
+      renamed: 'justificationReasonRenamed',
+      flags: [['isArchived', 'justificationReasonArchived', 'justificationReasonRestored']],
+      edited: 'justificationReasonEdited',
     }),
 
   'company.created': ({ after }) => sentence('companyCreated', { name: after.name }),

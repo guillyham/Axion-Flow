@@ -13,6 +13,7 @@ export const nameKinds = [
   'client',
   'profile',
   'tag',
+  'justificationReason',
   'webhook',
   'apiToken',
   'customReport',

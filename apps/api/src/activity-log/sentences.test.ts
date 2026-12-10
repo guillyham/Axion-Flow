@@ -221,6 +221,14 @@ const SAMPLES: Record<ActivityLogEventType, { entityId: string; payload: unknown
     entityId: newId(),
     payload: { before: { name: 'VIP' }, after: { name: 'Cliente VIP' } },
   },
+  'justification_reason.created': {
+    entityId: newId(),
+    payload: { after: { name: 'Atestado médico', position: 1, isArchived: false } },
+  },
+  'justification_reason.updated': {
+    entityId: newId(),
+    payload: { before: { isArchived: false }, after: { isArchived: true } },
+  },
   'company.created': {
     entityId: newId(),
     payload: { after: { name: 'Empresa', timezone: 'America/Sao_Paulo' } },
@@ -363,6 +371,42 @@ describe('activity log sentences', () => {
       key: 'profileAssigned',
       values: { profile: 'Gestor', person: 'Ana Souza' },
     });
+  });
+
+  const names = { name: () => 'Financeiro' };
+  const profileChange = (payload: object) => {
+    const type = 'permission_profile.updated' as const;
+    eventPayloads[type].parse(payload);
+    return describeActivity({ type, entityId: profileId, payload }, names);
+  };
+
+  test('a profile whose reach alone changed says so, not that it was described again', () => {
+    const description = profileChange({
+      before: { reaches: { 'tasks.edit': 'all' } },
+      after: { reaches: { 'tasks.edit': 'team' } },
+    });
+
+    expect(description).toEqual({
+      key: 'profileReachesChanged',
+      values: { profile: 'Financeiro' },
+    });
+  });
+
+  test('a profile the system converted to reaches says so, whatever the conversion changed', () => {
+    const replacedSwitch = profileChange({
+      reason: 'reach_conversion',
+      before: { grants: ['tasks.edit_others'], reaches: {} },
+      after: { grants: ['tasks.edit'], reaches: { 'tasks.edit': 'all' } },
+    });
+    const reachAlone = profileChange({
+      reason: 'reach_conversion',
+      before: { reaches: {} },
+      after: { reaches: { 'tasks.delete': 'all' } },
+    });
+
+    const converted = { key: 'profileConverted', values: { profile: 'Financeiro' } };
+    expect(replacedSwitch).toEqual(converted);
+    expect(reachAlone).toEqual(converted);
   });
 
   test('a stage created names the stage and the board, as Runrun.it did', () => {

@@ -13,10 +13,11 @@ import { retiredChainFolder } from './retired-chain.js';
 /**
  * The last migration a release shipped. Installations upgrade from it in place, so it and the
  * ones before it are never edited, and later migrations may change what they created. Move it
- * to the release's last migration when a release ships. The baseline counts as shipped: the
- * databases created before the squash reach exactly its schema.
+ * to the release's last migration when a release ships. It is main's last migration before the
+ * permission reaches: installations are updated from main, so one may have run any of these, and
+ * 0020 rebuilds the activity log's view instead of editing 0018.
  */
-const LAST_RELEASED_MIGRATION = '0000_baseline';
+const LAST_RELEASED_MIGRATION = '0019_imported_negative_time';
 
 function migrationsIn(folder: string): MigrationSource[] {
   const journal = JSON.parse(readFileSync(join(folder, 'meta', '_journal.json'), 'utf8')) as {

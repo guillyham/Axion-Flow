@@ -11,6 +11,7 @@ import {
   customReports,
   events,
   holidays,
+  justificationReasons,
   permissionProfiles,
   projects,
   tags,
@@ -54,6 +55,12 @@ const NAME_TABLES: Record<NameKind, NameTable> = {
     companyId: permissionProfiles.companyId,
   },
   tag: { table: tags, id: tags.id, name: tags.name, companyId: tags.companyId },
+  justificationReason: {
+    table: justificationReasons,
+    id: justificationReasons.id,
+    name: justificationReasons.name,
+    companyId: justificationReasons.companyId,
+  },
   webhook: { table: webhooks, id: webhooks.id, name: webhooks.name, companyId: webhooks.companyId },
   apiToken: {
     table: apiTokens,
@@ -109,6 +116,7 @@ const NAMING_EVENTS: Record<NameKind, readonly EventType[]> = {
     'permission_profile.deleted',
   ],
   tag: ['tag.created', 'tag.updated'],
+  justificationReason: ['justification_reason.created', 'justification_reason.updated'],
   webhook: ['webhook.created', 'webhook.updated'],
   apiToken: ['api_token.created'],
   customReport: ['custom_report.created', 'custom_report.updated', 'custom_report.deleted'],

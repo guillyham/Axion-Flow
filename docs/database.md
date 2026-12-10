@@ -1188,7 +1188,7 @@ empresa, não o trabalho do dia a dia nas tarefas (esse fica em `report_task_his
 pessoas criadas, desativadas, reativadas, renomeadas ou apagadas, perfis dados a alguém, senhas
 redefinidas; perfis de permissão; equipes e quem entra ou sai delas (e como líder); tarefas
 apagadas; quadros, suas etapas e quem os vê; regras de colunas, tarefas encadeadas e automações;
-projetos, clientes, tipos de tarefa e tags; feriados da empresa, e-mail, webhooks, tokens e
+projetos, clientes, tipos de tarefa, tags e motivos de justificativa; feriados da empresa, e-mail, webhooks, tokens e
 credenciais de API; relatórios personalizados; e o que a importação do Runrun.it trouxe (pessoas,
 equipes, clientes, projetos, quadros, etapas e tipos; nunca as tarefas e comentários, que são
 milhares a cada importação). Vem da tabela `events`, que guarda para sempre tudo o que aconteceu.
@@ -1198,15 +1198,15 @@ milhares a cada importação). Vem da tabela `events`, que guarda para sempre tu
 | `happened_at`    | Quando aconteceu, no fuso da empresa.                                                                                         |
 | `done_by`        | Quem fez: o nome da pessoa (ou do bot), "Token: …" (uma integração), "Importação do Runrun.it", "Regra automática" ou "Sistema" (correções feitas pelo próprio sistema). |
 | `action`         | A Ação, como a tela a mostra: "Criação de usuário", "Alteração de usuário", "Apagar tarefa", "Criação de etapa", "Regras e automações", "Configurações da empresa", "Importação do Runrun.it"… |
-| `subject`        | Sobre o que foi: a pessoa, equipe, quadro, projeto, cliente, tipo, tag, perfil, webhook, token ou relatório, pelo nome de hoje; se já foi apagado, pelo nome que tinha. Uma tarefa apagada aparece como "#64246 - título". Para uma etapa, regra ou feriado, é o quadro ou a empresa. |
+| `subject`        | Sobre o que foi: a pessoa, equipe, quadro, projeto, cliente, tipo, tag, motivo de justificativa, perfil, webhook, token ou relatório, pelo nome de hoje; se já foi apagado, pelo nome que tinha. Uma tarefa apagada aparece como "#64246 - título". Para uma etapa, regra ou feriado, é o quadro ou a empresa. |
 | `detail_name`    | O nome da etapa, da automação ou do feriado, quando é disso que se trata; vazio nos outros casos.                             |
 | `company_name`   | A empresa.                                                                                                                    |
 | `event_type`     | O nome técnico do acontecimento (`board.stage_created`…), para quem precisar.                                                 |
 | `event_sequence` | A ordem em que foi gravado: ordene por esta coluna para ver a sequência exata.                                                |
 | `event_id`, `entity_id`, `actor_id`, `company_id` | Códigos para juntar com outras visões (`entity_id` é o código daquilo que mudou; `actor_id`, o da pessoa quando foi uma pessoa). |
 
-Uma mudança de idioma ou fuso da própria pessoa (Meu perfil) e uma coluna arrastada para outro
-lugar não entram: não são administração. A lista de acontecimentos que entram está em
+Uma mudança de idioma ou fuso da própria pessoa (Meu perfil), uma coluna arrastada para outro
+lugar e um motivo de justificativa mudado de ordem não entram: não são administração. A lista de acontecimentos que entram está em
 `packages/shared/src/activity-log.ts`.
 
 ### `report_custom_reports` — uma linha por relatório personalizado salvo
@@ -1533,7 +1533,8 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
 - `events_activity_log_idx`: um índice (não uma coluna) dos eventos que o Log de atividades
   lista, por empresa e data. Com ele cada página do log e o seu total leem só esses eventos, e
   não todo o histórico das tarefas. Não muda nada no que as planilhas leem. Criado em
-  `0018_activity_log.sql`.
+  `0018_activity_log.sql` e refeito em `0020_permission_reach.sql`, com os motivos de
+  justificativa.
 - `task_assignees_user_task_idx`, `task_followers_user_task_idx`, `tasks_id_stage_idx` e
   `tasks_created_by_stage_idx`: índices (não colunas) com que o Eu acha as tarefas abertas de uma
   pessoa (para mim, que criei, que sigo) sem ler do disco cada tarefa já entregue que ela teve.

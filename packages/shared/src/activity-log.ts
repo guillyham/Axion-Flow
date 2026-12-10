@@ -4,10 +4,11 @@
 //
 // The log lists administrative and destructive actions, never the daily work on tasks (moves,
 // edits, comments, time): people, profiles and teams; deleted tasks; boards, stages and access;
-// rules and automations; projects, clients, types and tags; company settings and integrations;
-// custom reports; and what the Runrun.it importer brought in. Of the importer's events it lists
-// the company's lists (people, teams, clients, projects, boards, stages, types), never the
-// tasks and comments, which are thousands per run and would bury everything else.
+// rules and automations; projects, clients, types, tags and the reasons a day is justified with;
+// company settings and integrations; custom reports; and what the Runrun.it importer brought in.
+// Of the importer's events it lists the company's lists (people, teams, clients, projects, boards,
+// stages, types), never the tasks and comments, which are thousands per run and would bury
+// everything else.
 //
 // Left out on purpose: the board work an ordinary member does all day (sprint participants, the
 // Organizar coluna order), personal settings (preferences, favourites, schedules, time off,
@@ -62,6 +63,8 @@ export const ACTIVITY_LOG_ACTIONS = {
   taskTypeChanged: ['task_type.updated'],
   tagCreated: ['tag.created'],
   tagChanged: ['tag.updated'],
+  justificationReasonCreated: ['justification_reason.created'],
+  justificationReasonChanged: ['justification_reason.updated'],
   companyChanged: [
     'company.created',
     'company.updated',
@@ -101,12 +104,14 @@ export const ACTIVITY_LOG_EVENT_TYPES: readonly ActivityLogEventType[] =
 
 /**
  * Types listed only when one of these fields changed. `user.updated` is also a person's own
- * language or time zone (Meu perfil), and `board.stage_updated` also a column dragged to another
- * place: neither is an administrative change.
+ * language or time zone (Meu perfil), `board.stage_updated` also a column dragged to another
+ * place, and `justification_reason.updated` also a reason moved in the list (one event per reason
+ * that moved): none is an administrative change.
  */
 export const ACTIVITY_LOG_CHANGED_FIELDS: Partial<Record<EventType, readonly string[]>> = {
   'user.updated': ['name', 'username', 'email', 'isActive'],
   'board.stage_updated': ['name', 'timeBehaviour', 'isAborted', 'isOrganizedAutomatically'],
+  'justification_reason.updated': ['name', 'isArchived'],
 };
 
 /** The Ação an event type is listed under; undefined for a type the log does not list. */

@@ -8,6 +8,11 @@ import { deleteBoard } from '../commands/board-admin.js';
 import { createBoard, createStage } from '../commands/boards.js';
 import { executeCommand } from '../commands/bus.js';
 import { deleteTask } from '../commands/task-delete.js';
+import {
+  createJustificationReason,
+  orderJustificationReasons,
+  updateJustificationReason,
+} from '../commands/justification-reasons.js';
 import { createTask } from '../commands/tasks.js';
 import { addTeamMember, createTeam } from '../commands/teams.js';
 import { updateUser } from '../commands/user-edit.js';
@@ -103,6 +108,35 @@ describe('GET /activity-log', () => {
       expect(JSON.stringify(item.description.values)).not.toMatch(ULID);
       expect(String(item.actor.name)).not.toMatch(ULID);
     }
+  });
+
+  test('lists the reasons a day is justified with, but not each one moved in the list', async () => {
+    const add = async (name: string) =>
+      (await executeCommand(db, as(admin), createJustificationReason, { name })).result.id;
+    const medical = await add('Atestado médico');
+    const training = await add('Treinamento');
+    await executeCommand(db, as(admin), orderJustificationReasons, {
+      reasonIds: [training, medical],
+    });
+    await executeCommand(db, as(admin), updateJustificationReason, {
+      id: medical,
+      changes: { name: 'Atestado' },
+    });
+    await executeCommand(db, as(admin), updateJustificationReason, {
+      id: training,
+      changes: { isArchived: true },
+    });
+
+    const created = await logOf('?action=justificationReasonCreated');
+    expect(sentencesOf(created.body)).toEqual([
+      { key: 'justificationReasonCreated', name: 'Treinamento' },
+      { key: 'justificationReasonCreated', name: 'Atestado médico' },
+    ]);
+    const changed = await logOf('?action=justificationReasonChanged');
+    expect(sentencesOf(changed.body)).toEqual([
+      { key: 'justificationReasonArchived', name: 'Treinamento' },
+      { key: 'justificationReasonRenamed', from: 'Atestado médico', to: 'Atestado' },
+    ]);
   });
 
   test('a stage of a board deleted since still names the board it was on', async () => {
