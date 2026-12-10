@@ -514,13 +514,15 @@ export const taskRoutes: RouteCase[] = [
       url: `/time-entries/${await w.make.timeEntry()}`,
       payload: { note: 'Revisão' },
     }),
-    outcomes('200 403 403 404 403 404'),
+    // The guest sees the task but not the admin who logged the time: a hidden person is a 404.
+    outcomes('200 403 404 404 403 404'),
   ),
   route(
     'DELETE /api/v1/time-entries/:id',
     [api('routes/time.test.ts')],
     async (w) => ({ url: `/time-entries/${await w.make.timeEntry()}` }),
-    outcomes('204 403 403 404 403 404'),
+    // The guest sees the task but not the admin who logged the time: a hidden person is a 404.
+    outcomes('204 403 404 404 403 404'),
     { invalid: 'takes no input' },
   ),
   route(

@@ -1403,12 +1403,14 @@ describe('time × whose hours', () => {
     expect(options).not.toContain(outsider.id);
     const sheet = await timesheet({ userId: outsider.id });
     expect(sheet.totalSeconds).toBe(0);
-    // Only the three people of the task have time on the board: 600 + 1200 of the team.
-    expect((await timesheet({ boardId })).totalSeconds).toBeGreaterThanOrEqual(1800);
+    const atTeam = (await timesheet({ boardId })).totalSeconds;
 
     await grantProbe(permissionKeyList);
     expect(await names()).toContain(outsider.id);
-    expect((await timesheet({ userId: outsider.id })).totalSeconds).toBeGreaterThan(0);
+    const outsiders = (await timesheet({ userId: outsider.id, boardId })).totalSeconds;
+    expect(outsiders).toBeGreaterThanOrEqual(2400);
+    // Everyone's hours on the board are the team's plus the outsider's, exactly.
+    expect((await timesheet({ boardId })).totalSeconds).toBe(atTeam + outsiders);
   });
 
   test('Ver horas at team: the hours answers count the team’s time only', async () => {
@@ -1432,6 +1434,36 @@ describe('time × whose hours', () => {
     expect((await ask()).people.map((person: { name: string }) => person.name)).toContain(
       'Fora da equipe',
     );
+  });
+
+  test('changing an entry: 404 when the task is seen but not the person, administrator_only when both are', async () => {
+    // A guest sees the board's tasks as a member of it, but only themselves among the people.
+    const guest = await createTestUser(t.db, admin, { role: 'guest', name: 'Convidada' });
+    await asAdmin('POST', `/boards/${boardId}/members`, { userId: guest.id });
+    const guestCookie = await loginAs(app, guest);
+    const entry = (await addFor(teammate.id, 300)).body;
+    expect((await call(guestCookie, 'GET', `/tasks/${taskNumber}`)).status).toBe(200);
+
+    const unseen = {
+      changed: await call(guestCookie, 'PATCH', `/time-entries/${entry.id}`, {
+        durationSeconds: 9,
+      }),
+      deleted: await call(guestCookie, 'DELETE', `/time-entries/${entry.id}`),
+    };
+    expect(unseen.changed.status, JSON.stringify(unseen.changed.body)).toBe(404);
+    expect(unseen.deleted.status, JSON.stringify(unseen.deleted.body)).toBe(404);
+
+    await grantProbe(permissionKeyList);
+    const seen = {
+      changed: await call(probeCookie, 'PATCH', `/time-entries/${entry.id}`, {
+        durationSeconds: 9,
+      }),
+      deleted: await call(probeCookie, 'DELETE', `/time-entries/${entry.id}`),
+    };
+    for (const reply of [seen.changed, seen.deleted]) {
+      expect(reply.status, JSON.stringify(reply.body)).toBe(403);
+      expect(reply.body.error.details).toEqual({ reason: 'administrator_only' });
+    }
   });
 
   test('a bot on a profile with Ver horas at team reads only its own entries', async () => {
