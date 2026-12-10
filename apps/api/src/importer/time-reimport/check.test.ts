@@ -165,3 +165,16 @@ it("two people with the same name: the one with hours on the export's tasks is c
   const file = await workbook([['Ana Admin', taskNumber, '2026-03-02', 0.5]]);
   expect(await check([file])).toEqual({ differences: 0 });
 });
+
+it("names people as Runrun.it does, through its report's ids, when the name here differs", async () => {
+  await fetchReport([{ ...cell('2026-03-02', 1800), user_name: 'Aninha' }]);
+  await seedEntry(db, admin.companyId, {
+    taskId,
+    userId: admin.id,
+    source: 'imported',
+    workedOn: '2026-03-02',
+    durationSeconds: 1800,
+  });
+  const file = await workbook([['Aninha', taskNumber, '2026-03-02', 0.5]]);
+  expect(await check([file])).toEqual({ differences: 0 });
+});

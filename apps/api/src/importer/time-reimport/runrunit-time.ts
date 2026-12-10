@@ -18,6 +18,8 @@ const seconds = z.number().int();
 /** One line of the day report: a person's seconds on a task, on a day, in a stage, for a team. */
 export const reportRow = z.object({
   user_id: z.string().nullable(),
+  /** The person's name in Runrun.it, which its exports use (only the check reads it). */
+  user_name: z.string().nullable().optional(),
   task_id: z.number().int().positive(),
   date: z.iso.date(),
   /** The stage (Runrun.it's board stage id; its API still calls it `task_status_id`). */

@@ -36,10 +36,14 @@ type Difference = {
 export const foldName = (name: string) =>
   name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-/** Our imported seconds per person and month against Runrun.it's report, from `from` on. */
+/**
+ * Our imported seconds per person and month against Runrun.it's report, from `from` on. Fills
+ * `byRunrunitName`: our people by the name Runrun.it gives them (folded), which its exports use.
+ */
 async function againstReport(
   options: CheckOptions,
   names: Map<string, string>,
+  byRunrunitName: Map<string, string[]>,
 ): Promise<Difference[]> {
   const settings = await runSettings(options.outDir, options.db, options.companyId, options.from);
   const ids = await loadIds(options.db, options.companyId, new Map());
@@ -47,9 +51,12 @@ async function againstReport(
   for (const month of monthsBetween(settings.firstDay, LAST_IMPORTED_DAY)) {
     for (const row of await readCachedReport(options.cacheDir, month)) {
       if (row.date < options.from) continue;
-      const person =
-        (row.user_id === null ? undefined : ids.users.get(row.user_id)) ??
-        `runrunit:${row.user_id}`;
+      const ourId = row.user_id === null ? undefined : ids.users.get(row.user_id);
+      const person = ourId ?? `runrunit:${row.user_id}`;
+      if (ourId !== undefined && row.user_name) {
+        const named = byRunrunitName.get(foldName(row.user_name)) ?? [];
+        if (!named.includes(ourId)) byRunrunitName.set(foldName(row.user_name), [...named, ourId]);
+      }
       const key = `${person} ${monthOf(row.date)}`;
       runrunit.set(key, (runrunit.get(key) ?? 0) + row.time);
     }
@@ -113,7 +120,11 @@ async function oursByTaskPersonDay(
 async function againstWorkbook(
   options: CheckOptions,
   file: string,
-  people: { byFoldedName: Map<string, string[]>; names: Map<string, string> },
+  people: {
+    byRunrunitName: Map<string, string[]>;
+    byFoldedName: Map<string, string[]>;
+    names: Map<string, string>;
+  },
   unmatchedNames: Set<string>,
 ): Promise<Difference[]> {
   const reference = await readReferenceWorkbook(file);
@@ -135,7 +146,9 @@ async function againstWorkbook(
   const fileByKey = new Map<string, ReferenceRow>();
   const differences: Difference[] = [];
   for (const row of rows) {
-    let matches = people.byFoldedName.get(foldName(row.personName)) ?? [];
+    // Runrun.it's name for the person first (its report pairs it with their id), then ours.
+    const folded = foldName(row.personName);
+    let matches = people.byRunrunitName.get(folded) ?? people.byFoldedName.get(folded) ?? [];
     if (matches.length > 1) matches = matches.filter((userId) => withHours.has(userId));
     if (matches.length !== 1) {
       if (!unmatchedNames.has(row.personName)) {
@@ -223,11 +236,11 @@ export async function checkReimport(options: CheckOptions): Promise<{ difference
     byFoldedName.set(key, [...(byFoldedName.get(key) ?? []), person.id]);
   }
   const unmatchedNames = new Set<string>();
-  const differences = await againstReport(options, names);
+  const byRunrunitName = new Map<string, string[]>();
+  const differences = await againstReport(options, names, byRunrunitName);
   for (const file of options.referenceFiles) {
-    differences.push(
-      ...(await againstWorkbook(options, file, { byFoldedName, names }, unmatchedNames)),
-    );
+    const people = { byRunrunitName, byFoldedName, names };
+    differences.push(...(await againstWorkbook(options, file, people, unmatchedNames)));
   }
   await writeCheck(options.outDir, differences, unmatchedNames);
   return { differences: differences.length };
