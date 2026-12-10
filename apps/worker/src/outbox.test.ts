@@ -247,6 +247,115 @@ test('a live event that arrives during an import backlog overtakes the import ev
   expect(seen.filter((id) => imported.includes(id))).toEqual(imported);
 });
 
+// Production, 2026-12-09: 140,000 imported events waited, and each cost a transaction of its own
+// (claim, two lock checks, mark, commit). The importer's events, which make no notifications, are
+// now claimed and marked in groups; handlers still get them one at a time, in order.
+test("the importer's events are marked a group at a time, live events one at a time", async () => {
+  const imported = await addEvents(7, 'importer');
+  const live = await addEvents(2, 'user');
+  const { seen, handler } = recorder();
+  let marks = 0;
+
+  start([handler], {
+    importGroupSize: 3,
+    now: () => {
+      marks++;
+      return DISPATCH_TIME;
+    },
+  });
+
+  await vi.waitFor(
+    async () => expect(await dispatchedIds([...live, ...imported])).toHaveLength(9),
+    soon,
+  );
+  expect(seen).toEqual([...live, ...imported]);
+  // Two live events, then the seven imported ones in groups of 3, 3 and 1.
+  expect(marks).toBe(2 + 3);
+});
+
+test('an import event that fails mid-group: those before it are marked, it is retried, none after it is handed over first', async () => {
+  const ids = await addEvents(5, 'importer');
+  const [a, b, c, d, e] = ids as [string, string, string, string, string];
+  const attempts: string[] = [];
+  const markedAtAttempt: string[][] = [];
+  let failuresLeft = 2;
+  const flaky: EventHandler = {
+    name: 'flaky',
+    async handle(event) {
+      attempts.push(event.id);
+      if (event.id !== c) return;
+      markedAtAttempt.push(await dispatchedIds(ids));
+      if (failuresLeft-- > 0) throw new Error('falhou');
+    },
+  };
+
+  const dispatcher = start([flaky], { importGroupSize: 10 });
+
+  await vi.waitFor(async () => expect(await dispatchedIds(ids)).toEqual(ids), soon);
+  expect(attempts).toEqual([a, b, c, c, c, d, e]);
+  // The first attempt ran inside the group, before anything was marked; then a and b were.
+  expect(markedAtAttempt).toEqual([[], [a, b], [a, b]]);
+  expect(dispatcher.asked.filter((ms) => ms >= 1000)).toEqual([1000, 2000]);
+});
+
+test('a worker that dies mid-group loses nothing: the unmarked events of the group are handed over again, in order', async () => {
+  const ids = await addEvents(5, 'importer');
+  const [a, b, c, d, e] = ids as [string, string, string, string, string];
+  const firstRun: string[] = [];
+  let release!: () => void;
+  const stuck = new Promise<void>((resolve) => (release = resolve));
+  const dying: EventHandler = {
+    name: 'dying',
+    async handle(event) {
+      firstRun.push(event.id);
+      // Hangs on `c`, before the group is marked, like a worker whose machine froze.
+      if (event.id === c) await stuck;
+    },
+  };
+  const complaints: string[] = [];
+  const logger = {
+    ...silent,
+    warn: (message: string) => void complaints.push(message),
+    error: (message: string) => void complaints.push(message),
+  };
+  start([dying], { importGroupSize: 10, logger });
+  await vi.waitFor(() => expect(firstRun).toEqual([a, b, c]), soon);
+
+  // The worker process dies: its connection closes and the lock goes with it.
+  await db.execute(sql`SELECT pg_terminate_backend(${await lockHolder()})`);
+  expect(await dispatchedIds(ids)).toEqual([]);
+  const { seen, handler } = recorder('standby');
+  start([handler], { importGroupSize: 10 });
+
+  await vi.waitFor(async () => expect(await dispatchedIds(ids)).toEqual(ids), soon);
+  expect(seen).toEqual([a, b, c, d, e]);
+
+  // The first worker comes back to life: it hands over no more of its group, since its lock is gone.
+  release();
+  await vi.waitFor(() => expect(complaints).not.toEqual([]), soon);
+  expect(firstRun).toEqual([a, b, c]);
+});
+
+test('a stop request mid-group marks the import events already handled and hands over no more', async () => {
+  const ids = await addEvents(5, 'importer');
+  const [a, b] = ids as [string, string];
+  const seen: string[] = [];
+  const stopping = new AbortController();
+  const handler: EventHandler = {
+    name: 'stops-at-b',
+    async handle(event) {
+      seen.push(event.id);
+      if (event.id === b) stopping.abort();
+    },
+  };
+
+  await start([handler], { signal: stopping.signal, importGroupSize: 10 }).done;
+
+  expect(seen).toEqual([a, b]);
+  expect(await dispatchedIds(ids)).toEqual([a, b]);
+  expect(await lockHolder()).toBeNull();
+});
+
 test('a handler that fails twice then succeeds: delivered, marked once it succeeded, nothing overtakes it', async () => {
   const [a, b, c] = (await addEvents(3)) as [string, string, string];
   const attempts: string[] = [];
