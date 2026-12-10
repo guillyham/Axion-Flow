@@ -27,6 +27,7 @@ test('parses a valid env', () => {
     nodeEnv: 'test',
     filesDir: '.data/files',
     runrunitDir: '.data/runrunit',
+    lagLogDir: null,
     secretsKey: null,
     previousSecretsKeys: [],
     reportReaderDatabaseUrl: null,
@@ -128,6 +129,13 @@ test('RR_FILES_DIR is where attachments are kept, .data/files when unset', () =>
     'relative/files',
   );
   expect(loadConfig({ ...validEnv, RR_FILES_DIR: '' }).filesDir).toBe('.data/files');
+});
+
+test('RR_LAG_LOG_DIR turns the lag log on; empty counts as unset', () => {
+  expect(loadConfig({ ...validEnv, RR_LAG_LOG_DIR: '/var/lib/rr/lag-log' }).lagLogDir).toBe(
+    '/var/lib/rr/lag-log',
+  );
+  expect(loadConfig({ ...validEnv, RR_LAG_LOG_DIR: '' }).lagLogDir).toBeNull();
 });
 
 test('RR_RUNRUNIT_DIR is where the Runrun.it import keeps its answers, .data/runrunit when unset', () => {

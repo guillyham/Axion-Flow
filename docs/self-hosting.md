@@ -7,7 +7,8 @@ first deployment. Database roles, grants, TLS and restore tests are in
 
 Everything runs from `docker-compose.yml`: four containers (`migrate`, `api`, `worker`, `web`)
 and volumes for uploaded files, the local search model and the Runrun.it import's progress
-(`rr-runrunit`, so an import resumes after the API is recreated). **External PostgreSQL is the
+(`rr-runrunit`, so an import resumes after the API is recreated), plus a small log of slow moments
+(`rr-lag-log`, [When it feels slow](#when-it-feels-slow)). **External PostgreSQL is the
 default**: provide a PostgreSQL server, version 17 or newer (17 and 18 are tested), on the same
 machine or elsewhere. The optional `with-postgres` profile is meant for a local trial.
 To run PostgreSQL in Compose too, in production, see
@@ -30,6 +31,7 @@ To run PostgreSQL in Compose too, in production, see
 - [Backups](#backups)
 - [Updating](#updating)
   - [Repairs after an update](#repairs-after-an-update)
+- [When it feels slow](#when-it-feels-slow)
 - [First-deployment checklist](#first-deployment-checklist)
 - [The bundled PostgreSQL](#the-bundled-postgresql)
 - [The local trial](#the-local-trial)
@@ -430,6 +432,38 @@ run, then the same command with `--apply`:
 
   A task whose description is open in someone's editor at that moment is listed as `being_edited`
   and left alone: run the command again later.
+
+## When it feels slow
+
+The API keeps a **lag log** (`RR_LAG_LOG_DIR`, the `rr-lag-log` volume): one JSON line for each slow
+moment, in a file a day, for 14 days and at most 5 MB a day. A calm server writes nothing. Times are
+UTC. To read the latest lines:
+
+```bash
+docker compose exec api sh -c 'tail -n 50 /var/lib/rr/lag-log/lag-*.jsonl'
+```
+
+| `kind`              | What happened                                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `slow_request`      | the API took 1 s or more to answer                                                                   |
+| `abandoned_request` | the browser gave up waiting after 1 s or more                                                        |
+| `server_strain`     | every 10 s while something is wrong; `reasons` says what (below)                                     |
+| `browser_request`   | a person's browser took 2 s or more to load something                                                |
+| `browser_page`      | opening or reloading the page took 2 s or more                                                       |
+| `browser_frozen`    | the page could not react for 1 s or more, busy with its own work (Chrome and Edge only)              |
+| `log_full`          | the day reached its limit; nothing more is written until the next one                                |
+
+`reasons` of `server_strain`: `slow_request` (one is still running), `event_loop` (the API was busy
+with one piece of work), `database_queue` (queries waiting for a free connection), `cpu_limit` (the
+container reached its CPU limit) and `host_cpu` (the machine is short of CPU). `queries` lists what
+the database had been running for a second or more and what each waited for: `Lock` is another save
+holding the same row, `Client: ClientRead` a change the API has not finished.
+
+`phases` of a browser line say where the time went: `queued` in the browser, `connecting`, `waiting`
+for the server and the way there and back, `downloading`. A long `waiting` with no `slow_request`
+for the same path and time means the network, not the server.
+
+Lines hold paths and user ids, never searches, bodies or the values of a query.
 
 ## First-deployment checklist
 

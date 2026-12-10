@@ -129,10 +129,13 @@ services:
       # Configurações › Importar keeps the Runrun.it import's cache and progress here, so an import
       # resumes after the container is recreated.
       RR_RUNRUNIT_DIR: /var/lib/rr/runrunit
+      # One line for each slow moment, kept for 14 days (docs/self-hosting.md, When it feels slow).
+      RR_LAG_LOG_DIR: /var/lib/rr/lag-log
     volumes:
       - rr-files:/var/lib/rr/files
       - rr-models:/var/lib/rr/models
       - rr-runrunit:/var/lib/rr/runrunit
+      - rr-lag-log:/var/lib/rr/lag-log
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -223,3 +226,5 @@ volumes:
   # The Runrun.it import's cache and progress (RR_RUNRUNIT_DIR of the api). Not in the backups: an
   # import fetches it again.
   rr-runrunit:
+  # The api's lag log (RR_LAG_LOG_DIR). Not in the backups: it only helps to find out about a lag.
+  rr-lag-log:

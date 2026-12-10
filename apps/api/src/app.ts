@@ -58,6 +58,11 @@ import { boardBlockedCountRoutes } from './routes/board-blocked-count.js';
 import { taskHistoryRoutes } from './routes/task-history.js';
 import { taskLogRoutes } from './routes/task-log.js';
 import { tagRoutes } from './routes/tags.js';
+import { createServerReader } from './performance/server-reading.js';
+import { LagLog } from './performance/lag-log.js';
+import { watchForLag } from './performance/lag-watch.js';
+import { readRunningQueries } from './performance/running-queries.js';
+import { slowLoadRoutes } from './routes/slow-loads.js';
 import { taskLinkRoutes } from './routes/task-links.js';
 import { taskTypeRoutes } from './routes/task-types.js';
 import { searchRoutes } from './routes/search.js';
@@ -149,6 +154,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.addHook('onClose', async () => defaultSearch?.close());
 
+  const lagLog = startLagLog(app, deps);
+
   const routeTable: { method: string; url: string }[] = [];
   app.decorate('routeTable', routeTable);
   app.addHook('onRoute', (route) => {
@@ -237,6 +244,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(askRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(searchRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(errorReportRoutes, { ...routeDeps, prefix: API_PREFIX });
+  await app.register(slowLoadRoutes, { ...routeDeps, lagLog, prefix: API_PREFIX });
   await app.register(emailSettingsRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(activityLogRoutes, { ...routeDeps, prefix: API_PREFIX });
   // One import at a time in this process; closing the app stops the one going.
@@ -251,4 +259,24 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(liveRoutes, { ...routeDeps, live: deps.live, prefix: API_PREFIX });
 
   return app;
+}
+
+/** Starts watching for lag and answers its log, or null when RR_LAG_LOG_DIR is unset. */
+function startLagLog(app: FastifyInstance, deps: AppDeps): LagLog | null {
+  if (deps.config.lagLogDir === null) return null;
+  const lagLog = new LagLog({
+    dir: deps.config.lagLogDir,
+    warn: (err) => app.log.warn({ err }, 'the lag log cannot be written'),
+  });
+  const reader = createServerReader(deps.db.$client);
+  watchForLag(app, {
+    write: (entry) => lagLog.write(entry),
+    read: () => reader.read(),
+    runningQueries: () => readRunningQueries(deps.db),
+  });
+  app.addHook('onClose', async () => {
+    reader.stop();
+    await lagLog.close();
+  });
+  return lagLog;
 }
