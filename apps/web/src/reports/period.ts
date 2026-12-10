@@ -2,6 +2,7 @@
 import { reportPeriod, type ReportPeriod } from '@rr/shared';
 
 export type { ReportPeriod };
+export { reportDuration, reportPercentage } from '@rr/shared';
 export const reportPeriods: ReportPeriod[] = reportPeriod.options;
 export function shiftDay(day: string, count: number): string {
   return new Date(Date.parse(day) + count * 86_400_000).toISOString().slice(0, 10);
@@ -27,14 +28,4 @@ export function periodDates(period: ReportPeriod, today: string): { from: string
     default:
       return { from: today, to: today };
   }
-}
-export function reportDuration(seconds: number): string {
-  const absolute = Math.abs(seconds);
-  const hours = Math.floor(absolute / 3600);
-  const minutes = String(Math.floor(absolute / 60) % 60).padStart(2, '0');
-  return `${seconds < 0 ? '-' : ''}${hours}h ${minutes}m ${String(absolute % 60).padStart(2, '0')}s`;
-}
-export function reportPercentage(seconds: number, denominator: number): string {
-  if (denominator <= 0) return '—';
-  return `${((seconds / denominator) * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 }

@@ -7,12 +7,15 @@ import {
   timesheetQueryBody,
   timesheetReportResponse,
 } from '@rr/shared';
+import type { FastifyReply } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { RouteDeps } from '../app.js';
 import { requireActor } from '../auth/plugin.js';
 import { assertCan } from '../commands/permissions.js';
 import { errorResponse } from '../http/errors.js';
+import { exportHoursPdf } from '../reports/export-hours-pdf.js';
+import { exportHoursXlsx } from '../reports/export-hours-xlsx.js';
 import { exportTimesheetPdf } from '../reports/export-pdf.js';
 import { exportTimesheetXlsx } from '../reports/export-xlsx.js';
 import { hoursReport } from '../reports/hours-report.js';
@@ -63,18 +66,45 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, 
       const data = { ...timeData, filterLabels: withPeriodLabel(timeData.filterLabels, period) };
       const bytes =
         format === 'pdf' ? await exportTimesheetPdf(data) : await exportTimesheetXlsx(data);
-      return reply
-        .header(
-          'content-disposition',
-          `attachment; filename="timesheet-por-cliente-${filters.from}-${filters.to}.${format}"`,
-        )
-        .header('cache-control', 'private, no-store')
-        .type(
-          format === 'pdf'
-            ? 'application/pdf'
-            : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        )
-        .send(bytes);
+      return sendDownload(
+        reply,
+        `timesheet-por-cliente-${filters.from}-${filters.to}`,
+        format,
+        bytes,
+      );
+    },
+  );
+  app.post(
+    '/reports/hours/export',
+    {
+      schema: {
+        body: reportExportBody,
+        response: { 200: z.any().describe('PDF or XLSX file bytes'), ...errors },
+      },
+    },
+    async (request, reply) => {
+      const { format, period, ...filters } = request.body;
+      const data = await reportHoursData(db, requireActor(request), filters, now());
+      // The screen leaves out "Todos os quadros"; the export lists every filter, as Runrun.it's does.
+      const report = {
+        ...hoursReport(data),
+        filterLabels: withPeriodLabel(data.filterLabels, period),
+      };
+      const bytes = format === 'pdf' ? await exportHoursPdf(report) : await exportHoursXlsx(report);
+      return sendDownload(reply, `horas-por-projeto-${filters.from}-${filters.to}`, format, bytes);
     },
   );
 };
+
+/** A private attachment download of `bytes`, saved as `name` with the format's extension. */
+function sendDownload(reply: FastifyReply, name: string, format: 'pdf' | 'xlsx', bytes: Buffer) {
+  return reply
+    .header('content-disposition', `attachment; filename="${name}.${format}"`)
+    .header('cache-control', 'private, no-store')
+    .type(
+      format === 'pdf'
+        ? 'application/pdf'
+        : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    .send(bytes);
+}

@@ -11,10 +11,10 @@ import { api } from '../api.js';
 import { AppShell } from '../components/AppShell.js';
 import { can } from '../permissions/can.js';
 import { meQuery } from '../queries.js';
-import { ReportFilterForm, type TimesheetFormat } from './ReportFilters.js';
+import { ReportFilterForm, type ReportFormat } from './ReportFilters.js';
 import { HoursReportView } from './HoursReport.js';
 import { TimesheetReportView } from './TimesheetReport.js';
-import { downloadTimesheet } from './downloadTimesheet.js';
+import { downloadHoursReport, downloadTimesheet } from './downloadTimesheet.js';
 import { periodDates, type ReportPeriod } from './period.js';
 import { CreateCustomReportAction, CustomReportCards } from './custom/CustomReportCatalogue.js';
 
@@ -27,7 +27,7 @@ function ReportForm({ kind, options }: { kind: ReportKind; options: ReportOption
     tagIds: [],
   });
   const [period, setPeriod] = useState<ReportPeriod>('last7');
-  const [format, setFormat] = useState<TimesheetFormat>('screen');
+  const [format, setFormat] = useState<ReportFormat>('screen');
   const [report, setReport] = useState<HoursReport | null>(null);
   const [timesheet, setTimesheet] = useState<TimesheetReport | null>(null);
   const [exported, setExported] = useState(false);
@@ -38,7 +38,12 @@ function ReportForm({ kind, options }: { kind: ReportKind; options: ReportOption
     }: { page?: number; justificationPage?: number } = {}) => {
       setExported(false);
       if (kind === 'hours') {
-        setReport(await api.hoursReport(filters));
+        if (format === 'screen') {
+          setReport(await api.hoursReport(filters));
+          return;
+        }
+        await downloadHoursReport(filters, format, period);
+        setExported(true);
         return;
       }
       if (format === 'screen') {

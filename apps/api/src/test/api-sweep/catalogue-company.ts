@@ -478,6 +478,16 @@ export const companyRoutes: RouteCase[] = [
     outcomes('200 403 403 403 403 200'),
   ),
   route(
+    'POST /api/v1/reports/hours/export',
+    [api('routes/reports.test.ts')],
+    async () => ({
+      url: '/reports/hours/export',
+      payload: { ...REPORT_PERIOD, format: 'xlsx' },
+    }),
+    outcomes('200 403 403 403 403 200'),
+    { binary: 'spreadsheetml' },
+  ),
+  route(
     'POST /api/v1/reports/timesheet/export',
     [api('routes/reports.test.ts')],
     async () => ({
