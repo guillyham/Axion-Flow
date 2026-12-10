@@ -13,7 +13,7 @@
 // - Done row: a box with the type stripe; `#n`, "entregue 25/11" and the time spent on top, the
 //   title on one line under it; its window button and ⋯ show on hover or focus.
 // All are dragged to move them (spec §27, `drag`); the keyboard moves them with the handle, the
-// ⋯ menu (Entregar tarefa) or the task screen's stage stepper. A click anywhere on one, or Enter
+// task screen's Entregar and stage stepper. A click anywhere on one, or Enter
 // while it has focus, opens the task as its title does, except on its own controls
 // (board/cardClick.ts). A checkbox, shown on hover, selects them for a bulk action.
 // "Personalizar cards" hides fields of the card and the Backlog row (number, date, project, type,
@@ -57,7 +57,6 @@ export type TaskItemProps = {
   projectName: string | null;
   stages: readonly StageResponse[];
   moving: boolean;
-  onMove: (task: TaskResponse, stageId: string) => void;
   selected: boolean;
   onToggleSelected: (number: number) => void;
   /** The signed-in person: a Backlog row's ▶ takes the task for them (BacklogRowControls). */
@@ -141,7 +140,7 @@ function UrgentMark({ size }: { size?: number }) {
 }
 
 const BacklogRowContent = memo(function BacklogRowContent(props: ContentProps) {
-  const { task, type, projectName, stages, onMove, selected, onToggleSelected, handle } = props;
+  const { task, type, projectName, selected, onToggleSelected, handle } = props;
   const { meId, onAssign } = props;
   const shown = useShownCardFields();
   return (
@@ -163,7 +162,7 @@ const BacklogRowContent = memo(function BacklogRowContent(props: ContentProps) {
         <div className="row__actions">
           <DragHandle handle={handle} />
           <OpenInWindow task={task} />
-          <CardMenu task={task} stages={stages} onDeliver={(stageId) => onMove(task, stageId)} />
+          <CardMenu task={task} />
         </div>
       </div>
       {shown.assignee && <AssigneeAvatars task={task} size="row" />}
@@ -190,7 +189,7 @@ function DeliveredOn({ task, stages }: { task: TaskResponse; stages: readonly St
 }
 
 const DoneRowContent = memo(function DoneRowContent(props: ContentProps) {
-  const { task, stages, onMove, selected, onToggleSelected, handle } = props;
+  const { task, stages, selected, onToggleSelected, handle } = props;
   return (
     <>
       <div className="done-row__top">
@@ -205,7 +204,7 @@ const DoneRowContent = memo(function DoneRowContent(props: ContentProps) {
       <div className="row__actions">
         <DragHandle handle={handle} />
         <OpenInWindow task={task} />
-        <CardMenu task={task} stages={stages} onDeliver={(stageId) => onMove(task, stageId)} />
+        <CardMenu task={task} />
       </div>
     </>
   );
@@ -220,7 +219,7 @@ export function DoneRow({ drag, ...props }: TaskItemProps & { drag: TaskDrag }) 
 }
 
 const TaskCardContent = memo(function TaskCardContent(props: ContentProps) {
-  const { task, type, projectName, stages, onMove, selected, onToggleSelected, handle } = props;
+  const { task, type, projectName, selected, onToggleSelected, handle } = props;
   const shown = useShownCardFields();
   return (
     <>
@@ -243,7 +242,7 @@ const TaskCardContent = memo(function TaskCardContent(props: ContentProps) {
               <OpenInWindow task={task} />
               <UrgentToggle task={task} />
             </span>
-            <CardMenu task={task} stages={stages} onDeliver={(stageId) => onMove(task, stageId)} />
+            <CardMenu task={task} />
           </span>
           {shown.assignee && <AssigneeAvatars task={task} size="card" />}
         </div>

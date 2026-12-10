@@ -113,7 +113,8 @@ test('Exportar downloads the errors the filters show, with their stacks, for the
   await errors.getByRole('button', { name: 'Exportar em Markdown' }).click();
   const markdown = await markdownDownload;
   expect(markdown.suggestedFilename()).toMatch(/^rr-erros-\d{4}-\d{2}-\d{2}\.md$/);
-  expect(await readDownload(markdown)).toContain(`. ${message}`);
+  // The message sits in a code span, so pasted elsewhere it reads as data (export.ts).
+  expect(await readDownload(markdown)).toContain(`. \`${message}\``);
 });
 
 test('Limpar marks every open error resolved after asking, and a cleared error stays findable', async ({

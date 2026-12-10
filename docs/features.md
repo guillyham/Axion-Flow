@@ -51,10 +51,11 @@ non-sprint until enabled.
 ## Tasks and chained follow-ups
 
 Tasks have comments, attachments, followers, tags, priorities, estimates, links to other tasks
-and a full history (**Registro**). **Clonar** and **Criar a partir desta** copy a task.
-**Compartilhar tarefa**, in the task's ⋯ menu, sends it with an optional note to other people in
-the company: it opens in a tab of theirs that glows until they look at it, and their bell says
-who shared it. Someone who cannot see the task becomes a follower, after the sender confirms.
+and a full history (**Registro**). **Criar a partir desta** (in the task's ⋯ menu) copies a task;
+cloning one is in the API only (`POST /api/v1/tasks/{number}/clone`). **Compartilhar tarefa**,
+in the same menu, sends it with an optional note to other people in the company: it opens in a
+tab of theirs that glows until they look at it, and their bell says who shared it. Someone who
+cannot see the task becomes a follower, after the sender confirms.
 
 A task can carry an ordered list of **follow-up tasks**, for example implementação → revisão →
 teste. A board's automation rule per task type defines the chain; the person creating the task
@@ -79,7 +80,7 @@ Every task belongs to a project (owner decision, 2026-12-04), wherever it is cre
   `validation` on `projectId`, "Every task belongs to a project".
 - **Tasks made from another task take its project**: a follow-up takes its main task's, a task
   created by **Criar em outro quadro** takes its source task's unless the source chose another in
-  its "Projeto" (see Cross-board rules below), and **Clonar** keeps the original's. **Criar a partir desta** opens the form with the task's project, which the person may
+  its "Projeto" (see Cross-board rules below), and a clone (API) keeps the original's. **Criar a partir desta** opens the form with the task's project, which the person may
   change.
 - **When that task has no project** (saved before this rule, or imported), the follow-up, the
   automation's task or the clone is still created, without a project, like the task it comes
@@ -197,8 +198,6 @@ The people switches can be given to anyone, and none of them leads to Administra
   Administrador, or oneself to any profile, is for administrators.
 - **Gerenciar perfis** turns on only switches the person holds, and never changes their own
   profile. Anything more is for administrators.
-
-
 
 Task sidebars use `GET /api/v1/tasks/filter-options` to offer values from the current visible
 task scope across all pages. **Eu** scopes by person, relation and situation; project pages and

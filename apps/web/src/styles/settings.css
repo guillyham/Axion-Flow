@@ -53,11 +53,14 @@
   color: var(--color-text-muted);
 }
 
-/* The modal's top-right corner, as on the other modals (new-task.css's .new-task__close). */
+/* The modal's top-right corner, as on the other modals (new-task.css's .new-task__close). Above
+   whatever a tab sticks to its top: the person editor's bar (.person-editor__top, z-index 2) hid
+   it (owner, 2026-12-09; person-editor-close.regression.spec.ts). */
 .settings__close {
   position: absolute;
   top: 18px;
   right: 18px;
+  z-index: 3;
 }
 
 /* ---------- Sections ---------- */
@@ -838,20 +841,32 @@
 }
 
 .settings-table__column--profile {
-  width: 18%;
-}
-
-.settings-table__column--teams {
-  width: 28%;
+  width: 20%;
 }
 
 .settings-table__column--schedule {
-  width: 14%;
+  width: 20%;
 }
 
-/* Usuários (owner choice L1): a click anywhere on the row opens the person. */
+.settings-table__column--timeOff {
+  width: 20%;
+}
+
+/* Usuários (owner choice L1): a click anywhere on the row opens the person, at the clicked
+   cell's part (owner, 2026-12-09); the value under the pointer reads as that link. */
 .settings-table__row[data-opens] {
   cursor: pointer;
+}
+
+.settings-table__row[data-opens] td:hover .person-row__value {
+  text-decoration: underline;
+}
+
+/* Away today: the one Férias value that stands out. */
+.settings-table td .person-row__away {
+  border-color: transparent;
+  background: var(--color-info-tint);
+  color: var(--color-info-text);
 }
 
 .settings-table__column--actions {
@@ -967,69 +982,6 @@
   color: var(--color-text-muted);
 }
 
-.person-teams {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.person-teams__team {
-  min-width: 0;
-  max-width: 140px;
-  height: 20px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-round);
-  color: var(--color-text-soft);
-  font-size: 12px;
-  line-height: 18px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.person-teams__more-wrap {
-  position: relative;
-  flex: none;
-}
-
-.person-teams__more {
-  height: 20px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-round);
-  background: transparent;
-  color: var(--color-text-soft);
-  font: inherit;
-  font-size: 12px;
-  cursor: default;
-}
-
-/* The whole list of teams, over the rows below, while "+N" is hovered or focused. */
-.person-teams__all {
-  display: none;
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + 4px);
-  right: 0;
-  width: max-content;
-  max-width: 260px;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-popover-edge);
-  border-radius: var(--radius-md);
-  background: var(--color-popover);
-  color: var(--color-text);
-  font-size: var(--text-sm);
-  white-space: normal;
-  box-shadow: var(--shadow-popover);
-}
-
-.person-teams__more:hover + .person-teams__all,
-.person-teams__more:focus + .person-teams__all {
-  display: block;
-}
-
 .holidays {
   padding: var(--space-4) 0;
 }
@@ -1044,6 +996,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-7);
+}
+
+/* Opened from a cell of the Usuários table, the editor scrolls to that cell's part: it stops under
+   the top bar below, which sticks over the body's top. */
+.person-editor [data-person-section] {
+  scroll-margin-top: 150px;
 }
 
 /* "← Usuários", then the person with Cancelar and Salvar, stuck to the top of the scrolling body

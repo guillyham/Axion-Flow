@@ -30,3 +30,15 @@ test('a word that stands beside ids, `urgent` in a column order, is kept as writ
 
   expect(parsed.order).toEqual(['urgent', typeId]);
 });
+
+test('Organizar may turn the column automatic or not, and leaves it as it is when not said', () => {
+  const typeId = newId();
+
+  expect(organizeStageBody.parse({ order: [typeId], isOrganizedAutomatically: true })).toEqual({
+    order: [typeId],
+    isOrganizedAutomatically: true,
+  });
+  expect(organizeStageBody.parse({ order: [typeId] })).not.toHaveProperty(
+    'isOrganizedAutomatically',
+  );
+});

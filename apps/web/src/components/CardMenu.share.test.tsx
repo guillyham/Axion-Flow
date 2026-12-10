@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // "Compartilhar tarefa" in the task's ⋯ menu, on a card and in the task screen alike (owner
 // decision 2026-12-09): it opens the share dialog. Guests share nothing, so they get no item.
-import type { StageResponse, TaskResponse } from '@rr/shared';
+import type { TaskResponse } from '@rr/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -17,7 +17,6 @@ vi.mock('../permissions/can.js', () => ({ useCan: () => true }));
 vi.mock('../task/taskOpening.js', () => ({ useOpenInWindowOnce: () => vi.fn() }));
 
 const task = { number: 64263, boardId: 'b1', stageId: 's1', canOpenBoard: true } as TaskResponse;
-const stages = [] as StageResponse[];
 
 let container: HTMLDivElement;
 let root: Root;
@@ -47,7 +46,7 @@ async function openMenu(role: string) {
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <CardMenu task={task} stages={stages} onDeliver={() => {}} />
+        <CardMenu task={task} />
       </QueryClientProvider>,
     );
   });
@@ -59,10 +58,16 @@ async function openMenu(role: string) {
 const items = () =>
   [...container.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent);
 
-test('the menu offers Compartilhar tarefa, which opens the share dialog', async () => {
+test('the menu offers Compartilhar tarefa after Copiar link; it opens the share dialog', async () => {
   await openMenu('member');
 
-  expect(items()).toContain('Compartilhar tarefa');
+  expect(items()).toEqual([
+    'Abrir em janela',
+    'Criar a partir desta',
+    'Copiar link',
+    'Compartilhar tarefa',
+    'Apagar',
+  ]);
   const share = [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
     (item) => item.textContent === 'Compartilhar tarefa',
   )!;

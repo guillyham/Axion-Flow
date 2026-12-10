@@ -60,8 +60,17 @@ function editControls(page: Page) {
     urgent: page.getByRole('button', { name: 'Urgente' }),
     stage: page.getByRole('button', { name: /^Etapa atual:/ }),
     due: summary.getByRole('button', { name: /^Entrega desejada:/ }),
-    menu: page.getByRole('button', { name: /^Ações da tarefa/ }),
   };
+}
+
+/** The ⋯ menu without its board: Copiar link, never Abrir em janela (over the board) or Apagar. */
+async function expectFollowerMenu(page: Page) {
+  await page.getByRole('button', { name: /^Ações da tarefa/ }).click();
+  const menu = page.getByRole('menu', { name: /^Ações da tarefa/ });
+  await expect(menu.getByRole('menuitem', { name: 'Copiar link' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Abrir em janela' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Apagar' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
 }
 
 async function expectNoEditControls(page: Page) {
@@ -79,6 +88,7 @@ test('a follower without "pode editar" sees the task, the comments and Seguidore
   await openTask(follower, number, title);
 
   await expectNoEditControls(follower);
+  await expectFollowerMenu(follower);
   await expect(follower.getByText('Backlog', { exact: true })).toBeVisible();
   await expect(follower.getByRole('group', { name: 'Seguidores' })).toBeVisible();
   await follower.getByRole('tab', { name: /^Comentários/ }).click();
@@ -110,7 +120,7 @@ test('the owner ticks "pode editar": the follower’s controls appear live and s
   // What needs the board stays with those who see it.
   await expect(controls.stage).toHaveCount(0);
   await expect(controls.assignees).toHaveCount(0);
-  await expect(controls.menu).toHaveCount(0);
+  await expectFollowerMenu(follower);
 
   const newTitle = `${title} editada`;
   await controls.title.click();

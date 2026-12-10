@@ -19,17 +19,6 @@ export function teamIdsOf(teams: readonly TeamResponse[], userId: string): strin
   return teamsOf(teams, userId).map((team) => team.id);
 }
 
-/** How many teams a Usuários row writes out before "+N" (the rest show on hover or focus). */
-const TEAMS_WRITTEN_OUT = 2;
-
-/** The team names a Usuários row writes out, and those it leaves to its "+N". */
-export function splitTeamNames(names: readonly string[]): {
-  shown: string[];
-  hidden: string[];
-} {
-  return { shown: names.slice(0, TEAMS_WRITTEN_OUT), hidden: names.slice(TEAMS_WRITTEN_OUT) };
-}
-
 /** Usuários' team filter: everybody, the people in no team, or a team's id. */
 export type TeamFilter = 'all' | 'none' | (string & {});
 

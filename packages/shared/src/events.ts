@@ -43,6 +43,7 @@ import {
   THEME_NAMES,
 } from './preferences.js';
 import { stageTimeBehaviours } from './schemas/board.js';
+import { ORGANIZE_ORDER_MAX, URGENT_ORGANIZE_ENTRY } from './schemas/stage-organize.js';
 import { REQUIREMENT_TEXT_MAX_LENGTH, EXTENSION_MAX_LENGTH } from './schemas/column-rule.js';
 import { clientSortKeys } from './schemas/client-pages.js';
 import { projectSortKeys } from './schemas/project-pages.js';
@@ -236,14 +237,23 @@ const stageEditableFields = {
   position,
   timeBehaviour: z.enum(stageTimeBehaviours),
   isAborted: z.boolean(),
+  /** Organizar coluna's "Automático" (2026-12-09): entering tasks go to their place in the order. */
+  isOrganizedAutomatically: z.boolean(),
 };
 
 /** Older stage rows (before A8) have no `isAborted`: such a stage was not aborted. */
 const stageFields = {
   ...stageEditableFields,
   isAborted: stageEditableFields.isAborted.optional(),
+  /** Stage rows from before 2026-12-09 have none: such a stage was not automatic. */
+  isOrganizedAutomatically: stageEditableFields.isOrganizedAutomatically.optional(),
   isFixed: z.boolean(),
 };
+
+/** A board order, first to last: `urgent` and task type ids (Organizar coluna). */
+const organizeOrder = z
+  .array(z.union([z.literal(URGENT_ORGANIZE_ENTRY), id]))
+  .max(ORGANIZE_ORDER_MAX);
 
 /** One item of a task's chain, as the events name it. */
 const chainItem = z.strictObject({
@@ -739,6 +749,12 @@ export const eventPayloads = {
     before: z.array(chainRule),
     after: z.array(chainRule),
   }),
+  /**
+   * The board's Organizar coluna order was saved (2026-12-09): every column of the board shares it,
+   * and the automatic ones put entering tasks in it. Emitted only when it changed; `before` is
+   * empty the first time. Entity: the board.
+   */
+  'board.organize_order_set': z.strictObject({ before: organizeOrder, after: organizeOrder }),
 
   /**
    * A column rule added to the board (Automações › Regras de colunas, or copied from another

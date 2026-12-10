@@ -58,10 +58,21 @@ export function PersonTeams({
   );
 }
 
-/** One group of the person editor (Dados, Jornada): a raised card with its heading. */
-export function PersonCard({ title, children }: { title?: string; children: ReactNode }) {
+/**
+ * One group of the person editor (Dados, Jornada): a raised card with its heading. `section` marks
+ * it as a part the editor can open at (PersonEditorFrame.tsx).
+ */
+export function PersonCard({
+  title,
+  section,
+  children,
+}: {
+  title?: string;
+  section?: string;
+  children: ReactNode;
+}) {
   return (
-    <section className="person-card">
+    <section className="person-card" data-person-section={section}>
       {title && <h4 className="person-card__title">{title}</h4>}
       {children}
     </section>

@@ -8,7 +8,10 @@ import {
   pageOf,
   pageQuery,
   teamMemberParams,
+  teamOverviewCapacityResponse,
+  teamOverviewPeopleResponse,
   teamOverviewResponse,
+  teamOverviewTasksResponse,
   teamResponse,
   updateTeamBody,
   type TeamResponse,
@@ -30,7 +33,12 @@ import {
 import { actorCan } from '../commands/permissions.js';
 import { errorResponse } from '../http/errors.js';
 import { afterCursor, pageResponse, parsePage } from '../http/pagination.js';
-import { readTeamOverview } from './team-overview-read.js';
+import {
+  readTeamOverview,
+  readTeamOverviewCapacity,
+  readTeamOverviewPeople,
+  readTeamOverviewTasks,
+} from './team-overview-read.js';
 
 function toResponse(
   team: Omit<TeamRow, 'companyId'>,
@@ -153,6 +161,24 @@ export const teamRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
     '/teams/overview',
     { schema: { response: { 200: teamOverviewResponse, 401: errorResponse } } },
     async (request) => readTeamOverview(db, requireActor(request), now()),
+  );
+
+  // The same overview in parts, so Equipes draws its teams at once: the teams and their people
+  // (quick), then each person's Capacidade and their tasks, each as it is counted.
+  app.get(
+    '/teams/overview/people',
+    { schema: { response: { 200: teamOverviewPeopleResponse, 401: errorResponse } } },
+    async (request) => readTeamOverviewPeople(db, requireActor(request)),
+  );
+  app.get(
+    '/teams/overview/capacity',
+    { schema: { response: { 200: teamOverviewCapacityResponse, 401: errorResponse } } },
+    async (request) => readTeamOverviewCapacity(db, requireActor(request), now()),
+  );
+  app.get(
+    '/teams/overview/tasks',
+    { schema: { response: { 200: teamOverviewTasksResponse, 401: errorResponse } } },
+    async (request) => readTeamOverviewTasks(db, requireActor(request), now()),
   );
 
   // `lists.teams` (403 without it).

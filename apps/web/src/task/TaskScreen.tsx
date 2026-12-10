@@ -5,6 +5,7 @@
 import type { TaskResponse } from '@rr/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, type Me } from '../api.js';
 import { NotFound } from '../errors/NotFound.js';
@@ -18,8 +19,10 @@ import { TaskDetails } from './TaskDetails.js';
 import { TaskParts } from './TaskParts.js';
 import { taskRights } from './taskRights.js';
 import { TaskTitle } from './TaskTitle.js';
+import type { UnsavedEdits } from './Description.js';
+import { useDeliveryCheck } from './useDeliveryCheck.js';
 import { useStageMove } from './useStageMove.js';
-import { useTaskActions } from './useTaskActions.js';
+import { useTaskActions, type TaskActions } from './useTaskActions.js';
 import { TaskEditConflict } from './TaskEditConflict.js';
 import { shortDate } from '../time/dateText.js';
 
@@ -79,68 +82,31 @@ function LoadedTaskScreen({
   onDeleted: (() => void) | undefined;
   onMoveToMini: (() => void) | undefined;
 }) {
-  const { t } = useTranslation();
   // Someone who only follows the task cannot open its board: nothing of the board is asked for.
   const board = useQuery({ ...boardQuery(task.boardId), enabled: task.canOpenBoard });
   const users = useQuery(usersQuery);
   const me = useQuery(meQuery);
   const actions = useTaskActions(task);
   const stageMove = useStageMove(task, board.data ?? null, actions);
+  const unsavedEdits = useRef<UnsavedEdits | null>(null);
+  const deliveryCheck = useDeliveryCheck(board.data?.stages ?? [], unsavedEdits, (stageId) => {
+    void stageMove.moveTo(stageId);
+  });
   // The people who see the board, as for assigning: who sees the task, so who can be mentioned.
   const seeing = useQuery({ ...boardPeopleQuery(task.boardId), enabled: task.canOpenBoard });
   const mentionable = assignablePeople(users.data ?? [], seeing.data?.userIds ?? [], []).filter(
     (person) => person.id !== me.data?.id,
   );
   const creatorName = users.data?.find((user) => user.id === task.createdBy)?.name ?? null;
-  const createdOn = shortDate(task.createdAt);
   const leaveDeleted = useLeaveDeletedTask(task);
+  const header = <TaskHeader task={task} creatorName={creatorName} actions={actions} />;
 
   return (
     <div className="task-screen">
       <div className="task-screen__main">
-        {/* A div, not <header>: outside <main> (in the window) a header is a page banner. */}
-        <div className="task-screen__header">
-          <div className="task-screen__title-row">
-            <MainAssignee task={task} />
-            <TaskTitle
-              title={task.title}
-              version={task.version}
-              canEdit={taskRights(task).canEditContent}
-              onSave={(title, version) => actions.update({ title }, version)}
-            />
-          </div>
-          <div className="task-screen__meta">
-            <span>
-              {creatorName
-                ? t('taskScreen.createdBy', {
-                    number: task.number,
-                    name: creatorName,
-                    date: createdOn,
-                  })
-                : t('taskScreen.created', { number: task.number, date: createdOn })}
-              {task.createdFrom && (
-                <span> · {t('taskScreen.createdFrom', { number: task.createdFrom.number })}</span>
-              )}
-            </span>
-            <SaveState updatedAt={task.updatedAt} isSaving={actions.isSaving} />
-          </div>
-          {actions.problem && (
-            <p className="error-text" role="alert">
-              {actions.problem}
-            </p>
-          )}
-          {actions.conflict && (
-            <TaskEditConflict
-              taskNumber={task.number}
-              conflict={actions.conflict}
-              disabled={actions.isSaving}
-              onKeepMine={actions.keepMyChanges}
-              onUseSaved={actions.useSavedChanges}
-            />
-          )}
-        </div>
-        {me.data && (
+        {me.data ? (
           <TaskParts
+            header={header}
             task={task}
             me={me.data}
             mentionable={mentionable}
@@ -148,17 +114,81 @@ function LoadedTaskScreen({
               actions.update({ description, editLeaseId }, version)
             }
             onReopen={stageMove.reopen}
+            unsavedEdits={unsavedEdits}
           />
+        ) : (
+          <div className="task-screen__top">{header}</div>
         )}
       </div>
       <TaskDetails
         task={task}
         board={board.data ?? null}
         actions={actions}
-        onMoveToStage={stageMove.moveTo}
+        onMoveToStage={deliveryCheck.moveTo}
         onDeleted={onDeleted ?? leaveDeleted}
         onMoveToMini={onMoveToMini}
       />
+      {deliveryCheck.question}
+    </div>
+  );
+}
+
+/**
+ * The title, `#n, criada por …` with "Salvo há …", and what went wrong saving. It stays at the top
+ * with the tab row while the open part scrolls (TaskParts, owner request 2026-12-09).
+ */
+function TaskHeader({
+  task,
+  creatorName,
+  actions,
+}: {
+  task: TaskResponse;
+  creatorName: string | null;
+  actions: TaskActions;
+}) {
+  const { t } = useTranslation();
+  const createdOn = shortDate(task.createdAt);
+  // A div, not <header>: outside <main> (in the window) a header is a page banner.
+  return (
+    <div className="task-screen__header">
+      <div className="task-screen__title-row">
+        <MainAssignee task={task} />
+        <TaskTitle
+          title={task.title}
+          version={task.version}
+          canEdit={taskRights(task).canEditContent}
+          onSave={(title, version) => actions.update({ title }, version)}
+        />
+      </div>
+      <div className="task-screen__meta">
+        <span>
+          {creatorName
+            ? t('taskScreen.createdBy', {
+                number: task.number,
+                name: creatorName,
+                date: createdOn,
+              })
+            : t('taskScreen.created', { number: task.number, date: createdOn })}
+          {task.createdFrom && (
+            <span> · {t('taskScreen.createdFrom', { number: task.createdFrom.number })}</span>
+          )}
+        </span>
+        <SaveState updatedAt={task.updatedAt} isSaving={actions.isSaving} />
+      </div>
+      {actions.problem && (
+        <p className="error-text" role="alert">
+          {actions.problem}
+        </p>
+      )}
+      {actions.conflict && (
+        <TaskEditConflict
+          taskNumber={task.number}
+          conflict={actions.conflict}
+          disabled={actions.isSaving}
+          onKeepMine={actions.keepMyChanges}
+          onUseSaved={actions.useSavedChanges}
+        />
+      )}
     </div>
   );
 }

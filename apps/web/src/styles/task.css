@@ -242,10 +242,13 @@
 }
 
 .task-page {
+  /* What the screen is drawn on: the top block's backdrop where it sticks (stacked layouts). */
+  --task-screen-background: var(--color-bg);
   display: flex;
 }
 
 .task-window {
+  --task-screen-background: var(--color-surface);
   /* board.dc.html: 1376×852 on a 1440×900 screen. */
   width: calc(100vw - 2 * var(--task-window-margin));
   height: calc(100vh - 2 * var(--task-window-margin-top));
@@ -331,17 +334,28 @@
   padding: var(--space-9);
 }
 
+/* The title and the tab row stay put; only the open part under them scrolls (owner request
+   2026-12-09), in .task-parts__panel. The side gaps are variables so the panel can reach the
+   column's edges and keep its scroll bar where the column's was. */
 .task-screen__main {
+  --task-main-gap-start: 48px;
+  --task-main-gap-end: 40px;
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-7);
-  padding: var(--space-9) 40px 0 48px;
-  overflow-y: auto;
-  /* The description keeps its text in place itself when its toolbar comes and goes
-     (useTextStaysInPlace.ts); the browser's own anchoring would move it a second time. */
-  overflow-anchor: none;
+  padding: var(--space-9) var(--task-main-gap-end) 0 var(--task-main-gap-start);
+  overflow: hidden;
+}
+
+/* The title block and the tab row: they stay at the top while the open part scrolls. Side by
+   side the column itself never scrolls, so they need nothing more; stacked, see below. */
+.task-screen__top {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
 }
 
 .task-screen__header {
@@ -511,9 +525,17 @@
 .task-parts__panel {
   flex: 1;
   min-height: 0;
-  margin-bottom: var(--space-8);
+  /* Out to the column's edges and up to the tab row, so the text scrolls up to the tabs' line
+     and the scroll bar sits at the column's edge; the padding puts the content back in place. */
+  margin: calc(-1 * var(--space-7)) calc(-1 * var(--task-main-gap-end)) 0
+    calc(-1 * var(--task-main-gap-start));
+  padding: var(--space-7) var(--task-main-gap-end) var(--space-8) var(--task-main-gap-start);
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
+  /* The description keeps its text in place itself when its toolbar comes and goes
+     (useTextStaysInPlace.ts); the browser's own anchoring would move it a second time. */
+  overflow-anchor: none;
 }
 
 .task-description {
@@ -972,13 +994,36 @@
     overflow-y: auto;
   }
 
-  .task-screen__main,
+  .task-parts__panel,
   .task-details {
     overflow: visible;
   }
 
+  /* The main part's box steps aside, so the title and tabs stick to the top of the whole scrolling
+     column, over the details too, and the toolbar under them. Its gaps go to its children. */
   .task-screen__main {
-    padding: var(--space-8) var(--space-7) 0;
+    --task-main-gap-start: var(--space-7);
+    --task-main-gap-end: var(--space-7);
+    display: contents;
+  }
+
+  .task-screen__top {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: var(--space-8) var(--task-main-gap-end) 0 var(--task-main-gap-start);
+    background: var(--task-screen-background);
+  }
+
+  /* As tall as what it holds: the column scrolls, not the panel. */
+  .task-parts__panel {
+    flex: none;
+    margin: 0;
+    padding: var(--space-7) var(--task-main-gap-end) var(--space-8) var(--task-main-gap-start);
+  }
+
+  .task-description .rich-toolbar {
+    top: var(--task-top-height, 0);
   }
 
   .task-details {
@@ -993,7 +1038,7 @@
   gap: var(--space-7);
 }
 
-/* URGENTE, copy link, open in window, the ⋯ menu. */
+/* The timer, Entregar, Urgente, then copy link, mini window and the ⋯ menu. */
 .task-top-row {
   display: flex;
   align-items: center;
@@ -1004,31 +1049,49 @@
   flex: 1;
 }
 
-.urgent-pill {
+.task-top-row__toggle {
+  width: 30px;
   height: 30px;
-  padding: 0 var(--space-5);
+  flex: none;
+  padding: 0;
   border: 1px solid var(--color-control-edge);
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-text-muted);
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
-  font-size: 12px;
-  font-weight: var(--weight-bold);
-  letter-spacing: 0.4px;
+  justify-content: center;
 }
 
-.urgent-pill:hover {
+/* The prototype's URGENTE pill as its flag alone (owner request 2026-12-09), the same border and
+   pressed red; Entregar before it, the same square. */
+.task-top-row__toggle:hover:not(:disabled, [aria-disabled='true'], .task-top-row__urgent--mark) {
   background: var(--color-hover);
+  color: var(--color-text);
 }
 
-.urgent-pill[aria-pressed='true'],
-.urgent-pill--mark {
+.task-top-row__urgent[aria-pressed='true'],
+.task-top-row__urgent--mark,
+.task-top-row__urgent[aria-pressed='true']:hover {
   border-color: var(--color-urgent);
   background: var(--color-urgent);
   color: var(--color-on-urgent);
-  text-transform: uppercase;
+}
+
+/* The prototype's 10 px between the timer and the first of them. */
+.timer-pill + .task-top-row__toggle {
+  margin-left: 6px;
+}
+
+/* Its check takes the colour of time that is counting toward a delivery. */
+.task-top-row__deliver .icon {
+  color: var(--color-live);
+}
+
+.task-top-row__deliver:disabled,
+.task-top-row__deliver[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .task-top-row__icon {
@@ -1174,35 +1237,13 @@
   font-weight: var(--weight-semibold);
 }
 
-/* Entregar: the last segment, an icon as wide as the back button, quiet beside the filled forward
-   button; its check takes the colour of time that is counting toward a delivery. */
-.stage-stepper__deliver {
-  width: 44px;
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-left: 1px solid var(--color-popover-edge);
-  background: transparent;
-  color: var(--color-text);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.stage-stepper__deliver .icon {
-  color: var(--color-live);
-}
-
 .stage-stepper__back:hover:not(:disabled),
-.stage-stepper__current:hover:not(:disabled),
-.stage-stepper__deliver:hover:not(:disabled, [aria-disabled='true']) {
+.stage-stepper__current:hover:not(:disabled) {
   background: var(--color-hover);
 }
 
 .stage-stepper__back:disabled,
-.stage-stepper__next:disabled,
-.stage-stepper__deliver:disabled,
-.stage-stepper__deliver[aria-disabled='true'] {
+.stage-stepper__next:disabled {
   opacity: 0.35;
   cursor: default;
 }

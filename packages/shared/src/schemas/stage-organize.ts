@@ -18,6 +18,11 @@ export const organizeStageBody = z.strictObject({
     .refine((entries) => new Set(entries).size === entries.length, {
       message: 'Each entry may appear once',
     }),
+  /**
+   * "Automático": from now on, tasks entering this column go to their place in the order. Left
+   * out, the column stays as it is.
+   */
+  isOrganizedAutomatically: z.boolean().optional(),
 });
 export type OrganizeStageBody = z.input<typeof organizeStageBody>;
 

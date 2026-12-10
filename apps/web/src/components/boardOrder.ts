@@ -1,5 +1,5 @@
 // The order of boards wherever they are listed: Quadros, the board switcher, and the Quadro pickers
-// of the new-task form, Clonar and "Alterar etapa e quadro"; and the families of numbered boards a
+// of the new-task form and "Alterar etapa e quadro"; and the families of numbered boards a
 // "Criar em outro quadro" rule can follow ("a sprint atual dos quadros Sprint"). Companies number their
 // sprints ("Sprint 150", "Sprint 161"), and the one a person wants is almost always the newest,
 // so among boards that share a name the highest number comes first. Different names stay A→Z.

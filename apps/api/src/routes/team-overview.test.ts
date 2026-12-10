@@ -237,7 +237,45 @@ test('archived teams are left out', async () => {
 });
 
 test('without a login it is a 401', async () => {
-  const res = await app.inject({ method: 'GET', url: '/api/v1/teams/overview' });
+  for (const part of ['', '/people', '/capacity', '/tasks']) {
+    const res = await app.inject({ method: 'GET', url: `/api/v1/teams/overview${part}` });
 
-  expect(res.statusCode).toBe(401);
+    expect(res.statusCode, part).toBe(401);
+  }
+});
+
+// Bug, 2026-12-09: Equipes showed only "Carregando…" until every list and capacity had been
+// counted. The screen now asks for its people first, which is quick, and for their capacity and
+// their tasks apart, so each fills in when it arrives.
+test('the people come on their own, by team, without their tasks or capacity', async () => {
+  const res = await call(felipeCookie, 'GET', '/teams/overview/people');
+
+  expect(res.status).toBe(200);
+  const team = res.body.teams.find((candidate: any) => candidate.id === teamId);
+  expect(team).toEqual({
+    id: teamId,
+    name: 'Desenvolvimento Mobile',
+    people: [
+      { userId: felipe.id, name: 'Felipe', isManager: true },
+      { userId: rafael.id, name: 'Rafael Exemplo', isManager: false },
+    ],
+  });
+});
+
+test('the capacity and the tasks come apart, by person, as the whole overview has them', async () => {
+  for (const cookie of [felipeCookie, adminCookie]) {
+    const whole = await call(cookie, 'GET', '/teams/overview');
+    const capacity = await call(cookie, 'GET', '/teams/overview/capacity');
+    const tasks = await call(cookie, 'GET', '/teams/overview/tasks');
+    expect([capacity.status, tasks.status]).toEqual([200, 200]);
+
+    const everyone = whole.body.teams.flatMap((team: any) => team.people);
+    for (const { name: _name, isManager: _isManager, availability, ...work } of everyone) {
+      expect(capacity.body.people).toContainEqual({ userId: work.userId, availability });
+      expect(tasks.body.people).toContainEqual(work);
+    }
+    const listed = new Set(everyone.map((person: any) => person.userId));
+    expect(capacity.body.people).toHaveLength(listed.size);
+    expect(tasks.body.people).toHaveLength(listed.size);
+  }
 });

@@ -956,6 +956,14 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* With time off, the hours and the dates each stay whole; the dates wrap below when the column
+   is too narrow for both (long hours, several periods). */
+.capacity-bar__text--time-off {
+  white-space: normal;
+}
+.capacity-bar__text--time-off > span {
+  white-space: nowrap;
+}
 .capacity-bar[data-over='true'] .capacity-bar__text {
   color: var(--color-warning);
 }

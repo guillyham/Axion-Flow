@@ -229,6 +229,12 @@
   list-style: none;
 }
 
+/* Organizar coluna's "Automático" sits at the right of the dialog's title. */
+.organize-automatic {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
 /* The pointer drags a row anywhere (OrganizeColumnDialog.tsx); the grip is the keyboard's handle. */
 .organize-entry {
   display: grid;

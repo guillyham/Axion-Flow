@@ -1,5 +1,5 @@
 {
-  "id": "8508d6d1-c8ff-4fe2-a958-9a083d736d02",
+  "id": "5cd1cd49-7ce8-4da8-9320-dc145e6610f6",
   "prevId": "fb106b6e-0143-414a-ac82-9cc09a47743d",
   "version": "7",
   "dialect": "postgresql",
@@ -1535,6 +1535,13 @@
         },
         "is_aborted": {
           "name": "is_aborted",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "is_organized_automatically": {
+          "name": "is_organized_automatically",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -3797,6 +3804,168 @@
         "attachments_size_check": {
           "name": "attachments_size_check",
           "value": "\"attachments\".\"size_bytes\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.board_organize_order": {
+      "name": "board_organize_order",
+      "schema": "",
+      "columns": {
+        "board_id": {
+          "name": "board_id",
+          "type": "char(26) COLLATE \"C\"",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "char(26) COLLATE \"C\"",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "place": {
+          "name": "place",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_urgent": {
+          "name": "is_urgent",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "task_type_id": {
+          "name": "task_type_id",
+          "type": "char(26) COLLATE \"C\"",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "set_by": {
+          "name": "set_by",
+          "type": "char(26) COLLATE \"C\"",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "set_at": {
+          "name": "set_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "board_organize_order_task_type_id_idx": {
+          "name": "board_organize_order_task_type_id_idx",
+          "columns": [
+            {
+              "expression": "task_type_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "board_organize_order_company_id_idx": {
+          "name": "board_organize_order_company_id_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "board_organize_order_board_id_boards_id_fk": {
+          "name": "board_organize_order_board_id_boards_id_fk",
+          "tableFrom": "board_organize_order",
+          "tableTo": "boards",
+          "columnsFrom": [
+            "board_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "board_organize_order_company_id_companies_id_fk": {
+          "name": "board_organize_order_company_id_companies_id_fk",
+          "tableFrom": "board_organize_order",
+          "tableTo": "companies",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "board_organize_order_task_type_id_task_types_id_fk": {
+          "name": "board_organize_order_task_type_id_task_types_id_fk",
+          "tableFrom": "board_organize_order",
+          "tableTo": "task_types",
+          "columnsFrom": [
+            "task_type_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "board_organize_order_set_by_users_id_fk": {
+          "name": "board_organize_order_set_by_users_id_fk",
+          "tableFrom": "board_organize_order",
+          "tableTo": "users",
+          "columnsFrom": [
+            "set_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "board_organize_order_board_id_place_pk": {
+          "name": "board_organize_order_board_id_place_pk",
+          "columns": [
+            "board_id",
+            "place"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "board_organize_order_board_task_type_unique": {
+          "name": "board_organize_order_board_task_type_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "board_id",
+            "task_type_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "board_organize_order_urgent_or_type_check": {
+          "name": "board_organize_order_urgent_or_type_check",
+          "value": "\"board_organize_order\".\"is_urgent\" = (\"board_organize_order\".\"task_type_id\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -6485,157 +6654,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.task_shares": {
-      "name": "task_shares",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "char(26) COLLATE \"C\"",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "company_id": {
-          "name": "company_id",
-          "type": "char(26) COLLATE \"C\"",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "task_id": {
-          "name": "task_id",
-          "type": "char(26) COLLATE \"C\"",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "shared_with_user_id": {
-          "name": "shared_with_user_id",
-          "type": "char(26) COLLATE \"C\"",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "shared_by_user_id": {
-          "name": "shared_by_user_id",
-          "type": "char(26) COLLATE \"C\"",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "varchar(500) COLLATE rr_ci",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "shared_at": {
-          "name": "shared_at",
-          "type": "timestamp (3) with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "opened_at": {
-          "name": "opened_at",
-          "type": "timestamp (3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "task_shares_shared_with_user_id_task_id_idx": {
-          "name": "task_shares_shared_with_user_id_task_id_idx",
-          "columns": [
-            {
-              "expression": "shared_with_user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "task_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "task_shares_task_id_idx": {
-          "name": "task_shares_task_id_idx",
-          "columns": [
-            {
-              "expression": "task_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "task_shares_company_id_companies_id_fk": {
-          "name": "task_shares_company_id_companies_id_fk",
-          "tableFrom": "task_shares",
-          "tableTo": "companies",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "task_shares_task_id_tasks_id_fk": {
-          "name": "task_shares_task_id_tasks_id_fk",
-          "tableFrom": "task_shares",
-          "tableTo": "tasks",
-          "columnsFrom": [
-            "task_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "task_shares_shared_with_user_id_users_id_fk": {
-          "name": "task_shares_shared_with_user_id_users_id_fk",
-          "tableFrom": "task_shares",
-          "tableTo": "users",
-          "columnsFrom": [
-            "shared_with_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "task_shares_shared_by_user_id_users_id_fk": {
-          "name": "task_shares_shared_by_user_id_users_id_fk",
-          "tableFrom": "task_shares",
-          "tableTo": "users",
-          "columnsFrom": [
-            "shared_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.task_tags": {
       "name": "task_tags",
       "schema": "",
@@ -8853,8 +8871,7 @@
         "board_automation_created",
         "board_automation_missing_estimate",
         "board_automation_not_created",
-        "urgent",
-        "shared"
+        "urgent"
       ]
     },
     "public.permission_profiles_built_in_role": {

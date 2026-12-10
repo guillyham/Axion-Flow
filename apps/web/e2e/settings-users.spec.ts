@@ -6,7 +6,8 @@
 // Owner choices L1 and U3 (2026-12-03): a click on a person's row opens them in place of the list
 // (not a modal: "← Usuários" goes back), one page with the teams as chips and Jornada as one line;
 // Desativar and Reativar are in the person editor (no ⋯ on the row, owner 2026-12-03); a team
-// filter sits beside the search.
+// filter sits beside the search. The table has no Equipes column since 2026-12-09 (owner): a
+// person's teams show through that filter.
 //
 // The people and teams are made here, so the seed's people keep working for the other specs.
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
@@ -39,6 +40,14 @@ const row = (tab: Locator, name: string) => tab.getByRole('row').filter({ hasTex
 /** The person editor, opened in place of the list by a click on the person. */
 const personEditor = (page: Page, name: string) =>
   page.getByRole('region', { name: `Editar ${name}`, exact: true });
+
+/** Whether the team filter, set to `teamName`, keeps the person; it goes back to every team. */
+async function isInTeam(tab: Locator, name: string, teamName: string): Promise<boolean> {
+  await pickIn(tab, 'Filtrar por equipe', teamName);
+  const isListed = (await row(tab, name).count()) > 0;
+  await pickIn(tab, 'Filtrar por equipe', 'Todas as equipes');
+  return isListed;
+}
 
 /** Opens the person and clicks `action` (Desativar, Reativar) in the editor's top bar. */
 async function actInEditor(page: Page, tab: Locator, name: string, action: string): Promise<void> {
@@ -73,7 +82,7 @@ test('Usuários: create, edit, deactivate and reactivate a person', async ({ pag
   const person = row(tab, `Nina e2e ${suffix}`);
   await expect(person).toContainText(username);
   await expect(person).toContainText('Gestor');
-  await expect(person).toContainText('sem equipe');
+  expect(await isInTeam(tab, `Nina e2e ${suffix}`, team.name)).toBe(false);
   expect(await tryLogin(request, username)).toBe(204);
 
   // Edit, in the person editor: name, email, profile and a team.
@@ -89,8 +98,8 @@ test('Usuários: create, edit, deactivate and reactivate a person', async ({ pag
   await expect(editor).toHaveCount(0);
   const edited = row(tab, `Nina Souza e2e ${suffix}`);
   await expect(edited).toContainText('Membro');
-  await expect(edited).toContainText(team.name);
   await expect(edited).not.toContainText('@example.com');
+  expect(await isInTeam(tab, `Nina Souza e2e ${suffix}`, team.name)).toBe(true);
 
   // Deactivate, from the person editor: hidden until "Mostrar inativos", and no more logging in.
   await expect(edited.getByRole('button', { name: /^Opções de/ })).toHaveCount(0);
@@ -146,8 +155,8 @@ test('Adicionar usuário opens the person editor empty, with teams and Jornada',
 
   const person = row(tab, name);
   await expect(person).toContainText(`nova-e2e-${suffix}`);
-  await expect(person).toContainText(team.name);
   await expect(person).toContainText('48 h/semana');
+  expect(await isInTeam(tab, name, team.name)).toBe(true);
 });
 
 test('Usuários: nobody can deactivate themself', async ({ page }) => {
@@ -168,7 +177,11 @@ test('a click on a person’s row opens them in place of the list; ← Usuários
   const panel = await openPanel(page);
   const tab = await openTab(panel, 'Usuários');
 
-  await row(tab, seed.userB.name).getByRole('cell').nth(3).click();
+  // On the Pessoa cell beside the name: the editor opens at the top.
+  await row(tab, seed.userB.name)
+    .getByRole('cell')
+    .first()
+    .click({ position: { x: 4, y: 4 } });
   const editor = personEditor(page, seed.userB.name);
   await expect(editor).toBeVisible();
   await expect(editor.getByRole('textbox', { name: `Nome de ${seed.userB.name}` })).toBeFocused();

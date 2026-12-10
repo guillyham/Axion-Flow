@@ -5,8 +5,10 @@ import { eventPayloads, newId, type EventType } from '@rr/shared';
 import type { Client as Connection, QueryResultRow as RowDataPacket } from 'pg';
 import { reportTestClient } from './report-test-client.js';
 import type { Db } from './client.js';
+import { eq } from 'drizzle-orm';
 import {
   boardMembers,
+  boardOrganizeOrder,
   boardTeams,
   boards,
   boardStages,
@@ -836,7 +838,7 @@ test('no report view reads a deleted_at column, which hard deletes remove', asyn
      WHERE TABLE_SCHEMA = 'public' AND TABLE_NAME LIKE 'report\\_%'`,
   );
 
-  expect(views.length).toBe(42);
+  expect(views.length).toBe(43);
   expect(views.filter((view) => String(view.definition).includes('deleted_at'))).toEqual([]);
 });
 
@@ -945,6 +947,76 @@ test('report_boards lists each board with its teams and stages in order, and say
     member_count: 1,
     is_locked: 'Sim',
   });
+});
+
+test('report_board_organize_order lists the board order Organizar coluna keeps, first to last', async () => {
+  await db.insert(boardOrganizeOrder).values([
+    {
+      boardId: ids.marketing,
+      companyId: ids.company,
+      place: 2,
+      isUrgent: false,
+      taskTypeId: ids.review,
+      setBy: ids.ana,
+      setAt: new Date('2026-12-09T13:00:00Z'),
+    },
+    {
+      boardId: ids.marketing,
+      companyId: ids.company,
+      place: 1,
+      isUrgent: true,
+      taskTypeId: null,
+      setBy: ids.ana,
+      setAt: new Date('2026-12-09T13:00:00Z'),
+    },
+  ]);
+  try {
+    const rows = await viewRows('report_board_organize_order', 'ORDER BY board, place');
+
+    expect(rows).toEqual([
+      expect.objectContaining({
+        company: 'Agência Fluxo',
+        board: 'Marketing',
+        place: 1,
+        entry: 'Urgente',
+        task_type: null,
+        set_by: 'Ana Souza',
+        set_at: '2026-12-09 10:00:00.000',
+        board_id: ids.marketing,
+        task_type_id: null,
+        company_id: ids.company,
+      }),
+      expect.objectContaining({
+        place: 2,
+        entry: 'Revisão',
+        task_type: 'Revisão',
+        task_type_id: ids.review,
+      }),
+    ]);
+  } finally {
+    await db.delete(boardOrganizeOrder).where(eq(boardOrganizeOrder.boardId, ids.marketing));
+  }
+});
+
+test('report_boards names the columns that put entering tasks in the board order by themselves', async () => {
+  await db
+    .update(boardStages)
+    .set({ isOrganizedAutomatically: true })
+    .where(eq(boardStages.id, ids.working));
+  try {
+    const rows = await viewRows('report_boards', 'ORDER BY board');
+
+    expect(rows[0]).toMatchObject({
+      board: 'Marketing',
+      automatically_organized_stages: 'Trabalhando',
+    });
+    expect(rows[1]).toMatchObject({ board: 'Suporte', automatically_organized_stages: null });
+  } finally {
+    await db
+      .update(boardStages)
+      .set({ isOrganizedAutomatically: false })
+      .where(eq(boardStages.id, ids.working));
+  }
 });
 
 test('report_projects lists each project with its client', async () => {

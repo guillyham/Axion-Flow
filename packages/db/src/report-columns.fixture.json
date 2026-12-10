@@ -38,6 +38,18 @@
     "board_id",
     "target_board_id"
   ],
+  "report_board_organize_order": [
+    "company",
+    "board",
+    "place",
+    "entry",
+    "task_type",
+    "set_by",
+    "set_at",
+    "board_id",
+    "task_type_id",
+    "company_id"
+  ],
   "report_board_teams": [
     "board",
     "team",
@@ -63,7 +75,8 @@
     "created_at",
     "company_name",
     "board_id",
-    "company_id"
+    "company_id",
+    "automatically_organized_stages"
   ],
   "report_clients": [
     "client",
