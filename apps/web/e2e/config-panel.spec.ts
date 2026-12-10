@@ -138,6 +138,7 @@ test('the panel opens over a task tab and closing it leaves the tab as it was', 
     'Perfis',
     'Integrações',
     'E-mail',
+    'Importar',
     'Erros',
   ]);
 

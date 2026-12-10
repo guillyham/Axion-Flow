@@ -44,7 +44,8 @@ They never touch the development database: do not point test commands at one.
   at the same time: they measure timings.
 - `pnpm --filter @rr/web e2e` (or `pnpm e2e` inside `apps/web`) runs the Playwright browser tests.
   They start their own throwaway PostgreSQL, API and Vite on port 5174 (`RR_E2E_WEB_PORT` changes
-  it). On Windows they use the installed Edge; elsewhere Playwright's Chromium
+  it), and on the next port a second installation with one company only, for the custom reports
+  (a server with more than one company runs none). On Windows they use the installed Edge; elsewhere Playwright's Chromium
   (`pnpm --filter @rr/web exec playwright install chromium`), or set `RR_E2E_BROWSER_CHANNEL` to
   an installed browser such as `chrome`.
 - `pnpm smoke` runs the whole system end to end in separate processes, on a throwaway PostgreSQL.
