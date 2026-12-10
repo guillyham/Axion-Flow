@@ -14,6 +14,10 @@
 //   most candidates have no task the person sees, and asking them read more than the scan.
 //
 // Only a facet with its own selection, which it ignores, needs a look of its own.
+//
+// From the CTE, the people and tags linked to the matching tasks (assignees, followers, tags) are
+// read in one pass over the three link tables against one hashed set of the matching ids, and the
+// projects once for both Projeto and Cliente (docs/reports/2026-12-10-tasks-list-load.md).
 import { tasks, type Db } from '@rr/db';
 import { sql, type SQL } from 'drizzle-orm';
 
@@ -39,12 +43,19 @@ export type FacetValues = Record<FacetName, string[]>;
  */
 export type FacetRequest = { facet: FacetName; condition: SQL | undefined; isEveryTask: boolean };
 
+/** The facets whose values are people or tags linked to the tasks, and the table linking them. */
+const LINKS: Partial<Record<FacetName, { table: string; column: string }>> = {
+  assigneeIds: { table: 'task_assignees', column: 'user_id' },
+  followerIds: { table: 'task_followers', column: 'user_id' },
+  tagIds: { table: 'task_tags', column: 'tag_id' },
+};
+
 /**
- * The distinct values of one facet, read from the CTE `matching`. Ids are grouped through the "C"
- * collation: they are upper-case ULIDs, so it groups them as rr_ci does, without hashing each one
- * through ICU (3-6 times slower; docs/reports/2026-12-03-scale-simulation.md, A).
+ * The distinct values of one facet of a task column, read from the CTE `matching`. Ids are grouped
+ * through the "C" collation: they are upper-case ULIDs, so it groups them as rr_ci does, without
+ * hashing each one through ICU (3-6 times slower; docs/reports/2026-12-03-scale-simulation.md, A).
  */
-function valuesOf(facet: FacetName): SQL {
+function columnValuesOf(facet: FacetName): SQL {
   switch (facet) {
     case 'boardIds':
       return taskColumnValues('board_id');
@@ -60,12 +71,15 @@ function valuesOf(facet: FacetName): SQL {
     case 'urgent':
       return sql`select distinct is_urgent::text from matching`;
     case 'assigneeIds':
-      return linkedValues('task_assignees', 'user_id');
     case 'followerIds':
-      return linkedValues('task_followers', 'user_id');
     case 'tagIds':
-      return linkedValues('task_tags', 'tag_id');
+      throw new Error(`${facet} is linked to the tasks, not a column of theirs`);
   }
+}
+
+/** The facet whose values another one shares: the clients come from the projects' values. */
+function valuesSourceOf(facet: FacetName): FacetName {
+  return facet === 'clientProjectIds' ? 'projectIds' : facet;
 }
 
 /** The values of a column of the matching tasks; a task without one adds no choice. */
@@ -75,14 +89,21 @@ function taskColumnValues(column: string): SQL {
 }
 
 /**
- * The values of a table that links tasks to people or tags. Its `task_id` is matched to the
- * matching tasks through the "C" collation too: the ids are the very bytes of `tasks.id` (foreign
- * keys written by the commands), and a hash join through rr_ci cost 4 times as much.
+ * The values of the tables that link tasks to people or tags, for these facets, as (facet, value)
+ * rows. The link tables are read together against one hashed set of the matching ids, instead of
+ * building that set once per table. `task_id` is matched through the "C" collation: the ids are the
+ * very bytes of `tasks.id` (foreign keys written by the commands), and a hash join through rr_ci
+ * cost 4 times as much.
  */
-function linkedValues(table: string, column: string): SQL {
-  const value = sql.raw(column);
-  return sql`select distinct ${value} collate "C" from ${sql.raw(table)}
-    where task_id collate "C" in (select id collate "C" from matching)`;
+function linkedValues(facets: FacetName[]): SQL {
+  const links = facets.map((facet) => {
+    const { table, column } = LINKS[facet]!;
+    return sql`select ${facet}::text as facet, ${sql.raw(column)} collate "C" as value, task_id
+      from ${sql.raw(table)}`;
+  });
+  return sql`select link.facet, link.value::text from (${sql.join(links, sql` union all `)}) as link
+    where link.task_id collate "C" in (select id collate "C" from matching)
+    group by link.facet, link.value`;
 }
 
 /**
@@ -165,7 +186,7 @@ function valuesByCandidates(
 }
 
 /** The values of facets that share one condition, from one scan of the tasks matching it. */
-function valuesFromMatchingTasks(
+async function valuesFromMatchingTasks(
   db: Db,
   condition: SQL | undefined,
   facets: FacetName[],
@@ -174,15 +195,24 @@ function valuesFromMatchingTasks(
     ${tasks.createdBy} as created_by, ${tasks.projectId} as project_id,
     ${tasks.typeId} as type_id, ${tasks.stageId} as stage_id, ${tasks.isUrgent} as is_urgent
     from ${tasks} where ${condition ?? sql`true`}`;
-  const perFacet = facets.map(
+  const linked = facets.filter((facet) => LINKS[facet] !== undefined);
+  const columnSources = [
+    ...new Set(facets.filter((facet) => LINKS[facet] === undefined).map(valuesSourceOf)),
+  ];
+  const parts = columnSources.map(
     (facet) =>
-      sql`select ${facet}::text as facet, value::text from (${valuesOf(facet)}) as facet_values(value)`,
+      sql`select ${facet}::text as facet, value::text from (${columnValuesOf(facet)}) as facet_values(value)`,
   );
-  return readFacets(
+  if (linked.length > 0) parts.push(linkedValues(linked));
+  const read = await readFacets(
     db,
-    sql`with matching as materialized (${matching}) ${sql.join(perFacet, sql` union all `)}`,
-    facets,
+    sql`with matching as materialized (${matching}) ${sql.join(parts, sql` union all `)}`,
+    [...columnSources, ...linked],
   );
+  // Only the facets asked for: another group may hold the projects under another condition.
+  const values: Partial<FacetValues> = {};
+  for (const facet of facets) values[facet] = read[valuesSourceOf(facet)];
+  return values;
 }
 
 /**

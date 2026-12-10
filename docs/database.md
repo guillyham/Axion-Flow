@@ -1385,6 +1385,12 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   Equipes precisam de cada tarefa (empresa, quadro, número, urgência, prazo e estimativa), e assim
   as tarefas abertas são achadas pelas suas etapas sem ler a tabela inteira. Não mudam nada no que
   as planilhas leem. Criados em `0011_equipes_open_work_indexes.sql`.
+- `tasks_company_table_idx` e `tasks_company_title_idx`: dois índices (não colunas) para Empresa ›
+  Tarefas. O primeiro guarda as tarefas da empresa pelo número, com o que a lista confere e ordena
+  de cada uma (quadro, etapa, projeto, tarefa principal, criador, tipo, urgência e estimativa); o
+  segundo, pelo título. Assim cada página e a sua contagem são lidas dos índices, sem ler da tabela
+  cada tarefa que a pessoa vê. Não mudam nada no que as planilhas leem. Criados em
+  `0013_tasks_list_indexes.sql`.
 - `tasks.created_from_task_number`: o número da tarefa de onde esta foi criada. Fica quando
   aquela tarefa é apagada (`created_from_task_id` fica vazio). Aparece em `report_tasks`.
 - `tasks.entered_stage_at` (UTC): quando a tarefa entrou na etapa em que está (ao ser criada, ou

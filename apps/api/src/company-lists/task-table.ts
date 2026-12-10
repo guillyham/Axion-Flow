@@ -5,10 +5,13 @@
 //
 // A company holds tens of thousands of tasks (58,554 in Runrun.it), so everything happens in
 // PostgreSQL and only one page of rows comes back, in two steps: the page's ids, sorted with only the
-// joins the sort and filter need (most read `tasks_company_lists_idx` alone), then what the page
-// shows, for its rows alone. The visibility condition reads `tasks` itself (visibleTasks),
-// titles are searched through stored tsvector/trigram indexes, and Atividade reads only the
-// last days' time (`time_entries_worked_on_idx`).
+// joins the sort and filter need, then what the page shows, for its rows alone. The ids, the count
+// and the filters read `tasks_company_table_idx`, never the table's wide rows: by number (and by
+// title, `tasks_company_title_idx`) a page walks the index in order and stops after the page; by
+// Atividade the few tasks worked on in the last days come first, then the rest by number
+// (`mostActivePageIds`). The visibility condition is `visibleTasksForScans`, titles are searched
+// through stored tsvector/trigram indexes, and Atividade reads only the last days' time
+// (`time_entries_worked_on_idx`). docs/reports/2026-12-10-tasks-list-load.md has the measurements.
 import {
   boardStages,
   clients,
@@ -19,7 +22,7 @@ import {
   taskTags,
   timeEntries,
   users,
-  visibleTasks,
+  visibleTasksForScans,
   type Db,
 } from '@rr/db';
 import {
@@ -42,6 +45,7 @@ import {
   isNotNull,
   isNull,
   ne,
+  notInArray,
   or,
   sql,
   type SQL,
@@ -155,7 +159,10 @@ function sortColumn(key: TaskTableSortKey, activity: Activity): SQL {
       return sql`${boardStages.name}`;
     case 'progress':
       // Worked minutes per estimated minute; no estimate sorts as nothing (last when descending).
-      return sql`${workedOnTask} / 60.0 / ${tasks.estimateMinutes}`;
+      // The time is added up only for the tasks with an estimate: for the others it would be
+      // divided by nothing, and adding it up is a look at each task's time entries.
+      return sql`case when ${tasks.estimateMinutes} is null then null
+        else ${workedOnTask} / 60.0 / ${tasks.estimateMinutes} end`;
     case 'project':
       return sql`${projects.name}`;
     case 'client':
@@ -247,15 +254,47 @@ function readsStage(request: TaskTableRequest): boolean {
 }
 
 /**
- * The ids of one page, in order. Only the joins the sort and filter read are made: each is a
- * lookup for every task of the company, while the columns the page shows are read for its 30
- * rows alone (`pageRows`).
+ * The sort keys that are never null: the task's number, title and urgency, its stage's name, and
+ * its activity (nothing worked counts as 0). They are sorted without saying where nulls go, which
+ * changes nothing for them and lets PostgreSQL read them in order from an index
+ * (`tasks_company_table_idx`, `tasks_company_title_idx`) and stop after the page, instead of
+ * sorting every task.
  */
-async function pageTaskIds(
+const NEVER_NULL: ReadonlySet<TaskTableSortKey> = new Set([
+  'number',
+  'title',
+  'isUrgent',
+  'stage',
+  'activity',
+]);
+
+/**
+ * The page's order: the sort column, then the newest task first among equals. With a search the
+ * order always says where nulls go, as for a column that can be null: the index's order then no
+ * longer fits, so PostgreSQL finds the few matching tasks through the title's own indexes and
+ * sorts them, instead of walking the index in order and reading each task's title from the table
+ * until a page of them matches (60,000 rows read for a search by number).
+ */
+function orderOf(request: TaskTableRequest, activity: Activity): SQL[] {
+  const column = sortColumn(request.sort, activity);
+  const direction = request.direction === 'asc' ? asc : desc;
+  const isSearch = (request.search ?? '').trim() !== '';
+  if (NEVER_NULL.has(request.sort) && !isSearch) return [direction(column), desc(tasks.number)];
+  const nulls = sql.raw(request.direction === 'asc' ? 'NULLS FIRST' : 'NULLS LAST');
+  return [sql`${direction(column)} ${nulls}`, desc(tasks.number)];
+}
+
+/**
+ * The ids of the tasks `where` matches, in the request's order, `limit` of them from `offset`. Only
+ * the joins the sort and filter read are made: each is a lookup for every task of the company,
+ * while the columns the page shows are read for its 30 rows alone (`pageRows`).
+ */
+async function sortedTaskIds(
   db: Db,
   request: TaskTableRequest,
   where: SQL | undefined,
   activity: Activity,
+  { offset, limit }: { offset: number; limit: number },
 ): Promise<string[]> {
   let query = db.select({ id: tasks.id }).from(tasks).$dynamic();
   if (readsStage(request)) query = query.innerJoin(boardStages, eq(boardStages.id, tasks.stageId));
@@ -266,16 +305,98 @@ async function pageTaskIds(
   }
   if (request.sort === 'client') query = query.leftJoin(clients, eq(clients.id, projects.clientId));
   if (request.sort === 'activity') query = query.leftJoin(activity, activityOfTask(activity));
-  const direction = request.direction === 'asc' ? asc : desc;
   const rows = await query
     .where(where)
-    .orderBy(
-      sql`${direction(sortColumn(request.sort, activity))} ${sql.raw(request.direction === 'asc' ? 'NULLS FIRST' : 'NULLS LAST')}`,
-      desc(tasks.number),
-    )
-    .limit(request.pageSize)
-    .offset((request.page - 1) * request.pageSize);
+    .orderBy(...orderOf(request, activity))
+    .limit(limit)
+    .offset(offset);
   return rows.map((row) => row.id);
+}
+
+/** A task the last days' time moved off nothing: its seconds, more or less than 0. */
+type ActiveTask = { id: string; number: number; seconds: number };
+
+/**
+ * The tasks `where` matches whose time over the last days adds up to more or less than nothing.
+ * They are few (what the company worked on this week), so they are found from the time entries of
+ * those days and joined to the tasks `where` matches, instead of joining every task to its
+ * activity. One statement, so a search or a filter that matches a handful of tasks lets the
+ * planner start from them; looking the 2,400 active ids up as a list of values cost 15 to 20 ms
+ * more on every request (docs/reports/2026-12-10-tasks-list-load.md).
+ */
+async function activeTasks(
+  db: Db,
+  actor: Actor,
+  request: TaskTableRequest,
+  where: SQL | undefined,
+  fromDay: string,
+): Promise<ActiveTask[]> {
+  const worked = db
+    .select({
+      taskId: sql<string>`${timeEntries.taskId}`.as('worked_task_id'),
+      seconds: sql<number>`cast(sum(${timeEntries.durationSeconds}) as bigint)`.as(
+        'worked_seconds',
+      ),
+    })
+    .from(timeEntries)
+    .where(and(eq(timeEntries.companyId, actor.companyId), gte(timeEntries.workedOn, fromDay)))
+    .groupBy(timeEntries.taskId)
+    .having(sql`sum(${timeEntries.durationSeconds}) <> 0`)
+    .as('worked');
+  let query = db
+    .select({ id: tasks.id, number: tasks.number, seconds: worked.seconds })
+    .from(worked)
+    .innerJoin(tasks, sql`${tasks.id} = ${worked.taskId}`)
+    .$dynamic();
+  if (readsStage(request)) query = query.innerJoin(boardStages, eq(boardStages.id, tasks.stageId));
+  const matching = await query.where(where);
+  return matching.map((task) => ({ ...task, seconds: Number(task.seconds) }));
+}
+
+/**
+ * One page by Atividade, without sorting every task. Most tasks have no time over the last days
+ * (0 seconds), and among equals the newest comes first, so the order is: the tasks with time,
+ * most first; then every other task, newest first, read in order from `tasks_company_table_idx`;
+ * then the tasks whose corrections bring their time below nothing. Ascending is the other way
+ * round, the tasks in the middle still newest first. The same order as sorting every task by its
+ * seconds, then by number (task-table-answers.regression.test.ts).
+ */
+async function mostActivePageIds(
+  db: Db,
+  request: TaskTableRequest,
+  where: SQL | undefined,
+  activity: Activity,
+  { active, total }: { active: ActiveTask[]; total: number },
+): Promise<string[]> {
+  const isDescending = request.direction === 'desc';
+  const sign = isDescending ? -1 : 1;
+  active.sort((a, b) => sign * (a.seconds - b.seconds) || b.number - a.number);
+  const first = active.filter((task) => (isDescending ? task.seconds > 0 : task.seconds < 0));
+  const last = active.filter((task) => (isDescending ? task.seconds < 0 : task.seconds > 0));
+  const middleCount = total - active.length;
+
+  const from = (request.page - 1) * request.pageSize;
+  const to = from + request.pageSize;
+  const ids = first.slice(from, to).map((task) => task.id);
+  const middleFrom = Math.max(0, from - first.length);
+  const middleTo = Math.min(middleCount, to - first.length);
+  if (middleTo > middleFrom) {
+    const notActive = notInArray(
+      tasks.id,
+      active.map((task) => task.id),
+    );
+    const byNumber: TaskTableRequest = { ...request, sort: 'number', direction: 'desc' };
+    ids.push(
+      ...(await sortedTaskIds(db, byNumber, and(where, notActive), activity, {
+        offset: middleFrom,
+        limit: middleTo - middleFrom,
+      })),
+    );
+  }
+  const lastFrom = Math.max(0, from - first.length - middleCount);
+  const lastTo = to - first.length - middleCount;
+  if (lastTo > 0) ids.push(...last.slice(lastFrom, lastTo).map((task) => task.id));
+  return ids;
 }
 
 async function countTasks(db: Db, request: TaskTableRequest, where: SQL | undefined) {
@@ -326,9 +447,14 @@ export function taskTableScopeConditions(
   ];
 }
 
+/**
+ * The tasks of the request that the actor sees. The visibility rule is the form for queries that
+ * look at many tasks one by one (`visibleTasksForScans`): the counts and most orders look at every
+ * task of the company in `tasks_company_table_idx`.
+ */
 function matchingTasks(db: Db, actor: Actor, request: TaskTableRequest) {
   return and(
-    visibleTasks(db, actor),
+    visibleTasksForScans(db, actor),
     filterOf(request.filter),
     ...taskTableScopeConditions(request),
     ...taskFilterConditions(db, request.taskFilters ?? {}, undefined),
@@ -345,7 +471,10 @@ export async function taskTableExportIds(
   now: Date,
 ) {
   const activity = activityPerTask(db, activityDays(now, timezone)[0]!);
-  return pageTaskIds(db, request, matchingTasks(db, actor, request), activity);
+  return sortedTaskIds(db, request, matchingTasks(db, actor, request), activity, {
+    offset: (request.page - 1) * request.pageSize,
+    limit: request.pageSize,
+  });
 }
 
 /** One page of the tasks the actor can see. The caller checks a project's visibility first. */
@@ -360,10 +489,24 @@ export async function taskTable(
   const activity = activityPerTask(db, days[0]!);
   const where = matchingTasks(db, actor, request);
 
-  const [taskIds, total] = await Promise.all([
-    pageTaskIds(db, request, where, activity),
-    countTasks(db, request, where),
-  ]);
+  let taskIds: string[];
+  let total: number;
+  if (request.sort === 'activity') {
+    let active: ActiveTask[];
+    [active, total] = await Promise.all([
+      activeTasks(db, actor, request, where, days[0]!),
+      countTasks(db, request, where),
+    ]);
+    taskIds = await mostActivePageIds(db, request, where, activity, { active, total });
+  } else {
+    [taskIds, total] = await Promise.all([
+      sortedTaskIds(db, request, where, activity, {
+        offset: (request.page - 1) * request.pageSize,
+        limit: request.pageSize,
+      }),
+      countTasks(db, request, where),
+    ]);
+  }
   const items = await taskTableRows(db, taskIds, days);
   return { items, total, page: request.page, pageSize: request.pageSize };
 }

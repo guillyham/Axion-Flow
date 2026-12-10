@@ -1,7 +1,7 @@
 // Raw inserts on purpose: the commands that create boards, tasks and tokens live in apps/api
 // (which depends on this package) and most do not exist yet. This file tests the policy itself.
 import { AppError, newId, type Actor } from '@rr/shared';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { asc, eq, inArray, type SQL } from 'drizzle-orm';
 import type { Db } from './client.js';
 import {
   apiTokens,
@@ -48,6 +48,7 @@ import {
   visibleTaskIds,
   seesEveryTask,
   visibleTasks,
+  visibleTasksForScans,
   visibleTeamIds,
   visibleUserIds,
 } from './visibility.js';
@@ -1065,6 +1066,24 @@ describe('followers: a task followed on a board the person cannot see', () => {
   test('userCanSeeTask answers the same for a follower', async () => {
     expect(await userCanSeeTask(db, company(), actors.unrelated.id, onHidden.taskId)).toBe(true);
   });
+
+  test.each(actorNames)(
+    '%s: visibleTasksForScans names the very tasks visibleTasks names',
+    async (who) => {
+      const idsWhere = async (condition: SQL) => {
+        const rows = await db
+          .select({ id: tasks.id })
+          .from(tasks)
+          .where(condition)
+          .orderBy(asc(tasks.id));
+        return rows.map((row) => row.id);
+      };
+
+      const scanned = await idsWhere(visibleTasksForScans(db, actors[who]));
+
+      expect(scanned).toEqual(await idsWhere(visibleTasks(db, actors[who])));
+    },
+  );
 
   test('a follower of another company sees nothing of this one', async () => {
     await db
