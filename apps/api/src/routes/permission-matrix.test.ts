@@ -775,6 +775,21 @@ describe('tasks.assign × who is assigned', () => {
     expect(res.body.userIds).toContain(someoneElse.id);
   });
 
+  test('the capacity suggestions need Editar tarefas to reach the task as well', async () => {
+    await grantProbe(permissionKeyList, { 'tasks.assign': 'all', 'tasks.edit': 'own' });
+    await asAdmin('POST', '/tasks', {
+      boardId,
+      projectId: taskProjectId,
+      title: unique('Sugerida alheia'),
+      estimateMinutes: 30,
+    });
+    const res = await call(probeCookie, 'GET', `/users/${teammate.id}/capacity`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const flags = res.body.week.suggestions.map((s: { canAssign: boolean }) => s.canAssign);
+    expect(flags.length).toBeGreaterThan(0);
+    expect(flags.some(Boolean)).toBe(false);
+  });
+
   test('the capacity suggestions offer Atribuir only for people within the reach', async () => {
     await grantProbe(permissionKeyList, { 'tasks.assign': 'team' });
     await asAdmin('POST', '/tasks', {

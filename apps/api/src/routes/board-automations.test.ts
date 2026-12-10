@@ -4,8 +4,16 @@
 // in, the board a task may choose instead of the rule's, the person picked for each step and how
 // the rule assigns them, and what the Registro of both tasks says after a run. The worker side (every run path, loop
 // limits) is in apps/worker/src/board-automations.test.ts.
-import { boardMembers, events, taskPlannedEstimates, tasks, users, type Db } from '@rr/db';
-import { localDate, type BoardAutomationBody } from '@rr/shared';
+import {
+  boardAutomations,
+  boardMembers,
+  events,
+  taskPlannedEstimates,
+  tasks,
+  users,
+  type Db,
+} from '@rr/db';
+import { localDate, permissionKeyList, type BoardAutomationBody } from '@rr/shared';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { applyBoardAutomation } from '../commands/board-automation-apply.js';
@@ -926,6 +934,47 @@ describe('Planejamento’s people', () => {
     );
     expect(offeredIds).toEqual(expect.arrayContaining([admin.id, member.id]));
     expect(offeredIds).not.toContain(outsider.id);
+  });
+
+  // Board rules are not limited by Atribuir tarefas: the saver's narrow reach must not cancel the
+  // task the rule creates over a planned person (creating never fails over one).
+  test('a planned person beyond the saver’s Atribuir reach is still assigned by the rule', async () => {
+    const saver = await createTestUser(db, admin, { role: 'member', name: 'Quem salvou' });
+    for (const boardId of [spec.boardId, sprintId]) {
+      await db
+        .insert(boardMembers)
+        .values({ boardId, userId: saver.id, companyId: saver.companyId });
+    }
+    const profile = await ok('admin', 'POST', '/permission-profiles', { name: 'Só a si' });
+    await ok('admin', 'PATCH', `/permission-profiles/${profile.id}`, {
+      grants: [...permissionKeyList],
+      reaches: { 'tasks.assign': 'own' },
+    });
+    await ok('admin', 'PUT', `/permission-profiles/${profile.id}/people`, { userIds: [saver.id] });
+    const planned = await sprintPerson('Fora do alcance');
+    const { ruleId, task } = await plannedTask('Pessoa fora do alcance');
+    await db
+      .update(boardAutomations)
+      .set({ savedBy: saver.id })
+      .where(eq(boardAutomations.id, ruleId));
+    await ok('member', 'PUT', personPath(task.number, types.web), { userId: planned.id });
+    await ok('member', 'POST', `/tasks/${task.number}/move`, { stageId: spec.deliveredId });
+    const [moved] = await db
+      .select()
+      .from(events)
+      .where(and(eq(events.entityId, task.id), eq(events.type, 'task.moved')));
+
+    const { result } = await executeCommand(
+      db,
+      { actor: userActor(saver), now: t.clock.now(), causationId: moved!.id, automationId: ruleId },
+      applyBoardAutomation,
+      { automationId: ruleId, taskId: task.id, triggerEventId: moved!.id },
+    );
+
+    expect(result?.createdTaskId).toBeTruthy();
+    const [row] = await db.select().from(tasks).where(eq(tasks.id, result!.createdTaskId!));
+    const assigned = await ok('admin', 'GET', `/tasks/${row!.number}`);
+    expect(assigned.assignees.map((person: { id: string }) => person.id)).toEqual([planned.id]);
   });
 
   test('a person and hours share the step’s row: clearing one keeps the other', async () => {

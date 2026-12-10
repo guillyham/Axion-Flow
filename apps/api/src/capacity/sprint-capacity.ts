@@ -17,6 +17,7 @@ import {
   type Db,
 } from '@rr/db';
 import {
+  can,
   countingWindow,
   localDate,
   taskLoadMinutes,
@@ -26,7 +27,8 @@ import {
 } from '@rr/shared';
 import { and, eq, inArray, isNotNull, isNull, lte, notExists, sql, sum } from 'drizzle-orm';
 import { companyTimeZone } from '../commands/company-time-zone.js';
-import { actorCan } from '../commands/permissions.js';
+import { actorCan, permissionsOf } from '../commands/permissions.js';
+import { relationIn, taskRelationsFor } from '../commands/reach.js';
 import { userActor } from '../commands/users.js';
 import { participantCalendars } from './calendars.js';
 import { readPeriodLoads, totalLoad, workingMinutesOf } from './person-load.js';
@@ -179,7 +181,10 @@ export async function suggestions(
         (a.desiredDueAt?.getTime() ?? Infinity) - (b.desiredDueAt?.getTime() ?? Infinity) ||
         a.number - b.number,
     );
-  // Assigning a suggestion puts `person` on the task: Atribuir tarefas must reach them (reach.ts).
+  // Assigning a suggestion edits the task and puts `person` on it, as `addAssignees` asks: Editar
+  // tarefas must reach the task and Atribuir tarefas the person (reach.ts).
+  const holder = await permissionsOf(db, viewer);
+  const relations = await taskRelationsFor(db, viewer, holder, ['tasks.edit'], fitting);
   const canAssignPerson = await actorCan(db, viewer, 'tasks.assign', { personId: person.id });
   return fitting.map((task) => ({
     number: task.number,
@@ -188,7 +193,8 @@ export async function suggestions(
     isUrgent: task.isUrgent,
     desiredDueAt: task.desiredDueAt?.toISOString() ?? null,
     boardName: task.boardName,
-    canAssign: canAssignPerson,
+    canAssign:
+      canAssignPerson && can(holder, 'tasks.edit', { relation: relationIn(relations, task.id) }),
   }));
 }
 

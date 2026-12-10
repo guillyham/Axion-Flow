@@ -48,7 +48,7 @@ import {
 import { and, asc, desc, eq, gt, inArray, lt, max, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { assertBoardOpen, lockStateOf } from './board-lock.js';
-import { defineCommand, type CommandContext, type Emit } from './bus.js';
+import { defineCommand, type CommandContext, type CommandIO, type Emit } from './bus.js';
 import { checkColumnRules, emitBypassed } from './column-rules.js';
 import { chainRuleFor, reapplyChainRule } from './chain-rules.js';
 import {
@@ -685,96 +685,121 @@ async function assertChainable(tx: Tx, actor: Actor, typeIds: string[]) {
  * Emits `task.created` (with the chain in `after.followups` when there is one, and
  * `appliedChainRule` saying whether the rule gave it), then one `task.assigned` per assignee.
  */
+/**
+ * `tasks.create`, with `assertAssignees` as the check on who the new task goes to: the governed
+ * `assertCanBeAssigned` for people, board-only for board automations (see `createTaskByRule`).
+ */
+async function runCreateTask(
+  tx: Tx,
+  ctx: CommandContext,
+  input: z.infer<typeof createTaskInput>,
+  io: CommandIO,
+  assertAssignees: typeof assertCanBeAssigned,
+) {
+  const { actor } = ctx;
+  await assertCanSee('board', tx, actor, input.boardId);
+  await assertCan(tx, actor, 'tasks.create');
+  if (input.number !== undefined && !(await isAdministrator(tx, actor))) {
+    throw new AppError('forbidden', 403, undefined, 'Only admins choose a task number');
+  }
+  const { board, stage } = await lockTargetStage(tx, actor, input.boardId, input.stageId);
+
+  const createdFrom =
+    input.createdFromNumber === undefined
+      ? null
+      : await visibleTaskByNumber(tx, actor, input.createdFromNumber);
+  const projectId = await projectIdOfNewTask(tx, actor, input.projectId, createdFrom);
+  const typeId = input.typeId === null ? null : await typeIdFor(tx, actor, input.typeId);
+  await assertAssignees(tx, actor, board.id, input.assigneeIds);
+  // A chain step's person is checked the same way now, and again when its task is created.
+  await assertAssignees(tx, actor, board.id, plannedAssigneesOf(input.followupDetails));
+  const ruleChain = input.applyChainRule ? await chainRuleFor(tx, board.id, typeId) : null;
+  if (ruleChain === null) {
+    await assertChainable(
+      tx,
+      actor,
+      input.followups.map((followup) => followup.typeId),
+    );
+  }
+  const entering = { id: null, typeId, isUrgent: input.isUrgent };
+  const { lower, upper } =
+    (await organizedEntryGap(tx, stage.id, entering)) ??
+    (await gapInStage(tx, actor, stage.id, null, {}));
+  const number = await takeNumber(tx, actor.companyId, input.number, ctx.now);
+
+  const task: TaskRow = {
+    id: newId(),
+    companyId: actor.companyId,
+    number,
+    title: input.title,
+    boardId: board.id,
+    stageId: stage.id,
+    projectId,
+    typeId,
+    position: positionBetween(lower, upper),
+    enteredStageAt: ctx.now,
+    desiredStartAt: toDate(input.desiredStartAt),
+    desiredDueAt: toDate(input.desiredDueAt),
+    runrunitStartedAt: null,
+    runrunitClosedAt: null,
+    isUrgent: input.isUrgent,
+    isClosed: false,
+    createdBy: actor.kind === 'user' ? actor.userId : null,
+    description: storedDescription(input.description),
+    createdFromTaskId: createdFrom?.id ?? null,
+    createdFromTaskNumber: createdFrom?.number ?? null,
+    mainTaskId: null,
+    estimateMinutes: input.estimateMinutes,
+    isOngoing: input.isOngoing,
+    createdAt: ctx.now,
+    updatedAt: ctx.now,
+  };
+  await io.guard(task);
+
+  await tx.insert(tasks).values(task);
+  const imageEvents: Parameters<typeof io.emit>[0][] = [];
+  const linkedDescription = await materializeDescriptionImages(
+    tx,
+    ctx,
+    task.id,
+    task.description,
+    (event) => imageEvents.push(event),
+  );
+  if (linkedDescription !== task.description) {
+    task.description = linkedDescription;
+    await tx.update(tasks).set({ description: linkedDescription }).where(eq(tasks.id, task.id));
+  }
+  const steps = withFollowupDetails(ruleChain ?? input.followups, input.followupDetails);
+  const followups = await insertChainItems(tx, task, steps, ctx.now);
+  io.emit({
+    type: 'task.created',
+    entityType: 'task',
+    entityId: task.id,
+    payload: { appliedChainRule: ruleChain !== null, after: taskCreatedAfter(task, followups) },
+  });
+  await assign(tx, io.emit, task.id, input.assigneeIds, 0, ctx.now);
+  imageEvents.forEach(io.emit);
+  return task;
+}
+
 export const createTask = defineCommand({
   name: 'tasks.create',
   input: createTaskInput,
   guardPoint: 'task.create',
-  async run(tx, ctx, input, io) {
-    const { actor } = ctx;
-    await assertCanSee('board', tx, actor, input.boardId);
-    await assertCan(tx, actor, 'tasks.create');
-    if (input.number !== undefined && !(await isAdministrator(tx, actor))) {
-      throw new AppError('forbidden', 403, undefined, 'Only admins choose a task number');
-    }
-    const { board, stage } = await lockTargetStage(tx, actor, input.boardId, input.stageId);
+  run: (tx, ctx, input, io) => runCreateTask(tx, ctx, input, io, assertCanBeAssigned),
+});
 
-    const createdFrom =
-      input.createdFromNumber === undefined
-        ? null
-        : await visibleTaskByNumber(tx, actor, input.createdFromNumber);
-    const projectId = await projectIdOfNewTask(tx, actor, input.projectId, createdFrom);
-    const typeId = input.typeId === null ? null : await typeIdFor(tx, actor, input.typeId);
-    await assertCanBeAssigned(tx, actor, board.id, input.assigneeIds);
-    // A chain step's person is checked the same way now, and again when its task is created.
-    await assertCanBeAssigned(tx, actor, board.id, plannedAssigneesOf(input.followupDetails));
-    const ruleChain = input.applyChainRule ? await chainRuleFor(tx, board.id, typeId) : null;
-    if (ruleChain === null) {
-      await assertChainable(
-        tx,
-        actor,
-        input.followups.map((followup) => followup.typeId),
-      );
-    }
-    const entering = { id: null, typeId, isUrgent: input.isUrgent };
-    const { lower, upper } =
-      (await organizedEntryGap(tx, stage.id, entering)) ??
-      (await gapInStage(tx, actor, stage.id, null, {}));
-    const number = await takeNumber(tx, actor.companyId, input.number, ctx.now);
-
-    const task: TaskRow = {
-      id: newId(),
-      companyId: actor.companyId,
-      number,
-      title: input.title,
-      boardId: board.id,
-      stageId: stage.id,
-      projectId,
-      typeId,
-      position: positionBetween(lower, upper),
-      enteredStageAt: ctx.now,
-      desiredStartAt: toDate(input.desiredStartAt),
-      desiredDueAt: toDate(input.desiredDueAt),
-      runrunitStartedAt: null,
-      runrunitClosedAt: null,
-      isUrgent: input.isUrgent,
-      isClosed: false,
-      createdBy: actor.kind === 'user' ? actor.userId : null,
-      description: storedDescription(input.description),
-      createdFromTaskId: createdFrom?.id ?? null,
-      createdFromTaskNumber: createdFrom?.number ?? null,
-      mainTaskId: null,
-      estimateMinutes: input.estimateMinutes,
-      isOngoing: input.isOngoing,
-      createdAt: ctx.now,
-      updatedAt: ctx.now,
-    };
-    await io.guard(task);
-
-    await tx.insert(tasks).values(task);
-    const imageEvents: Parameters<typeof io.emit>[0][] = [];
-    const linkedDescription = await materializeDescriptionImages(
-      tx,
-      ctx,
-      task.id,
-      task.description,
-      (event) => imageEvents.push(event),
-    );
-    if (linkedDescription !== task.description) {
-      task.description = linkedDescription;
-      await tx.update(tasks).set({ description: linkedDescription }).where(eq(tasks.id, task.id));
-    }
-    const steps = withFollowupDetails(ruleChain ?? input.followups, input.followupDetails);
-    const followups = await insertChainItems(tx, task, steps, ctx.now);
-    io.emit({
-      type: 'task.created',
-      entityType: 'task',
-      entityId: task.id,
-      payload: { appliedChainRule: ruleChain !== null, after: taskCreatedAfter(task, followups) },
-    });
-    await assign(tx, io.emit, task.id, input.assigneeIds, 0, ctx.now);
-    imageEvents.forEach(io.emit);
-    return task;
-  },
+/**
+ * `tasks.create` for a board automation ("Criar em outro quadro"): the same command, but the
+ * people it assigns are checked only for being assignable on the board (`invalid_assignee`), never
+ * against the saver's Atribuir tarefas. Board rules are not limited by it, and creating never
+ * fails over a planned person (board-automation-apply.ts).
+ */
+export const createTaskByRule = defineCommand({
+  name: 'tasks.create',
+  input: createTaskInput,
+  guardPoint: 'task.create',
+  run: (tx, ctx, input, io) => runCreateTask(tx, ctx, input, io, assertAssignableOnBoard),
 });
 
 /**

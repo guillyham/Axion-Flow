@@ -50,7 +50,7 @@ import { plannedStepsOf, stepOf } from './planned-estimates.js';
 import { chosenProjectId } from './planned-projects.js';
 import { plannedTitleOf } from './planned-titles.js';
 import { chainItemOfEvent, insertChainItems } from './chain.js';
-import { createTask, type TaskRow } from './tasks.js';
+import { createTaskByRule, type TaskRow } from './tasks.js';
 
 /** A row of the rule with the hours, Contínua and person Planejamento has for it (null: none). */
 export type EstimatedRow = PlannedRow & {
@@ -244,7 +244,7 @@ async function createOnTarget(
   // than stopping the run.
   const description = await withoutUnopenableImages(tx, ctx.actor, evaluation.task.description);
   try {
-    const created = await runNestedCommandForResult(tx, ctx, createTask, {
+    const created = await runNestedCommandForResult(tx, ctx, createTaskByRule, {
       boardId: evaluation.target.id,
       title: plannedTitle ?? evaluation.task.title,
       description,
