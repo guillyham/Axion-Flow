@@ -1060,8 +1060,15 @@ button.eu-priority {
 
 .eu-adjust-hours__filters {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-4);
   padding: var(--space-6) 22px;
+}
+
+/* "Mostrar as feitas no dia atual" takes its own line under the pickers and the search, which
+   would otherwise be squeezed to a few letters in the dialog's width. */
+.eu-adjust-hours__delivered {
+  flex-basis: 100%;
 }
 
 .eu-adjust-hours__which,

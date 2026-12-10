@@ -1,11 +1,14 @@
 // "Ajustar horas" (eu-adj.html, spec §24): the person's tasks, filterable and searchable, each with
 // the hours it has that day, + and − to add or take hours, and the change waiting to be saved.
+// Only the open tasks are listed, unless "Mostrar as feitas no dia atual" is on (owner, 2026-12-10):
+// then also those delivered on the day being adjusted, so hours can go on work finished that day.
 import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { QuickFilters, type ScreenFilter } from '../components/QuickFilters.js';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Search } from '../components/icons.js';
+import { Toggle } from '../components/Toggle.js';
 import { TaskListFilters } from '../components/TaskListFilters.js';
 import { NO_FILTERS, PERSON_SCOPE_FIELDS, withoutListFields } from '../board/filters.js';
 import { taskFilterParams } from '../board/serverFilters.js';
@@ -35,19 +38,21 @@ export function AdjustHoursTab({
   const [which, setWhich] = useState<Which>('mine');
   const [order, setOrder] = useState<Order>('due');
   const [search, setSearch] = useState('');
+  const [showDeliveredThatDay, setShowDeliveredThatDay] = useState(false);
   const [fieldFilters, setFieldFilters] = useState(NO_FILTERS);
   const [editing, setEditing] = useState<{ number: number; mode: 'add' | 'remove' } | null>(null);
 
   const hiddenFields = [PERSON_SCOPE_FIELDS[which]];
   const effectiveFilters = withoutListFields(fieldFilters, hiddenFields);
-  const filters = taskFilterParams(
-    effectiveFilters,
-    { onlyMine: false, personId: me.id },
-    new Date(),
-  );
+  // The day's deliveries join the open tasks (`deliveredOn`, the company's day on the server).
+  const deliveredThatDay = showDeliveredThatDay ? { deliveredOn: date } : {};
+  const filters = {
+    ...taskFilterParams(effectiveFilters, { onlyMine: false, personId: me.id }, new Date()),
+    ...deliveredThatDay,
+  };
   // Newest first, like every order (owner decision 2026-12-09): the latest due date, or the
   // highest number, at the top.
-  const page = usePagedTasks(me.id, which, 'all', search, order, filters, 'desc');
+  const page = usePagedTasks(me.id, which, 'open', search, order, filters, 'desc');
   const shown = page.tasks;
 
   const screenFields: ScreenFilter[] = [
@@ -104,19 +109,35 @@ export function AdjustHoursTab({
         </label>
       ),
     },
+    {
+      key: 'deliveredThatDay',
+      quick: true,
+      label: t('eu.adjust.deliveredThatDay'),
+      active: showDeliveredThatDay,
+      control: (
+        <Toggle
+          className="eu-adjust-hours__delivered"
+          checked={showDeliveredThatDay}
+          onChange={setShowDeliveredThatDay}
+        >
+          {t('eu.adjust.deliveredThatDay')}
+        </Toggle>
+      ),
+    },
   ];
 
   return (
     <TaskListFilters
       filters={effectiveFilters}
       hiddenFields={hiddenFields}
-      optionScope={{ scope: page.scope }}
+      optionScope={{ scope: { ...page.scope, ...deliveredThatDay } }}
       onChange={setFieldFilters}
       onClear={() => {
         setFieldFilters(NO_FILTERS);
         setWhich('mine');
         setOrder('due');
         setSearch('');
+        setShowDeliveredThatDay(false);
       }}
       fields={screenFields}
     >
