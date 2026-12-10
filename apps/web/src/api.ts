@@ -153,6 +153,7 @@ import type {
   TaskLinkListResponse,
   TaskLogEntryResponse,
   TaskMoveResponse,
+  TaskCardResponse,
   TaskResponse,
   TaskTypeListResponse,
   TaskTypeResponse,
@@ -651,12 +652,12 @@ export const api = {
     request<void>('DELETE', `/stages/${encodeURIComponent(stageId)}`),
   /**
    * One page of a board column, in its order, with the board's filters and the column's search
-   * (board/columnTasks.ts).
+   * (board/columnTasks.ts), as cards: what a card shows, nothing from inside the task.
    */
   columnPage: (column: ColumnKey, cursor: string | null, limit: number) =>
-    request<Page<TaskResponse>>(
+    request<Page<TaskCardResponse>>(
       'GET',
-      `/tasks${queryString({
+      `/tasks/cards${queryString({
         ...column.filters,
         stageId: column.stageId,
         order: column.order,

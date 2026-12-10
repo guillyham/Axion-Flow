@@ -7,8 +7,10 @@
 // the name, the count, "neste sprint" and the arrow that collapses it again (CollapsedColumn.tsx,
 // spec §27), and under the boxes "Ver as N no relatório do sprint" (the report waits for its
 // backend, pending/board.ts).
-// A column holds only the tasks loaded so far, 30 first, then 20 at a time (columnTasks.ts); its count is the
-// server's, and "Carregar mais 20 (de 1.788)" at its end loads the next ones. The search runs on
+// A column holds only the tasks loaded so far, 30 first, then 20 at a time (columnTasks.ts); until
+// its first page comes it shows placeholder cards in its own layout (BoardSkeleton.tsx), and its
+// header a placeholder until its count comes, so it never says "Nenhuma tarefa" or 0 while it
+// loads. Its count is the server's, and "Carregar mais 20 (de 1.788)" at its end loads the next ones. The search runs on
 // the server (a moment after the typing stops), over the whole column: while it has text, the
 // column lists the matches and their count; clearing it brings the paged list back. The search
 // also narrows the loaded cards while their matching page arrives.
@@ -18,7 +20,12 @@
 // (DeleteColumnDialog.tsx).
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import type { StageResponse, StageTimeBehaviour, TaskResponse, TaskTypeResponse } from '@rr/shared';
+import type {
+  StageResponse,
+  StageTimeBehaviour,
+  TaskCardResponse,
+  TaskTypeResponse,
+} from '@rr/shared';
 import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { COLUMN_NEXT_PAGE } from '../api.js';
@@ -40,6 +47,7 @@ import { EditColumnDialog } from './EditColumnDialog.js';
 import { ChevronLeft, ClockDone, ClockOff, ClockOn, ClockPaused, Lock } from './icons.js';
 import { NewTaskDialog } from './NewTaskDialog.js';
 import { OrganizeColumnDialog } from './OrganizeColumnDialog.js';
+import { ColumnSkeleton, CountSkeleton, type SkeletonLayout } from './BoardSkeleton.js';
 import { BacklogRow, DoneRow, TaskCard, type TaskItemProps } from './TaskCard.js';
 
 const timeIcons: Record<StageTimeBehaviour, () => ReactNode> = {
@@ -95,7 +103,7 @@ function LoadMore({ remaining, onLoadMore }: { remaining: number; onLoadMore: ()
 }
 
 /** How a column shows its tasks: Backlog rows, done boxes, or cards. */
-type ColumnLayout = 'backlog' | 'done' | 'cards';
+type ColumnLayout = SkeletonLayout;
 
 const layouts = {
   backlog: { columnClass: 'column column--backlog', listClass: 'backlog-list', Item: BacklogRow },
@@ -126,6 +134,7 @@ export function Column({
   organizeOrder = [],
   tasks,
   count = tasks.length,
+  loading = false,
   hasMore = false,
   onLoadMore,
   projectNames,
@@ -146,9 +155,14 @@ export function Column({
   /** The board's Organizar coluna order (`GET /boards/:id`), which the dialog opens with. */
   organizeOrder?: readonly string[];
   /** The tasks loaded so far (the search's matches while it has text), in the column's order. */
-  tasks: readonly TaskResponse[];
-  /** How many tasks the column holds (or the search matches); more than `tasks` until loaded. */
-  count?: number;
+  tasks: readonly TaskCardResponse[];
+  /**
+   * How many tasks the column holds (or the search matches); more than `tasks` until loaded. Null
+   * while it is not known yet: the header shows a placeholder, not a 0.
+   */
+  count?: number | null;
+  /** Its first page is on its way: placeholder cards stand where its tasks will be. */
+  loading?: boolean;
   /** Tasks not loaded yet: shows "Carregar mais". */
   hasMore?: boolean;
   onLoadMore?: (stageId: string) => void;
@@ -225,8 +239,14 @@ export function Column({
             {stage.name}
           </h2>
           <span className="column__count">
-            <span aria-hidden="true">{count}</span>
-            <span className="visually-hidden">{t('board.count', { count })}</span>
+            {count === null ? (
+              <CountSkeleton />
+            ) : (
+              <>
+                <span aria-hidden="true">{count}</span>
+                <span className="visually-hidden">{t('board.count', { count })}</span>
+              </>
+            )}
           </span>
           {isDone && <span className="column__note">{t('column.thisSprint')}</span>}
           {!isDone && <TimeBehaviourIcon behaviour={stage.timeBehaviour} />}
@@ -271,7 +291,7 @@ export function Column({
           </span>
         </div>
       </header>
-      {isSearching && (
+      {isSearching && count !== null && (
         <p className="column__search-count" role="status">
           {t('column.searchCount', {
             count,
@@ -282,7 +302,8 @@ export function Column({
       <div className="column__body">
         <SortableContext id={stage.id} items={numbers} strategy={verticalListSortingStrategy}>
           <div className={layouts[layout].listClass}>
-            {!isSearching && tasks.length === 0 && count === 0 && (
+            {loading && <ColumnSkeleton layout={layout} stageName={stage.name} />}
+            {!loading && !isSearching && tasks.length === 0 && count === 0 && (
               <p className="column__empty">{t('board.empty')}</p>
             )}
             {!isSearching && tasks.length > 0 && shownTasks.length === 0 && (
@@ -305,13 +326,13 @@ export function Column({
             ))}
           </div>
         </SortableContext>
-        {hasMore && onLoadMore && (
+        {hasMore && onLoadMore && count !== null && (
           <LoadMore
             remaining={Math.max(0, count - tasks.length)}
             onLoadMore={() => onLoadMore(stage.id)}
           />
         )}
-        {isDone && count > 0 && (
+        {isDone && count !== null && count > 0 && (
           <button
             type="button"
             className="column__report"

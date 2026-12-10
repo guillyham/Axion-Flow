@@ -22,6 +22,13 @@ export const taskRoutes: RouteCase[] = [
     { invalid: async () => ({ url: '/tasks?limit=0' }) },
   ),
   route(
+    'GET /api/v1/tasks/cards',
+    [api('routes/task-cards.test.ts')],
+    async (w) => ({ url: `/tasks/cards?boardId=${w.board.id}` }),
+    outcomes('200 200 200 404 200 404'),
+    { invalid: async () => ({ url: '/tasks/cards?limit=0' }) },
+  ),
+  route(
     'GET /api/v1/tasks/count',
     [api('routes/person-tasks.regression.test.ts')],
     async (w) => ({ url: `/tasks/count?boardIds=${w.board.id}` }),
@@ -176,6 +183,15 @@ export const taskRoutes: RouteCase[] = [
     async (w) => ({
       url: `/tasks/${await w.make.plannedTask()}/planned-projects/${await w.make.plannedRule()}`,
       payload: { projectId: null },
+    }),
+    outcomes('200 200 403 404 403 404'),
+  ),
+  route(
+    'PUT /api/v1/tasks/:number/planned-titles/:automationId',
+    [api('routes/board-automations.test.ts')],
+    async (w) => ({
+      url: `/tasks/${await w.make.plannedTask()}/planned-titles/${await w.make.plannedRule()}`,
+      payload: { title: null },
     }),
     outcomes('200 200 403 404 403 404'),
   ),

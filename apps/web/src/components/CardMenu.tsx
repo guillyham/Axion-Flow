@@ -6,7 +6,7 @@
 // opens the share dialog (task/ShareTaskDialog.tsx); guests get none. Each dialog it opens is its
 // own component; a task made by Criar a partir desta opens in its window over its board, so the
 // person sees what was made.
-import type { TaskResponse, TaskWriteResponse } from '@rr/shared';
+import type { TaskCardResponse, TaskWriteResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -28,7 +28,7 @@ export function CardMenu({
   canChangeTask = true,
   onDeleted,
 }: {
-  task: TaskResponse;
+  task: TaskCardResponse;
   /** False: Apagar is left out (someone who may not edit the task). */
   canChangeTask?: boolean;
   /** After Apagar; a card needs nothing (it leaves the board), the task screen leaves. */

@@ -59,6 +59,7 @@ import { tagRoutes } from './routes/tags.js';
 import { taskLinkRoutes } from './routes/task-links.js';
 import { taskTypeRoutes } from './routes/task-types.js';
 import { searchRoutes } from './routes/search.js';
+import { taskCardRoutes } from './routes/task-cards.js';
 import { taskRoutes } from './routes/tasks.js';
 import { descriptionEditRoutes } from './routes/description-edit.js';
 import { teamRoutes } from './routes/teams.js';
@@ -211,6 +212,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(chainRuleRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(columnRuleRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(boardAutomationRoutes, { ...routeDeps, prefix: API_PREFIX });
+  await app.register(taskCardRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(taskRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(descriptionEditRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(taskLogRoutes, { ...routeDeps, prefix: API_PREFIX });

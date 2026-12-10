@@ -2,7 +2,7 @@
 // click (or Enter or Space) does it for every card of the card's column; Ctrl/⌘+click (or
 // Ctrl/⌘+Enter) for this card alone (board/columnLabels.ts). Presentation only: it never edits a
 // task, and the click stays here, so it does not open the task as a click on the card does.
-import type { TaskResponse, TaskTypeResponse } from '@rr/shared';
+import type { TaskCardResponse, TaskTypeResponse } from '@rr/shared';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { labelToggleScope } from '../board/columnLabels.js';
@@ -12,7 +12,13 @@ import { matchesAppShortcut } from '../shortcuts/shortcuts.js';
 import { TagChips } from './CardDetails.js';
 import { TypeChip } from './TaskCardParts.js';
 
-export function CardLabels({ task, type }: { task: TaskResponse; type: TaskTypeResponse | null }) {
+export function CardLabels({
+  task,
+  type,
+}: {
+  task: TaskCardResponse;
+  type: TaskTypeResponse | null;
+}) {
   const { t } = useTranslation();
   const shown = useShownCardFields();
   const labels = useColumnLabels();

@@ -25,7 +25,7 @@
 // Each layout is a thin wrapper that takes the drag (it changes on every pointer move while
 // anything is dragged) around a memoised content that does not: its props are the task and
 // stable callbacks that take the task, so a drag draws the cards again only where they move.
-import type { StageResponse, TaskResponse, TaskTypeResponse } from '@rr/shared';
+import type { StageResponse, TaskCardResponse, TaskTypeResponse } from '@rr/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { memo, type KeyboardEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -52,7 +52,7 @@ import { DueDate, formatDue, ProjectName } from './TaskMeta.js';
 
 /** What a card's content shows and does; every callback is stable and takes the task. */
 export type TaskItemProps = {
-  task: TaskResponse;
+  task: TaskCardResponse;
   type: TaskTypeResponse | null;
   projectName: string | null;
   stages: readonly StageResponse[];
@@ -70,7 +70,7 @@ type ContentProps = TaskItemProps & { handle: TaskHandle };
 /** The look of the item for its state: urgent, selected, being dragged. */
 function itemClass(
   base: 'card' | 'row' | 'done-row',
-  task: TaskResponse,
+  task: TaskCardResponse,
   selected: boolean,
   isDragging: boolean,
 ) {
@@ -181,7 +181,13 @@ export function BacklogRow({ drag, ...props }: TaskItemProps & { drag: TaskDrag 
 }
 
 /** "entregue 25/11": when the task entered its done stage, Abortada included. */
-function DeliveredOn({ task, stages }: { task: TaskResponse; stages: readonly StageResponse[] }) {
+function DeliveredOn({
+  task,
+  stages,
+}: {
+  task: TaskCardResponse;
+  stages: readonly StageResponse[];
+}) {
   const { t } = useTranslation();
   const deliveredOn = deliveredAt(task, stages);
   if (deliveredOn === null) return null;

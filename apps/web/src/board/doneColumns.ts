@@ -1,7 +1,7 @@
 // Done columns (Entregue) start collapsed into a narrow strip with the count (spec §27,
 // done-closed.html); the person opens one and it stays open for them on every browser
 // (`openDoneStages` in their preferences). An open done column says when each task was delivered.
-import type { StageResponse, TaskResponse } from '@rr/shared';
+import type { StageResponse, TaskCardResponse } from '@rr/shared';
 
 export function isDoneStage(stage: Pick<StageResponse, 'timeBehaviour'>): boolean {
   return stage.timeBehaviour === 'done';
@@ -28,7 +28,10 @@ export function withDoneStageOpen(
  * too (owner, 2026-12-09, task 16979), although spec §22 does not count dropped work as delivered
  * elsewhere. A task in an open stage has none.
  */
-export function deliveredAt(task: TaskResponse, stages: readonly StageResponse[]): string | null {
+export function deliveredAt(
+  task: TaskCardResponse,
+  stages: readonly StageResponse[],
+): string | null {
   const stage = stages.find((candidate) => candidate.id === task.stageId);
   if (stage === undefined || !isDoneStage(stage)) return null;
   return task.enteredStageAt;

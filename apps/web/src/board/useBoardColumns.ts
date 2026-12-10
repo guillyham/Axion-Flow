@@ -1,4 +1,6 @@
 // The board's loaded columns and counts share one search, including collapsed stage counts.
+// Columns and counts load on their own requests, so each part of the board draws as soon as its
+// own answer comes (owner request 2026-12-09).
 import type { StageResponse, TaskFilterParams } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
@@ -35,9 +37,18 @@ export function useBoardColumns(
 
   const counts = useQuery(boardTaskCountsQuery(boardId, searchedFilters));
 
-  /** What a column's header says: the search's count, else the server's. */
-  const countOf = (stageId: string): number => {
-    return counts.data?.get(stageId) ?? columns.tasks.get(stageId)?.length ?? 0;
+  /**
+   * What a column's header says: the server's count (with the search), null while it is not
+   * known yet, which the header shows as a placeholder rather than a 0. The counts come on their
+   * own request, so the columns never wait for them: until they come, or if they fail, a column
+   * that loaded every task it has counts those.
+   */
+  const countOf = (stageId: string): number | null => {
+    if (counts.data) return counts.data.get(stageId) ?? 0;
+    const isComplete = !columns.isLoading(stageId) && !columns.hasMore(stageId);
+    const loaded = columns.tasks.get(stageId);
+    if (loaded !== undefined && (isComplete || counts.isError)) return loaded.length;
+    return null;
   };
 
   const columnOf = useCallback(

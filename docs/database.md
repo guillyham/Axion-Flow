@@ -368,7 +368,10 @@ são normalizadas; palavras em URLs e atributos não contam. O contador de bloqu
 de movimentos usam o mesmo predicado. O contador considera apenas tarefas visíveis em etapas
 abertas do quadro, sem processar descrições de tarefas entregues ou abortadas, e conta cada tarefa
 uma única vez mesmo quando faltam vários requisitos. Não grava uma flag de bloqueio que possa
-ficar desatualizada.
+ficar desatualizada. Desde a migração `0008_faster_description_rule_check` a função pula o
+trabalho que não muda a resposta (tags só quando há `<`, entidades só quando há `&`, espaços só
+quando o texto exigido tem espaço): cerca de 2,5 vezes mais rápida em descrições longas, com as
+mesmas respostas (`column-description-check.regression.test.ts`).
 
 ### Feriados da empresa e individuais (migration 0048)
 
@@ -563,7 +566,7 @@ Compartilhar (no topo da tarefa) manda a tarefa, com um recado opcional, para ou
 abre como aba para cada uma e brilha até a pessoa abri-la. Compartilhar não dá acesso por si: quem
 não via a tarefa passa a segui-la (aparece em `report_task_followers`), depois que quem compartilhou
 confirma. A tabela `task_shares` guarda cada envio. Compartilhar de novo com a mesma pessoa é outra
-linha. Criada em `0008_task_shares.sql`; eventos `task.shared` e `task.share_opened`.
+linha. Criada em `0009_task_shares.sql`; eventos `task.shared` e `task.share_opened`.
 
 | Coluna                | O que é                                                         |
 | --------------------- | --------------------------------------------------------------- |

@@ -13,7 +13,7 @@ import { sql } from 'drizzle-orm';
 import { actorFor, buildTestApp, type TestApp } from '../test/helpers.js';
 import { addBoardMember, createBoard, createStage } from '../commands/boards.js';
 import { createTaskWorld, type TaskWorld } from '../test/task-fixtures.js';
-import { boardTaskCountsQuery, taskPageQuery } from './task-queries.js';
+import { boardTaskCountsQuery, taskCardPageQuery, taskPageQuery } from './task-queries.js';
 
 let t: TestApp;
 let db: Db;
@@ -138,6 +138,17 @@ test('an open column page (20 cards in board order) reads the stage-order index 
   const plan = await planOf(taskPageQuery(db, actor, { ...page, filters: noFilters }));
   expect(plan).toContain('Index Scan using tasks_stage_order_idx on tasks');
   expect(plan).not.toMatch(/Sort/);
+});
+
+// The board's columns ask for cards (GET /tasks/cards): the same page as GET /tasks, read the same
+// way, without the description column (owner request 2026-12-09).
+test('a column’s cards read the same index in order, without sorting and without descriptions', async () => {
+  const page = { limit: 30, cursor: null, stageId: backlogId, order: 'position' as const };
+  const plan = await planOf(taskCardPageQuery(db, actor, { ...page, filters: noFilters }));
+  expect(plan).toContain('Index Scan using tasks_stage_order_idx on tasks');
+  expect(plan).not.toMatch(/Sort/);
+  const { sql: text } = taskCardPageQuery(db, actor, { ...page, filters: noFilters }).toSQL();
+  expect(text).not.toContain('"description"');
 });
 
 test('a column search reads only that column’s tasks', async () => {

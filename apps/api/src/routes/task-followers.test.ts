@@ -192,6 +192,18 @@ describe('a follower of a task on a board they cannot see', () => {
     expect(numbers(picker.body.items)).toEqual([followed.number]);
   });
 
+  test('gets its card without a way into the board, as the task says', async () => {
+    const cards = await call('follower', 'GET', '/tasks/cards?limit=100');
+    const asAdmin = await call('admin', 'GET', `/tasks/cards?boardId=${hiddenBoard.id}`);
+
+    expect(cards.status).toBe(200);
+    expect(cards.body.items).toEqual([
+      expect.objectContaining({ number: followed.number, canOpenBoard: false }),
+    ]);
+    const adminCard = asAdmin.body.items.find((item: any) => item.number === followed.number);
+    expect(adminCard).toMatchObject({ canOpenBoard: true });
+  });
+
   test('may comment, and change nothing else on the task', async () => {
     const path = `/tasks/${followed.number}`;
 
