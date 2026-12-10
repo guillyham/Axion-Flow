@@ -78,6 +78,13 @@
       "when": 1796865660110,
       "tag": "0010_eu_open_task_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796865720110,
+      "tag": "0011_equipes_open_work_indexes",
+      "breakpoints": true
     }
   ]
 }

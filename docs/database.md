@@ -1379,6 +1379,12 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   pessoa (para mim, que criei, que sigo) sem ler do disco cada tarefa já entregue que ela teve.
   Guardam a etapa ao lado do código da tarefa e do criador. Não mudam nada no que as planilhas
   leem. Criados em `0010_eu_open_task_indexes.sql`.
+- `events_task_moves_idx` e `tasks_stage_work_idx`: dois índices (não colunas) para Equipes.
+  O primeiro guarda só as mudanças de etapa (`task.moved`), por tarefa e data, e dá a última de
+  cada tarefa sem ler o resto do seu histórico; o segundo guarda, por etapa, o que as contagens de
+  Equipes precisam de cada tarefa (empresa, quadro, número, urgência, prazo e estimativa), e assim
+  as tarefas abertas são achadas pelas suas etapas sem ler a tabela inteira. Não mudam nada no que
+  as planilhas leem. Criados em `0011_equipes_open_work_indexes.sql`.
 - `tasks.created_from_task_number`: o número da tarefa de onde esta foi criada. Fica quando
   aquela tarefa é apagada (`created_from_task_id` fica vazio). Aparece em `report_tasks`.
 - `tasks.entered_stage_at` (UTC): quando a tarefa entrou na etapa em que está (ao ser criada, ou

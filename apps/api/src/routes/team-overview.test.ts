@@ -225,6 +225,10 @@ test('a list stops at the first 50 tasks by number; its count still says how man
   expect(person.assigned.map((task: any) => task.number)).toEqual(
     assignedNumbers.slice(0, OVERVIEW_LIST_LIMIT),
   );
+  // The list asked for on its own, as Equipes does when the count opens, stops at the same place.
+  const list = await call(adminCookie, 'GET', `/teams/overview/people/${bia.id}/assigned`);
+  expect(list.status).toBe(200);
+  expect(list.body).toEqual({ tasks: person.assigned, count: OVERVIEW_LIST_LIMIT + 2 });
 });
 
 test('archived teams are left out', async () => {
@@ -237,7 +241,14 @@ test('archived teams are left out', async () => {
 });
 
 test('without a login it is a 401', async () => {
-  for (const part of ['', '/people', '/capacity', '/tasks']) {
+  for (const part of [
+    '',
+    '/people',
+    '/capacity',
+    '/tasks',
+    `/people/${rafael.id}/assigned`,
+    `/people/${rafael.id}/delivered`,
+  ]) {
     const res = await app.inject({ method: 'GET', url: `/api/v1/teams/overview${part}` });
 
     expect(res.statusCode, part).toBe(401);
@@ -272,10 +283,75 @@ test('the capacity and the tasks come apart, by person, as the whole overview ha
     const everyone = whole.body.teams.flatMap((team: any) => team.people);
     for (const { name: _name, isManager: _isManager, availability, ...work } of everyone) {
       expect(capacity.body.people).toContainEqual({ userId: work.userId, availability });
-      expect(tasks.body.people).toContainEqual(work);
+      // The tasks part has the counts; each count's list comes when it is opened (below).
+      const { assigned: _assigned, delivered: _delivered, ...counts } = work;
+      expect(tasks.body.people).toContainEqual(counts);
     }
     const listed = new Set(everyone.map((person: any) => person.userId));
     expect(capacity.body.people).toHaveLength(listed.size);
     expect(tasks.body.people).toHaveLength(listed.size);
   }
+});
+
+// Owner, 2026-12-09: a list brings only what it shows, when it shows it. Equipes shows counts; a
+// count's tasks are sent when the count is opened (or the pointer rests on it), not with the counts:
+// for an administrator of 61,000 tasks the counts came with 6,400 tasks nobody had asked to see.
+test('the tasks part sends the counts without the tasks under them', async () => {
+  const tasks = await call(adminCookie, 'GET', '/teams/overview/tasks');
+
+  expect(tasks.status).toBe(200);
+  const person = tasks.body.people.find((candidate: any) => candidate.userId === rafael.id);
+  expect(person).toMatchObject({ assignedCount: 3, lateCount: 1, urgentCount: 1 });
+  expect(person).not.toHaveProperty('assigned');
+  expect(person).not.toHaveProperty('delivered');
+});
+
+test("a count's list, asked for on its own, is the list the whole overview has", async () => {
+  for (const cookie of [felipeCookie, adminCookie]) {
+    const whole = await call(cookie, 'GET', '/teams/overview');
+    const everyone = whole.body.teams.flatMap((team: any) => team.people);
+    expect(everyone.length).toBeGreaterThan(0);
+    for (const person of everyone) {
+      const assigned = await call(
+        cookie,
+        'GET',
+        `/teams/overview/people/${person.userId}/assigned`,
+      );
+      const delivered = await call(
+        cookie,
+        'GET',
+        `/teams/overview/people/${person.userId}/delivered`,
+      );
+
+      expect(assigned.status).toBe(200);
+      expect(assigned.body).toEqual({ tasks: person.assigned, count: person.assignedCount });
+      expect(delivered.status).toBe(200);
+      expect(delivered.body).toEqual({ tasks: person.delivered, count: person.deliveredCount });
+    }
+  }
+});
+
+test("a count's list holds only tasks the viewer can see", async () => {
+  const asFelipe = await call(felipeCookie, 'GET', `/teams/overview/people/${rafael.id}/assigned`);
+  const asAdmin = await call(adminCookie, 'GET', `/teams/overview/people/${rafael.id}/assigned`);
+
+  expect(numbersOf(asFelipe.body.tasks)).not.toContain(numbers.hidden);
+  expect(numbersOf(asAdmin.body.tasks)).toContain(numbers.hidden);
+  const delivered = await call(
+    felipeCookie,
+    'GET',
+    `/teams/overview/people/${rafael.id}/delivered`,
+  );
+  expect(numbersOf(delivered.body.tasks)).toEqual([numbers.delivered]);
+});
+
+test('a list of someone the overview does not show is a 404', async () => {
+  // The admin is on no team: Equipes lists them nowhere, so it has no list of theirs to open.
+  const offTeams = await call(adminCookie, 'GET', `/teams/overview/people/${admin.id}/assigned`);
+  const unknown = await call(adminCookie, 'GET', '/teams/overview/people/NOBODY/delivered');
+  const otherList = await call(adminCookie, 'GET', `/teams/overview/people/${rafael.id}/requested`);
+
+  expect(offTeams.status).toBe(404);
+  expect(unknown.status).toBe(404);
+  expect(otherList.status).toBe(404);
 });

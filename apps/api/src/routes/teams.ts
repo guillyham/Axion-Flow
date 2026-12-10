@@ -5,6 +5,8 @@ import {
   addTeamMemberBody,
   createTeamBody,
   idParams,
+  OVERVIEW_LISTS,
+  overviewTaskListResponse,
   pageOf,
   pageQuery,
   teamMemberParams,
@@ -36,6 +38,7 @@ import { afterCursor, pageResponse, parsePage } from '../http/pagination.js';
 import {
   readTeamOverview,
   readTeamOverviewCapacity,
+  readTeamOverviewList,
   readTeamOverviewPeople,
   readTeamOverviewTasks,
 } from './team-overview-read.js';
@@ -180,6 +183,21 @@ export const teamRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
     { schema: { response: { 200: teamOverviewTasksResponse, 401: errorResponse } } },
     async (request) => readTeamOverviewTasks(db, requireActor(request), now()),
   );
+  // The tasks under one of a person's counts (Abertas, Entregues), asked for when it opens: the
+  // tasks part sends only the counts. 404 for someone Equipes does not list for the viewer.
+  for (const list of OVERVIEW_LISTS) {
+    app.get(
+      `/teams/overview/people/:id/${list}`,
+      {
+        schema: {
+          params: idParams,
+          response: { 200: overviewTaskListResponse, 401: errorResponse, 404: errorResponse },
+        },
+      },
+      async (request) =>
+        readTeamOverviewList(db, requireActor(request), request.params.id, list, now()),
+    );
+  }
 
   // `lists.teams` (403 without it).
   app.post(

@@ -4,7 +4,7 @@
 // for the person, and a summary sits beside the team's name. "Gerenciar equipes" opens
 // Configurações › Equipes for company admins. Screenshots, dark and light at 1440×900, in
 // e2e/screenshots/team-overview/, to compare with docs/design/2026-12-04-equipes/renders/.
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page, type Route } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
 import { pickIn } from './support/pickers.js';
@@ -200,6 +200,65 @@ test('Entregues lists what the person delivered in the last 7 days', async ({ pa
     name: `Entregues por ${WORKER.name} nos últimos 7 dias`,
   });
   await expect(delivered.getByRole('link', { name: /Tela de equipamentos e2e/ })).toBeVisible();
+});
+
+// Owner, 2026-12-09: a list brings what it shows, when it shows it. The counts come alone; a
+// count's tasks are asked for once the pointer rests on it, so they are there by the click.
+test("the counts come without their tasks, and a count's tasks are asked for on hover", async ({
+  page,
+}) => {
+  await logIn(page, seed.userA);
+  const counts = page.waitForResponse((res) => res.url().endsWith('/api/v1/teams/overview/tasks'));
+  await page.goto('/equipes');
+  const { people: counted } = await (await counts).json();
+  expect(counted.length).toBeGreaterThan(0);
+  for (const person of counted) {
+    expect(person).not.toHaveProperty('assigned');
+    expect(person).not.toHaveProperty('delivered');
+  }
+
+  const isAssignedList = (url: string) => /\/teams\/overview\/people\/[^/]+\/assigned$/.test(url);
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (isAssignedList(request.url())) asked.push(request.url());
+  });
+  const section = page.getByRole('region', { name: TEAM });
+  const count = countButton(personRow(section, WORKER.name), `Tarefas com ${WORKER.name}`);
+  const hovered = page.waitForRequest((request) => isAssignedList(request.url()));
+  await count.hover();
+  await hovered;
+  await count.click();
+
+  const list = page.getByRole('dialog', { name: `Tarefas com ${WORKER.name}` });
+  await expect(list.getByRole('link', { name: /Corrigir login e2e/ })).toBeVisible();
+  expect(asked).toHaveLength(1);
+});
+
+test("while a count's tasks come, its list shows placeholder lines, then the tasks", async ({
+  page,
+}) => {
+  const held: Route[] = [];
+  let released = false;
+  await page.route('**/api/v1/teams/overview/people/*/assigned', async (route) => {
+    if (released) return route.continue();
+    held.push(route);
+  });
+  const section = await openEquipes(page);
+  const name = `Tarefas com ${WORKER.name}`;
+
+  await countButton(personRow(section, WORKER.name), name).click();
+  const list = page.getByRole('dialog', { name });
+  await expect(list).toHaveAttribute('aria-busy', 'true');
+  await expect(list.locator('.team-overview__placeholder')).toHaveCount(2);
+  await expect(list.getByRole('link')).toHaveCount(0);
+  await expect.poll(() => lowContrast(page), { message: 'list-loading' }).toEqual([]);
+  await list.screenshot({ path: screenshot('list-loading') });
+
+  released = true;
+  await Promise.all(held.map((route) => route.continue()));
+  await expect(list.getByRole('link', { name: /Corrigir login e2e/ })).toBeVisible();
+  await expect(list.locator('.team-overview__placeholder')).toHaveCount(0);
+  await expect(list).toHaveAttribute('aria-busy', 'false');
 });
 
 test('the team line sums who is working, the open tasks and the deliveries', async ({ page }) => {

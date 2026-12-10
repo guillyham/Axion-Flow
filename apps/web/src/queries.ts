@@ -5,6 +5,7 @@
 import { timerRefetchInterval } from './time/runningTime.js';
 import type {
   ErrorGroupStatus,
+  OverviewList,
   ProjectFileQuery,
   ProjectSummaryQuery,
   TaskTableQuery,
@@ -78,11 +79,16 @@ export const keys = {
   timeOffOf: (userId: string) => ['time-off', userId] as const,
   followablePeople: ['people', 'followable'] as const,
   teams: ['teams'] as const,
-  /** Equipes, whose three parts (people, capacity, tasks) refresh together under this prefix. */
+  /**
+   * Equipes, whose three parts (people, capacity, counts) and the lists under its counts refresh
+   * together under this prefix.
+   */
   teamOverview: ['teams', 'overview'] as const,
   teamOverviewPeople: ['teams', 'overview', 'people'] as const,
   teamOverviewCapacity: ['teams', 'overview', 'capacity'] as const,
   teamOverviewTasks: ['teams', 'overview', 'tasks'] as const,
+  teamOverviewList: (userId: string, list: OverviewList) =>
+    ['teams', 'overview', 'list', userId, list] as const,
   /**
    * Everything of Empresa's lists (Projetos, Tarefas, Clientes) and each project's and client's
    * page. Tasks, time and files all feed their numbers, so their live events reload the whole
@@ -244,6 +250,13 @@ export const teamOverviewTasksQuery = queryOptions({
   queryKey: keys.teamOverviewTasks,
   queryFn: api.teamOverviewTasks,
 });
+
+/** The tasks under one of a person's counts on Equipes (Abertas, Entregues). */
+export const teamOverviewListQuery = (userId: string, list: OverviewList) =>
+  queryOptions({
+    queryKey: keys.teamOverviewList(userId, list),
+    queryFn: () => api.teamOverviewList(userId, list),
+  });
 
 // A 404 for whoever neither manages nor binds profiles: no point asking again.
 export const permissionProfilesQuery = queryOptions({

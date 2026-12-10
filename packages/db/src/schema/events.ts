@@ -12,6 +12,12 @@ import { companyId } from './org.js';
 export const isTaskPlacementEvent = sql`entity_type = 'task' AND type IN ('task.created', 'task.imported', 'task.moved', 'task.deleted')`;
 
 /**
+ * A task's move between stages. A condition on `events`, written out so it can be the predicate
+ * of `events_task_moves_idx` and repeated word for word by the queries that use it.
+ */
+export const isTaskMove = sql`type = 'task.moved'`;
+
+/**
  * Every board a task placement event names, as a text array: where the task was created or
  * imported (`after.boardId`, `before.boardId`), moved to or from (`toBoardId`, `fromBoardId`),
  * deleted from (`boardId`). Indexed by `events_task_board_idx`, so the sprint charts find the
@@ -63,5 +69,9 @@ export const events = pgTable(
     index('events_task_board_idx')
       .using('gin', boardIdsOfTaskPlacement)
       .where(isTaskPlacementEvent),
+    // When each task last moved (Equipes: what someone is working on now, what they delivered),
+    // from the moves alone, without reading the rest of each task's history (its creation,
+    // assignments and changes) to find them (migration 0011).
+    index('events_task_moves_idx').on(t.entityId, t.occurredAt).where(isTaskMove),
   ],
 );

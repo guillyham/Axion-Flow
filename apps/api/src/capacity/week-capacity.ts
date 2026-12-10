@@ -36,6 +36,7 @@ import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { companyTimeZone } from '../commands/company-time-zone.js';
 import { participantCalendars } from './calendars.js';
 import { suggestions } from './sprint-capacity.js';
+import { taskIsInStageOf } from './task-stage-kinds.js';
 
 /** The company's civil day (`YYYY-MM-DD`) at `now`. */
 export async function companyToday(db: Db, companyId: string, now: Date): Promise<string> {
@@ -128,7 +129,8 @@ async function openTaskLoads(
  * Minutes of the open, visible tasks with an estimate assigned to each of `userIds`. A week's
  * allocation is each task's whole estimate (`weekTaskLoad`), so the Equipes bars need only this
  * sum, one row per person: listing every task with its time read 11,000 rows for an administrator
- * on 80,000 tasks (docs/reports/2026-12-03-scale-simulation.md, Equipes).
+ * on 80,000 tasks (docs/reports/2026-12-03-scale-simulation.md, Equipes). The open tasks come from
+ * their stages' index alone (task-stage-kinds.ts), never from reading every task.
  */
 async function openEstimateTotals(
   db: Db,
@@ -142,11 +144,10 @@ async function openEstimateTotals(
     })
     .from(taskAssignees)
     .innerJoin(tasks, eq(tasks.id, taskAssignees.taskId))
-    .innerJoin(boardStages, eq(boardStages.id, tasks.stageId))
     .where(
       and(
         inArray(taskAssignees.userId, userIds),
-        ne(boardStages.timeBehaviour, 'done'),
+        taskIsInStageOf(db, 'open'),
         // Without an estimate (null or 0) a task takes nothing, as openTaskLoads skips it.
         ne(tasks.estimateMinutes, 0),
         visibleTasks(db, viewer),
@@ -176,7 +177,8 @@ async function weekBasis(db: Db, viewer: Actor, userIds: string[], now: Date) {
   if (ids.length === 0) return null;
   const period = weekContaining(await companyToday(db, viewer.companyId, now));
   const [calendar, scheduled] = await Promise.all([
-    participantCalendars(db, ids, viewer.companyId),
+    // The week's hours count its own days alone, so only the time off that meets them is read.
+    participantCalendars(db, ids, viewer.companyId, { timeOffDuring: period }),
     peopleWithWorkSchedule(db, ids),
   ]);
   return { ids, period, calendar, scheduled };

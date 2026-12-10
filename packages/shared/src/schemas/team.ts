@@ -83,8 +83,12 @@ export const overviewTeamPersonResponse = z.object({
 });
 export type OverviewTeamPersonResponse = z.infer<typeof overviewTeamPersonResponse>;
 
-/** A person's tasks on the Equipes overview: what they are on now, Abertas and Entregues. */
-export const overviewPersonTasksResponse = z.object({
+/**
+ * A person's counts on the Equipes overview: what they are on now, and how many tasks are under
+ * Abertas (with how many of them are late or urgent) and Entregues. The tasks under a count come
+ * on their own when it is opened (`overviewTaskListResponse`).
+ */
+export const overviewPersonCountsResponse = z.object({
   userId: z.string(),
   workingOn: z
     .object({
@@ -96,14 +100,35 @@ export const overviewPersonTasksResponse = z.object({
       since: isoDateTime,
     })
     .nullable(),
-  assigned: z.array(overviewTaskResponse),
   assignedCount: z.number().int(),
   lateCount: z.number().int(),
   urgentCount: z.number().int(),
-  delivered: z.array(overviewTaskResponse),
   deliveredCount: z.number().int(),
 });
+export type OverviewPersonCountsResponse = z.infer<typeof overviewPersonCountsResponse>;
+
+/** A person's tasks on the Equipes overview: their counts and the first tasks under each. */
+export const overviewPersonTasksResponse = overviewPersonCountsResponse.extend({
+  assigned: z.array(overviewTaskResponse),
+  delivered: z.array(overviewTaskResponse),
+});
 export type OverviewPersonTasksResponse = z.infer<typeof overviewPersonTasksResponse>;
+
+/** The lists under a person's counts: Abertas and Entregues. */
+export const OVERVIEW_LISTS = ['assigned', 'delivered'] as const;
+export type OverviewList = (typeof OVERVIEW_LISTS)[number];
+
+/**
+ * `GET /teams/overview/people/:id/assigned` (Abertas) and `…/delivered` (Entregues): the tasks
+ * under one of a person's counts, asked for when the count opens (owner, 2026-12-09: a list brings
+ * what it shows, when it shows it). Its first `OVERVIEW_LIST_LIMIT` tasks by number, and how many
+ * there are in all.
+ */
+export const overviewTaskListResponse = z.object({
+  tasks: z.array(overviewTaskResponse),
+  count: z.number().int(),
+});
+export type OverviewTaskListResponse = z.infer<typeof overviewTaskListResponse>;
 
 export const overviewPersonResponse = overviewTeamPersonResponse
   .extend({ availability: personCapacity.nullable().optional() })
@@ -140,8 +165,12 @@ export const teamOverviewCapacityResponse = z.object({
 });
 export type TeamOverviewCapacityResponse = z.infer<typeof teamOverviewCapacityResponse>;
 
-/** `GET /teams/overview/tasks`: each person's tasks, once per person. */
+/**
+ * `GET /teams/overview/tasks`: each person's counts, once per person. Without the tasks under
+ * them: for an administrator of 61,000 tasks those were 6,400 tasks, 777 KB, that nobody had
+ * opened (docs/reports/2026-12-09-teams-load.md).
+ */
 export const teamOverviewTasksResponse = z.object({
-  people: z.array(overviewPersonTasksResponse),
+  people: z.array(overviewPersonCountsResponse),
 });
 export type TeamOverviewTasksResponse = z.infer<typeof teamOverviewTasksResponse>;

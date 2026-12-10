@@ -8,9 +8,9 @@
 // timers arrive, the task whose timer runs comes first. "Went into its stage" is the task's last
 // `task.moved` event; a task created straight into the stage has none, so its creation counts.
 import {
-  boardStages,
   clients,
   events,
+  isTaskMove,
   projects,
   taskAssignees,
   tasks,
@@ -24,45 +24,35 @@ import {
 } from '@rr/db';
 import type {
   Actor,
+  OverviewList,
+  OverviewPersonCountsResponse,
   OverviewPersonTasksResponse,
+  OverviewTaskListResponse,
   OverviewTaskResponse,
   TeamOverviewCapacityResponse,
   TeamOverviewPeopleResponse,
   TeamOverviewResponse,
   TeamOverviewTasksResponse,
 } from '@rr/shared';
-import { OVERVIEW_LIST_LIMIT } from '@rr/shared';
+import { AppError, OVERVIEW_LIST_LIMIT } from '@rr/shared';
 import { and, asc, desc, eq, inArray, max, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { overviewCapacities } from '../capacity/overview-capacity.js';
+import { taskIsInStageOf } from '../capacity/task-stage-kinds.js';
 
 /** How far back "delivered" looks. */
 export const DELIVERED_WINDOW_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type TaskRow = {
-  id: string;
+/** A task in one of the lists under a count (Abertas, Entregues). */
+type ListedTask = {
   number: number;
   title: string;
   isUrgent: boolean;
   desiredDueAt: Date | null;
-  projectId: string | null;
-  createdAt: Date;
-  timeBehaviour: string;
 };
 
-const taskColumns = {
-  id: tasks.id,
-  number: tasks.number,
-  title: tasks.title,
-  isUrgent: tasks.isUrgent,
-  desiredDueAt: tasks.desiredDueAt,
-  projectId: tasks.projectId,
-  createdAt: tasks.createdAt,
-  timeBehaviour: boardStages.timeBehaviour,
-};
-
-function toOverviewTask(task: TaskRow): OverviewTaskResponse {
+function toOverviewTask(task: ListedTask): OverviewTaskResponse {
   return {
     number: task.number,
     title: task.title,
@@ -103,17 +93,21 @@ async function teamsWithPeople(db: Db, actor: Actor) {
   return { teamRows, memberRows };
 }
 
-/** When the task last moved between stages: its newest `task.moved` event, null if it never moved. */
+/**
+ * When the task last moved between stages: its newest `task.moved` event, null if it never moved.
+ * `isTaskMove` is the predicate of `events_task_moves_idx`, so the newest move is read from that
+ * index alone rather than by going through the task's whole history.
+ */
 function lastMoveOf(db: Db) {
   const lastMove = db
     .select({ at: max(events.occurredAt) })
     .from(events)
-    .where(and(eq(events.entityId, tasks.id), eq(events.type, 'task.moved')));
+    .where(and(eq(events.entityId, tasks.id), isTaskMove));
   return sql<Date | null>`(${lastMove})`.mapWith(events.occurredAt);
 }
 
 /** One person's list under a count: its first tasks by number, and how many there are in all. */
-type PersonList = { tasks: TaskRow[]; count: number; lateCount: number; urgentCount: number };
+type PersonList = { tasks: ListedTask[]; count: number; lateCount: number; urgentCount: number };
 
 /**
  * Cuts rows that are already one person's list each into at most OVERVIEW_LIST_LIMIT tasks per
@@ -122,10 +116,23 @@ type PersonList = { tasks: TaskRow[]; count: number; lateCount: number; urgentCo
  * of 800,000 tasks (docs/reports/2026-12-03-scale-simulation.md). The person is compared with
  * collation "C": ids are plain ASCII, and the database's case-folding collation makes grouping
  * hundreds of thousands of rows several times slower.
+ *
+ * Open tasks come from `tasks_stage_work_idx` alone, which holds what the counts and the order
+ * need but not the title: their titles are then read for the tasks that make the lists, each by
+ * its primary key, not for every task counted (docs/reports/2026-12-09-teams-load.md). A subquery
+ * per listed task on purpose: as a join, PostgreSQL read the whole table when the lists were long.
  */
-async function firstOfEachList(db: Db, rows: SQL, now: Date): Promise<Map<string, PersonList>> {
+async function firstOfEachList(
+  db: Db,
+  list: { rows: SQL; titles: 'inRows' | 'lookedUp' },
+  now: Date,
+): Promise<Map<string, PersonList>> {
+  const title =
+    list.titles === 'inRows'
+      ? sql``
+      : sql`, (select ${tasks.title} from ${tasks} where ${tasks.id} = ranked."id") as "title"`;
   const result = await db.execute<
-    TaskRow & {
+    ListedTask & {
       userId: string;
       positionInList: string;
       count: string;
@@ -133,13 +140,13 @@ async function firstOfEachList(db: Db, rows: SQL, now: Date): Promise<Map<string
       urgentCount: string;
     }
   >(sql`
-    select * from (
+    select ranked.*${title} from (
       select listed.*,
         row_number() over person_list as "positionInList",
         count(*) over person as "count",
         count(*) filter (where listed."desiredDueAt" < ${now}) over person as "lateCount",
         count(*) filter (where listed."isUrgent") over person as "urgentCount"
-      from (${rows}) as listed
+      from (${list.rows}) as listed
       window person as (partition by listed."userId" collate "C"),
         person_list as (partition by listed."userId" collate "C" order by listed."number")
     ) as ranked
@@ -154,9 +161,10 @@ async function firstOfEachList(db: Db, rows: SQL, now: Date): Promise<Map<string
       urgentCount: Number(row.urgentCount),
     };
     list.tasks.push({
-      ...row,
+      number: row.number,
+      title: row.title,
+      isUrgent: row.isUrgent,
       desiredDueAt: asDate(row.desiredDueAt),
-      createdAt: asDate(row.createdAt)!,
     });
     lists.set(row.userId, list);
   }
@@ -169,22 +177,53 @@ function asDate(value: Date | string | null): Date | null {
   return value instanceof Date ? value : new Date(value);
 }
 
-/** The columns every list selects, named as `TaskRow` names them. */
-function listColumns(userId: SQL | AnyPgColumn) {
-  return sql`${tasks.id} as "id", ${tasks.number} as "number", ${tasks.title} as "title",
-    ${tasks.isUrgent} as "isUrgent", ${tasks.desiredDueAt} as "desiredDueAt",
-    ${tasks.projectId} as "projectId", ${tasks.createdAt} as "createdAt",
-    ${boardStages.timeBehaviour} as "timeBehaviour", ${userId} as "userId"`;
+/** How many tasks are under one of a person's counts, and how many of them are late or urgent. */
+type PersonCount = { count: number; lateCount: number; urgentCount: number };
+
+/**
+ * Counts rows that are already one person's list each, per person, as `firstOfEachList` counts
+ * them, without ranking or reading any task: what the counts on Equipes need. The person is
+ * compared with collation "C", as there.
+ */
+async function countOfEachList(db: Db, rows: SQL, now: Date): Promise<Map<string, PersonCount>> {
+  const result = await db.execute<{
+    userId: string;
+    count: string;
+    lateCount: string;
+    urgentCount: string;
+  }>(sql`
+    select listed."userId" collate "C" as "userId",
+      count(*) as "count",
+      count(*) filter (where listed."desiredDueAt" < ${now}) as "lateCount",
+      count(*) filter (where listed."isUrgent") as "urgentCount"
+    from (${rows}) as listed
+    group by listed."userId" collate "C"`);
+  return new Map(
+    result.rows.map((row) => [
+      row.userId,
+      {
+        count: Number(row.count),
+        lateCount: Number(row.lateCount),
+        urgentCount: Number(row.urgentCount),
+      },
+    ]),
+  );
+}
+
+/** The columns of a list's rows, named as `firstOfEachList` reads them; the title only if asked. */
+function listColumns(userId: SQL | AnyPgColumn, options: { withTitle: boolean }) {
+  const title = options.withTitle ? sql`${tasks.title} as "title", ` : sql``;
+  return sql`${tasks.id} as "id", ${tasks.number} as "number", ${title}
+    ${tasks.isUrgent} as "isUrgent", ${tasks.desiredDueAt} as "desiredDueAt", ${userId} as "userId"`;
 }
 
 /** The open tasks the viewer sees assigned to one of `people` (Abertas), one row per task and person. */
 function openAssignedRows(db: Db, actor: Actor, people: string[]): SQL {
-  return sql`select ${listColumns(taskAssignees.userId)}
+  return sql`select ${listColumns(taskAssignees.userId, { withTitle: false })}
     from ${taskAssignees}
     join ${tasks} on ${tasks.id} = ${taskAssignees.taskId}
-    join ${boardStages} on ${boardStages.id} = ${tasks.stageId}
     where ${inArray(taskAssignees.userId, people)}
-      and ${boardStages.timeBehaviour} <> 'done'
+      and ${taskIsInStageOf(db, 'open')}
       and ${visibleTasks(db, actor)}`;
 }
 
@@ -197,14 +236,19 @@ function openAssignedRows(db: Db, actor: Actor, people: string[]): SQL {
  * task of a team doing so took most of the overview's time, and testing `created_at` beside it
  * read every done task of the company (the scale report, the company-wide screens).
  */
-function deliveredRows(db: Db, actor: Actor, people: string[], deliveredSince: Date): SQL {
+function deliveredRows(
+  db: Db,
+  actor: Actor,
+  people: string[],
+  deliveredSince: Date,
+  options: { withTitle: boolean },
+): SQL {
   const movedAt = sql`coalesce(${lastMoveOf(db)}, ${tasks.createdAt})`;
-  return sql`select ${listColumns(taskAssignees.userId)}
+  return sql`select ${listColumns(taskAssignees.userId, options)}
     from ${taskAssignees}
     join ${tasks} on ${tasks.id} = ${taskAssignees.taskId}
-    join ${boardStages} on ${boardStages.id} = ${tasks.stageId}
     where ${inArray(taskAssignees.userId, people)}
-      and ${boardStages.timeBehaviour} = 'done'
+      and ${taskIsInStageOf(db, 'done')}
       and ${tasks.enteredStageAt} >= ${deliveredSince}
       and ${movedAt} >= ${deliveredSince}
       and ${visibleTasks(db, actor)}`;
@@ -221,17 +265,18 @@ async function workingOnByPerson(db: Db, actor: Actor, people: string[]) {
     .as('moved_at');
   const rows = await db
     .selectDistinctOn([taskAssignees.userId], {
-      ...taskColumns,
+      number: tasks.number,
+      title: tasks.title,
+      projectId: tasks.projectId,
       userId: taskAssignees.userId,
       movedAt,
     })
     .from(taskAssignees)
     .innerJoin(tasks, eq(tasks.id, taskAssignees.taskId))
-    .innerJoin(boardStages, eq(boardStages.id, tasks.stageId))
     .where(
       and(
         inArray(taskAssignees.userId, people),
-        eq(boardStages.timeBehaviour, 'counting'),
+        taskIsInStageOf(db, 'counting'),
         visibleTasks(db, actor),
       ),
     )
@@ -251,40 +296,70 @@ async function projectNames(db: Db, projectIds: string[]) {
 }
 
 const emptyList: PersonList = { tasks: [], count: 0, lateCount: 0, urgentCount: 0 };
+const noTasks: PersonCount = { count: 0, lateCount: 0, urgentCount: 0 };
 
-/** Each of `people`'s tasks: what they are on now, their Abertas and their Entregues. */
+type WorkingOn = OverviewPersonCountsResponse['workingOn'];
+
+/** What each of `people` is working on now, with its client and project, or null. */
+async function workingOnOfPeople(
+  db: Db,
+  actor: Actor,
+  people: string[],
+): Promise<(userId: string) => WorkingOn> {
+  const workingOn = await workingOnByPerson(db, actor, people);
+  const names = await projectNames(db, [
+    ...new Set([...workingOn.values()].flatMap((task) => (task.projectId ? [task.projectId] : []))),
+  ]);
+  return (userId) => {
+    const current = workingOn.get(userId);
+    if (!current) return null;
+    const project = current.projectId ? names.get(current.projectId) : undefined;
+    return {
+      number: current.number,
+      title: current.title,
+      clientName: project?.client ?? null,
+      projectName: project?.project ?? null,
+      since: current.movedAt.toISOString(),
+    };
+  };
+}
+
+/** Since when a task delivered counts as delivered this week. */
+function deliveredSinceAt(now: Date): Date {
+  return new Date(now.getTime() - DELIVERED_WINDOW_DAYS * DAY_MS);
+}
+
+/**
+ * Each of `people`'s tasks for the whole overview (`GET /teams/overview`): what they are on now,
+ * their counts, and the first tasks under Abertas and Entregues.
+ */
 async function tasksOfPeople(
   db: Db,
   actor: Actor,
   people: string[],
   now: Date,
 ): Promise<Map<string, OverviewPersonTasksResponse>> {
-  const deliveredSince = new Date(now.getTime() - DELIVERED_WINDOW_DAYS * DAY_MS);
-  const [assigned, delivered, workingOn] = await Promise.all([
-    firstOfEachList(db, openAssignedRows(db, actor, people), now),
-    firstOfEachList(db, deliveredRows(db, actor, people, deliveredSince), now),
-    workingOnByPerson(db, actor, people),
-  ]);
-  const names = await projectNames(db, [
-    ...new Set([...workingOn.values()].flatMap((task) => (task.projectId ? [task.projectId] : []))),
+  const deliveredSince = deliveredSinceAt(now);
+  const [assigned, delivered, workingOnOf] = await Promise.all([
+    firstOfEachList(db, { rows: openAssignedRows(db, actor, people), titles: 'lookedUp' }, now),
+    // This week's deliveries are read from the table anyway (when each entered its stage).
+    firstOfEachList(
+      db,
+      {
+        rows: deliveredRows(db, actor, people, deliveredSince, { withTitle: true }),
+        titles: 'inRows',
+      },
+      now,
+    ),
+    workingOnOfPeople(db, actor, people),
   ]);
 
   const tasksOf = (userId: string): OverviewPersonTasksResponse => {
-    const current = workingOn.get(userId);
-    const project = current?.projectId ? names.get(current.projectId) : undefined;
     const assignedList = assigned.get(userId) ?? emptyList;
     const deliveredList = delivered.get(userId) ?? emptyList;
     return {
       userId,
-      workingOn: current
-        ? {
-            number: current.number,
-            title: current.title,
-            clientName: project?.client ?? null,
-            projectName: project?.project ?? null,
-            since: current.movedAt.toISOString(),
-          }
-        : null,
+      workingOn: workingOnOf(userId),
       assigned: assignedList.tasks.map(toOverviewTask),
       assignedCount: assignedList.count,
       lateCount: assignedList.lateCount,
@@ -294,6 +369,40 @@ async function tasksOfPeople(
     };
   };
   return new Map(people.map((userId) => [userId, tasksOf(userId)]));
+}
+
+/**
+ * Each of `people`'s counts (`GET /teams/overview/tasks`): what they are on now, and how many
+ * tasks are under Abertas and Entregues. The same rows `tasksOfPeople` lists, counted without
+ * reading a title or ranking them; each list is read when its count opens (`readTeamOverviewList`).
+ */
+async function countsOfPeople(
+  db: Db,
+  actor: Actor,
+  people: string[],
+  now: Date,
+): Promise<OverviewPersonCountsResponse[]> {
+  const deliveredSince = deliveredSinceAt(now);
+  const [assigned, delivered, workingOnOf] = await Promise.all([
+    countOfEachList(db, openAssignedRows(db, actor, people), now),
+    countOfEachList(
+      db,
+      deliveredRows(db, actor, people, deliveredSince, { withTitle: false }),
+      now,
+    ),
+    workingOnOfPeople(db, actor, people),
+  ]);
+  return people.map((userId) => {
+    const open = assigned.get(userId) ?? noTasks;
+    return {
+      userId,
+      workingOn: workingOnOf(userId),
+      assignedCount: open.count,
+      lateCount: open.lateCount,
+      urgentCount: open.urgentCount,
+      deliveredCount: (delivered.get(userId) ?? noTasks).count,
+    };
+  });
 }
 
 /** Everyone on the teams' lists, once each (a person can be in several teams), first seen first. */
@@ -338,7 +447,7 @@ export async function readTeamOverviewCapacity(
   };
 }
 
-/** `GET /teams/overview/tasks`: each listed person's tasks. */
+/** `GET /teams/overview/tasks`: each listed person's counts. */
 export async function readTeamOverviewTasks(
   db: Db,
   actor: Actor,
@@ -346,8 +455,32 @@ export async function readTeamOverviewTasks(
 ): Promise<TeamOverviewTasksResponse> {
   const people = await listedPeople(db, actor);
   if (people.length === 0) return { people: [] };
-  const tasks = await tasksOfPeople(db, actor, people, now);
-  return { people: [...tasks.values()] };
+  return { people: await countsOfPeople(db, actor, people, now) };
+}
+
+/**
+ * `GET /teams/overview/people/:id/assigned` and `…/delivered`: the tasks under one of a listed
+ * person's counts, as the whole overview lists them. 404 for anyone the overview does not list:
+ * the viewer has no count of theirs to open.
+ */
+export async function readTeamOverviewList(
+  db: Db,
+  actor: Actor,
+  userId: string,
+  list: OverviewList,
+  now: Date,
+): Promise<OverviewTaskListResponse> {
+  const people = await listedPeople(db, actor);
+  if (!people.includes(userId)) throw new AppError('not_found', 404);
+  const rows =
+    list === 'assigned'
+      ? { rows: openAssignedRows(db, actor, [userId]), titles: 'lookedUp' as const }
+      : {
+          rows: deliveredRows(db, actor, [userId], deliveredSinceAt(now), { withTitle: true }),
+          titles: 'inRows' as const,
+        };
+  const found = (await firstOfEachList(db, rows, now)).get(userId) ?? emptyList;
+  return { tasks: found.tasks.map(toOverviewTask), count: found.count };
 }
 
 /** `GET /teams/overview`: the three parts at once. */
