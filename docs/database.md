@@ -1588,8 +1588,8 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   mostra a coluna `is_setup_account`.
 - `time_entries`: os períodos de tempo (spec §15, §24), lidos em `report_time_entries`.
   `source` (`timer`, `manual` ou `imported`), `started_at` e `ended_at` (UTC; vazios fora do
-  cronômetro), `worked_on` (o dia, no fuso da empresa), `duration_seconds` (negativo só num ajuste
-  que tira tempo), `stage_id`, `note`. `running_user_id` é calculada: o id da pessoa enquanto o
+  cronômetro), `worked_on` (o dia, no fuso da empresa), `duration_seconds` (negativo num ajuste
+  que tira tempo, ou no tempo importado que o Runrun.it lista como tirado), `stage_id`, `note`. `running_user_id` é calculada: o id da pessoa enquanto o
   cronômetro dela está ligado, com uma chave única, de modo que cada pessoa tem no máximo um
   cronômetro ligado. As linhas somem junto com a tarefa. Criada em `0024_time_entries.sql`.
 - `error_groups`: um erro diferente por linha (o registro de erros), lido em `report_errors`.

@@ -100,10 +100,13 @@ it('a stage not imported here comes in without a stage, and is listed', () => {
   expect(findings).toMatchObject([{ kind: 'unknown_stage', seconds: 600 }]);
 });
 
-it('negative time is listed, never written', () => {
-  const { wanted, findings } = reconcileTask(task([line('2026-04-02', 0, -300)]), ids);
-  expect(wanted).toEqual([]);
-  expect(findings).toMatchObject([{ kind: 'negative_time', seconds: -300 }]);
+it('time typed off comes in as a negative entry, as Runrun.it lists it', () => {
+  const { wanted, findings } = reconcileTask(task([line('2026-04-02', 300, -300)]), ids);
+  expect(findings).toEqual([]);
+  expect(wanted).toEqual([
+    entry('2026-04-02', -300, DOING, null),
+    entry('2026-04-02', 300, DOING, IMPORTED_TIMER_NOTE),
+  ]);
 });
 
 it('nothing after 2026-12-07 is written', () => {

@@ -5,8 +5,9 @@
 // Each line of the day report (person, task, day, stage, team) comes in as one entry for its
 // timer seconds, marked with IMPORTED_TIMER_NOTE so the Timesheet says "Sim", and one for its
 // typed seconds, both on the line's stage. Entries have no team, so lines differing only by team
-// are added up. The totals here then equal Runrun.it's per person, task, day and stage, and every
-// line that cannot come in is a finding with its reason.
+// are added up. Time typed off comes in negative, as Runrun.it's Timesheet lists it. The totals
+// here then equal Runrun.it's per person, task, day and stage, and every line that cannot come in
+// is a finding with its reason.
 import { IMPORTED_TIMER_NOTE } from '@rr/shared';
 import { LAST_IMPORTED_DAY, type ReportRow } from './runrunit-time.js';
 
@@ -39,7 +40,6 @@ export const findingKinds = [
   'unknown_person',
   'no_person',
   'unknown_stage',
-  'negative_time',
 ] as const;
 
 /** Something not written as Runrun.it has it, and why. `seconds` is what it is about. */
@@ -91,7 +91,10 @@ export function reconcileTask(
 ): { wanted: WantedEntry[]; findings: Finding[] } {
   const runrunitTaskId = task.runrunitTaskId;
   const findings: Finding[] = [];
-  const lines = task.cells.filter((line) => line.date <= LAST_IMPORTED_DAY && line.time !== 0);
+  const lines = task.cells.filter(
+    (line) =>
+      line.date <= LAST_IMPORTED_DAY && (line.automatic_time !== 0 || line.manual_time !== 0),
+  );
   if (ids.taskId === null) {
     const seconds = lines.reduce((sum, line) => sum + line.time, 0);
     if (lines.length > 0) findings.push({ kind: 'unknown_task', runrunitTaskId, seconds });
@@ -121,18 +124,9 @@ export function reconcileTask(
     }
     addLine(totals, userId, line, stageId);
   }
-  const wanted: WantedEntry[] = [];
-  for (const total of totals.values()) {
-    if (total.seconds < 0) {
-      findings.push({
-        kind: 'negative_time',
-        runrunitTaskId,
-        day: total.day,
-        seconds: total.seconds,
-      });
-      continue;
-    }
-    wanted.push({
+  const wanted = [...totals.values()]
+    .filter((total) => total.seconds !== 0)
+    .map((total) => ({
       userId: total.userId,
       workedOn: total.day,
       durationSeconds: total.seconds,
@@ -140,7 +134,6 @@ export function reconcileTask(
       endedAt: null,
       stageId: total.stageId,
       note: total.note,
-    });
-  }
+    }));
   return { wanted: sortEntries(wanted), findings };
 }

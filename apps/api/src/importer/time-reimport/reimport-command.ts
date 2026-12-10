@@ -19,7 +19,8 @@ const isoTime = z.iso.datetime().nullable();
 const wantedEntry = z.strictObject({
   userId: ulid,
   workedOn: z.iso.date(),
-  durationSeconds: z.number().int().nonnegative(),
+  // Negative: time typed off in Runrun.it (its Timesheet lists it so).
+  durationSeconds: z.number().int(),
   startedAt: isoTime,
   endedAt: isoTime,
   stageId: ulid.nullable(),

@@ -203,3 +203,27 @@ it("a task closed in a period shows only that period's hours", async () => {
     );
   expect(november!.seconds).toBe(1800);
 });
+
+// Runrun.it's Timesheet lists time typed off as a negative "Não" line; imported, it stays one.
+it('time typed off in Runrun.it comes in as a negative imported entry', async () => {
+  const taskId = await seedImportedTask(db, admin, 9006);
+  await reimport([
+    {
+      taskId,
+      wanted: [
+        {
+          userId: admin.id,
+          workedOn: '2026-05-05',
+          durationSeconds: -1800,
+          startedAt: null,
+          endedAt: null,
+          stageId: null,
+          note: null,
+        },
+      ],
+    },
+  ]);
+  expect((await entriesOf(taskId)).map((row) => [row.source, row.durationSeconds])).toEqual([
+    ['imported', -1800],
+  ]);
+});
