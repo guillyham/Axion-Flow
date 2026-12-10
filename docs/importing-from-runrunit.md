@@ -144,7 +144,8 @@ it writes at the end. Every step can be repeated and continues where it stopped.
    ignored `.data/runrunit` of the checkout that ran the import): the saved answers are real data.
    Put the Runrun.it keys in the environment for the fetch only.
 2. Ask Runrun.it, saving the answers in `RR_RUNRUNIT_DIR` (one request per month of history, one
-   at a time, stops at the first 429; run it again to continue):
+   at a time, stops at the first 429; run it again to continue, with `--pause=1500` or more
+   between requests if Runrun.it keeps answering 429):
 
    ```powershell
    pnpm --filter @rr/api time:reimport -- --fetch

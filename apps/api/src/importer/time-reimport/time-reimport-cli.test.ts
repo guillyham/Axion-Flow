@@ -65,3 +65,10 @@ it('fetches, then the dry run says where its report is', async () => {
   expect(output).toContain(join(out.path, 'report.md'));
   expect(existsSync(join(out.path, 'report.md'))).toBe(true);
 });
+
+it('takes --pause in milliseconds between Runrun.it requests, and refuses anything else', async () => {
+  expect((await command(['--fetch', '--pause=1500'])).code).toBe(0);
+  const wrong = await command(['--fetch', '--pause=soon']);
+  expect(wrong.code).toBe(1);
+  expect(wrong.output).toMatch(/--pause/);
+});

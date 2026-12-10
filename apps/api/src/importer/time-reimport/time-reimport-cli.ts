@@ -9,7 +9,8 @@
 //   --check     --out=<folder>      compares with Runrun.it (--reference=<xlsx> for its exports)
 //   --export    --out=<folder>      writes changes.sql and undo.sql for production
 //
-//   --from=YYYY-MM-DD (default 2026-01-01), --people=<csv> (runrunit_id,username), --company=<id>
+//   --from=YYYY-MM-DD (default 2026-01-01), --people=<csv> (runrunit_id,username), --company=<id>,
+//   --pause=<ms> between Runrun.it requests (default 800; more if Runrun.it answers 429)
 //
 // DATABASE_URL names the database (the restored backup). The folder of --out gets people's names
 // and hours, so it must be outside the repository.
@@ -49,6 +50,8 @@ type Options = {
   people: string | undefined;
   references: string[];
   company: string | undefined;
+  /** Milliseconds between Runrun.it requests (`--pause`); the client's default otherwise. */
+  pauseMs: number | undefined;
 };
 
 function parseOptions(args: string[]): Options {
@@ -65,12 +68,16 @@ function parseOptions(args: string[]): Options {
       people: { type: 'string' },
       reference: { type: 'string', multiple: true, default: [] },
       company: { type: 'string' },
+      pause: { type: 'string' },
     },
   });
   const steps = STEPS.filter((step) => values[step]);
   if (steps.length !== 1)
     throw new Error(`Give one of ${STEPS.map((step) => `--${step}`).join(', ')}`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(values.from)) throw new Error('--from must be a day, YYYY-MM-DD');
+  if (values.pause !== undefined && !/^\d+$/.test(values.pause)) {
+    throw new Error('--pause must be a number of milliseconds, such as --pause=1500');
+  }
   return {
     step: steps[0]!,
     out: values.out,
@@ -78,6 +85,7 @@ function parseOptions(args: string[]): Options {
     people: values.people,
     references: values.reference,
     company: values.company,
+    pauseMs: values.pause === undefined ? undefined : Number(values.pause),
   };
 }
 
@@ -114,7 +122,9 @@ async function fetchStep(
     dir: cacheDir,
     refresh: false,
     ...(io.fetch === undefined ? {} : { fetch: io.fetch }),
-    ...(io.pauseMs === undefined ? {} : { pauseMs: io.pauseMs }),
+    ...((options.pauseMs ?? io.pauseMs) === undefined
+      ? {}
+      : { pauseMs: options.pauseMs ?? io.pauseMs }),
   });
   const result = await fetchRunrunitTime(connection.source, {
     firstDay: await firstRunrunitDay(io.db, companyId),
