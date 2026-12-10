@@ -265,7 +265,10 @@ export function taskFilterConditions(
       .where(inArray(taskFollowers.userId, filters.followerIds));
     conditions.push(inArray(tasks.id, followedTaskIds));
   }
-  conditions.push(stageConditions(db, filters, boardId));
+  // Only when a stage filter is set: the filter choices tell "no filter" by an empty list
+  // (task-filter-options.ts, isEveryTask), and an undefined entry made them read every task.
+  const stage = stageConditions(db, filters, boardId);
+  if (stage !== undefined) conditions.push(stage);
   if (filters.assignedTo !== undefined) {
     conditions.push(assignedToAnyOf(db, [filters.assignedTo], kind));
   }
