@@ -5,7 +5,8 @@
 // 2026-11-29); delivering offers "[REVISÃO] …"; delivering to an aborted stage offers nothing.
 //
 // The spec works on a board of its own, so the other specs' board keeps no rule and no extra
-// stage. It leaves the person's last board set back to the seeded one.
+// stage. It leaves the person's last board set back to the seeded one, and the type it gives a
+// short name as it was, since a chain's titles start with that name on every board.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
@@ -21,6 +22,14 @@ type Task = { number: number; title: string; chain: { followups: FollowupItem[] 
 type FollowupItem = { typeName: string; maxDurationMinutes: number | null };
 
 let board: Board;
+/** Revisar o código's short name before the spec. */
+let reviewShortName: string | null;
+
+async function setReviewShortName(page: Page, shortName: string | null): Promise<void> {
+  const review = await typeId(page, 'Revisar o código');
+  const patch = await page.request.patch(`/api/v1/task-types/${review}`, { data: { shortName } });
+  expect(patch.ok(), await patch.text()).toBe(true);
+}
 
 async function expectAaContrast(page: Page, where: string): Promise<void> {
   await expect.poll(() => lowContrast(page), { message: `contrast on ${where}` }).toEqual([]);
@@ -58,10 +67,7 @@ async function setRuleThroughApi(page: Page): Promise<void> {
     data: { rules },
   });
   expect(put.ok()).toBe(true);
-  const patch = await page.request.patch(`/api/v1/task-types/${review}`, {
-    data: { shortName: 'Revisão' },
-  });
-  expect(patch.ok()).toBe(true);
+  await setReviewShortName(page, 'Revisão');
 }
 
 /** The new-task form, from the Backlog column's menu. */
@@ -95,6 +101,11 @@ test.beforeAll(async ({ browser }) => {
   expect(seed, 'RR_E2E_SEED from global-setup').toBeTruthy();
   const page = await browser.newPage();
   await logIn(page, seed.userA);
+  const { items: types } = await getJson<{ items: { name: string; shortName: string | null }[] }>(
+    page,
+    '/api/v1/task-types',
+  );
+  reviewShortName = types.find((type) => type.name === 'Revisar o código')!.shortName;
   const created = await postJson<{ id: string }>(page, '/api/v1/boards', {
     name: boardName,
     isSprint: true,
@@ -117,9 +128,11 @@ test.beforeAll(async ({ browser }) => {
   await page.close();
 });
 
+// Also after a failure.
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage();
   await logIn(page, seed.userA);
+  await setReviewShortName(page, reviewShortName);
   await page.request.patch('/api/v1/me/preferences', {
     data: { theme: 'dark', boardId: seed.boardId, taskTabs: [] },
   });

@@ -48,8 +48,14 @@ async function chainRule(page: Page, boardId: string, trigger: string, followups
   expect(put.ok()).toBe(true);
 }
 
-const newType = async (page: Page, name: string) =>
-  (await postJson<{ id: string }>(page, '/api/v1/task-types', { name })).id;
+/** The types made here, which the company keeps: hidden at the end, so no other spec's list has them. */
+const madeTypeIds: string[] = [];
+
+async function newType(page: Page, name: string): Promise<string> {
+  const { id } = await postJson<{ id: string }>(page, '/api/v1/task-types', { name });
+  madeTypeIds.push(id);
+  return id;
+}
 
 /** Opens a step's ⋯ menu and picks `item` there. */
 async function inStepMenu(chain: Locator, type: string, item: string | RegExp) {
@@ -82,6 +88,19 @@ async function logTypes(page: Page, number: number) {
 test.beforeEach(async ({ page }) => {
   expect(seed, 'RR_E2E_SEED from global-setup').toBeTruthy();
   await logIn(page, seed.userA);
+});
+
+// Also after a failure.
+test.afterAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  await logIn(page, seed.userA);
+  for (const id of madeTypeIds) {
+    const hidden = await page.request.patch(`/api/v1/task-types/${id}`, {
+      data: { isHidden: true },
+    });
+    expect(hidden.ok(), await hidden.text()).toBe(true);
+  }
+  await page.close();
 });
 
 test('the task’s own chain: move, remove, add and Contínua, for this task only', async ({

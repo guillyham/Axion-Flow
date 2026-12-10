@@ -328,6 +328,11 @@ describe('what a bot may no longer do or see is not in a delivery that was waiti
   /** Vincular perfis is how a bot changes profile: Usuários does not list bots. */
   const putOn = (profileId: string, botId: string) =>
     api('PUT', `/permission-profiles/${profileId}/people`, { userIds: [botId] });
+  /** Puts the bot on a profile with every switch off. */
+  const takeEverySwitch = async (f: { bot: { id: string } }) =>
+    putOn(await newProfile('Nada', []), f.bot.id);
+  const leaveBoard = (f: { board: { id: string }; bot: { id: string } }) =>
+    api('DELETE', `/boards/${f.board.id}/members/${f.bot.id}`);
   async function builtInProfile(role: 'admin' | 'guest'): Promise<string> {
     const { items } = await api('GET', '/permission-profiles');
     return items.find((profile: { builtInRole: string }) => profile.builtInRole === role).id;
@@ -442,7 +447,7 @@ describe('what a bot may no longer do or see is not in a delivery that was waiti
     return f;
   }
 
-  test('these are the fields of each body that depend on the profile, and no other', async () => {
+  test('these are the fields of each body that depend on the switches, and no other', async () => {
     const f = await waitingFixture();
     const waiting: [string, StoredEvent][] = [];
     for (const [kind, change] of Object.entries(changes)) waiting.push([kind, await change(f)]);
@@ -453,7 +458,7 @@ describe('what a bot may no longer do or see is not in a delivery that was waiti
     };
 
     const withEverySwitch = await bodies();
-    await putOn(await newProfile('Nada', []), f.bot.id);
+    await takeEverySwitch(f);
     const withNone = await bodies();
 
     const fields = waiting.map(([kind], index) => [
@@ -481,7 +486,7 @@ describe('what a bot may no longer do or see is not in a delivery that was waiti
     await enqueue(f.created);
     expect(await rightsNow(f)).toEqual(EVERY_RIGHT);
 
-    await putOn(await newProfile('Nada', []), f.bot.id);
+    await takeEverySwitch(f);
 
     const { sent, status } = await attempt();
     expect(status).toBe('succeeded');
@@ -490,7 +495,7 @@ describe('what a bot may no longer do or see is not in a delivery that was waiti
 
   test('a profile swapped for one that allows more: the body says the new rights too', async () => {
     const f = await waitingFixture();
-    await putOn(await newProfile('Nada', []), f.bot.id);
+    await takeEverySwitch(f);
     await enqueue(f.created);
     expect(await rightsNow(f)).toEqual(NO_RIGHT);
 
@@ -502,7 +507,7 @@ describe('what a bot may no longer do or see is not in a delivery that was waiti
   test('a board event after a swap: no board action, and no hint at its tasks', async () => {
     const f = await waitingBoardEvent();
 
-    await putOn(await newProfile('Nada', []), f.bot.id);
+    await takeEverySwitch(f);
 
     expect(boardRightsIn((await attempt()).sent[0].entity)).toEqual({
       actions: [],
@@ -514,7 +519,7 @@ describe('what a bot may no longer do or see is not in a delivery that was waiti
     /** It sees the whole company until it is put on a profile that sees nothing more. */
     async function administratorBot() {
       const f = await waitingFixture();
-      await api('DELETE', `/boards/${f.board.id}/members/${f.bot.id}`);
+      await leaveBoard(f);
       await putOn(await builtInProfile('admin'), f.bot.id);
       return f;
     }
@@ -613,7 +618,7 @@ describe('what a bot may no longer do or see is not in a delivery that was waiti
 
     test('after a swap carries the new rights, not the first body', async () => {
       const f = await refusedOnce();
-      await putOn(await newProfile('Nada', []), f.bot.id);
+      await takeEverySwitch(f);
       const second = await attempt();
       expect(second.status).toBe('succeeded');
       expect(rightsIn(second.sent[0].entity)).toEqual(NO_RIGHT);
@@ -629,30 +634,22 @@ describe('what a bot may no longer do or see is not in a delivery that was waiti
 
     test('after the bot left the board is skipped', async () => {
       const f = await refusedOnce();
-      await api('DELETE', `/boards/${f.board.id}/members/${f.bot.id}`);
+      await leaveBoard(f);
       expect(await attempt()).toEqual(NOT_SENT);
     });
   });
 
-  const leaveBoard = (f: Waiting) => api('DELETE', `/boards/${f.board.id}/members/${f.bot.id}`);
+  const becomeGuest = async (f: Waiting) => putOn(await builtInProfile('guest'), f.bot.id);
   test.each<[kind: string, how: string, lose: (f: Waiting) => Promise<unknown>]>([
     ['comment', 'left the board', leaveBoard],
     ['attachment', 'left the board', leaveBoard],
     ['board', 'left the board', leaveBoard],
-    ['client', 'became a guest', async (f) => putOn(await builtInProfile('guest'), f.bot.id)],
-    ['project', 'became a guest', async (f) => putOn(await builtInProfile('guest'), f.bot.id)],
-    [
-      'project',
-      'lost Clientes e projetos, which showed it one for chosen people',
-      (f) =>
-        api('PATCH', `/permission-profiles/${f.profileId}`, {
-          grants: permissionKeyList.filter((key) => key !== 'lists.clients_and_projects'),
-        }),
-    ],
+    ['client', 'became a guest', becomeGuest],
+    // Open to everyone, so being a guest is what hides it: with every switch off but no guest, the
+    // bot still reads it (the test of the fields that depend on the switches).
+    ['project', 'became a guest', becomeGuest],
   ])('a waiting %s event is not sent once the bot %s', async (kind, _how, lose) => {
     const f = await waitingFixture();
-    const hidden = { isVisibleToEveryone: false };
-    if (kind === 'project') await api('PATCH', `/projects/${f.taskProject.id}`, hidden);
     const event = await changes[kind]!(f);
     await enqueue(event);
     expect(await project.read(event, f.bot.id)).not.toBeNull();
@@ -660,6 +657,49 @@ describe('what a bot may no longer do or see is not in a delivery that was waiti
     await lose(f);
 
     expect(await attempt()).toEqual(NOT_SENT);
+  });
+
+  test('a waiting event of a project for chosen people is not sent once the bot lost Clientes e projetos', async () => {
+    const f = await waitingFixture();
+    await api('PATCH', `/projects/${f.taskProject.id}`, { isVisibleToEveryone: false });
+    const event = await changes.project!(f);
+    await enqueue(event);
+    expect(await project.read(event, f.bot.id)).not.toBeNull();
+
+    await api('PATCH', `/permission-profiles/${f.profileId}`, {
+      grants: permissionKeyList.filter((key) => key !== 'lists.clients_and_projects'),
+    });
+
+    expect(await attempt()).toEqual(NOT_SENT);
+  });
+
+  test('a task made from one on a board the bot left meanwhile no longer names it', async () => {
+    const f = await waitingFixture();
+    const otherBoard = await api('POST', '/boards', {
+      name: 'Quadro de origem',
+      memberIds: [f.bot.id],
+    });
+    const source = await api('POST', '/tasks', {
+      boardId: otherBoard.id,
+      projectId: f.taskProject.id,
+      title: 'Tarefa de origem',
+    });
+    const made = await api('POST', '/tasks', {
+      boardId: f.board.id,
+      projectId: f.taskProject.id,
+      title: 'Feita a partir dela',
+      createdFromNumber: source.number,
+    });
+    const event = await eventOf('task.created', made.id);
+    await enqueue(event);
+    const now = (await project.read(event, f.bot.id))!.entity as TaskResponse;
+    expect(now.createdFrom).toEqual({ number: source.number });
+
+    await leaveBoard({ board: otherBoard, bot: f.bot });
+
+    const { sent, status } = await attempt();
+    expect(status).toBe('succeeded');
+    expect(sent[0].entity).toMatchObject({ number: made.number, createdFrom: null });
   });
 
   describe('notices of something deleted', () => {

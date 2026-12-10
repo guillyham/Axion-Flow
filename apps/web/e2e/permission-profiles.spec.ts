@@ -6,6 +6,7 @@
 // The person and the profile are made here, so the seed's people keep their profiles for the
 // specs that run alongside.
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { permissionKeyList, REACHES } from '@rr/shared';
 import { createPerson, logIn, postJson, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 
@@ -99,11 +100,11 @@ test('Administrador (P.O.) has every switch on and cannot be changed', async ({ 
   const editor = tab.getByRole('region', { name: 'Perfil Administrador (P.O.)' });
   await expect(editor.getByText('Fixo: tem todas as permissões')).toBeVisible();
   const switches = editor.getByRole('switch');
-  // One per line of the menu (PERMISSION_GROUPS); `automations.company_rules` is not in it.
-  await expect(switches).toHaveCount(31);
+  // One per key of the catalogue.
+  await expect(switches).toHaveCount(permissionKeyList.length);
   // How far each reaches shows too, at its widest, and cannot be changed either.
   const reaches = editor.getByRole('combobox', { name: /^Alcance de / });
-  await expect(reaches).toHaveCount(11);
+  await expect(reaches).toHaveCount(Object.keys(REACHES).length);
   for (const reach of await reaches.all()) {
     await expect(reach).toHaveText(/^tod[ao]s$/);
     await expect(reach).toBeDisabled();

@@ -139,12 +139,34 @@ describe.each(sweptRoutes.map((row) => [row.route, row] as const))('%s', (_key, 
   });
 });
 
+/** Only a person signed in through the browser may call these (`requiresBrowserSession`). */
+const BROWSER_SESSION_ROUTES: readonly string[] = [
+  'GET /api/v1/company/imports',
+  'GET /api/v1/company/imports/runrunit',
+  'POST /api/v1/company/imports/runrunit',
+  'POST /api/v1/company/imports/stop',
+  'POST /api/v1/integrations/bots',
+  'GET /api/v1/api-tokens',
+  'POST /api/v1/api-tokens',
+  'DELETE /api/v1/api-tokens/:id',
+  'POST /api/v1/users/:id/temporary-password',
+  'DELETE /api/v1/users/:id/sessions',
+];
+const SESSION_REQUIRED = {
+  code: 'session_required',
+  message: 'Only a person signed in through the browser can do this',
+};
+const READ_ONLY = { code: 'forbidden', message: 'This identity has read-only API access' };
+
 // Bots only read (docs/permissions.md, "Bots stay read-only"). The sweep above says it of one on
-// Somente leitura; here its profile refuses nothing, so what stops it is being a bot.
+// Somente leitura; here its profile refuses nothing, so what stops it is being a bot: its error
+// says so, or that the route takes a browser session, which a bot never has.
 describe('a bot on Administrador', () => {
-  /** Every write route. `/mcp` is no write: its POST carries read-only questions (mcp.test.ts). */
-  const writes = sweptRoutes.filter(
-    (row) => !row.route.startsWith('GET ') && !row.route.endsWith(' /api/v1/mcp'),
+  /** Every write route, and the reads for a browser session only. `/mcp` is no write: its POST carries read-only questions (mcp.test.ts). */
+  const refused = sweptRoutes.filter(
+    (row) =>
+      BROWSER_SESSION_ROUTES.includes(row.route) ||
+      (!row.route.startsWith('GET ') && !row.route.endsWith(' /api/v1/mcp')),
   );
   const eventCount = async () => (await w.t.db.select({ count: count() }).from(events))[0]!.count;
 
@@ -158,11 +180,18 @@ describe('a bot on Administrador', () => {
     });
   });
 
-  test.each(writes.map((row) => [row.route, row] as const))('%s', async (_key, row) => {
+  test('the routes for a browser session only are all in the sweep', () => {
+    const swept = sweptRoutes.map((row) => row.route as string);
+    expect(BROWSER_SESSION_ROUTES.filter((route) => !swept.includes(route))).toEqual([]);
+  });
+
+  test.each(refused.map((row) => [row.route, row] as const))('%s', async (_key, row) => {
     const request = await row.request(w, 'bot');
     const eventsBefore = await eventCount();
     const res = await send('bot', split(row.route).method, request);
     expect(res.status, JSON.stringify(res.body)).toBe(403);
+    const error = BROWSER_SESSION_ROUTES.includes(row.route) ? SESSION_REQUIRED : READ_ONLY;
+    expect(res.body.error).toMatchObject(error);
     expect(await eventCount()).toBe(eventsBefore);
   });
 });

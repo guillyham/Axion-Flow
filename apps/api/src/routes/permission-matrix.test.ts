@@ -1597,28 +1597,50 @@ describe('time × whose hours', () => {
   });
 
   test('Ver horas at team: report people options and the timesheet keep to the team', async () => {
+    // A board of its own, so its hours are these and nothing another test logged.
+    const board = await asAdmin('POST', '/boards', {
+      name: unique('Quadro das horas'),
+      memberIds: [probe.id, teammate.id, outsider.id],
+    });
+    const task = await asAdmin('POST', '/tasks', {
+      boardId: board.id,
+      projectId: taskProjectId,
+      title: 'Horas contadas',
+      assigneeIds: [probe.id, teammate.id, outsider.id],
+    });
+    const seconds = { probe: 600, teammate: 1200, outsider: 2400 };
+    for (const [userId, durationSeconds] of [
+      [probe.id, seconds.probe],
+      [teammate.id, seconds.teammate],
+      [outsider.id, seconds.outsider],
+    ]) {
+      await asAdmin('POST', `/tasks/${task.number}/time-entries`, {
+        workedOn: PAST_DAY,
+        durationSeconds,
+        userId,
+      });
+    }
     const period = { from: '2026-11-01', to: '2026-11-30' };
     const names = async () =>
       (await call(probeCookie, 'GET', '/reports/options')).body.users.map(
         (person: { id: string }) => person.id,
       );
-    const timesheet = async (extra = {}) =>
-      (await call(probeCookie, 'POST', '/reports/timesheet', { ...period, ...extra })).body;
+    const totalSeconds = async (filters: object) =>
+      (await call(probeCookie, 'POST', '/reports/timesheet', { ...period, ...filters })).body
+        .totalSeconds;
 
     await grantProbe(permissionKeyList, { 'time.see_others': 'team' });
     const options = await names();
     expect(options).toEqual(expect.arrayContaining([probe.id, teammate.id]));
     expect(options).not.toContain(outsider.id);
-    const sheet = await timesheet({ userId: outsider.id });
-    expect(sheet.totalSeconds).toBe(0);
-    const atTeam = (await timesheet({ boardId })).totalSeconds;
+    expect(await totalSeconds({ userId: outsider.id })).toBe(0);
+    expect(await totalSeconds({ boardId: board.id })).toBe(seconds.probe + seconds.teammate);
 
     await grantProbe(permissionKeyList);
     expect(await names()).toContain(outsider.id);
-    const outsiders = (await timesheet({ userId: outsider.id, boardId })).totalSeconds;
-    expect(outsiders).toBeGreaterThanOrEqual(2400);
-    // Everyone's hours on the board are the team's plus the outsider's, exactly.
-    expect((await timesheet({ boardId })).totalSeconds).toBe(atTeam + outsiders);
+    expect(await totalSeconds({ boardId: board.id })).toBe(
+      seconds.probe + seconds.teammate + seconds.outsider,
+    );
   });
 
   test('Ver horas at team: the hours answers count the team’s time only', async () => {
@@ -1752,18 +1774,52 @@ describe('time × whose hours', () => {
       );
     });
 
+    /** Every field a task has, sorted: a new one about its hours has to be added here, on purpose. */
+    const TASK_FIELDS = [
+      'assignees',
+      'boardId',
+      'boardName',
+      'canDelete',
+      'canEdit',
+      'canOpenBoard',
+      'chain',
+      'commentCount',
+      'createdAt',
+      'createdBy',
+      'createdFrom',
+      'description',
+      'desiredDueAt',
+      'desiredStartAt',
+      'enteredStageAt',
+      'estimateMinutes',
+      'id',
+      'isClosed',
+      'isLocked',
+      'isOngoing',
+      'isUrgent',
+      'number',
+      'position',
+      'projectId',
+      'stageId',
+      'stageName',
+      'tags',
+      'title',
+      'typeId',
+      'updatedAt',
+      'version',
+    ];
     test('a task itself says nothing of the hours worked on it, at any reach', async () => {
       for (const at of ['off', 'all'] as const) {
         const bot = await botWith(at);
         const task = await bot.read(`/tasks/${taskNumber}`);
         expect(task.status, JSON.stringify(task.body)).toBe(200);
-        expect(JSON.stringify(task.body)).not.toMatch(/worked|seconds|running/i);
+        expect(Object.keys(task.body).sort()).toEqual(TASK_FIELDS);
       }
     });
 
-    // Not a rule, a fact to notice when it changes: whoever sees a task reads the time on it
-    // without Ver horas, a bot like a person (docs/permissions.md, "Still open").
-    test('still open: the time of a task and of its board asks no Ver horas', async () => {
+    // Ver horas is for the hours of Eu › Jornada. Whoever sees a task, a board, its capacity, the
+    // Registro or a summary reads the hours there, a bot like a person (owner, 2026-12-10).
+    test('by decision, the hours on a task and on its board need no switch', async () => {
       const bot = await botWith('off');
       const onTask = await bot.read(`/tasks/${taskNumber}/time`);
       expect(onTask.body.people.map((person: { userId: string }) => person.userId)).toContain(

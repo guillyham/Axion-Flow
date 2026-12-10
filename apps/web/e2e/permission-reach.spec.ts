@@ -5,6 +5,7 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import {
   createPerson,
+  getJson,
   logIn,
   postJson,
   postTask,
@@ -12,6 +13,7 @@ import {
   typeId,
   type Person,
 } from './support/session.js';
+import { pickIn } from './support/pickers.js';
 import { openCompanySettings } from './support/settings.js';
 
 const password = 'uma-senha-longa-e2e';
@@ -205,6 +207,14 @@ test('Atribuir at "só a si": only themselves to pick, and who is already there 
   await expect(picker.getByRole('checkbox')).toHaveCount(2);
   await expect(picker.getByRole('checkbox', { name: /Caio Fica/ })).toBeChecked();
   await expect(picker.getByRole('checkbox', { name: /Caio Fica/ })).toBeDisabled();
+  await expect(picker.getByText('Seu perfil não deixa tirar esta pessoa.')).toBeInViewport();
+  for (const theme of ['light', 'dark'] as const) {
+    await theirs.evaluate(
+      (value) => document.documentElement.setAttribute('data-theme', value),
+      theme,
+    );
+    await picker.screenshot({ path: screenshot(`assignees-${theme}`) });
+  }
   await picker.getByRole('checkbox', { name: /Bruna Atribui/ }).check();
   await expect
     .poll(async () => {
@@ -220,6 +230,125 @@ test('Atribuir at "só a si": only themselves to pick, and who is already there 
   const form = theirs.getByRole('dialog', { name: 'Nova tarefa' });
   await expect(form.getByRole('button', { name: /^Alocados/ })).toHaveText(/Você/);
   await expect(form.getByRole('button', { name: /^Alocados/ })).not.toHaveText(/Caio/);
+  await theirs.context().close();
+});
+
+/** Presses on `card`'s number, carries it to `column` in small steps and lets go. */
+async function dragTo(page: Page, card: Locator, column: Locator): Promise<void> {
+  const from = (await card.getByText(/^#\d+$/).boundingBox())!;
+  const to = (await column.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + 80, { steps: 20 });
+  await page.mouse.up();
+}
+
+test('Editar at "da equipe": a colleague’s card stays put until they share a team, and opens', async ({
+  page,
+  browser,
+}) => {
+  await logIn(page, seed.userA);
+  const person = await newMember(page, 'mover', 'Fabi Move');
+  const colleague = await newMember(page, 'parado', 'Gil Parado');
+  const { profile, tab } = await copyOfMembro(page, 'Edita a equipe');
+  const editor = tab.getByRole('region', { name: `Perfil ${profile.name}` });
+  await pickReach(editor, 'Editar tarefas', 'da equipe');
+  await saveProfile(editor);
+  await bind(page, profile, person);
+  const board = await newBoard(page, 'Alcance mover', [person, colleague]);
+  const doing = await postJson<{ id: string }>(page, `/api/v1/boards/${board.id}/stages`, {
+    name: 'Fazendo',
+    timeBehaviour: 'counting',
+  });
+  const own = await postTask<{ number: number }>(page, {
+    boardId: board.id,
+    title: 'Da pessoa',
+    assigneeIds: [person.id],
+  });
+  const other = await postTask<{ number: number; stageId: string }>(page, {
+    boardId: board.id,
+    title: 'Do colega',
+    assigneeIds: [colleague.id],
+  });
+  const stageOf = async (number: number) =>
+    (await getJson<{ stageId: string }>(page, `/api/v1/tasks/${number}`)).stageId;
+
+  const theirs = await logInAs(browser, person);
+  const moves: string[] = [];
+  theirs.on('request', (request) => {
+    if (request.url().endsWith('/move')) moves.push(request.url());
+  });
+  await theirs.goto(`/boards/${board.id}`);
+  const cardOf = (number: number) =>
+    theirs.getByRole('article', { name: new RegExp(`^#${number} `) });
+  const handleOf = (number: number) =>
+    theirs.getByRole('button', { name: `Arrastar a tarefa ${number}` });
+  const column = theirs.getByRole('region', { name: 'Fazendo' });
+
+  // Not theirs to edit: the press does not pick it up, the keyboard has no handle, a click opens it.
+  await expect(handleOf(own.number)).toHaveCount(1);
+  await expect(handleOf(other.number)).toHaveCount(0);
+  await dragTo(theirs, cardOf(other.number), column);
+  await dragTo(theirs, cardOf(own.number), column);
+  await expect(column.getByRole('article')).toHaveCount(1);
+  await expect.poll(() => stageOf(own.number)).toBe(doing.id);
+  expect(await stageOf(other.number)).toBe(other.stageId);
+  expect(moves).toHaveLength(1);
+  await cardOf(other.number).getByText('Do colega').click();
+  await expect(theirs).toHaveURL(new RegExp(`/tasks/${other.number}$`));
+
+  // Put in one team while the board is open: the card can be moved, with no reload.
+  await theirs.goto(`/boards/${board.id}`);
+  await expect(cardOf(other.number)).toBeVisible();
+  await expect(handleOf(other.number)).toHaveCount(0);
+  const team = await postJson<{ id: string }>(page, '/api/v1/teams', { name: `Equipe ${runId}` });
+  for (const { id } of [person, colleague]) {
+    await postJson(page, `/api/v1/teams/${team.id}/members`, { userId: id });
+  }
+  await expect(handleOf(other.number)).toHaveCount(1);
+  await dragTo(theirs, cardOf(other.number), column);
+  await expect.poll(() => stageOf(other.number)).toBe(doing.id);
+  await theirs.context().close();
+});
+
+test('without Atribuir, the new task’s people are text, with nothing that opens', async ({
+  page,
+  browser,
+}) => {
+  await logIn(page, seed.userA);
+  const person = await newMember(page, 'sem-atribuir', 'Helena Cria');
+  const { profile, tab } = await copyOfMembro(page, 'Não atribui');
+  const editor = tab.getByRole('region', { name: `Perfil ${profile.name}` });
+  await editor.getByRole('switch', { name: 'Atribuir tarefas' }).click();
+  await saveProfile(editor);
+  await bind(page, profile, person);
+  const board = await newBoard(page, 'Alcance criar', [person]);
+  const [web, review] = await Promise.all([
+    typeId(page, 'Implementação Web'),
+    typeId(page, 'Revisar o código'),
+  ]);
+  const rules = [{ triggerTypeId: web, followups: [{ typeId: review, maxDurationMinutes: null }] }];
+  const put = await page.request.put(`/api/v1/boards/${board.id}/chain-rules`, {
+    data: { rules },
+  });
+  expect(put.ok(), await put.text()).toBe(true);
+
+  const theirs = await logInAs(browser, person);
+  await theirs.goto(`/boards/${board.id}`);
+  await theirs.getByRole('banner').getByRole('button', { name: 'Nova tarefa' }).click();
+  const form = theirs.getByRole('dialog', { name: 'Nova tarefa' });
+  await pickIn(form, 'Tipo', 'Implementação Web');
+  await form.getByRole('switch', { name: 'Seguir a automação' }).click();
+  const steps = form.getByRole('list', { name: 'Passos' });
+  await expect(steps.getByText('Ninguém ainda')).toHaveCount(2);
+  await expect(steps.getByRole('button', { name: /^(Alocados|Quem faz)/ })).toHaveCount(0);
+  for (const theme of ['dark', 'light'] as const) {
+    await theirs.evaluate(
+      (value) => document.documentElement.setAttribute('data-theme', value),
+      theme,
+    );
+    await form.screenshot({ path: screenshot(`new-task-${theme}`) });
+  }
   await theirs.context().close();
 });
 

@@ -214,6 +214,7 @@ test('a bot with a board line the person lacks, or has at a narrower reach, is n
     hookBody(administeredBot.id),
   );
   expect(lacking.statusCode).toBe(403);
+  expect(lacking.json().error.details).toEqual({ reason: 'webhook_bot_sees_more' });
   const tooNarrow = await request(
     'POST',
     '/integrations/webhooks',
