@@ -247,6 +247,11 @@ export const taskResponse = z.object({
    */
   canEdit: z.boolean(),
   /**
+   * Whether the reader may delete the task: they see its board (not only the task, as a
+   * follower) and their Excluir tarefas reaches it (their own task, their team's or any).
+   */
+  canDelete: z.boolean(),
+  /**
    * Finished (in a `done` stage: delivered or aborted): its title, description, type, project,
    * estimate and dates cannot change until it is reopened. Comments, followers, tags, assignees
    * and urgency stay open. The rule: packages/db/src/editability.ts.
@@ -271,6 +276,7 @@ export const taskCardResponse = taskResponse.omit({
   boardName: true,
   stageName: true,
   canEdit: true,
+  canDelete: true,
 });
 export type TaskCardResponse = z.infer<typeof taskCardResponse>;
 

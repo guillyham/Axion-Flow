@@ -102,6 +102,8 @@ describe('preferences', () => {
         name: 'Gestor',
         isAdministrator: false,
         permissions: permissionKeyList.filter((key) => DEFAULT_GRANTS.manager.includes(key)),
+        // Stored without a reach, so at their widest.
+        reaches: { 'tasks.edit': 'all', 'tasks.delete': 'all', 'time.see_others': 'all' },
       },
       preferences: {
         theme: 'dark',

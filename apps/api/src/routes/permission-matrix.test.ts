@@ -8,7 +8,13 @@
 //
 // Switches with no action of their own yet have no row (docs/permissions.md lists them); a row
 // joins here with the feature.
-import { newId, permissionKeyList, type PermissionKey } from '@rr/shared';
+import {
+  newId,
+  permissionKeyList,
+  widestReach,
+  type PermissionKey,
+  type PermissionReach,
+} from '@rr/shared';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
@@ -24,6 +30,8 @@ let t: TestApp;
 let app: FastifyInstance;
 let admin: TestUser;
 let probe: TestUser;
+/** In the probe's team, Produto. */
+let teammate: TestUser;
 let adminCookie: string;
 let probeCookie: string;
 let probeProfileId: string;
@@ -59,9 +67,23 @@ async function asAdmin(method: 'POST' | 'PATCH' | 'PUT', path: string, payload: 
   return res.body;
 }
 
-/** Sets the probe's profile to exactly these switches. */
-async function grantProbe(grants: readonly PermissionKey[]): Promise<void> {
-  await asAdmin('PATCH', `/permission-profiles/${probeProfileId}`, { grants: [...grants] });
+/**
+ * Sets the probe's profile to exactly these switches, each at its widest reach unless `reaches`
+ * names another: a reach set by one test never carries over to the next.
+ */
+async function grantProbe(
+  grants: readonly PermissionKey[],
+  reaches: Partial<Record<PermissionKey, PermissionReach>> = {},
+): Promise<void> {
+  const widest: Partial<Record<PermissionKey, PermissionReach>> = {};
+  for (const key of grants) {
+    const reach = widestReach(key);
+    if (reach !== null) widest[key] = reach;
+  }
+  await asAdmin('PATCH', `/permission-profiles/${probeProfileId}`, {
+    grants: [...grants],
+    reaches: { ...widest, ...reaches },
+  });
 }
 
 const allBut = (missing: PermissionKey) => permissionKeyList.filter((key) => key !== missing);
@@ -69,13 +91,19 @@ const allBut = (missing: PermissionKey) => permissionKeyList.filter((key) => key
 let sequence = 0;
 const unique = (prefix: string) => `${prefix} ${++sequence}`;
 
-/** A task by the admin on the team board, with the probe assigned when `own`. */
-async function adminTask(opts: { own?: boolean; stageId?: string } = {}): Promise<number> {
+/**
+ * A task by the admin on the team board, with the probe assigned when `own`, or `assigneeIds`
+ * when given.
+ */
+async function adminTask(
+  opts: { own?: boolean; stageId?: string; assigneeIds?: string[] } = {},
+): Promise<number> {
+  const assigneeIds = opts.assigneeIds ?? (opts.own ? [probe.id] : []);
   const task = await asAdmin('POST', '/tasks', {
     boardId,
     projectId: taskProjectId,
     title: unique('Tarefa'),
-    ...(opts.own ? { assigneeIds: [probe.id] } : {}),
+    ...(assigneeIds.length > 0 ? { assigneeIds } : {}),
   });
   if (opts.stageId) await asAdmin('POST', `/tasks/${task.number}/move`, { stageId: opts.stageId });
   return task.number;
@@ -169,15 +197,7 @@ const rows: {
     }),
   },
   {
-    permission: 'tasks.work_on_own',
-    action: async () => ({
-      method: 'PATCH',
-      path: `/tasks/${await adminTask({ own: true })}`,
-      payload: { title: unique('Minha') },
-    }),
-  },
-  {
-    permission: 'tasks.edit_others',
+    permission: 'tasks.edit',
     action: async () => ({
       method: 'PATCH',
       path: `/tasks/${await adminTask()}`,
@@ -357,6 +377,8 @@ beforeAll(async () => {
   const team = await asAdmin('POST', '/teams', { name: 'Produto' });
   teamId = team.id;
   await asAdmin('POST', `/teams/${teamId}/members`, { userId: probe.id });
+  teammate = await createTestUser(t.db, admin, { role: 'member', name: 'Colega' });
+  await asAdmin('POST', `/teams/${teamId}/members`, { userId: teammate.id });
   const board = await asAdmin('POST', '/boards', { name: 'Quadro da equipe', teamIds: [teamId] });
   boardId = board.id;
   backlogId = board.stages[0].id;
@@ -405,6 +427,122 @@ describe.each(rows)('$permission', ({ permission, hiddenWithout, action }) => {
     const { method, path, payload } = await action();
     const res = await call(probeCookie, method, path, payload);
     expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+  });
+});
+
+// Editar and Excluir tarefas reach the probe's own tasks, its team's or every task it sees. A task
+// is its own when it created it or is assigned to it, its team's when a teammate created it or is
+// assigned to it (the admin is in no team of the probe's). Outside the reach: 403 naming the
+// permission and the reach the probe has; with the switch off, the permission alone.
+describe('task reaches × whose task it is', () => {
+  type Whose = 'own' | 'team' | 'other';
+  const taskOf = (whose: Whose) => {
+    if (whose === 'own') return adminTask({ own: true });
+    if (whose === 'team') return adminTask({ assigneeIds: [teammate.id] });
+    return adminTask();
+  };
+  const requests: Record<'tasks.edit' | 'tasks.delete', (number: number) => Action> = {
+    'tasks.edit': (number) => ({
+      method: 'PATCH',
+      path: `/tasks/${number}`,
+      payload: { title: unique('Alcance') },
+    }),
+    'tasks.delete': (number) => ({ method: 'DELETE', path: `/tasks/${number}` }),
+  };
+  const cases: [PermissionReach, Whose, boolean][] = [
+    ['own', 'own', true],
+    ['own', 'team', false],
+    ['own', 'other', false],
+    ['team', 'own', true],
+    ['team', 'team', true],
+    ['team', 'other', false],
+    ['all', 'own', true],
+    ['all', 'team', true],
+    ['all', 'other', true],
+  ];
+
+  describe.each(['tasks.edit', 'tasks.delete'] as const)('%s', (permission) => {
+    test.each(cases)('at %s, on a task that is %s: allowed %s', async (reach, whose, allowed) => {
+      await grantProbe(permissionKeyList, { [permission]: reach });
+      const { method, path, payload } = requests[permission](await taskOf(whose));
+      const res = await call(probeCookie, method, path, payload);
+      if (allowed) {
+        expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+        return;
+      }
+      expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(res.body.error).toMatchObject({ code: 'forbidden' });
+      expect(res.body.error.details).toEqual({ permission, reach });
+    });
+
+    test('switched off: 403 naming the permission alone', async () => {
+      await grantProbe(allBut(permission));
+      const { method, path, payload } = requests[permission](await taskOf('own'));
+      const res = await call(probeCookie, method, path, payload);
+      expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(res.body.error.details).toEqual({ permission });
+    });
+  });
+
+  test('the task screen is told what the reach allows: canEdit and canDelete', async () => {
+    await grantProbe(permissionKeyList, { 'tasks.edit': 'team', 'tasks.delete': 'own' });
+    const flags = async (whose: Whose) => {
+      const res = await call(probeCookie, 'GET', `/tasks/${await taskOf(whose)}`);
+      return { canEdit: res.body.canEdit, canDelete: res.body.canDelete };
+    };
+    expect(await flags('own')).toEqual({ canEdit: true, canDelete: true });
+    expect(await flags('team')).toEqual({ canEdit: true, canDelete: false });
+    expect(await flags('other')).toEqual({ canEdit: false, canDelete: false });
+  });
+
+  // Review Focus 3: each task is checked on its own; the ones out of reach are refused alone.
+  test('bulk delete at own: the own task goes, the other one is refused', async () => {
+    await grantProbe(permissionKeyList, { 'tasks.delete': 'own' });
+    const own = await taskOf('own');
+    const other = await taskOf('other');
+    const res = await call(probeCookie, 'POST', '/tasks/bulk', {
+      numbers: [own, other],
+      action: { kind: 'delete' },
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.changed).toEqual([own]);
+    expect(res.body.refused).toMatchObject([{ number: other, code: 'forbidden' }]);
+  });
+
+  test('bulk edit at own: the own task changes, the other one is refused', async () => {
+    await grantProbe(permissionKeyList, { 'tasks.edit': 'own' });
+    const own = await taskOf('own');
+    const other = await taskOf('other');
+    const res = await call(probeCookie, 'POST', '/tasks/bulk', {
+      numbers: [own, other],
+      action: { kind: 'setUrgent', isUrgent: true },
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.changed).toEqual([own]);
+    expect(res.body.refused).toMatchObject([{ number: other, code: 'forbidden' }]);
+  });
+
+  test('bulk with Editar tarefas off everywhere: refused before any task', async () => {
+    await grantProbe(allBut('tasks.edit'));
+    const res = await call(probeCookie, 'POST', '/tasks/bulk', {
+      numbers: [await taskOf('own')],
+      action: { kind: 'setUrgent', isUrgent: true },
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(403);
+    expect(res.body.error.details).toEqual({ permission: 'tasks.edit' });
+  });
+
+  // Commenting asks Editar tarefas on the task; a task the person follows counts as their own.
+  test('comments at own: on another’s task 403, on one the probe follows allowed', async () => {
+    await grantProbe(permissionKeyList, { 'tasks.edit': 'own' });
+    const other = await taskOf('other');
+    const refused = await call(probeCookie, 'POST', `/tasks/${other}/comments`, { body: 'Oi' });
+    expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+    expect(refused.body.error.details).toEqual({ permission: 'tasks.edit', reach: 'own' });
+
+    await asAdmin('POST', `/tasks/${other}/followers`, { userId: probe.id });
+    const allowed = await call(probeCookie, 'POST', `/tasks/${other}/comments`, { body: 'Oi' });
+    expect(allowed.status, JSON.stringify(allowed.body)).toBe(201);
   });
 });
 

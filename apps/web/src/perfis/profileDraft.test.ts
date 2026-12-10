@@ -27,8 +27,8 @@ describe('the catalogue', () => {
       'cadastros',
       'integracoes',
     ]);
-    expect(permissionKeys()).toHaveLength(35);
-    expect(new Set(permissionKeys()).size).toBe(35);
+    expect(permissionKeys()).toHaveLength(33);
+    expect(new Set(permissionKeys()).size).toBe(33);
   });
 });
 

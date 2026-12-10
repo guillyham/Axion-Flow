@@ -17,6 +17,7 @@ import {
   type Db,
 } from '@rr/db';
 import {
+  can,
   countingWindow,
   localDate,
   taskLoadMinutes,
@@ -26,7 +27,8 @@ import {
 } from '@rr/shared';
 import { and, eq, inArray, isNotNull, isNull, lte, notExists, sql, sum } from 'drizzle-orm';
 import { companyTimeZone } from '../commands/company-time-zone.js';
-import { actorCan } from '../commands/permissions.js';
+import { permissionsOf } from '../commands/permissions.js';
+import { relationIn, taskRelationsFor } from '../commands/reach.js';
 import { userActor } from '../commands/users.js';
 import { participantCalendars } from './calendars.js';
 import { readPeriodLoads, totalLoad, workingMinutesOf } from './person-load.js';
@@ -140,6 +142,7 @@ export async function suggestions(
   const allowedTypes = new Set(types.map((type) => type.id));
   const candidates = await db
     .select({
+      id: tasks.id,
       number: tasks.number,
       title: tasks.title,
       estimateMinutes: tasks.estimateMinutes,
@@ -169,11 +172,7 @@ export async function suggestions(
         ),
       ),
     );
-  const [editOthers, workOwn] = await Promise.all([
-    actorCan(db, viewer, 'tasks.edit_others'),
-    actorCan(db, viewer, 'tasks.work_on_own'),
-  ]);
-  return candidates
+  const fitting = candidates
     .filter((task) => !allowedTypes.size || (task.typeId !== null && allowedTypes.has(task.typeId)))
     .sort(
       (a, b) =>
@@ -181,16 +180,19 @@ export async function suggestions(
         Number(b.isUrgent) - Number(a.isUrgent) ||
         (a.desiredDueAt?.getTime() ?? Infinity) - (b.desiredDueAt?.getTime() ?? Infinity) ||
         a.number - b.number,
-    )
-    .map((task) => ({
-      number: task.number,
-      title: task.title,
-      estimateMinutes: task.estimateMinutes!,
-      isUrgent: task.isUrgent,
-      desiredDueAt: task.desiredDueAt?.toISOString() ?? null,
-      boardName: task.boardName,
-      canAssign: editOthers || (task.createdBy === viewer.userId && workOwn),
-    }));
+    );
+  // Assigning a suggestion edits the task: Editar tarefas must reach it (reach.ts).
+  const holder = await permissionsOf(db, viewer);
+  const relations = await taskRelationsFor(db, viewer, holder, ['tasks.edit'], fitting);
+  return fitting.map((task) => ({
+    number: task.number,
+    title: task.title,
+    estimateMinutes: task.estimateMinutes!,
+    isUrgent: task.isUrgent,
+    desiredDueAt: task.desiredDueAt?.toISOString() ?? null,
+    boardName: task.boardName,
+    canAssign: can(holder, 'tasks.edit', { relation: relationIn(relations, task.id) }),
+  }));
 }
 
 export async function readBoardCapacity(

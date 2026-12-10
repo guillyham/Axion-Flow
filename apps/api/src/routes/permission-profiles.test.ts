@@ -179,7 +179,7 @@ test('/auth/me shows the person’s own profile and everything it allows', async
     isAdministrator: false,
     permissions: permissionKeyList.filter((key) => DEFAULT_GRANTS.member.includes(key)),
     // Stored without a reach, so at its widest.
-    reaches: { 'tasks.delete': 'all' },
+    reaches: { 'tasks.edit': 'all', 'tasks.delete': 'all' },
   });
   const administrator = (await ok('admin', 'GET', '/auth/me')).profile;
   expect(administrator.permissions).toEqual([...permissionKeyList]);
@@ -283,7 +283,7 @@ describe('editing', () => {
   test('switching one off applies at once to the people bound to it', async () => {
     const profile = await ok('admin', 'POST', '/permission-profiles', {
       name: unique('Equipe de campo'),
-      grants: ['tasks.create', 'tasks.work_on_own'],
+      grants: ['tasks.create', 'tasks.reopen'],
     });
     const person = await createTestUser(db, admin, { role: 'member' });
     await ok('admin', 'PUT', `/permission-profiles/${profile.id}/people`, { userIds: [person.id] });
@@ -300,7 +300,7 @@ describe('editing', () => {
     expect((await create()).statusCode).toBe(201);
 
     await ok('admin', 'PATCH', `/permission-profiles/${profile.id}`, {
-      grants: ['tasks.work_on_own'],
+      grants: ['tasks.reopen'],
     });
     const refused = await create();
     expect(refused.statusCode).toBe(403);
@@ -308,8 +308,8 @@ describe('editing', () => {
 
     const [event] = await eventsOf(profile.id, 'permission_profile.updated');
     expect(event?.payload).toEqual({
-      before: { grants: ['tasks.create', 'tasks.work_on_own'] },
-      after: { grants: ['tasks.work_on_own'] },
+      before: { grants: ['tasks.create', 'tasks.reopen'] },
+      after: { grants: ['tasks.reopen'] },
     });
   });
 

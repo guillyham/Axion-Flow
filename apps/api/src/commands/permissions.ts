@@ -5,7 +5,8 @@
 //
 // This is about doing. What an actor can see is decided in the visibility module of `@rr/db`
 // only, and is asked first, so a hidden row is a 404; something seen but not allowed is a 403
-// that names the missing permission (spec §11).
+// that names the missing permission (spec §11), and how far the person reaches when the switch is
+// on but the task or person acted on is beyond it (reach.ts says whose it is).
 //
 // The profile is read from the database on every check, inside the command's transaction, so a
 // profile changed a moment ago applies to the very next request, with no logout.
@@ -20,13 +21,18 @@ import {
 import {
   AppError,
   can,
+  canSomewhere,
   mayReopenTask,
+  reachOf,
   SERVICE_PERMISSIONS,
   type Actor,
   type PermissionHolder,
   type PermissionKey,
+  type PermissionReach,
+  type PermissionTarget,
 } from '@rr/shared';
 import { and, eq, isNull } from 'drizzle-orm';
+import { dependsOnRelation, personRelation, taskRelation, type TaskOwnership } from './reach.js';
 
 type Queryable = Db | Tx;
 
@@ -76,7 +82,46 @@ export async function permissionsOf(db: Queryable, actor: Actor): Promise<Permis
 export type ActionPlace = {
   /** The board the action is on: its own admins have its board switches (spec §23). */
   boardId?: string;
+  /** The task acted on: a reach of "as próprias" or "sua equipe" asks whose it is (reach.ts). */
+  task?: TaskOwnership;
+  /** The person acted on: a reach of "sua equipe" asks whether they share a team (reach.ts). */
+  personId?: string;
 };
+
+/**
+ * The target of the action at `place`, worked out only as far as the holder's answer needs it:
+ * whether the actor administers the board, and whose the task or person is.
+ */
+async function targetAt(
+  db: Queryable,
+  actor: Actor,
+  holder: PermissionHolder,
+  permission: PermissionKey,
+  place: ActionPlace,
+): Promise<PermissionTarget> {
+  const target: PermissionTarget = {};
+  if (place.boardId !== undefined) {
+    target.isBoardAdmin = await isBoardAdmin(db, actor, place.boardId);
+  }
+  if (!dependsOnRelation(holder, permission)) return target;
+  if (place.task !== undefined) target.relation = await taskRelation(db, actor, place.task);
+  else if (place.personId !== undefined) {
+    target.relation = await personRelation(db, actor, place.personId);
+  }
+  return target;
+}
+
+/** Whether `holder` (the actor's permissions) may take the action `permission` at `place`. */
+async function holderCan(
+  db: Queryable,
+  actor: Actor,
+  holder: PermissionHolder,
+  permission: PermissionKey,
+  place: ActionPlace,
+): Promise<boolean> {
+  if (can(holder, permission)) return true;
+  return can(holder, permission, await targetAt(db, actor, holder, permission, place));
+}
 
 /** Whether the actor may take the action `permission`, at `place` when given. */
 export async function actorCan(
@@ -85,21 +130,30 @@ export async function actorCan(
   permission: PermissionKey,
   place: ActionPlace = {},
 ): Promise<boolean> {
-  const holder = await permissionsOf(db, actor);
-  if (can(holder, permission)) return true;
-  if (place.boardId === undefined) return false;
-  const boardAdmin = await isBoardAdmin(db, actor, place.boardId);
-  return can(holder, permission, { isBoardAdmin: boardAdmin });
-}
-
-/** The 403 for a missing permission, naming it (spec §11). */
-export function missingPermission(permission: PermissionKey): AppError {
-  return new AppError('forbidden', 403, { permission }, `Missing permission: ${permission}`);
+  return holderCan(db, actor, await permissionsOf(db, actor), permission, place);
 }
 
 /**
- * Throws `forbidden` (403, `details.permission`) unless `actorCan`. Ask it after the visibility
- * check of whatever the action touches.
+ * The 403 for a missing permission, naming it (spec §11). `reach`: the switch is on, but only
+ * this far, and the target is beyond it; the screen can then say how far the person reaches.
+ */
+export function missingPermission(
+  permission: PermissionKey,
+  reach: PermissionReach | null = null,
+): AppError {
+  const details = reach === null ? { permission } : { permission, reach };
+  return new AppError('forbidden', 403, details, `Missing permission: ${permission}`);
+}
+
+/** The 403 for `holder` lacking `permission` here: with its reach when the switch is on. */
+function refusal(holder: PermissionHolder, permission: PermissionKey): AppError {
+  return missingPermission(permission, reachOf(holder, permission));
+}
+
+/**
+ * Throws `forbidden` (403, `details.permission`, and `details.reach` when the switch is on but the
+ * target is out of its reach) unless `actorCan`. Ask it after the visibility check of whatever
+ * the action touches.
  */
 export async function assertCan(
   db: Queryable,
@@ -107,18 +161,22 @@ export async function assertCan(
   permission: PermissionKey,
   place: ActionPlace = {},
 ): Promise<void> {
-  if (!(await actorCan(db, actor, permission, place))) throw missingPermission(permission);
+  const holder = await permissionsOf(db, actor);
+  if (await holderCan(db, actor, holder, permission, place)) return;
+  throw refusal(holder, permission);
 }
 
-/** Throws `forbidden` unless the actor may take at least one of `permissions`. */
-export async function assertCanAny(
+/**
+ * Throws `forbidden` unless the actor has `permission` switched on, at whatever reach: refuses at
+ * once someone who may do it nowhere, before each target is checked with its own reach (bulk).
+ */
+export async function assertCanSomewhere(
   db: Queryable,
   actor: Actor,
-  permissions: readonly PermissionKey[],
+  permission: PermissionKey,
 ): Promise<void> {
   const holder = await permissionsOf(db, actor);
-  if (permissions.some((permission) => can(holder, permission))) return;
-  throw missingPermission(permissions[0]!);
+  if (!canSomewhere(holder, permission)) throw missingPermission(permission);
 }
 
 /**
@@ -154,14 +212,6 @@ export async function assertAdministrator(
   message: string,
 ): Promise<void> {
   if (!(await isAdministrator(db, actor))) throw administratorOnly(message);
-}
-
-/**
- * Which switch a write on an existing task needs: `tasks.work_on_own` on a task the person is
- * assigned to or created, `tasks.edit_others` on any other (plan, decision 3).
- */
-export function taskWritePermission(isOwnTask: boolean): PermissionKey {
-  return isOwnTask ? 'tasks.work_on_own' : 'tasks.edit_others';
 }
 
 /** A creator/board admin alone is not an assignee; only company administrators bypass assignment. */

@@ -67,11 +67,19 @@ const holding = (
   reaches: PermissionHolder['reaches'] = {},
 ): PermissionHolder => ({ isAdministrator: false, permissions, reaches });
 
-test('the catalogue gains tasks.edit and tasks.assign and keeps the keys still enforced', () => {
+test('Editar tarefas replaces working on one’s own tasks and editing others’', () => {
   expect(permissionKeyList).toContain('tasks.edit');
   expect(permissionKeyList).toContain('tasks.assign');
-  expect(permissionKeyList).toContain('tasks.work_on_own');
-  expect(permissionKeyList).toContain('tasks.edit_others');
+  expect(permissionKeyList).not.toContain('tasks.work_on_own');
+  expect(permissionKeyList).not.toContain('tasks.edit_others');
+});
+
+test('Gestor and Membro edit and delete every task they see (no reach stored: the widest)', () => {
+  for (const grants of [DEFAULT_GRANTS.manager, DEFAULT_GRANTS.member]) {
+    const holder = holding(grants);
+    expect(reachOf(holder, 'tasks.edit')).toBe('all');
+    expect(reachOf(holder, 'tasks.delete')).toBe('all');
+  }
 });
 
 test('reaches are listed narrowest first, and the four words are known', () => {

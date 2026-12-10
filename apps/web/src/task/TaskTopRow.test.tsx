@@ -61,6 +61,7 @@ function taskIn(stageId: string, rights: Partial<TaskResponse> = {}): TaskRespon
     stageName: stageId,
     assignees: [],
     canEdit: true,
+    canDelete: true,
     canOpenBoard: true,
     isLocked: false,
     isUrgent: false,

@@ -67,13 +67,13 @@ import { organizedEntryGap } from './organized-entry.js';
 import {
   assertCan,
   assertCanReopenTask,
+  assertCanSomewhere,
   isAdministrator,
-  taskWritePermission,
 } from './permissions.js';
 import { stopTimersOnTask } from './timers.js';
 import { taskVersion } from './task-version.js';
 import { assertDescriptionEditor } from './description-edit.js';
-import { isOwnTask, assertCanWriteTask } from './task-write-access.js';
+import { assertCanWriteTask } from './task-write-access.js';
 export { assertCanEditTask, assertCanWriteTask } from './task-write-access.js';
 
 export type TaskRow = typeof tasks.$inferSelect;
@@ -145,17 +145,21 @@ export async function assertSeesBoardOfTask(db: Db | Tx, actor: Actor, taskId: s
 }
 
 /**
- * Throws `forbidden` unless the actor may comment on this task. The same switches as writing it,
- * except that a follower may comment without seeing the board, and a task it follows counts as
- * its own (`tasks.work_on_own`): following is asking to take part in the conversation.
+ * Throws `forbidden` unless the actor may comment on this task. The same switch as writing it,
+ * Editar tarefas with its reach, except that a follower may comment without seeing the board, and
+ * a task it follows counts as its own: following is asking to take part in the conversation. Its
+ * own is the narrowest reach, so for a followed task the switch on at any reach is enough.
  */
 export async function assertCanCommentOn(
   db: Db | Tx,
   actor: Actor,
   task: Pick<TaskRow, 'id' | 'createdBy'>,
 ): Promise<void> {
-  const isOwn = (await isOwnTask(db, actor, task)) || (await isFollowing(db, actor, task.id));
-  await assertCan(db, actor, taskWritePermission(isOwn));
+  if (await isFollowing(db, actor, task.id)) {
+    await assertCanSomewhere(db, actor, 'tasks.edit');
+    return;
+  }
+  await assertCan(db, actor, 'tasks.edit', { task });
 }
 
 /**

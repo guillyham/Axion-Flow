@@ -96,6 +96,7 @@ const specTask = {
   boardId: SPEC_BOARD,
   projectId: PROJECT_123,
   canEdit: true,
+  canDelete: true,
   canOpenBoard: true,
   isLocked: false,
   chain: {

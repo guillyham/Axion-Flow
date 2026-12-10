@@ -59,6 +59,7 @@ function task(changes: Partial<TaskResponse> = {}): TaskResponse {
     canOpenBoard: true,
     stageName: 'Backlog',
     canEdit: true,
+    canDelete: true,
     isLocked: false,
     ...changes,
   };

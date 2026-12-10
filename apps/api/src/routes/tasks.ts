@@ -34,6 +34,7 @@ import {
   taskWriteResponse,
   updateTaskBody,
   type Actor,
+  type PermissionHolder,
   type ChainFollowupResponse,
   type ChainTaskResponse,
   type TaskChainResponse,
@@ -51,7 +52,8 @@ import { setChainSteps } from '../commands/chain-steps.js';
 import { cloneTask } from '../commands/clone.js';
 import { setFollowupPlannedAssignee } from '../commands/followup-planned-assignee.js';
 import { createFollowup } from '../commands/followups.js';
-import { permissionsOf, taskWritePermission } from '../commands/permissions.js';
+import { permissionsOf } from '../commands/permissions.js';
+import { relationIn, taskRelationsFor, type Relation } from '../commands/reach.js';
 import { deleteTask } from '../commands/task-delete.js';
 import { taskVersion } from '../commands/task-version.js';
 import {
@@ -246,7 +248,10 @@ export async function taskResponses(
   const commentCounts = await commentCountsOf(db, ids);
   const boardsById = await boardsOf(db, actor, rows);
   const stageNames = await stageNamesOf(db, rows);
-  const editable = await editableOf(db, actor, rows, byTask);
+  const holder = await permissionsOf(db, actor);
+  const relations = await taskRelationsFor(db, actor, holder, TASK_REACHES, rows);
+  const editable = await editableOf(db, actor, rows, holder, relations);
+  const deletable = deletableOf(rows, holder, relations, boardsById);
   const finished = await finishedStageIds(db, [...new Set(rows.map((task) => task.stageId))]);
   return rows.map((task) => {
     const from = createdFromNumbers.get(task.id) ?? null;
@@ -265,6 +270,7 @@ export async function taskResponses(
       canOpenBoard: boardsById.get(task.boardId)!.canOpen,
       stageName: stageNames.get(task.stageId) ?? '',
       canEdit: editable.has(task.id),
+      canDelete: deletable.has(task.id),
       isLocked: finished.has(task.stageId),
     };
   });
@@ -280,16 +286,20 @@ async function stageNamesOf(db: Db, rows: TaskRow[]): Promise<Map<string, string
   return new Map(named.map((stage) => [stage.id, stage.name]));
 }
 
+/** The switches whose reach the task responses answer for: `canEdit` and `canDelete`. */
+const TASK_REACHES = ['tasks.edit', 'tasks.delete'] as const;
+
 /**
  * The ids of these tasks the actor may edit, as `assertCanWriteTask` would answer: where it may
- * edit (visibility.ts `editableTasks`: the task's board, or "pode editar"), and with the switch
- * its profile needs there, `tasks.work_on_own` on its own task or `tasks.edit_others`.
+ * edit (visibility.ts `editableTasks`: the task's board, or "pode editar"), and with Editar
+ * tarefas reaching the task.
  */
 async function editableOf(
   db: Db,
   actor: Actor,
   rows: TaskRow[],
-  assigneesByTask: Map<string, { id: string }[]>,
+  holder: PermissionHolder,
+  relations: Map<string, Relation>,
 ): Promise<Set<string>> {
   const where = await db
     .select({ id: tasks.id })
@@ -303,17 +313,29 @@ async function editableOf(
         editableTasks(db, actor),
       ),
     );
-  const holder = await permissionsOf(db, actor);
-  const me = actor.kind === 'user' ? actor.userId?.toUpperCase() : undefined;
-  const isOwn = (task: TaskRow) =>
-    me !== undefined &&
-    (task.createdBy?.toUpperCase() === me ||
-      (assigneesByTask.get(task.id) ?? []).some((person) => person.id.toUpperCase() === me));
   const editableIds = new Set(where.map((task) => task.id));
   return new Set(
     rows
       .filter((task) => editableIds.has(task.id))
-      .filter((task) => can(holder, taskWritePermission(isOwn(task))))
+      .filter((task) => can(holder, 'tasks.edit', { relation: relationIn(relations, task.id) }))
+      .map((task) => task.id),
+  );
+}
+
+/**
+ * The ids of these tasks the actor may delete, as the `tasks.delete` command would answer: it sees
+ * the task's board (not only the task, as a follower), and Excluir tarefas reaches the task.
+ */
+function deletableOf(
+  rows: TaskRow[],
+  holder: PermissionHolder,
+  relations: Map<string, Relation>,
+  boardsById: Map<string, { canOpen: boolean }>,
+): Set<string> {
+  return new Set(
+    rows
+      .filter((task) => boardsById.get(task.boardId)?.canOpen === true)
+      .filter((task) => can(holder, 'tasks.delete', { relation: relationIn(relations, task.id) }))
       .map((task) => task.id),
   );
 }
@@ -357,6 +379,7 @@ function toResponse(
   | 'canOpenBoard'
   | 'stageName'
   | 'canEdit'
+  | 'canDelete'
   | 'isLocked'
 > {
   return {

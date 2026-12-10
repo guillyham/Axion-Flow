@@ -30,8 +30,8 @@
  * Editing a task (`canEditTask`): whoever sees its board, and a follower the task's owner gave
  * "pode editar" (`task_followers.can_edit`), who still cannot open the board. The task's owner,
  * who may give and take that (`canGrantTaskEdit`): its creator, its board's admins
- * (`canAdminBoard`), company admins. The permission profile's switches (`tasks.edit_others`,
- * `tasks.work_on_own`) are asked on top of this, by the commands.
+ * (`canAdminBoard`), company admins. The permission profile's Editar tarefas (`tasks.edit`, with
+ * its reach) is asked on top of this, by the commands.
  * - A deleted task is gone, with its comments, files and chain (spec §28): nobody sees it.
  * - A follow-up of a chain (`task_followups`): whoever sees its main task, or any task created
  *   from that chain.
@@ -716,7 +716,7 @@ export function canSeeBoardOfTask(db: Queryable, actor: Actor, taskId: string): 
 /**
  * Ids of the tasks the actor may edit, as a subquery (spec: Seguidores › pode editar): those on the
  * boards it sees, and those it follows with `can_edit`. The commands also ask the permission
- * profile (`tasks.edit_others` / `tasks.work_on_own`); this is only where.
+ * profile (`tasks.edit`, with its reach); this is only where.
  */
 export function editableTaskIds(db: Queryable, actor: Actor): SQL {
   const onVisibleBoards = db

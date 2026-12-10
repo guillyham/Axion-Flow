@@ -2273,14 +2273,6 @@
         "assign": {
           "label": "Atribuir tarefas"
         },
-        "work_on_own": {
-          "label": "Trabalhar nas próprias tarefas",
-          "hint": "As que criou ou em que está alocada: editar, mover, comentar, anexar"
-        },
-        "edit_others": {
-          "label": "Editar tarefas de outras pessoas",
-          "hint": "Título, descrição, campos"
-        },
         "delete": {
           "label": "Excluir tarefas",
           "hint": "Fica no histórico"

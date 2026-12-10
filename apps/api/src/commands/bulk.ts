@@ -18,7 +18,7 @@ import { addAssignees, removeAssignees } from './assignees.js';
 import { executeCommand, type CommandContext } from './bus.js';
 import { deliverTask } from './deliver.js';
 import type { GuardRegistry } from './guards.js';
-import { assertCan, assertCanAny } from './permissions.js';
+import { assertCanSomewhere } from './permissions.js';
 import { deleteTask } from './task-delete.js';
 import { moveTask, projectIdFor, typeIdFor, updateTask } from './tasks.js';
 
@@ -35,10 +35,10 @@ export async function applyBulkAction(
   action: BulkTaskAction,
   guards?: GuardRegistry,
 ): Promise<BulkTaskResponse> {
-  // Each task is checked again by its own command; this refuses at once someone who may write
-  // no task at all.
-  await assertCanAny(db, ctx.actor, ['tasks.edit_others', 'tasks.work_on_own']);
-  if (action.kind === 'delete') await assertCan(db, ctx.actor, 'tasks.delete');
+  // Each task is checked again by its own command, with the reach the actor has on it: the ones
+  // out of reach are refused one by one. This refuses at once someone who may write no task at all.
+  await assertCanSomewhere(db, ctx.actor, 'tasks.edit');
+  if (action.kind === 'delete') await assertCanSomewhere(db, ctx.actor, 'tasks.delete');
   await checkTarget(db, ctx, action);
 
   const response: BulkTaskResponse = { changed: [], refused: [], nextFollowups: [] };

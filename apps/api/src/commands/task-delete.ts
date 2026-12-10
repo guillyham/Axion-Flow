@@ -208,8 +208,9 @@ async function removeUnlinkedReferences(tx: Tx, task: TaskRow, followupIds: stri
 }
 
 /**
- * Deletes a task for good (spec §28). Input: `{ number }`. For whoever sees the task and may
- * write it and has `tasks.delete` (else `forbidden`); a task the actor cannot see, or already deleted →
+ * Deletes a task for good (spec §28). Input: `{ number }`. For whoever sees the task's board and
+ * has Excluir tarefas reaching it (its own task, its team's or any; else `forbidden`, with
+ * `details.reach` when out of reach); a task the actor cannot see, or already deleted →
  * `not_found`. Emits one `task.link_cut` per link cut (see the top of this file), then
  * `task.deleted` with the snapshot and the file keys. Returns the task as it was.
  */
@@ -220,7 +221,7 @@ export const deleteTask = defineCommand({
     const task = await lockVisibleTask(tx, ctx.actor, input.number);
     // Deleting is not editing: a follower with "pode editar" still may not.
     await assertSeesBoardOfTask(tx, ctx.actor, task.id);
-    await assertCan(tx, ctx.actor, 'tasks.delete');
+    await assertCan(tx, ctx.actor, 'tasks.delete', { task });
     const snapshot = await snapshotOf(tx, task);
     const fileKeys = await fileKeysOf(tx, task.id);
 

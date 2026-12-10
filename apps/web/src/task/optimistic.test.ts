@@ -31,6 +31,7 @@ const task: TaskResponse = {
   canOpenBoard: true,
   stageName: 'Backlog',
   canEdit: true,
+  canDelete: true,
   isLocked: false,
 };
 

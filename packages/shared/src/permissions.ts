@@ -27,8 +27,6 @@ export const permissionKeyList = [
   'tasks.create',
   'tasks.edit',
   'tasks.assign',
-  'tasks.work_on_own',
-  'tasks.edit_others',
   'tasks.delete',
   'tasks.reopen',
   'tasks.move_outside_membership',
@@ -104,14 +102,14 @@ export const BUILT_IN_PROFILES: Readonly<
  * What each built-in profile grants when it is created. They reproduce what each role could do
  * before profiles existed, so nobody gained or lost anything when they arrived (plan, "Nothing
  * changes"). Switches whose feature does not exist yet get the default the team would expect.
- * Administrador is not listed: it has every key, always.
+ * Switches with a reach are stored without one, which reads as their widest: Editar and Excluir
+ * tarefas reach every task (todas). Administrador is not listed: it has every key, always.
  */
 export const DEFAULT_GRANTS: Readonly<Record<Exclude<BuiltInRole, 'admin'>, PermissionKey[]>> = {
   manager: [
     'boards.create',
     'tasks.create',
-    'tasks.work_on_own',
-    'tasks.edit_others',
+    'tasks.edit',
     'tasks.delete',
     'tasks.reopen',
     'tasks.move_outside_membership',
@@ -124,8 +122,7 @@ export const DEFAULT_GRANTS: Readonly<Record<Exclude<BuiltInRole, 'admin'>, Perm
   ],
   member: [
     'tasks.create',
-    'tasks.work_on_own',
-    'tasks.edit_others',
+    'tasks.edit',
     'tasks.delete',
     'tasks.reopen',
     'tasks.move_outside_membership',

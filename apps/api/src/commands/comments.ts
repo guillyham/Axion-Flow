@@ -33,7 +33,7 @@ import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { attachToComment } from './attachments.js';
 import { defineCommand, type Emit } from './bus.js';
-import { assertCanAny, isAdministrator } from './permissions.js';
+import { isAdministrator } from './permissions.js';
 import { assertCanCommentOn, visibleTaskByNumber } from './tasks.js';
 
 export type CommentRow = typeof taskComments.$inferSelect;
@@ -63,6 +63,16 @@ async function assertCanBeMentioned(tx: Tx, actor: Actor, taskId: string, userId
       throw new AppError('invalid_mention', 422, { userId });
     }
   }
+}
+
+/** Who created the comment's task, for the reach of Editar tarefas (reach.ts). */
+async function commentedTask(tx: Tx, taskId: string) {
+  const [task] = await tx
+    .select({ id: tasks.id, createdBy: tasks.createdBy })
+    .from(tasks)
+    .where(eq(tasks.id, taskId));
+  if (!task) throw new AppError('not_found', 404);
+  return task;
 }
 
 /** The task row, locked for share, or null when it is gone (deleted meanwhile). */
@@ -213,8 +223,8 @@ export const updateComment = defineCommand({
   async run(tx, ctx, input, io) {
     const { actor } = ctx;
     const row = await lockVisibleComment(tx, actor, input.id);
-    // Only the author edits it (below); someone whose profile writes no task at all may not.
-    await assertCanAny(tx, actor, ['tasks.work_on_own', 'tasks.edit_others']);
+    // Only the author edits it (below), and only while they may still comment on its task.
+    await assertCanCommentOn(tx, actor, await commentedTask(tx, row.taskId));
     if (actor.kind !== 'user' || actor.userId !== row.authorId) {
       throw new AppError('forbidden', 403, undefined, 'Only the author edits a comment');
     }
