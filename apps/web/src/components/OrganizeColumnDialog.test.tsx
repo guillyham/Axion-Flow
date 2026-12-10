@@ -154,15 +154,40 @@ test('turned on, Organizar asks the column to keep the order as tasks enter it',
   show([task(web.id)]);
 
   act(() => automaticSwitch().click());
-  expect(container.textContent).toContain(
-    'Tarefas que entrarem nesta coluna vão direto para o seu lugar na ordem.',
-  );
   await act(async () => submitButton().click());
 
   expect(api.organizeStage).toHaveBeenCalledWith(stage.id, {
     order: ['urgent', web.id],
     isOrganizedAutomatically: true,
   });
+});
+
+/** The (?) hints of the dialog: what each one is about, and what it explains. */
+function hints(): { label: string | null; text: string }[] {
+  return [...container.querySelectorAll('.help-tip')].map((hint) => ({
+    label: hint.querySelector('button')!.getAttribute('aria-label'),
+    text: hint.querySelector('[role="tooltip"]')!.textContent ?? '',
+  }));
+}
+
+test('the explanations wait behind (?) hints, so the dialog shows only the order', () => {
+  show([task(web.id)]);
+
+  expect(hints()).toEqual([
+    {
+      label: 'Ajuda: Ordem da coluna',
+      text: 'As tarefas da coluna ficam nesta ordem, de cima para baixo. Arraste os itens para mudar a ordem; dentro de cada grupo, a ordem atual se mantém.',
+    },
+    {
+      label: 'Ajuda: Automático',
+      text: 'Ligado, toda tarefa que entrar nesta coluna vai direto para o seu lugar na ordem.',
+    },
+    {
+      label: 'Ajuda: Adicionar à ordem',
+      text: 'Tarefas que não estão na lista vão para o fim. A ordem fica salva para todos, nas colunas deste quadro.',
+    },
+  ]);
+  expect(container.querySelector('.modal__body > p.modal__text')).toBeNull();
 });
 
 test('each entry has a handle that drags it by pointer or keyboard', () => {

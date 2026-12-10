@@ -2,8 +2,12 @@
 // column's cards, the person drags them into place (pointer anywhere on a row, or the keyboard
 // from its handle), and the column's cards follow; the order is remembered for the board. With
 // "Automático" on, a task that enters the column afterwards goes straight to its place.
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { logIn, postJson, postTask, seed, typeId } from './support/session.js';
+
+const screenshot = (name: string) =>
+  fileURLToPath(new URL(`./screenshots/organize-column/${name}.png`, import.meta.url));
 
 type Board = { id: string; stages: { id: string; name: string }[] };
 
@@ -135,7 +139,7 @@ test('Automático puts a task that enters the column in its place, without Organ
   const automatic = dialog.getByRole('switch', { name: 'Automático' });
   await expect(automatic).not.toBeChecked();
   await automatic.check();
-  await expect(dialog).toContainText('Tarefas que entrarem nesta coluna vão direto');
+  await expect(automatic).toBeChecked();
   await dialog.getByRole('button', { name: 'Organizar', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(titles).toHaveText([/Testar login/, /Tela de login/]);
@@ -154,4 +158,23 @@ test('Automático puts a task that enters the column in its place, without Organ
   // The switch stays on for the column.
   const reopened = await openOrganize(page);
   await expect(reopened.getByRole('switch', { name: 'Automático' })).toBeChecked();
+});
+
+test('the explanations open from (?) hints, so the dialog shows only the order', async ({
+  page,
+}) => {
+  await logIn(page, seed.userA);
+  const board = await postJson<Board>(page, '/api/v1/boards', { name: 'Organizar dicas' });
+  await newTask(page, board.id, 'Tela de login', 'Implementação Web');
+  await page.goto(`/boards/${board.id}`);
+  const dialog = await openOrganize(page);
+
+  await expect(dialog.locator('.modal__body > p.modal__text')).toHaveCount(0);
+  await page.screenshot({ path: screenshot('closed') });
+  await dialog.getByRole('button', { name: 'Ajuda: Ordem da coluna' }).hover();
+  await expect(page.getByRole('tooltip', { name: /ficam nesta ordem/ })).toBeVisible();
+  await page.screenshot({ path: screenshot('title-hint') });
+  await dialog.getByRole('button', { name: 'Ajuda: Adicionar à ordem' }).hover();
+  await expect(page.getByRole('tooltip', { name: /vão para o fim/ })).toBeVisible();
+  await page.screenshot({ path: screenshot('add-hint') });
 });

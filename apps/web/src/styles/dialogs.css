@@ -229,8 +229,19 @@
   list-style: none;
 }
 
-/* Organizar coluna's "Automático" sits at the right of the dialog's title. */
+/* Organizar coluna keeps its explanations in (?) hints beside what they explain (owner,
+   2026-12-10): the title's, "Automático"'s at the right of the title, and "Adicionar à ordem"'s. */
+.organize-heading,
+.organize-add-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .organize-automatic {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   margin-left: auto;
   flex-shrink: 0;
 }

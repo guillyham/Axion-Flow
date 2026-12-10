@@ -1461,8 +1461,7 @@
   "organizeColumn": {
     "heading": "Organizar {{stage}}",
     "automatic": "Automático",
-    "automaticTitle": "Ligado, toda tarefa que entrar nesta coluna vai direto para o seu lugar na ordem",
-    "automaticOn": "Tarefas que entrarem nesta coluna vão direto para o seu lugar na ordem.",
+    "automaticHelp": "Ligado, toda tarefa que entrar nesta coluna vai direto para o seu lugar na ordem.",
     "explanation": "As tarefas da coluna ficam nesta ordem, de cima para baixo. Arraste os itens para mudar a ordem; dentro de cada grupo, a ordem atual se mantém.",
     "orderLabel": "Ordem da coluna",
     "urgent": "Urgente",

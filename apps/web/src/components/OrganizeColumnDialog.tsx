@@ -43,6 +43,7 @@ import { api } from '../api.js';
 import { loadOrganizeOrder, prefilledOrder, reorderOrganizeEntry } from '../board/organizeOrder.js';
 import { keys } from '../queries.js';
 import { Close, Grip } from './icons.js';
+import { HelpTip } from './HelpTip.js';
 import { SearchPicker } from './SearchPicker.js';
 import { Toggle } from './Toggle.js';
 import { useModal } from './useModal.js';
@@ -127,21 +128,26 @@ export function OrganizeColumnDialog({
     >
       <form className="modal__form" onSubmit={submit}>
         <div className="modal__header">
-          <h2 className="modal__title" id={headingId}>
-            {t('organizeColumn.heading', { stage: stage.name })}
-          </h2>
-          <Toggle
-            className="organize-automatic"
-            checked={isAutomatic}
-            onChange={setIsAutomatic}
-            title={t('organizeColumn.automaticTitle')}
-          >
-            {t('organizeColumn.automatic')}
-          </Toggle>
+          <div className="organize-heading">
+            <h2 className="modal__title" id={headingId}>
+              {t('organizeColumn.heading', { stage: stage.name })}
+            </h2>
+            <HelpTip
+              field={t('organizeColumn.orderLabel')}
+              text={t('organizeColumn.explanation')}
+            />
+          </div>
+          <div className="organize-automatic">
+            <Toggle checked={isAutomatic} onChange={setIsAutomatic}>
+              {t('organizeColumn.automatic')}
+            </Toggle>
+            <HelpTip
+              field={t('organizeColumn.automatic')}
+              text={t('organizeColumn.automaticHelp')}
+            />
+          </div>
         </div>
         <div className="modal__body">
-          <p className="modal__text">{t('organizeColumn.explanation')}</p>
-          {isAutomatic && <p className="modal__text">{t('organizeColumn.automaticOn')}</p>}
           <DndContext
             {...drag}
             accessibility={{ ...drag.accessibility, container: liveRegionHost ?? undefined }}
@@ -163,7 +169,10 @@ export function OrganizeColumnDialog({
           <div ref={setLiveRegionHost} />
           {order.length === 0 && <p className="modal__text">{t('organizeColumn.empty')}</p>}
           <div className="form-field">
-            <span id={pickerLabelId}>{t('organizeColumn.add')}</span>
+            <span className="organize-add-label">
+              <span id={pickerLabelId}>{t('organizeColumn.add')}</span>
+              <HelpTip field={t('organizeColumn.add')} text={t('organizeColumn.rest')} />
+            </span>
             <SearchPicker
               id={pickerId}
               labelId={pickerLabelId}
@@ -175,7 +184,6 @@ export function OrganizeColumnDialog({
               onPick={(entry) => setOrder([...order, entry])}
             />
           </div>
-          <p className="modal__text">{t('organizeColumn.rest')}</p>
           {organize.isError && (
             <p className="error-text" role="alert">
               {t('organizeColumn.failed')}
