@@ -66,7 +66,7 @@ that only guards an action needs nothing more there.
 | `tasks.create` | Criar tarefas | ✓ | ✓ | | New tasks, clones, follow-ups; a board rule that creates a task as the person | `tasks.create`, `tasks.clone`, `followups.create` | n/a | hides Nova tarefa |
 | `tasks.work_on_own` | Trabalhar nas próprias tarefas | ✓ | ✓ | | Every write on a task the person created or is assigned to: fields, tags, assignees, move, deliver, comments, files, chain steps, bulk | `assertCanWriteTask` (`task-write-access.ts`) | n/a | server's `task.canEdit` |
 | `tasks.edit_others` | Editar tarefas de outras pessoas | ✓ | ✓ | | The same writes on any other task the person sees | same | n/a | same |
-| `tasks.delete` | Excluir tarefas | ✓ | ✓ | | Delete any task the person may write, alone or in bulk (up to 500) | `tasks.delete`, `POST /tasks/bulk` | `task.deleted` | hides Excluir |
+| `tasks.delete` | Excluir tarefas | ✓ | ✓ | | Delete any task the person sees, alone or in bulk (up to 500; bulk also needs a task-editing switch) | `tasks.delete`, `POST /tasks/bulk` | `task.deleted` | hides Excluir |
 | `tasks.reopen` | Reabrir tarefas entregues | ✓ | ✓ | | Move a delivered task back; also needs being assigned to it (administrators need not) | `tasks.move`, `assertCanReopenTask` | n/a | hides Reabrir |
 | `tasks.move_outside_membership` | Mover tarefas em quadros dos quais não participa | ✓ | ✓ | | Move tasks on a board the person sees but is not a member of | `tasks.move` | n/a | not checked: the 403 is shown |
 | `tasks.move_without_requirements` | Mover tarefas sem cumprir os requisitos | | | | Move past a column rule, confirmed and recorded | `tasks.move` with `overrideColumnRules` | n/a | offered from the 403 |
