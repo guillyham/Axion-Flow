@@ -17,6 +17,14 @@ function euList(page: Page, name: string) {
   return page.getByRole('list', { name });
 }
 
+/**
+ * Narrows Eu's list to `text`, as a person looks a task up. The specs share Ana, whose open tasks
+ * run past the list's first page of 30, and a new task without a due date sorts last.
+ */
+async function searchEu(page: Page, text: string): Promise<void> {
+  await page.getByRole('textbox', { name: 'Buscar nas suas tarefas' }).fill(text);
+}
+
 test.describe('Eu', () => {
   test('the screen loads with the person, the sub-tabs and the list', async ({ page }) => {
     await logIn(page, seed.userA);
@@ -83,9 +91,13 @@ test.describe('Eu', () => {
 
     await page.goto('/eu');
     const forMe = euList(page, 'Tarefas para mim');
+    await searchEu(page, mine.title);
     await expect(forMe.getByRole('link', { name: `#${mine.number} ${mine.title}` })).toBeVisible();
+    await searchEu(page, fromMarcio.title);
     await expect(forMe.getByText(fromMarcio.title)).toBeVisible();
+    await searchEu(page, forMarcio.title);
     await expect(forMe.getByText(forMarcio.title)).toHaveCount(0);
+    await searchEu(page, '');
 
     await page.getByRole('tab', { name: /^Que criei/ }).click();
     const created = euList(page, 'Que criei');
@@ -108,6 +120,7 @@ test.describe('Eu', () => {
     const task = await newTask(page, { title: 'Eu: entregar pela lista', assigneeIds: [ana.id] });
     await page.goto('/eu');
     const forMe = euList(page, 'Tarefas para mim');
+    await searchEu(page, task.title);
 
     await forMe.getByRole('link', { name: `#${task.number} ${task.title}` }).click();
     await expect(page).toHaveURL(new RegExp(`/tasks/${task.number}$`));
@@ -119,6 +132,7 @@ test.describe('Eu', () => {
       )
       .toContain(task.number);
     await page.goto('/eu');
+    await searchEu(page, task.title);
 
     await forMe.getByRole('button', { name: `Entregar a tarefa ${task.number}` }).click();
     await expect(forMe.getByText(task.title)).toHaveCount(0);
@@ -135,6 +149,7 @@ test.describe('Eu', () => {
     const task = await newTask(page, { title: 'Eu: data de entrega', assigneeIds: [ana.id] });
     await page.goto('/eu');
     const forMe = euList(page, 'Tarefas para mim');
+    await searchEu(page, task.title);
     const today = new Intl.DateTimeFormat('pt-BR', {
       day: '2-digit',
       month: '2-digit',
@@ -170,6 +185,8 @@ test.describe('Eu', () => {
     await expect(dialog).toBeVisible();
     const save = dialog.getByRole('button', { name: /^Salvar/ });
     await expect(save).toBeDisabled();
+    // Ana's tasks run past the dialog's first page of 30: look this one up.
+    await dialog.getByRole('textbox', { name: 'Buscar tarefa' }).fill(task.title);
 
     // + opens the editor; 1h30 becomes a change waiting to be saved.
     await dialog.getByRole('button', { name: `Adicionar horas na tarefa ${task.number}` }).click();

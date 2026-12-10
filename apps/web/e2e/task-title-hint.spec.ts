@@ -3,6 +3,7 @@
 // (one line with "…"). Screenshots, dark and light, in e2e/screenshots/task-title-hint/.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import { moveToTopOfColumn } from './support/board.js';
 import { logIn, people, postTask, seed } from './support/session.js';
 
 type Task = { number: number; title: string };
@@ -54,6 +55,9 @@ test.beforeAll(async ({ browser }) => {
     postTask<Task>(page, { boardId: seed.boardId, title, assigneeIds: [ana.id] });
   longTask = await make(LONG_TITLE);
   shortTask = await make(SHORT_TITLE);
+  // A new task goes to the end of its column, past the first 30 cards on the shared board.
+  await moveToTopOfColumn(page, seed.boardId, 'Backlog', longTask.number);
+  await moveToTopOfColumn(page, seed.boardId, 'Backlog', shortTask.number);
   await page.close();
 });
 
@@ -94,12 +98,16 @@ test('on a board card, a cut title shows its whole text on hover; one that fits 
 test('on Eu, a title cut with "…" shows its whole text on hover', async ({ page }) => {
   await logIn(page, seed.userA);
   await page.goto('/eu');
+  const search = page.getByRole('textbox', { name: 'Buscar nas suas tarefas' });
+  // Ana's open tasks run past the list's first page of 30: look each title up.
+  await search.fill(LONG_TITLE);
 
   await euTitle(page, longTask).hover();
   await expect(hint(page)).toHaveText(LONG_TITLE);
   await expectInsideWindow(page, hint(page));
   await page.screenshot({ path: screenshot('eu-dark') });
 
+  await search.fill(SHORT_TITLE);
   await euTitle(page, shortTask).hover();
   await page.waitForTimeout(300);
   await expect(hint(page)).toHaveCount(0);

@@ -25,6 +25,14 @@ async function taskTabsOf(page: Page): Promise<number[]> {
   return me.preferences.taskTabs;
 }
 
+/**
+ * Narrows Eu's list to the task. The specs share Ana, whose open tasks run past the list's first
+ * page of 30, and a new task without a due date sorts last.
+ */
+async function searchEu(page: Page, task: Task): Promise<void> {
+  await page.getByRole('textbox', { name: 'Buscar nas suas tarefas' }).fill(task.title);
+}
+
 /** The task's title in "Tarefas para mim", found by its tooltip, as a person points at it. */
 const titleOf = (page: Page, task: Task) =>
   page
@@ -45,6 +53,7 @@ test('on Eu, with Ir para a aba da tarefa, a title goes to the task’s tab', as
   await setPreferences(page, { openTasksIn: 'goToTab', taskTabs: [] });
   const task = await myNewTask(page, 'Eu: ir para a aba e2e');
   await page.goto('/eu');
+  await searchEu(page, task);
 
   await titleOf(page, task).click();
 
@@ -59,9 +68,11 @@ test('on Eu, with Abrir a aba e continuar aqui, a title adds the tab and Eu stay
   await setPreferences(page, { openTasksIn: 'stayHere', taskTabs: [] });
   const task = await myNewTask(page, 'Eu: continuar aqui e2e');
   await page.goto('/eu');
+  await searchEu(page, task);
 
   await titleOf(page, task).click();
 
   await expect.poll(() => taskTabsOf(page)).toContain(task.number);
-  await expect(page).toHaveURL(/\/eu$/);
+  // Still on Eu, with the search kept in the address.
+  await expect(page).toHaveURL(/\/eu(\?.*)?$/);
 });

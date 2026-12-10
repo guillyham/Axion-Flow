@@ -59,6 +59,8 @@ test('play on Eu swaps the Coluna chips of the played and the paused task, with 
 
   await page.goto('/eu');
   await isLive(page);
+  // Both titles, and only them: Ana's open tasks run past the list's first page of 30.
+  await page.getByRole('textbox', { name: 'Buscar nas suas tarefas' }).fill('Ao vivo: tarefa');
   await expect(euRow(page, running).getByText('Trabalhando', { exact: true })).toBeVisible();
   await expect(euRow(page, paused).getByText('Pausada', { exact: true })).toBeVisible();
 
