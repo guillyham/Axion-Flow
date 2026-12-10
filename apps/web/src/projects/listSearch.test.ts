@@ -48,3 +48,10 @@ test('a heading sorts descending first, then turns the order around', () => {
   expect(byName).toEqual({ sort: 'name', direction: 'desc' });
   expect(nextSort(byName, 'name')).toEqual({ sort: 'name', direction: 'asc' });
 });
+
+test('a heading may sort ascending first, as names read A to Z (Configurações › Usuários)', () => {
+  const byEmail = nextSort({ sort: 'person', direction: 'asc' }, 'email', 'asc');
+
+  expect(byEmail).toEqual({ sort: 'email', direction: 'asc' });
+  expect(nextSort(byEmail, 'email', 'asc')).toEqual({ sort: 'email', direction: 'desc' });
+});
