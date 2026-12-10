@@ -199,7 +199,7 @@ const SIZES = [
 ] as const;
 
 for (const theme of ['dark', 'light'] as const) {
-  test(`the panel fills the window with a margin, in ${theme}`, async ({ page }) => {
+  test(`the panel fills the window to a thin margin and the text its whole width, in ${theme}`, async ({ page }) => {
     await logIn(page, seed.userA);
     await page.request.patch('/api/v1/me/preferences', { data: { theme } });
     try {
@@ -221,10 +221,14 @@ for (const theme of ['dark', 'light'] as const) {
         const box = (await frame.boundingBox())!;
         expect(box.x).toBeGreaterThan(0);
         expect(box.y).toBeGreaterThan(0);
-        expect(box.width).toBeGreaterThan(size.width * 0.9);
-        expect(box.height).toBeGreaterThan(size.height * 0.9);
+        // Owner, 2026-12-10: the panel reaches almost to the window's edges, and the text and
+        // its toolbar use the panel's whole width, not a narrow column in the middle.
+        expect(box.width).toBeGreaterThan(size.width * 0.97);
+        expect(box.height).toBeGreaterThan(size.height * 0.95);
         expect(box.x + box.width).toBeLessThan(size.width);
         expect(box.y + box.height).toBeLessThan(size.height);
+        const text = (await frame.locator('.rich-text__body').boundingBox())!;
+        expect(text.width).toBeGreaterThan(box.width * 0.95);
 
         const look = await frame.evaluate((element) => {
           const style = getComputedStyle(element);
