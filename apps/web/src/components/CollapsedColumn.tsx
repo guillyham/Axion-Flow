@@ -1,6 +1,7 @@
 // A done column (Entregue) collapsed into a narrow strip: an open arrow, the count and the name
 // written downwards (spec §27, done-closed.html). Clicking it opens the column. It still takes a
-// dropped card, so a task can be delivered by dragging it onto the strip.
+// dropped card, so a task can be delivered by dragging it onto the strip. Until the board's counts
+// come, a placeholder stands for its count (BoardSkeleton.tsx), never a 0.
 import { useDroppable } from '@dnd-kit/core';
 import type { StageResponse } from '@rr/shared';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +14,8 @@ export function CollapsedColumn({
   onOpen,
 }: {
   stage: StageResponse;
-  count: number;
+  /** Null while the board's counts have not come. */
+  count: number | null;
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
@@ -23,7 +25,11 @@ export function CollapsedColumn({
       ref={setNodeRef}
       type="button"
       className={isOver ? 'collapsed-column collapsed-column--over' : 'collapsed-column'}
-      aria-label={t('column.open', { stage: stage.name, count })}
+      aria-label={
+        count === null
+          ? t('column.openCounting', { stage: stage.name })
+          : t('column.open', { stage: stage.name, count })
+      }
       title={t('column.openTitle', { stage: stage.name })}
       aria-expanded="false"
       onClick={onOpen}
@@ -32,7 +38,7 @@ export function CollapsedColumn({
         <ChevronRight />
       </span>
       <span className="collapsed-column__count" aria-hidden="true">
-        {count}
+        {count === null ? <span className="skeleton skeleton--count" /> : count}
       </span>
       <span className="collapsed-column__name" aria-hidden="true">
         {stage.name}

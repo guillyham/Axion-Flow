@@ -31,6 +31,7 @@ import {
   count,
   desc,
   eq,
+  getTableColumns,
   gte,
   gt,
   inArray,
@@ -199,25 +200,58 @@ export type TaskPageRequest = PageRequest & {
 
 /** One page of the tasks the actor sees (and one row more, to tell whether a page follows). */
 export function taskPageQuery(db: Db, actor: Actor, page: TaskPageRequest) {
-  const direction = page.direction ?? usualTaskListDirection(page.order);
-  const { orderBy, afterCursor } = taskPageOrdering(page.order, direction, page.cursor);
+  const { where, orderBy } = taskPageShape(db, actor, page);
   return db
     .select()
     .from(tasks)
-    .where(
-      and(
-        visibleTasks(db, actor),
-        page.boardId === undefined ? undefined : eq(tasks.boardId, page.boardId),
-        page.stageId === undefined ? undefined : eq(tasks.stageId, page.stageId),
-        ...taskFilterConditions(db, page.filters, page.boardId),
-        afterCursor,
-      ),
-    )
+    .where(where)
     .orderBy(...orderBy)
     .limit(page.limit + 1);
 }
 
+/**
+ * The columns of `tasks` a board card needs (`taskCardResponse`): every one but the description,
+ * which is kilobytes of HTML on a busy board and which no card shows.
+ */
+function taskCardColumns() {
+  const { description: _description, ...cardColumns } = getTableColumns(tasks);
+  return cardColumns;
+}
+
+export type TaskCardRow = Omit<typeof tasks.$inferSelect, 'description'>;
+
+/** `taskPageQuery` for the board's cards (`GET /tasks/cards`): the same page, without descriptions. */
+export function taskCardPageQuery(db: Db, actor: Actor, page: TaskPageRequest) {
+  const { where, orderBy } = taskPageShape(db, actor, page);
+  return db
+    .select(taskCardColumns())
+    .from(tasks)
+    .where(where)
+    .orderBy(...orderBy)
+    .limit(page.limit + 1);
+}
+
+/** Which tasks a page holds and in what order, whichever columns are read. */
+function taskPageShape(db: Db, actor: Actor, page: TaskPageRequest) {
+  const direction = page.direction ?? usualTaskListDirection(page.order);
+  const { orderBy, afterCursor } = taskPageOrdering(page.order, direction, page.cursor);
+  const where = and(
+    visibleTasks(db, actor),
+    page.boardId === undefined ? undefined : eq(tasks.boardId, page.boardId),
+    page.stageId === undefined ? undefined : eq(tasks.stageId, page.stageId),
+    ...taskFilterConditions(db, page.filters, page.boardId),
+    afterCursor,
+  );
+  return { where, orderBy };
+}
+
 const NO_DUE_DATE_KEY = Date.parse('9999-12-31T00:00:00Z');
+
+/** What a page's cursor is made of: a full task and a card both carry it. */
+type TaskSortFields = Pick<
+  TaskResponse,
+  'number' | 'desiredDueAt' | 'createdAt' | 'updatedAt' | 'enteredStageAt' | 'position'
+>;
 
 /**
  * How a page of tasks is sorted, and the condition "after the cursor" that picks the next page.
@@ -297,7 +331,7 @@ function afterDueCursor(cursor: Cursor | null, direction: TaskListDirection): SQ
   );
 }
 
-export function taskPageSortKey(task: TaskResponse, order: TaskListOrder): string | number {
+export function taskPageSortKey(task: TaskSortFields, order: TaskListOrder): string | number {
   if (order === 'number') return task.number;
   if (order === 'due')
     return task.desiredDueAt === null ? NO_DUE_DATE_KEY : Date.parse(task.desiredDueAt);

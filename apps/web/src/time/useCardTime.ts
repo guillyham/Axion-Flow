@@ -1,7 +1,7 @@
 // A card's time on the board (spec §15, §19): worked so far, whose timer runs now and whether the
 // viewer may press play. One request per board (`GET /boards/:id/time`), shared by every card;
 // running timers tick locally inside their current window and refresh at schedule boundaries.
-import { canTrackTime, type BoardTimeResponse, type TaskResponse } from '@rr/shared';
+import { canTrackTime, type BoardTimeResponse, type TaskCardResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { boardTimeQuery, meQuery } from '../queries.js';
 import { cardTime, taskEstimateSeconds, type CardRunner } from './timeTotals.js';
@@ -24,7 +24,7 @@ function byTaskNumber(answer: BoardTimeResponse): ReadonlyMap<number, BoardTaskT
   return new Map(answer.items.map((item) => [item.taskNumber, item]));
 }
 
-export function useCardTime(task: TaskResponse): CardTime {
+export function useCardTime(task: TaskCardResponse): CardTime {
   const viewerId = useQuery(meQuery).data?.id ?? null;
   const { data: board } = useQuery({ ...boardTimeQuery(task.boardId), select: byTaskNumber });
   const time = board?.get(task.number);

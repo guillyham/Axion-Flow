@@ -1,4 +1,4 @@
-import type { TaskResponse } from '@rr/shared';
+import type { TaskCardResponse } from '@rr/shared';
 import { describe, expect, it } from 'vitest';
 import {
   columnDropId,
@@ -10,13 +10,14 @@ import {
   withDrop,
 } from './dnd.js';
 
-function task(number: number, stageId: string): TaskResponse {
-  return { id: `t${number}`, number, stageId } as TaskResponse;
+function task(number: number, stageId: string): TaskCardResponse {
+  return { id: `t${number}`, number, stageId } as TaskCardResponse;
 }
 
-const numbersOf = (list: readonly TaskResponse[] | undefined) => (list ?? []).map((t) => t.number);
+const numbersOf = (list: readonly TaskCardResponse[] | undefined) =>
+  (list ?? []).map((t) => t.number);
 
-function board(): Map<string, TaskResponse[]> {
+function board(): Map<string, TaskCardResponse[]> {
   return new Map([
     ['backlog', [task(1, 'backlog'), task(2, 'backlog'), task(3, 'backlog')]],
     ['doing', [task(4, 'doing')]],
