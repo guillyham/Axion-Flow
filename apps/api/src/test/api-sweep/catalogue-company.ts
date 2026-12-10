@@ -25,6 +25,13 @@ async function personId(w: World): Promise<string> {
   return (await w.make.person()).id;
 }
 
+/** The member, on a new team: someone Equipes lists, so their lists can be asked for. */
+async function overviewPersonId(w: World): Promise<string> {
+  const userId = w.users.member.id;
+  await w.admin('POST', `/teams/${await w.make.team()}/members`, { userId });
+  return userId;
+}
+
 export const companyRoutes: RouteCase[] = [
   route(
     'GET /api/v1/users',
@@ -221,6 +228,20 @@ export const companyRoutes: RouteCase[] = [
     [api('routes/team-overview.test.ts')],
     async () => ({ url: '/teams/overview/tasks' }),
     outcomes('200 200 200 200 200 200'),
+    { invalid: 'takes no input' },
+  ),
+  route(
+    'GET /api/v1/teams/overview/people/:id/assigned',
+    [api('routes/team-overview.test.ts')],
+    async (w) => ({ url: `/teams/overview/people/${await overviewPersonId(w)}/assigned` }),
+    outcomes('200 200 404 200 200 404'),
+    { invalid: 'takes no input' },
+  ),
+  route(
+    'GET /api/v1/teams/overview/people/:id/delivered',
+    [api('routes/team-overview.test.ts')],
+    async (w) => ({ url: `/teams/overview/people/${await overviewPersonId(w)}/delivered` }),
+    outcomes('200 200 404 200 200 404'),
     { invalid: 'takes no input' },
   ),
   route(

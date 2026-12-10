@@ -4,10 +4,11 @@
 // bar (hours allocated against the sprint's or the week's); their open tasks with how many are
 // late or urgent, and what they delivered in 7 days, each count opening its tasks; and "+ Tarefa"
 // to create a task with them as Responsável. A green edge marks the rows with a task in progress.
-// The person comes first; their tasks and capacity fill in as they arrive (overviewParts.ts), a
-// placeholder in each of those cells meanwhile, and nothing if they could not be read.
+// The person comes first; their counts and capacity fill in as they arrive (overviewParts.ts), a
+// placeholder in each of those cells meanwhile, and nothing if they could not be read. The tasks
+// under a count come when it opens (TaskCountButton.tsx).
 import type {
-  OverviewPersonTasksResponse,
+  OverviewPersonCountsResponse,
   OverviewTeamPersonResponse,
   PersonCapacity,
 } from '@rr/shared';
@@ -25,7 +26,7 @@ import { stageSinceDay } from './overviewRules.js';
 import { Placeholder } from './Placeholder.js';
 import { TaskCountButton } from './TaskCountButton.js';
 
-type PersonTasks = OverviewPersonTasksResponse;
+type PersonTasks = OverviewPersonCountsResponse;
 
 export function PersonRow({
   person,
@@ -83,7 +84,8 @@ export function PersonRow({
           {(personTasks) => (
             <span className="team-overview__counts">
               <TaskCountButton
-                tasks={personTasks.assigned}
+                userId={person.userId}
+                list="assigned"
                 count={personTasks.assignedCount}
                 listName={t('teams.assignedOf', { name })}
                 now={now}
@@ -97,7 +99,8 @@ export function PersonRow({
         <WhenArrived piece={tasks} placeholder="count">
           {(personTasks) => (
             <TaskCountButton
-              tasks={personTasks.delivered}
+              userId={person.userId}
+              list="delivered"
               count={personTasks.deliveredCount}
               listName={t('teams.deliveredOf', { name })}
               now={now}

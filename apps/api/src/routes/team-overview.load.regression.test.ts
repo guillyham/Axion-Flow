@@ -43,10 +43,12 @@ const TRIES = 5;
 const PEOPLE_MS = 100;
 /** Capacidade: the running sprints' work and the week's open estimates of everyone listed. */
 const CAPACITY_MS = 200;
-/** The tasks: every listed person's open tasks, this week's deliveries and what they are on now. */
+/** The counts: every listed person's open tasks, this week's deliveries and what they are on now. */
 const TASKS_MS = 300;
 /** The three at once, as the screen sends them. */
 const SCREEN_MS = 450;
+/** One count's list, when it opens: the longest Abertas, and the longest Entregues. */
+const LIST_MS = 100;
 
 let t: TestApp;
 let world: ScaleWorld;
@@ -127,6 +129,30 @@ describe.each(['admin', 'manager', 'member'] as const)('Equipes, as %s', (who) =
       requests.map((request) => request.path),
     );
     rows.push({ request: 'all three at once', budgetMs: SCREEN_MS, ...screen });
+
+    // A count's tasks come when it opens: the person with the most of each.
+    const counts = await t.app.inject({
+      method: 'GET',
+      url: '/api/v1/teams/overview/tasks',
+      headers: { cookie: cookies[who] },
+    });
+    const people: { userId: string; assignedCount: number; deliveredCount: number }[] =
+      counts.json().people;
+    for (const [list, countOf] of [
+      ['assigned', (person: (typeof people)[number]) => person.assignedCount],
+      ['delivered', (person: (typeof people)[number]) => person.deliveredCount],
+    ] as const) {
+      const longest = people.reduce((most, person) =>
+        countOf(person) > countOf(most) ? person : most,
+      );
+      expect(countOf(longest), list).toBeGreaterThan(0);
+      const path = `/teams/overview/people/${longest.userId}/${list}`;
+      rows.push({
+        request: `GET …/${list} (${countOf(longest)} tasks)`,
+        budgetMs: LIST_MS,
+        ...(await timed(cookies[who], [path])),
+      });
+    }
 
     print(`\n${who}:`);
     for (const row of rows) {

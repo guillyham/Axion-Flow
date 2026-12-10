@@ -5,7 +5,7 @@
 // (capacity/PersonCapacityBar.tsx). The people come first; their capacity and tasks fill in as
 // they arrive, placeholders meanwhile (overviewParts.ts).
 import type {
-  OverviewPersonTasksResponse,
+  OverviewPersonCountsResponse,
   PersonCapacity,
   TeamOverviewPeopleResponse,
 } from '@rr/shared';
@@ -28,7 +28,7 @@ export function TeamSection({
 }: {
   team: OverviewTeam;
   capacity: OverviewPart<PersonCapacity | null>;
-  tasks: OverviewPart<OverviewPersonTasksResponse>;
+  tasks: OverviewPart<OverviewPersonCountsResponse>;
   newTaskBoardId: string | null;
   now: Date;
 }) {
@@ -127,7 +127,7 @@ function TeamSummaryLine({
   tasks,
 }: {
   team: OverviewTeam;
-  tasks: OverviewPart<OverviewPersonTasksResponse>;
+  tasks: OverviewPart<OverviewPersonCountsResponse>;
 }) {
   const { t } = useTranslation();
   const people = piecesFor(

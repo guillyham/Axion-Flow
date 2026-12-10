@@ -24,14 +24,17 @@ import {
 } from '@rr/db';
 import type {
   Actor,
+  OverviewList,
+  OverviewPersonCountsResponse,
   OverviewPersonTasksResponse,
+  OverviewTaskListResponse,
   OverviewTaskResponse,
   TeamOverviewCapacityResponse,
   TeamOverviewPeopleResponse,
   TeamOverviewResponse,
   TeamOverviewTasksResponse,
 } from '@rr/shared';
-import { OVERVIEW_LIST_LIMIT } from '@rr/shared';
+import { AppError, OVERVIEW_LIST_LIMIT } from '@rr/shared';
 import { and, asc, desc, eq, inArray, max, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { overviewCapacities } from '../capacity/overview-capacity.js';
@@ -174,6 +177,39 @@ function asDate(value: Date | string | null): Date | null {
   return value instanceof Date ? value : new Date(value);
 }
 
+/** How many tasks are under one of a person's counts, and how many of them are late or urgent. */
+type PersonCount = { count: number; lateCount: number; urgentCount: number };
+
+/**
+ * Counts rows that are already one person's list each, per person, as `firstOfEachList` counts
+ * them, without ranking or reading any task: what the counts on Equipes need. The person is
+ * compared with collation "C", as there.
+ */
+async function countOfEachList(db: Db, rows: SQL, now: Date): Promise<Map<string, PersonCount>> {
+  const result = await db.execute<{
+    userId: string;
+    count: string;
+    lateCount: string;
+    urgentCount: string;
+  }>(sql`
+    select listed."userId" collate "C" as "userId",
+      count(*) as "count",
+      count(*) filter (where listed."desiredDueAt" < ${now}) as "lateCount",
+      count(*) filter (where listed."isUrgent") as "urgentCount"
+    from (${rows}) as listed
+    group by listed."userId" collate "C"`);
+  return new Map(
+    result.rows.map((row) => [
+      row.userId,
+      {
+        count: Number(row.count),
+        lateCount: Number(row.lateCount),
+        urgentCount: Number(row.urgentCount),
+      },
+    ]),
+  );
+}
+
 /** The columns of a list's rows, named as `firstOfEachList` reads them; the title only if asked. */
 function listColumns(userId: SQL | AnyPgColumn, options: { withTitle: boolean }) {
   const title = options.withTitle ? sql`${tasks.title} as "title", ` : sql``;
@@ -200,9 +236,15 @@ function openAssignedRows(db: Db, actor: Actor, people: string[]): SQL {
  * task of a team doing so took most of the overview's time, and testing `created_at` beside it
  * read every done task of the company (the scale report, the company-wide screens).
  */
-function deliveredRows(db: Db, actor: Actor, people: string[], deliveredSince: Date): SQL {
+function deliveredRows(
+  db: Db,
+  actor: Actor,
+  people: string[],
+  deliveredSince: Date,
+  options: { withTitle: boolean },
+): SQL {
   const movedAt = sql`coalesce(${lastMoveOf(db)}, ${tasks.createdAt})`;
-  return sql`select ${listColumns(taskAssignees.userId, { withTitle: true })}
+  return sql`select ${listColumns(taskAssignees.userId, options)}
     from ${taskAssignees}
     join ${tasks} on ${tasks.id} = ${taskAssignees.taskId}
     where ${inArray(taskAssignees.userId, people)}
@@ -254,45 +296,70 @@ async function projectNames(db: Db, projectIds: string[]) {
 }
 
 const emptyList: PersonList = { tasks: [], count: 0, lateCount: 0, urgentCount: 0 };
+const noTasks: PersonCount = { count: 0, lateCount: 0, urgentCount: 0 };
 
-/** Each of `people`'s tasks: what they are on now, their Abertas and their Entregues. */
+type WorkingOn = OverviewPersonCountsResponse['workingOn'];
+
+/** What each of `people` is working on now, with its client and project, or null. */
+async function workingOnOfPeople(
+  db: Db,
+  actor: Actor,
+  people: string[],
+): Promise<(userId: string) => WorkingOn> {
+  const workingOn = await workingOnByPerson(db, actor, people);
+  const names = await projectNames(db, [
+    ...new Set([...workingOn.values()].flatMap((task) => (task.projectId ? [task.projectId] : []))),
+  ]);
+  return (userId) => {
+    const current = workingOn.get(userId);
+    if (!current) return null;
+    const project = current.projectId ? names.get(current.projectId) : undefined;
+    return {
+      number: current.number,
+      title: current.title,
+      clientName: project?.client ?? null,
+      projectName: project?.project ?? null,
+      since: current.movedAt.toISOString(),
+    };
+  };
+}
+
+/** Since when a task delivered counts as delivered this week. */
+function deliveredSinceAt(now: Date): Date {
+  return new Date(now.getTime() - DELIVERED_WINDOW_DAYS * DAY_MS);
+}
+
+/**
+ * Each of `people`'s tasks for the whole overview (`GET /teams/overview`): what they are on now,
+ * their counts, and the first tasks under Abertas and Entregues.
+ */
 async function tasksOfPeople(
   db: Db,
   actor: Actor,
   people: string[],
   now: Date,
 ): Promise<Map<string, OverviewPersonTasksResponse>> {
-  const deliveredSince = new Date(now.getTime() - DELIVERED_WINDOW_DAYS * DAY_MS);
-  const [assigned, delivered, workingOn] = await Promise.all([
+  const deliveredSince = deliveredSinceAt(now);
+  const [assigned, delivered, workingOnOf] = await Promise.all([
     firstOfEachList(db, { rows: openAssignedRows(db, actor, people), titles: 'lookedUp' }, now),
     // This week's deliveries are read from the table anyway (when each entered its stage).
     firstOfEachList(
       db,
-      { rows: deliveredRows(db, actor, people, deliveredSince), titles: 'inRows' },
+      {
+        rows: deliveredRows(db, actor, people, deliveredSince, { withTitle: true }),
+        titles: 'inRows',
+      },
       now,
     ),
-    workingOnByPerson(db, actor, people),
-  ]);
-  const names = await projectNames(db, [
-    ...new Set([...workingOn.values()].flatMap((task) => (task.projectId ? [task.projectId] : []))),
+    workingOnOfPeople(db, actor, people),
   ]);
 
   const tasksOf = (userId: string): OverviewPersonTasksResponse => {
-    const current = workingOn.get(userId);
-    const project = current?.projectId ? names.get(current.projectId) : undefined;
     const assignedList = assigned.get(userId) ?? emptyList;
     const deliveredList = delivered.get(userId) ?? emptyList;
     return {
       userId,
-      workingOn: current
-        ? {
-            number: current.number,
-            title: current.title,
-            clientName: project?.client ?? null,
-            projectName: project?.project ?? null,
-            since: current.movedAt.toISOString(),
-          }
-        : null,
+      workingOn: workingOnOf(userId),
       assigned: assignedList.tasks.map(toOverviewTask),
       assignedCount: assignedList.count,
       lateCount: assignedList.lateCount,
@@ -302,6 +369,40 @@ async function tasksOfPeople(
     };
   };
   return new Map(people.map((userId) => [userId, tasksOf(userId)]));
+}
+
+/**
+ * Each of `people`'s counts (`GET /teams/overview/tasks`): what they are on now, and how many
+ * tasks are under Abertas and Entregues. The same rows `tasksOfPeople` lists, counted without
+ * reading a title or ranking them; each list is read when its count opens (`readTeamOverviewList`).
+ */
+async function countsOfPeople(
+  db: Db,
+  actor: Actor,
+  people: string[],
+  now: Date,
+): Promise<OverviewPersonCountsResponse[]> {
+  const deliveredSince = deliveredSinceAt(now);
+  const [assigned, delivered, workingOnOf] = await Promise.all([
+    countOfEachList(db, openAssignedRows(db, actor, people), now),
+    countOfEachList(
+      db,
+      deliveredRows(db, actor, people, deliveredSince, { withTitle: false }),
+      now,
+    ),
+    workingOnOfPeople(db, actor, people),
+  ]);
+  return people.map((userId) => {
+    const open = assigned.get(userId) ?? noTasks;
+    return {
+      userId,
+      workingOn: workingOnOf(userId),
+      assignedCount: open.count,
+      lateCount: open.lateCount,
+      urgentCount: open.urgentCount,
+      deliveredCount: (delivered.get(userId) ?? noTasks).count,
+    };
+  });
 }
 
 /** Everyone on the teams' lists, once each (a person can be in several teams), first seen first. */
@@ -346,7 +447,7 @@ export async function readTeamOverviewCapacity(
   };
 }
 
-/** `GET /teams/overview/tasks`: each listed person's tasks. */
+/** `GET /teams/overview/tasks`: each listed person's counts. */
 export async function readTeamOverviewTasks(
   db: Db,
   actor: Actor,
@@ -354,8 +455,32 @@ export async function readTeamOverviewTasks(
 ): Promise<TeamOverviewTasksResponse> {
   const people = await listedPeople(db, actor);
   if (people.length === 0) return { people: [] };
-  const tasks = await tasksOfPeople(db, actor, people, now);
-  return { people: [...tasks.values()] };
+  return { people: await countsOfPeople(db, actor, people, now) };
+}
+
+/**
+ * `GET /teams/overview/people/:id/assigned` and `…/delivered`: the tasks under one of a listed
+ * person's counts, as the whole overview lists them. 404 for anyone the overview does not list:
+ * the viewer has no count of theirs to open.
+ */
+export async function readTeamOverviewList(
+  db: Db,
+  actor: Actor,
+  userId: string,
+  list: OverviewList,
+  now: Date,
+): Promise<OverviewTaskListResponse> {
+  const people = await listedPeople(db, actor);
+  if (!people.includes(userId)) throw new AppError('not_found', 404);
+  const rows =
+    list === 'assigned'
+      ? { rows: openAssignedRows(db, actor, [userId]), titles: 'lookedUp' as const }
+      : {
+          rows: deliveredRows(db, actor, [userId], deliveredSinceAt(now), { withTitle: true }),
+          titles: 'inRows' as const,
+        };
+  const found = (await firstOfEachList(db, rows, now)).get(userId) ?? emptyList;
+  return { tasks: found.tasks.map(toOverviewTask), count: found.count };
 }
 
 /** `GET /teams/overview`: the three parts at once. */

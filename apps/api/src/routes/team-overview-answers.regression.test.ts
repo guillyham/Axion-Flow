@@ -12,7 +12,11 @@ import { userActor } from '../commands/users.js';
 import { buildTestApp, type TestApp } from '../test/helpers.js';
 import { generateScaleData, type ScaleWorld } from '../test/scale/scale-data.js';
 import { TINY_SCALE } from '../test/scale/scale-sizes.js';
-import { readTeamOverviewCapacity, readTeamOverviewTasks } from './team-overview-read.js';
+import {
+  readTeamOverviewCapacity,
+  readTeamOverviewList,
+  readTeamOverviewTasks,
+} from './team-overview-read.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -99,14 +103,25 @@ test.each(['admin', 'manager', 'member', 'follower'] as const)(
     for (const person of answer.people) {
       const own = (rows: PlainRow[]) => rows.filter((row) => row.userId === person.userId);
       const assigned = listOf(own(open));
-      expect(person.assigned, person.userId).toEqual(assigned.tasks);
+      // The counts come with the tasks part; each list when its count is opened.
+      const assignedList = await readTeamOverviewList(t.db, viewer, person.userId, 'assigned', now);
+      expect(assignedList.tasks, person.userId).toEqual(assigned.tasks);
+      expect(assignedList.count).toBe(assigned.count);
       expect(person.assignedCount).toBe(assigned.count);
       expect(person.lateCount).toBe(
         own(open).filter((row) => row.desiredDueAt !== null && row.desiredDueAt < now).length,
       );
       expect(person.urgentCount).toBe(own(open).filter((row) => row.isUrgent).length);
       const deliveries = listOf(own(delivered));
-      expect(person.delivered).toEqual(deliveries.tasks);
+      const deliveredList = await readTeamOverviewList(
+        t.db,
+        viewer,
+        person.userId,
+        'delivered',
+        now,
+      );
+      expect(deliveredList.tasks).toEqual(deliveries.tasks);
+      expect(deliveredList.count).toBe(deliveries.count);
       expect(person.deliveredCount).toBe(deliveries.count);
       // What they are on now: the counting task that went into its stage last.
       const current = own(counting).sort(
