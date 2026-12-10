@@ -439,13 +439,27 @@ describe.each(rows)('$permission', ({ permission, hiddenWithout, action }) => {
 // is its own when it created it or is assigned to it, its team's when a teammate created it or is
 // assigned to it (the admin is in no team of the probe's). Outside the reach: 403 naming the
 // permission and the reach the probe has; with the switch off, the permission alone.
+type Whose = 'own' | 'team' | 'other';
+/** A task of the probe's, of its team's or of someone else's, moved into `stageId` when given. */
+const taskOf = (whose: Whose, stageId?: string) => {
+  if (whose === 'own') return adminTask({ own: true, stageId });
+  if (whose === 'team') return adminTask({ assigneeIds: [teammate.id], stageId });
+  return adminTask({ stageId });
+};
+/** At this reach, on a task that is whose: allowed or not. */
+const taskReachCases: [PermissionReach, Whose, boolean][] = [
+  ['own', 'own', true],
+  ['own', 'team', false],
+  ['own', 'other', false],
+  ['team', 'own', true],
+  ['team', 'team', true],
+  ['team', 'other', false],
+  ['all', 'own', true],
+  ['all', 'team', true],
+  ['all', 'other', true],
+];
+
 describe('task reaches × whose task it is', () => {
-  type Whose = 'own' | 'team' | 'other';
-  const taskOf = (whose: Whose) => {
-    if (whose === 'own') return adminTask({ own: true });
-    if (whose === 'team') return adminTask({ assigneeIds: [teammate.id] });
-    return adminTask();
-  };
   const requests: Record<'tasks.edit' | 'tasks.delete', (number: number) => Action> = {
     'tasks.edit': (number) => ({
       method: 'PATCH',
@@ -454,31 +468,23 @@ describe('task reaches × whose task it is', () => {
     }),
     'tasks.delete': (number) => ({ method: 'DELETE', path: `/tasks/${number}` }),
   };
-  const cases: [PermissionReach, Whose, boolean][] = [
-    ['own', 'own', true],
-    ['own', 'team', false],
-    ['own', 'other', false],
-    ['team', 'own', true],
-    ['team', 'team', true],
-    ['team', 'other', false],
-    ['all', 'own', true],
-    ['all', 'team', true],
-    ['all', 'other', true],
-  ];
 
   describe.each(['tasks.edit', 'tasks.delete'] as const)('%s', (permission) => {
-    test.each(cases)('at %s, on a task that is %s: allowed %s', async (reach, whose, allowed) => {
-      await grantProbe(permissionKeyList, { [permission]: reach });
-      const { method, path, payload } = requests[permission](await taskOf(whose));
-      const res = await call(probeCookie, method, path, payload);
-      if (allowed) {
-        expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
-        return;
-      }
-      expect(res.status, JSON.stringify(res.body)).toBe(403);
-      expect(res.body.error).toMatchObject({ code: 'forbidden' });
-      expect(res.body.error.details).toEqual({ permission, reach });
-    });
+    test.each(taskReachCases)(
+      'at %s, on a task that is %s: allowed %s',
+      async (reach, whose, allowed) => {
+        await grantProbe(permissionKeyList, { [permission]: reach });
+        const { method, path, payload } = requests[permission](await taskOf(whose));
+        const res = await call(probeCookie, method, path, payload);
+        if (allowed) {
+          expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+          return;
+        }
+        expect(res.status, JSON.stringify(res.body)).toBe(403);
+        expect(res.body.error).toMatchObject({ code: 'forbidden' });
+        expect(res.body.error.details).toEqual({ permission, reach });
+      },
+    );
 
     test('switched off: 403 naming the permission alone', async () => {
       await grantProbe(allBut(permission));
@@ -579,6 +585,133 @@ describe('task reaches × whose task it is', () => {
     });
     expect(notEdited.status, JSON.stringify(notEdited.body)).toBe(403);
     expect(notEdited.body.error.details).toEqual({ permission: 'tasks.edit' });
+  });
+});
+
+// Tarefas encadeadas of one task: its switch, its own steps, and Criar for a "Criar em outro
+// quadro" rule that waits on it. Each changes the task, so each asks Editar tarefas on it.
+describe('chain doors × whose task it is', () => {
+  let chainTypeId: string;
+  /** A column of the team board with a rule that creates a task on `targetBoardId`. */
+  let ruledColumnId: string;
+  let targetBoardId: string;
+  let automationId: string;
+  /** Sees the target board, shares no team with the probe. */
+  let plannedPerson: TestUser;
+
+  beforeAll(async () => {
+    chainTypeId = (await asAdmin('POST', '/task-types', { name: 'Conferência' })).id;
+    plannedPerson = await createTestUser(t.db, admin, { role: 'member', name: 'Quem confere' });
+    targetBoardId = (
+      await asAdmin('POST', '/boards', {
+        name: 'Conferências',
+        teamIds: [teamId],
+        memberIds: [plannedPerson.id],
+      })
+    ).id;
+    ruledColumnId = (await asAdmin('POST', `/boards/${boardId}/stages`, { name: 'Conferir' })).id;
+    automationId = (
+      await asAdmin('POST', `/boards/${boardId}/automations`, {
+        name: 'Conferir em outro quadro',
+        isEnabled: true,
+        triggerStageId: ruledColumnId,
+        taskTypeId: null,
+        targetMode: 'fixed_board',
+        targetNameStem: null,
+        targetBoardId,
+        createdTypeId: chainTypeId,
+        missingEstimatePolicy: 'create_and_warn',
+      })
+    ).id;
+  });
+
+  const doors: { door: string; action: (whose: Whose) => Promise<Action> }[] = [
+    {
+      door: 'the switch',
+      action: async (whose) => ({
+        method: 'PUT',
+        path: `/tasks/${await taskOf(whose)}/chain-enabled`,
+        payload: { isEnabled: false },
+      }),
+    },
+    {
+      door: 'the steps',
+      action: async (whose) => ({
+        method: 'PUT',
+        path: `/tasks/${await taskOf(whose)}/chain-steps`,
+        payload: { steps: [{ typeId: chainTypeId, isOngoing: false }] },
+      }),
+    },
+    {
+      door: 'Criar for a board rule',
+      action: async (whose) => ({
+        method: 'POST',
+        path: `/tasks/${await taskOf(whose, ruledColumnId)}/rule-tasks/${automationId}`,
+      }),
+    },
+  ];
+
+  describe.each(doors)('$door', ({ action }) => {
+    test.each(taskReachCases)(
+      'Editar tarefas at %s, on a task that is %s: allowed %s',
+      async (reach, whose, allowed) => {
+        await grantProbe(permissionKeyList, { 'tasks.edit': reach });
+        const { method, path, payload } = await action(whose);
+
+        const res = await call(probeCookie, method, path, payload);
+
+        if (allowed) {
+          expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+          return;
+        }
+        expect(res.status, JSON.stringify(res.body)).toBe(403);
+        expect(res.body.error.details).toEqual({ permission: 'tasks.edit', reach });
+      },
+    );
+
+    test('Editar tarefas off: 403 naming the permission alone', async () => {
+      await grantProbe(allBut('tasks.edit'));
+      const { method, path, payload } = await action('own');
+
+      const res = await call(probeCookie, method, path, payload);
+
+      expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(res.body.error.details).toEqual({ permission: 'tasks.edit' });
+    });
+  });
+
+  // Who the new task goes to was chosen in Planejamento, and the rule assigns them: the person
+  // saying Criar picks nobody, so Atribuir tarefas is not asked.
+  test('Criar without Atribuir tarefas: the rule still assigns the planned person', async () => {
+    const source = await taskOf('own', ruledColumnId);
+    await asAdmin('PUT', `/tasks/${source}/planned-assignees/${chainTypeId}`, {
+      userId: plannedPerson.id,
+    });
+    await grantProbe(allBut('tasks.assign'));
+
+    const res = await call(probeCookie, 'POST', `/tasks/${source}/rule-tasks/${automationId}`);
+
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.outcome).toBe('created');
+    const created = await asAdmin('GET', `/tasks/${res.body.createdTaskNumber}`);
+    expect(created.assignees.map((person: { id: string }) => person.id)).toEqual([
+      plannedPerson.id,
+    ]);
+  });
+
+  test('picking that planned person in Planejamento does ask Atribuir tarefas', async () => {
+    const source = await taskOf('own', ruledColumnId);
+    await grantProbe(permissionKeyList, { 'tasks.assign': 'team' });
+
+    const res = await call(
+      probeCookie,
+      'PUT',
+      `/tasks/${source}/planned-assignees/${chainTypeId}`,
+      { userId: plannedPerson.id },
+    );
+
+    expect(res.status, JSON.stringify(res.body)).toBe(403);
+    expect(res.body.error.details).toEqual({ permission: 'tasks.assign', reach: 'team' });
   });
 });
 
