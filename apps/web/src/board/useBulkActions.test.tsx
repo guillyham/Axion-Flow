@@ -11,7 +11,7 @@ import { ownWrites } from '../live/ownWrites.js';
 import { keys } from '../queries.js';
 import { useBulkActions } from './useBulkActions.js';
 
-vi.mock('../components/FollowupPrompt.js', () => ({ useOfferFollowups: () => () => {} }));
+vi.mock('../components/FollowupPrompt.js', () => ({ useOfferAfterMove: () => () => {} }));
 
 const BOARD = 'board-1';
 let root: Root | undefined;

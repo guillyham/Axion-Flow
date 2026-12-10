@@ -24,11 +24,13 @@ import {
   chainEnabledBody,
   chainStepsBody,
   followupPlannedAssigneeBody,
+  idInput,
   idParams,
   moveTaskBody,
   pageOf,
   taskListQuery,
   taskFilterQuery,
+  ruleTasksCreateResponse,
   taskMoveResponse,
   taskNumberParams,
   taskResponse,
@@ -46,6 +48,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { RouteDeps } from '../app.js';
 import { requireActor } from '../auth/plugin.js';
+import { createRuleTasks, ruleOffersFor } from '../commands/board-automation-offers.js';
 import { applyBulkAction } from '../commands/bulk.js';
 import { executeCommand } from '../commands/bus.js';
 import { setChainSteps } from '../commands/chain-steps.js';
@@ -565,7 +568,29 @@ export const taskRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
         ...(await taskResponseOf(db, actor, result.task)),
         flags,
         nextFollowup: result.nextFollowup,
+        ruleOffers: result.hasEnteredStage ? await ruleOffersFor(db, result.task, now()) : [],
       };
+    },
+  );
+
+  // Criar for a "Criar em outro quadro" rule that waits on this task (owner, 2026-12-10): the
+  // person who moved the task into the rule's column, or anyone who may write the task, says Criar
+  // and the rule runs as its saver. 409 when nothing waits (it ran, the task left the column).
+  app.post(
+    '/tasks/:number/rule-tasks/:automationId',
+    {
+      schema: {
+        params: taskNumberParams.extend({ automationId: idInput }),
+        response: { 200: ruleTasksCreateResponse, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      return createRuleTasks(
+        db,
+        { actor, now: now(), guards },
+        { number: request.params.number, automationId: request.params.automationId },
+      );
     },
   );
 

@@ -803,6 +803,11 @@ export const eventPayloads = {
     createdTaskId: id.nullable(),
     targetBoardId: id.nullable(),
     missingTypeIds: z.array(id),
+    /**
+     * Who said Criar, when a person's own move fired the rule and it asked them first (owner,
+     * 2026-12-10); absent for a run nobody was asked about.
+     */
+    confirmedBy: id.optional(),
   }),
 
   /** A type made by hand in the Configurações panel. Entity: the type. */

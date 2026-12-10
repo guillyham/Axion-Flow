@@ -40,6 +40,7 @@ import type {
   BoardAutomationPreviewResponse,
   BoardAutomationPreviewRule,
   BoardAutomationResponse,
+  RuleTasksCreateResponse,
   TaskPlanningResponse,
 } from '@rr/shared';
 
@@ -485,6 +486,12 @@ export const api = {
   /** The main task's steps still to be created, in order (Tarefas encadeadas). */
   setChainSteps: (number: number, steps: { typeId: string; isOngoing: boolean }[]) =>
     request<void>('PUT', `/tasks/${number}/chain-steps`, { steps }),
+  /** Criar for a board rule that waits on the task (asked of the person who moved it). */
+  createRuleTasks: (number: number, automationId: string) =>
+    request<RuleTasksCreateResponse>(
+      'POST',
+      `/tasks/${number}/rule-tasks/${encodeURIComponent(automationId)}`,
+    ),
   /** Tarefas encadeadas on or off on the main task: off, its delivery offers and creates none. */
   setChainEnabled: (number: number, isEnabled: boolean) =>
     request<void>('PUT', `/tasks/${number}/chain-enabled`, { isEnabled }),

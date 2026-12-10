@@ -2026,6 +2026,21 @@
   filter: grayscale(1);
 }
 
+/* A board rule waiting for Criar on this task (2026-12-10; RuleTasksWaiting.tsx). */
+.chain__waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border: 1px dashed var(--color-control-edge);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
 .chain__hint {
   font-size: 12px;
   font-weight: var(--weight-regular);

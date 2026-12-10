@@ -204,6 +204,23 @@ export const nextFollowupResponse = z.object({
 });
 export type NextFollowupResponse = z.infer<typeof nextFollowupResponse>;
 
+/**
+ * What a "Criar em outro quadro" rule would create for a task a person just moved into its column
+ * (owner, 2026-12-10: the person who made the move is asked first). Criar sends
+ * `POST /tasks/:taskNumber/rule-tasks/:automationId`.
+ */
+export const ruleTasksOfferResponse = z.object({
+  taskNumber: z.number().int(),
+  automationId: z.string(),
+  automationName: z.string(),
+  targetBoardName: z.string(),
+  /** The task the rule creates first. */
+  createdTypeName: z.string(),
+  /** Its chain's steps, in order, offered when it is delivered. */
+  followupTypeNames: z.array(z.string()),
+});
+export type RuleTasksOfferResponse = z.infer<typeof ruleTasksOfferResponse>;
+
 /** Someone a task is assigned to. */
 export const taskAssigneeResponse = z.object({ id: z.string(), name: z.string() });
 
@@ -322,6 +339,8 @@ export type TaskWriteResponse = z.infer<typeof taskWriteResponse>;
  */
 export const taskMoveResponse = taskWriteResponse.extend({
   nextFollowup: nextFollowupResponse.nullable(),
+  /** The board rules that would create tasks from this move, asking first. */
+  ruleOffers: z.array(ruleTasksOfferResponse),
 });
 export type TaskMoveResponse = z.infer<typeof taskMoveResponse>;
 

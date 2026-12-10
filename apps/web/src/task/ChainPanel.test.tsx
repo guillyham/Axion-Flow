@@ -45,6 +45,7 @@ vi.mock('../api.js', () => ({
     setPlannedSteps: vi.fn(),
     setPlannedOngoing: vi.fn(),
     taskTypes: vi.fn(),
+    createRuleTasks: vi.fn(),
   },
 }));
 
@@ -147,6 +148,7 @@ function planningWith(
         chosenTitle: null,
         createdTask: null,
         assignablePeople: [felipe, rafael],
+        isAwaitingCreation: false,
         rows: [
           row(WEB, 'Implementação Web', 'created', web),
           row(REVIEW, 'Revisar o código', 'followup', review),
@@ -1021,4 +1023,35 @@ test('a follow-up task has no switch: off on its main task, it says so', async (
   expect(container.querySelector('.chain__off')!.textContent).toBe(
     'Desligadas na tarefa principal: entregar não oferece nem cria as seguintes.',
   );
+});
+
+// Owner, 2026-12-10: a rule asks the person who moved the task into its column first; after
+// "Agora não" the task's Tarefas encadeadas keep a Criar until someone says it.
+test('a rule waiting for Criar says so, and Criar runs it', async () => {
+  const waiting = planningWith([600, 90, null]);
+  waiting.groups[0] = { ...waiting.groups[0]!, isAwaitingCreation: true };
+  vi.mocked(api.taskPlanning).mockResolvedValue(waiting);
+  vi.mocked(api.createRuleTasks).mockResolvedValue({
+    outcome: 'created',
+    createdTaskNumber: 64300,
+    skipReason: null,
+  });
+  await show(noChainTask);
+
+  expect(container.querySelector('.chain__waiting')!.textContent).toContain(
+    'A regra espera o Criar para fazer as tarefas em Sprint 161.',
+  );
+  await click(container.querySelector('button[aria-label="Criar as tarefas em Sprint 161"]')!);
+
+  expect(api.createRuleTasks).toHaveBeenCalledWith(64233, 'r1');
+});
+
+test('whoever may not edit the task reads that the rule waits, without Criar', async () => {
+  const waiting = planningWith([600, 90, null]);
+  waiting.groups[0] = { ...waiting.groups[0]!, isAwaitingCreation: true };
+  vi.mocked(api.taskPlanning).mockResolvedValue({ ...waiting, canEdit: false });
+  await show({ ...noChainTask, canEdit: false });
+
+  expect(container.querySelector('.chain__waiting')).not.toBeNull();
+  expect(container.querySelector('button[aria-label="Criar as tarefas em Sprint 161"]')).toBeNull();
 });

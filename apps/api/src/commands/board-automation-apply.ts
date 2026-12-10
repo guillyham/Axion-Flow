@@ -422,10 +422,21 @@ const ulid = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
  * the run already happened, the rule is gone, off or saved since by someone else, or the task is
  * gone or no longer one the rule acts on. Otherwise logs the run (`board_automation.ran`) and
  * returns what it came to.
+ *
+ * `waitsForPerson` (the worker, for a person's own move): the person who moved the task is asked
+ * first (owner, 2026-12-10; board-automation-offers.ts), so a run that would create does nothing
+ * yet and logs nothing; one that would create nothing is logged and told as before. `confirmedBy`:
+ * the person whose Criar runs it, named in the run's event.
  */
 export const applyBoardAutomation = defineCommand({
   name: 'boardAutomations.apply',
-  input: z.strictObject({ automationId: ulid, taskId: ulid, triggerEventId: ulid }),
+  input: z.strictObject({
+    automationId: ulid,
+    taskId: ulid,
+    triggerEventId: ulid,
+    waitsForPerson: z.boolean().optional(),
+    confirmedBy: ulid.optional(),
+  }),
   async run(tx, ctx, input, io) {
     const { actor } = ctx;
     if (actor.kind !== 'user' || actor.userId === null) throw new AppError('forbidden', 403);
@@ -442,6 +453,7 @@ export const applyBoardAutomation = defineCommand({
 
     const evaluation = await evaluateBoardRule(tx, ctx, rule, input.taskId);
     if (evaluation.kind === 'task_gone' || evaluation.kind === 'conditions_unmet') return null;
+    if (input.waitsForPerson === true && evaluation.kind === 'create') return null;
 
     let createdTaskId: string | null = null;
     let reason: BoardAutomationSkipReason | null = null;
@@ -486,6 +498,7 @@ export const applyBoardAutomation = defineCommand({
         createdTaskId,
         targetBoardId,
         missingTypeIds: missing.map((row) => row.typeId),
+        ...(input.confirmedBy === undefined ? {} : { confirmedBy: input.confirmedBy }),
       },
     });
     const deliverer = trigger.actorType === 'user' ? trigger.actorId : null;

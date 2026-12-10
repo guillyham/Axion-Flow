@@ -128,6 +128,19 @@ A board rule acts with the permissions of the person who last saved it. When sav
 must be able to create tasks on the target board, and this is checked again at every run. The
 Registro names both: "Automação 'Especificação pronta → Sprint' (salva por Ana)".
 
+## The mover says Criar (owner, 2026-12-10)
+
+"The prompt has to show up to the user that moves the task to the stage that procs the events";
+asked whether before or after creating, the owner chose before. A person's own move into the
+column (an event with a user actor and no automation behind it) no longer creates by itself: the
+worker runs the rule with `waitsForPerson`, which logs and tells only a run that would create
+nothing. The move's answer (`ruleOffers`, also in the bulk answer) lists each rule that would
+create, and the prompt's Criar sends `POST /tasks/:number/rule-tasks/:automationId`, which runs
+`boardAutomations.apply` as the saver, caused by that move; `board_automation.ran` gains
+`confirmedBy`. While nobody has said it, the planning group has `isAwaitingCreation` and the
+panel keeps a Criar (`apps/api/src/commands/board-automation-offers.ts`). A client that never asks
+(a script with a person's API credentials) leaves the rule waiting the same way.
+
 ## Questions for the owner (answered 2026-12-03: all as recommended)
 
 1. **Create one at a time or all at once?** Recommended: as today. The development task is created

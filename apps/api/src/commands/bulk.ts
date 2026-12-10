@@ -15,12 +15,13 @@ import {
 } from '@rr/shared';
 import { eq } from 'drizzle-orm';
 import { addAssignees, removeAssignees } from './assignees.js';
+import { ruleOffersFor } from './board-automation-offers.js';
 import { executeCommand, type CommandContext } from './bus.js';
 import { deliverTask } from './deliver.js';
 import type { GuardRegistry } from './guards.js';
 import { assertCan, assertCanAny } from './permissions.js';
 import { deleteTask } from './task-delete.js';
-import { moveTask, projectIdFor, typeIdFor, updateTask } from './tasks.js';
+import { moveTask, projectIdFor, typeIdFor, updateTask, type TaskRow } from './tasks.js';
 
 /**
  * Applies `action` to each task in `numbers`, in that order, and says what happened to each.
@@ -41,12 +42,20 @@ export async function applyBulkAction(
   if (action.kind === 'delete') await assertCan(db, ctx.actor, 'tasks.delete');
   await checkTarget(db, ctx, action);
 
-  const response: BulkTaskResponse = { changed: [], refused: [], nextFollowups: [] };
+  const response: BulkTaskResponse = {
+    changed: [],
+    refused: [],
+    nextFollowups: [],
+    ruleOffers: [],
+  };
   for (const number of numbers) {
     try {
-      const followup = await applyToTask(db, ctx, number, action, guards);
+      const { followup, entered } = await applyToTask(db, ctx, number, action, guards);
       response.changed.push(number);
       if (followup !== null) response.nextFollowups.push({ number, followup });
+      // The column's board rules ask first, as they do after a single move (2026-12-10).
+      if (entered !== null)
+        response.ruleOffers.push(...(await ruleOffersFor(db, entered, ctx.now)));
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
       response.refused.push({ number, code: error.code, message: error.message });
@@ -83,9 +92,14 @@ async function checkTarget(db: Db, ctx: CommandContext, action: BulkTaskAction):
   }
 }
 
+/** What one task's action left to offer: its next follow-up, and the task when it entered a column. */
+type TaskOutcome = { followup: NextFollowupResponse | null; entered: TaskRow | null };
+const NOTHING_TO_OFFER: TaskOutcome = { followup: null, entered: null };
+
 /**
  * Runs the single-task command for `action` on one task. Returns the follow-up to offer when the
- * command delivered the task (`deliver`, or a `move` into a `done` stage), else null.
+ * command delivered the task (`deliver`, or a `move` into a `done` stage), and the task when
+ * it entered another column (whose board rules may ask to create tasks).
  */
 async function applyToTask(
   db: Db,
@@ -93,48 +107,56 @@ async function applyToTask(
   number: number,
   action: BulkTaskAction,
   guards: GuardRegistry | undefined,
-): Promise<NextFollowupResponse | null> {
+): Promise<TaskOutcome> {
   switch (action.kind) {
     case 'deliver': {
       const { result } = await executeCommand(db, ctx, deliverTask, { number }, guards);
-      return result.nextFollowup;
+      return outcomeOfMove(result);
     }
     case 'move': {
       const { boardId, stageId } = action;
       const input = { number, boardId, stageId };
       const { result } = await executeCommand(db, ctx, moveTask, input, guards);
-      return result.nextFollowup;
+      return outcomeOfMove(result);
     }
     case 'addAssignees':
       await executeCommand(db, ctx, addAssignees, { number, userIds: action.userIds });
-      return null;
+      return NOTHING_TO_OFFER;
     case 'removeAssignees':
       await executeCommand(db, ctx, removeAssignees, { number, userIds: action.userIds });
-      return null;
+      return NOTHING_TO_OFFER;
     case 'clearAssignees':
       await executeCommand(db, ctx, removeAssignees, { number, userIds: 'all' });
-      return null;
+      return NOTHING_TO_OFFER;
     case 'setDates': {
       const { kind: _kind, ...dates } = action;
       await updateFields(db, ctx, number, dates);
-      return null;
+      return NOTHING_TO_OFFER;
     }
     case 'setProject':
       await updateFields(db, ctx, number, { projectId: action.projectId });
-      return null;
+      return NOTHING_TO_OFFER;
     case 'setType':
       await updateFields(db, ctx, number, { typeId: action.typeId });
-      return null;
+      return NOTHING_TO_OFFER;
     case 'setUrgent':
       await updateFields(db, ctx, number, { isUrgent: action.isUrgent });
-      return null;
+      return NOTHING_TO_OFFER;
     case 'delete':
       await executeCommand(db, ctx, deleteTask, { number });
-      return null;
+      return NOTHING_TO_OFFER;
   }
 }
 
 /** `tasks.update` with these field changes. */
 async function updateFields(db: Db, ctx: CommandContext, number: number, changes: object) {
   await executeCommand(db, ctx, updateTask, { number, changes });
+}
+
+function outcomeOfMove(result: {
+  task: TaskRow;
+  nextFollowup: NextFollowupResponse | null;
+  hasEnteredStage: boolean;
+}): TaskOutcome {
+  return { followup: result.nextFollowup, entered: result.hasEnteredStage ? result.task : null };
 }

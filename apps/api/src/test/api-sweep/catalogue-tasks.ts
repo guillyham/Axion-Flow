@@ -142,6 +142,16 @@ export const taskRoutes: RouteCase[] = [
     outcomes('204 204 403 404 403 404'),
   ),
   route(
+    // No rule waits on the task, so whoever may write it gets 409 (rule-offers.test.ts runs Criar).
+    'POST /api/v1/tasks/:number/rule-tasks/:automationId',
+    [api('routes/rule-offers.test.ts')],
+    async (w) => ({
+      url: `/tasks/${await w.make.task()}/rule-tasks/01JZZZZZZZZZZZZZZZZZZZZZZZ`,
+    }),
+    outcomes('409 409 403 404 403 404'),
+    { invalid: 'takes no input' },
+  ),
+  route(
     'PUT /api/v1/tasks/:number/chain-enabled',
     [api('routes/chain-switch.test.ts')],
     async (w) => ({

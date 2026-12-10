@@ -29,7 +29,7 @@ import type {
 } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
-import { useId } from 'react';
+import { Fragment, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertIcon } from '../components/icons.js';
 import { taskPlanningQuery } from '../queries.js';
@@ -42,6 +42,7 @@ import { offeredFollowupId } from './chainNext.js';
 import { ChainRuleItem } from './ChainRuleItem.js';
 import { ChainStepMenu } from './ChainStepMenu.js';
 import { ChainSwitch, useChainSwitch } from './ChainSwitch.js';
+import { RuleTasksWaiting } from './RuleTasksWaiting.js';
 import { stepMoves } from './chainStepEdits.js';
 import {
   chainSteps,
@@ -112,16 +113,22 @@ export function ChainPanel({ task, creatingFollowupId, onCreate }: Props) {
       {/* Off, the steps stay in view as they are, greyed out and out of reach (inert). */}
       <div className="chain__content" inert={!chainSwitch.isOn}>
         {groups.map((group) => (
-          <ChainDestination
-            key={group.automationId}
-            taskNumber={task.number}
-            sourceBoardId={task.boardId}
-            sourceProjectId={task.projectId}
-            sourceTitle={task.title}
-            group={group}
-            canEdit={canEditPlanning}
-            showsName={groups.length > 1}
-          />
+          <Fragment key={group.automationId}>
+            <ChainDestination
+              taskNumber={task.number}
+              sourceBoardId={task.boardId}
+              sourceProjectId={task.projectId}
+              sourceTitle={task.title}
+              group={group}
+              canEdit={canEditPlanning}
+              showsName={groups.length > 1}
+            />
+            <RuleTasksWaiting
+              taskNumber={task.number}
+              group={group}
+              canCreate={taskRights(task).canEdit}
+            />
+          </Fragment>
         ))}
         {steps.length === 0 && <p className="chain__empty">{t('chain.none')}</p>}
         {steps.length > 0 && (

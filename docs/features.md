@@ -154,6 +154,16 @@ title and description (its inline images become the new task's own files, so peo
 the target board can open them; one whose file was deleted is left out), has nobody assigned,
 links back ("Criada a partir de") and gets the target board's follow-up chain.
 
+When a person moves the task into the rule's column (Entregar, the board, Eu, the selection bar),
+the rule asks that person first (owner, 2026-12-10): "Criar as tarefas em Sprint 161?", naming the
+task it creates and the steps that follow. **Criar** runs the rule, as the person who last saved
+it; **Agora não** leaves it waiting, and the task's Tarefas encadeadas say so with a Criar for
+whoever may edit the task, until someone says it or the task leaves the column. A rule that would
+create nothing (no board today, "não criar" with hours missing) asks nothing: it is logged and
+the mover told, as before. Tasks created in the column, and moves another rule made, still run the
+rule by themselves. A main task can switch its Tarefas encadeadas off, and then its rule creates
+nothing from it.
+
 Its estimate, and each follow-up's, come from the source task's **Planejamento**: the hours
 agreed per type, shown on the task panel only where a rule applies. Planejamento's "Vai para" lets
 one task go to another board than the rule's; the rule's target stays the default. Beside it,
