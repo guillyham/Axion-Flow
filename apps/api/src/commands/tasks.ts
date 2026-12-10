@@ -24,7 +24,6 @@ import {
   projects,
   taskAssignees,
   taskCounters,
-  taskFollowers,
   tasks,
   taskTypes,
   users,
@@ -116,17 +115,6 @@ export async function visibleTaskByNumber(
   return task;
 }
 
-/** Whether the actor follows the task (Seguidores). */
-async function isFollowing(db: Db | Tx, actor: Actor, taskId: string): Promise<boolean> {
-  const userId = actor.kind === 'user' ? actor.userId : null;
-  if (userId === null) return false;
-  const [following] = await db
-    .select({ userId: taskFollowers.userId })
-    .from(taskFollowers)
-    .where(and(eq(taskFollowers.taskId, taskId), eq(taskFollowers.userId, userId)));
-  return following !== undefined;
-}
-
 /** The refusal for a follower: they read the task and comment; the web says it in pt-BR. */
 function followerOnly(): AppError {
   const message = 'Following a task lets you read it and comment, nothing more';
@@ -145,21 +133,13 @@ export async function assertSeesBoardOfTask(db: Db | Tx, actor: Actor, taskId: s
 }
 
 /**
- * Throws `forbidden` unless the actor may comment on this task. The same switch as writing it,
- * Editar tarefas with its reach, except that a follower may comment without seeing the board, and
- * a task it follows counts as its own: following is asking to take part in the conversation. Its
- * own is the narrowest reach, so for a followed task the switch on at any reach is enough.
+ * Throws `forbidden` unless the actor may write comments: Editar tarefas switched on, at whatever
+ * reach, on any task it sees (a follower too, without seeing the board). The reach does not apply
+ * to comments: before reaches, comments asked for either task-writing switch, whatever the task
+ * (owner ruling for the 1:1 port, 2026-12-10).
  */
-export async function assertCanCommentOn(
-  db: Db | Tx,
-  actor: Actor,
-  task: Pick<TaskRow, 'id' | 'createdBy'>,
-): Promise<void> {
-  if (await isFollowing(db, actor, task.id)) {
-    await assertCanSomewhere(db, actor, 'tasks.edit');
-    return;
-  }
-  await assertCan(db, actor, 'tasks.edit', { task });
+export async function assertCanComment(db: Db | Tx, actor: Actor): Promise<void> {
+  await assertCanSomewhere(db, actor, 'tasks.edit');
 }
 
 /**

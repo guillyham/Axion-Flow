@@ -532,17 +532,34 @@ describe('task reaches × whose task it is', () => {
     expect(res.body.error.details).toEqual({ permission: 'tasks.edit' });
   });
 
-  // Commenting asks Editar tarefas on the task; a task the person follows counts as their own.
-  test('comments at own: on another’s task 403, on one the probe follows allowed', async () => {
+  // Commenting asks Editar tarefas at any reach, whatever the task: the reach is not asked, as
+  // comments asked for either task-writing switch before reaches (1:1 port).
+  test('comments at own: allowed on a colleague’s task; edited by their author', async () => {
     await grantProbe(permissionKeyList, { 'tasks.edit': 'own' });
     const other = await taskOf('other');
-    const refused = await call(probeCookie, 'POST', `/tasks/${other}/comments`, { body: 'Oi' });
-    expect(refused.status, JSON.stringify(refused.body)).toBe(403);
-    expect(refused.body.error.details).toEqual({ permission: 'tasks.edit', reach: 'own' });
+    const posted = await call(probeCookie, 'POST', `/tasks/${other}/comments`, { body: 'Oi' });
+    expect(posted.status, JSON.stringify(posted.body)).toBe(201);
+    const edited = await call(probeCookie, 'PATCH', `/comments/${posted.body.id}`, {
+      body: 'Olá',
+    });
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+  });
 
-    await asAdmin('POST', `/tasks/${other}/followers`, { userId: probe.id });
-    const allowed = await call(probeCookie, 'POST', `/tasks/${other}/comments`, { body: 'Oi' });
-    expect(allowed.status, JSON.stringify(allowed.body)).toBe(201);
+  test('comments with Editar tarefas off: 403 naming the permission alone', async () => {
+    await grantProbe(permissionKeyList);
+    const own = await taskOf('own');
+    const posted = await call(probeCookie, 'POST', `/tasks/${own}/comments`, { body: 'Oi' });
+    expect(posted.status, JSON.stringify(posted.body)).toBe(201);
+
+    await grantProbe(allBut('tasks.edit'));
+    const refused = await call(probeCookie, 'POST', `/tasks/${own}/comments`, { body: 'Oi' });
+    expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+    expect(refused.body.error.details).toEqual({ permission: 'tasks.edit' });
+    const notEdited = await call(probeCookie, 'PATCH', `/comments/${posted.body.id}`, {
+      body: 'Olá',
+    });
+    expect(notEdited.status, JSON.stringify(notEdited.body)).toBe(403);
+    expect(notEdited.body.error.details).toEqual({ permission: 'tasks.edit' });
   });
 });
 
