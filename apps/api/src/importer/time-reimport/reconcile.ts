@@ -20,6 +20,11 @@ export type TaskTime = {
   cells: ReportRow[];
   periods: WorkPeriod[];
   typed: TypedEntry[];
+  /**
+   * Whether the fetch saved the task's timer periods and typed entries (or Runrun.it refused them,
+   * which leaves the day totals). Not fetched: the time is listed, never guessed.
+   */
+  fetched: { periods: boolean; typed: boolean };
 };
 
 /** Our ids: the task's (null when it was never imported), people's and stages', by Runrun.it id. */
@@ -43,6 +48,8 @@ export type WantedEntry = {
 export const findingKinds = [
   'unknown_task',
   'unknown_person',
+  'no_person',
+  'not_fetched',
   'after_cutoff',
   'timer_fallback',
   'typed_fallback',
@@ -92,7 +99,12 @@ function timerEntries(
   taskId: number,
 ): WantedEntry[] {
   const counted = sum(periods.map((period) => period.worked_time));
-  if (counted === cell.automatic_time) {
+  const malformed = periods.some(
+    (period) =>
+      period.worked_time < 0 ||
+      (period.end !== null && Date.parse(period.end) < Date.parse(period.start)),
+  );
+  if (counted === cell.automatic_time && !malformed) {
     return periods
       .filter((period) => period.worked_time > 0)
       .map((period) => ({
@@ -111,7 +123,9 @@ function timerEntries(
     runrunitUserId: cell.user_id ?? undefined,
     day: cell.date,
     seconds: cell.automatic_time,
-    detail: `timer periods add up to ${counted} s`,
+    detail: malformed
+      ? 'a timer period ends before it starts or counts negative time'
+      : `timer periods add up to ${counted} s`,
   });
   if (cell.automatic_time <= 0) return [];
   return [dayTotal(userId, cell.date, cell.automatic_time, null, IMPORTED_TIMER_DAY_NOTE)];
@@ -245,7 +259,17 @@ export function reconcileTask(
     const cellTyped = typed.get(key) ?? [];
     periods.delete(key);
     typed.delete(key);
-    const userId = cell.user_id === null ? undefined : ids.userIds.get(cell.user_id);
+    if (cell.user_id === null) {
+      if (cell.time !== 0)
+        findings.push({
+          kind: 'no_person',
+          runrunitTaskId: taskId,
+          day: cell.date,
+          seconds: cell.time,
+        });
+      continue;
+    }
+    const userId = ids.userIds.get(cell.user_id);
     if (userId === undefined) {
       if (cell.time !== 0) {
         findings.push({
@@ -258,10 +282,25 @@ export function reconcileTask(
       }
       continue;
     }
-    if (cell.automatic_time !== 0 || cellPeriods.length > 0) {
+    const found = { runrunitTaskId: taskId, runrunitUserId: cell.user_id, day: cell.date };
+    if (cell.automatic_time !== 0 && !task.fetched.periods) {
+      findings.push({
+        kind: 'not_fetched',
+        ...found,
+        seconds: cell.automatic_time,
+        detail: 'timer periods',
+      });
+    } else if (cell.automatic_time !== 0 || cellPeriods.length > 0) {
       wanted.push(...timerEntries(cell, userId, cellPeriods, findings, taskId));
     }
-    if (cell.manual_time !== 0 || cellTyped.length > 0) {
+    if (cell.manual_time !== 0 && !task.fetched.typed) {
+      findings.push({
+        kind: 'not_fetched',
+        ...found,
+        seconds: cell.manual_time,
+        detail: 'typed entries',
+      });
+    } else if (cell.manual_time !== 0 || cellTyped.length > 0) {
       wanted.push(...typedEntries(cell, userId, cellTyped, ids, findings, taskId));
     }
   }

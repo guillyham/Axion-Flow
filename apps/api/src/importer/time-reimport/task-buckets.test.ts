@@ -21,6 +21,7 @@ async function bucketsOf(options: FakeOptions, scope: number[]) {
     firstDay: '2026-01-01',
     from: '2026-01-01',
     importedTaskIdsFrom: new Set(scope),
+    cacheDir: cache.path,
     log: () => {},
   });
   const months = monthsBetween('2026-01-01', LAST_IMPORTED_DAY);
@@ -67,7 +68,13 @@ it('keeps only tasks in scope, and a task in scope with no Runrun.it time comes 
   );
   const tasks = (await allBatches()).flat().sort((a, b) => a.runrunitTaskId - b.runrunitTaskId);
   expect(tasks.map((task) => task.runrunitTaskId)).toEqual([8, 10]);
-  expect(tasks[1]).toEqual({ runrunitTaskId: 10, cells: [], periods: [], typed: [] });
+  expect(tasks[1]).toEqual({
+    runrunitTaskId: 10,
+    cells: [],
+    periods: [],
+    typed: [],
+    fetched: { periods: false, typed: false },
+  });
 });
 
 it('respects the batch limits', async () => {

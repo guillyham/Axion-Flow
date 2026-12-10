@@ -1,7 +1,7 @@
 // The dry run and the apply of `pnpm time:reimport` on a throwaway database, from answers the fake
 // Runrun.it gave: what they report, what they change, and what they refuse. Synthetic data only.
 import { existsSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { events, tasks, timeEntries, type Db } from '@rr/db';
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
@@ -70,6 +70,7 @@ async function fetchAll(options: FakeOptions) {
     firstDay: await firstRunrunitDay(db, admin.companyId),
     from: FROM,
     importedTaskIdsFrom: await importedTaskIdsFrom(db, admin.companyId, FROM),
+    cacheDir: cache.path,
     log: () => {},
   });
 }
@@ -270,4 +271,14 @@ it("after apply, imported hours per person and month equal Runrun.it's", async (
   expect((await run()).differenceSeconds).toBe(0);
   const months = await readFile(join(out.path, 'months.csv'), 'utf8');
   expect(months).toContain('2026-08,500,500,500');
+});
+
+it('apply refuses while some answers were never fetched', async () => {
+  const taskId = await task(109);
+  await fetchAll({ timeReport: [cell(109, '2026-04-01', 600)], workPeriods: [] });
+  await rm(join(cache.path, 'responses', 'work_periods'), { recursive: true, force: true });
+  const summary = await run();
+  expect(summary.findings.not_fetched).toBe(1);
+  await expect(run({ apply: true })).rejects.toThrow(/--fetch/);
+  expect(await importedOf(taskId)).toEqual([]);
 });

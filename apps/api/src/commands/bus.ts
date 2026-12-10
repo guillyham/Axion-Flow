@@ -106,6 +106,9 @@ type PendingEvent = Parameters<Emit>[0];
 /** How many times a command that lost a race (`isLostRace`) is run again. */
 const RETRIES = 3;
 
+/** Events written per INSERT statement (11 parameters each, under PostgreSQL's 65 535). */
+const EVENTS_PER_INSERT = 1000;
+
 /** See "Isolation" at the top of this file. */
 const TRANSACTION_CONFIG = { isolationLevel: 'read committed' } as const;
 
@@ -206,9 +209,11 @@ async function runInTransaction<I, O>(
       );
     }
 
-    if (pending.length > 0) {
+    // A few hundred rows per INSERT: one statement for all would go over PostgreSQL's 65 535
+    // parameters past ~5 950 events (pnpm time:reimport replaces long-lived tasks whole).
+    for (let start = 0; start < pending.length; start += EVENTS_PER_INSERT) {
       await tx.insert(events).values(
-        pending.map((event) => ({
+        pending.slice(start, start + EVENTS_PER_INSERT).map((event) => ({
           id: newId(),
           companyId: ctx.actor.companyId,
           type: event.type,

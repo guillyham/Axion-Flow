@@ -130,6 +130,7 @@ beforeEach(async () => {
     firstDay: await firstRunrunitDay(local.db, admin.companyId),
     from: FROM,
     importedTaskIdsFrom: await importedTaskIdsFrom(local.db, admin.companyId, FROM),
+    cacheDir: cache.path,
     log: () => {},
   });
   await runReimport({

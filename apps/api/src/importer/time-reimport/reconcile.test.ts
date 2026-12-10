@@ -56,7 +56,14 @@ function typed(
 }
 
 function task(parts: Partial<TaskTime>): TaskTime {
-  return { runrunitTaskId: 9001, cells: [], periods: [], typed: [], ...parts };
+  return {
+    runrunitTaskId: 9001,
+    cells: [],
+    periods: [],
+    typed: [],
+    fetched: { periods: true, typed: true },
+    ...parts,
+  };
 }
 
 it('timer periods that add up to the report come in one by one, with their clock times', () => {
@@ -249,4 +256,41 @@ it("a deactivated person's hours land on them, not on the first assignee", () =>
     ZONE,
   );
   expect(wanted).toMatchObject([{ userId: EX, durationSeconds: 600 }]);
+});
+
+it('time whose answers were never fetched is a finding that says so', () => {
+  const { findings } = reconcileTask(
+    task({ cells: [cell('2026-03-10', 600, 300)], fetched: { periods: false, typed: false } }),
+    ids,
+    ZONE,
+  );
+  expect(findings.map((finding) => [finding.kind, finding.seconds])).toEqual([
+    ['not_fetched', 600],
+    ['not_fetched', 300],
+  ]);
+});
+
+it('a report line with no person is a finding of its own, not an unknown person', () => {
+  const { wanted, findings } = reconcileTask(
+    task({ cells: [cell('2026-03-10', 600, 0, null as never)] }),
+    ids,
+    ZONE,
+  );
+  expect(wanted).toEqual([]);
+  expect(findings).toMatchObject([{ kind: 'no_person', seconds: 600 }]);
+});
+
+it('periods that end before they start, or count negative time, fall back to the day total', () => {
+  for (const bad of [
+    period(1, '2026-03-10T10:00:00-03:00', '2026-03-10T09:00:00-03:00', 600),
+    period(2, '2026-03-10T10:00:00-03:00', '2026-03-10T10:20:00-03:00', -600),
+  ]) {
+    const { wanted, findings } = reconcileTask(
+      task({ cells: [cell('2026-03-10', bad.worked_time)], periods: [bad] }),
+      ids,
+      ZONE,
+    );
+    expect(findings).toMatchObject([{ kind: 'timer_fallback' }]);
+    expect(wanted.every((entry) => entry.startedAt === null)).toBe(true);
+  }
 });

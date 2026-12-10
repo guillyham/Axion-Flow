@@ -4,6 +4,9 @@
 // Through the importer's own client: GET only, one request at a time with a pause, and a stop at
 // the first 429. Every answer is saved before the next request, so a stopped fetch continues where
 // it stopped, and a second one asks Runrun.it nothing.
+import { existsSync } from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { CachedSource } from '../response-cache.js';
 import { RunrunitError, RunrunitRateLimitError } from '../runrunit-client.js';
 import {
@@ -26,7 +29,45 @@ const ANY_TIME = new Date(0);
 /** A runaway guard: no task has this many pages of typed entries. */
 const MAX_PAGES = 1000;
 
+/** Tasks whose periods or typed entries Runrun.it refused (4xx): their day totals will be used. */
+export type RefusedTasks = { periods: number[]; typed: number[] };
+
+const REFUSED_FILE = 'time-reimport-refused.json';
+
+export async function readRefusedTasks(cacheDir: string): Promise<RefusedTasks> {
+  const file = join(cacheDir, REFUSED_FILE);
+  if (!existsSync(file)) return { periods: [], typed: [] };
+  return JSON.parse(await readFile(file, 'utf8')) as RefusedTasks;
+}
+
+async function noteRefused(
+  cacheDir: string,
+  kind: keyof RefusedTasks,
+  taskId: number,
+): Promise<void> {
+  const refused = await readRefusedTasks(cacheDir);
+  if (refused[kind].includes(taskId)) return;
+  refused[kind].push(taskId);
+  await writeFile(join(cacheDir, REFUSED_FILE), JSON.stringify(refused));
+}
+
+/** Runs `ask`; a 4xx other than 429 is noted for the task and the fetch goes on. */
+async function unlessRefused(
+  ask: () => Promise<unknown>,
+  onRefused: (status: number) => Promise<void>,
+): Promise<void> {
+  try {
+    await ask();
+  } catch (error) {
+    if (error instanceof RunrunitRateLimitError || !(error instanceof RunrunitError)) throw error;
+    if (error.status === null || error.status < 400 || error.status >= 500) throw error;
+    await onRefused(error.status);
+  }
+}
+
 export type FetchOptions = {
+  /** RR_RUNRUNIT_DIR, where refusals are noted next to the answers. */
+  cacheDir: string;
   /** The first day of the day report: the oldest imported day. */
   firstDay: string;
   /** The first day of the scope (`--from`). */
@@ -146,9 +187,29 @@ export async function fetchRunrunitTime(
   let done = 0;
   for (const taskId of [...scope].sort((a, b) => a - b)) {
     const task = tasks.get(taskId);
-    if (task?.hasTimerTime)
-      z.array(workPeriod).parse(await source.get(workPeriodsPath(taskId), ANY_TIME));
-    if (task?.firstTypedDay) await fetchTypedEntries(source, taskId, task, options.log);
+    if (task?.hasTimerTime) {
+      await unlessRefused(
+        async () => z.array(workPeriod).parse(await source.get(workPeriodsPath(taskId), ANY_TIME)),
+        async (status) => {
+          options.log(
+            `Task ${taskId}: Runrun.it refused its timer periods (${status}); its day totals will be used`,
+          );
+          await noteRefused(options.cacheDir, 'periods', taskId);
+        },
+      );
+    }
+    if (task?.firstTypedDay) {
+      const typedTask = task;
+      await unlessRefused(
+        () => fetchTypedEntries(source, taskId, typedTask, options.log),
+        async (status) => {
+          options.log(
+            `Task ${taskId}: Runrun.it refused its typed entries (${status}); its day totals will be used`,
+          );
+          await noteRefused(options.cacheDir, 'typed', taskId);
+        },
+      );
+    }
     done += 1;
     if (done % 100 === 0) options.log(`${done} of ${scope.size} tasks saved`);
   }

@@ -348,6 +348,12 @@ export async function runReimport(options: ReimportOptions): Promise<RunSummary>
       differenceSeconds: totalDifference(totals),
     };
     if (!options.apply) return summary;
+    if (plan.findingCounts.not_fetched > 0) {
+      throw new Error(
+        `${plan.findingCounts.not_fetched} lines of Runrun.it time have no saved periods or typed entries ` +
+          '(findings.csv, not_fetched): run --fetch until it finishes; nothing was changed',
+      );
+    }
     if (plan.unknownPeople.size > 0) {
       throw new Error(
         `Runrun.it people not matched here: ${[...plan.unknownPeople].join(', ')}. ` +

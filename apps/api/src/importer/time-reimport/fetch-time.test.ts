@@ -3,7 +3,7 @@
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
 import { fakeSource, type FakeOptions } from '../fake-runrunit.js';
 import { RunrunitRateLimitError } from '../runrunit-client.js';
-import { fetchRunrunitTime } from './fetch-time.js';
+import { fetchRunrunitTime, readRefusedTasks } from './fetch-time.js';
 import type { ReportRow, TypedEntry, WorkPeriod } from './runrunit-time.js';
 
 const cache = useTempDir('time-reimport-fetch');
@@ -37,6 +37,7 @@ async function fetchWith(
     firstDay,
     from: '2026-01-01',
     importedTaskIdsFrom: new Set(importedTaskIdsFrom),
+    cacheDir: cache.path,
     log: () => {},
   });
   return { result, requests };
@@ -128,4 +129,14 @@ it('refuses a report that left rows in others: nothing must be guessed', async (
   await expect(fetchWith({ timeReport: [], timeReportOthers: [{ time: 60 }] })).rejects.toThrow(
     /others/,
   );
+});
+
+it('a task whose periods Runrun.it refuses is noted and the fetch goes on', async () => {
+  const { requests } = await fetchWith({
+    timeReport: [cell(601, '2026-05-05', 600), cell(602, '2026-05-05', 0, 60)],
+    typedEntries: [typed(1, 602, '2026-05-05', 60)],
+    notFound: ['/work_periods'],
+  });
+  expect(requests).toContain('/manual_work_periods?task_id=602&page=1');
+  expect((await readRefusedTasks(cache.path)).periods).toEqual([601]);
 });

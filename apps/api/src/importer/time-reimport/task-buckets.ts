@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { cacheFileFor } from '../response-cache.js';
 import { reportPath, workPeriodsPath, type Month } from './fetch-plan.js';
+import { readRefusedTasks } from './fetch-time.js';
 import type { TaskTime } from './reconcile.js';
 import { reportAnswer, typedEntry, workPeriod, type ReportRow } from './runrunit-time.js';
 
@@ -18,7 +19,7 @@ const BUCKETS = 512;
 const FLUSH_EVERY = 20_000;
 
 type BucketLine =
-  | { kind: 'task'; taskId: number }
+  | { kind: 'task'; taskId: number; fetched: TaskTime['fetched'] }
   | { kind: 'cell' | 'period' | 'typed'; taskId: number; item: unknown };
 
 /** A saved answer's body, or null when the fetch did not save one. */
@@ -53,7 +54,9 @@ function bucketWriter(bucketDir: string) {
   return {
     async add(line: BucketLine) {
       const bucket = line.taskId % BUCKETS;
-      pending.set(bucket, [...(pending.get(bucket) ?? []), JSON.stringify(line)]);
+      const lines = pending.get(bucket) ?? [];
+      lines.push(JSON.stringify(line));
+      pending.set(bucket, lines);
       count += 1;
       if (count >= FLUSH_EVERY) await flush();
     },
@@ -87,14 +90,23 @@ export async function bucketTaskTime(
   bucketDir: string,
 ): Promise<{ tasks: number }> {
   const writer = bucketWriter(bucketDir);
-  for (const taskId of scope) await writer.add({ kind: 'task', taskId });
+  const typedFiles = await typedEntryFiles(cacheDir);
+  const refused = await readRefusedTasks(cacheDir);
+  for (const taskId of scope) {
+    const fetched = {
+      periods:
+        existsSync(cacheFileFor(cacheDir, workPeriodsPath(taskId))) ||
+        refused.periods.includes(taskId),
+      typed: typedFiles.has(taskId) || refused.typed.includes(taskId),
+    };
+    await writer.add({ kind: 'task', taskId, fetched });
+  }
   for (const month of months) {
     for (const row of await readCachedReport(cacheDir, month)) {
       if (scope.has(row.task_id))
         await writer.add({ kind: 'cell', taskId: row.task_id, item: row });
     }
   }
-  const typedFiles = await typedEntryFiles(cacheDir);
   for (const taskId of scope) {
     const periods = await cachedBody(cacheDir, workPeriodsPath(taskId));
     for (const item of z.array(workPeriod).parse(periods ?? [])) {
@@ -118,9 +130,16 @@ async function tasksOfBucket(file: string): Promise<TaskTime[]> {
     const line = JSON.parse(text) as BucketLine;
     let task = tasks.get(line.taskId);
     if (!task) {
-      task = { runrunitTaskId: line.taskId, cells: [], periods: [], typed: [] };
+      task = {
+        runrunitTaskId: line.taskId,
+        cells: [],
+        periods: [],
+        typed: [],
+        fetched: { periods: false, typed: false },
+      };
       tasks.set(line.taskId, task);
     }
+    if (line.kind === 'task') task.fetched = line.fetched;
     if (line.kind === 'cell') task.cells.push(line.item as TaskTime['cells'][number]);
     if (line.kind === 'period') task.periods.push(line.item as TaskTime['periods'][number]);
     if (line.kind === 'typed') task.typed.push(line.item as TaskTime['typed'][number]);

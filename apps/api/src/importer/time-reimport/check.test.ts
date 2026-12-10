@@ -60,6 +60,7 @@ async function fetchReport(rows: ReportRow[]) {
     firstDay: '2026-01-02',
     from: FROM,
     importedTaskIdsFrom: new Set(),
+    cacheDir: cache.path,
     log: () => {},
   });
   await runSettings(out.path, db, admin.companyId, FROM);
