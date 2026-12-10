@@ -11,13 +11,95 @@
   min-width: 0;
 }
 
-/* Full screen: the editor over everything, until Esc or the shrink button. */
+/* The frame holds the editor's parts. Collapsed it adds no box, so they stack in .rich-text. */
+.rich-text__frame {
+  display: contents;
+}
+
+/* Expandir (RichTextEditor.tsx): the editor as a panel over almost the whole window, with the
+   task window's margins round it and the page dimmed behind, until Recolher or Esc. Above the
+   mini windows (55) and below the assistant (60); its menus open inside it. Selectors are long
+   enough to win over the task screen's sticky toolbar (task.css, mini-windows.css). */
 .rich-text[data-expanded] {
   position: fixed;
   inset: 0;
-  z-index: 50;
-  padding: var(--space-8) var(--space-9);
-  background: var(--color-bg);
+  z-index: 57;
+  display: flex;
+  padding: var(--task-window-margin-top) var(--task-window-margin);
+  background: var(--color-backdrop);
+}
+
+.rich-text[data-expanded] > .rich-text__frame {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-7) var(--space-9) var(--space-6);
+  border: 1px solid var(--color-popover-edge);
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-3);
+}
+
+.rich-text__expanded-heading {
+  flex: none;
+  margin: 0 0 var(--space-2);
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--text-title);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The toolbar and the text keep a readable width, centred, as in Runrun.it's expanded editor. */
+.rich-text[data-expanded]
+  > .rich-text__frame
+  > :is(.rich-toolbar, .rich-text__body, .rich-text__source) {
+  width: min(100%, 1120px);
+  align-self: center;
+}
+
+.rich-text[data-expanded] > .rich-text__frame > .rich-toolbar {
+  position: static;
+  flex: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* The text scrolls inside the panel; the heading and toolbar stay put. */
+.rich-text[data-expanded] > .rich-text__frame > .rich-text__body {
+  flex: 1;
+  min-height: 0;
+}
+
+.rich-text[data-expanded] .rich-text__content {
+  min-height: 0;
+  max-height: none;
+  overscroll-behavior: contain;
+}
+
+.rich-text[data-expanded] > .rich-text__frame > .rich-text__source {
+  min-height: 0;
+  field-sizing: fixed;
+  resize: none;
+  overscroll-behavior: contain;
+}
+
+.rich-text__expanded-footer {
+  flex: none;
+  align-self: flex-end;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rich-text__expanded-footer .task-screen__saved {
+  font-size: inherit;
 }
 
 /* ---------- Toolbar ---------- */
@@ -41,12 +123,12 @@
   padding-left: 0;
 }
 
-/* No divider before full screen, which stands apart at the end of the row. */
+/* No divider after the last group: the controls at the right end stand apart. */
 .rich-toolbar__group:has(+ .rich-toolbar__end) {
   border-right: 0;
 }
 
-/* Full screen at the right end of the row. */
+/* Código, the shortcuts and the screen's own control (Concluir) at the right end of the row. */
 .rich-toolbar__end {
   margin-left: auto;
   display: flex;

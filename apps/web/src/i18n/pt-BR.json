@@ -548,7 +548,7 @@
       "select": "Marcar uma opção ou acionar um botão",
       "edges": "Ir à primeira ou à última opção",
       "title": "No título: salvar com Enter; cancelar com Esc",
-      "description": "Na descrição: sair da tela cheia ou terminar a edição",
+      "description": "Na descrição: recolher o editor expandido ou terminar a edição",
       "dualList": "Na lista de duas colunas: marcar com Espaço; mover com Enter",
       "taskLink": "Inserir um link para tarefa: # e o número ou o título",
       "mention": "Mencionar uma pessoa",
@@ -2004,8 +2004,8 @@
     "plainParagraph": "Texto normal",
     "quote": "Citação",
     "code": "Bloco de código",
-    "expand": "Tela cheia",
-    "shrink": "Sair da tela cheia"
+    "expand": "Expandir",
+    "shrink": "Recolher"
   },
   "personTasks": {
     "tabs": "Tarefas de {{name}}",

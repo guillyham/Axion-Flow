@@ -32,6 +32,8 @@ function DescriptionWithEditar(props: {
   description: string | null;
   canEdit: boolean;
   onSave: (description: string | null) => void;
+  taskNumber?: number;
+  title?: string;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   return (
@@ -42,7 +44,12 @@ function DescriptionWithEditar(props: {
   );
 }
 
-function show(description: string | null, onSave = vi.fn(), canEdit = true) {
+function show(
+  description: string | null,
+  onSave = vi.fn(),
+  canEdit = true,
+  task: { taskNumber?: number; title?: string } = {},
+) {
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -51,7 +58,12 @@ function show(description: string | null, onSave = vi.fn(), canEdit = true) {
   act(() =>
     root!.render(
       <QueryClientProvider client={queryClient}>
-        <DescriptionWithEditar description={description} canEdit={canEdit} onSave={onSave} />
+        <DescriptionWithEditar
+          description={description}
+          canEdit={canEdit}
+          onSave={onSave}
+          {...task}
+        />
       </QueryClientProvider>,
     ),
   );
@@ -107,13 +119,12 @@ describe('Descrição on the task screen', () => {
     expect(textBox().getAttribute('contenteditable')).toBe('false');
   });
 
-  test('Concluir stands at the right end of the toolbar, in place of full screen', () => {
+  test("Concluir stands at the toolbar's right end", () => {
     show('<p>Texto</p>');
     act(() => button('Editar').click());
     const end = toolbar()!.querySelector('.rich-toolbar__end')!;
     expect(end.lastElementChild?.textContent?.trim()).toBe('Concluir');
     expect(end.querySelector('[aria-label="Abrir atalhos de teclado"]')).not.toBeNull();
-    expect(toolbar()!.querySelector('[aria-label="Tela cheia"]')).toBeNull();
   });
 
   test('Editar puts the cursor at the start of a long text, not at its end', () => {
@@ -166,5 +177,139 @@ describe('Descrição on the task screen', () => {
       expect(container.textContent).toContain('Sem descrição.');
       expect(container.querySelector('button')).toBeNull();
     });
+  });
+});
+
+// The owner's request (2026-12-10): Expandir, as in Runrun.it, grows the editor into a panel over
+// almost the whole window, with the task's number and title on top, and Recolher brings it back.
+// It is the same editor, so nothing typed, undone or selected is lost on the way.
+describe("Expandir on the task screen's Descrição", () => {
+  const TASK = { taskNumber: 64211, title: 'Mudanças Fatura Personalizada' };
+  const panel = () => container.querySelector<HTMLElement>('.rich-text[data-expanded]');
+  /** The toolbar group just after the one that ends with Bloco de código. */
+  const expandGroup = () =>
+    button('Bloco de código').closest('.rich-toolbar__group')!.nextElementSibling;
+  /** Tiptap moves the focus on the next animation frame. */
+  const nextFrame = () =>
+    act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+
+  test('Expandir is offered only while editing, with an icon and the tooltip "Expandir"', () => {
+    show('<p>Texto</p>', vi.fn(), true, TASK);
+    expect(container.querySelector('[aria-label="Expandir"]')).toBeNull();
+
+    act(() => button('Editar').click());
+
+    const expand = button('Expandir');
+    // In a group of its own, right after Bloco de código (owner, 2026-12-10), not by Concluir.
+    expect(expand.closest('.rich-toolbar__group')).toBe(expandGroup());
+    expect(expand.closest('.rich-toolbar__end')).toBeNull();
+    expect(expand.getAttribute('title')).toBe('Expandir');
+    expect(expand.querySelector('svg')).not.toBeNull();
+    expect(expand.textContent?.trim()).toBe('');
+  });
+
+  test('expanding keeps the same editor, its unsaved text and its undo history', () => {
+    const onSave = show('<p>Antes</p>', vi.fn(), true, TASK);
+    act(() => button('Editar').click());
+    const editor = editorOf(textBox());
+    act(() => {
+      editor.commands.insertContentAt(editor.state.doc.content.size - 1, ' e depois');
+    });
+
+    act(() => button('Expandir').click());
+
+    expect(panel()).not.toBeNull();
+    expect(editorOf(textBox())).toBe(editor);
+    expect(textBox().textContent).toBe('Antes e depois');
+    expect(editor.can().undo()).toBe(true);
+    expect(onSave).not.toHaveBeenCalled();
+    act(() => button('Desfazer').click());
+    expect(textBox().textContent).toBe('Antes');
+  });
+
+  test('the expanded panel shows the task number and title, and keeps the cursor in the text', async () => {
+    show('<p>Texto</p>', vi.fn(), true, TASK);
+    act(() => button('Editar').click());
+    await nextFrame(); // Editar's own move of the focus into the text
+
+    // As after pressing it from the keyboard: the button has the focus.
+    act(() => button('Expandir').focus());
+    act(() => button('Expandir').click());
+    await nextFrame();
+
+    const heading = panel()!.querySelector('.rich-text__expanded-heading');
+    expect(heading?.textContent).toContain('#64211');
+    expect(heading?.textContent).toContain('Mudanças Fatura Personalizada');
+    expect(panel()!.getAttribute('role')).toBe('dialog');
+    expect(panel()!.getAttribute('aria-label')).toBe('#64211 Mudanças Fatura Personalizada');
+    expect(textBox().contains(document.activeElement)).toBe(true);
+  });
+
+  test("Recolher, in Expandir's place, brings the editor back and keeps the cursor in it", async () => {
+    show('<p>Texto</p>', vi.fn(), true, TASK);
+    act(() => button('Editar').click());
+    await nextFrame(); // Editar's own move of the focus into the text
+    act(() => button('Expandir').click());
+
+    const shrink = button('Recolher');
+    expect(shrink.getAttribute('title')).toBe('Recolher');
+    expect(shrink.closest('.rich-toolbar__group')).toBe(expandGroup());
+    act(() => shrink.focus());
+    act(() => shrink.click());
+    await nextFrame();
+
+    expect(panel()).toBeNull();
+    expect(toolbar()).not.toBeNull();
+    expect(textBox().contains(document.activeElement)).toBe(true);
+  });
+
+  test('Esc first only collapses the panel, keeping the text being edited; a second Esc concludes', () => {
+    const onSave = show('<p>Antes</p>', vi.fn(), true, TASK);
+    act(() => button('Editar').click());
+    act(() => {
+      editorOf(textBox()).commands.setContent('<p>Depois</p>', { emitUpdate: true });
+    });
+    act(() => button('Expandir').click());
+
+    const escape = () =>
+      textBox().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    act(escape);
+
+    expect(panel()).toBeNull();
+    expect(toolbar()).not.toBeNull();
+    expect(textBox().textContent).toBe('Depois');
+    expect(onSave).not.toHaveBeenCalled();
+
+    act(escape);
+    expect(toolbar()).toBeNull();
+    expect(onSave).toHaveBeenCalledWith('<p>Depois</p>');
+  });
+
+  test('Concluir in the panel saves, leaves editing and closes the panel', () => {
+    const onSave = show('<p>Antes</p>', vi.fn(), true, TASK);
+    act(() => button('Editar').click());
+    act(() => {
+      editorOf(textBox()).commands.setContent('<p>Depois</p>', { emitUpdate: true });
+    });
+    act(() => button('Expandir').click());
+
+    act(() => button('Concluir').click());
+
+    expect(onSave).toHaveBeenCalledWith('<p>Depois</p>');
+    expect(panel()).toBeNull();
+    expect(toolbar()).toBeNull();
+  });
+
+  test('in Código, Expandir is still there and the panel keeps the Markdown text', () => {
+    show('<p>Texto</p>', vi.fn(), true, TASK);
+    act(() => button('Editar').click());
+    act(() => button('Código').click());
+
+    act(() => button('Expandir').click());
+
+    expect(panel()).not.toBeNull();
+    expect(panel()!.querySelector('textarea')?.value).toBe('Texto');
+    act(() => button('Recolher').click());
+    expect(panel()).toBeNull();
   });
 });
