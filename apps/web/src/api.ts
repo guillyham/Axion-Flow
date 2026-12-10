@@ -741,7 +741,7 @@ export const api = {
   bulkTasks: (body: BulkTaskBody) => request<BulkTaskResponse>('POST', '/tasks/bulk', body),
   /** Soft delete: the task leaves every list; its history stays. */
   deleteTask: (number: number) => request<void>('DELETE', `/tasks/${number}`),
-  /** "Clonar" (spec §26): a new task made from this one. */
+  /** Clone (spec §26): a new task made from this one. The menus no longer offer it (owner, 2026-12-09). */
   cloneTask: (number: number, body: CloneTaskBody) =>
     request<TaskWriteResponse>('POST', `/tasks/${number}/clone`, body),
   /** Creates a chain's follow-up that is still to be created; 409 when it already exists. */

@@ -2,8 +2,7 @@
 // The task screen's top row (owner request 2026-12-09): Entregar sits right before Urgente and
 // moves the task straight to the board's delivery stage (stages.ts deliveryStage), says why when
 // the board has none, and is not there for a finished task or for someone who may not move it.
-// Urgente is an icon, its name in aria-label and title. The ⋯ menu here leaves out Clonar, Criar a
-// partir desta and Entregar tarefa.
+// Urgente is an icon, its name in aria-label and title. The ⋯ menu is the board card's own.
 import type { BoardDetailResponse, StageResponse, TaskResponse } from '@rr/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
@@ -200,7 +199,7 @@ it('someone who may not change the urgency sees an icon-only mark on an urgent t
   expect(mark.textContent).toBe('');
 });
 
-it('the ⋯ menu here has no Clonar, Criar a partir desta or Entregar tarefa', () => {
+it('the ⋯ menu here is the board card’s: Abrir em janela, Criar a partir desta, Copiar link, Apagar', () => {
   showTopRow(taskIn('Trabalhando'), boardWith([WORKING, DELIVERED]));
 
   act(() => container!.querySelector<HTMLButtonElement>('.card-menu__button')!.click());
@@ -208,5 +207,16 @@ it('the ⋯ menu here has no Clonar, Criar a partir desta or Entregar tarefa', (
   const items = [...container!.querySelectorAll('[role="menuitem"]')].map(
     (item) => item.textContent,
   );
-  expect(items).toEqual(['Abrir em janela', 'Apagar']);
+  expect(items).toEqual(['Abrir em janela', 'Criar a partir desta', 'Copiar link', 'Apagar']);
+});
+
+it('someone who follows the task without its board still has the ⋯ menu, with Copiar link', () => {
+  showTopRow(taskIn('Trabalhando', { canOpenBoard: false }), null);
+
+  act(() => container!.querySelector<HTMLButtonElement>('.card-menu__button')!.click());
+
+  const items = [...container!.querySelectorAll('[role="menuitem"]')].map(
+    (item) => item.textContent,
+  );
+  expect(items).toEqual(['Criar a partir desta', 'Copiar link']);
 });

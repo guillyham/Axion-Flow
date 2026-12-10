@@ -3,8 +3,8 @@
 // top row, Entregar (it moved there from the stage stepper) sits right before Urgente, both icons;
 // one click on Entregar moves the task to its board's delivery stage, the first `done` stage that
 // is not aborted, and a board without one shows it greyed out with the reason in its tooltip.
-// Delivering over description changes not saved yet asks first. The task screen's ⋯ menu leaves
-// out Clonar, Criar a partir desta and Entregar tarefa; the board card's keeps them. Screenshots of
+// Delivering over description changes not saved yet asks first. The ⋯ menu is one list on the task
+// screen and on the board card: Abrir em janela, Criar a partir desta, Copiar link, Apagar. Screenshots of
 // the header in light and dark go to e2e/screenshots/task-header/, for the side-by-side check with
 // the Fluxo prototype.
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -180,21 +180,24 @@ test('Urgente is an icon: named and titled, no word on screen, and it toggles', 
     .toBe(true);
 });
 
-test('the task screen’s ⋯ menu leaves out Clonar, Criar a partir desta and Entregar tarefa; the card’s keeps them', async ({
+test('the ⋯ menu is the same on the task screen and the card; Copiar link copies the task’s address', async ({
   page,
+  context,
 }) => {
-  const title = 'Menu enxuto da tarefa';
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const title = 'Menu único da tarefa';
   const { number } = await postTask<{ number: number }>(page, {
     boardId: seed.boardId,
     title,
   });
+  const MENU = ['Abrir em janela', 'Criar a partir desta', 'Copiar link', 'Apagar'];
 
   await page.goto(`/tasks/${number}`);
   await tabScreen(page)
     .getByRole('button', { name: `Ações da tarefa ${number}` })
     .click();
   const menu = page.getByRole('menu', { name: `Ações da tarefa ${number}` });
-  await expect(menu.getByRole('menuitem')).toHaveText(['Abrir em janela', 'Apagar']);
+  await expect(menu.getByRole('menuitem')).toHaveText(MENU);
   await page.keyboard.press('Escape');
 
   await page.goto(`/boards/${seed.boardId}`);
@@ -203,9 +206,13 @@ test('the task screen’s ⋯ menu leaves out Clonar, Criar a partir desta and E
     .getByRole('article', { name: `#${number} ${title}` })
     .getByRole('button', { name: `Ações da tarefa ${number}` })
     .click();
-  await expect(
-    page.getByRole('menu', { name: `Ações da tarefa ${number}` }).getByRole('menuitem'),
-  ).toHaveText(['Abrir em janela', 'Clonar', 'Criar a partir desta', 'Entregar tarefa', 'Apagar']);
+  await expect(menu.getByRole('menuitem')).toHaveText(MENU);
+  await menu.getByRole('menuitem', { name: 'Copiar link' }).click();
+
+  await expect(menu).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe(new URL(`/tasks/${number}`, page.url()).href);
 });
 
 test('Entregar while the description has unsaved changes asks first, then keeps or drops them', async ({

@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { CardMenu } from '../components/CardMenu.js';
 import { Flag, LinkIcon, MiniWindowIcon } from '../components/icons.js';
 import { DeliverButton } from './DeliverButton.js';
+import { copyTaskLink } from './taskLink.js';
 import { taskRights } from './taskRights.js';
 import { TimerPill } from './TimerPill.js';
 import type { TaskActions } from './useTaskActions.js';
@@ -78,17 +79,8 @@ export function TaskTopRow({
         </button>
       )}
       <CopyLinkButton taskNumber={task.number} />
-      {/* Every item of the ⋯ menu goes through the board (its window, Apagar). */}
-      {task.canOpenBoard && (
-        <CardMenu
-          task={task}
-          stages={board?.stages ?? []}
-          canChangeTask={rights.canEdit}
-          isOnTaskScreen
-          onDeliver={actions.move}
-          onDeleted={onDeleted}
-        />
-      )}
+      {/* Apagar needs the task's board (taskRights); a follower without it still copies the link. */}
+      <CardMenu task={task} canChangeTask={rights.canWorkOnBoard} onDeleted={onDeleted} />
     </div>
   );
 }
@@ -120,7 +112,7 @@ function CopyLinkButton({ taskNumber }: { taskNumber: number }) {
   }, [copied]);
 
   const copy = async () => {
-    await navigator.clipboard.writeText(`${window.location.origin}/tasks/${taskNumber}`);
+    await copyTaskLink(taskNumber);
     setCopied(true);
   };
 

@@ -130,7 +130,6 @@ export function Column({
   projectNames,
   types,
   movingTasks,
-  onMove,
   selected,
   onToggleSelected,
   onSelectAll,
@@ -153,7 +152,6 @@ export function Column({
   projectNames: ReadonlyMap<string, string>;
   types: ReadonlyMap<string, TaskTypeResponse>;
   movingTasks: ReadonlySet<number>;
-  onMove: (task: TaskResponse, stageId: string) => void;
   selected: Selection;
   onToggleSelected: (number: number) => void;
   onSelectAll: (numbers: readonly number[]) => void;
@@ -296,7 +294,6 @@ export function Column({
                 projectName={task.projectId ? (projectNames.get(task.projectId) ?? null) : null}
                 stages={stages}
                 moving={movingTasks.has(task.number)}
-                onMove={onMove}
                 selected={selected.has(task.number)}
                 onToggleSelected={onToggleSelected}
                 meId={meId}
