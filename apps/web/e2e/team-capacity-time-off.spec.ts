@@ -10,8 +10,20 @@ import { createPerson, getJson, logIn, postJson, postTask, seed } from './suppor
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/team-capacity-time-off/${name}.png`, import.meta.url));
 
+/** A person's week as `PUT /users/:id/work-schedule` takes it; a day off has no hours. */
+type WorkWeek = {
+  days: {
+    weekday: string;
+    workMinutes: number;
+    startsAt: string | null;
+    endsAt: string | null;
+    lunchStartsAt: null;
+    lunchEndsAt: null;
+  }[];
+};
+
 /** One hour every day, so the week holds 7 h whichever week the run falls in. */
-const hourEveryDay = {
+const hourEveryDay: WorkWeek = {
   days: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map(
     (weekday) => ({
       weekday,
@@ -25,7 +37,7 @@ const hourEveryDay = {
 };
 
 /** Eight and a half hours Monday to Friday: long hours, "25h30", beside the dates. */
-const eightAndHalfWeekdays = {
+const eightAndHalfWeekdays: WorkWeek = {
   days: hourEveryDay.days.map((day) =>
     ['saturday', 'sunday'].includes(day.weekday)
       ? { ...day, workMinutes: 0, startsAt: null, endsAt: null }
@@ -39,7 +51,7 @@ async function newPerson(
   page: Page,
   name: string,
   stamp: string,
-  schedule = hourEveryDay,
+  schedule: WorkWeek = hourEveryDay,
 ): Promise<Person> {
   const person = await createPerson<Person>(page, {
     username: `${name.toLowerCase().replaceAll(' ', '-')}-${stamp}`,
