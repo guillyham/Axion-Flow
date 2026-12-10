@@ -11,7 +11,6 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client } from 'pg';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { createDb, type Db } from './client.js';
-import { insertBuiltInProfiles } from './permission-profiles.js';
 import { retiredChainFolder } from './retired-chain.js';
 import {
   boards,
@@ -156,9 +155,22 @@ async function fillCompany(): Promise<void> {
   await db
     .insert(companies)
     .values({ id: ids.company, name: 'Agência Fluxo', timezone: 'America/Sao_Paulo' });
-  const profiles = await insertBuiltInProfiles(db, ids.company, now);
-  // Plain SQL rather than the users schema: the database stops at 0011, and the schema of today
-  // names columns (such as is_password_change_required) that a later migration added.
+  // Plain SQL rather than today's schema, here and for the users: the database stops at 0011, and
+  // today's schema names columns that later migrations added (permission_profiles.has_reaches,
+  // users.is_password_change_required).
+  const profiles = { admin: newId(), member: newId() };
+  await connection.query(
+    `INSERT INTO permission_profiles
+       (id, company_id, name, description, built_in_role, created_at, updated_at)
+     VALUES ($1, $3, 'Administrador (P.O.)', 'Pode tudo', 'admin', $4, $4),
+            ($2, $3, 'Membro', 'Faz as tarefas', 'member', $4, $4)`,
+    [profiles.admin, profiles.member, ids.company, now],
+  );
+  await connection.query(
+    `INSERT INTO permission_profile_grants (profile_id, company_id, permission_key, created_at)
+     VALUES ($1, $2, 'tasks.create', $3)`,
+    [profiles.member, ids.company, now],
+  );
   await connection.query(
     `INSERT INTO users (id, company_id, username, name, role, profile_id, created_at, updated_at)
      VALUES ($1, $2, 'ana', 'Ana Souza', 'admin', $3, $6, $6),
