@@ -103,6 +103,22 @@ export function textCursorKey(cursor: Cursor): string {
 }
 
 /**
+ * The sort key of a cursor handed out by a list sorted by several values at once, which the key
+ * carries as JSON text (`JSON.stringify` of what `schema` reads). A cursor whose key is not such
+ * text was not handed out by that list → `AppError('validation', 400)`.
+ */
+export function compositeCursorKey<Key>(cursor: Cursor, schema: z.ZodType<Key>): Key {
+  if (typeof cursor.key !== 'string') throw invalidCursor();
+  try {
+    const parsed = schema.safeParse(JSON.parse(cursor.key));
+    if (parsed.success) return parsed.data;
+  } catch {
+    // Not JSON: refused below.
+  }
+  throw invalidCursor();
+}
+
+/**
  * Reads `limit` and `cursor` from a query, raw or already checked by the route's schema; other
  * keys are ignored. A bad limit or a cursor we did not hand out → `AppError('validation', 400)`.
  */

@@ -9,7 +9,7 @@ import { shortDate } from '../time/dateText.js';
 
 export type EuListTab = 'mine' | 'created' | 'follow';
 export type Situation = 'open' | 'delivered' | 'all';
-export type SortOrder = 'priority' | 'due' | 'recent' | 'news';
+export type SortOrder = 'priority' | 'stage' | 'due' | 'recent' | 'news';
 
 /** The order each sub-tab starts with (eu.dc.html: "Por prioridade", "Mais recentes", …). */
 export const DEFAULT_SORT: Record<EuListTab, SortOrder> = {
@@ -18,13 +18,19 @@ export const DEFAULT_SORT: Record<EuListTab, SortOrder> = {
   follow: 'news',
 };
 
+/** The orders that run one way only, so Crescente / Decrescente cannot turn them around. */
+export function runsOneWayOnly(sort: SortOrder): boolean {
+  return sort === 'priority' || sort === 'stage';
+}
+
 /**
  * The way each order runs until the person turns it around (Crescente / Decrescente): newest
  * first, the latest due date at the top (owner decision 2026-12-09: every order starts newer to
- * older). "Por prioridade" is the person's own order, which runs one way only, from their first.
+ * older). "Por prioridade" is the person's own order, which runs one way only, from their first;
+ * "Por etapa" follows the boards' stages, one way only too.
  */
 export function usualSortDirection(sort: SortOrder): SortDirection {
-  return sort === 'priority' ? 'asc' : 'desc';
+  return runsOneWayOnly(sort) ? 'asc' : 'desc';
 }
 
 /**
@@ -51,6 +57,11 @@ function byDueDate(a: TaskListRowResponse, b: TaskListRowResponse): number {
  * come first, in that order; tasks not in it follow by due date. The task whose play is running
  * (`runningTaskNumber`) is always first there, whatever the saved order says (owner's rule,
  * 2026-12-03): it is what the person is doing now.
+ *
+ * "Por etapa" (owner request 2026-12-10): the server sends the tasks grouped by stage, the groups
+ * in the boards' order. Each group keeps its place, and inside it the tasks follow the same rule
+ * as "Por prioridade": the running task leads its own stage, never the whole list, since it is
+ * still in that stage.
  */
 export function sortTasks(
   tasks: readonly TaskListRowResponse[],
@@ -60,14 +71,36 @@ export function sortTasks(
 ): TaskListRowResponse[] {
   const sorted = [...tasks];
   if (order === 'due') return sorted.sort(byDueDate);
+  if (order === 'priority') return byPriority(sorted, priorities, runningTaskNumber);
+  if (order === 'stage') {
+    return stageRuns(sorted).flatMap((run) => byPriority(run, priorities, runningTaskNumber));
+  }
   // The server sorts the newest created or changed first (`listOrderOf`); a row has no such dates.
-  if (order !== 'priority') return sorted;
+  return sorted;
+}
+
+function byPriority(
+  tasks: TaskListRowResponse[],
+  priorities: readonly number[],
+  runningTaskNumber: number | null,
+): TaskListRowResponse[] {
   const rank = (task: TaskListRowResponse) => {
     if (task.number === runningTaskNumber) return -1;
     const index = priorities.indexOf(task.number);
     return index === -1 ? priorities.length : index;
   };
-  return sorted.sort((a, b) => rank(a) - rank(b) || byDueDate(a, b));
+  return tasks.sort((a, b) => rank(a) - rank(b) || byDueDate(a, b));
+}
+
+/** The tasks cut where the stage changes: one run per stage, in the order they came. */
+function stageRuns(tasks: TaskListRowResponse[]): TaskListRowResponse[][] {
+  const runs: TaskListRowResponse[][] = [];
+  for (const task of tasks) {
+    const run = runs.at(-1);
+    if (run !== undefined && run[0]!.stageId === task.stageId) run.push(task);
+    else runs.push([task]);
+  }
+  return runs;
 }
 
 /** The local day a task is due, `YYYY-MM-DD`, or null. */
@@ -129,5 +162,6 @@ export function listOrderOf(sort: SortOrder | 'number', situation: Situation): T
   if (sort === 'number') return 'number';
   if (sort === 'recent') return 'newestCreated';
   if (sort === 'news') return 'newestUpdated';
+  if (sort === 'stage') return 'stage';
   return situation === 'delivered' ? 'newestInStage' : 'due';
 }

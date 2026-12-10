@@ -301,7 +301,10 @@ export type TaskMoveResponse = z.infer<typeof taskMoveResponse>;
 /**
  * How `GET /tasks` orders: by `position` (each stage's own order, the default), or the newest in
  * their stage first (`enteredStageAt`, then id, both descending): a done column, newest delivered
- * first.
+ * first. `stage` groups the tasks by their stage (Eu's "Por etapa", owner request 2026-12-10):
+ * every open stage before every done one, the boards as the app lists them (names A→Z, the highest
+ * sprint number first), each board's stages in its column order, and inside a stage the soonest
+ * due date first, undated last. It runs that one way only.
  */
 export const taskListOrders = [
   'position',
@@ -310,6 +313,7 @@ export const taskListOrders = [
   'newestUpdated',
   'due',
   'number',
+  'stage',
 ] as const;
 export type TaskListOrder = (typeof taskListOrders)[number];
 

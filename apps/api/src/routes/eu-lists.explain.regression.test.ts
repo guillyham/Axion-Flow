@@ -116,6 +116,13 @@ describe.each(['admin', 'member'] as const)('Eu as %s with an imported history',
     }
   });
 
+  test('Por etapa reads the open tasks only, as the other orders do', async () => {
+    const { user, open } = person();
+    const filters = `assignedTo=${user.id}&stageKind=open&search=&order=stage&limit=30`;
+    const read = await taskRowsReadBy(user, `/tasks/rows?${filters}`);
+    expect(read).toBeLessThanOrEqual(open.assignedOpen + ROWS_BEYOND_OPEN);
+  });
+
   test('the sub-tab badges count the open tasks without reading the delivered ones', async () => {
     const { user, open } = person();
     const counts = [

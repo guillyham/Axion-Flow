@@ -37,7 +37,7 @@ const EU_VIEW: ListViewSpec<EuView> = {
   choices: {
     tab: ['mine', 'created', 'follow', 'time', 'automations'],
     situation: ['open', 'delivered', 'all'],
-    sort: ['', 'priority', 'due', 'recent', 'news'],
+    sort: ['', 'priority', 'stage', 'due', 'recent', 'news'],
     direction: ['', 'asc', 'desc'],
   },
 };

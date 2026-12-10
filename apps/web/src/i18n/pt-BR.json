@@ -2017,6 +2017,7 @@
     "sort": {
       "label": "Ordenar",
       "priority": "Por prioridade",
+      "stage": "Por etapa",
       "due": "Data de entrega",
       "recent": "Mais recentes",
       "news": "Última novidade",
@@ -2073,6 +2074,8 @@
     "deliverTitle": "Entregar",
     "listHint": "Arraste pelo número para mudar a prioridade. A tarefa com play fica em primeiro até ser pausada. Clique no título para abrir em uma aba; o play numa tarefa pausa a que estiver rodando.",
     "listHintStays": "Arraste pelo número para mudar a prioridade. O play põe a tarefa em primeiro, e ela continua lá depois de pausada. Clique no título para abrir em uma aba; o play numa tarefa pausa a que estiver rodando.",
+    "listHintStage": "Cada tarefa aparece na etapa em que está, e dentro dela as suas prioridades vêm primeiro. A tarefa com play fica em primeiro na etapa até ser pausada. Clique no título para abrir em uma aba; o play numa tarefa pausa a que estiver rodando.",
+    "listHintStageStays": "Cada tarefa aparece na etapa em que está, e dentro dela as suas prioridades vêm primeiro. O play põe a tarefa em primeiro na etapa, e ela continua lá depois de pausada. Clique no título para abrir em uma aba; o play numa tarefa pausa a que estiver rodando.",
     "empty": "Nenhuma tarefa aqui.",
     "loading": "Carregando as tarefas…",
     "time": {

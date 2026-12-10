@@ -1,7 +1,8 @@
 // The bordered list of an Eu sub-tab (eu.html): column headings, one TaskRow per task and the
 // hint under them. In "Tarefas para mim", sorted by priority, the number is a drag handle
 // (pointer or keyboard: Space, arrows, Space) that reorders the person's priorities; rows that
-// change place otherwise (play, pause) slide there (useRowMoves.ts).
+// change place otherwise (play, pause) slide there (useRowMoves.ts). Sorted by stage ("Por
+// etapa"), the rows sit under a heading per stage (stageGroups.ts), numbered within it.
 import {
   closestCenter,
   DndContext,
@@ -19,10 +20,11 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TaskListPlaceholders } from './TaskListPlaceholders.js';
 import { TaskRow, type TaskRowProps } from './TaskRow.js';
+import type { StageGroup } from './stageGroups.js';
 import { useRowMoves } from './useRowMoves.js';
 
 export type RowData = Omit<
@@ -33,6 +35,7 @@ export type RowData = Omit<
 export function TaskList({
   label,
   rows,
+  groups = null,
   ranked,
   sortable,
   isLoading = false,
@@ -41,6 +44,8 @@ export function TaskList({
 }: {
   label: string;
   rows: RowData[];
+  /** "Por etapa": the same rows, under a heading per stage. */
+  groups?: StageGroup<RowData>[] | null;
   ranked: boolean;
   /** Whether dragging the number reorders the list. */
   sortable: boolean;
@@ -90,7 +95,9 @@ export function TaskList({
       </div>
       {isLoading && <TaskListPlaceholders />}
       {!isLoading && rows.length === 0 && <p className="eu-list__empty">{t('eu.empty')}</p>}
-      {sortable ? (
+      {groups !== null ? (
+        groups.map((group) => <StageGroupRows key={group.stageId} group={group} ranked={ranked} />)
+      ) : sortable ? (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={numbers} strategy={verticalListSortingStrategy}>
             {rows.map((row, index) => (
@@ -108,7 +115,39 @@ export function TaskList({
           <TaskRow key={row.task.number} {...row} position={index + 1} ranked={ranked} />
         ))
       )}
-      <p className="eu-list__hint">{t(playStaysFirst ? 'eu.listHintStays' : 'eu.listHint')}</p>
+      <p className="eu-list__hint">{t(listHintKey(groups !== null, playStaysFirst))}</p>
+    </div>
+  );
+}
+
+function listHintKey(isByStage: boolean, playStaysFirst: boolean): string {
+  if (isByStage) return playStaysFirst ? 'eu.listHintStageStays' : 'eu.listHintStage';
+  return playStaysFirst ? 'eu.listHintStays' : 'eu.listHint';
+}
+
+/** One stage's heading and its rows: a list of its own, named by the heading. */
+function StageGroupRows({ group, ranked }: { group: StageGroup<RowData>; ranked: boolean }) {
+  const headingId = useId();
+  return (
+    <div role="listitem" className="eu-group">
+      <div
+        id={headingId}
+        className="eu-group__head"
+        data-behaviour={group.timeBehaviour ?? undefined}
+      >
+        <span className="eu-stage__dot" aria-hidden="true" />
+        {group.stageName === null ? (
+          <span className="skeleton eu-group__placeholder" aria-hidden="true" />
+        ) : (
+          <span className="eu-group__name">{group.stageName}</span>
+        )}
+        {group.boardName !== null && <span className="eu-group__board">· {group.boardName}</span>}
+      </div>
+      <div role="list" aria-labelledby={headingId}>
+        {group.rows.map((row, index) => (
+          <TaskRow key={row.task.number} {...row} position={index + 1} ranked={ranked} />
+        ))}
+      </div>
     </div>
   );
 }

@@ -44,13 +44,20 @@ import {
   type AnyColumn,
   type SQL,
 } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { alias, type PgSelect } from 'drizzle-orm/pg-core';
 import {
   numericCursorKey,
   textCursorKey,
   type Cursor,
   type PageRequest,
 } from '../http/pagination.js';
+import {
+  rankedStages,
+  rankOfStage,
+  stageOfCursor,
+  stageSortKey,
+  type RankedStages,
+} from './task-stage-order.js';
 
 // Both conditions below are `IN (subquery)` on purpose: PostgreSQL can then start from the small side
 // (a board's few stages, a person's assignments) and read only the tasks they lead to. A
@@ -295,13 +302,8 @@ export type TaskPageRequest = PageRequest & {
 
 /** One page of the tasks the actor sees (and one row more, to tell whether a page follows). */
 export function taskPageQuery(db: Db, actor: Actor, page: TaskPageRequest) {
-  const { where, orderBy } = taskPageShape(db, actor, page);
-  return db
-    .select()
-    .from(tasks)
-    .where(where)
-    .orderBy(...orderBy)
-    .limit(page.limit + 1);
+  const query = db.select(getTableColumns(tasks)).from(tasks).$dynamic();
+  return pageOfTasks(query, taskPageShape(db, actor, page), page.limit);
 }
 
 /**
@@ -317,13 +319,8 @@ export type TaskCardRow = Omit<typeof tasks.$inferSelect, 'description'>;
 
 /** `taskPageQuery` for the board's cards (`GET /tasks/cards`): the same page, without descriptions. */
 export function taskCardPageQuery(db: Db, actor: Actor, page: TaskPageRequest) {
-  const { where, orderBy } = taskPageShape(db, actor, page);
-  return db
-    .select(taskCardColumns())
-    .from(tasks)
-    .where(where)
-    .orderBy(...orderBy)
-    .limit(page.limit + 1);
+  const query = db.select(taskCardColumns()).from(tasks).$dynamic();
+  return pageOfTasks(query, taskPageShape(db, actor, page), page.limit);
 }
 
 /**
@@ -379,13 +376,8 @@ export async function taskRowPageQuery(
   actor: Actor,
   page: TaskPageRequest,
 ): Promise<TaskListRow[]> {
-  const { where, orderBy } = taskPageShape(db, actor, page);
-  return db
-    .select(taskRowColumns(page.order))
-    .from(tasks)
-    .where(where)
-    .orderBy(...orderBy)
-    .limit(page.limit + 1);
+  const query = db.select(taskRowColumns(page.order)).from(tasks).$dynamic();
+  return pageOfTasks(query, taskPageShape(db, actor, page), page.limit);
 }
 
 /** `taskPageSortKey` for a list row: the same cursor a card of the same task gives. */
@@ -395,13 +387,28 @@ export function taskRowSortKey(row: TaskListRow, order: TaskListOrder): string |
     return row.desiredDueAt === null ? NO_DUE_DATE_KEY : row.desiredDueAt.getTime();
   if (order === 'newestInStage') return row.enteredStageAt.getTime();
   if (order === 'newestCreated' || order === 'newestUpdated') return row.sortedAt!.getTime();
+  if (order === 'stage') return stageSortKey(row.stageId, row.desiredDueAt?.getTime() ?? null);
   return row.position!;
 }
 
-/** Which tasks a page holds and in what order, whichever columns are read. */
-function taskPageShape(db: Db, actor: Actor, page: TaskPageRequest) {
-  const direction = page.direction ?? usualTaskListDirection(page.order);
-  const { orderBy, afterCursor } = taskPageOrdering(page.order, direction, page.cursor);
+/**
+ * Which tasks a page holds and in what order, whichever columns are read. In stage order the
+ * tasks are joined to the ranking of their stages (`stageRanks`, task-stage-order.ts).
+ */
+type TaskPageShape = { where: SQL | undefined; orderBy: SQL[]; stageRanks: RankedStages | null };
+
+function taskPageShape(db: Db, actor: Actor, page: TaskPageRequest): TaskPageShape {
+  const { orderBy, afterCursor, stageRanks } =
+    page.order === 'stage'
+      ? stageOrdering(db, actor, page.cursor)
+      : {
+          ...taskPageOrdering(
+            page.order,
+            page.direction ?? usualTaskListDirection(page.order),
+            page.cursor,
+          ),
+          stageRanks: null,
+        };
   const where = and(
     visibleTasks(db, actor),
     page.boardId === undefined ? undefined : eq(tasks.boardId, page.boardId),
@@ -409,7 +416,46 @@ function taskPageShape(db: Db, actor: Actor, page: TaskPageRequest) {
     ...taskFilterConditions(db, page.filters, page.boardId),
     afterCursor,
   );
-  return { where, orderBy };
+  return { where, orderBy, stageRanks };
+}
+
+/** A page of `query` (rows of `tasks`) in the shape's order, and one row more. */
+function pageOfTasks<Query extends PgSelect>(query: Query, shape: TaskPageShape, limit: number) {
+  if (shape.stageRanks !== null) {
+    query.innerJoin(shape.stageRanks, eq(shape.stageRanks.stageId, tasks.stageId));
+  }
+  return query
+    .where(shape.where)
+    .orderBy(...shape.orderBy)
+    .limit(limit + 1);
+}
+
+/**
+ * Grouped by stage (`order=stage`), the groups in the order of task-stage-order.ts, then the
+ * soonest due date first inside a stage, undated last; the id breaks ties. One way only: the
+ * groups always follow the boards. The cursor carries the last task's stage, so the next page
+ * starts after that stage's rank as it stands then.
+ */
+function stageOrdering(
+  db: Db,
+  actor: Actor,
+  cursor: Cursor | null,
+): { orderBy: SQL[]; afterCursor: SQL | undefined; stageRanks: RankedStages } {
+  const stageRanks = rankedStages(db, actor, 'stage_ranks');
+  const orderBy = [
+    asc(sql`${stageRanks.stageRank}`),
+    asc(sql`${tasks.desiredDueAt} is null`),
+    asc(tasks.desiredDueAt),
+    asc(tasks.id),
+  ];
+  if (cursor === null) return { orderBy, afterCursor: undefined, stageRanks };
+  const { stageId, desiredDueAt } = stageOfCursor(cursor);
+  const dueCursor = { key: desiredDueAt ?? NO_DUE_DATE_KEY, id: cursor.id };
+  const afterCursor = or(
+    sql`${stageRanks.stageRank} > ${rankOfStage(db, actor, stageId)}`,
+    and(eq(tasks.stageId, stageId), afterDueCursor(dueCursor, 'asc')),
+  );
+  return { orderBy, afterCursor, stageRanks };
 }
 
 const NO_DUE_DATE_KEY = Date.parse('9999-12-31T00:00:00Z');
@@ -417,7 +463,7 @@ const NO_DUE_DATE_KEY = Date.parse('9999-12-31T00:00:00Z');
 /** What a page's cursor is made of: a full task and a card both carry it. */
 type TaskSortFields = Pick<
   TaskResponse,
-  'number' | 'desiredDueAt' | 'createdAt' | 'updatedAt' | 'enteredStageAt' | 'position'
+  'number' | 'desiredDueAt' | 'createdAt' | 'updatedAt' | 'enteredStageAt' | 'position' | 'stageId'
 >;
 
 /**
@@ -505,6 +551,12 @@ export function taskPageSortKey(task: TaskSortFields, order: TaskListOrder): str
   if (order === 'newestCreated') return Date.parse(task.createdAt);
   if (order === 'newestUpdated') return Date.parse(task.updatedAt);
   if (order === 'newestInStage') return Date.parse(task.enteredStageAt);
+  if (order === 'stage') {
+    return stageSortKey(
+      task.stageId,
+      task.desiredDueAt === null ? null : Date.parse(task.desiredDueAt),
+    );
+  }
   return task.position;
 }
 
