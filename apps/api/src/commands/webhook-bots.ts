@@ -23,7 +23,16 @@ import {
   type Db,
   type Tx,
 } from '@rr/db';
-import { AppError, can, type Actor } from '@rr/shared';
+import {
+  AppError,
+  canSomewhere,
+  isWithinReach,
+  reachOf,
+  REACHES,
+  type Actor,
+  type PermissionHolder,
+  type PermissionKey,
+} from '@rr/shared';
 import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
 import { isAdministrator, permissionsOf } from './permissions.js';
 import { userActor } from './users.js';
@@ -57,12 +66,30 @@ function activeBots(db: Queryable, actor: Actor, id?: string): Promise<Bot[]> {
     .limit(100);
 }
 
+/**
+ * Whether `holder` has `key` on at least as many things as the bot has it: on at all, and for a
+ * key with reaches, at a reach no narrower than the bot's ("os que administra" is narrower than
+ * "todos"). A plain `can` with no target answers false for every narrow reach.
+ */
+function holdsAtLeastAsWideAs(
+  holder: PermissionHolder,
+  botHolder: PermissionHolder,
+  key: PermissionKey,
+): boolean {
+  if (!canSomewhere(holder, key)) return false;
+  if (REACHES[key] === undefined) return true;
+  const botReach = reachOf(botHolder, key);
+  const reach = reachOf(holder, key);
+  return botReach === null || (reach !== null && isWithinReach(botReach, reach, key));
+}
+
 /** Whether a person who is not an administrator sees at least as much as the bot does. */
 async function seesAtLeastAsMuchAs(db: Queryable, actor: Actor, bot: Bot): Promise<boolean> {
   const botHolder = await permissionsOfUser(db, bot.companyId, bot.id);
   if (!botHolder || botHolder.isAdministrator) return false;
   const holder = await permissionsOf(db, actor);
-  if (!botHolder.permissions.every((key) => can(holder, key))) return false;
+  if (!botHolder.permissions.every((key) => holdsAtLeastAsWideAs(holder, botHolder, key)))
+    return false;
   const asBot = userActor(bot);
   // Every id the bot sees, less those the person sees; the bot itself is no secret to them.
   const broader = VISIBLE_IDS.map(

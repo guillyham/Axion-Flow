@@ -161,3 +161,65 @@ test('the webhook bot picker lists only the bots the person may pick', async () 
     expect.arrayContaining([broad.id, narrow.id]),
   );
 });
+
+/** A person and a bot, each on a profile of its own: webhooks plus the board line at `reach`. */
+async function onProfileWith(
+  who: 'person' | 'bot',
+  reach: 'administered' | 'all' | null,
+  name: string,
+) {
+  const profile = await request('POST', '/permission-profiles', adminCookie, {
+    name: `${name} ${Math.random()}`,
+    grants:
+      reach === null ? ['integrations.webhooks'] : ['integrations.webhooks', 'boards.edit_stages'],
+    ...(reach === null ? {} : { reaches: { 'boards.edit_stages': reach } }),
+  });
+  expect(profile.statusCode, profile.body).toBe(201);
+  if (who === 'bot') return newBot(name, { profileId: profile.json().id });
+  const person = await createTestUser(t.db, admin, { role: 'member' });
+  const bound = await request('PATCH', `/users/${person.id}`, adminCookie, {
+    profileId: profile.json().id,
+  });
+  expect(bound.statusCode, bound.body).toBe(200);
+  return { cookie: await loginAs(t.app, person) };
+}
+
+test('a bot whose profile has a board line at os que administra is pickable by someone with at least that reach', async () => {
+  const bot = (await onProfileWith('bot', 'administered', 'Robô de quadros')) as { id: string };
+  const sameReach = (await onProfileWith('person', 'administered', 'Mesmo alcance')) as {
+    cookie: string;
+  };
+  const wider = (await onProfileWith('person', 'all', 'Alcance maior')) as { cookie: string };
+
+  for (const { cookie } of [sameReach, wider]) {
+    const hook = await request('POST', '/integrations/webhooks', cookie, hookBody(bot.id));
+    expect(hook.statusCode, hook.body).toBe(201);
+  }
+});
+
+test('a bot with a board line the person lacks, or has at a narrower reach, is not pickable', async () => {
+  const administeredBot = (await onProfileWith('bot', 'administered', 'Robô estreito')) as {
+    id: string;
+  };
+  const allBot = (await onProfileWith('bot', 'all', 'Robô largo')) as { id: string };
+  const without = (await onProfileWith('person', null, 'Sem a linha')) as { cookie: string };
+  const narrower = (await onProfileWith('person', 'administered', 'Alcance menor')) as {
+    cookie: string;
+  };
+
+  const lacking = await request(
+    'POST',
+    '/integrations/webhooks',
+    without.cookie,
+    hookBody(administeredBot.id),
+  );
+  expect(lacking.statusCode).toBe(403);
+  const tooNarrow = await request(
+    'POST',
+    '/integrations/webhooks',
+    narrower.cookie,
+    hookBody(allBot.id),
+  );
+  expect(tooNarrow.statusCode).toBe(403);
+  expect(tooNarrow.json().error.details).toEqual({ reason: 'webhook_bot_sees_more' });
+});

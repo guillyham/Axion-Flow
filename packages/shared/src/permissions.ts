@@ -102,34 +102,52 @@ export const BUILT_IN_PROFILES: Readonly<
  * What each built-in profile grants when it is created. They reproduce what each role could do
  * before profiles existed, so nobody gained or lost anything when they arrived (plan, "Nothing
  * changes"). Switches whose feature does not exist yet get the default the team would expect.
- * Switches with a reach are stored without one, which reads as their widest: Editar, Excluir and Atribuir
- * tarefas reach every task and person (todas). Administrador is not listed: it has every key, always.
+ * A switch without a reach is stored without one, which reads as its widest: Editar, Excluir and
+ * Atribuir tarefas reach every task and person (todas). The board's settings, stages, members and
+ * rules start at "os que administra": a board admin has them on their boards, as they always
+ * have, and the company may now turn them off. Administrador is not listed: it has every key,
+ * always.
  */
-export const DEFAULT_GRANTS: Readonly<Record<Exclude<BuiltInRole, 'admin'>, PermissionKey[]>> = {
+const onBoardsTheyAdminister: Grant[] = [
+  { key: 'boards.edit_settings', reach: 'administered' },
+  { key: 'boards.edit_stages', reach: 'administered' },
+  { key: 'boards.manage_members', reach: 'administered' },
+  { key: 'boards.manage_rules', reach: 'administered' },
+];
+
+const withoutReach = (keys: PermissionKey[]): Grant[] => keys.map((key) => ({ key, reach: null }));
+
+export const DEFAULT_GRANTS: Readonly<Record<Exclude<BuiltInRole, 'admin'>, Grant[]>> = {
   manager: [
-    'boards.create',
-    'tasks.create',
-    'tasks.edit',
-    'tasks.delete',
-    'tasks.assign',
-    'tasks.reopen',
-    'tasks.move_outside_membership',
-    'time.adjust_own',
-    'time.justify_days',
-    'time.see_others',
-    'lists.teams',
-    'lists.clients_and_projects',
-    'reports.company',
+    ...withoutReach(['boards.create']),
+    ...onBoardsTheyAdminister,
+    ...withoutReach([
+      'tasks.create',
+      'tasks.edit',
+      'tasks.delete',
+      'tasks.assign',
+      'tasks.reopen',
+      'tasks.move_outside_membership',
+      'time.adjust_own',
+      'time.justify_days',
+      'time.see_others',
+      'lists.teams',
+      'lists.clients_and_projects',
+      'reports.company',
+    ]),
   ],
   member: [
-    'tasks.create',
-    'tasks.edit',
-    'tasks.delete',
-    'tasks.assign',
-    'tasks.reopen',
-    'tasks.move_outside_membership',
-    'time.adjust_own',
-    'time.justify_days',
+    ...onBoardsTheyAdminister,
+    ...withoutReach([
+      'tasks.create',
+      'tasks.edit',
+      'tasks.delete',
+      'tasks.assign',
+      'tasks.reopen',
+      'tasks.move_outside_membership',
+      'time.adjust_own',
+      'time.justify_days',
+    ]),
   ],
   guest: [],
 };
@@ -157,17 +175,16 @@ export const SETUP_ACCOUNT_PERMISSIONS: readonly PermissionKey[] = [
 ];
 
 /**
- * Switches a board's own admins have on that board even when their profile does not (§23): its
- * settings, stages, members and rules. Never anything outside the board.
+ * The board switches the board's own screens ask about (`allowedBoardActions`): its settings,
+ * stages, members and rules. Whether someone has them on a board comes from their profile only
+ * (`can`, at "os que administra" or "todos"), never from being the board's admin alone.
  */
-export const BOARD_ADMIN_PERMISSIONS = [
+export const BOARD_ACTION_PERMISSIONS = [
   'boards.edit_settings',
   'boards.edit_stages',
   'boards.manage_members',
   'boards.manage_rules',
 ] as const satisfies readonly PermissionKey[];
-
-const boardAdminKeys: readonly PermissionKey[] = BOARD_ADMIN_PERMISSIONS;
 
 /**
  * How far a switch reaches (the "reach" of a permission): on what the action may happen. Narrowest
@@ -219,14 +236,10 @@ export type PermissionTarget = {
 /**
  * The switches a new profile starts with when none are chosen ("+ Novo perfil"): a board's
  * settings, stages, members and rules on the boards the person administers, as board admins have
- * always had them. The conversion to reaches gives them to every profile that lacked them too.
+ * always had them (the same four `DEFAULT_GRANTS` give Gestor and Membro). The conversion to
+ * reaches gives them to every profile that lacked them too.
  */
-export const NEW_PROFILE_GRANTS: readonly Grant[] = [
-  { key: 'boards.edit_settings', reach: 'administered' },
-  { key: 'boards.edit_stages', reach: 'administered' },
-  { key: 'boards.manage_members', reach: 'administered' },
-  { key: 'boards.manage_rules', reach: 'administered' },
-];
+export const NEW_PROFILE_GRANTS: readonly Grant[] = onBoardsTheyAdminister;
 
 /**
  * Switches that reaches replace (docs/permissions.md): Editar tarefas and Atribuir take over the
@@ -299,9 +312,7 @@ export function can(
   target: PermissionTarget = {},
 ): boolean {
   if (holder.isAdministrator) return true;
-  if (!holder.permissions.includes(key)) {
-    return target.isBoardAdmin === true && boardAdminKeys.includes(key);
-  }
+  if (!holder.permissions.includes(key)) return false;
   const reach = reachOf(holder, key);
   if (reach === null || reach === 'all') return true;
   if (reach === 'administered') return target.isBoardAdmin === true;

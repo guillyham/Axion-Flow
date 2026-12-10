@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BOARD_ADMIN_PERMISSIONS } from '../permissions.js';
+import { BOARD_ACTION_PERMISSIONS } from '../permissions.js';
 import { hasAnyField, idInput, isoDateTime, nameInput, NO_FIELDS_MESSAGE } from './common.js';
 import { dayInput } from './time.js';
 
@@ -98,10 +98,10 @@ export const boardDetailResponse = boardResponse.extend({
    */
   organizeOrder: z.array(z.string()),
   /**
-   * `GET /boards/:id` only: the board switches (`BOARD_ADMIN_PERMISSIONS`) the viewer has on this
+   * `GET /boards/:id` only: the board switches (`BOARD_ACTION_PERMISSIONS`) the viewer has on this
    * board, from their profile or as one of its admins (spec §23), so the screen hides the rest.
    */
-  allowedBoardActions: z.array(z.enum(BOARD_ADMIN_PERMISSIONS)).optional(),
+  allowedBoardActions: z.array(z.enum(BOARD_ACTION_PERMISSIONS)).optional(),
 });
 export type BoardDetailResponse = z.infer<typeof boardDetailResponse>;
 

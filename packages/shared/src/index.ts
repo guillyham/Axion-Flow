@@ -573,7 +573,7 @@ export {
 } from './schemas/search.js';
 export type { SearchResponse, SearchTaskResponse } from './schemas/search.js';
 export {
-  BOARD_ADMIN_PERMISSIONS,
+  BOARD_ACTION_PERMISSIONS,
   BUILT_IN_PROFILES,
   builtInRoles,
   can,

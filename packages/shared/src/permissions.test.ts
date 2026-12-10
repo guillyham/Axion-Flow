@@ -1,5 +1,5 @@
 import {
-  BOARD_ADMIN_PERMISSIONS,
+  BOARD_ACTION_PERMISSIONS,
   can,
   DEFAULT_GRANTS,
   expandPermissions,
@@ -27,7 +27,7 @@ test('keys are readable English: area.action in snake_case', () => {
 });
 
 test('a profile may do what it grants and nothing else', () => {
-  const member = { isAdministrator: false, permissions: DEFAULT_GRANTS.member, reaches: {} };
+  const member = holding(DEFAULT_GRANTS.member.map((grant) => grant.key));
   expect(can(member, 'tasks.create')).toBe(true);
   expect(can(member, 'boards.create')).toBe(false);
   expect(can(nobody, 'tasks.create')).toBe(false);
@@ -39,13 +39,25 @@ test('Administrador may do everything, keys added later included', () => {
   expect(expandPermissions(administrator)).toEqual([...permissionKeyList]);
 });
 
-test("a board admin has the board's settings, stages, members and rules on that board only", () => {
-  for (const key of BOARD_ADMIN_PERMISSIONS) {
-    expect(can(nobody, key, { isBoardAdmin: true })).toBe(true);
-    expect(can(nobody, key, { isBoardAdmin: false })).toBe(false);
+test('a board admin has a board line only when their profile has it on (the company can take it away)', () => {
+  for (const key of BOARD_ACTION_PERMISSIONS) {
+    expect(can(nobody, key, { isBoardAdmin: true })).toBe(false);
+    const atAdministered = holding([key], { [key]: 'administered' });
+    expect(can(atAdministered, key, { isBoardAdmin: true })).toBe(true);
+    expect(can(atAdministered, key, { isBoardAdmin: false })).toBe(false);
   }
   expect(can(nobody, 'boards.create', { isBoardAdmin: true })).toBe(false);
   expect(can(nobody, 'boards.archive', { isBoardAdmin: true })).toBe(false);
+});
+
+test('Gestor and Membro start with the four board lines at os que administra; Convidado none', () => {
+  for (const role of ['manager', 'member'] as const) {
+    for (const key of BOARD_ACTION_PERMISSIONS) {
+      expect(DEFAULT_GRANTS[role]).toContainEqual({ key, reach: 'administered' });
+    }
+    expect(DEFAULT_GRANTS[role].some((grant) => grant.key === 'boards.archive')).toBe(false);
+  }
+  expect(DEFAULT_GRANTS.guest).toEqual([]);
 });
 
 test('service tokens never get people, time or integration switches', () => {
@@ -57,9 +69,10 @@ test('service tokens never get people, time or integration switches', () => {
 
 test('the guest profile grants nothing; members cannot manage the company lists', () => {
   expect(DEFAULT_GRANTS.guest).toEqual([]);
-  expect(DEFAULT_GRANTS.member.some((key) => key.startsWith('lists.'))).toBe(false);
-  expect(DEFAULT_GRANTS.manager).toContain('lists.teams');
-  expect(DEFAULT_GRANTS.manager).not.toContain('lists.tags');
+  const keysOf = (role: 'manager' | 'member') => DEFAULT_GRANTS[role].map((grant) => grant.key);
+  expect(keysOf('member').some((key) => key.startsWith('lists.'))).toBe(false);
+  expect(keysOf('manager')).toContain('lists.teams');
+  expect(keysOf('manager')).not.toContain('lists.tags');
 });
 
 const holding = (
@@ -76,7 +89,7 @@ test('Editar tarefas replaces working on one’s own tasks and editing others’
 
 test('Gestor and Membro edit and delete every task they see (no reach stored: the widest)', () => {
   for (const grants of [DEFAULT_GRANTS.manager, DEFAULT_GRANTS.member]) {
-    const holder = holding(grants);
+    const holder = holding(grants.map((grant) => grant.key));
     expect(reachOf(holder, 'tasks.edit')).toBe('all');
     expect(reachOf(holder, 'tasks.delete')).toBe('all');
   }

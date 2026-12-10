@@ -113,6 +113,16 @@ const portTable: { row: string; stored: string[]; expected: Grant[] }[] = [
     ],
   },
   {
+    row: 'some board switches on, some off: those on at todos, those off at os que administra',
+    stored: ['boards.edit_stages', 'boards.manage_rules'],
+    expected: [
+      { key: 'boards.edit_settings', reach: 'administered' },
+      { key: 'boards.edit_stages', reach: 'all' },
+      { key: 'boards.manage_members', reach: 'administered' },
+      { key: 'boards.manage_rules', reach: 'all' },
+    ],
+  },
+  {
     row: 'every board switch off: the four board-admin lines at os que administra, archive off',
     stored: [],
     expected: [...ADMINISTERED_BOARD_LINES],

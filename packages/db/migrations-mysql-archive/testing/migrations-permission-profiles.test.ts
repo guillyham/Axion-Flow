@@ -91,8 +91,8 @@ test('Gestor and Membro get the default grants; Administrador and Convidado have
       .filter((row) => row.built_in_role === role)
       .map((row) => row.permission_key)
       .sort();
-  expect(keysOf('manager')).toEqual([...DEFAULT_GRANTS.manager].sort());
-  expect(keysOf('member')).toEqual([...DEFAULT_GRANTS.member].sort());
+  expect(keysOf('manager')).toEqual(DEFAULT_GRANTS.manager.map((grant) => grant.key).sort());
+  expect(keysOf('member')).toEqual(DEFAULT_GRANTS.member.map((grant) => grant.key).sort());
   expect(keysOf('admin')).toEqual([]);
   expect(keysOf('guest')).toEqual([]);
 });

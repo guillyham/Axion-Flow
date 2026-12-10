@@ -90,18 +90,23 @@ test('report_permission_profiles shows the reach in words after the key', async 
   );
 });
 
-test('built-in profiles are written with no reach, so every switch keeps its widest', async () => {
+test('built-in profiles store a reach only for the board lines at os que administra', async () => {
   const otherCompany = newId();
   await db
     .insert(companies)
     .values({ id: otherCompany, name: 'Beta', timezone: 'UTC', createdAt: now, updatedAt: now });
   await insertBuiltInProfiles(db, otherCompany, now);
 
-  const rows = await db.execute<{ count: string }>(
-    sql`SELECT count(*) FROM permission_profile_grants WHERE company_id = ${otherCompany} AND reach IS NOT NULL`,
+  const rows = await db.execute<{ permission_key: string; reach: string }>(
+    sql`SELECT DISTINCT permission_key, reach FROM permission_profile_grants WHERE company_id = ${otherCompany} AND reach IS NOT NULL ORDER BY permission_key`,
   );
 
-  expect(Number(rows.rows[0]?.count)).toBe(0);
+  expect(rows.rows).toEqual([
+    { permission_key: 'boards.edit_settings', reach: 'administered' },
+    { permission_key: 'boards.edit_stages', reach: 'administered' },
+    { permission_key: 'boards.manage_members', reach: 'administered' },
+    { permission_key: 'boards.manage_rules', reach: 'administered' },
+  ]);
 });
 
 test('built-in profiles are written as already holding reaches, so the conversion skips them', async () => {

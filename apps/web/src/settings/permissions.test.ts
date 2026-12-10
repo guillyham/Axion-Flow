@@ -97,7 +97,11 @@ describe('settingsTabsFor', () => {
   );
 
   it('gives the default Gestor the lists it may change: projects, clients and teams', () => {
-    expect(settingsTabsFor(me(DEFAULT_GRANTS.manager))).toEqual(['projects', 'clients', 'teams']);
+    expect(settingsTabsFor(me(DEFAULT_GRANTS.manager.map((grant) => grant.key)))).toEqual([
+      'projects',
+      'clients',
+      'teams',
+    ]);
   });
 
   it('shows Usuários and Perfis to someone who only binds people to profiles', () => {
@@ -107,7 +111,9 @@ describe('settingsTabsFor', () => {
 
 describe('canManageCompanySettings', () => {
   it('is false for someone with none of the panel’s switches, as the default Membro', () => {
-    expect(canManageCompanySettings(me(DEFAULT_GRANTS.member))).toBe(false);
+    expect(canManageCompanySettings(me(DEFAULT_GRANTS.member.map((grant) => grant.key)))).toBe(
+      false,
+    );
     expect(canManageCompanySettings(me(['lists.tags']))).toBe(true);
   });
 });

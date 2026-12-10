@@ -4,6 +4,7 @@ import {
   nameInput,
   BUILT_IN_PROFILES,
   permissionKeyList,
+  reachesByKey,
   type Actor,
   type BuiltInRole,
 } from '@rr/shared';
@@ -58,6 +59,7 @@ export const createCompany = defineCommand({
     const profileIds = await insertBuiltInProfiles(tx, company.id, ctx.now);
     for (const [role, profileId] of Object.entries(profileIds)) {
       const grants = defaultGrantsOf(role as BuiltInRole);
+      const reaches = reachesByKey(grants);
       io.emit({
         type: 'permission_profile.created',
         entityType: 'permission_profile',
@@ -65,7 +67,8 @@ export const createCompany = defineCommand({
         payload: {
           after: {
             ...BUILT_IN_PROFILES[role as BuiltInRole],
-            grants: role === 'admin' ? [...permissionKeyList] : [...grants],
+            grants: role === 'admin' ? [...permissionKeyList] : grants.map((grant) => grant.key),
+            ...(Object.keys(reaches).length === 0 ? {} : { reaches }),
             builtInRole: role as BuiltInRole,
           },
         },

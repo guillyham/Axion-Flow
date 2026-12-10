@@ -101,9 +101,20 @@ describe('preferences', () => {
         id: expect.any(String),
         name: 'Gestor',
         isAdministrator: false,
-        permissions: permissionKeyList.filter((key) => DEFAULT_GRANTS.manager.includes(key)),
+        permissions: permissionKeyList.filter((key) =>
+          DEFAULT_GRANTS.manager.some((grant) => grant.key === key),
+        ),
         // Stored without a reach, so at their widest.
-        reaches: { 'tasks.edit': 'all', 'tasks.delete': 'all', 'time.see_others': 'all' },
+        reaches: {
+          'boards.edit_settings': 'administered',
+          'boards.edit_stages': 'administered',
+          'boards.manage_members': 'administered',
+          'boards.manage_rules': 'administered',
+          'tasks.edit': 'all',
+          'tasks.assign': 'all',
+          'tasks.delete': 'all',
+          'time.see_others': 'all',
+        },
       },
       preferences: {
         theme: 'dark',

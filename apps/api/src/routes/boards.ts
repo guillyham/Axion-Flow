@@ -15,7 +15,7 @@ import {
   addBoardMemberBody,
   addedBoardMemberResponse,
   AppError,
-  BOARD_ADMIN_PERMISSIONS,
+  BOARD_ACTION_PERMISSIONS,
   boardDetailResponse,
   boardListItemResponse,
   boardMemberParams,
@@ -147,7 +147,7 @@ async function allowedActionsOn(
   boardId: string,
 ): Promise<NonNullable<BoardDetailResponse['allowedBoardActions']>> {
   const allowed: NonNullable<BoardDetailResponse['allowedBoardActions']> = [];
-  for (const permission of BOARD_ADMIN_PERMISSIONS) {
+  for (const permission of BOARD_ACTION_PERMISSIONS) {
     if (await actorCan(db, actor, permission, { boardId })) allowed.push(permission);
   }
   return allowed;

@@ -143,7 +143,7 @@ describe('the built-in profiles', () => {
   test('Administrador has every permission; the others their role’s defaults', async () => {
     expect((await builtIn('admin')).grants).toEqual([...permissionKeyList]);
     expect((await builtIn('manager')).grants).toEqual(
-      permissionKeyList.filter((key) => DEFAULT_GRANTS.manager.includes(key)),
+      permissionKeyList.filter((key) => DEFAULT_GRANTS.manager.some((grant) => grant.key === key)),
     );
     expect((await builtIn('guest')).grants).toEqual([]);
   });
@@ -177,9 +177,19 @@ test('/auth/me shows the person’s own profile and everything it allows', async
     id: (await builtIn('member')).id,
     name: 'Membro',
     isAdministrator: false,
-    permissions: permissionKeyList.filter((key) => DEFAULT_GRANTS.member.includes(key)),
+    permissions: permissionKeyList.filter((key) =>
+      DEFAULT_GRANTS.member.some((grant) => grant.key === key),
+    ),
     // Stored without a reach, so at its widest.
-    reaches: { 'tasks.edit': 'all', 'tasks.delete': 'all', 'tasks.assign': 'all' },
+    reaches: {
+      'boards.edit_settings': 'administered',
+      'boards.edit_stages': 'administered',
+      'boards.manage_members': 'administered',
+      'boards.manage_rules': 'administered',
+      'tasks.edit': 'all',
+      'tasks.delete': 'all',
+      'tasks.assign': 'all',
+    },
   });
   const administrator = (await ok('admin', 'GET', '/auth/me')).profile;
   expect(administrator.permissions).toEqual([...permissionKeyList]);

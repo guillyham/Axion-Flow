@@ -30,7 +30,7 @@ type Queryable = Db | Tx;
 export type BuiltInProfileIds = Record<BuiltInRole, string>;
 
 /** The grants a built-in profile is created with. Administrador has none: it has everything. */
-export function defaultGrantsOf(role: BuiltInRole): readonly string[] {
+export function defaultGrantsOf(role: BuiltInRole): readonly Grant[] {
   return role === 'admin' ? [] : DEFAULT_GRANTS[role];
 }
 
@@ -63,10 +63,11 @@ export async function insertBuiltInProfiles(
     const grants = defaultGrantsOf(role);
     if (grants.length > 0) {
       await db.insert(permissionProfileGrants).values(
-        grants.map((permissionKey) => ({
+        grants.map(({ key, reach }) => ({
           profileId: id,
           companyId,
-          permissionKey,
+          permissionKey: key,
+          reach,
           createdAt: now,
         })),
       );

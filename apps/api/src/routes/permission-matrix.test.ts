@@ -1,7 +1,7 @@
 // The permission matrix (spec §23, CLAUDE.md "Suites to grow"): every switch of the catalogue that
 // guards an action, against that action through REST. A person whose profile has every switch but
 // that one gets 403 naming it; with the switch on, the same request goes through. Board switches
-// are also tried as a board admin with no switch at all: on their own board they are allowed.
+// have their own block ("board lines"): at os que administra, todos, or off, as a board admin or not.
 //
 // A switch over a whole screen that is hidden without it (Relatórios › Personalizados, Webhooks)
 // answers 404, not 403: what the person cannot see does not exist for them (spec §11).
@@ -62,7 +62,11 @@ async function call(
   return { status: res.statusCode, body: res.body === '' ? null : res.json() };
 }
 
-async function asAdmin(method: 'POST' | 'PATCH' | 'PUT', path: string, payload: unknown) {
+async function asAdmin(
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
+  path: string,
+  payload?: unknown,
+) {
   const res = await call(adminCookie, method, path, payload);
   expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
   return res.body;
@@ -812,32 +816,133 @@ describe('tasks.assign × who is assigned', () => {
   });
 });
 
-describe('board admins, with no switch at all', () => {
-  const boardRows = rows.filter((row) =>
+// The board's settings, stages, members and rules, and archiving it, are lines of the profile
+// like any other. At "os que administra" they work on the boards the probe administers only; at
+// "todos" on every board it sees; off, not even as the board's admin (the company may take them
+// away). The rows above try each on `boardId` (a team board); here the probe is made its admin, or
+// not, to tell the two apart.
+describe('board lines × the boards one administers', () => {
+  const lines = rows.filter(({ permission }) =>
     [
       'boards.edit_settings',
       'boards.edit_stages',
       'boards.manage_members',
       'boards.manage_rules',
-    ].includes(row.permission),
+      'boards.archive',
+    ].includes(permission),
   );
+  // Archiving makes its own empty board, so it has no board to be an admin of before the call.
+  const onTheTeamBoard = lines.filter(({ permission }) => permission !== 'boards.archive');
 
-  beforeAll(async () => {
-    await asAdmin('POST', `/boards/${boardId}/members`, { userId: probe.id, isAdmin: true });
+  /** The probe is the team board's admin, or not on it at all (the teammate keeps it administered). */
+  const setProbeAdmin = async (isAdmin: boolean) => {
+    const board = await asAdmin('GET', `/boards/${boardId}`);
+    const memberIds: string[] = board.members.map((entry: { userId: string }) => entry.userId);
+    if (!memberIds.includes(teammate.id)) {
+      await asAdmin('POST', `/boards/${boardId}/members`, { userId: teammate.id, isAdmin: true });
+    }
+    const probeIsAdmin = board.members.some(
+      (entry: { userId: string; isAdmin: boolean }) => entry.userId === probe.id && entry.isAdmin,
+    );
+    if (probeIsAdmin === isAdmin) return;
+    if (memberIds.includes(probe.id))
+      await asAdmin('DELETE', `/boards/${boardId}/members/${probe.id}`);
+    if (isAdmin) {
+      await asAdmin('POST', `/boards/${boardId}/members`, { userId: probe.id, isAdmin: true });
+    }
+  };
+
+  describe.each(onTheTeamBoard)('$permission', ({ permission, action }) => {
+    test('at os que administra: allowed on their own board', async () => {
+      await setProbeAdmin(true);
+      await grantProbe(permissionKeyList, { [permission]: 'administered' });
+      const { method, path, payload } = await action();
+      const res = await call(probeCookie, method, path, payload);
+      expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    });
+
+    test('at os que administra: 403 naming the reach on a board they do not administer', async () => {
+      await setProbeAdmin(false);
+      await grantProbe(permissionKeyList, { [permission]: 'administered' });
+      const { method, path, payload } = await action();
+      const res = await call(probeCookie, method, path, payload);
+      expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(res.body.error.details).toEqual({ permission, reach: 'administered' });
+    });
+
+    test('at todos: allowed on a board they do not administer', async () => {
+      await setProbeAdmin(false);
+      await grantProbe(permissionKeyList, { [permission]: 'all' });
+      const { method, path, payload } = await action();
+      const res = await call(probeCookie, method, path, payload);
+      expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    });
+
+    test('off: 403 even as the board admin', async () => {
+      await setProbeAdmin(true);
+      await grantProbe(allBut(permission));
+      const { method, path, payload } = await action();
+      const res = await call(probeCookie, method, path, payload);
+      expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(res.body.error.details).toEqual({ permission });
+    });
   });
 
-  test.each(boardRows)('may $permission on their own board', async ({ action }) => {
-    await grantProbe([]);
-    const { method, path, payload } = await action();
-    const res = await call(probeCookie, method, path, payload);
-    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+  test('boards.archive at os que administra lets a board admin delete their empty board', async () => {
+    await grantProbe(permissionKeyList, { 'boards.archive': 'administered' });
+    const own = await asAdmin('POST', '/boards', { name: unique('Meu quadro'), teamIds: [teamId] });
+    await asAdmin('POST', `/boards/${own.id}/members`, { userId: probe.id, isAdmin: true });
+    const other = await asAdmin('POST', '/boards', { name: unique('Outro'), teamIds: [teamId] });
+
+    const refused = await call(probeCookie, 'DELETE', `/boards/${other.id}`);
+    expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+    expect(refused.body.error.details).toEqual({
+      permission: 'boards.archive',
+      reach: 'administered',
+    });
+    const deleted = await call(probeCookie, 'DELETE', `/boards/${own.id}`);
+    expect(deleted.status, JSON.stringify(deleted.body)).toBe(204);
+  });
+
+  test('boards.archive at todos deletes an empty board they do not administer', async () => {
+    await grantProbe(permissionKeyList, { 'boards.archive': 'all' });
+    const other = await asAdmin('POST', '/boards', { name: unique('Outro'), teamIds: [teamId] });
+    const res = await call(probeCookie, 'DELETE', `/boards/${other.id}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(204);
+  });
+
+  test('boards.archive off: 403 even for the admin of their own board', async () => {
+    await grantProbe(allBut('boards.archive'));
+    const own = await asAdmin('POST', '/boards', { name: unique('Meu quadro'), teamIds: [teamId] });
+    await asAdmin('POST', `/boards/${own.id}/members`, { userId: probe.id, isAdmin: true });
+    const res = await call(probeCookie, 'DELETE', `/boards/${own.id}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(403);
+    expect(res.body.error.details).toEqual({ permission: 'boards.archive' });
   });
 
   test('may not create boards: being a board admin adds nothing outside the board', async () => {
+    await setProbeAdmin(true);
     await grantProbe([]);
     const res = await call(probeCookie, 'POST', '/boards', { name: unique('Quadro') });
     expect(res.status).toBe(403);
     expect(res.body.error.details).toEqual({ permission: 'boards.create' });
+  });
+
+  test('allowedBoardActions lists the lines that hold on that board', async () => {
+    await setProbeAdmin(true);
+    await grantProbe(allBut('boards.edit_stages'), {
+      'boards.edit_settings': 'administered',
+      'boards.manage_members': 'all',
+    });
+    const asAdminOf = await call(probeCookie, 'GET', `/boards/${boardId}`);
+    expect(asAdminOf.body.allowedBoardActions.sort()).toEqual(
+      ['boards.edit_settings', 'boards.manage_members', 'boards.manage_rules'].sort(),
+    );
+    await setProbeAdmin(false);
+    const notAdmin = await call(probeCookie, 'GET', `/boards/${boardId}`);
+    expect(notAdmin.body.allowedBoardActions.sort()).toEqual(
+      ['boards.manage_members', 'boards.manage_rules'].sort(),
+    );
   });
 });
 
