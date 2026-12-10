@@ -89,6 +89,9 @@ function findProblemsInPage(): string[] {
     for (let parent = element.parentElement; parent; parent = parent.parentElement) {
       if (parent === document.body || parent === document.documentElement) return null;
       const style = getComputedStyle(parent);
+      // `display: contents` takes the element's box away, and with it any clipping: its overflow
+      // still computes to hidden, but there is nothing to cut with (the stacked task screen).
+      if (style.display === 'contents') continue;
       const containsFixed = style.transform !== 'none' || style.filter !== 'none';
       if (escaped && !containsFixed) continue;
       escaped = escaped || style.position === 'fixed';

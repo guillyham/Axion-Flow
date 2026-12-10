@@ -190,7 +190,13 @@ test('the ⋯ menu is the same on the task screen and the card; Copiar link copi
     boardId: seed.boardId,
     title,
   });
-  const MENU = ['Abrir em janela', 'Criar a partir desta', 'Copiar link', 'Apagar'];
+  const MENU = [
+    'Abrir em janela',
+    'Criar a partir desta',
+    'Copiar link',
+    'Compartilhar tarefa',
+    'Apagar',
+  ];
 
   await page.goto(`/tasks/${number}`);
   await tabScreen(page)

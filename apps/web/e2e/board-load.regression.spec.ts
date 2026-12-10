@@ -12,8 +12,12 @@ import { logIn, seed } from './support/session.js';
 const isTaskList = (request: Request) => {
   const path = new URL(request.url()).pathname;
   // Filter-option lookups contain metadata, never task pages; keep them out of the page budget.
+  // Eu reads its list from /tasks/rows (Eu speed, 2026-12-10).
   return (
-    path === '/api/v1/tasks' || path === '/api/v1/tasks/cards' || path === '/api/v1/tasks/count'
+    path === '/api/v1/tasks' ||
+    path === '/api/v1/tasks/cards' ||
+    path === '/api/v1/tasks/rows' ||
+    path === '/api/v1/tasks/count'
   );
 };
 

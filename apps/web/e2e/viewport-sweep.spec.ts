@@ -330,8 +330,9 @@ async function walkTheTask(walk: Walk, page: Page, taskNumber: number): Promise<
   await closeLayers(page);
 
   await walk.open('task-due-date-picker', async () => {
+    // "Entrega", not the header's "Entregar" (✓), which would deliver the task the walk returns to.
     await page
-      .getByRole('button', { name: /^Entrega/ })
+      .getByRole('button', { name: /^Entrega(?!r)/ })
       .first()
       .click();
     await expect(page.getByRole('dialog', { name: /^Escolher/ }).first()).toBeVisible();

@@ -1,7 +1,10 @@
-// Compartilhar tarefa (owner request 2026-12-09): Ana shares a task from its ⋯ menu and Márcio, in his
-// own browser, gets it at once as a tab that glows until he opens it, and a bell entry with her
-// note. Someone who cannot see the task becomes a follower, after Ana confirms. With reduced
-// motion the glow stays still.
+// Compartilhar tarefa (owner request 2026-12-09): Ana shares a task from its ⋯ menu and a colleague,
+// in their own browser, gets it at once as a tab that glows until they open it, and a bell entry
+// with her note. Someone who cannot see the task becomes a follower, after Ana confirms. With
+// reduced motion the glow stays still.
+//
+// Each test shares with a colleague it adds itself, never with the seed's Márcio: a share stays in
+// the person's tabs, and other specs check Márcio's tab strip while these run.
 import {
   expect,
   test,
@@ -9,7 +12,7 @@ import {
   type BrowserContextOptions,
   type Page,
 } from '@playwright/test';
-import { logIn, postTask, seed } from './support/session.js';
+import { createPerson, logIn, postJson, postTask, seed } from './support/session.js';
 
 async function signedIn(
   browser: Browser,
@@ -19,6 +22,21 @@ async function signedIn(
   const page = await (await browser.newContext(options)).newPage();
   await logIn(page, user);
   return page;
+}
+
+type Colleague = { id: string; username: string; password: string; name: string };
+
+/** A new member of the seed's board, so they see its tasks, for this test alone. */
+async function newColleague(ana: Page, purpose: string): Promise<Colleague> {
+  const suffix = `${purpose}-${Date.now().toString(36)}`;
+  const person = {
+    username: `compartilha-${suffix}`,
+    password: 'uma-senha-longa-e2e',
+    name: `Colega ${suffix}`,
+  };
+  const created = await createPerson<{ id: string }>(ana, { ...person, role: 'member' });
+  await postJson(ana, `/api/v1/boards/${seed.boardId}/members`, { userId: created.id });
+  return { ...person, id: created.id };
 }
 
 /** Marks every notification read, so the next one is the only unread one. */
@@ -36,15 +54,16 @@ async function openShare(page: Page, number: number) {
   return page.getByRole('dialog', { name: `Compartilhar a tarefa #${number}` });
 }
 
-test('Ana shares a task with Márcio: it opens in his tabs live, glowing, with her note', async ({
+test('Ana shares a task with a colleague: it opens in their tabs live, glowing, with her note', async ({
   browser,
 }) => {
   const ana = await signedIn(browser, seed.userA);
-  const marcio = await signedIn(browser, seed.userB);
-  await startWithNothingUnread(marcio);
-  await marcio.goto('/boards');
-  await expect(marcio.locator('.shell')).toHaveAttribute('data-live', 'live');
-  const bell = marcio.getByRole('banner').getByRole('button', { name: /^Notificações/ });
+  const colleague = await newColleague(ana, 'ao-vivo');
+  const colleaguePage = await signedIn(browser, colleague);
+  await startWithNothingUnread(colleaguePage);
+  await colleaguePage.goto('/boards');
+  await expect(colleaguePage.locator('.shell')).toHaveAttribute('data-live', 'live');
+  const bell = colleaguePage.getByRole('banner').getByRole('button', { name: /^Notificações/ });
 
   const task = await postTask<{ number: number }>(ana, {
     boardId: seed.boardId,
@@ -52,16 +71,16 @@ test('Ana shares a task with Márcio: it opens in his tabs live, glowing, with h
   });
   await ana.goto(`/tasks/${task.number}`);
   const panel = await openShare(ana, task.number);
-  await panel.getByRole('textbox', { name: 'Buscar pessoa' }).fill(seed.userB.name.split(' ')[0]!);
-  await panel.getByRole('checkbox', { name: seed.userB.name }).check();
+  await panel.getByRole('textbox', { name: 'Buscar pessoa' }).fill(colleague.name);
+  await panel.getByRole('checkbox', { name: colleague.name }).check();
   await panel.getByRole('textbox', { name: 'Recado' }).fill('Dá uma olhada antes da reunião');
   await panel.getByRole('button', { name: 'Compartilhar', exact: true }).click();
   await expect(ana.getByRole('status').filter({ hasText: 'Compartilhada com' })).toHaveText(
-    `Compartilhada com ${seed.userB.name}`,
+    `Compartilhada com ${colleague.name}`,
   );
 
   // Without a reload: the tab is there and glows, and the bell names Ana with her note.
-  const tab = tabOf(marcio, task.number);
+  const tab = tabOf(colleaguePage, task.number);
   await expect(tab).toHaveClass(/task-tab--shared/);
   await expect(tab.getByRole('link')).toHaveAttribute(
     'title',
@@ -70,22 +89,22 @@ test('Ana shares a task with Márcio: it opens in his tabs live, glowing, with h
   await expect(bell).toHaveAccessibleName('Notificações, 1 nova');
   await bell.click();
   await expect(
-    marcio.getByRole('dialog', { name: 'Notificações' }).getByRole('link', {
+    colleaguePage.getByRole('dialog', { name: 'Notificações' }).getByRole('link', {
       name: `${seed.userA.name} compartilhou #${task.number} com você: “Dá uma olhada antes da reunião”`,
     }),
   ).toBeVisible();
-  await marcio.keyboard.press('Escape');
+  await colleaguePage.keyboard.press('Escape');
 
   // Opening the tab ends the glow, and it stays ended after a reload.
   await tab.getByRole('link').click();
-  await expect(marcio).toHaveURL(new RegExp(`/tasks/${task.number}$`));
+  await expect(colleaguePage).toHaveURL(new RegExp(`/tasks/${task.number}$`));
   await expect(tab).not.toHaveClass(/task-tab--shared/);
-  await marcio.reload();
-  await expect(tabOf(marcio, task.number)).toBeVisible();
-  await expect(tabOf(marcio, task.number)).not.toHaveClass(/task-tab--shared/);
+  await colleaguePage.reload();
+  await expect(tabOf(colleaguePage, task.number)).toBeVisible();
+  await expect(tabOf(colleaguePage, task.number)).not.toHaveClass(/task-tab--shared/);
 
   await ana.close();
-  await marcio.close();
+  await colleaguePage.close();
 });
 
 test('sharing with someone who cannot see the task asks first, then makes them a follower', async ({
@@ -127,25 +146,23 @@ test('sharing with someone who cannot see the task asks first, then makes them a
 
 test('with reduced motion the shared tab’s outline stays still', async ({ browser }) => {
   const ana = await signedIn(browser, seed.userA);
+  const colleague = await newColleague(ana, 'sem-movimento');
   const task = await postTask<{ number: number }>(ana, {
     boardId: seed.boardId,
     title: 'Atualizar a planilha de férias',
   });
-  const people = await ana.request.get(`/api/v1/tasks/${task.number}/share-people`);
-  const { items } = (await people.json()) as { items: { id: string; name: string }[] };
-  const marcio = items.find((person) => person.name === seed.userB.name)!;
   const shared = await ana.request.post(`/api/v1/tasks/${task.number}/shares`, {
-    data: { userIds: [marcio.id] },
+    data: { userIds: [colleague.id] },
   });
   expect(shared.ok()).toBe(true);
 
-  const still = await signedIn(browser, seed.userB, { reducedMotion: 'reduce' });
+  const still = await signedIn(browser, colleague, { reducedMotion: 'reduce' });
   await still.goto('/boards');
   const stillTab = tabOf(still, task.number);
   await expect(stillTab).toHaveClass(/task-tab--shared/);
   await expect(stillTab).toHaveCSS('animation-name', 'none');
 
-  const moving = await signedIn(browser, seed.userB);
+  const moving = await signedIn(browser, colleague);
   await moving.goto('/boards');
   await expect(tabOf(moving, task.number)).toHaveCSS('animation-name', 'task-tab-shared');
 
