@@ -10,6 +10,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { parseTrialBootstrap } from './deployment-bootstrap.js';
+// @ts-expect-error: plain JavaScript run by the images before tsx exists; it has no types.
+import { withoutScripts } from '../../../deploy/docker/dependency-manifests.mjs';
 
 const root = new URL('../../../', import.meta.url);
 // Normalized to LF: a Windows checkout has CRLF line endings.
@@ -245,6 +247,40 @@ describe('images', () => {
       expect(manifest.devDependencies?.tsx).toBeUndefined();
     },
   );
+
+  // Regression (owner, 2026-12-10): adding one script line to a package.json reinstalled every
+  // dependency in all three images, about 3 GB of build cache per deploy.
+  describe('a script change never reinstalls the dependencies', () => {
+    const manifest = (scripts: Record<string, string>) =>
+      JSON.stringify({ name: '@rr/api', type: 'module', scripts, dependencies: { tsx: '4.0.0' } });
+
+    test('manifests that differ only in their scripts give the install the same input', () => {
+      const before = withoutScripts(manifest({ dev: 'tsx watch src/server.ts' }));
+      const after = withoutScripts(manifest({ dev: 'tsx watch src/server.ts', reimport: 'tsx x' }));
+      expect(after).toBe(before);
+      expect(JSON.parse(before)).toEqual({
+        name: '@rr/api',
+        type: 'module',
+        dependencies: { tsx: '4.0.0' },
+      });
+    });
+
+    test.each(['api', 'worker', 'web'] as const)(
+      'the %s image installs from the manifests without scripts',
+      (name) => {
+        const installStage = dockerfiles[name].slice(
+          0,
+          dockerfiles[name].search(/^RUN pnpm install/m),
+        );
+        expect(installStage).toMatch(/node \/tools\/dependency-manifests\.mjs \/manifests/);
+        expect(installStage).toMatch(/^COPY --from=manifests \/manifests\/ \.\/$/m);
+        // The install stage itself never reads a package.json straight from the project.
+        const stages = installStage.split(/^FROM /m);
+        const lastStage = stages[stages.length - 1]!;
+        expect(lastStage).not.toMatch(/^COPY [^\n]*package\.json/m);
+      },
+    );
+  });
 
   test('the API image includes the read-only spreadsheet role grant script', () => {
     expect(dockerfiles.api).toContain('packages/db/sql packages/db/sql');
