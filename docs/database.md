@@ -1158,8 +1158,9 @@ aconteceu. Boa para ver o que mais atrapalha e o que já foi resolvido. Os detal
 
 ### `report_activity_log` — uma linha por coisa feita na empresa
 
-O mesmo que Configurações › Log de atividades mostra aos administradores: o que foi feito na
-empresa, não o trabalho do dia a dia nas tarefas (esse fica em `report_task_history`). Entram
+O que Configurações › Log de atividades mostra aos administradores, e também o que a importação do
+Runrun.it trouxe, que a tela deixa de fora (aqui, `done_by` = "Importação do Runrun.it"; filtre por
+essa coluna para ver o mesmo que a tela): o que foi feito na empresa, não o trabalho do dia a dia nas tarefas (esse fica em `report_task_history`). Entram
 pessoas criadas, desativadas, reativadas, renomeadas ou apagadas, perfis dados a alguém, senhas
 redefinidas; perfis de permissão; equipes e quem entra ou sai delas (e como líder); tarefas
 apagadas; quadros, suas etapas e quem os vê; regras de colunas, tarefas encadeadas e automações;

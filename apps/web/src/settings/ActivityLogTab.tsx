@@ -5,7 +5,7 @@
 // either way, and filters by person, Ação and period. Paging, sorting and filtering are the
 // server's (`GET /activity-log`): production has hundreds of thousands of events.
 import {
-  activityLogActions,
+  activityLogScreenActions,
   ACTIVITY_LOG_SYSTEM_ACTOR,
   type ActivityLogAction,
   type ActivityLogQuery,
@@ -78,7 +78,7 @@ function ActivityLogFilters({
   ];
   const actionChoices: SelectChoice[] = [
     { value: '', label: t('activityLog.filters.allActions') },
-    ...activityLogActions.map((action) => ({
+    ...activityLogScreenActions.map((action) => ({
       value: action,
       label: t(`activityLog.actions.${action}`),
     })),

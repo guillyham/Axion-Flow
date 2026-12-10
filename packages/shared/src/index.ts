@@ -25,6 +25,7 @@ export {
   ACTIVITY_LOG_SYSTEM_ACTOR,
   activityLogActionOf,
   activityLogActions,
+  activityLogScreenActions,
   activityLogDescription,
   activityLogEntry,
   activityLogQuery,
