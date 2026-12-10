@@ -247,11 +247,25 @@ async function screenshots(page: Page, chain: Locator, name: string, type: strin
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await chain.getByRole('button', { name: `Opções de ${type}` }).click();
-    await expect(page.getByRole('menu', { name: `Opções de ${type}` })).toBeVisible();
-    await chain.screenshot({
+    const menu = page.getByRole('menu', { name: `Opções de ${type}` });
+    await expect(menu).toBeVisible();
+    // Below its button, never over the rows (owner report 2026-12-10).
+    const button = (await chain.getByRole('button', { name: `Opções de ${type}` }).boundingBox())!;
+    const list = (await menu.boundingBox())!;
+    expect(list.y).toBeGreaterThanOrEqual(button.y + button.height);
+    // The panel and the menu, whichever reaches further down.
+    const panel = (await chain.boundingBox())!;
+    const bottom = Math.max(panel.y + panel.height, list.y + list.height) + 8;
+    await page.screenshot({
       path: fileURLToPath(
         new URL(`./screenshots/chain-steps-${name}-${theme}.png`, import.meta.url),
       ),
+      clip: {
+        x: panel.x - 8,
+        y: panel.y - 8,
+        width: panel.width + 16,
+        height: bottom - panel.y + 8,
+      },
     });
     await page.keyboard.press('Escape');
   }

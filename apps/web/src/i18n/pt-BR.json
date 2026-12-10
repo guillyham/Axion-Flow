@@ -1217,6 +1217,7 @@
     "ongoing": "Contínua",
     "ongoingHint": "Sem horas: a tarefa nasce contínua",
     "ongoingShort": "contínua",
+    "noHours": "sem horas",
     "ongoingOf": "{{type}} é contínua: nasce sem horas",
     "moveUp": "Mover para cima",
     "moveDown": "Mover para baixo",

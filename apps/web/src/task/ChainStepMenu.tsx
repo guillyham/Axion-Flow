@@ -2,6 +2,9 @@
 // and remove/add stage", in the one-menu-per-step layout the owner picked): Contínua, Mover para
 // cima, Mover para baixo and Remover etapa, for this task only. The row itself stays as it was
 // (person, hours). The task a board rule creates first has only Contínua: it cannot move or go.
+// As the prototype's menus (task.dc.html): below its button, one line per item, the label on the
+// left and what it means, muted, on the right (owner report 2026-12-10: opening over the rows,
+// with Contínua on two indented lines, it did not look right).
 import { useTranslation } from 'react-i18next';
 import { Check, More } from '../components/icons.js';
 import { MenuItem, moveFocusWithArrows, useFixedMenu } from '../components/PopoverMenu.js';
@@ -27,7 +30,7 @@ export function ChainStepMenu({
   onEdit: (edit: StepEdit) => void;
 }) {
   const { t } = useTranslation();
-  const menu = useFixedMenu();
+  const menu = useFixedMenu({ alignment: 'end', belowOnly: true });
   const label = t('chain.stepOptions', { type: typeName });
 
   return (
@@ -61,15 +64,13 @@ export function ChainStepMenu({
             role="menuitemcheckbox"
             aria-checked={isOngoing}
             className="menu__item chain__ongoing-item"
+            title={t('chain.ongoingHint')}
             autoFocus
             onClick={() => menu.choose(() => onEdit({ kind: 'ongoing', isOngoing: !isOngoing }))}
           >
-            <span className="chain__ongoing-check" aria-hidden="true">
-              {isOngoing && <Check />}
-            </span>
-            <span>
-              {t('chain.ongoing')}
-              <span className="menu__hint">{t('chain.ongoingHint')}</span>
+            {t('chain.ongoing')}
+            <span className="chain__ongoing-mark" aria-hidden="true">
+              {isOngoing ? <Check /> : t('chain.noHours')}
             </span>
           </button>
           {canRemove && (

@@ -768,7 +768,7 @@ const stepMenu = (type: string) =>
 async function menuItems(type: string) {
   await click(stepMenu(type)!);
   return [...container.querySelectorAll<HTMLButtonElement>('[role="menu"] button')].map((item) => ({
-    name: item.childNodes[1]?.firstChild?.textContent ?? item.textContent,
+    name: item.firstChild!.textContent,
     disabled: item.disabled,
   }));
 }
@@ -931,4 +931,25 @@ test('once the rule has created its task, its steps are a record: no menu, nothi
   await show(noChainTask);
   expect(container.querySelector('.chain__step-menu-button')).toBeNull();
   expect(addStep()).toBeNull();
+});
+
+// Owner report 2026-12-10: the ⋯ menu "doesn't look quite right". As the prototype's menus: one
+// line per item, Contínua's meaning on its right ("sem horas", a check once it is on).
+test('Contínua is one line: "sem horas" on its right, a check once the step is Contínua', async () => {
+  const ongoing = planningWith([600, 90, null]);
+  ongoing.groups[0]!.rows[2] = { ...ongoing.groups[0]!.rows[2]!, isOngoing: true };
+  vi.mocked(api.taskPlanning).mockResolvedValue(ongoing);
+  await show(noChainTask);
+
+  await click(stepMenu('Revisar o código')!);
+  const off = container.querySelector('[role="menuitemcheckbox"]')!;
+  expect(off.getAttribute('aria-checked')).toBe('false');
+  expect(off.querySelector('.chain__ongoing-mark')!.textContent).toBe('sem horas');
+  expect(off.querySelector('.menu__hint')).toBeNull();
+  await click(stepMenu('Revisar o código')!);
+
+  await click(stepMenu('Testar funcionalidade - simples')!);
+  const on = container.querySelector('[role="menuitemcheckbox"]')!;
+  expect(on.getAttribute('aria-checked')).toBe('true');
+  expect(on.querySelector('.chain__ongoing-mark svg')).not.toBeNull();
 });

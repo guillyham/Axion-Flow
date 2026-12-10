@@ -2197,33 +2197,23 @@
 }
 
 .chain__step-menu-list {
-  min-width: 240px;
+  min-width: 210px;
 }
 
-.chain__ongoing-item {
-  height: auto;
-  min-height: 36px;
-  padding-top: var(--space-2);
-  padding-bottom: var(--space-2);
-}
-
-.chain__ongoing-item .menu__hint {
-  display: block;
+/* Contínua: the label, then on the right "sem horas" while off, a check while on. */
+.chain__ongoing-mark {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
   font-size: 12px;
   color: var(--color-text-muted);
 }
 
-.chain__ongoing-check {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.chain__ongoing-item[aria-checked='true'] .chain__ongoing-mark {
   color: var(--color-primary);
 }
 
-.chain__ongoing-check svg {
+.chain__ongoing-mark svg {
   width: 14px;
   height: 14px;
 }
