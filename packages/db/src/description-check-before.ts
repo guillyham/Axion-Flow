@@ -1,4 +1,4 @@
-// For the tests of migration 0007 only: `column_description_contains` as 0000_baseline.sql
+// For the tests of migration 0008 only: `column_description_contains` as 0000_baseline.sql
 // created it, under another name, so the tests can compare the faster one with it
 // (column-description-check.regression.test.ts, column-description-check.load.regression.test.ts).
 /** The function as 0000_baseline.sql created it, under another name. */

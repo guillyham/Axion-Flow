@@ -140,7 +140,9 @@ import type {
   TaskListOrder,
   TaskFollowerResponse,
   TaskFollowersResponse,
-  TeamOverviewResponse,
+  TeamOverviewCapacityResponse,
+  TeamOverviewPeopleResponse,
+  TeamOverviewTasksResponse,
   TeamResponse,
   TaskHistoryResponse,
   TaskLinkFilters,
@@ -832,8 +834,14 @@ export const api = {
     ),
   /** The teams the person can see, by name (a guest only its own). */
   teams: () => all<TeamResponse>('/teams'),
-  /** The top bar's Equipes: per team, per person, what they are on and their tasks. */
-  teamOverview: () => request<TeamOverviewResponse>('GET', '/teams/overview'),
+  /**
+   * The top bar's Equipes, in three parts so the teams draw at once: the teams and their people,
+   * then each person's Capacidade, and their tasks (what they are on, Abertas, Entregues).
+   */
+  teamOverviewPeople: () => request<TeamOverviewPeopleResponse>('GET', '/teams/overview/people'),
+  teamOverviewCapacity: () =>
+    request<TeamOverviewCapacityResponse>('GET', '/teams/overview/capacity'),
+  teamOverviewTasks: () => request<TeamOverviewTasksResponse>('GET', '/teams/overview/tasks'),
   boardCapacity: (id: string) =>
     request<BoardCapacityResponse>('GET', `/boards/${encodeURIComponent(id)}/capacity`),
   setSprintParticipants: (id: string, userIds: string[]) =>

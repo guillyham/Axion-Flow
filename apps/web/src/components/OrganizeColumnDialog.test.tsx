@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // Organizar coluna (column ⋯): the dialog opens already listing the task types found on the
-// column's cards after the board's saved order, so the person only drags them into place.
+// column's cards after the board's saved order, so the person only drags them into place, and
+// its "Automático" switch keeps the column in that order as tasks enter it.
 // Requests are mocked; nothing reaches the network.
 import type { StageResponse, TaskResponse, TaskTypeResponse } from '@rr/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -8,7 +9,6 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { api } from '../api.js';
-import { saveOrganizeOrder } from '../board/organizeOrder.js';
 import '../i18n/index.js';
 import { OrganizeColumnDialog } from './OrganizeColumnDialog.js';
 
@@ -21,6 +21,7 @@ const stage = {
   id: '01JSTAGE00000000000PAUSADO',
   boardId: BOARD,
   name: 'Pausado',
+  isOrganizedAutomatically: false,
 } as StageResponse;
 
 function type(id: string, name: string, isHidden = false): TaskTypeResponse {
@@ -41,6 +42,11 @@ const web = type('01JTYPE0000000000000000WEB', 'Implementação Web');
 const mobile = type('01JTYPE000000000000000MOBILE', 'Correção de Bug Mobile');
 const spec = type('01JTYPE00000000000000000SPEC', 'Especificação');
 const types = new Map([bug, web, mobile, spec].map((each) => [each.id, each]));
+
+/** The order an older version of the app kept in this browser. */
+function saveInBrowser(order: string[]) {
+  localStorage.setItem(`rr.organizeOrder.${BOARD}`, JSON.stringify(order));
+}
 
 function task(typeId: string | null): TaskResponse {
   return { typeId } as TaskResponse;
@@ -63,7 +69,10 @@ afterEach(() => {
   container.remove();
 });
 
-function show(tasks: TaskResponse[]) {
+function show(
+  tasks: TaskResponse[],
+  { boardOrder = [], shown = stage }: { boardOrder?: string[]; shown?: StageResponse } = {},
+) {
   const onClose = vi.fn();
   container = document.createElement('div');
   document.body.append(container);
@@ -71,7 +80,13 @@ function show(tasks: TaskResponse[]) {
   act(() =>
     root!.render(
       <QueryClientProvider client={new QueryClient()}>
-        <OrganizeColumnDialog stage={stage} types={types} tasks={tasks} onClose={onClose} />
+        <OrganizeColumnDialog
+          stage={shown}
+          boardOrder={boardOrder}
+          types={types}
+          tasks={tasks}
+          onClose={onClose}
+        />
       </QueryClientProvider>,
     ),
   );
@@ -95,8 +110,8 @@ test('a column with no saved order lists urgent, then the types of its cards fro
   ]);
 });
 
-test('the saved order comes first, and keeps a type no card of this column has', () => {
-  saveOrganizeOrder(BOARD, [spec.id, 'urgent', web.id]);
+test('the order this browser kept comes first, and keeps a type no card of this column has', () => {
+  saveInBrowser([spec.id, 'urgent', web.id]);
 
   show([task(bug.id), task(web.id)]);
 
@@ -106,6 +121,48 @@ test('the saved order comes first, and keeps a type no card of this column has',
     'Implementação Web',
     'Analisar e corrigir bug',
   ]);
+});
+
+test('the order saved on the server for the board comes first, before this browser’s old one', () => {
+  saveInBrowser([spec.id, 'urgent']);
+
+  show([task(bug.id)], { boardOrder: [web.id, 'urgent'] });
+
+  expect(entryNames()).toEqual(['Implementação Web', 'Urgente', 'Analisar e corrigir bug']);
+});
+
+function automaticSwitch(): HTMLInputElement {
+  return container.querySelector<HTMLInputElement>('input[role="switch"]')!;
+}
+
+function submitButton(): HTMLButtonElement {
+  return [...container.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Organizar',
+  )!;
+}
+
+test('the header has the Automático switch, as the column has it now', () => {
+  show([task(web.id)], { shown: { ...stage, isOrganizedAutomatically: true } });
+
+  expect(automaticSwitch().checked).toBe(true);
+  expect(automaticSwitch().closest('.modal__header')).not.toBeNull();
+  expect(automaticSwitch().closest('label')?.textContent).toBe('Automático');
+});
+
+test('turned on, Organizar asks the column to keep the order as tasks enter it', async () => {
+  vi.mocked(api.organizeStage).mockResolvedValue({ moved: 0 });
+  show([task(web.id)]);
+
+  act(() => automaticSwitch().click());
+  expect(container.textContent).toContain(
+    'Tarefas que entrarem nesta coluna vão direto para o seu lugar na ordem.',
+  );
+  await act(async () => submitButton().click());
+
+  expect(api.organizeStage).toHaveBeenCalledWith(stage.id, {
+    order: ['urgent', web.id],
+    isOrganizedAutomatically: true,
+  });
 });
 
 test('each entry has a handle that drags it by pointer or keyboard', () => {
@@ -120,22 +177,15 @@ test('each entry has a handle that drags it by pointer or keyboard', () => {
   expect(container.querySelector('[aria-label^="Subir"]')).toBeNull();
 });
 
-test('Organizar applies the pre-filled order and saves it for the board', async () => {
+test('Organizar applies the pre-filled order, which the server saves for the board', async () => {
   vi.mocked(api.organizeStage).mockResolvedValue({ moved: 2 });
   const { onClose } = show([task(bug.id), task(web.id)]);
-  const submit = [...container.querySelectorAll('button')].find(
-    (button) => button.textContent === 'Organizar',
-  )!;
 
-  await act(async () => submit.click());
+  await act(async () => submitButton().click());
 
   expect(api.organizeStage).toHaveBeenCalledWith(stage.id, {
     order: ['urgent', bug.id, web.id],
+    isOrganizedAutomatically: false,
   });
-  expect(JSON.parse(localStorage.getItem(`rr.organizeOrder.${BOARD}`)!)).toEqual([
-    'urgent',
-    bug.id,
-    web.id,
-  ]);
   expect(onClose).toHaveBeenCalled();
 });

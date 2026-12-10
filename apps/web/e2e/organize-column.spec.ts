@@ -1,6 +1,7 @@
 // Organizar coluna (column ⋯): the dialog opens already listing Urgente and the types of the
 // column's cards, the person drags them into place (pointer anywhere on a row, or the keyboard
-// from its handle), and the column's cards follow; the order is remembered for the board.
+// from its handle), and the column's cards follow; the order is remembered for the board. With
+// "Automático" on, a task that enters the column afterwards goes straight to its place.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { logIn, postJson, postTask, seed, typeId } from './support/session.js';
 
@@ -116,4 +117,41 @@ test('Esc while a row is picked up puts it back and keeps the dialog open', asyn
   // A second Esc, with nothing picked up, closes the dialog as usual.
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+});
+
+test('Automático puts a task that enters the column in its place, without Organizar again', async ({
+  page,
+}) => {
+  await logIn(page, seed.userA);
+  const board = await postJson<Board>(page, '/api/v1/boards', { name: 'Organizar sozinho' });
+  await newTask(page, board.id, 'Testar login', 'Teste');
+  await newTask(page, board.id, 'Tela de login', 'Implementação Web');
+  await page.goto(`/boards/${board.id}`);
+  const titles = page.getByRole('region', { name: 'Backlog' }).locator('.row__title');
+  await expect(titles).toHaveCount(2);
+
+  const dialog = await openOrganize(page);
+  await expect(entryNames(dialog)).toHaveText(['Urgente', 'Teste', 'Implementação Web']);
+  const automatic = dialog.getByRole('switch', { name: 'Automático' });
+  await expect(automatic).not.toBeChecked();
+  await automatic.check();
+  await expect(dialog).toContainText('Tarefas que entrarem nesta coluna vão direto');
+  await dialog.getByRole('button', { name: 'Organizar', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(titles).toHaveText([/Testar login/, /Tela de login/]);
+
+  // New tasks enter the Backlog: each goes to its place, not the bottom, and the open board shows
+  // it there by itself.
+  await newTask(page, board.id, 'Corrigir queda', 'Implementação Web', true);
+  await newTask(page, board.id, 'Testar cadastro', 'Teste');
+  await expect(titles).toHaveText([
+    /Corrigir queda/,
+    /Testar login/,
+    /Testar cadastro/,
+    /Tela de login/,
+  ]);
+
+  // The switch stays on for the column.
+  const reopened = await openOrganize(page);
+  await expect(reopened.getByRole('switch', { name: 'Automático' })).toBeChecked();
 });

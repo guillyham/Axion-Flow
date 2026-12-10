@@ -36,6 +36,8 @@
 }
 
 .mini-window {
+  /* What the task screen is drawn on: its top block's backdrop where it sticks. */
+  --task-screen-background: var(--color-surface);
   position: absolute;
   display: flex;
   flex-direction: column;
@@ -112,7 +114,9 @@
 }
 
 .mini-window .task-screen__main {
-  padding: var(--space-8) var(--space-8) 0;
+  --task-main-gap-start: var(--space-8);
+  --task-main-gap-end: var(--space-8);
+  padding-top: var(--space-8);
 }
 
 .mini-window .task-details {
@@ -170,13 +174,37 @@
   overflow-y: auto;
 }
 
-.mini-window--stacked .task-screen__main,
+.mini-window--stacked .task-parts__panel,
 .mini-window--stacked .task-details {
   overflow: visible;
 }
 
 .mini-window--stacked .task-details {
   width: auto;
+}
+
+/* The title and tabs stick to the top of the whole scrolling column, over the details too; the
+   editor's toolbar under them. The main part's box steps aside and its gaps go to its children. */
+.mini-window--stacked .task-screen__main {
+  display: contents;
+}
+
+.mini-window--stacked .task-screen__top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--space-8) var(--task-main-gap-end) 0 var(--task-main-gap-start);
+  background: var(--task-screen-background);
+}
+
+.mini-window--stacked .task-parts__panel {
+  flex: none;
+  margin: 0;
+  padding: var(--space-7) var(--task-main-gap-end) var(--space-8) var(--task-main-gap-start);
+}
+
+.mini-window--stacked .task-description .rich-toolbar {
+  top: var(--task-top-height, 0);
 }
 
 /* Invisible strips along the edges and squares at the corners that resize the window. */

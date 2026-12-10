@@ -76,10 +76,25 @@ function show() {
   document.body.append(container);
   root = createRoot(container);
   const client = new QueryClient();
+  // The screen gets the people, their tasks and their capacity apart (TeamOverviewTeams.tsx).
+  const people = team.people.map(({ userId, name, isManager }) => ({ userId, name, isManager }));
+  const tasks = new Map(
+    team.people.map(({ name: _name, isManager: _isManager, availability: _capacity, ...work }) => [
+      work.userId,
+      work,
+    ]),
+  );
+  const capacities = new Map(team.people.map((person) => [person.userId, null]));
   act(() =>
     root!.render(
       <QueryClientProvider client={client}>
-        <TeamSection team={team} newTaskBoardId="board" now={now} />
+        <TeamSection
+          team={{ id: team.id, name: team.name, people }}
+          capacity={{ state: 'ready', byPerson: capacities }}
+          tasks={{ state: 'ready', byPerson: tasks }}
+          newTaskBoardId="board"
+          now={now}
+        />
       </QueryClientProvider>,
     ),
   );

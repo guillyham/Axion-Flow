@@ -1,5 +1,7 @@
 // The reads behind `GET /teams/overview` (spec §18, the top bar's Equipes): the teams the viewer
-// sees, their active people, and for each person the tasks the viewer sees that are theirs.
+// sees, their active people, and for each person the tasks the viewer sees that are theirs. The
+// screen asks for it in three parts, people, capacity and tasks (`/teams/overview/people` and so
+// on), so the teams draw at once and the slower counts fill in as they arrive (2026-12-09).
 //
 // "Working on now" (Em andamento): there are no timers yet, so it is the person's open task in
 // a `counting` stage (spec §19: the stages where work happens) that went into its stage last. When
@@ -22,16 +24,17 @@ import {
 } from '@rr/db';
 import type {
   Actor,
-  OverviewPersonResponse,
-  PersonCapacity,
+  OverviewPersonTasksResponse,
   OverviewTaskResponse,
+  TeamOverviewCapacityResponse,
+  TeamOverviewPeopleResponse,
   TeamOverviewResponse,
+  TeamOverviewTasksResponse,
 } from '@rr/shared';
 import { OVERVIEW_LIST_LIMIT } from '@rr/shared';
 import { and, asc, desc, eq, inArray, max, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { availabilityByUser } from '../capacity/running-sprints.js';
-import { peopleWithWorkSchedule, readWeekCapacities } from '../capacity/week-capacity.js';
+import { overviewCapacities } from '../capacity/overview-capacity.js';
 
 /** How far back "delivered" looks. */
 export const DELIVERED_WINDOW_DAYS = 7;
@@ -247,47 +250,17 @@ async function projectNames(db: Db, projectIds: string[]) {
   return new Map(rows.map((row) => [row.id, { project: row.project, client: row.client }]));
 }
 
-/**
- * Each person's Capacidade: their running sprints when they take part in one (as the sprint pool
- * counts them), else this week's hours (capacity/week-capacity.ts).
- */
-async function capacitiesOf(db: Db, actor: Actor, people: string[], now: Date) {
-  const [sprints, weeks, scheduled] = await Promise.all([
-    availabilityByUser(db, actor, now),
-    readWeekCapacities(db, actor, people, now),
-    peopleWithWorkSchedule(db, people),
-  ]);
-  const result = new Map<string, PersonCapacity>();
-  for (const userId of people) {
-    const sprint = sprints.get(userId);
-    const week = weeks.get(userId);
-    if (sprint) {
-      result.set(userId, {
-        period: 'sprint',
-        hasWorkSchedule: scheduled.has(userId),
-        ...sprint,
-      });
-    } else if (week) {
-      result.set(userId, { period: 'week', sprintNames: [], ...week });
-    }
-  }
-  return result;
-}
-
 const emptyList: PersonList = { tasks: [], count: 0, lateCount: 0, urgentCount: 0 };
 
-export async function readTeamOverview(
+/** Each of `people`'s tasks: what they are on now, their Abertas and their Entregues. */
+async function tasksOfPeople(
   db: Db,
   actor: Actor,
+  people: string[],
   now: Date,
-): Promise<TeamOverviewResponse> {
-  const { teamRows, memberRows } = await teamsWithPeople(db, actor);
-  const people = [...new Set(memberRows.map((member) => member.userId))];
-  if (people.length === 0) return { teams: teamRows.map((team) => ({ ...team, people: [] })) };
-
+): Promise<Map<string, OverviewPersonTasksResponse>> {
   const deliveredSince = new Date(now.getTime() - DELIVERED_WINDOW_DAYS * DAY_MS);
-  const [availability, assigned, delivered, workingOn] = await Promise.all([
-    capacitiesOf(db, actor, people, now),
+  const [assigned, delivered, workingOn] = await Promise.all([
     firstOfEachList(db, openAssignedRows(db, actor, people), now),
     firstOfEachList(db, deliveredRows(db, actor, people, deliveredSince), now),
     workingOnByPerson(db, actor, people),
@@ -296,16 +269,13 @@ export async function readTeamOverview(
     ...new Set([...workingOn.values()].flatMap((task) => (task.projectId ? [task.projectId] : []))),
   ]);
 
-  const personOf = (member: (typeof memberRows)[number]): OverviewPersonResponse => {
-    const current = workingOn.get(member.userId);
+  const tasksOf = (userId: string): OverviewPersonTasksResponse => {
+    const current = workingOn.get(userId);
     const project = current?.projectId ? names.get(current.projectId) : undefined;
-    const assignedList = assigned.get(member.userId) ?? emptyList;
-    const deliveredList = delivered.get(member.userId) ?? emptyList;
+    const assignedList = assigned.get(userId) ?? emptyList;
+    const deliveredList = delivered.get(userId) ?? emptyList;
     return {
-      userId: member.userId,
-      name: member.name,
-      isManager: member.isManager,
-      availability: availability.get(member.userId) ?? null,
+      userId,
       workingOn: current
         ? {
             number: current.number,
@@ -323,12 +293,89 @@ export async function readTeamOverview(
       deliveredCount: deliveredList.count,
     };
   };
+  return new Map(people.map((userId) => [userId, tasksOf(userId)]));
+}
 
+/** Everyone on the teams' lists, once each (a person can be in several teams), first seen first. */
+function everyoneIn(memberRows: { userId: string }[]): string[] {
+  return [...new Set(memberRows.map((member) => member.userId))];
+}
+
+/** Everyone listed on the overview. */
+async function listedPeople(db: Db, actor: Actor): Promise<string[]> {
+  const { memberRows } = await teamsWithPeople(db, actor);
+  return everyoneIn(memberRows);
+}
+
+/** `GET /teams/overview/people`: the teams and their people, without counting anything. */
+export async function readTeamOverviewPeople(
+  db: Db,
+  actor: Actor,
+): Promise<TeamOverviewPeopleResponse> {
+  const { teamRows, memberRows } = await teamsWithPeople(db, actor);
   return {
     teams: teamRows.map((team) => ({
       id: team.id,
       name: team.name,
-      people: memberRows.filter((member) => member.teamId === team.id).map(personOf),
+      people: memberRows
+        .filter((member) => member.teamId === team.id)
+        .map(({ userId, name, isManager }) => ({ userId, name, isManager })),
+    })),
+  };
+}
+
+/** `GET /teams/overview/capacity`: each listed person's Capacidade. */
+export async function readTeamOverviewCapacity(
+  db: Db,
+  actor: Actor,
+  now: Date,
+): Promise<TeamOverviewCapacityResponse> {
+  const people = await listedPeople(db, actor);
+  if (people.length === 0) return { people: [] };
+  const capacities = await overviewCapacities(db, actor, people, now);
+  return {
+    people: people.map((userId) => ({ userId, availability: capacities.get(userId) ?? null })),
+  };
+}
+
+/** `GET /teams/overview/tasks`: each listed person's tasks. */
+export async function readTeamOverviewTasks(
+  db: Db,
+  actor: Actor,
+  now: Date,
+): Promise<TeamOverviewTasksResponse> {
+  const people = await listedPeople(db, actor);
+  if (people.length === 0) return { people: [] };
+  const tasks = await tasksOfPeople(db, actor, people, now);
+  return { people: [...tasks.values()] };
+}
+
+/** `GET /teams/overview`: the three parts at once. */
+export async function readTeamOverview(
+  db: Db,
+  actor: Actor,
+  now: Date,
+): Promise<TeamOverviewResponse> {
+  const { teamRows, memberRows } = await teamsWithPeople(db, actor);
+  const people = everyoneIn(memberRows);
+  if (people.length === 0) return { teams: teamRows.map((team) => ({ ...team, people: [] })) };
+
+  const [capacities, tasks] = await Promise.all([
+    overviewCapacities(db, actor, people, now),
+    tasksOfPeople(db, actor, people, now),
+  ]);
+  return {
+    teams: teamRows.map((team) => ({
+      id: team.id,
+      name: team.name,
+      people: memberRows
+        .filter((member) => member.teamId === team.id)
+        .map((member) => ({
+          name: member.name,
+          isManager: member.isManager,
+          availability: capacities.get(member.userId) ?? null,
+          ...tasks.get(member.userId)!,
+        })),
     })),
   };
 }

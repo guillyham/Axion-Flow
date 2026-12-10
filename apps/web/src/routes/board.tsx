@@ -145,6 +145,10 @@ export function BoardScreen() {
       const stage = stages.find((candidate) => candidate.id === stageId);
       return stage !== undefined && isDoneStage(stage);
     },
+    isAutomaticStage: (stageId) => {
+      const stage = stages.find((candidate) => candidate.id === stageId);
+      return stage !== undefined && stage.isOrganizedAutomatically && !isDoneStage(stage);
+    },
     stageName: (stageId) => stages.find((candidate) => candidate.id === stageId)?.name ?? '',
     // A delivery with a follow-up next in its chain: ask before creating it (§22).
     onMoved: (moved) => offerFollowup(moved.nextFollowup),
@@ -289,6 +293,7 @@ export function BoardScreen() {
                             key={stage.id}
                             stage={stage}
                             stages={board.data.stages}
+                            organizeOrder={board.data.organizeOrder}
                             tasks={stageTasks}
                             count={countOf(stage.id)}
                             loading={columns.isLoading(stage.id)}

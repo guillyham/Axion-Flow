@@ -5,6 +5,7 @@ REVOKE ALL ON SCHEMA public FROM :user;
 GRANT USAGE ON SCHEMA public TO :user;
 GRANT SELECT ON public.report_board_automation_runs TO :user;
 GRANT SELECT ON public.report_board_automations TO :user;
+GRANT SELECT ON public.report_board_organize_order TO :user;
 GRANT SELECT ON public.report_board_teams TO :user;
 GRANT SELECT ON public.report_boards TO :user;
 GRANT SELECT ON public.report_clients TO :user;

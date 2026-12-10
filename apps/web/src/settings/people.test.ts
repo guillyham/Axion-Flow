@@ -6,7 +6,6 @@ import {
   newPersonBody,
   peopleInTeamFilter,
   personChanges,
-  splitTeamNames,
   teamIdsOf,
   teamsToOffer,
 } from './people.js';
@@ -131,26 +130,6 @@ function sameAs(person: UserResponse) {
     teamIds: [] as string[],
   };
 }
-
-describe('splitTeamNames: the teams a Usuários row writes out, and the "+N" rest', () => {
-  it('writes out up to two teams', () => {
-    expect(splitTeamNames(['Produto', 'Qualidade'])).toEqual({
-      shown: ['Produto', 'Qualidade'],
-      hidden: [],
-    });
-  });
-
-  it('keeps the rest for the "+N"', () => {
-    expect(splitTeamNames(['Mobile', 'Web', 'Produto', 'Qualidade'])).toEqual({
-      shown: ['Mobile', 'Web'],
-      hidden: ['Produto', 'Qualidade'],
-    });
-  });
-
-  it('has nothing for someone with no team', () => {
-    expect(splitTeamNames([])).toEqual({ shown: [], hidden: [] });
-  });
-});
 
 describe('peopleInTeamFilter: the team filter of Usuários', () => {
   const bia = { ...ana, id: 'bia', name: 'Bia' } as UserResponse;

@@ -55,6 +55,7 @@ import {
   type BoardRow,
   type StageRow,
 } from '../commands/boards.js';
+import { readOrganizeOrder } from '../commands/organize-order.js';
 import { executeCommand } from '../commands/bus.js';
 import { actorCan } from '../commands/permissions.js';
 import { errorResponse } from '../http/errors.js';
@@ -85,6 +86,7 @@ function toStage(stage: StageRow): StageResponse {
     timeBehaviour: stage.timeBehaviour,
     isFixed: stage.isFixed,
     isAborted: stage.isAborted,
+    isOrganizedAutomatically: stage.isOrganizedAutomatically,
     createdAt: stage.createdAt.toISOString(),
     updatedAt: stage.updatedAt.toISOString(),
   };
@@ -95,6 +97,7 @@ function toDetail(
   teamIds: string[],
   stages: StageRow[],
   members: BoardMember[],
+  organizeOrder: string[],
   /** Null leaves `hasTasks` out (see `readBoard`). A new board's stages hold nothing. */
   stagesWithTasks: ReadonlySet<string> | null = new Set(),
 ): BoardDetailResponse {
@@ -106,6 +109,7 @@ function toDetail(
     ...toBoard(board, teamIds),
     stages: stages.map(withTaskHint),
     members: members.map(({ userId, isAdmin }) => ({ userId, isAdmin })),
+    organizeOrder,
   };
 }
 
@@ -131,7 +135,9 @@ async function readBoard(db: Db, actor: Actor, boardId: string): Promise<BoardDe
   const mayEditStages = allowedBoardActions.includes('boards.edit_stages');
   const stagesWithTasks = mayEditStages ? await stagesHoldingTasks(db, board.id) : null;
   const teamIds = await teamIdsOfBoard(db, board.id);
-  return { ...toDetail(board, teamIds, stages, members, stagesWithTasks), allowedBoardActions };
+  const organizeOrder = await readOrganizeOrder(db, board.id);
+  const detail = toDetail(board, teamIds, stages, members, organizeOrder, stagesWithTasks);
+  return { ...detail, allowedBoardActions };
 }
 
 /** The board switches the actor has on this board, from their profile or as its admin. */
@@ -307,7 +313,9 @@ export const boardRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, n
       const actor = requireActor(request);
       const { result } = await executeCommand(db, { actor, now: now() }, createBoard, request.body);
       const allowedBoardActions = await allowedActionsOn(db, actor, result.board.id);
-      const detail = toDetail(result.board, result.teamIds, result.stages, result.members);
+      const organizeOrder = await readOrganizeOrder(db, result.board.id);
+      const { board, teamIds, stages, members } = result;
+      const detail = toDetail(board, teamIds, stages, members, organizeOrder);
       const { automationCopy } = result;
       return reply.code(201).send({ ...detail, allowedBoardActions, automationCopy });
     },

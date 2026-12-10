@@ -1,9 +1,10 @@
-// Organizar coluna: the order a person keeps for a board's columns, such as
-// "Urgente > Revisar o código > Implementação Web > Teste". It is the person's own way of working,
-// so this browser keeps it, one per board; the server only applies it (POST /stages/:id/organize).
+// Organizar coluna: the order a board's columns are organized in, such as
+// "Urgente > Revisar o código > Implementação Web > Teste". Since 2026-12-09 the server saves it for
+// the board (`organizeOrder` of GET /boards/:id), shared by everyone; before, each browser kept its
+// own, which `loadOrganizeOrder` still reads for a board that has none on the server yet.
 import { arrayMove } from '@dnd-kit/sortable';
 import { URGENT_ORGANIZE_ENTRY } from '@rr/shared';
-import { readStorage, writeStorage } from '../browserStorage.js';
+import { readStorage } from '../browserStorage.js';
 
 /** First to last: `urgent` and task type ids. */
 export type OrganizeOrder = readonly string[];
@@ -27,10 +28,6 @@ export function loadOrganizeOrder(boardId: string): OrganizeOrder {
   } catch {
     return DEFAULT_ORGANIZE_ORDER;
   }
-}
-
-export function saveOrganizeOrder(boardId: string, order: OrganizeOrder): void {
-  writeStorage(storageKey(boardId), JSON.stringify(order));
 }
 
 /**

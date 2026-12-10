@@ -1,5 +1,5 @@
 // Regression (owner, 2026-12-09): the board's ⚠ count read every open task's description through
-// `column_description_contains`, 1.2 s on a 5,000-task sprint. Migration 0007 made the function
+// `column_description_contains`, 1.2 s on a 5,000-task sprint. Migration 0008 made the function
 // skip work that cannot change its answer. A column rule both refuses moves and counts blocked
 // tasks with it, so its answers must not change: here the old function, as the baseline wrote it,
 // and the new one judge the same thousands of made-up descriptions and required texts. How much

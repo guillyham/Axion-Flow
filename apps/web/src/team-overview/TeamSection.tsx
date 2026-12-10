@@ -2,22 +2,33 @@
 // its name, which folds the list away and back, how many people it has, and a summary of who is
 // working and the team's open and delivered tasks; then one row per person (PersonRow.tsx) under
 // column headings in words. Capacidade is the person's running sprints, or else the current week
-// (capacity/PersonCapacityBar.tsx).
-import type { TeamOverviewResponse } from '@rr/shared';
+// (capacity/PersonCapacityBar.tsx). The people come first; their capacity and tasks fill in as
+// they arrive, placeholders meanwhile (overviewParts.ts).
+import type {
+  OverviewPersonTasksResponse,
+  PersonCapacity,
+  TeamOverviewPeopleResponse,
+} from '@rr/shared';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from '../components/icons.js';
+import { pieceFor, piecesFor, type OverviewPart } from './overviewParts.js';
 import { teamSummary } from './overviewRules.js';
 import { PersonRow } from './PersonRow.js';
+import { Placeholder } from './Placeholder.js';
 
-type OverviewTeam = TeamOverviewResponse['teams'][number];
+type OverviewTeam = TeamOverviewPeopleResponse['teams'][number];
 
 export function TeamSection({
   team,
+  capacity,
+  tasks,
   newTaskBoardId,
   now,
 }: {
   team: OverviewTeam;
+  capacity: OverviewPart<PersonCapacity | null>;
+  tasks: OverviewPart<OverviewPersonTasksResponse>;
   newTaskBoardId: string | null;
   now: Date;
 }) {
@@ -46,7 +57,7 @@ export function TeamSection({
             </span>
           </button>
         </h2>
-        {team.people.length > 0 && <TeamSummaryLine team={team} />}
+        {team.people.length > 0 && <TeamSummaryLine team={team} tasks={tasks} />}
       </div>
       {isOpen && team.people.length === 0 && (
         <p className="team-overview__empty" id={listId}>
@@ -55,32 +66,19 @@ export function TeamSection({
       )}
       {isOpen && team.people.length > 0 && (
         <div className="team-overview__scroll">
-          <table className="team-overview__table" id={listId}>
-            <thead>
-              <tr>
-                <th scope="col" className="team-overview__person-column">
-                  {t('teams.columns.person')}
-                </th>
-                <th scope="col">{t('teams.columns.workingOn')}</th>
-                <th scope="col" className="team-overview__capacity">
-                  {t('capacity.availabilityColumn')}
-                </th>
-                <th scope="col" className="team-overview__open">
-                  {t('teams.columns.open')}
-                </th>
-                <th scope="col" className="team-overview__delivered">
-                  {t('teams.columns.delivered')}
-                </th>
-                <th scope="col" className="team-overview__add">
-                  <span className="visually-hidden">{t('teams.columns.newTask')}</span>
-                </th>
-              </tr>
-            </thead>
+          <table
+            className="team-overview__table"
+            id={listId}
+            aria-busy={capacity.state === 'loading' || tasks.state === 'loading'}
+          >
+            <TeamTableHead />
             <tbody>
               {team.people.map((person) => (
                 <PersonRow
                   key={person.userId}
                   person={person}
+                  capacity={pieceFor(capacity, person.userId)}
+                  tasks={pieceFor(tasks, person.userId)}
                   newTaskBoardId={newTaskBoardId}
                   now={now}
                 />
@@ -93,10 +91,59 @@ export function TeamSection({
   );
 }
 
-/** "3 com tarefa em andamento · 38 abertas · 12 entregues em 7 dias", numbers in bold. */
-function TeamSummaryLine({ team }: { team: OverviewTeam }) {
+/** The column headings in words, the same on every team's list and on the placeholders. */
+export function TeamTableHead() {
   const { t } = useTranslation();
-  const { workingCount, openCount, deliveredCount } = teamSummary(team.people);
+  return (
+    <thead>
+      <tr>
+        <th scope="col" className="team-overview__person-column">
+          {t('teams.columns.person')}
+        </th>
+        <th scope="col">{t('teams.columns.workingOn')}</th>
+        <th scope="col" className="team-overview__capacity">
+          {t('capacity.availabilityColumn')}
+        </th>
+        <th scope="col" className="team-overview__open">
+          {t('teams.columns.open')}
+        </th>
+        <th scope="col" className="team-overview__delivered">
+          {t('teams.columns.delivered')}
+        </th>
+        <th scope="col" className="team-overview__add">
+          <span className="visually-hidden">{t('teams.columns.newTask')}</span>
+        </th>
+      </tr>
+    </thead>
+  );
+}
+
+/**
+ * "3 com tarefa em andamento · 38 abertas · 12 entregues em 7 dias", numbers in bold; a
+ * placeholder until everyone's tasks have arrived, nothing if they could not be read.
+ */
+function TeamSummaryLine({
+  team,
+  tasks,
+}: {
+  team: OverviewTeam;
+  tasks: OverviewPart<OverviewPersonTasksResponse>;
+}) {
+  const { t } = useTranslation();
+  const people = piecesFor(
+    tasks,
+    team.people.map((person) => person.userId),
+  );
+  if (people.state === 'failed') return null;
+  if (people.state === 'loading') {
+    return (
+      <p className="team-overview__summary">
+        <Placeholder size="line" />
+      </p>
+    );
+  }
+
+  const { workingCount, openCount, deliveredCount } = teamSummary(people.value);
   // The number is bold and apart from its words; the words still agree with it.
   const parts = [
     { count: workingCount, words: t('teams.summary.working') },

@@ -24,6 +24,7 @@ import { z } from 'zod';
 import { defineCommand, type Emit } from './bus.js';
 import { chainRuleFor } from './chain-rules.js';
 import { chainStepsOf, insertChainItems } from './chain.js';
+import { organizedEntryGap } from './organized-entry.js';
 import { assertCan } from './permissions.js';
 import { materializeDescriptionImages } from './description-images.js';
 import {
@@ -147,7 +148,10 @@ export const cloneTask = defineCommand({
       ? await chainRuleFor(tx, board.id, original.typeId)
       : null;
     const copiedChain = input.copy.followups ? await chainStepsOf(tx, original.id) : [];
-    const { lower } = await gapInStage(tx, actor, stage.id, null, {});
+    const entering = { id: null, typeId: original.typeId, isUrgent: false };
+    const { lower, upper } =
+      (await organizedEntryGap(tx, stage.id, entering)) ??
+      (await gapInStage(tx, actor, stage.id, null, {}));
     const number = await takeNumber(tx, actor.companyId, undefined, ctx.now);
 
     const clone: TaskRow = {
@@ -159,7 +163,7 @@ export const cloneTask = defineCommand({
       stageId: stage.id,
       projectId: original.projectId,
       typeId: original.typeId,
-      position: positionBetween(lower, null),
+      position: positionBetween(lower, upper),
       enteredStageAt: ctx.now,
       desiredStartAt: null,
       desiredDueAt: null,

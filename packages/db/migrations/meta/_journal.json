@@ -54,8 +54,15 @@
     {
       "idx": 7,
       "version": "7",
-      "when": 1796858120759,
-      "tag": "0007_faster_description_rule_check",
+      "when": 1796854734118,
+      "tag": "0007_board_organize_order",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796861398609,
+      "tag": "0008_faster_description_rule_check",
       "breakpoints": true
     }
   ]

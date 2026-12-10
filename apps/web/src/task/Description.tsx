@@ -30,6 +30,13 @@ import { RichTextEditor } from '../richText/RichTextEditor.js';
 import { useTextStaysInPlace } from './useTextStaysInPlace.js';
 import { api } from '../api.js';
 
+/**
+ * The changes typed and not saved yet, for the task screen to ask about before a delivery would
+ * end the editing (useDeliveryCheck.ts): whether there are any, and dropping them, which closes
+ * the editor without saving.
+ */
+export type UnsavedEdits = { hasChanges(): boolean; discard(): void };
+
 /** Typed text not saved yet, with what was saved when it was typed and how to save it. */
 type Unsaved = { html: string; saved: string; onSave: (description: string | null) => void };
 
@@ -95,6 +102,7 @@ export function Description({
   taskNumber,
   isFinishing = false,
   autosaveMinutes = DEFAULT_DESCRIPTION_AUTOSAVE_MINUTES,
+  unsavedEdits,
 }: {
   description: string | null;
   /** The task's board, for the # picker's Este quadro. */
@@ -111,6 +119,8 @@ export function Description({
   isFinishing?: boolean;
   /** How long after the first unsaved change it saves by itself; null: only on Concluir. */
   autosaveMinutes?: DescriptionAutosaveMinutes;
+  /** Filled while shown: the task screen asks through it before a delivery (UnsavedEdits). */
+  unsavedEdits?: RefObject<UnsavedEdits | null>;
 }) {
   const { t } = useTranslation();
   const prompt = placeholder ?? t('taskScreen.descriptionPlaceholder');
@@ -144,6 +154,27 @@ export function Description({
       saveNow(timer, pending);
     };
   }, []);
+
+  // Kept current on every render: `discard` closes the editor through this render's callback.
+  useEffect(() => {
+    if (!unsavedEdits) return;
+    unsavedEdits.current = {
+      hasChanges: () => {
+        const unsaved = pending.current;
+        return unsaved !== null && !sameEditorContent(unsaved.html, unsaved.saved);
+      },
+      discard: () => {
+        window.clearTimeout(timer.current);
+        timer.current = undefined;
+        pending.current = null;
+        setDraft(null);
+        onEditingChange(false);
+      },
+    };
+    return () => {
+      unsavedEdits.current = null;
+    };
+  });
 
   const type = (html: string) => {
     if (!isEditing) {

@@ -1,32 +1,25 @@
 // Organizar coluna: puts a column's tasks in the order a person chose, such as
-// "Urgente > Revisar o código > Implementação Web > Teste".
+// "Urgente > Revisar o código > Implementação Web > Teste", saves that order for the board
+// (organize-order.ts) and turns the column's "Automático" on or off (owner request 2026-12-09:
+// with it on, entering tasks go to their place by themselves, organized-entry.ts).
 //
 // Each task that changes place goes through `tasks.move` inside this one transaction, the way
 // Play moves tasks (play.ts): the same permissions, guard rules and `task.moved` event as a drag.
 // A task that is already where it belongs is not moved, so it gets no event.
-import { boardStages, canSee, tasks, visibleTasks, type Tx } from '@rr/db';
-import { AppError, organizeStageBody, URGENT_ORGANIZE_ENTRY } from '@rr/shared';
+import { boards, boardStages, canSee, tasks, visibleTasks, type Tx } from '@rr/db';
+import { AppError, organizeStageBody } from '@rr/shared';
 import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand, type CommandContext, type CommandIO } from './bus.js';
+import { rankInOrder } from './organized-entry.js';
+import { saveOrganizeOrder } from './organize-order.js';
 import { assertCanMoveOn, moveTask } from './tasks.js';
 
 type ColumnTask = { number: number; typeId: string | null; isUrgent: boolean };
 
-/**
- * Where a task goes in the order: the first entry it matches (being urgent, or its type), and
- * after every entry when it matches none.
- */
-function rankOf(task: ColumnTask, order: string[]): number {
-  const matches = (entry: string) =>
-    entry === URGENT_ORGANIZE_ENTRY ? task.isUrgent : entry === task.typeId;
-  const index = order.findIndex(matches);
-  return index === -1 ? order.length : index;
-}
-
 /** The column in its new order. The sort is stable: within a group the order stays as it was. */
 export function organizedOrder(column: ColumnTask[], order: string[]): ColumnTask[] {
-  return [...column].sort((a, b) => rankOf(a, order) - rankOf(b, order));
+  return [...column].sort((a, b) => rankInOrder(a, order) - rankInOrder(b, order));
 }
 
 /** The column's tasks the actor sees, top to bottom. */
@@ -68,9 +61,40 @@ async function placeInOrder(
 }
 
 /**
- * Organizes a column. Input: `{ stageId, order }`, `order` being `urgent` and task type ids, first
- * to last. Needs to be able to move tasks on the board (as a drag would); a stage the actor does
- * not see → `not_found`. Returns `{ moved }`, the number of tasks that changed place.
+ * Turns the column's "Automático" on or off, with its `board.stage_updated`, when that changes.
+ */
+async function setAutomatic(
+  tx: Tx,
+  io: CommandIO,
+  stage: { id: string; boardId: string; isOrganizedAutomatically: boolean },
+  isOrganizedAutomatically: boolean,
+  now: Date,
+): Promise<void> {
+  if (stage.isOrganizedAutomatically === isOrganizedAutomatically) return;
+  await tx
+    .update(boardStages)
+    .set({ isOrganizedAutomatically, updatedAt: now })
+    .where(eq(boardStages.id, stage.id));
+  io.emit({
+    type: 'board.stage_updated',
+    entityType: 'board',
+    entityId: stage.boardId,
+    payload: {
+      stageId: stage.id,
+      before: { isOrganizedAutomatically: stage.isOrganizedAutomatically },
+      after: { isOrganizedAutomatically },
+    },
+  });
+}
+
+/**
+ * Organizes a column. Input: `{ stageId, order, isOrganizedAutomatically? }`, `order` being
+ * `urgent` and task type ids, first to last. Saves `order` as the board's order
+ * (`board.organize_order_set` when it changed) and, when `isOrganizedAutomatically` is given, the
+ * column's switch (`board.stage_updated` when it changed), then sorts the column. Needs to be able
+ * to move tasks on the board (as a drag would): the switch only does by itself what Organizar does
+ * by hand. A stage the actor does not see → `not_found`. Returns `{ moved }`, the number of tasks
+ * that changed place.
  */
 export const organizeStage = defineCommand({
   name: 'stages.organize',
@@ -79,15 +103,41 @@ export const organizeStage = defineCommand({
   guardPoint: 'task.move',
   guardsOnlySometimes: true,
   async run(tx, ctx, input, io) {
-    if (!(await canSee('stage', tx, ctx.actor, input.stageId))) {
+    const { actor } = ctx;
+    if (!(await canSee('stage', tx, actor, input.stageId))) {
       throw new AppError('not_found', 404);
     }
     const [stage] = await tx
-      .select({ boardId: boardStages.boardId })
+      .select({
+        id: boardStages.id,
+        boardId: boardStages.boardId,
+        companyId: boardStages.companyId,
+        isOrganizedAutomatically: boardStages.isOrganizedAutomatically,
+      })
       .from(boardStages)
       .where(eq(boardStages.id, input.stageId));
     if (!stage) throw new AppError('not_found', 404);
-    await assertCanMoveOn(tx, ctx.actor, stage.boardId);
+    await assertCanMoveOn(tx, actor, stage.boardId);
+    // The order names who saved it: only a person organizes a column.
+    if (actor.kind !== 'user' || actor.userId === null) throw new AppError('forbidden', 403);
+    // Two people organizing the board at once take turns, so the board's order is one of theirs,
+    // whole. The board comes first in the lock order (bus.ts), then its stage, then its tasks.
+    await tx
+      .select({ id: boards.id })
+      .from(boards)
+      .where(eq(boards.id, stage.boardId))
+      .for('update');
+
+    await saveOrganizeOrder(tx, io.emit, {
+      boardId: stage.boardId,
+      companyId: stage.companyId,
+      order: input.order,
+      setBy: actor.userId,
+      now: ctx.now,
+    });
+    if (input.isOrganizedAutomatically !== undefined) {
+      await setAutomatic(tx, io, stage, input.isOrganizedAutomatically, ctx.now);
+    }
 
     const current = await columnTasks(tx, ctx, input.stageId);
     const wanted = organizedOrder(current, input.order);

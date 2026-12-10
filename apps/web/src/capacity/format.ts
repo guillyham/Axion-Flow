@@ -7,3 +7,9 @@ export function capacityHours(minutes: number) {
 export function capacityDate(value: string | null) {
   return value ? value.split('-').reverse().join('/') : '—';
 }
+
+/** A civil date as day and month only, "08/12": time off in Equipes is never far from today. */
+export function capacityDayAndMonth(value: string) {
+  const [, month, day] = value.split('-');
+  return `${day}/${month}`;
+}

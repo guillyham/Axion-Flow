@@ -32,6 +32,18 @@ export function withTaskReplaced(column: ColumnTasks, task: TaskCardResponse): C
   return { ...column, items };
 }
 
+/**
+ * The column with the server's answer where its position puts it among the loaded cards: an
+ * automatic column (Organizar coluna) places an entering task by the board's order, not where it
+ * was dropped. Positions compare byte by byte, as the server orders them.
+ */
+export function withTaskInPlace(column: ColumnTasks, task: TaskCardResponse): ColumnTasks {
+  const items = withoutTask(column, task.id).items.slice();
+  const below = items.findIndex((item) => item.position > task.position);
+  items.splice(below === -1 ? items.length : below, 0, task);
+  return { ...column, items };
+}
+
 /** One task fewer in `fromStageId`, one more in `toStageId`. */
 export function withCountMoved(
   counts: ReadonlyMap<string, number>,

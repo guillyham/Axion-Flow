@@ -1,4 +1,4 @@
-// Load: migration 0007's description check against the one the baseline wrote, on long
+// Load: migration 0008's description check against the one the baseline wrote, on long
 // descriptions like a busy board's (owner request 2026-12-09; docs/reports/2026-12-09-board-load.md).
 // The board's ⚠ count runs it on every open task. Both run on the same database one after the
 // other, so a busy machine slows both; the new one must stay at least 1.5 times faster. It prints

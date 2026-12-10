@@ -62,6 +62,7 @@ import { changedFields } from './changes.js';
 import { storedDescription } from './description.js';
 import { sameDescriptionContent } from './description-equivalence.js';
 import { materializeDescriptionImages } from './description-images.js';
+import { organizedEntryGap } from './organized-entry.js';
 import {
   assertCan,
   assertCanReopenTask,
@@ -679,7 +680,10 @@ export const createTask = defineCommand({
         input.followups.map((followup) => followup.typeId),
       );
     }
-    const { lower } = await gapInStage(tx, actor, stage.id, null, {});
+    const entering = { id: null, typeId, isUrgent: input.isUrgent };
+    const { lower, upper } =
+      (await organizedEntryGap(tx, stage.id, entering)) ??
+      (await gapInStage(tx, actor, stage.id, null, {}));
     const number = await takeNumber(tx, actor.companyId, input.number, ctx.now);
 
     const task: TaskRow = {
@@ -691,7 +695,7 @@ export const createTask = defineCommand({
       stageId: stage.id,
       projectId,
       typeId,
-      position: positionBetween(lower, null),
+      position: positionBetween(lower, upper),
       enteredStageAt: ctx.now,
       desiredStartAt: toDate(input.desiredStartAt),
       desiredDueAt: toDate(input.desiredDueAt),
@@ -977,7 +981,11 @@ export const moveTask = defineCommand({
     // Moving within a locked board is working on what is there; moving into it is not.
     if (targetLock && toBoardId !== task.boardId) assertBoardOpen(targetLock);
 
-    const { lower, upper } = await gapInStage(tx, actor, stage.id, task.id, input);
+    // Into an automatic column, the task goes to its place in the board's order, not the drop spot.
+    const isEntering = task.stageId !== stage.id;
+    const { lower, upper } =
+      (isEntering ? await organizedEntryGap(tx, stage.id, task) : null) ??
+      (await gapInStage(tx, actor, stage.id, task.id, input));
     const alreadyThere =
       task.stageId === stage.id &&
       (lower === null || lower < task.position) &&

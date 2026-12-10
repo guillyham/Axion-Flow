@@ -1,7 +1,9 @@
-// The task's actions menu (⋯), the same on a card and in the task screen (plan W2; spec §26):
-// Abrir em janela, Clonar, Criar a partir desta, Entregar tarefa, Apagar. Each dialog it opens is
-// its own component; a task made by Clonar or Criar a partir desta opens in its window over its
-// board, so the person sees what was made.
+// The task's actions menu (⋯) on a card and in the task screen (plan W2; spec §26): Abrir em
+// janela, Clonar, Criar a partir desta, Entregar tarefa, Apagar. The task screen's menu keeps only
+// Abrir em janela and Apagar (owner request 2026-12-09): its top row has Entregar as a button, and
+// Clonar and Criar a partir desta stay on the card. Each dialog it opens is its own component; a
+// task made by Clonar or Criar a partir desta opens in its window over its board, so the person
+// sees what was made.
 import type { StageResponse, TaskCardResponse, TaskWriteResponse } from '@rr/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -21,12 +23,15 @@ export function CardMenu({
   task,
   stages,
   canChangeTask = true,
+  isOnTaskScreen = false,
   onDeliver,
   onDeleted,
 }: {
   task: TaskCardResponse;
   /** False: Entregar and Apagar are left out (someone who may not edit the task). */
   canChangeTask?: boolean;
+  /** The task screen's menu: without Clonar, Criar a partir desta and Entregar tarefa. */
+  isOnTaskScreen?: boolean;
   /** The task's board's stages: "Entregar tarefa" moves it to the first `done` one. */
   stages: readonly StageResponse[];
   /** Moves the task to `stageId` the way the caller moves tasks (so the delivery prompt shows). */
@@ -40,7 +45,8 @@ export function CardMenu({
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const label = t('taskMenu.label', { number: task.number });
   // Clonar and Criar a partir desta make a task; Apagar deletes one (spec §23 switches).
-  const mayCreateTasks = useCan('tasks.create');
+  const offersCreating = useCan('tasks.create') && !isOnTaskScreen;
+  const offersDelivering = canChangeTask && !isOnTaskScreen;
   const mayDeleteTasks = useCan('tasks.delete');
 
   const delivery = deliveryStage(stages);
@@ -92,7 +98,7 @@ export function CardMenu({
             >
               {t('taskWindow.open')}
             </MenuItem>
-            {mayCreateTasks && (
+            {offersCreating && (
               <>
                 <MenuItem onSelect={() => choose(() => setDialog('clone'))}>
                   {t('taskMenu.clone')}
@@ -102,7 +108,7 @@ export function CardMenu({
                 </MenuItem>
               </>
             )}
-            {canChangeTask && (
+            {offersDelivering && (
               <MenuItem
                 disabled={delivery === null || isDelivered}
                 onSelect={() => choose(() => delivery && onDeliver(delivery.id))}

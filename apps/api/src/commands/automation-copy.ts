@@ -26,6 +26,7 @@ import {
 import { asc, eq } from 'drizzle-orm';
 import { lockBoardFor, stageCreated, type StageRow } from './boards.js';
 import { defineCommand, type Emit } from './bus.js';
+import { readOrganizeOrder, saveOrganizeOrder } from './organize-order.js';
 import { readChainRules, replaceChainRules, storedRules, type StoredRule } from './chain-rules.js';
 import {
   addColumnRule,
@@ -92,6 +93,8 @@ async function copyColumns(
       timeBehaviour: stage.timeBehaviour,
       isFixed: false,
       isAborted: stage.isAborted,
+      // A sprint's next board keeps sorting the columns it sorted (Organizar coluna, 2026-12-09).
+      isOrganizedAutomatically: stage.isOrganizedAutomatically,
       createdAt: now,
       updatedAt: now,
     };
@@ -193,17 +196,31 @@ async function copyColumnRules(
 
 /**
  * Copies the automations of board `source` onto `target`, which the caller has locked and may
- * change. With `withColumns` (a new board), the source's columns come first. The caller checks
- * that the actor sees the source.
+ * change. With `withColumns` (a new board), the source's columns come first, with their
+ * Organizar coluna switch, and the source's Organizar coluna order, saved by `orderSavedBy`. The
+ * caller checks that the actor sees the source.
  */
 export async function copyAutomations(
   tx: Tx,
   emit: Emit,
-  copy: { source: string; target: TargetBoard; mode: AutomationCopyMode; withColumns: boolean },
+  copy: {
+    source: string;
+    target: TargetBoard;
+    mode: AutomationCopyMode;
+    withColumns: boolean;
+    orderSavedBy?: string | null;
+  },
   now: Date,
 ): Promise<AutomationCopyReport> {
   const { source, target, mode } = copy;
-  if (copy.withColumns) await copyColumns(tx, emit, source, target, now);
+  if (copy.withColumns) {
+    await copyColumns(tx, emit, source, target, now);
+    if (copy.orderSavedBy) {
+      const order = await readOrganizeOrder(tx, source);
+      const save = { boardId: target.id, companyId: target.companyId, order, now };
+      await saveOrganizeOrder(tx, emit, { ...save, setBy: copy.orderSavedBy });
+    }
+  }
   const chain = await copyChainRules(tx, emit, source, target, mode, now);
   const columns = await copyColumnRules(tx, emit, source, target, mode, now);
   return { ...chain, ...columns };

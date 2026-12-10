@@ -5,7 +5,8 @@
 // card shows where it was dropped and the Reabrir dialog asks why (ReopenPrompt.tsx); Cancelar
 // puts it back without asking the server. A move the column's rules refuse (Regras de colunas)
 // puts the card back and asks what to do (ColumnRulePrompt.tsx): attach the file, or, for whoever
-// may, move in anyway. Nothing is reloaded for the move itself: the live event it causes reloads the
+// may, move in anyway. Into an automatic column (Organizar coluna) the server puts the card in its
+// place in the board's order, and its answer moves the card there. Nothing is reloaded for the move itself: the live event it causes reloads the
 // columns as they are shown (columnTasks.ts), which costs one request per column.
 import {
   mayReopenTask,
@@ -22,7 +23,13 @@ import { useColumnRules } from '../components/ColumnRulePrompt.js';
 import { useAskReopen } from '../components/ReopenPrompt.js';
 import { ownWrites } from '../live/ownWrites.js';
 import { keys, meQuery } from '../queries.js';
-import { withCountMoved, withoutTask, withTaskAt, withTaskReplaced } from './cardMoves.js';
+import {
+  withCountMoved,
+  withoutTask,
+  withTaskAt,
+  withTaskInPlace,
+  withTaskReplaced,
+} from './cardMoves.js';
 import { columnQueryKey, type ColumnKey, type ColumnTasks } from './columnTasks.js';
 
 export type CardMoveTarget = {
@@ -46,6 +53,11 @@ type Options = {
   countsKey: QueryKey;
   /** A done column lists the newest delivered first: a card dropped there lands on top. */
   isDoneStage: (stageId: string) => boolean;
+  /**
+   * An open column with Organizar coluna's "Automático" on: the server puts an entering card in
+   * its place in the board's order, so the answer moves it there.
+   */
+  isAutomaticStage: (stageId: string) => boolean;
   /** The stage's name, for the Reabrir dialog. */
   stageName: (stageId: string) => string;
   onMoved: (moved: TaskMoveResponse) => void;
@@ -172,9 +184,15 @@ export function useCardMoves(options: Options) {
           onMoved(moved);
           return;
         }
-        queryClient.setQueriesData<ColumnTasks>({ queryKey: keys.boardColumns(boardId) }, (old) =>
-          old === undefined ? old : withTaskReplaced(old, moved),
-        );
+        const isAutomatic = latest.current.isAutomaticStage(moved.stageId);
+        const placed = isAutomatic && moved.stageId !== task.stageId;
+        queryClient.setQueriesData<ColumnTasks>({ queryKey: keys.boardColumns(boardId) }, (old) => {
+          if (old === undefined) return old;
+          if (!placed || !old.items.some((item) => item.id === moved.id)) {
+            return withTaskReplaced(old, moved);
+          }
+          return withTaskInPlace(old, moved);
+        });
         onMoved(moved);
       } catch (error) {
         putBack();

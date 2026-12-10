@@ -70,6 +70,7 @@ test('the foundation catalogue has a payload schema for every event type', () =>
       'board.stage_updated',
       'board.stage_removed',
       'board.chain_rules_set',
+      'board.organize_order_set',
       'board.column_rule_created',
       'board.column_rule_updated',
       'board.column_rule_deleted',
@@ -395,6 +396,26 @@ test('stage events carry the time behaviour, and created/removed the fixed flag'
   const removed = { stageId, before: stage };
   expect(eventPayloads['board.stage_removed'].parse(removed)).toEqual(removed);
   expect(eventPayloads['board.stage_removed'].safeParse({ stageId }).success).toBe(false);
+});
+
+test('board.organize_order_set carries the board order before and after, urgent and type ids', () => {
+  const typeId = newId();
+  const set = { before: [], after: ['urgent', typeId] };
+
+  expect(eventPayloads['board.organize_order_set'].parse(set)).toEqual(set);
+  expect(
+    eventPayloads['board.organize_order_set'].safeParse({ before: [], after: ['urgente'] }).success,
+  ).toBe(false);
+});
+
+test('board.stage_updated says when a column starts or stops organizing entering tasks', () => {
+  const switched = {
+    stageId: newId(),
+    before: { isOrganizedAutomatically: false },
+    after: { isOrganizedAutomatically: true },
+  };
+
+  expect(eventPayloads['board.stage_updated'].parse(switched)).toEqual(switched);
 });
 
 test('user.preferences_updated carries both sides of the changed settings only', () => {

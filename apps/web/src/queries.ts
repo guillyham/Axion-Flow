@@ -76,7 +76,11 @@ export const keys = {
   timeOffOf: (userId: string) => ['time-off', userId] as const,
   followablePeople: ['people', 'followable'] as const,
   teams: ['teams'] as const,
+  /** Equipes, whose three parts (people, capacity, tasks) refresh together under this prefix. */
   teamOverview: ['teams', 'overview'] as const,
+  teamOverviewPeople: ['teams', 'overview', 'people'] as const,
+  teamOverviewCapacity: ['teams', 'overview', 'capacity'] as const,
+  teamOverviewTasks: ['teams', 'overview', 'tasks'] as const,
   /**
    * Everything of Empresa's lists (Projetos, Tarefas, Clientes) and each project's and client's
    * page. Tasks, time and files all feed their numbers, so their live events reload the whole
@@ -224,9 +228,19 @@ export const projectFilesQuery = (id: string, query: ProjectFileQuery) =>
     placeholderData: keepPreviousData,
   });
 
-export const teamOverviewQuery = queryOptions({
-  queryKey: keys.teamOverview,
-  queryFn: api.teamOverview,
+export const teamOverviewPeopleQuery = queryOptions({
+  queryKey: keys.teamOverviewPeople,
+  queryFn: api.teamOverviewPeople,
+});
+
+export const teamOverviewCapacityQuery = queryOptions({
+  queryKey: keys.teamOverviewCapacity,
+  queryFn: api.teamOverviewCapacity,
+});
+
+export const teamOverviewTasksQuery = queryOptions({
+  queryKey: keys.teamOverviewTasks,
+  queryFn: api.teamOverviewTasks,
 });
 
 // A 404 for whoever neither manages nor binds profiles: no point asking again.
