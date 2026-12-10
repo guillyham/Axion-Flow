@@ -158,11 +158,6 @@ export function BoardScreen() {
     (task: TaskCardResponse, target: CardMoveTarget) => move(task, target),
     [move],
   );
-  // "Entregar tarefa" from a card's ⋯: to the end of that column.
-  const onMoveFromMenu = useCallback(
-    (task: TaskCardResponse, stageId: string) => void move(task, { stageId }),
-    [move],
-  );
 
   const mayEditStages = board.data !== undefined && canOnBoard(board.data, 'boards.edit_stages');
   const columnMoves = useColumnMoves(boardId, stages, mayEditStages);
@@ -302,7 +297,6 @@ export function BoardScreen() {
                             projectNames={projectNames}
                             types={typesById}
                             movingTasks={cardMoves.moving}
-                            onMove={onMoveFromMenu}
                             selected={selection.selected}
                             onToggleSelected={selection.toggle}
                             onSelectAll={selection.selectAll}

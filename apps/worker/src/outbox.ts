@@ -17,12 +17,18 @@
 //   entity still waiting.
 // - One dispatcher per database. A PostgreSQL advisory lock picks it; other workers idle and ask again
 //   every 5 s. The lock lives on one connection: when a worker dies, PostgreSQL frees it.
+//
+// How the importer's events are marked (production, 2026-12-09: 140,000 of them waited, each in a
+// transaction of its own): up to `importGroupSize` of them in a row are claimed and marked in one
+// transaction. Handlers still get them one at a time, in `seq` order, and the guarantees above
+// hold: a failing one marks those before it and is retried alone; a worker that dies mid-group
+// hands the whole group over again (at least once). Live events keep one transaction each.
 import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { errorLogSerializer } from '@rr/api/src/http/log.js';
 import { events, connectionDb, type Db, type Tx } from '@rr/db';
 import type { StoredEvent } from '@rr/shared';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, inArray, isNull, sql } from 'drizzle-orm';
 
 /** Rules and webhooks plug in here later. `name` is for logs. */
 export type EventHandler = {
@@ -43,6 +49,8 @@ export type DispatcherOptions = {
   handlers: EventHandler[];
   /** Events read per query. Default 100. */
   batchSize?: number;
+  /** The importer's events claimed and marked in one transaction. Default 100. */
+  importGroupSize?: number;
   /** Pause when there is nothing left to dispatch. Default 250. */
   pollMs?: number;
   /** Abort to stop: the event in flight finishes, the lock is released, the promise resolves. */
@@ -66,6 +74,30 @@ const IMPORTER_ACTOR_TYPE = 'importer';
 
 /** False for live events, true for the importer's, so ordering by it puts live work first. */
 const isImportEvent = sql`(${events.actorType} = ${IMPORTER_ACTOR_TYPE})`;
+
+/** The events of `batch` dispatched in one transaction from `start`: a live event alone, or the importer's events in a row. */
+function groupAt(batch: StoredEvent[], start: number, importGroupSize: number): StoredEvent[] {
+  const first = batch[start]!;
+  if (first.actorType !== IMPORTER_ACTOR_TYPE) return [first];
+  let end = start + 1;
+  while (
+    end < batch.length &&
+    end - start < importGroupSize &&
+    batch[end]!.actorType === IMPORTER_ACTOR_TYPE
+  )
+    end++;
+  return batch.slice(start, end);
+}
+
+type HandlerFailure = { name: string; error: unknown };
+
+/** What happened to a group: how many of its events were marked, and why it stopped there. */
+type GroupOutcome =
+  | { kind: 'done'; marked: number }
+  /** Its first event is held by another transaction, or was dispatched meanwhile: read again. */
+  | { kind: 'busy'; marked: 0 }
+  | { kind: 'lost'; marked: 0 }
+  | { kind: 'failed'; marked: number; event: StoredEvent; failure: HandlerFailure };
 /** Stable bounded diagnostic label; PostgreSQL hashes it to a 64-bit advisory key. */
 const LOCK_NAME_MAX = 64;
 
@@ -88,6 +120,7 @@ export function outboxLockName(database: string): string {
 export async function runDispatcher(opts: DispatcherOptions): Promise<void> {
   const { db, handlers, signal } = opts;
   const batchSize = opts.batchSize ?? 100;
+  const importGroupSize = opts.importGroupSize ?? 100;
   const pollMs = opts.pollMs ?? 250;
   const lockRetryMs = opts.lockRetryMs ?? 5000;
   const backoffInitialMs = opts.backoff?.initialMs ?? 1000;
@@ -104,6 +137,69 @@ export async function runDispatcher(opts: DispatcherOptions): Promise<void> {
     await sleep(ms, signal);
   };
 
+  /**
+   * Hands `group` to the handlers in one transaction and marks what they took. Only the leading run
+   * of events this transaction could claim is handed over: an event held by another connection is
+   * never overtaken.
+   */
+  const dispatchGroup = (lock: OutboxLock, group: StoredEvent[]): Promise<GroupOutcome> =>
+    lock.transaction(async (tx) => {
+      const claimedRows = (await tx
+        .select()
+        .from(events)
+        .where(
+          and(
+            inArray(
+              events.id,
+              group.map((event) => event.id),
+            ),
+            isNull(events.dispatchedAt),
+          ),
+        )
+        .orderBy(asc(events.seq))
+        .for('no key update', { skipLocked: true })) as StoredEvent[];
+      const claimedById = new Map(claimedRows.map((row) => [row.id, row]));
+      const claimed: StoredEvent[] = [];
+      for (const event of group) {
+        const row = claimedById.get(event.id);
+        if (!row) break;
+        claimed.push(row);
+      }
+      if (claimed.length === 0) return { kind: 'busy', marked: 0 };
+      if (!(await lock.isHeld())) return { kind: 'lost', marked: 0 };
+
+      const handled: StoredEvent[] = [];
+      let failed: { event: StoredEvent; failure: HandlerFailure } | null = null;
+      for (const event of claimed) {
+        // A stop request lets the event in flight finish; the group's next ones wait. A dead lock
+        // connection means another worker may already be handing them over.
+        if (handled.length > 0 && (signal.aborted || lock.isKnownLost())) break;
+        const failure = await runHandlers(event);
+        if (failure) {
+          failed = { event, failure };
+          break;
+        }
+        handled.push(event);
+      }
+      if (handled.length > 0) {
+        if (!(await lock.isHeld())) return { kind: 'lost', marked: 0 };
+        await tx
+          .update(events)
+          .set({ dispatchedAt: now() })
+          .where(
+            and(
+              inArray(
+                events.id,
+                handled.map((event) => event.id),
+              ),
+              isNull(events.dispatchedAt),
+            ),
+          );
+      }
+      if (failed) return { kind: 'failed', marked: handled.length, ...failed };
+      return { kind: 'done', marked: handled.length };
+    });
+
   /** Dispatches while this process holds the lock. Returns when it is lost or `signal` aborts. */
   const dispatchWhileHeld = async (lock: OutboxLock): Promise<void> => {
     while (!signal.aborted) {
@@ -114,59 +210,33 @@ export async function runDispatcher(opts: DispatcherOptions): Promise<void> {
         .orderBy(isImportEvent, asc(events.seq))
         .limit(batchSize)) as StoredEvent[];
       let failed = false;
-      for (const event of batch) {
+      let next = 0;
+      while (next < batch.length) {
         if (signal.aborted) return;
-        let lost = false;
-        let busy = false;
-        const failure = await lock.transaction(async (tx) => {
-          const [claimed] = await tx
-            .select()
-            .from(events)
-            .where(and(eq(events.id, event.id), isNull(events.dispatchedAt)))
-            .for('no key update', { skipLocked: true });
-          // Never overtake an in-flight lower sequence after a mutex connection disappears.
-          if (!claimed) {
-            busy = true;
-            return null;
-          }
-          if (!(await lock.isHeld())) {
-            lost = true;
-            return null;
-          }
-          const result = await runHandlers(claimed as StoredEvent);
-          if (result) return result;
-          if (!(await lock.isHeld())) {
-            lost = true;
-            return null;
-          }
-          await tx
-            .update(events)
-            .set({ dispatchedAt: now() })
-            .where(and(eq(events.id, event.id), isNull(events.dispatchedAt)));
-          return null;
-        });
-        if (lost) {
+        const outcome = await dispatchGroup(lock, groupAt(batch, next, importGroupSize));
+        next += outcome.marked;
+        if (outcome.marked > 0) failures = 0;
+        if (outcome.kind === 'lost') {
           log.warn('outbox lock lost; another worker may take over', { lock: lock.name });
           return;
         }
-        if (busy) {
+        if (outcome.kind === 'busy') {
           await sleep(pollMs, signal);
           break;
         }
-        if (failure) {
+        if (outcome.kind === 'failed') {
           failed = true;
           log.error('event handler failed; the event will be retried', {
-            handler: failure.name,
-            eventId: event.id,
-            eventType: event.type,
-            seq: event.seq,
+            handler: outcome.failure.name,
+            eventId: outcome.event.id,
+            eventType: outcome.event.type,
+            seq: outcome.event.seq,
             attempt: failures + 1,
-            error: describeError(failure.error),
+            error: describeError(outcome.failure.error),
           });
           await backOff();
           break;
         }
-        failures = 0;
       }
 
       if (!failed && batch.length < batchSize) {
@@ -180,9 +250,7 @@ export async function runDispatcher(opts: DispatcherOptions): Promise<void> {
     }
   };
 
-  const runHandlers = async (
-    event: StoredEvent,
-  ): Promise<{ name: string; error: unknown } | null> => {
+  const runHandlers = async (event: StoredEvent): Promise<HandlerFailure | null> => {
     for (const handler of handlers) {
       try {
         await handler.handle(event);
@@ -229,6 +297,8 @@ type OutboxLock = {
   transaction<T>(action: (tx: Tx) => Promise<T>): Promise<T>;
   /** False when the lock is gone, for whatever reason (also when its connection is). */
   isHeld(): Promise<boolean>;
+  /** True once its connection has failed, so the lock is gone; asks nothing of the database. */
+  isKnownLost(): boolean;
   /** Frees the lock and its connection. Never rejects. */
   release(): Promise<void>;
 };
@@ -283,6 +353,7 @@ async function acquireLock(db: Db): Promise<OutboxLock | null> {
   return {
     name,
     transaction: (action) => connectionDb(connection).transaction(action),
+    isKnownLost: () => connectionLost,
     async isHeld() {
       if (connectionLost) return false;
       try {

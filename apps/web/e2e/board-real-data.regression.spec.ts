@@ -6,11 +6,9 @@
 // - an open done column says when each task was delivered ("entregue 29/11");
 // - Tags and Cliente in the filter sidebar offer their values and narrow the board;
 // - the long filter lists have a quick search, and stay under their field when a chip is added;
-// - "Personalizar cards" is kept per board and survives a reload;
-// - Clonar's Quadro lists the newest sprint first, without the locked boards, and searches.
+// - "Personalizar cards" is kept per board and survives a reload.
 // On boards of their own, so the tasks other specs make do not get in the way.
 import { expect, test, type Page } from '@playwright/test';
-import { pickerField } from './support/pickers.js';
 import { logIn, postJson, postTask, seed, typeId } from './support/session.js';
 
 type Board = { id: string; name: string; stages: { id: string; name: string }[] };
@@ -345,38 +343,4 @@ test('Personalizar cards is kept per board and survives a reload', async ({ page
 
   await page.goto(`/boards/${other.id}`);
   await expect(cardTitled(page, 'Tarefa do outro quadro').getByText(PROJECT)).toBeVisible();
-});
-
-test('Clonar offers the boards that take tasks, newest sprint first, with a search', async ({
-  page,
-}) => {
-  await logIn(page, seed.userA);
-  const clonagem = `Clonagem ${RUN}`;
-  for (const number of [7, 9]) {
-    await postJson(page, '/api/v1/boards', { name: `${clonagem} ${number}` });
-  }
-  const locked = await postJson<Board>(page, '/api/v1/boards', { name: `${clonagem} 8` });
-  await patchJson(page, `/api/v1/boards/${locked.id}`, { isLocked: true });
-  await openBoard(page, main);
-
-  const card = cardTitled(page, TITLES.plain);
-  const number = (await card.getAttribute('aria-label'))!.match(/^#(\d+)/)![1];
-  await card.getByRole('button', { name: `Ações da tarefa ${number}` }).click();
-  await page.getByRole('menuitem', { name: 'Clonar' }).click();
-  const dialog = page.getByRole('dialog', { name: `Clonar a tarefa #${number}` });
-  await expect(pickerField(dialog, 'Quadro')).toHaveText(MAIN_BOARD);
-
-  await pickerField(dialog, 'Quadro').click();
-  const options = await dialog
-    .getByRole('listbox', { name: 'Quadro' })
-    .getByRole('option')
-    .allTextContents();
-  expect(options.filter((name) => name.startsWith(clonagem))).toEqual([
-    `${clonagem} 9`,
-    `${clonagem} 7`,
-  ]);
-  await dialog.getByRole('combobox', { name: /^Digite para procurar/ }).fill(`${clonagem} 7`);
-  await expect(dialog.getByRole('listbox', { name: 'Quadro' }).getByRole('option')).toHaveText([
-    `${clonagem} 7`,
-  ]);
 });

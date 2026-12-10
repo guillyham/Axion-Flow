@@ -79,7 +79,6 @@ function columnOf(props: { loading: boolean; count: number | null }) {
       projectNames={new Map()}
       types={new Map()}
       movingTasks={new Set()}
-      onMove={() => {}}
       selected={new Set()}
       onToggleSelected={() => {}}
       onSelectAll={() => {}}

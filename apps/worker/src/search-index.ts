@@ -1,9 +1,11 @@
-// Outbox work only queues identifiers/revisions. Inference cannot hold up notifications/webhooks.
+// Outbox work only queues identifiers/revisions. Inference cannot hold up notifications/webhooks:
+// the search loop runs the model on a thread of its own (embedding-thread.ts).
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Db } from '@rr/db';
-import { createLocalEmbedder, type Embedder } from '@rr/api/src/search/embedding.js';
+import { E5_MODEL, type Embedder } from '@rr/api/src/search/embedding.js';
 import { requestTaskIndex, searchDatabase } from '@rr/api/src/search/index-store.js';
 import { indexPendingBatch } from '@rr/api/src/search/indexer.js';
+import { createLocalThreadEmbedder } from './embedding-thread.js';
 import type { EventHandler, DispatcherLogger } from './outbox.js';
 // People's comments are searched too (index-batch.ts), so their changes queue the task again.
 const COMMENT_EVENTS = ['comment.created', 'comment.imported', 'comment.edited', 'comment.deleted'];
@@ -45,7 +47,7 @@ export async function runSearchIndex(options: {
   logger: DispatcherLogger;
   embedder?: Embedder;
 }): Promise<void> {
-  const embedder = options.embedder ?? createLocalEmbedder(),
+  const embedder = options.embedder ?? createLocalThreadEmbedder(E5_MODEL),
     store = searchDatabase(options.db);
   try {
     while (!options.signal.aborted) {

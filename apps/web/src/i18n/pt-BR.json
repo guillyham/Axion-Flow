@@ -1379,25 +1379,9 @@
   "taskMenu": {
     "label": "Ações da tarefa {{number}}",
     "title": "Ações da tarefa",
-    "clone": "Clonar",
     "createFrom": "Criar a partir desta",
-    "deliver": "Entregar tarefa",
+    "copyLink": "Copiar link",
     "delete": "Apagar"
-  },
-  "clone": {
-    "heading": "Clonar a tarefa #{{number}}",
-    "defaultTitle": "(cópia) {{title}}",
-    "title": "Título",
-    "copy": "Copiar",
-    "all": "Todos",
-    "part": {
-      "assignees": "Alocados",
-      "attachments": "Anexos",
-      "description": "Descrição",
-      "followups": "Tarefas seguintes"
-    },
-    "submit": "Clonar",
-    "failed": "Não foi possível clonar: {{message}}"
   },
   "reopen": {
     "heading": "Reabrir a tarefa #{{number}}",

@@ -107,7 +107,11 @@ Install `vector` on the PostgreSQL server (17 or newer) before migrating, then r
 The command reports progress and resumes its checkpoint and unfinished jobs.
 `pnpm search:reindex --restart` restarts the scan and rebuilds the projection, including repair of
 missing passages. Bulk inference uses 64 tasks per batch by default; `--batch-size=1` through
-`--batch-size=256` selects another bounded size. The live worker uses smaller batches.
+`--batch-size=256` selects another bounded size. The live worker uses smaller batches and runs the
+model on a thread of its own, so inference never holds up the outbox, webhooks or database
+connections. Each call to the model takes passages while their count × the longest passage stays
+within 1,024 words (four full passages, or up to sixteen short comments), which bounds the memory
+the model keeps: about 630 MB at peak instead of 1 GB for sixteen full passages.
 
 If `vector` is installed after the schema exists, run `SELECT rr_enable_task_vectors()` as the
 table owner before reindexing. It creates the real vector column and HNSW index. Existing report

@@ -1,6 +1,7 @@
 // Starts what the e2e tests run against and returns the teardown that stops it all:
 // 1. support/api-server.ts in a child process (throwaway PostgreSQL + the API + seed data);
-// 2. the Vite dev server in this process, proxying `/api` to that API.
+// 2. the Vite dev server in this process, proxying `/api` to that API; and a second one on the next
+//    port for the API's single-company installation (custom-reports.spec.ts).
 // The seed is handed to the tests through RR_E2E_SEED (workers inherit this process's env).
 //
 // Temporary files: first the stale folders of crashed or killed runs are swept (temp-dirs.ts;
@@ -9,11 +10,13 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { makeTempDir, removeTempDir, sweepStaleTempDirs } from '@rr/db/temp-dirs';
-import { createServer } from 'vite';
+import { createServer, type ViteDevServer } from 'vite';
 import type { E2eSeed } from './api-server.js';
 
 // RR_E2E_WEB_PORT lets two checkouts run their e2e suites at the same time.
 export const E2E_WEB_PORT = Number(process.env.RR_E2E_WEB_PORT || 5174);
+// The single-company installation's web address (api-server.ts, `singleCompany`): the next port.
+const SINGLE_COMPANY_WEB_PORT = E2E_WEB_PORT + 1;
 const webDir = fileURLToPath(new URL('../../', import.meta.url));
 const serverScript = fileURLToPath(new URL('./api-server.ts', import.meta.url));
 // How long the API (PostgreSQL, migrations, seed) may take to start. RR_E2E_API_START_SECONDS raises it
@@ -35,6 +38,7 @@ function startApi(tempDir: string): Promise<{ child: ChildProcess; seed: E2eSeed
     env: {
       ...process.env,
       RR_E2E_WEB_ORIGIN: `http://localhost:${E2E_WEB_PORT}`,
+      RR_E2E_SINGLE_COMPANY_WEB_ORIGIN: `http://localhost:${SINGLE_COMPANY_WEB_PORT}`,
       RR_E2E_TEMP_DIR: tempDir,
     },
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -98,24 +102,36 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   process.env.RR_E2E_SEED = JSON.stringify(api.seed);
   process.env.RR_API_URL = api.seed.apiUrl;
 
-  let vite;
-  try {
-    vite = await createServer({
-      root: webDir,
-      configFile: fileURLToPath(new URL('../../vite.config.ts', import.meta.url)),
-      server: { port: E2E_WEB_PORT, strictPort: true },
-      logLevel: 'warn',
-    });
-    await vite.listen();
-  } catch (error) {
-    await stopApi(api.child);
-    await removeRunFolder(tempDir);
-    throw error;
-  }
-
-  return async () => {
-    await vite.close();
+  const webServers: ViteDevServer[] = [];
+  const stopAll = async () => {
+    for (const server of webServers) await server.close();
     await stopApi(api.child);
     await removeRunFolder(tempDir);
   };
+  try {
+    webServers.push(await startWeb(E2E_WEB_PORT, api.seed.apiUrl, 'vite'));
+    webServers.push(
+      await startWeb(SINGLE_COMPANY_WEB_PORT, api.seed.singleCompany.apiUrl, 'vite-e2e-single'),
+    );
+  } catch (error) {
+    await stopAll();
+    throw error;
+  }
+  return stopAll;
+}
+
+/**
+ * A Vite dev server on `port` forwarding `/api` to `apiUrl`. Each has a cache folder of its own
+ * under node_modules (`cacheName`), so two servers never write the same pre-bundled files.
+ */
+async function startWeb(port: number, apiUrl: string, cacheName: string): Promise<ViteDevServer> {
+  const server = await createServer({
+    root: webDir,
+    configFile: fileURLToPath(new URL('../../vite.config.ts', import.meta.url)),
+    cacheDir: fileURLToPath(new URL(`../../node_modules/.${cacheName}`, import.meta.url)),
+    server: { port, strictPort: true, proxy: { '/api': { target: apiUrl, ws: true } } },
+    logLevel: 'warn',
+  });
+  await server.listen();
+  return server;
 }

@@ -4,7 +4,7 @@
 // rights), which cost a dozen queries and tens of kilobytes per page for things no card shows
 // (owner request 2026-12-09; numbers in docs/reports/2026-12-09-board-load.md). The query, the
 // filters, the orders, the paging and visibility are the same as `GET /tasks` (task-queries.ts).
-import { assertCanSee, finishedStageIds, type Db } from '@rr/db';
+import { assertCanSee, boards, finishedStageIds, visibleBoardIds, type Db } from '@rr/db';
 import {
   pageOf,
   taskCardResponse,
@@ -12,6 +12,7 @@ import {
   type Actor,
   type TaskCardResponse,
 } from '@rr/shared';
+import { and, inArray } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { RouteDeps } from '../app.js';
 import { requireActor } from '../auth/plugin.js';
@@ -21,14 +22,32 @@ import { pageResponse, parsePage } from '../http/pagination.js';
 import { taskCardPageQuery, taskPageSortKey, type TaskCardRow } from './task-queries.js';
 import { commentCountsOf, tagsOf } from './tasks.js';
 
+/**
+ * The boards among these the actor may open. Someone who sees a task only because they follow it
+ * gets its card without a way into its board (the ⋯ menu leaves out Abrir em janela).
+ */
+async function openableBoardIds(db: Db, actor: Actor, rows: TaskCardRow[]): Promise<Set<string>> {
+  const boardIds = [...new Set(rows.map((task) => task.boardId))];
+  const openable = await db
+    .select({ id: boards.id })
+    .from(boards)
+    .where(and(inArray(boards.id, boardIds), inArray(boards.id, visibleBoardIds(db, actor))));
+  return new Set(openable.map((board) => board.id));
+}
+
 /** The cards for these tasks, in the same order: their people, tags and comment counts. */
-export async function taskCardResponses(db: Db, rows: TaskCardRow[]): Promise<TaskCardResponse[]> {
+export async function taskCardResponses(
+  db: Db,
+  actor: Actor,
+  rows: TaskCardRow[],
+): Promise<TaskCardResponse[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((task) => task.id);
   const assigneesByTask = await namedAssigneesOf(db, ids);
   const tagsByTask = await tagsOf(db, ids);
   const commentCounts = await commentCountsOf(db, ids);
   const finished = await finishedStageIds(db, [...new Set(rows.map((task) => task.stageId))]);
+  const openable = await openableBoardIds(db, actor, rows);
   return rows.map((task) => ({
     id: task.id,
     number: task.number,
@@ -51,6 +70,7 @@ export async function taskCardResponses(db: Db, rows: TaskCardRow[]): Promise<Ta
     assignees: assigneesByTask.get(task.id) ?? [],
     tags: tagsByTask.get(task.id) ?? [],
     commentCount: commentCounts.get(task.id) ?? 0,
+    canOpenBoard: openable.has(task.boardId),
     isLocked: finished.has(task.stageId),
   }));
 }
@@ -63,7 +83,7 @@ async function cardPage(db: Db, actor: Actor, query: typeof taskListQuery._outpu
   if (stageId !== undefined) await assertCanSee('stage', db, actor, stageId);
   const page = { limit, cursor, boardId, stageId, order, direction, filters };
   const rows = await taskCardPageQuery(db, actor, page);
-  const cards = await taskCardResponses(db, rows);
+  const cards = await taskCardResponses(db, actor, rows);
   return pageResponse(cards, limit, (card) => taskPageSortKey(card, order));
 }
 
