@@ -15,12 +15,13 @@ import {
 
 const folder = useTempDir('lag-log', { per: 'file' });
 let t: TestApp;
+let admin: TestUser;
 let member: TestUser;
 let cookie: string;
 
 beforeAll(async () => {
   t = await buildTestApp({ lagLogDir: folder.path });
-  const { admin } = await seedCompany(t.db);
+  ({ admin } = await seedCompany(t.db));
   member = await createTestUser(t.db, admin);
   cookie = await loginAs(t.app, member);
 });
@@ -103,4 +104,27 @@ test('a server without a lag log accepts the report and drops it', async () => {
   } finally {
     await plain.close();
   }
+});
+
+test('every signed-in person may report, whatever their profile: no permission key is asked', async () => {
+  const guest = await createTestUser(t.db, admin, { role: 'guest' });
+  const emptyProfile = await t.app.inject({
+    method: 'POST',
+    url: '/api/v1/permission-profiles',
+    headers: { cookie: await loginAs(t.app, admin) },
+    payload: { name: 'Sem nenhuma permissão' },
+  });
+  const bound = await createTestUser(t.db, admin);
+  await t.app.inject({
+    method: 'PUT',
+    url: `/api/v1/permission-profiles/${emptyProfile.json().id}/people`,
+    headers: { cookie: await loginAs(t.app, admin) },
+    payload: { userIds: [bound.id] },
+  });
+
+  const asGuest = await send(report, { cookie: await loginAs(t.app, guest) });
+  const asEmptyProfile = await send(report, { cookie: await loginAs(t.app, bound) });
+
+  expect(asGuest.statusCode).toBe(204);
+  expect(asEmptyProfile.statusCode).toBe(204);
 });

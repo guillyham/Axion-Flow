@@ -1,7 +1,7 @@
 // Configurações › Log de atividades (owner request 2026-12-10): what administrators did to the
 // company, read from `events`, 25 a page, newest first, with filters by person, Ação and period.
 // Administrators only; everyone else gets 404.
-import { events, type Db } from '@rr/db';
+import { events, permissionProfiles, type Db } from '@rr/db';
 import { newId } from '@rr/shared';
 import type { FastifyInstance } from 'fastify';
 import { deleteBoard } from '../commands/board-admin.js';
@@ -14,6 +14,7 @@ import {
   updateJustificationReason,
 } from '../commands/justification-reasons.js';
 import { createTask } from '../commands/tasks.js';
+import { convertProfilesOfEveryCompany } from '../maintenance/convert-profiles-to-reaches.js';
 import { addTeamMember, createTeam } from '../commands/teams.js';
 import { updateUser } from '../commands/user-edit.js';
 import {
@@ -205,6 +206,30 @@ describe('GET /activity-log', () => {
     expect(bySystem.body.items.map((item: any) => item.id)).not.toContain(byImport);
   });
 
+  test("the system's profile conversion is listed as Sistema, an importer's event of the same kind is not", async () => {
+    await db.insert(permissionProfiles).values({
+      id: newId(),
+      companyId: admin.companyId,
+      name: 'Perfil antigo do log',
+      description: '',
+    });
+    await convertProfilesOfEveryCompany(db);
+    const byImport = await insertEvent({
+      actorType: 'importer',
+      occurredAt: new Date(),
+      type: 'justification_reason.created',
+    });
+
+    const converted = await logOf('?action=profileChanged&actor=system');
+    const sentence = sentencesOf(converted.body).find(
+      (item) => item.key === 'profileConverted' && (item as any).profile === 'Perfil antigo do log',
+    );
+    expect(sentence).toBeDefined();
+    expect(converted.body.items[0].actor).toEqual({ kind: 'system', name: null });
+    const reasons = await logOf('?action=justificationReasonCreated');
+    expect(reasons.body.items.map((item: any) => item.id)).not.toContain(byImport);
+  });
+
   test('the period is in days of the company time zone, both included', async () => {
     // 02:30 UTC on 1 March is still 28 February in São Paulo (UTC-3).
     const lateEvening = await insertEvent({ occurredAt: new Date('2026-03-01T02:30:00Z') });
@@ -253,14 +278,15 @@ async function insertEvent(options: {
   occurredAt: Date;
   actorType?: 'user' | 'system' | 'importer';
   name?: string;
+  type?: 'tag.created' | 'justification_reason.created';
 }): Promise<string> {
   const id = newId();
   const actorType = options.actorType ?? 'user';
   await db.insert(events).values({
     id,
     companyId: admin.companyId,
-    type: 'tag.created',
-    entityType: 'tag',
+    type: options.type ?? 'tag.created',
+    entityType: options.type ? 'justification_reason' : 'tag',
     entityId: newId(),
     actorType,
     actorId: actorType === 'user' ? admin.id : actorType,
