@@ -1,6 +1,6 @@
 // A person's work schedule and time off (Configurações › Usuários, user request 2026-11-29):
 // Carga horária, Turno and Intervalo de almoço for each weekday, and Férias / folgas. Writing
-// either needs `people.edit`, like the rest of the person's details; a person the actor cannot
+// either needs `people.edit` reaching the person, or Hor�rios e calend�rio (calendar-access.ts); a person the actor cannot
 // see is `not_found`. The rules (a shift ends after it starts, lunch sits inside the shift, time
 // off does not end before it starts) are `workDayProblems` and `timeOffProblems` of @rr/shared,
 // which the request schemas already check; editing one side of a period checks the merged result
@@ -27,7 +27,7 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand } from './bus.js';
 import { changedFields } from './changes.js';
-import { assertCan } from './permissions.js';
+import { assertCanEditCalendarOf } from './calendar-access.js';
 import { readHolidays } from './holidays.js';
 
 /** PostgreSQL answers a TIME as `HH:MM:SS`; the API speaks `HH:MM`. */
@@ -64,11 +64,11 @@ export async function readWorkSchedule(db: Db | Tx, userId: string): Promise<Wor
   return { days, isDefault: false, holidays };
 }
 
-/** Someone the actor sees, and the switch to change their details. */
+/** Someone the actor sees, and a switch to change their schedule (calendar-access.ts). */
 async function assertCanEditPerson(tx: Tx, actor: Actor, userId: string): Promise<void> {
   if (actor.kind !== 'system' && actor.kind !== 'user') throw new AppError('forbidden', 403);
   await assertCanSee('user', tx, actor, userId);
-  await assertCan(tx, actor, 'people.edit');
+  await assertCanEditCalendarOf(tx, actor, userId);
 }
 
 function inWeekOrder(days: readonly WorkDay[]): WorkDay[] {

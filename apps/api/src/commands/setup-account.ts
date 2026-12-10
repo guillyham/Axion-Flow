@@ -55,7 +55,7 @@ export const deleteSetupAccount = defineCommand({
     const { actor } = ctx;
     if (actor.kind !== 'user') throw new AppError('forbidden', 403);
     await assertCanSee('user', tx, actor, input.id);
-    await assertCan(tx, actor, 'people.deactivate');
+    await assertCan(tx, actor, 'people.deactivate', { personId: input.id });
 
     const [person] = await tx
       .select({

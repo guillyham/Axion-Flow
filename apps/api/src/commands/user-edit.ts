@@ -209,7 +209,7 @@ export const updateUser = defineCommand({
     if (actor.kind !== 'system' && actor.kind !== 'user') throw new AppError('forbidden', 403);
     await assertCanSee('user', tx, actor, input.id);
     for (const permission of permissionsNeeded(input.changes)) {
-      await assertCan(tx, actor, permission);
+      await assertCan(tx, actor, permission, { personId: input.id });
     }
 
     const person = await lockPerson(tx, actor, input.id);

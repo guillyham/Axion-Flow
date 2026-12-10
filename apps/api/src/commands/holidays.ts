@@ -13,7 +13,7 @@ import {
 import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand } from './bus.js';
-import { assertCan } from './permissions.js';
+import { assertCanEditCalendarOf, assertCanEditCompanyCalendar } from './calendar-access.js';
 import { changedFields } from './changes.js';
 
 export async function readHolidays(db: Db | Tx, companyId: string, userId?: string) {
@@ -35,8 +35,9 @@ const fields = (row: typeof holidays.$inferSelect) => ({
   userId: row.userId,
 });
 async function writable(db: Tx, actor: Actor, userId: string | null) {
-  if (userId) await assertCanSee('user', db, actor, userId);
-  await assertCan(db, actor, 'people.edit');
+  if (userId === null) return assertCanEditCompanyCalendar(db, actor);
+  await assertCanSee('user', db, actor, userId);
+  await assertCanEditCalendarOf(db, actor, userId);
 }
 async function lockedHoliday(db: Tx, actor: Actor, id: string) {
   const [row] = await db

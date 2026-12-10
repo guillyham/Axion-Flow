@@ -1452,3 +1452,107 @@ describe('time × whose hours', () => {
     expect(others.json().error.details).toEqual({ permission: 'time.see_others', reach: 'team' });
   });
 });
+
+// Pessoas: Editar and Desativar pessoas reach the team or everyone. Oneself counts as the team.
+// Horários e calendário owns the company's holidays; a person's own calendar and schedule take it
+// or Editar pessoas reaching that person.
+describe('people × whose person', () => {
+  /** Active, visible through the team board, and shares no team with the probe. */
+  let outsider: TestUser;
+  const editName = (userId: string) =>
+    call(probeCookie, 'PATCH', `/users/${userId}`, { name: unique('Nome') });
+  const deactivate = (userId: string, isActive: boolean) =>
+    call(probeCookie, 'PATCH', `/users/${userId}`, { isActive });
+  const week = () => asAdmin('GET', `/users/${teammate.id}/work-schedule`);
+
+  beforeAll(async () => {
+    outsider = await createTestUser(t.db, admin, { role: 'member', name: 'Fora da equipe' });
+    await asAdmin('POST', `/boards/${boardId}/members`, { userId: outsider.id });
+  });
+
+  test('Editar pessoas at team: a teammate and oneself 200, a non-teammate 403 with the reach', async () => {
+    await grantProbe(permissionKeyList, { 'people.edit': 'team' });
+    expect((await editName(teammate.id)).status).toBe(200);
+    expect((await editName(probe.id)).status).toBe(200);
+    const refused = await editName(outsider.id);
+    expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+    expect(refused.body.error.details).toEqual({ permission: 'people.edit', reach: 'team' });
+
+    await grantProbe(permissionKeyList);
+    expect((await editName(outsider.id)).status).toBe(200);
+  });
+
+  test('Desativar pessoas at team: a teammate 200, a non-teammate 403 with the reach', async () => {
+    await grantProbe(permissionKeyList, { 'people.deactivate': 'team' });
+    expect((await deactivate(teammate.id, false)).status).toBe(200);
+    expect((await deactivate(teammate.id, true)).status).toBe(200);
+    const refused = await deactivate(outsider.id, false);
+    expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+    expect(refused.body.error.details).toEqual({ permission: 'people.deactivate', reach: 'team' });
+
+    await grantProbe(permissionKeyList);
+    expect((await deactivate(outsider.id, false)).status).toBe(200);
+    expect((await deactivate(outsider.id, true)).status).toBe(200);
+  });
+
+  test('the company calendar asks Horários e calendário, not Editar pessoas', async () => {
+    const holiday = () => ({ name: unique('Feriado'), holidayOn: '2031-05-01' });
+    await grantProbe(['people.edit']);
+    const refused = await call(probeCookie, 'POST', '/holidays', holiday());
+    expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+    expect(refused.body.error.details).toEqual({ permission: 'lists.schedules_and_calendar' });
+
+    await grantProbe(['lists.schedules_and_calendar']);
+    const created = await call(probeCookie, 'POST', '/holidays', holiday());
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const changed = await call(probeCookie, 'PATCH', `/holidays/${created.body.id}`, {
+      name: unique('Outro'),
+    });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+    expect((await call(probeCookie, 'DELETE', `/holidays/${created.body.id}`)).status).toBe(204);
+  });
+
+  test('a person’s schedule, time off and holidays take either switch; neither is 403', async () => {
+    const schedule = await week();
+    const put = () =>
+      call(probeCookie, 'PUT', `/users/${outsider.id}/work-schedule`, { days: schedule.days });
+    const holiday = () =>
+      call(probeCookie, 'POST', '/holidays', {
+        name: unique('Folga'),
+        holidayOn: '2031-06-02',
+        userId: outsider.id,
+      });
+
+    await grantProbe(['people.edit']);
+    expect((await put()).status).toBe(200);
+    const byEdit = await holiday();
+    expect(byEdit.status, JSON.stringify(byEdit.body)).toBe(201);
+    await call(probeCookie, 'DELETE', `/holidays/${byEdit.body.id}`);
+
+    await grantProbe(['lists.schedules_and_calendar']);
+    expect((await put()).status).toBe(200);
+    const byCalendar = await holiday();
+    expect(byCalendar.status, JSON.stringify(byCalendar.body)).toBe(201);
+    await call(probeCookie, 'DELETE', `/holidays/${byCalendar.body.id}`);
+
+    await grantProbe([]);
+    const refused = await put();
+    expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+    expect(refused.body.error.details).toEqual({ permission: 'people.edit' });
+  });
+
+  test('a person’s schedule at Editar pessoas for the team: beyond it needs Horários e calendário', async () => {
+    const schedule = await week();
+    const putFor = (userId: string) =>
+      call(probeCookie, 'PUT', `/users/${userId}/work-schedule`, { days: schedule.days });
+
+    await grantProbe(['people.edit'], { 'people.edit': 'team' });
+    expect((await putFor(teammate.id)).status).toBe(200);
+    const refused = await putFor(outsider.id);
+    expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+    expect(refused.body.error.details).toEqual({ permission: 'people.edit', reach: 'team' });
+
+    await grantProbe(['people.edit', 'lists.schedules_and_calendar'], { 'people.edit': 'team' });
+    expect((await putFor(outsider.id)).status).toBe(200);
+  });
+});
