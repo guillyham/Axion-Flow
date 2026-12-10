@@ -1118,6 +1118,11 @@ empresa; os outros são os que ela criou.
 | `company_name`      | A empresa.                                                                  |
 | `profile_id`, `company_id` | Códigos para juntar com outras visões.                               |
 
+Uma permissão que alcança só parte das coisas traz o alcance depois da chave, entre parênteses:
+`tasks.delete (da equipe)`. As palavras são `as próprias`, `da equipe`, `todas` e
+`os que administra`; sem parênteses, a permissão não tem alcances, ou foi gravada antes deles e
+alcança tudo o que a chave permite.
+
 As permissões usam a chave em inglês do catálogo; o nome que a tela mostra está nos textos da
 interface, `apps/web/src/i18n/pt-BR.json` (por exemplo `boards.edit_stages` é "Criar e editar
 etapas").
@@ -1512,8 +1517,11 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   `manager`, `member`, `guest`; vazio nos perfis que a empresa criou). Aparece em
   `report_permission_profiles`. Criada em `0019_permission_profiles.sql`.
 - `permission_profile_grants`: uma linha por permissão ligada num perfil: `profile_id`,
-  `permission_key` (a chave do catálogo, como `tasks.create`) e `created_at` (UTC). O
-  Administrador (P.O.) não tem linhas: tem todas, sempre.
+  `permission_key` (a chave do catálogo, como `tasks.create`), `reach` (o alcance: `own`, `team`,
+  `all` ou `administered`; vazio numa permissão sem alcances e numa gravada antes deles, que
+  alcança o máximo da chave; criado em `0017_permission_reach.sql`, e `report_permission_profiles`
+  o mostra em palavras) e `created_at` (UTC). O Administrador (P.O.) não tem linhas: tem todas,
+  sempre.
 - `users.profile_id`: o perfil da pessoa; nunca vazio. Aparece como `profile` em `report_people`.
   Ser administrador é ter o perfil Administrador (P.O.), nunca só `users.role = 'admin'`. O
   `role` acompanha o perfil: `admin` só no Administrador; num perfil que vem com a empresa, o

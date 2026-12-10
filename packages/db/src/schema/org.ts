@@ -2,6 +2,7 @@ import { ciVarchar as varchar } from './columns.js';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   jsonb as json,
   pgEnum,
   pgTable,
@@ -69,11 +70,23 @@ export const permissionProfileGrants = pgTable(
       .references(() => permissionProfiles.id, { onDelete: 'cascade' }),
     companyId: companyId(),
     permissionKey: varchar('permission_key', { length: 64 }).notNull(),
+    /**
+     * How far the switch reaches (`reachList` of `@rr/shared`): `own`, `team`, `all` or
+     * `administered`. Empty for a switch without reaches, and for one stored before reaches
+     * existed: it then reaches as far as its key can (`widestReach`).
+     */
+    reach: varchar('reach', { length: 16 }),
     createdAt: at('created_at')
       .notNull()
       .$defaultFn(() => new Date()),
   },
-  (t) => [primaryKey({ columns: [t.profileId, t.permissionKey] })],
+  (t) => [
+    primaryKey({ columns: [t.profileId, t.permissionKey] }),
+    check(
+      'permission_profile_grants_reach_check',
+      sql`${t.reach} in ('own', 'team', 'all', 'administered')`,
+    ),
+  ],
 );
 
 export const usersRoleEnum = pgEnum('users_role', userRoles);

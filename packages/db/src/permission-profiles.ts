@@ -10,9 +10,14 @@ import {
   DEFAULT_GRANTS,
   isPermissionKey,
   newId,
+  REACHES,
+  reachList,
   SETUP_ACCOUNT_PERMISSIONS,
   type BuiltInRole,
+  type Grant,
   type PermissionHolder,
+  type PermissionKey,
+  type PermissionReach,
 } from '@rr/shared';
 import { and, eq } from 'drizzle-orm';
 import type { Db, Tx } from './client.js';
@@ -81,13 +86,38 @@ export async function builtInProfileId(
   return row?.id ?? null;
 }
 
-/** The switches that are on in a profile, as stored. Keys no longer in the catalogue are left out. */
-export async function grantsOfProfile(db: Queryable, profileId: string): Promise<string[]> {
+/**
+ * The switches that are on in a profile, each with its stored reach (null when none was stored).
+ * Keys no longer in the catalogue are left out, and so is a reach its key does not offer: a bad
+ * row must never widen or shift a check, so the switch then behaves as if no reach was stored.
+ */
+export async function grantsOfProfile(db: Queryable, profileId: string): Promise<Grant[]> {
   const rows = await db
-    .select({ key: permissionProfileGrants.permissionKey })
+    .select({ key: permissionProfileGrants.permissionKey, reach: permissionProfileGrants.reach })
     .from(permissionProfileGrants)
     .where(eq(permissionProfileGrants.profileId, profileId));
-  return rows.map((row) => row.key).filter(isPermissionKey);
+  const grants: Grant[] = [];
+  for (const row of rows) {
+    if (!isPermissionKey(row.key)) continue;
+    grants.push({ key: row.key, reach: offeredReach(row.key, row.reach) });
+  }
+  return grants;
+}
+
+/** The stored reach when the key offers it; otherwise null. */
+function offeredReach(key: PermissionKey, stored: string | null): PermissionReach | null {
+  const reach = reachList.find((candidate) => candidate === stored);
+  if (!reach || !REACHES[key]?.includes(reach)) return null;
+  return reach;
+}
+
+/** The reaches of the grants that have one, by key, as a `PermissionHolder` carries them. */
+function reachesOf(grants: Grant[]): Partial<Record<PermissionKey, PermissionReach>> {
+  const reaches: Partial<Record<PermissionKey, PermissionReach>> = {};
+  for (const { key, reach } of grants) {
+    if (reach) reaches[key] = reach;
+  }
+  return reaches;
 }
 
 /**
@@ -125,14 +155,13 @@ export async function permissionsOfUser(
     };
   }
   const isAdministrator = row.builtInRole === 'admin';
-  const permissions =
-    isAdministrator || row.isReadOnly ? [] : await grantsOfProfile(db, row.profileId);
+  const grants = isAdministrator || row.isReadOnly ? [] : await grantsOfProfile(db, row.profileId);
   return {
     profileId: row.profileId,
     profileName: row.profileName,
     isAdministrator,
     isSetupAccount: false,
-    permissions: permissions.filter(isPermissionKey),
-    reaches: {},
+    permissions: grants.map((grant) => grant.key),
+    reaches: reachesOf(grants),
   };
 }

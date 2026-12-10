@@ -86,7 +86,7 @@ async function grantsOf(tx: Tx, profile: ProfileRow): Promise<PermissionKey[]> {
   const stored = await grantsOfProfile(tx, profile.id);
   return expandPermissions({
     isAdministrator: isAdministratorProfile(profile),
-    permissions: stored as PermissionKey[],
+    permissions: stored.map((grant) => grant.key),
     reaches: {},
   });
 }
