@@ -14,7 +14,6 @@ import { createDb, type Db } from './client.js';
 import { insertBuiltInProfiles } from './permission-profiles.js';
 import { retiredChainFolder } from './retired-chain.js';
 import {
-  boardStages,
   boards,
   clients,
   companies,
@@ -171,24 +170,15 @@ async function fillCompany(): Promise<void> {
     .insert(teamMembers)
     .values({ teamId: ids.team, userId: ids.bruno, companyId: ids.company });
   await db.insert(boards).values({ id: ids.board, companyId: ids.company, name: 'Marketing' });
-  await db.insert(boardStages).values([
-    {
-      id: ids.backlog,
-      companyId: ids.company,
-      boardId: ids.board,
-      name: 'Backlog',
-      position: 'a0',
-      isFixed: true,
-    },
-    {
-      id: ids.working,
-      companyId: ids.company,
-      boardId: ids.board,
-      name: 'Trabalhando',
-      position: 'a1',
-      timeBehaviour: 'counting',
-    },
-  ]);
+  // Plain SQL for the same reason: today's board_stages schema has is_organized_automatically,
+  // which 0007_board_organize_order added long after 0011.
+  await connection.query(
+    `INSERT INTO board_stages
+       (id, company_id, board_id, name, position, is_fixed, time_behaviour, created_at, updated_at)
+     VALUES ($1, $3, $4, 'Backlog', 'a0', true, DEFAULT, $5, $5),
+            ($2, $3, $4, 'Trabalhando', 'a1', false, 'counting', $5, $5)`,
+    [ids.backlog, ids.working, ids.company, ids.board, now],
+  );
   await db.insert(clients).values({ id: ids.client, companyId: ids.company, name: 'Padaria' });
   await db.insert(projects).values({
     id: ids.project,

@@ -180,6 +180,15 @@ export const taskRoutes: RouteCase[] = [
     outcomes('200 200 403 404 403 404'),
   ),
   route(
+    'PUT /api/v1/tasks/:number/planned-titles/:automationId',
+    [api('routes/board-automations.test.ts')],
+    async (w) => ({
+      url: `/tasks/${await w.make.plannedTask()}/planned-titles/${await w.make.plannedRule()}`,
+      payload: { title: null },
+    }),
+    outcomes('200 200 403 404 403 404'),
+  ),
+  route(
     'GET /api/v1/tasks/:number/history',
     [api('routes/task-history.test.ts')],
     async (w) => ({ url: `/tasks/${await w.make.task()}/history` }),
