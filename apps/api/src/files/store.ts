@@ -54,6 +54,16 @@ export class FileStore {
     return { fileKey, sizeBytes };
   }
 
+  /** Whether there is a file with this key (rows can outlive their bytes: see openFile). */
+  async hasFile(fileKey: string): Promise<boolean> {
+    try {
+      return (await stat(this.pathOf(fileKey))).isFile();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      throw error;
+    }
+  }
+
   /** The file's bytes and size, or null when there is no such file. */
   async openFile(fileKey: string): Promise<{ stream: ReadStream; sizeBytes: number } | null> {
     const path = this.pathOf(fileKey);

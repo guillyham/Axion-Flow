@@ -3,11 +3,30 @@
 // newest first, searched by file name, in numbered pages.
 import { assertCanSee, attachments, tasks, users, visibleAttachmentIds, type Db } from '@rr/db';
 import type { Actor, ProjectFilePage, projectFileQuery } from '@rr/shared';
-import { and, count, desc, eq, inArray } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 import { hasEveryWord } from '../search/name-search.js';
 
 type Query = z.output<typeof projectFileQuery>;
+
+/**
+ * The files Anexos shows, for a query that joins `tasks` on the attachment's task: of the
+ * project's tasks, visible to the person, with every word of the search in the name. Anexos ›
+ * Baixar (project-files-zip.ts) takes the same files.
+ */
+export function projectFileFilter(
+  db: Db,
+  actor: Actor,
+  projectId: string,
+  search: string | undefined,
+): SQL | undefined {
+  const words = (search ?? '').split(/\s+/).filter((word) => word !== '');
+  return and(
+    eq(tasks.projectId, projectId),
+    inArray(attachments.id, visibleAttachmentIds(db, actor)),
+    hasEveryWord(words, attachments.fileName),
+  );
+}
 
 export async function projectFiles(
   db: Db,
@@ -16,12 +35,7 @@ export async function projectFiles(
   query: Query,
 ): Promise<ProjectFilePage> {
   await assertCanSee('project', db, actor, projectId);
-  const words = (query.search ?? '').split(/\s+/).filter((word) => word !== '');
-  const where = and(
-    eq(tasks.projectId, projectId),
-    inArray(attachments.id, visibleAttachmentIds(db, actor)),
-    hasEveryWord(words, attachments.fileName),
-  );
+  const where = projectFileFilter(db, actor, projectId, query.search);
 
   const rows = await db
     .select({

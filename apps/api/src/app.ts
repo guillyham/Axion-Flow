@@ -49,6 +49,7 @@ import { permissionProfileRoutes } from './routes/permission-profiles.js';
 import { projectRoutes } from './routes/projects.js';
 import { taskTableRoutes } from './routes/task-table.js';
 import { taskFilterOptionsRoutes } from './routes/task-filter-options.js';
+import { projectFilesZipRoutes } from './routes/project-files-zip.js';
 import { projectTaskExportRoutes } from './routes/project-task-export.js';
 import { holidayRoutes } from './routes/holidays.js';
 import { taskReopenRoutes } from './routes/task-reopen.js';
@@ -229,6 +230,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(boardBlockedCountRoutes, { ...routeDeps, prefix: API_PREFIX });
   const files = deps.files ?? new FileStore(deps.config.filesDir);
   await app.register(attachmentRoutes, { ...routeDeps, files, prefix: API_PREFIX });
+  await app.register(projectFilesZipRoutes, { ...routeDeps, files, prefix: API_PREFIX });
   await app.register(myProfileRoutes, { ...routeDeps, files, prefix: API_PREFIX });
   await app.register(notificationRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(askRoutes, { ...routeDeps, prefix: API_PREFIX });

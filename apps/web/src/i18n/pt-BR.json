@@ -646,6 +646,7 @@
       "custom_report_sql_refused": "Esta consulta não pode ser um relatório personalizado.",
       "password_required": "O servidor de e-mail mudou: digite a senha de novo para salvar.",
       "upload_quota_exceeded": "A empresa não tem mais espaço para arquivos. Peça a quem cuida do servidor para liberar espaço.",
+      "zip_too_large": "Arquivos demais para um .zip. Busque ou marque menos anexos.",
       "import_running": "Já há uma importação em andamento neste servidor. Espere ela terminar.",
       "import_not_running": "Nenhuma importação está em andamento.",
       "import_source_refused": "O sistema de origem recusou o acesso. Confira as credenciais.",
@@ -3567,7 +3568,20 @@
         "attachedTo": "Anexado a",
         "attachedAt": "Anexado em"
       },
-      "download": "Baixar {{name}}"
+      "download": "Baixar {{name}}",
+      "zip": {
+        "all": "Baixar todos (.zip)",
+        "checked": "Baixar {{count}} (.zip)",
+        "downloading": "Baixando…",
+        "checkedCount_zero": "Nenhum selecionado",
+        "checkedCount_one": "{{count}} selecionado",
+        "checkedCount_other": "{{count}} selecionados",
+        "clear": "Limpar seleção",
+        "checkPage": "Selecionar anexos desta página",
+        "checkFile": "Selecionar {{name}}",
+        "tooLarge": "Arquivos demais para um .zip: o limite é {{files}} arquivos e {{size}} por download. Busque ou marque menos anexos.",
+        "tooManyChecked": "Selecione no máximo {{count}} anexos por download, ou baixe todos sem marcar nenhum."
+      }
     },
     "noDate": "Sem data",
     "daysLate_zero": "0 dias",

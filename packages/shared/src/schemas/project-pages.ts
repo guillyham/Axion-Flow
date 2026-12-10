@@ -203,3 +203,27 @@ export type ProjectFileResponse = z.infer<typeof projectFileResponse>;
 
 export const projectFilePage = numberedPage(projectFileResponse);
 export type ProjectFilePage = z.infer<typeof projectFilePage>;
+
+/*
+ * Anexos › Baixar: the files as one .zip. The archive is streamed, but the browser keeps it whole
+ * before saving it, and it must open everywhere without ZIP64: hence a sane limit on files and
+ * bytes (before compression), past which the answer is 413 `zip_too_large`.
+ */
+export const PROJECT_FILES_ZIP_MAX_FILES = 1000;
+export const PROJECT_FILES_ZIP_MAX_BYTES = 1024 * 1024 * 1024;
+/** The most picked files one request names: they travel in the URL (`ids=a,b,…`). */
+export const PROJECT_FILES_ZIP_IDS_MAX = 200;
+
+/**
+ * `GET /projects/:id/attachments/zip`: without `ids`, every file that matches `search` (not only
+ * a page); with `ids`, those files (still only the ones that match and the person sees).
+ */
+export const projectFileZipQuery = z.object({
+  search: searchInput,
+  ids: z
+    .string()
+    .transform((text) => text.split(',').filter((value) => value !== ''))
+    .pipe(z.array(idInput).min(1).max(PROJECT_FILES_ZIP_IDS_MAX))
+    .optional(),
+});
+export type ProjectFileZipQuery = z.input<typeof projectFileZipQuery>;

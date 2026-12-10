@@ -14,6 +14,7 @@ describe('formatFileSize', () => {
   it('writes megabytes with one decimal, comma first', () => {
     expect(formatFileSize(1.5 * 1024 * 1024)).toBe('1,5 MB');
     expect(formatFileSize(25 * 1024 * 1024)).toBe('25 MB');
+    expect(formatFileSize(1024 * 1024 * 1024)).toBe('1 GB');
   });
 });
 
