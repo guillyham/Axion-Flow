@@ -13,6 +13,7 @@ import { activeTab } from '../components/TabStrip.js';
 import { announceTabArrival } from '../components/tabArrival.js';
 import { openTaskTab, usePreferences } from '../preferences.js';
 import { keys } from '../queries.js';
+import { waitingTabs } from './sharedTabs.js';
 import { useMiniWindows } from '../task-windows/miniWindowsContext.js';
 import { taskNumberOfPath } from './openTaskPlaces.js';
 import { taskNavigationOutcome } from './taskNavigation.js';
@@ -30,7 +31,8 @@ export function TaskNavigationGuard() {
 
   const addTab = (number: number) => {
     const shownTask = activeTab(window.location.pathname).task;
-    update({ taskTabs: openTaskTab(currentPreferences().taskTabs, number, shownTask) });
+    const waiting = waitingTabs(queryClient.getQueryData<Me>(keys.me));
+    update({ taskTabs: openTaskTab(currentPreferences().taskTabs, number, shownTask, waiting) });
   };
 
   // The screen being left, as its address and scroll, when it is not the task itself.

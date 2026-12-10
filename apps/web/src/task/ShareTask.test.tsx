@@ -186,3 +186,27 @@ test('nobody chosen: Compartilhar is off', async () => {
   await openPanel();
   expect(buttonNamed('Compartilhar').disabled).toBe(true);
 });
+
+// Final review (2026-12-09): someone lost access after the list was read. The server's 409 names
+// them; the question must name them too, and its button must send addAsFollowers.
+test('a 409 for someone the list still says sees the task asks about that person', async () => {
+  const refused = Object.assign(new Error('needs followers'), {
+    code: 'needs_followers',
+    details: { userIds: [bia.id] },
+  });
+  vi.mocked(api.shareTask).mockRejectedValueOnce(refused);
+  await openPanel();
+  await click(personBox('Bia Lima'));
+
+  await click(buttonNamed('Compartilhar'));
+
+  expect(container.textContent).toContain(
+    'Bia Lima não vê esta tarefa. Ao compartilhar, passa a segui-la.',
+  );
+  await click(buttonNamed('Compartilhar e adicionar como seguidor'));
+  expect(api.shareTask).toHaveBeenLastCalledWith(64263, {
+    userIds: [bia.id],
+    note: null,
+    addAsFollowers: true,
+  });
+});

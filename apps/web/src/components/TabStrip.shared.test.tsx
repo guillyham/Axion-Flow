@@ -11,6 +11,7 @@ import { api, type Me } from '../api.js';
 import '../i18n/index.js';
 import { handleNotificationMessage } from '../live/socket.js';
 import { keys } from '../queries.js';
+import { useMarkShareOpened } from '../task/useSharedTabs.js';
 import { TabStrip } from './TabStrip.js';
 
 const router = vi.hoisted(() => ({ pathname: '/boards' }));
@@ -130,6 +131,47 @@ test('a share heard live joins the strip at once, glowing', async () => {
 
   expect(tabOf(64263)!.classList.contains('task-tab--shared')).toBe(true);
   expect(api.updatePreferences).not.toHaveBeenCalled();
+});
+
+// Final review (2026-12-09): the server no longer puts a shared tab back when a save leaves it out.
+test('a share whose tab a save left out comes back once, glowing', async () => {
+  const sharedAt = '2026-12-09T12:00:00.000Z';
+  await show(meWith([7], [{ taskNumber: 8, sharedBy: ana, note: null, sharedAt }]));
+
+  expect(tabOf(8)!.classList.contains('task-tab--shared')).toBe(true);
+
+  // Closed some other way (moved into a window, say): it is not brought back again.
+  await act(async () => {
+    client.setQueryData<Me>(keys.me, (me) =>
+      me ? { ...me, preferences: { ...me.preferences, taskTabs: [7] } } : me,
+    );
+  });
+  await settle();
+  expect(tabOf(8) ?? null).toBeNull();
+});
+
+test('a task screen anywhere (a window too) marks its share opened', async () => {
+  const sharedAt = '2026-12-09T12:00:00.000Z';
+  client.setQueryData(
+    keys.me,
+    meWith([8], [{ taskNumber: 8, sharedBy: ana, note: null, sharedAt }]),
+  );
+  function Shown() {
+    useMarkShareOpened(8);
+    return null;
+  }
+
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <Shown />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+
+  expect(api.markShareOpened).toHaveBeenCalledWith(8);
+  expect(client.getQueryData<Me>(keys.me)!.sharedTabs).toEqual([]);
 });
 
 test('showing the shared task tells the server it was opened, and the glow stops', async () => {

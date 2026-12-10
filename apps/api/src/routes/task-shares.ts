@@ -2,7 +2,7 @@
 // /tasks/:number/share-people` lists who may get it (and who sees it now), `POST
 // /tasks/:number/shares/opened` ends the glow of its tab for the person who got it. The rules are
 // in commands/task-shares.ts; who sees what, in visibility.ts.
-import { actorsWhoSeeTask, taskShares, tasks, users, type Db } from '@rr/db';
+import { actorsWhoSeeTask, taskShares, tasks, users, visibleTasks, type Db } from '@rr/db';
 import {
   AppError,
   shareTaskBody,
@@ -12,7 +12,7 @@ import {
   type Actor,
   type SharedTabResponse,
 } from '@rr/shared';
-import { aliasedTable, and, asc, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { aliasedTable, and, asc, desc, eq, isNull, ne } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { RouteDeps } from '../app.js';
@@ -53,15 +53,12 @@ async function sharePeople(db: Db, actor: Actor, taskId: string) {
 }
 
 /**
- * The person's tabs (`taskTabs`, already only the tasks they see) that were shared with them and
- * not opened yet: one per task, with the newest share's sender and note.
+ * The tasks shared with the person that they have not opened yet and still see, whether or not
+ * their stored tabs hold them (a window may have saved over the tab): one per task, newest share
+ * first, with its sender and note. The web app shows each as a glowing tab.
  */
-export async function unopenedSharedTabs(
-  db: Db,
-  userId: string,
-  taskTabs: readonly number[],
-): Promise<SharedTabResponse[]> {
-  if (taskTabs.length === 0) return [];
+export async function unopenedSharedTabs(db: Db, actor: Actor): Promise<SharedTabResponse[]> {
+  if (actor.kind !== 'user' || actor.userId === null) return [];
   const sender = aliasedTable(users, 'sender');
   const rows = await db
     .select({
@@ -76,9 +73,10 @@ export async function unopenedSharedTabs(
     .leftJoin(sender, eq(sender.id, taskShares.sharedByUserId))
     .where(
       and(
-        eq(taskShares.sharedWithUserId, userId),
+        eq(taskShares.sharedWithUserId, actor.userId),
         isNull(taskShares.openedAt),
-        inArray(tasks.number, [...taskTabs]),
+        // A task they no longer see (taken off its followers, say) is no tab of theirs.
+        visibleTasks(db, actor),
       ),
     )
     .orderBy(desc(taskShares.sharedAt), desc(taskShares.id));

@@ -50,8 +50,9 @@ export const meResponse = z.object({
   /** Without boards and task tabs the person can no longer see. */
   preferences: preferencesResponse,
   /**
-   * The tabs among `preferences.taskTabs` that someone shared with the person and they have not
-   * opened yet (Compartilhar): the web app makes them glow. One per task, the newest share.
+   * The tasks someone shared with the person that they have not opened yet and still see
+   * (Compartilhar): the web app shows each as a glowing tab, putting it back among the tabs if a
+   * save left it out. One per task, the newest share.
    */
   sharedTabs: z.array(sharedTabResponse),
   /** Meu perfil's photo for the top bar's avatar; null: the initials. */
@@ -199,7 +200,7 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, co
         ...fields,
         profile,
         preferences,
-        sharedTabs: await unopenedSharedTabs(db, actor.userId, preferences.taskTabs),
+        sharedTabs: await unopenedSharedTabs(db, actor),
         photoUrl: photoUrlOf(user.id, avatarFileKey),
         setupAccountExists: accountToDelete,
         isSetupAccount: holder.isSetupAccount,

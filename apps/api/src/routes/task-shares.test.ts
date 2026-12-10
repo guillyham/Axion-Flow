@@ -223,13 +223,49 @@ describe('sharing a task', () => {
 });
 
 describe('the receiver’s tabs', () => {
-  test('a save from a window that has not heard of the share keeps the unopened shared tab', async () => {
+  // Final review (2026-12-09): the server no longer puts the tab back on every save, which lost
+  // tabs at the cap and made a tab unclosable in a window that missed the share. The share stays
+  // in /auth/me until opened, and the web app puts its tab back (task/useSharedTabs.ts).
+  test('a save from a window that has not heard of the share is taken as sent; /auth/me still lists it', async () => {
     const task = await newTask('Aba protegida zs8');
     await made(`/tasks/${task.number}/shares`, { userIds: [people.marcio.id] });
 
     await call('marcio', 'PATCH', '/me/preferences', { taskTabs: [] });
 
-    expect(await storedTabs(people.marcio)).toContain(task.number);
+    expect(await storedTabs(people.marcio)).not.toContain(task.number);
+    const listed = (await me('marcio')).sharedTabs.map((tab: any) => tab.taskNumber);
+    expect(listed).toContain(task.number);
+  });
+
+  test('at 30 tabs, a save keeps the tab the person just opened', async () => {
+    const task = await newTask('No limite zs8b');
+    await made(`/tasks/${task.number}/shares`, { userIds: [people.rita.id] });
+    const others = Array.from({ length: 29 }, (_, i) => 910_001 + i);
+
+    await call('rita', 'PATCH', '/me/preferences', { taskTabs: [...others, 910_100] });
+
+    const tabs = await storedTabs(people.rita);
+    expect(tabs).toHaveLength(30);
+    expect(tabs.at(-1)).toBe(910_100);
+  });
+
+  test('a share of a task the person no longer sees is not listed', async () => {
+    const task = await newTask('Deixou de ver zs8c');
+    await made(`/tasks/${task.number}/shares`, {
+      userIds: [people.olga.id],
+      addAsFollowers: true,
+    });
+    expect((await me('olga')).sharedTabs.map((tab: any) => tab.taskNumber)).toContain(task.number);
+
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/tasks/${task.number}/followers/${people.olga.id}`,
+      headers: { cookie: cookies.admin },
+    });
+    expect(removed.statusCode).toBeLessThan(300);
+
+    const listed = (await me('olga')).sharedTabs.map((tab: any) => tab.taskNumber);
+    expect(listed).not.toContain(task.number);
   });
 
   test('opening the shared tab ends the glow once; then closing it removes the tab', async () => {

@@ -27,10 +27,12 @@ export function SharePanel({
   const [chosenIds, setChosenIds] = useState<readonly string[]>([]);
   const [note, setNote] = useState('');
   const [isAsking, setIsAsking] = useState(false);
+  // People the server said cannot see the task, though the list read earlier said they could.
+  const [refusedIds, setRefusedIds] = useState<readonly string[]>([]);
 
   const everyone = people.data ?? [];
   const chosen = chosenIds.flatMap((id) => everyone.find((person) => person.id === id) ?? []);
-  const unseen = chosen.filter((person) => !person.seesTask);
+  const unseen = chosen.filter((person) => !person.seesTask || refusedIds.includes(person.id));
   const namesOf = (list: readonly SharePersonResponse[]) =>
     new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(
       list.map((person) => person.name),
@@ -46,7 +48,9 @@ export function SharePanel({
     onSuccess: () => onShared(namesOf(chosen)),
     onError: (error) => {
       // Someone lost access to the task since the list was read: ask about them now.
-      if (needsFollowers(error)) setIsAsking(true);
+      if (!needsFollowers(error)) return;
+      setRefusedIds(refusedUserIds(error));
+      setIsAsking(true);
     },
   });
 
@@ -150,6 +154,14 @@ export function SharePanel({
 /** The server's 409 for people who cannot see the task (it is answered by asking, not shown). */
 function needsFollowers(error: unknown): boolean {
   return (error as { code?: unknown } | null)?.code === 'needs_followers';
+}
+
+/** Who that 409 names (`details.userIds`). */
+function refusedUserIds(error: unknown): string[] {
+  const details = (error as { details?: { userIds?: unknown } } | null)?.details;
+  return Array.isArray(details?.userIds)
+    ? details.userIds.filter((id) => typeof id === 'string')
+    : [];
 }
 
 /** One person: a checkbox with avatar and name, and "Não vê esta tarefa" when that is so. */

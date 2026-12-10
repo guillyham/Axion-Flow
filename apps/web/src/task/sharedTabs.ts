@@ -1,8 +1,8 @@
 // Tabs someone shared with the person (Compartilhar, owner request 2026-12-09), as the web app
 // keeps them in its `/auth/me` cache: the task among `preferences.taskTabs`, and its entry in
-// `sharedTabs` while it still glows. The server already put the task into the stored tabs, so a
-// share heard live is only merged into the cache, never saved from here (the server keeps an
-// unopened shared tab even against an older save; commands/shared-tabs.ts).
+// `sharedTabs` while it still glows. The server put the task into the stored tabs when it was
+// shared, so a share heard live is only merged into the cache. A save from a window that had not
+// heard of it may have left it out since; useSharedTabs puts it back once.
 import { MAX_TASK_TABS, type NotificationResponse, type SharedTabResponse } from '@rr/shared';
 import type { TFunction } from 'i18next';
 import type { Me } from '../api.js';
@@ -12,11 +12,20 @@ export function sharedTabOf(me: Me | undefined, taskNumber: number): SharedTabRe
   return me?.sharedTabs?.find((tab) => tab.taskNumber === taskNumber) ?? null;
 }
 
+/** The tasks whose shared tab still glows: a full tab strip drops other tabs first. */
+export function waitingTabs(me: Me | undefined): Set<number> {
+  return new Set((me?.sharedTabs ?? []).map((tab) => tab.taskNumber));
+}
+
 /**
  * The tabs with `taskNumber` at the end, unless open already. At `MAX_TASK_TABS` the leftmost tab
  * that is not itself waiting to be opened goes, as the server does.
  */
-function withTab(tabs: readonly number[], taskNumber: number, waiting: ReadonlySet<number>) {
+export function withSharedTab(
+  tabs: readonly number[],
+  taskNumber: number,
+  waiting: ReadonlySet<number>,
+): number[] {
   if (tabs.includes(taskNumber)) return [...tabs];
   const kept = [...tabs];
   while (kept.length >= MAX_TASK_TABS) {
@@ -41,7 +50,7 @@ export function withLiveShare(me: Me, notification: NotificationResponse): Me {
     ...me,
     preferences: {
       ...me.preferences,
-      taskTabs: withTab(me.preferences.taskTabs, taskNumber, waiting),
+      taskTabs: withSharedTab(me.preferences.taskTabs, taskNumber, waiting),
     },
     sharedTabs: [shared, ...others],
   };

@@ -1,8 +1,9 @@
-// The tabs a share puts into someone's preferences (Compartilhar, owner request 2026-12-09). The
-// server writes the receiver's `taskTabs` while their app may be open with an older copy, which it
-// saves whole. So a tab whose share is still unopened is never dropped by such a save
-// (`keepUnopenedSharedTabs`, used by users.updatePreferences): closing it marks the share opened
-// first (tasks.markShareOpened).
+// The tab a share puts into someone's preferences (Compartilhar, owner request 2026-12-09). The
+// server writes the receiver's `taskTabs` at once; their app, maybe open with an older copy, may
+// save over it. That save is taken as sent: the share stays unopened, `/auth/me` lists it in
+// `sharedTabs`, and the web app puts the tab back (task/useSharedTabs.ts). An earlier version put
+// such tabs back on every save, which lost the person's own new tab at the 30-tab cap and made a
+// tab unclosable in a window that missed the share (final review, 2026-12-09).
 import { taskShares, tasks, type Tx } from '@rr/db';
 import { MAX_TASK_TABS } from '@rr/shared';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -33,22 +34,4 @@ export function withSharedTab(
     kept.splice(ordinary === -1 ? 0 : ordinary, 1);
   }
   return [...kept, taskNumber];
-}
-
-/**
- * The tabs a save asks for (`next`), with every unopened shared tab of the stored ones (`stored`)
- * that the save left out put back where it was. A window that had not heard of a share saves its
- * older tabs; the share must not disappear because of that.
- */
-export function keepUnopenedSharedTabs(
-  stored: readonly number[],
-  next: readonly number[],
-  unopened: ReadonlySet<number>,
-): number[] {
-  const result = [...next];
-  stored.forEach((tab, storedIndex) => {
-    if (!unopened.has(tab) || result.includes(tab)) return;
-    result.splice(Math.min(storedIndex, result.length), 0, tab);
-  });
-  return result;
 }
