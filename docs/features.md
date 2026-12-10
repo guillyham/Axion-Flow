@@ -200,6 +200,9 @@ The people switches can be given to anyone, and none of them leads to Administra
 - **Gerenciar perfis** turns on only switches the person holds, and never changes their own
   profile. Anything more is for administrators.
 
+[permissions.md](permissions.md) lists every switch and rule, who has it by default and where it
+is enforced.
+
 Task sidebars use `GET /api/v1/tasks/filter-options` to offer values from the current visible
 task scope across all pages. **Eu** scopes by person, relation and situation; project pages and
 boards keep their fixed scope. Other selected fields narrow the options, while each field keeps
