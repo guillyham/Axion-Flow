@@ -19,6 +19,17 @@ function entry(type: string, data: Record<string, unknown>): TaskLogEntryRespons
 }
 
 describe('logSentence', () => {
+  it('says imported time was replaced, not that someone deleted an adjustment', () => {
+    const replaced = entry('time_entry.deleted', {
+      source: 'imported',
+      before: { workedOn: '2026-03-10', durationSeconds: 7200 },
+    });
+    expect(logSentence(replaced, context)).toEqual({
+      key: 'importedTimeReplaced',
+      values: { delta: '+2:00' },
+    });
+  });
+
   it('says the task was reopened, with the reason and its note when given', () => {
     const withReason = entry('task.reopened', { reason: 'fix_problem', note: 'Quebrou no Safari' });
     expect(logSentence(withReason, context)).toEqual({

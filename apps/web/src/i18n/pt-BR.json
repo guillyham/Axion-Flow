@@ -1071,6 +1071,7 @@
       "adjustmentEdited": "{{name}} alterou a anotação de um ajuste de tempo",
       "adjustmentDeleted": "{{name}} apagou um ajuste de tempo de {{delta}}",
       "importedTime": "{{name}} trouxe {{delta}} do Runrun.it",
+      "importedTimeReplaced": "{{name}} substituiu {{delta}} trazidos do Runrun.it pelos períodos registrados lá",
       "delivered": "{{name}} entregou em {{stage}}",
       "reopened": "{{name}} reabriu: {{from}} → {{to}}",
       "boardMoved": "{{name}} mudou de quadro: {{from}} → {{to}}, em {{stage}}",

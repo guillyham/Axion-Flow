@@ -29,6 +29,7 @@ function line(overrides: Partial<TimeRecord> = {}): TimeRecord {
     source: 'timer',
     startedAt: null,
     endedAt: null,
+    note: null,
     stage: 'Trabalhando',
     ...overrides,
   };

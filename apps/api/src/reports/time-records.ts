@@ -58,6 +58,7 @@ export function readTimeRecords(db: Db, actor: Actor, condition: SQL) {
       source: timeEntries.source,
       startedAt: timeEntries.startedAt,
       endedAt: timeEntries.endedAt,
+      note: timeEntries.note,
       stage: boardStages.name,
     })
     .from(timeEntries)
