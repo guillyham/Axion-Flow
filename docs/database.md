@@ -1390,6 +1390,12 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   estimativa) e o que a visibilidade confere (empresa, quadro, código), e assim os totais saem do
   índice sem ler do disco as tarefas dos projetos da página, espalhadas pela tabela inteira. Não
   muda nada no que as planilhas leem. Criado em `0012_project_client_totals_index.sql`.
+- `tasks_company_table_idx` e `tasks_company_title_idx`: dois índices (não colunas) para Empresa ›
+  Tarefas. O primeiro guarda as tarefas da empresa pelo número, com o que a lista confere e ordena
+  de cada uma (quadro, etapa, projeto, tarefa principal, criador, tipo, urgência e estimativa); o
+  segundo, pelo título. Assim cada página e a sua contagem são lidas dos índices, sem ler da tabela
+  cada tarefa que a pessoa vê. Não mudam nada no que as planilhas leem. Criados em
+  `0013_tasks_list_indexes.sql`.
 - `tasks.created_from_task_number`: o número da tarefa de onde esta foi criada. Fica quando
   aquela tarefa é apagada (`created_from_task_id` fica vazio). Aparece em `report_tasks`.
 - `tasks.entered_stage_at` (UTC): quando a tarefa entrou na etapa em que está (ao ser criada, ou

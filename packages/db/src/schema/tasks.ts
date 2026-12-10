@@ -176,6 +176,29 @@ export const tasks = pgTable(
       t.boardId,
       t.estimateMinutes,
     ),
+    // Empresa › Tarefas (owner, 2026-12-10: slow to show its list). Its pages walk this index
+    // newest first and stop after the page; its counts, its other orders and its filter choices
+    // read it whole instead of the table, since it holds every column they filter, sort or
+    // choose by, and the visibility check's board and id (migration 0013,
+    // docs/reports/2026-12-10-tasks-list-load.md).
+    index('tasks_company_table_idx').on(
+      t.companyId,
+      t.number,
+      t.id,
+      t.boardId,
+      t.stageId,
+      t.projectId,
+      t.mainTaskId,
+      t.createdBy,
+      t.typeId,
+      t.isUrgent,
+      t.estimateMinutes,
+    ),
+    // Empresa › Tarefas by title: the first page in title order without sorting every title of
+    // the company through the rr_ci collation. Number, id, board and stage are here so the
+    // visibility check and the open / delivered filter skip the tasks a person does not see in
+    // the index, without reading their rows.
+    index('tasks_company_title_idx').on(t.companyId, t.title, t.number, t.id, t.boardId, t.stageId),
     // Eu's lists and badges want a person's open tasks out of years of delivered ones (owner,
     // 2026-12-09). These hold the stage beside the id and beside the creator, so PostgreSQL tells
     // open from delivered in the index and reads only the open rows from the table (migration

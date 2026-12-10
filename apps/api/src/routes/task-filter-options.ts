@@ -14,7 +14,7 @@ import {
   teams,
   users,
   seesEveryTask,
-  visibleTasks,
+  visibleTasksForScans,
   visibleBoardIds,
   canSeeClientsAndProjects,
   type Db,
@@ -100,7 +100,9 @@ function facetRequests(
       undefined,
     ),
   ].filter((condition) => condition !== undefined);
-  const base = [visibleTasks(db, actor), ...narrowing];
+  // The matching tasks are read whole from `tasks_company_table_idx`, so visibility is checked in
+  // the form for many tasks one by one (docs/reports/2026-12-10-tasks-list-load.md).
+  const base = [visibleTasksForScans(db, actor), ...narrowing];
   const isEveryTask = (filterConditions: unknown[]) =>
     seesEveryTask(actor) && narrowing.length === 0 && filterConditions.length === 0;
   const everyFilterConditions = taskFilterConditions(db, filters, undefined);

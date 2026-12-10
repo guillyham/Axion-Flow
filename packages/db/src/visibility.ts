@@ -367,6 +367,29 @@ export function visibleTasks(db: Queryable, actor: Actor): SQL {
 }
 
 /**
+ * `visibleTasks` for a query that checks the company's tasks one by one, as a whole-company list
+ * read from an index does (Empresa › Tarefas, its filter choices). The same rule; only the lists
+ * of boards and followed tasks are written as `IN (subquery)`, which PostgreSQL turns into hashed
+ * sets, instead of `= any(array(...))`, which it searches from end to end for every task the board
+ * check lets through. Searched that way, the 300 tasks a person follows cost 0.44 s against the
+ * company's 61,000 tasks, and the cost grows with every task they follow
+ * (docs/reports/2026-12-10-tasks-list-load.md).
+ * `visibleTasks` keeps the arrays because PostgreSQL can look their values up in an index, which a
+ * board's own lists and the person's lists need.
+ */
+export function visibleTasksForScans(db: Queryable, actor: Actor): SQL {
+  const user = userOf(actor);
+  if (user === null || seesEveryTask(actor)) return visibleTasks(db, actor);
+  return all(
+    eq(tasks.companyId, actor.companyId),
+    any(
+      inArray(tasks.boardId, visibleBoardIds(db, actor)),
+      inArray(tasks.id, tasksFollowedBy(db, user.id)),
+    ),
+  );
+}
+
+/**
  * `visibleTasks` for the tasks of one board. The same rule, written so the board's own
  * visibility is checked once (an uncorrelated EXISTS) instead of once per task: on a board the
  * actor sees, every task passes without a per-row lookup. Per-row checks on a 60000-task board

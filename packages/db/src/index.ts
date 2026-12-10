@@ -66,6 +66,7 @@ export {
   visibleStageIds,
   visibleTaskIds,
   visibleTasks,
+  visibleTasksForScans,
   visibleTasksOfBoard,
   visibleTeamIds,
   visibleUserIds,
