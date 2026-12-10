@@ -67,7 +67,14 @@ export type RunSummary = {
 };
 
 /** What one run is about, kept in run.json so every later step uses the same. */
-export type RunSettings = { from: string; firstDay: string; startedAt?: string };
+export type RunSettings = {
+  from: string;
+  firstDay: string;
+  /** Set by --apply before its first write; --export takes the run's events from then on. */
+  startedAt?: string;
+  /** Set when an --apply went through every batch; --export needs it. */
+  finishedAt?: string;
+};
 
 export const RUN_FILE = 'run.json';
 export const BEFORE_FILE = 'before.jsonl';
@@ -214,8 +221,27 @@ async function planAll(
   return { batches, findingCounts, unknownPeople, counts };
 }
 
-/** Saves every imported entry of the company as it is now, once per run, page by page. */
+/** Adds `fields` to run.json. */
+async function noteInRun(outDir: string, fields: Partial<RunSettings>): Promise<RunSettings> {
+  const file = join(outDir, RUN_FILE);
+  const settings = { ...(JSON.parse(await readFile(file, 'utf8')) as RunSettings), ...fields };
+  await writeFile(file, JSON.stringify(settings, null, 2));
+  return settings;
+}
+
+/**
+ * Notes when the run started (before any of its events, so --export finds them all), then saves
+ * every imported entry of the company as it is now, once per run, page by page.
+ */
 async function saveBeforeOnce(options: ReimportOptions): Promise<void> {
+  const settings = JSON.parse(
+    await readFile(join(options.outDir, RUN_FILE), 'utf8'),
+  ) as RunSettings;
+  // An earlier apply's finish says nothing about this one until it ends too.
+  await noteInRun(options.outDir, {
+    startedAt: settings.startedAt ?? options.now().toISOString(),
+    finishedAt: undefined,
+  });
   const file = join(options.outDir, BEFORE_FILE);
   if (existsSync(file)) return;
   await writeFile(`${file}.tmp`, '');
@@ -234,16 +260,11 @@ async function saveBeforeOnce(options: ReimportOptions): Promise<void> {
       .orderBy(asc(timeEntries.id))
       .limit(5000);
     if (page.length === 0) break;
-    await appendFile(`${file}.tmp`, page.map((row) => JSON.stringify(row)).join('\n') + '\n');
+    const lines = page.map((row) => JSON.stringify(row) + '\n');
+    await appendFile(`${file}.tmp`, lines.join(''));
     after = page.at(-1)!.id;
   }
   await rename(`${file}.tmp`, file);
-  const settingsFile = join(options.outDir, RUN_FILE);
-  const settings = JSON.parse(await readFile(settingsFile, 'utf8')) as RunSettings;
-  await writeFile(
-    settingsFile,
-    JSON.stringify({ ...settings, startedAt: options.now().toISOString() }, null, 2),
-  );
 }
 
 /** Writes every batch, one command each. */
@@ -361,6 +382,8 @@ export async function runReimport(options: ReimportOptions): Promise<RunSummary>
       );
     }
     await saveBeforeOnce(options);
-    return { ...summary, ...(await applyAll(options, bucketDir, ids, timeZone)) };
+    const applied = await applyAll(options, bucketDir, ids, timeZone);
+    await noteInRun(options.outDir, { finishedAt: options.now().toISOString() });
+    return { ...summary, ...applied };
   });
 }

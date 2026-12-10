@@ -282,3 +282,27 @@ it('apply refuses while some answers were never fetched', async () => {
   await expect(run({ apply: true })).rejects.toThrow(/--fetch/);
   expect(await importedOf(taskId)).toEqual([]);
 });
+
+it('an apply stopped between saving the entries and noting its start notes it when run again', async () => {
+  const taskId = await task(110);
+  await seedEntry(db, admin.companyId, {
+    taskId,
+    userId: admin.id,
+    source: 'imported',
+    workedOn: '2026-04-30',
+    durationSeconds: 60,
+  });
+  await fetchAll({
+    timeReport: [cell(110, '2026-04-01', 600)],
+    workPeriods: [period(110, '2026-04-01T10:00:00-03:00', 600)],
+  });
+  await run();
+  await writeFile(join(out.path, 'before.jsonl'), '');
+  await run({ apply: true });
+  const settings = JSON.parse(await readFile(join(out.path, 'run.json'), 'utf8')) as Record<
+    string,
+    string
+  >;
+  expect(settings.startedAt).toBeDefined();
+  expect(settings.finishedAt).toBeDefined();
+});

@@ -1,7 +1,7 @@
 // `pnpm time:reimport --export`: the run on a local copy, carried to "production" as changes.sql,
 // and undone with undo.sql. Production here is a second throwaway database cloned from the local
 // one before the run, which then lives on (new time registered, a task deleted). Synthetic data.
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createDb, events, tasks, timeEntries, type Db } from '@rr/db';
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
@@ -223,4 +223,28 @@ it('undo.sql puts the old imported rows back exactly, and history shows it', asy
   await runSqlFile(production.db, 'undo.sql');
   expect(await imported(production.db)).toEqual(before);
   expect((await production.db.select().from(events)).length).toBe(eventsAfterChanges + 3 + 2);
+});
+
+it('says to stop the API while changes.sql runs, and the files are UTF-8', async () => {
+  const summary = await readFile(join(out.path, 'summary.md'), 'utf8');
+  expect(summary).toContain('docker compose stop api');
+  expect(summary).toContain('docker compose start api');
+  for (const name of ['changes.sql', 'undo.sql']) {
+    expect(await readFile(join(out.path, name), 'utf8')).toContain("SET client_encoding = 'UTF8';");
+  }
+});
+
+it('refuses to export a run whose apply did not finish', async () => {
+  const file = join(out.path, 'run.json');
+  const settings = JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>;
+  delete settings.finishedAt;
+  await writeFile(file, JSON.stringify(settings));
+  await expect(
+    exportChanges({
+      db: local.db,
+      companyId: admin.companyId,
+      outDir: out.path,
+      now: () => new Date(),
+    }),
+  ).rejects.toThrow(/--apply/);
 });

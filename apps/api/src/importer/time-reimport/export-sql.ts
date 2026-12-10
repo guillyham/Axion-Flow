@@ -3,10 +3,12 @@
 //
 // changes.sql, one transaction: a guard first (production's imported entries must be exactly the
 // ones the backup had; one whose task was deleted since may be missing), then the run's removals
-// by id, its additions and its events, marked delivered so the worker sends no notification,
-// webhook or live update for them. Time registered on production since the backup is never named,
-// so it cannot change. undo.sql reverses it the same way, with events of its own: the events
-// table is never edited.
+// by id, its additions and its events, marked delivered so the worker sends no notification or
+// webhook for them. The API's live feed reads every new event whatever its delivery, so the API
+// is stopped while the file runs (summary.md): started again, it begins after them. Time
+// registered on production since the backup is never named, so it cannot change. undo.sql
+// reverses it the same way, with events of its own: the events table is never edited.
+// Rows are written to the files as they are read, so memory stays small however many there are.
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { appendFile, readFile, stat, writeFile } from 'node:fs/promises';
@@ -125,6 +127,21 @@ function sqlWriter(file: string) {
   };
 }
 
+/** Rows for one table, written CHUNK at a time as they come. */
+function chunked(writer: ReturnType<typeof sqlWriter>, table: string) {
+  let rows: string[] = [];
+  return {
+    async add(values: string) {
+      rows.push(values);
+      if (rows.length >= CHUNK) await this.done();
+    },
+    async done() {
+      await writer.rows(table, rows);
+      rows = [];
+    },
+  };
+}
+
 const TEMP_TABLES = `CREATE TEMP TABLE reimport_expected (id text PRIMARY KEY, task_id text NOT NULL, duration_seconds integer NOT NULL) ON COMMIT DROP;
 CREATE TEMP TABLE reimport_remove (id text PRIMARY KEY) ON COMMIT DROP;
 CREATE TEMP TABLE reimport_removed (id text PRIMARY KEY) ON COMMIT DROP;
@@ -187,8 +204,8 @@ async function readSettings(outDir: string): Promise<RunSettings & { startedAt: 
   const settings = existsSync(file)
     ? (JSON.parse(await readFile(file, 'utf8')) as RunSettings)
     : null;
-  if (!settings?.startedAt || !existsSync(join(outDir, BEFORE_FILE))) {
-    throw new Error(`${outDir} has no applied run: run --apply first`);
+  if (!settings?.startedAt || !settings.finishedAt || !existsSync(join(outDir, BEFORE_FILE))) {
+    throw new Error(`${outDir} has no finished run: run --apply until it ends first`);
   }
   return { ...settings, startedAt: settings.startedAt };
 }
@@ -313,7 +330,7 @@ function deletedPayload(row: EntryRow) {
 async function startSqlFile(file: string, title: string): Promise<ReturnType<typeof sqlWriter>> {
   await writeFile(
     file,
-    `-- ${title}\n-- Run with psql -v ON_ERROR_STOP=1 as the database owner; it is one transaction.\nBEGIN;\n${TEMP_TABLES}\n`,
+    `-- ${title}\n-- Run with psql -v ON_ERROR_STOP=1 as the database owner; it is one transaction.\nBEGIN;\nSET client_encoding = 'UTF8';\n${TEMP_TABLES}\n`,
   );
   return sqlWriter(file);
 }
@@ -344,44 +361,48 @@ export async function exportChanges(options: ExportOptions) {
   );
 
   await changes.rows('reimport_expected', before.map(expectedValues));
+  const toUndo = {
+    expected: chunked(undo, 'reimport_expected'),
+    remove: chunked(undo, 'reimport_remove'),
+    events: chunked(undo, 'reimport_events'),
+  };
+  const toAdd = chunked(changes, 'reimport_entries');
   const nowIds = new Set<string>();
-  const added: string[] = [];
-  const undoEvents: string[] = [];
+  let added = 0;
   for await (const row of importedNow(db, companyId)) {
     nowIds.add(row.id);
-    if (beforeIds.has(row.id)) {
-      await undo.rows('reimport_expected', [expectedValues(row)]);
-      continue;
-    }
-    added.push(entryValues(row));
-    await undo.rows('reimport_expected', [expectedValues(row)]);
-    await undo.rows('reimport_remove', [`(${literal(row.id)})`]);
-    undoEvents.push(
+    await toUndo.expected.add(expectedValues(row));
+    if (beforeIds.has(row.id)) continue;
+    added += 1;
+    await toAdd.add(entryValues(row));
+    await toUndo.remove.add(`(${literal(row.id)})`);
+    await toUndo.events.add(
       eventValues(undoEvent(companyId, 'time_entry.deleted', row.id, deletedPayload(row))),
     );
   }
+  await toAdd.done();
+  await toUndo.expected.done();
+  await toUndo.remove.done();
   const removed = before.filter((row) => !nowIds.has(row.id));
   await changes.rows(
     'reimport_remove',
     removed.map((row) => `(${literal(row.id)})`),
   );
-  await changes.rows('reimport_entries', added);
   await undo.rows('reimport_entries', removed.map(entryValues));
   for (const row of removed) {
-    undoEvents.push(
+    await toUndo.events.add(
       eventValues(undoEvent(companyId, 'time_entry.added', row.id, addedPayload(row))),
     );
   }
-  await undo.rows('reimport_events', undoEvents);
+  await toUndo.events.done();
 
   let eventCount = 0;
-  const batch: string[] = [];
+  const runEventRows = chunked(changes, 'reimport_events');
   for await (const event of runEvents(db, companyId, settings.startedAt)) {
-    batch.push(eventValues(event));
+    await runEventRows.add(eventValues(event));
     eventCount += 1;
-    if (batch.length >= CHUNK) await changes.rows('reimport_events', batch.splice(0));
   }
-  await changes.rows('reimport_events', batch);
+  await runEventRows.done();
 
   await changes.line(applyStatements(companyId));
   await undo.line(applyStatements(companyId));
@@ -391,12 +412,12 @@ export async function exportChanges(options: ExportOptions) {
   await writeSummary(outDir, {
     from: settings.from,
     removed: removed.length,
-    added: added.length,
+    added,
     events: eventCount,
     bytes,
     now: options.now(),
   });
-  return { removed: removed.length, added: added.length, events: eventCount, bytes };
+  return { removed: removed.length, added, events: eventCount, bytes };
 }
 
 async function writeSummary(
@@ -418,20 +439,25 @@ async function writeSummary(
 Made ${counts.now.toISOString()} from the local copy.
 
 - changes.sql (${megabytes} MB): removes ${counts.removed} imported entries, adds ${counts.added}, and
-  writes ${counts.events} history events, already delivered (no notifications or live updates).
+  writes ${counts.events} history events, already delivered (no notifications or webhooks).
 - undo.sql: puts the removed entries back and removes the added ones, with events of its own.
 
 Before applying: the app on production must be at commit ${appCommit()} or later (it reads these
 events and shows Sim/Não for imported hours), and a fresh backup must exist.
 
 Apply (one transaction; a guard refuses, changing nothing, if production's imported entries are
-not the ones the backup had):
+not the ones the backup had). Stop the API first: its live feed reads every new event, and these
+are many; started again, it begins after them. The app is unavailable for those minutes.
 
+    docker compose stop api
     docker compose exec -T --user postgres db psql --dbname=rr -v ON_ERROR_STOP=1 < changes.sql
+    docker compose start api
 
-Undo, if needed:
+Undo, if needed, the same way:
 
+    docker compose stop api
     docker compose exec -T --user postgres db psql --dbname=rr -v ON_ERROR_STOP=1 < undo.sql
+    docker compose start api
 `,
   );
 }
