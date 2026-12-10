@@ -868,6 +868,7 @@ export type {
 } from './schemas/time-justification.js';
 export {
   reportFilters,
+  reportPeriod,
   reportExportBody,
   reportOptionsResponse,
   hoursReportResponse,
@@ -876,6 +877,7 @@ export {
 } from './schemas/reports.js';
 export type {
   ReportFilters,
+  ReportPeriod,
   ReportOptions,
   HoursReport,
   TimesheetReport,

@@ -18,7 +18,23 @@ export const reportFilters = z
     path: ['to'],
     message: 'Period cannot exceed ten years',
   });
-export const reportExportBody = reportFilters.safeExtend({ format: z.enum(['xlsx', 'pdf']) });
+/** The period choices of the report form; the export cover names the one chosen. */
+export const reportPeriod = z.enum([
+  'today',
+  'yesterday',
+  'last7',
+  'last30',
+  'thisWeek',
+  'lastWeek',
+  'thisMonth',
+  'lastMonth',
+  'custom',
+]);
+export type ReportPeriod = z.infer<typeof reportPeriod>;
+export const reportExportBody = reportFilters.safeExtend({
+  format: z.enum(['xlsx', 'pdf']),
+  period: reportPeriod.optional(),
+});
 export type ReportFilters = z.infer<typeof reportFilters>;
 
 const choice = z.object({ id: z.string(), name: z.string() });

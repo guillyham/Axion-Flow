@@ -46,7 +46,13 @@ import type {
 import type { BoardCapacityResponse, UserCapacityResponse } from '@rr/shared';
 import type { OpenApiDocument } from './api-wiki/openApi.js';
 import type { DescriptionEditResponse } from '@rr/shared';
-import type { HoursReport, ReportFilters, ReportOptions, TimesheetReport } from '@rr/shared';
+import type {
+  HoursReport,
+  ReportFilters,
+  ReportOptions,
+  ReportPeriod,
+  TimesheetReport,
+} from '@rr/shared';
 import { apiErrorText } from './errors/apiErrorText.js';
 import { attachmentLimitBytes } from '@rr/shared';
 import type { TaskFilterOptions, TaskFilterOptionsRequest } from '@rr/shared';
@@ -550,11 +556,11 @@ export const api = {
   timesheetReport: (filters: ReportFilters, page = 1, justificationPage = 1) =>
     request<TimesheetReport>('POST', '/reports/timesheet', { ...filters, page, justificationPage }),
   hoursReport: (filters: ReportFilters) => request<HoursReport>('POST', '/reports/hours', filters),
-  exportTimesheet: (filters: ReportFilters, format: 'xlsx' | 'pdf') =>
+  exportTimesheet: (filters: ReportFilters, format: 'xlsx' | 'pdf', period: ReportPeriod) =>
     request<{ blob: Blob; filename: string }>(
       'POST',
       '/reports/timesheet/export',
-      { ...filters, format },
+      { ...filters, format, period },
       { download: true },
     ),
   customReports: () => request<CustomReportList>('GET', '/reports/custom'),

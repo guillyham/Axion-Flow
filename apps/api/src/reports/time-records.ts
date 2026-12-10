@@ -18,13 +18,15 @@ import { alias } from 'drizzle-orm/pg-core';
 import { readTimerSchedules } from '../commands/timer-schedules.js';
 
 /**
- * The order of timesheet lines: client, project, person, day, then entry (so pages never shift).
- * A running timer's day lines stay together where its entry sorts.
+ * The order of timesheet lines: client, project, person, task, day, then entry (so pages never
+ * shift). Task before day is the order of the Runrun.it export. A running timer's day lines stay
+ * together where its entry sorts.
  */
 export const timesheetOrder = [
   asc(clients.name),
   asc(projects.name),
   asc(users.name),
+  asc(tasks.number),
   asc(timeEntries.workedOn),
   asc(timeEntries.id),
 ];

@@ -45,14 +45,14 @@ function ReportForm({ kind, options }: { kind: ReportKind; options: ReportOption
         setTimesheet(await api.timesheetReport(filters, page, justificationPage));
         return;
       }
-      await downloadTimesheet(filters, format);
+      await downloadTimesheet(filters, format, period);
       setExported(true);
     },
   });
   const exportFile = useMutation({
     mutationFn: async (value: 'xlsx' | 'pdf') => {
       setExported(false);
-      await downloadTimesheet(filters, value);
+      await downloadTimesheet(filters, value, period);
       setExported(true);
     },
   });

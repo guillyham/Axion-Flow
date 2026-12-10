@@ -14,7 +14,13 @@ import {
   visibleUserIds,
   type Db,
 } from '@rr/db';
-import { localDate, type Actor, type ReportFilters, type ReportOptions } from '@rr/shared';
+import {
+  localDate,
+  type Actor,
+  type ReportFilters,
+  type ReportOptions,
+  type ReportPeriod,
+} from '@rr/shared';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { actorCan } from '../commands/permissions.js';
 
@@ -90,4 +96,22 @@ export function reportFilterLabels(filters: ReportFilters, options: ReportOption
       `Tags: ${filters.tagIds.map((id) => options.tags.find((row) => row.id === id)?.name ?? 'Sem resultados').join(', ')}`,
     );
   return labels;
+}
+
+/** The period's name, as the report form shows it (apps/web pt-BR `reports.periods`). */
+const periodLabels: Record<ReportPeriod, string> = {
+  today: 'Hoje',
+  yesterday: 'Ontem',
+  last7: 'Últimos 7 dias',
+  last30: 'Últimos 30 dias',
+  thisWeek: 'Esta semana',
+  lastWeek: 'Semana passada',
+  thisMonth: 'Este mês',
+  lastMonth: 'Mês passado',
+  custom: 'Personalizado',
+};
+
+/** The filter labels with the period's name last, as the Runrun.it export cover lists them. */
+export function withPeriodLabel(labels: string[], period: ReportPeriod | undefined): string[] {
+  return period ? [...labels, periodLabels[period]] : labels;
 }

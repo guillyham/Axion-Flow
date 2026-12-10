@@ -30,7 +30,27 @@ export const justificationColumns = [
 ];
 export type ReportCell = string | number | Date | null;
 
-/** The lines of `data.rows`, with their people's teams and their tasks' tags from `data`. */
+type Membership = ReportTimeData['memberships'][number];
+
+/** Earlier joined first; teams joined at the same moment by name. */
+function joinOrder(first: Membership, second: Membership): number {
+  const byDate = first.joinedAt.getTime() - second.joinedAt.getTime();
+  return byDate !== 0 ? byDate : first.name.localeCompare(second.name, 'pt-BR');
+}
+
+/**
+ * The one team a line names, as the Runrun.it export does: the filtered team, or else the first
+ * team the person joined (owner, 2026-12-10). Empty for a person in no team.
+ */
+function teamOf(userId: string, data: Pick<ReportTimeData, 'filters' | 'memberships'>): string {
+  const teamsOfPerson = data.memberships
+    .filter((member) => member.userId === userId)
+    .filter((member) => !data.filters.teamId || member.id === data.filters.teamId)
+    .sort(joinOrder);
+  return teamsOfPerson[0]?.name ?? '';
+}
+
+/** The lines of `data.rows`, with their people's team and their tasks' tags from `data`. */
 export function timesheetRows(
   data: Pick<ReportTimeData, 'rows' | 'filters' | 'memberships' | 'taskTagRows'>,
 ): ReportCell[][] {
@@ -39,15 +59,7 @@ export function timesheetRows(
     row.client,
     row.project,
     row.type,
-    data.memberships
-      .filter(
-        (member) =>
-          member.userId === row.userId &&
-          (!data.filters.teamId || member.id === data.filters.teamId),
-      )
-      .map((member) => member.name)
-      .sort()
-      .join(', '),
+    teamOf(row.userId, data),
     null,
     row.user,
     row.mainTaskNumber,
