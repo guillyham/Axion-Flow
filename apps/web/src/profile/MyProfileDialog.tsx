@@ -32,6 +32,7 @@ import type { PhotoChoice } from './PhotoField.js';
 import { ProfileFields } from './ProfileFields.js';
 import { TaskOpeningField } from './TaskOpeningField.js';
 import { PriorityOnPlayField } from './PriorityOnPlayField.js';
+import { TabMiddleClickField } from './TabMiddleClickField.js';
 import { profileChanges, profileDraftOf, type ProfileDraft } from './profileForm.js';
 
 const SECTIONS = ['profile', 'preferences', 'password', 'api'] as const;
@@ -112,6 +113,7 @@ function ProfileForm({ saved, onDone }: { saved: MyProfileResponse; onDone: () =
   const preferences = usePreferences();
   const [openTasksIn, setOpenTasksIn] = useState(preferences.preferences.openTasksIn);
   const [priorityOnPlay, setPriorityOnPlay] = useState(preferences.preferences.priorityOnPlay);
+  const [tabMiddleClick, setTabMiddleClick] = useState(preferences.preferences.tabMiddleClick);
   const [descriptionAutosaveMinutes, setDescriptionAutosaveMinutes] = useState(
     preferences.preferences.descriptionAutosaveMinutes,
   );
@@ -125,6 +127,7 @@ function ProfileForm({ saved, onDone }: { saved: MyProfileResponse; onDone: () =
   const preferenceChanges = {
     ...(openTasksIn === preferences.preferences.openTasksIn ? {} : { openTasksIn }),
     ...(priorityOnPlay === preferences.preferences.priorityOnPlay ? {} : { priorityOnPlay }),
+    ...(tabMiddleClick === preferences.preferences.tabMiddleClick ? {} : { tabMiddleClick }),
     ...(descriptionAutosaveMinutes === preferences.preferences.descriptionAutosaveMinutes
       ? {}
       : { descriptionAutosaveMinutes }),
@@ -186,6 +189,7 @@ function ProfileForm({ saved, onDone }: { saved: MyProfileResponse; onDone: () =
             <>
               <ProfileFields draft={draft} companyTimeZone={saved.companyTimeZone} onChange={set} />
               <TaskOpeningField value={openTasksIn} onChange={setOpenTasksIn} />
+              <TabMiddleClickField value={tabMiddleClick} onChange={setTabMiddleClick} />
               <PriorityOnPlayField value={priorityOnPlay} onChange={setPriorityOnPlay} />
               <DescriptionAutosaveField
                 value={descriptionAutosaveMinutes}

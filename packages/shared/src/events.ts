@@ -41,6 +41,7 @@ import {
   MAX_TASK_TABS,
   TASK_OPENING_CHOICES,
   PRIORITY_ON_PLAY_CHOICES,
+  TAB_MIDDLE_CLICK_CHOICES,
   THEME_NAMES,
 } from './preferences.js';
 import { stageTimeBehaviours } from './schemas/board.js';
@@ -559,7 +560,8 @@ export const eventPayloads = {
    * notificações do sistema, the card fields hidden per board, the columns of Todos os projetos
    * and Todos os clientes, null for the list's own, whether a click on a task goes to its tab, and
    * how often the description saves by itself, null for only on Concluir, and what play does to
-   * the person's own order on Eu, Fica em primeiro or Volta ao lugar). Entity: the user.
+   * the person's own order on Eu, Fica em primeiro or Volta ao lugar, and what a middle-button
+   * click on a task tab does, Fecha a aba or Abre numa nova aba do navegador). Entity: the user.
    */
   'user.preferences_updated': updated({
     theme: z.enum(THEME_NAMES),
@@ -577,6 +579,7 @@ export const eventPayloads = {
     openTasksIn: z.enum([...TASK_OPENING_CHOICES, ...FORMER_TASK_OPENING_PLACES]),
     descriptionAutosaveMinutes: z.literal(DESCRIPTION_AUTOSAVE_MINUTES).nullable(),
     priorityOnPlay: z.enum(PRIORITY_ON_PLAY_CHOICES),
+    tabMiddleClick: z.enum(TAB_MIDDLE_CLICK_CHOICES),
   }),
   /** A board starred in the board switcher (★), listed first there. Entity: the user. */
   'user.board_favourited': created({ boardId: id }),

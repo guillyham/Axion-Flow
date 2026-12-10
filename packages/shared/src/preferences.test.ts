@@ -1,7 +1,8 @@
 // "Ao abrir uma tarefa" (owner decision 2026-12-03): a click on a task always opens it as a tab;
 // the person chooses whether to go to that tab or stay where they are while the tab arrives.
 // "Salvar descrição automaticamente" (user request 2026-12-03): how often the description editor
-// saves by itself.
+// saves by itself. "Botão do meio numa aba" (owner request 2026-12-10): what a middle-button click
+// on a task tab does.
 import { expect, test } from 'vitest';
 import {
   DESCRIPTION_AUTOSAVE_MINUTES,
@@ -58,4 +59,20 @@ test('PATCH /me/preferences takes one of the offered autosave choices only', () 
   expect(updatePreferencesBody.safeParse({ descriptionAutosaveMinutes: null }).success).toBe(true);
   expect(updatePreferencesBody.safeParse({ descriptionAutosaveMinutes: 0 }).success).toBe(false);
   expect(updatePreferencesBody.safeParse({ descriptionAutosaveMinutes: 7 }).success).toBe(false);
+});
+
+test('a middle-button click on a task tab closes it until the person chooses otherwise', () => {
+  expect(normalisePreferences(undefined).tabMiddleClick).toBe('closeTab');
+  expect(normalisePreferences({ tabMiddleClick: 'openInBrowserTab' }).tabMiddleClick).toBe(
+    'openInBrowserTab',
+  );
+  expect(normalisePreferences({ tabMiddleClick: 'nothing' }).tabMiddleClick).toBe('closeTab');
+});
+
+test('PATCH /me/preferences takes one of the middle-click choices only', () => {
+  expect(updatePreferencesBody.safeParse({ tabMiddleClick: 'closeTab' }).success).toBe(true);
+  expect(updatePreferencesBody.safeParse({ tabMiddleClick: 'openInBrowserTab' }).success).toBe(
+    true,
+  );
+  expect(updatePreferencesBody.safeParse({ tabMiddleClick: 'nothing' }).success).toBe(false);
 });

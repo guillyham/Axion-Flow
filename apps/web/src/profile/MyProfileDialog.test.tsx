@@ -75,6 +75,7 @@ test('choosing a section shows only that one, and the arrow keys move down the l
   expect(visiblePanel().getAttribute('aria-labelledby')).toBe(tabNamed('Preferências').id);
   expect(visiblePanel().textContent).toContain('Fuso horário');
   expect(visiblePanel().textContent).toContain('Ao abrir uma tarefa');
+  expect(visiblePanel().textContent).toContain('Botão do meio numa aba');
   expect(visiblePanel().textContent).toContain('Salvar descrição automaticamente');
 
   act(() => {
@@ -99,10 +100,40 @@ test('each preference has a one-line hint, with the longer explanation behind it
   const helpTexts = [...visiblePanel().querySelectorAll('[role="tooltip"]')].map(
     (tip) => tip.textContent,
   );
-  expect(helpTexts).toHaveLength(3);
+  expect(helpTexts).toHaveLength(4);
   expect(helpTexts[0]).toContain('Um clique numa tarefa sempre a abre numa aba.');
-  expect(helpTexts[1]).toContain('Fica em primeiro: o play leva a tarefa para o 1º lugar');
-  expect(helpTexts[2]).toContain('conta a partir da primeira alteração ainda não salva');
+  expect(helpTexts[1]).toContain('Fecha a aba: o clique com o botão do meio (a rodinha)');
+  expect(helpTexts[2]).toContain('Fica em primeiro: o play leva a tarefa para o 1º lugar');
+  expect(helpTexts[3]).toContain('conta a partir da primeira alteração ainda não salva');
+});
+
+// Owner request 2026-12-10: the middle button on a task tab closes it, or does what it did before.
+test('"Botão do meio numa aba" starts on Fecha a aba, and Salvar saves the other choice', async () => {
+  const saved = vi.spyOn(api, 'updatePreferences').mockImplementation(async (changes) => ({
+    ...(await import('@rr/shared')).normalisePreferences(undefined),
+    ...changes,
+  }));
+  vi.spyOn(api, 'updateMyProfile').mockResolvedValue(profile);
+  act(() => tabNamed('Preferências').click());
+  const field = [...visiblePanel().querySelectorAll<HTMLElement>('[role="group"]')].find(
+    (group) =>
+      document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent ===
+      'Botão do meio numa aba',
+  )!;
+  const choice = (name: string) =>
+    [...field.querySelectorAll<HTMLButtonElement>('.segmented__option')].find(
+      (button) => button.textContent === name,
+    )!;
+  expect(choice('Fecha a aba').getAttribute('aria-pressed')).toBe('true');
+  expect(choice('Abre numa nova aba do navegador').getAttribute('aria-pressed')).toBe('false');
+
+  act(() => choice('Abre numa nova aba do navegador').click());
+  await act(async () => {
+    container.querySelector('form')!.requestSubmit();
+  });
+
+  await vi.waitFor(() => expect(saved).toHaveBeenCalled());
+  expect(saved.mock.calls[0]![0]).toEqual({ tabMiddleClick: 'openInBrowserTab' });
 });
 
 // Owner request 2026-12-10: what play does in Eu › Por prioridade is the person's own setting.

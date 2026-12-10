@@ -116,6 +116,7 @@ describe('preferences', () => {
         openTasksIn: 'goToTab',
         descriptionAutosaveMinutes: 5,
         priorityOnPlay: 'staysFirst',
+        tabMiddleClick: 'closeTab',
       },
       photoUrl: null,
       setupAccountExists: false,
@@ -140,6 +141,7 @@ describe('preferences', () => {
       openTasksIn: 'goToTab',
       descriptionAutosaveMinutes: 5,
       priorityOnPlay: 'staysFirst',
+      tabMiddleClick: 'closeTab',
     });
     expect((await me(cookie)).preferences.theme).toBe('light');
 
@@ -187,6 +189,7 @@ describe('preferences', () => {
       openTasksIn: 'goToTab',
       descriptionAutosaveMinutes: 5,
       priorityOnPlay: 'staysFirst',
+      tabMiddleClick: 'closeTab',
     });
     expect((await me(cookie)).preferences).toEqual(res.body);
 
@@ -244,6 +247,31 @@ describe('preferences', () => {
     const refused = await call(cookie, 'PATCH', '/me/preferences', {
       descriptionAutosaveMinutes: 3,
     });
+    expect(refused.status).toBe(400);
+  });
+
+  // Owner request 2026-12-10: a middle-button click on a task tab closes it, or opens it in a new
+  // browser tab as it did before.
+  test('saves what a middle-button click on a task tab does', async () => {
+    const { user, cookie } = await newManager();
+    expect((await me(cookie)).preferences.tabMiddleClick).toBe('closeTab');
+
+    const res = await call(cookie, 'PATCH', '/me/preferences', {
+      tabMiddleClick: 'openInBrowserTab',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.tabMiddleClick).toBe('openInBrowserTab');
+    expect((await me(cookie)).preferences.tabMiddleClick).toBe('openInBrowserTab');
+    const [row] = await db
+      .select()
+      .from(events)
+      .where(and(eq(events.entityId, user.id), eq(events.type, 'user.preferences_updated')));
+    expect(row?.payload).toEqual({
+      before: { tabMiddleClick: 'closeTab' },
+      after: { tabMiddleClick: 'openInBrowserTab' },
+    });
+    const refused = await call(cookie, 'PATCH', '/me/preferences', { tabMiddleClick: 'nothing' });
     expect(refused.status).toBe(400);
   });
 
@@ -406,6 +434,7 @@ describe('preferences', () => {
       openTasksIn: 'goToTab',
       descriptionAutosaveMinutes: 5,
       priorityOnPlay: 'staysFirst',
+      tabMiddleClick: 'closeTab',
     };
     expect(normalisePreferences(null)).toEqual(defaults);
     expect(normalisePreferences('x')).toEqual(defaults);
@@ -453,6 +482,7 @@ describe('preferences', () => {
       openTasksIn: 'goToTab',
       descriptionAutosaveMinutes: 5,
       priorityOnPlay: 'staysFirst',
+      tabMiddleClick: 'closeTab',
     });
     // Task numbers that never existed are dropped too.
     await call(cookie, 'PATCH', '/me/preferences', { taskTabs: [999_999, kept.task.number] });

@@ -14,6 +14,8 @@
 // Closing the task shown goes back to the screen it was opened from, as it was, or to the task it
 // was opened from while that is still a tab; otherwise to the next tab, else the board
 // (task/taskOrigins.ts, owner request 2026-12-09).
+// A middle-button click on a task tab closes it, or lets the browser open the task in a new browser
+// tab, as the person chose in Meu perfil (tabMiddleClick.ts, owner request 2026-12-10).
 // A tab someone shared with the person glows gently until they open it (Compartilhar, owner request
 // 2026-12-09; task/useSharedTabs.ts); its tooltip says who shared it, with their note.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -29,12 +31,13 @@ import { tabTimerState, type TimerState } from '../time/tabTimer.js';
 import { BoardSwitcher } from './BoardSwitcher.js';
 import { BoardIcon, ChevronDown, Close, OpenWindow } from './icons.js';
 import { useTabArrival, type TabArrival } from './tabArrival.js';
+import { middleClickHandlers } from './tabMiddleClick.js';
 import { stripeStyle } from './TaskCardParts.js';
 import { useDismiss } from './useDismiss.js';
 import { useScreenPlacement } from './useScreenPlacement.js';
 import { useTabOverflow } from './useTabOverflow.js';
 import { restoreScrollPositions } from './pageScroll.js';
-import type { SharedTabResponse } from '@rr/shared';
+import type { SharedTabResponse, TabMiddleClickChoice } from '@rr/shared';
 import { sharedTabTitle } from '../task/sharedTabs.js';
 import { useSharedTabs } from '../task/useSharedTabs.js';
 import {
@@ -141,6 +144,7 @@ function TaskTab({
   current,
   arrivalId,
   shared,
+  middleClick,
   onClose,
 }: {
   number: number;
@@ -149,6 +153,8 @@ function TaskTab({
   shared: SharedTabResponse | null;
   /** Set while the tab is highlighted as just arrived; a new id plays the highlight again. */
   arrivalId: number | null;
+  /** What a middle-button click on the tab does (Meu perfil). */
+  middleClick: TabMiddleClickChoice;
   onClose: (number: number) => void;
 }) {
   const { t } = useTranslation();
@@ -165,7 +171,11 @@ function TaskTab({
   const titleText = task.data ? `#${number} ${task.data.title}` : undefined;
   const classes = ['task-tab', current && 'task-tab--current', shared && 'task-tab--shared'];
   return (
-    <div className={classes.filter(Boolean).join(' ')} ref={tab}>
+    <div
+      className={classes.filter(Boolean).join(' ')}
+      ref={tab}
+      {...middleClickHandlers(middleClick, () => onClose(number))}
+    >
       {arrivalId !== null && (
         <span key={arrivalId} className="task-tab__arrival" aria-hidden="true" />
       )}
@@ -336,7 +346,7 @@ export function TabStrip() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { preferences, update } = usePreferences();
-  const { boardId, taskTabs } = preferences;
+  const { boardId, taskTabs, tabMiddleClick } = preferences;
   const active = activeTab(pathname);
   const hasFirstTab = boardId !== null;
   const { scrollerRef, overflows } = useTabOverflow(taskTabs.join(), active.task);
@@ -409,6 +419,7 @@ export function TabStrip() {
             current={active.task === number}
             arrivalId={arrivalIdOf(number)}
             shared={shares.sharedOf(number)}
+            middleClick={tabMiddleClick}
             onClose={(closing) => void close(closing)}
           />
         ))}

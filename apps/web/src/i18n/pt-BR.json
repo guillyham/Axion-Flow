@@ -3350,6 +3350,12 @@
       "hint": "Ctrl+clique abre numa nova aba do navegador.",
       "help": "Um clique numa tarefa sempre a abre numa aba. Ctrl+clique ou o botão do meio abrem a tarefa numa nova aba do navegador."
     },
+    "tabMiddleClick": {
+      "label": "Botão do meio numa aba",
+      "closeTab": "Fecha a aba",
+      "openInBrowserTab": "Abre numa nova aba do navegador",
+      "help": "Fecha a aba: o clique com o botão do meio (a rodinha) numa aba de tarefa fecha essa aba, como o X dela. Abre numa nova aba do navegador: o clique abre a tarefa numa nova aba do navegador e a aba continua aqui."
+    },
     "priorityOnPlay": {
       "label": "Play em Por prioridade",
       "staysFirst": "Fica em primeiro",
