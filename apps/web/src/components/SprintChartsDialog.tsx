@@ -8,12 +8,12 @@ import type { BoardChartsResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { boardChartsQuery } from '../queries.js';
 import { Close } from './icons.js';
 import { SPRINT_CHARTS, type ChartUnit, type SprintChart } from './sprintCharts/chartRows.js';
 import { PeriodNotes } from './sprintCharts/PeriodNotes.js';
 import {
+  CHART_HEIGHT,
   BurndownChart,
   BurnupChart,
   CumulativeFlowChart,
@@ -71,18 +71,10 @@ function CycleTimeNotes({ charts }: { charts: BoardChartsResponse }) {
   );
 }
 
-function ChartCard({
-  chart,
-  charts,
-  unit,
-}: {
-  chart: SprintChart;
-  charts: BoardChartsResponse;
-  unit: ChartUnit;
-}) {
+/** A chart's card: its title and what it shows, over whatever goes in it. */
+function ChartFrame({ chart, children }: { chart: SprintChart; children: ReactNode }) {
   const { t } = useTranslation();
   const descriptionId = useId();
-  const hasNoDeliveries = chart === 'cycleTime' && charts.cycleTimes.length === 0;
   return (
     <section
       className="sprint-chart"
@@ -94,16 +86,55 @@ function ChartCard({
       <p className="sprint-chart__description" id={descriptionId}>
         {t(`sprintCharts.describe.${chart}`)}
       </p>
+      {children}
+    </section>
+  );
+}
+
+function ChartCard({
+  chart,
+  charts,
+  unit,
+}: {
+  chart: SprintChart;
+  charts: BoardChartsResponse;
+  unit: ChartUnit;
+}) {
+  const hasNoDeliveries = chart === 'cycleTime' && charts.cycleTimes.length === 0;
+  return (
+    <ChartFrame chart={chart}>
       {!hasNoDeliveries && chartBody(chart, charts, unit)}
       {chart === 'cycleTime' && <CycleTimeNotes charts={charts} />}
-    </section>
+    </ChartFrame>
+  );
+}
+
+/**
+ * The five cards with a grey box where each chart will be, while the history is replayed on the
+ * server (owner, 2026-12-10: the dialog said only "Carregando os gráficos…" for long). The box is
+ * the chart's own height, so nothing jumps when the charts come in.
+ */
+function ChartsPlaceholder() {
+  const { t } = useTranslation();
+  return (
+    <div className="sprint-charts__grid" role="status" aria-label={t('sprintCharts.loading')}>
+      {SPRINT_CHARTS.map((chart) => (
+        <ChartFrame key={chart} chart={chart}>
+          <span
+            className="skeleton sprint-chart__placeholder"
+            style={{ height: CHART_HEIGHT }}
+            aria-hidden="true"
+          />
+        </ChartFrame>
+      ))}
+    </div>
   );
 }
 
 function ChartsContent({ boardId, unit }: { boardId: string; unit: ChartUnit | null }) {
   const { t } = useTranslation();
   const charts = useQuery(boardChartsQuery(boardId));
-  if (charts.isPending) return <LoadingPlaceholder rows={4} />;
+  if (charts.isPending) return <ChartsPlaceholder />;
   if (charts.isError) return <p className="sprint-charts__message">{t('sprintCharts.failed')}</p>;
   if (charts.data.taskCount === 0) {
     return <p className="sprint-charts__message">{t('sprintCharts.empty')}</p>;

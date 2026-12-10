@@ -9,7 +9,6 @@ import {
   teamMembers,
   teamTaskTypes,
   tasks,
-  timeEntries,
   taskAssignees,
   taskFollowups,
   visibleBoardIds,
@@ -18,18 +17,22 @@ import {
   type Db,
 } from '@rr/db';
 import {
+  countingWindow,
+  localDate,
   taskLoadMinutes,
   type Actor,
   type BoardCapacityResponse,
   type SprintParticipantCapacity,
 } from '@rr/shared';
-import { and, eq, gte, inArray, isNotNull, isNull, lte, notExists, sql, sum } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lte, notExists, sql, sum } from 'drizzle-orm';
+import { companyTimeZone } from '../commands/company-time-zone.js';
 import { actorCan } from '../commands/permissions.js';
 import { userActor } from '../commands/users.js';
 import { participantCalendars } from './calendars.js';
 import { readPeriodLoads, totalLoad, workingMinutesOf } from './person-load.js';
 import { plannedRuleWork } from './planned-rule-work.js';
 import { readSprintBalance } from './sprint-balance.js';
+import { timeOfEachTask } from './task-time.js';
 
 export async function sprintParticipants(db: Db, boardId: string, companyId: string) {
   const selected = await db
@@ -66,24 +69,7 @@ export async function sprintParticipants(db: Db, boardId: string, companyId: str
  * cannot briefly count it twice.
  */
 async function boardPool(db: Db, board: { id: string; startsOn: string; endsOn: string }) {
-  const inSprint = and(
-    gte(timeEntries.workedOn, board.startsOn),
-    lte(timeEntries.workedOn, board.endsOn),
-  );
-  const timeByTask = db
-    .select({
-      taskId: timeEntries.taskId,
-      workedSeconds: sql<string>`sum(${timeEntries.durationSeconds})`.as('worked_seconds'),
-      workedInSprintSeconds:
-        sql<string>`coalesce(sum(${timeEntries.durationSeconds}) filter (where ${inSprint}), 0)`.as(
-          'worked_in_sprint_seconds',
-        ),
-    })
-    .from(timeEntries)
-    .innerJoin(tasks, eq(tasks.id, timeEntries.taskId))
-    .where(eq(tasks.boardId, board.id))
-    .groupBy(timeEntries.taskId)
-    .as('time_by_task');
+  const time = timeOfEachTask(db, board);
   const reservations = db
     .select({
       taskId: taskFollowups.taskId,
@@ -98,13 +84,13 @@ async function boardPool(db: Db, board: { id: string; startsOn: string; endsOn: 
       estimateMinutes: tasks.estimateMinutes,
       isOpen: sql<boolean>`${boardStages.timeBehaviour} <> 'done'`,
       isAborted: boardStages.isAborted,
-      workedSeconds: timeByTask.workedSeconds,
-      workedInSprintSeconds: timeByTask.workedInSprintSeconds,
+      workedSeconds: time.workedSeconds,
+      workedInSprintSeconds: time.workedInPeriodSeconds,
       plannedMinutes: reservations.plannedMinutes,
     })
     .from(tasks)
     .innerJoin(boardStages, eq(boardStages.id, tasks.stageId))
-    .leftJoin(timeByTask, eq(timeByTask.taskId, tasks.id))
+    .innerJoinLateral(time, sql`true`)
     .leftJoin(reservations, eq(reservations.taskId, tasks.id))
     .where(eq(tasks.boardId, board.id));
   let estimatedMinutes = 0;
@@ -113,8 +99,8 @@ async function boardPool(db: Db, board: { id: string; startsOn: string; endsOn: 
     estimatedMinutes += taskLoadMinutes({
       estimateMinutes: task.estimateMinutes,
       isOpen: task.isOpen,
-      workedMinutes: Number(task.workedSeconds ?? 0) / 60,
-      workedInPeriodMinutes: Math.round(Number(task.workedInSprintSeconds ?? 0) / 60),
+      workedMinutes: Number(task.workedSeconds) / 60,
+      workedInPeriodMinutes: Math.round(Number(task.workedInSprintSeconds) / 60),
     });
     if (!task.isAborted) estimatedMinutes += Number(task.plannedMinutes ?? 0);
     if (task.isOpen && task.estimateMinutes === null) tasksWithoutEstimate += 1;
@@ -223,6 +209,7 @@ export async function readBoardCapacity(
   if (!board.isSprint || !board.sprintStartsOn || !board.sprintEndsOn)
     return {
       ...base,
+      countsFrom: null,
       capacityMinutes: null,
       freeMinutes: null,
       estimatedMinutes: 0,
@@ -230,7 +217,16 @@ export async function readBoardCapacity(
       participants: [],
       balance: null,
     };
-  const sprint = { startsOn: board.sprintStartsOn, endsOn: board.sprintEndsOn };
+  // While the sprint runs, everything counts from today to its end: the days gone are never free
+  // time, and what is left to do can only be done in the days ahead (owner, 2026-12-10).
+  const now = options.now ?? new Date();
+  const today = localDate(now, await companyTimeZone(db, board.companyId));
+  const { countsFrom, ...sprint } = countingWindow(
+    { startsOn: board.sprintStartsOn, endsOn: board.sprintEndsOn },
+    today,
+  );
+  // Other sprints' remainders are spread over their own days ahead, unless this one is over.
+  const from = today <= board.sprintEndsOn ? today : undefined;
   const people = await sprintParticipants(db, board.id, board.companyId);
   const peopleIds = people.map((person) => person.id);
   const calendars = await participantCalendars(db, peopleIds, board.companyId);
@@ -240,7 +236,8 @@ export async function readBoardCapacity(
       userIds: peopleIds,
       period: sprint,
       calendars,
-      now: options.now,
+      now,
+      from,
     }),
   ]);
   const participants: SprintParticipantCapacity[] = [];
@@ -275,9 +272,7 @@ export async function readBoardCapacity(
     .filter((person) => person.isCountedInCapacity)
     .reduce((sum, person) => sum + person.capacityMinutes, 0);
   const sprintBoard = { id: board.id, companyId: board.companyId, ...sprint };
-  const ruleWork = await db.transaction((tx) =>
-    plannedRuleWork(tx, viewer, sprintBoard, options.now ?? new Date()),
-  );
+  const ruleWork = await db.transaction((tx) => plannedRuleWork(tx, viewer, sprintBoard, now));
   const balance = await readSprintBalance(
     db,
     sprintBoard,
@@ -286,6 +281,7 @@ export async function readBoardCapacity(
   );
   return {
     ...base,
+    countsFrom,
     capacityMinutes,
     estimatedMinutes: pool.estimatedMinutes,
     freeMinutes: capacityMinutes - pool.estimatedMinutes,

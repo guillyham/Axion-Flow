@@ -13,7 +13,7 @@
 //   day; days after the end day stay at zero. When the sprint's dates start before any task was
 //   on the board, it starts on the first day with work instead (from nothing it would stay flat
 //   at zero), and has no value on the days before.
-import type { ChartDayActualResponse, ChartDayResponse, WorkAmount } from '@rr/shared';
+import type { ChartDayResponse, WorkAmount } from '@rr/shared';
 import { addDays, daysBetween, everyDay, laterDay } from './calendar-days.js';
 import {
   isDoneStage,
@@ -21,7 +21,7 @@ import {
   type ChartStage,
   type TaskHistory,
 } from './task-changes.js';
-import { replayTasks, type TaskState } from './task-replay.js';
+import { replayTasks, type TaskState, type TouchedTask } from './task-replay.js';
 
 /** At most this many days are drawn; a longer period shows its last ones (a year and a day). */
 export const MAX_SHOWN_DAYS = 366;
@@ -49,9 +49,13 @@ function noWork(): WorkAmount {
   return { tasks: 0, minutes: 0 };
 }
 
-function addTask(amount: WorkAmount, minutes: number): void {
-  amount.tasks += 1;
-  amount.minutes += minutes;
+function addTask(amount: WorkAmount, minutes: number, sign: 1 | -1): void {
+  amount.tasks += sign;
+  amount.minutes += sign * minutes;
+}
+
+function copyOf(amount: WorkAmount): WorkAmount {
+  return { ...amount };
 }
 
 /** The days drawn: the sprint's, or its last `MAX_SHOWN_DAYS` when it is longer. */
@@ -69,42 +73,59 @@ function sprintTasks(input: DailySeriesInput, stageOf: Map<string, ChartStage>):
   });
 }
 
-/** Scope, done, remaining and the amount in each column, for one day's states. */
-function boardAt(states: TaskState[], stages: ChartStage[]) {
+/**
+ * Scope, done, remaining and the amount in each column, kept up to date as tasks change: a task's
+ * old state is taken out and its new one put in, so a day costs the tasks that changed on it.
+ * Amounts are whole tasks and whole minutes, so the sums are exact in any order.
+ */
+function boardTotals(stages: ChartStage[]) {
   const stageIndex = new Map(stages.map((stage, index) => [stage.id, index]));
   stageIndex.set(UNRECORDED_STAGE, stages.length);
   const byStage = [...stages, null].map(noWork);
   const scope = noWork();
   const done = noWork();
 
-  for (const state of states) {
-    if (state.stageId === null) continue;
+  /** Counts the task's state in (`sign` 1) or out (`sign` -1). A task off the board counts nowhere. */
+  function count(state: TaskState, sign: 1 | -1): void {
+    if (state.stageId === null) return;
     const minutes = state.estimateMinutes ?? 0;
-    addTask(scope, minutes);
+    addTask(scope, minutes, sign);
     const index = stageIndex.get(state.stageId);
-    if (index !== undefined) addTask(byStage[index]!, minutes);
-    if (isDoneStage(stages[index ?? -1])) addTask(done, minutes);
+    if (index !== undefined) addTask(byStage[index]!, minutes, sign);
+    if (isDoneStage(stages[index ?? -1])) addTask(done, minutes, sign);
   }
 
-  const remaining = { tasks: scope.tasks - done.tasks, minutes: scope.minutes - done.minutes };
-  return { scope, done, remaining, byStage };
+  /** The amounts now, as copies. */
+  function amounts() {
+    const remaining = { tasks: scope.tasks - done.tasks, minutes: scope.minutes - done.minutes };
+    return { scope: { ...scope }, done: { ...done }, remaining, byStage: byStage.map(copyOf) };
+  }
+
+  return { count, amounts };
 }
 
-/** What came onto the board and what left it between two days' ends (see the top of the file). */
-function churnBetween(before: TaskState[], after: TaskState[]) {
+/** The board's amounts for one day's states. */
+function boardAt(states: readonly TaskState[], stages: ChartStage[]) {
+  const totals = boardTotals(stages);
+  for (const state of states) totals.count(state, 1);
+  return totals.amounts();
+}
+
+/** What came onto the board and what left it during a day (see the top of the file). */
+function churnOf(touched: TouchedTask[], states: readonly TaskState[]) {
   const added = noWork();
   const removed = noWork();
-  after.forEach((now, index) => {
-    const then = before[index]!;
+  for (const { index, before: then } of touched) {
+    const now = states[index]!;
     const wasOnBoard = then.stageId !== null;
     const isOnBoard = now.stageId !== null;
-    if (!wasOnBoard && isOnBoard) addTask(added, now.estimateMinutes ?? 0);
-    if (wasOnBoard && !isOnBoard) addTask(removed, then.estimateMinutes ?? 0);
-    if (!wasOnBoard || !isOnBoard) return;
+    if (!wasOnBoard && isOnBoard) addTask(added, now.estimateMinutes ?? 0, 1);
+    if (wasOnBoard && !isOnBoard) addTask(removed, then.estimateMinutes ?? 0, 1);
+    if (!wasOnBoard || !isOnBoard) continue;
     const change = (now.estimateMinutes ?? 0) - (then.estimateMinutes ?? 0);
     if (change > 0) added.minutes += change;
     if (change < 0) removed.minutes -= change;
-  });
+  }
   return { added, removed };
 }
 
@@ -135,10 +156,17 @@ export function dailySeries(fullInput: DailySeriesInput): DailySeries {
   const idealFrom = idealStartDay(input);
   const committed = committedWork(input, idealFrom);
   const replay = replayTasks(input.tasks, input.timeZone);
-  let previous = replay.stateAtEndOf(addDays(days[0]!, -1));
+  replay.advanceTo(addDays(days[0]!, -1));
+  const totals = boardTotals(input.stages);
+  for (const state of replay.states) totals.count(state, 1);
 
-  const counted = new Set<number>();
+  // Each task on the board on a shown day up to today, with its estimate the last such day.
   const lastEstimate = new Map<number, number | null>();
+  const noteOnBoard = (index: number) => {
+    const state = replay.states[index]!;
+    if (state.stageId !== null) lastEstimate.set(index, state.estimateMinutes);
+  };
+  let isFirstCountedDay = true;
   const result: ChartDayResponse[] = [];
 
   for (const day of days) {
@@ -147,24 +175,25 @@ export function dailySeries(fullInput: DailySeriesInput): DailySeries {
       result.push({ day, ideal, actual: null });
       continue;
     }
-    const states = replay.stateAtEndOf(day);
+    const touched = replay.advanceTo(day);
+    for (const { index, before } of touched) {
+      totals.count(before, -1);
+      totals.count(replay.states[index]!, 1);
+    }
     const churn =
       day === input.startDay
         ? { added: noWork(), removed: noWork() }
-        : churnBetween(previous, states);
-    const actual: ChartDayActualResponse = { ...boardAt(states, input.stages), ...churn };
-    result.push({ day, ideal, actual });
+        : churnOf(touched, replay.states);
+    result.push({ day, ideal, actual: { ...totals.amounts(), ...churn } });
 
-    states.forEach((state, index) => {
-      if (state.stageId === null) return;
-      counted.add(index);
-      lastEstimate.set(index, state.estimateMinutes);
-    });
-    previous = states;
+    // A task that did not change kept the state it was noted with the day before.
+    if (isFirstCountedDay) replay.states.forEach((_, index) => noteOnBoard(index));
+    else for (const { index } of touched) noteOnBoard(index);
+    isFirstCountedDay = false;
   }
 
-  const tasksWithoutEstimate = [...counted].filter(
-    (index) => lastEstimate.get(index) === null,
+  const tasksWithoutEstimate = [...lastEstimate.values()].filter(
+    (estimate) => estimate === null,
   ).length;
-  return { days: result, isTrimmed, taskCount: counted.size, tasksWithoutEstimate };
+  return { days: result, isTrimmed, taskCount: lastEstimate.size, tasksWithoutEstimate };
 }

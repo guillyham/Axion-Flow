@@ -128,6 +128,12 @@ export const boardCapacityResponse = z.object({
   isSprint: z.boolean(),
   startsOn: z.string().nullable(),
   endsOn: z.string().nullable(),
+  /**
+   * While the sprint runs, today (the company's day): every number below counts from it to
+   * `endsOn`, so days already gone are never free time (owner, 2026-12-10). Null before the
+   * sprint starts and after it ends, when they count all of its days.
+   */
+  countsFrom: z.string().nullable(),
   capacityMinutes: z.number().nullable(),
   estimatedMinutes: z.number(),
   freeMinutes: z.number().nullable(),
@@ -172,8 +178,9 @@ export const personCapacity = z.object({
   /** The running sprints counted, by name; empty for the week. */
   sprintNames: z.array(z.string()),
   /**
-   * The period's first and last day: for several running sprints, the first start to the last
-   * end, counted once. Null never comes from the API now; kept nullable for older clients.
+   * The period's first and last day: for running sprints, today (the company's day) to the last
+   * end, counted once, as days already gone are never free time (owner, 2026-12-10); the week's
+   * Monday to Sunday. Null never comes from the API now; kept nullable for older clients.
    */
   startsOn: z.string().nullable(),
   endsOn: z.string().nullable(),

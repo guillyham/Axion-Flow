@@ -13,6 +13,11 @@
 // - Overdue tasks are still open work, so their remainder counts like any other.
 // - A task on another sprint board whose dates overlap the period counts its remainder by the
 //   share of that sprint's working time that falls in the period (`periodShare`).
+// - While a sprint runs, its period is the days ahead: today (the company's day) to its last day
+//   (`countingWindow`; owner, 2026-12-10: "we don't count what has passed as livre"). Capacity,
+//   time worked and the shares then all count those days only, and another sprint's remainder is
+//   spread over its own days ahead (`daysFrom`). Before a sprint starts and after it ends, its
+//   period is all of its days.
 
 /** Minutes one task takes from one person in a period, before any share of another sprint. */
 export function taskLoadMinutes(input: SprintTaskInput): number {
@@ -111,6 +116,27 @@ export function remainingMinutes(input: {
 }
 
 export type CivilPeriod = { startsOn: string; endsOn: string };
+
+/** The days of `period` from `day` on, or null when it is over by then. */
+export function daysFrom(period: CivilPeriod, day: string): CivilPeriod | null {
+  const startsOn = period.startsOn > day ? period.startsOn : day;
+  return startsOn <= period.endsOn ? { startsOn, endsOn: period.endsOn } : null;
+}
+
+/**
+ * The days a sprint's Capacidade counts on `today`: from today to its last day while it runs, so
+ * what has passed is never free time; all of its days before it starts and after it ends.
+ * `countsFrom` is today while it runs, else null.
+ */
+export function countingWindow(
+  sprint: CivilPeriod,
+  today: string,
+): CivilPeriod & { countsFrom: string | null } {
+  const isRunning = sprint.startsOn < today && today <= sprint.endsOn;
+  return isRunning
+    ? { startsOn: today, endsOn: sprint.endsOn, countsFrom: today }
+    : { ...sprint, countsFrom: null };
+}
 
 /** The days two inclusive periods share, or null when they do not meet. */
 export function overlapOf(first: CivilPeriod, second: CivilPeriod): CivilPeriod | null {

@@ -818,6 +818,8 @@ export type { FingerprintParts } from './error-fingerprint.js';
 export { followupBaseTitle } from './followup-title.js';
 export { sprintCapacityMinutes } from './sprint-capacity.js';
 export {
+  countingWindow,
+  daysFrom,
   overlapOf,
   periodShare,
   remainingMinutes,

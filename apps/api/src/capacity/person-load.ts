@@ -3,6 +3,10 @@
 // task (time worked in the period, plus what is left of an open task's estimate, another
 // sprint's remainder by its share of the period) is in packages/shared/src/capacity-load.ts.
 //
+// While a sprint runs, the period is its days ahead, from today (`countingWindow` in
+// capacity-load.ts; owner, 2026-12-10): time worked counts from today, and another sprint's
+// remainder by the share of its own days ahead that falls in the period (`from`).
+//
 // Boards that are not sprints have no period, so their tasks never count against a sprint: that
 // is where imported Runrun.it work without dates lives. Only tasks the viewer sees count, so a
 // sprint's own board always counts whole and nothing about a hidden board shows through totals.
@@ -22,6 +26,7 @@ import {
   type Db,
 } from '@rr/db';
 import {
+  daysFrom,
   periodShare,
   sprintCapacityMinutes,
   sprintTaskLoad,
@@ -62,12 +67,20 @@ export function workingMinutesOf(calendars: Calendars, userId: string) {
 
 /**
  * Each person's tasks in `period`, biggest first, leaving out tasks that take nothing. Tasks of
- * `period`'s own sprint board have a share of 1, like any sprint inside the period.
+ * `period`'s own sprint board have a share of 1, like any sprint inside the period. With `from`
+ * (today, the company's day), each sprint's remainder is spread over its days from then on only:
+ * what is left to do can only be done in the days ahead.
  */
 export async function readPeriodLoads(
   db: Db,
   viewer: Actor,
-  input: { userIds: string[]; period: CivilPeriod; calendars: Calendars; now?: Date },
+  input: {
+    userIds: string[];
+    period: CivilPeriod;
+    calendars: Calendars;
+    now?: Date;
+    from?: string;
+  },
 ): Promise<Map<string, PersonTaskLoad[]>> {
   const loads = new Map<string, PersonTaskLoad[]>();
   if (input.userIds.length === 0) return loads;
@@ -79,12 +92,11 @@ export async function readPeriodLoads(
   const workingMinutes = new Map(
     input.userIds.map((userId) => [userId, workingMinutesOf(input.calendars, userId)]),
   );
-  const shareOf = (userId: string, sprint: { sprintStartsOn: string; sprintEndsOn: string }) =>
-    periodShare(
-      { startsOn: sprint.sprintStartsOn, endsOn: sprint.sprintEndsOn },
-      input.period,
-      workingMinutes.get(userId)!,
-    );
+  const shareOf = (userId: string, sprint: { sprintStartsOn: string; sprintEndsOn: string }) => {
+    const days = { startsOn: sprint.sprintStartsOn, endsOn: sprint.sprintEndsOn };
+    const ahead = input.from ? daysFrom(days, input.from) : days;
+    return ahead ? periodShare(ahead, input.period, workingMinutes.get(userId)!) : 0;
+  };
   const add = (userId: string, load: PersonTaskLoad) => {
     if (load.allocatedMinutes <= 0) return;
     loads.set(userId, [...(loads.get(userId) ?? []), load]);

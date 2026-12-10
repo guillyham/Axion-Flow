@@ -350,7 +350,8 @@ test('in a sprint longer than the week, the time off in the sprint comes with it
   await f.ok('PUT', `/users/${f.world.member.id}/work-schedule`, eightAndHalfWeekdays);
   const team = await f.ok('POST', '/teams', { name: 'Sprint com férias' });
   await f.ok('POST', `/teams/${team.id}/members`, { userId: f.world.member.id });
-  const week = weekContaining(localDate(app.clock.now(), 'America/Sao_Paulo'));
+  const today = localDate(app.clock.now(), 'America/Sao_Paulo');
+  const week = weekContaining(today);
   const sprint = { startsOn: week.startsOn, endsOn: addDays(week.endsOn, 7) };
   await f.ok('PATCH', `/boards/${f.world.boardId}`, {
     isSprint: true,
@@ -365,9 +366,12 @@ test('in a sprint longer than the week, the time off in the sprint comes with it
 
   const person = await f.overviewPerson(team.id, f.world.member.id);
 
+  // The sprint counts from today (owner, 2026-12-10: days gone are not free time); the rest of
+  // this week is vacation, so its hours are next week's five days.
   expect(person.availability).toMatchObject({
     period: 'sprint',
-    ...sprint,
+    startsOn: today,
+    endsOn: sprint.endsOn,
     capacityMinutes: 5 * 510,
     timeOff: [vacation],
   });

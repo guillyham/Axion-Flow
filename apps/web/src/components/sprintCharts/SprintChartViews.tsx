@@ -33,7 +33,7 @@ import {
 
 type ChartProps = { charts: BoardChartsResponse; unit: ChartUnit };
 
-const CHART_HEIGHT = 190;
+export const CHART_HEIGHT = 190;
 const AXIS_TICK = { fill: 'var(--color-chart-axis)', fontSize: 11 };
 const LEGEND_STYLE = { fontSize: 12 };
 const GRID = <CartesianGrid stroke="var(--color-chart-grid)" vertical={false} />;

@@ -18,7 +18,6 @@ import {
   taskFollowups,
   taskTypes,
   tasks,
-  timeEntries,
   teamMembers,
   teamTaskTypes,
   type Db,
@@ -29,8 +28,9 @@ import {
   type SprintBalanceType,
   type TaskTypeWorkKind,
 } from '@rr/shared';
-import { and, eq, gte, inArray, isNull, lte, notExists, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notExists, sql } from 'drizzle-orm';
 import { capacityGroups, countsInGroup, type CapacityGroup } from './capacity-groups.js';
+import { timeOfEachTask } from './task-time.js';
 import type { PersonTaskLoad } from './person-load.js';
 import type { PlannedRuleWork } from './planned-rule-work.js';
 
@@ -216,21 +216,18 @@ async function taskTypeInfo(db: Db, companyId: string): Promise<Map<string, Type
  * rule (packages/shared/src/capacity-load.ts): time worked in the sprint plus what is left.
  */
 async function unassignedWork(db: Db, sprint: Sprint) {
-  const inSprint = and(
-    gte(timeEntries.workedOn, sprint.startsOn),
-    lte(timeEntries.workedOn, sprint.endsOn),
-  );
+  const time = timeOfEachTask(db, sprint);
   const rows = await db
     .select({
       typeId: tasks.typeId,
       estimateMinutes: tasks.estimateMinutes,
       isOpen: sql<boolean>`${boardStages.timeBehaviour} <> 'done'`,
-      workedSeconds: sql<string>`coalesce(sum(${timeEntries.durationSeconds}), 0)`,
-      workedInSprintSeconds: sql<string>`coalesce(sum(${timeEntries.durationSeconds}) filter (where ${inSprint}), 0)`,
+      workedSeconds: time.workedSeconds,
+      workedInSprintSeconds: time.workedInPeriodSeconds,
     })
     .from(tasks)
     .innerJoin(boardStages, eq(boardStages.id, tasks.stageId))
-    .leftJoin(timeEntries, eq(timeEntries.taskId, tasks.id))
+    .innerJoinLateral(time, sql`true`)
     .where(
       and(
         eq(tasks.boardId, sprint.id),
@@ -241,8 +238,7 @@ async function unassignedWork(db: Db, sprint: Sprint) {
             .where(eq(taskAssignees.taskId, tasks.id)),
         ),
       ),
-    )
-    .groupBy(tasks.id, tasks.typeId, tasks.estimateMinutes, boardStages.timeBehaviour);
+    );
   return rows.map((task) => ({
     typeId: task.typeId,
     minutes: taskLoadMinutes({

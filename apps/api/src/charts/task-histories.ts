@@ -2,28 +2,33 @@
 // on it: when it arrived and in which column, each move, each estimate, and when it left (moved to
 // another board, or deleted). history-from-events.ts turns each task's events into dated changes
 // (imported tasks from Runrun.it's real dates on their row); the sprint charts replay them
-// (daily-series.ts, cycle-times.ts).
+// (daily-series.ts, cycle-times.ts). Only the events that change what the charts draw are read,
+// without descriptions (docs/reports/2026-12-10-sprint-screens-load.md).
 import {
   boardIdsOfTaskPlacement,
   events,
+  isTaskChartEvent,
   isTaskPlacementEvent,
   tasks,
   timeEntries,
   type Db,
 } from '@rr/db';
-import { and, asc, eq, inArray, min, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, min, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { changesFromEvents, type HistoryEvent } from './history-from-events.js';
+import { changesFromEvents, isImportCreation, type HistoryEvent } from './history-from-events.js';
 import type { TaskHistory } from './task-changes.js';
 
-/** The event types that change where a task is or what it is estimated at. */
-const CHART_EVENT_TYPES = [
-  'task.created',
-  'task.imported',
-  'task.moved',
-  'task.updated',
-  'task.deleted',
-];
+/**
+ * The task event types the charts read whole. Any of them that is not an import also marks, for
+ * an imported task, where the history made here begins (history-from-events.ts).
+ */
+const MADE_HERE_TYPES = ['task.created', 'task.moved', 'task.updated', 'task.deleted'];
+
+/**
+ * An event's payload without the task's description: the charts never read it, and a task's
+ * creation, import and every description save carry it whole.
+ */
+const payloadWithoutDescription = sql<unknown>`${events.payload} #- '{after,description}' #- '{before,description}'`;
 
 type TaskRow = {
   id: string;
@@ -38,7 +43,7 @@ type TaskRow = {
   runrunitClosedAt: Date | null;
 };
 
-type EventRow = HistoryEvent & { entityId: string };
+type EventRow = HistoryEvent & { entityId: string; seq: number };
 
 /** What a deleted task's events say about its title and number. */
 type NamingPayload = {
@@ -93,31 +98,93 @@ function isAnyOf(column: AnyPgColumn, ids: string[]): SQL {
   return sql`${column} = any(${sql.param(ids)}::char(26)[])`;
 }
 
-async function taskEvents(db: Db, taskIds: string[]): Promise<Map<string, EventRow[]>> {
-  if (!taskIds.length) return new Map();
-  const rows = await db
+function bySeq(first: EventRow, second: EventRow): number {
+  return first.seq - second.seq;
+}
+
+/**
+ * Each task's events in the order they were written. Put in order here, task by task, rather than
+ * by the database: on a big board that is tens of thousands of rows, which PostgreSQL sorted on
+ * disk (docs/reports/2026-12-10-sprint-screens-load.md).
+ */
+function byTask(rows: EventRow[]): Map<string, EventRow[]> {
+  const eventsOf = new Map<string, EventRow[]>();
+  for (const row of rows) {
+    const taskEventRows = eventsOf.get(row.entityId) ?? [];
+    taskEventRows.push(row);
+    eventsOf.set(row.entityId, taskEventRows);
+  }
+  for (const taskEventRows of eventsOf.values()) taskEventRows.sort(bySeq);
+  return eventsOf;
+}
+
+/**
+ * Each task's events that the charts draw from (`isTaskChartEvent`, through
+ * `events_task_chart_idx`), without descriptions, in no particular order (`byTask` orders them).
+ */
+async function chartEvents(db: Db, taskIds: string[]): Promise<EventRow[]> {
+  return db
     .select({
       type: events.type,
       entityId: events.entityId,
-      payload: events.payload,
+      payload: payloadWithoutDescription,
       occurredAt: events.occurredAt,
+      seq: events.seq,
     })
+    .from(events)
+    .where(and(isAnyOf(events.entityId, taskIds), isTaskChartEvent));
+}
+
+/**
+ * For each of these imported tasks, the first event of its history made here, of the types the
+ * charts read whole: everything before it is the import's (history-from-events.ts). Read apart
+ * because it may be a description save, which `chartEvents` leaves out. Its type and place are
+ * found without reading any payload; only the one event found is read.
+ */
+async function firstEventsMadeHere(db: Db, taskIds: string[]): Promise<EventRow[]> {
+  if (!taskIds.length) return [];
+  const firstSeqs = db
+    .select({ seq: min(events.seq) })
     .from(events)
     .where(
       and(
         isAnyOf(events.entityId, taskIds),
         eq(events.entityType, 'task'),
-        inArray(events.type, CHART_EVENT_TYPES),
+        inArray(events.type, MADE_HERE_TYPES),
       ),
     )
-    .orderBy(asc(events.seq));
-  const byTask = new Map<string, EventRow[]>();
-  for (const row of rows) {
-    const taskEventRows = byTask.get(row.entityId) ?? [];
-    taskEventRows.push(row);
-    byTask.set(row.entityId, taskEventRows);
+    .groupBy(events.entityId);
+  return db
+    .select({
+      type: events.type,
+      entityId: events.entityId,
+      payload: payloadWithoutDescription,
+      occurredAt: events.occurredAt,
+      seq: events.seq,
+    })
+    .from(events)
+    .where(inArray(events.seq, firstSeqs));
+}
+
+/**
+ * The events each task's history is built from (history-from-events.ts), in the order they were
+ * written. What is left out (description saves and other changes that move no task and change no
+ * estimate or title) adds no change to a history, except as the first change made here to an
+ * imported task, which is read for those tasks.
+ */
+async function taskEvents(db: Db, taskIds: string[]): Promise<Map<string, EventRow[]>> {
+  if (!taskIds.length) return new Map();
+  const eventsOf = byTask(await chartEvents(db, taskIds));
+  const imported = [...eventsOf]
+    .filter(([, taskEventRows]) => isImportCreation(taskEventRows[0]))
+    .map(([taskId]) => taskId);
+  for (const first of await firstEventsMadeHere(db, imported)) {
+    const taskEventRows = eventsOf.get(first.entityId)!;
+    if (taskEventRows.some((row) => row.seq === first.seq)) continue;
+    taskEventRows.push(first);
+    taskEventRows.sort(bySeq);
   }
-  return byTask;
+  return eventsOf;
 }
 
 /**

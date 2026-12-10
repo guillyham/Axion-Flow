@@ -77,6 +77,12 @@
   align-items: flex-end;
   gap: var(--space-4) var(--space-7);
 }
+/* "Contando de hoje, 10/12, até 31/12" under the numbers while the sprint runs. */
+.capacity-counting-note {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
 .capacity-balance__term {
   display: grid;
   gap: var(--space-2);
@@ -404,15 +410,19 @@
 .capacity-person + .capacity-person {
   border-top: 1px solid var(--color-divider);
 }
-.capacity-person summary {
+/* A participant's row, and its placeholder (CapacityPlaceholders.tsx) in the same grid. */
+.capacity-person summary,
+.capacity-person__row {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) 90px 90px 110px;
   align-items: center;
   gap: var(--space-6);
   min-height: 68px;
   padding: var(--space-6) 16px;
-  cursor: pointer;
   border-radius: var(--radius-lg);
+}
+.capacity-person summary {
+  cursor: pointer;
 }
 .capacity-person summary:hover {
   background: var(--color-hover);
@@ -1106,12 +1116,14 @@
   .capacity-people-columns {
     display: none;
   }
-  .capacity-person summary {
+  .capacity-person summary,
+  .capacity-person__row {
     grid-template-columns: 12px minmax(0, 1fr) 64px 64px;
     gap: var(--space-4);
     padding: var(--space-6);
   }
-  .capacity-person progress {
+  .capacity-person progress,
+  .capacity-person__row > :last-child {
     grid-column: 2 / -1;
   }
   .capacity-person__name strong {
@@ -1146,4 +1158,27 @@
   padding: var(--space-8);
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-lg);
+}
+
+/* ---------- Placeholders while the capacity loads (CapacityPlaceholders.tsx) ---------- */
+/* Grey bars (board.css .skeleton) in the balance card's and the rows' own boxes. */
+.capacity-placeholder__figure {
+  width: 72px;
+  height: 24px;
+}
+.capacity-placeholder__label {
+  width: 96px;
+}
+.capacity-placeholder__bar {
+  flex: 1;
+  height: 12px;
+}
+.capacity-placeholder__table {
+  margin-top: var(--space-7);
+}
+.capacity-placeholder__avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
 }

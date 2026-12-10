@@ -41,7 +41,8 @@ function payloadOf(event: HistoryEvent): TaskPayload {
   return event.payload as TaskPayload;
 }
 
-function isImportCreation(event: HistoryEvent | undefined): boolean {
+/** Whether the event is the import that created the task (its first, for an imported task). */
+export function isImportCreation(event: HistoryEvent | undefined): boolean {
   return event?.type === 'task.imported' && !payloadOf(event).before;
 }
 

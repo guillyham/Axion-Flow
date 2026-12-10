@@ -3,12 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
-import { boardCapacityQuery, userCapacityQuery } from '../queries.js';
+import { boardCapacityQuery, boardQuery, userCapacityQuery } from '../queries.js';
 import { useModal } from '../components/useModal.js';
 import './capacity.css';
 import { SprintCapacity } from './SprintCapacity.js';
 import { Close } from '../components/icons.js';
 import { CapacityHint } from './CapacityHint.js';
+import { SprintCapacityPlaceholder } from './CapacityPlaceholders.js';
 import { capacityDate } from './format.js';
 import { WeekCapacitySection } from './WeekCapacitySection.js';
 export { capacityHours } from './format.js';
@@ -32,7 +33,22 @@ export function CapacityDialog({
   const user = useQuery({ ...userCapacityQuery(userId ?? ''), enabled: !!userId });
   const query = boardId ? board : user;
   const sprints = boardId ? (board.data ? [board.data] : []) : (user.data?.sprints ?? []);
-  const singleSprint = sprints.length === 1 ? sprints[0] : undefined;
+  // The board the dialog opened from is already loaded: its sprint names the header at once,
+  // while the capacity is still being worked out (staleTime keeps this from asking again).
+  const boardDetail = useQuery({
+    ...boardQuery(boardId ?? ''),
+    enabled: !!boardId && board.isPending,
+    staleTime: Infinity,
+  });
+  const loadingSprint =
+    board.isPending && boardDetail.data?.isSprint
+      ? {
+          name: boardDetail.data.name,
+          startsOn: boardDetail.data.sprintStartsOn,
+          endsOn: boardDetail.data.sprintEndsOn,
+        }
+      : undefined;
+  const singleSprint = sprints.length === 1 ? sprints[0] : loadingSprint;
   // With no sprint the dialog shows the person's week, named with its dates in the header.
   const week = sprints.length === 0 ? (user.data?.week ?? undefined) : undefined;
   return (
@@ -85,7 +101,11 @@ export function CapacityDialog({
       </div>
       <div className="modal__body">
         {query.isPending ? (
-          <LoadingPlaceholder />
+          boardId ? (
+            <SprintCapacityPlaceholder />
+          ) : (
+            <LoadingPlaceholder />
+          )
         ) : query.isError ? (
           <p role="alert" className="error-text">
             {t('app.error')}

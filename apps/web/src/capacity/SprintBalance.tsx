@@ -18,9 +18,37 @@ import {
   type WorkTotals,
 } from './balanceParts.js';
 import { CapacityHint } from './CapacityHint.js';
-import { capacityHours } from './format.js';
+import { capacityDayAndMonth, capacityHours } from './format.js';
 
-export function SprintBalance({ balance }: { balance: Balance }) {
+/**
+ * "Contando de hoje, 10/12, até 31/12": while the sprint runs, its numbers count from today, as
+ * days already gone are not free time (owner, 2026-12-10). Nothing before it starts or once over.
+ */
+export function CountingNote({
+  sprint,
+}: {
+  sprint: { countsFrom: string | null; endsOn: string | null };
+}) {
+  const { t } = useTranslation();
+  if (!sprint.countsFrom) return null;
+  return (
+    <p className="capacity-counting-note">
+      {t('capacity.countsFrom', {
+        day: capacityDayAndMonth(sprint.countsFrom),
+        endsOn: capacityDayAndMonth(sprint.endsOn ?? sprint.countsFrom),
+      })}
+    </p>
+  );
+}
+
+export function SprintBalance({
+  balance,
+  sprint,
+}: {
+  balance: Balance;
+  /** The days the numbers count, said under them while the sprint runs. */
+  sprint?: { countsFrom: string | null; endsOn: string | null };
+}) {
   const { t } = useTranslation();
   const nobodyMinutes = balance.unassignedMinutes + balance.plannedMinutes;
   const isShort = balance.freeMinutes < 0;
@@ -54,6 +82,7 @@ export function SprintBalance({ balance }: { balance: Balance }) {
           result={isShort ? 'short' : 'free'}
         />
       </div>
+      {sprint && <CountingNote sprint={sprint} />}
       <BalanceBars balance={balance} />
       <TypeTable legend={balanceLegend(balance.byType)} />
     </section>

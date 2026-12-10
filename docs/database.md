@@ -265,6 +265,11 @@ contadas. Alterar participantes não muda acesso, jornada nem alocação de tare
 | `capacity_hours` | Soma das cargas horárias, excluindo férias/folgas e feriados da empresa ou da pessoa. Feriados anuais repetem mês/dia; sem jornada cadastrada, são 8h de segunda a sexta. |
 | `allocated_hours` | O trabalho da pessoa **neste período**, em tarefas atribuídas a ela em quadros de sprint cujas datas encontram as deste: as horas que ela trabalhou na tarefa nos dias do período e, enquanto a tarefa está aberta, o que falta da estimativa (estimativa menos todo o tempo dela na tarefa, nunca abaixo de zero). Tarefas entregues, abortadas ou contínuas (sem estimativa) contam só as horas trabalhadas no período, então o histórico entregue antes, importado ou não, não conta. O que falta de uma tarefa de **outro sprint** que se sobrepõe conta pela fração das horas de trabalho da pessoa naquele sprint que cai neste (1 no próprio quadro). Quadros que não são sprint não contam. **Cada alocado carrega o restante inteiro**, sem rateio. |
 | `free_hours` | Capacidade menos alocação; pode ser negativo. |
+
+A visão conta sempre o sprint inteiro, do primeiro ao último dia. A Capacidade do app e a de
+Equipes, com o sprint em andamento, contam de hoje até o fim (pedido do dono, 2026-12-10: o que já
+passou não é livre): a capacidade desses dias, o trabalhado a partir de hoje e o que falta. Por isso,
+num sprint em andamento, `free_hours` não é o Livre do app; antes do início e depois do fim, é.
 | `board_id`, `user_id`, `company_id` | Identificadores para relacionar outras visões. |
 
 `sprint_capacity_minutes` reproduz o cálculo puro de `packages/shared/src/sprint-capacity.ts` para
@@ -1374,6 +1379,11 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   que cada um cita. Com ele os Gráficos do sprint acham as tarefas que já passaram por um quadro
   sem ler todos os eventos da empresa. Não muda nada no que as planilhas leem. Criado em
   `0013_events_task_board_index.sql`.
+- `events_task_chart_idx`: um índice (não uma coluna) dos eventos de tarefa que os Gráficos do
+  sprint leem (criada, importada, mudou de etapa ou de quadro, apagada, e as edições que mudam a
+  estimativa ou o título), por tarefa e ordem. Deixa de fora os salvamentos de descrição, que
+  numa tarefa longa são a maior parte do seu histórico. Não muda nada no que as planilhas leem.
+  Criado em `0014_sprint_chart_events_index.sql`.
 - `task_assignees_user_task_idx`, `task_followers_user_task_idx`, `tasks_id_stage_idx` e
   `tasks_created_by_stage_idx`: índices (não colunas) com que o Eu acha as tarefas abertas de uma
   pessoa (para mim, que criei, que sigo) sem ler do disco cada tarefa já entregue que ela teve.

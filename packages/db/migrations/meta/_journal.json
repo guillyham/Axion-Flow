@@ -99,6 +99,13 @@
       "when": 1796865840110,
       "tag": "0013_tasks_list_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796865900110,
+      "tag": "0014_sprint_chart_events_index",
+      "breakpoints": true
     }
   ]
 }
