@@ -84,8 +84,8 @@ async function readRunningTimerRows(
 }
 
 export async function reportHoursData(db: Db, actor: Actor, filters: ReportFilters, now: Date) {
-  const { company, seeOthers } = await readReportAccess(db, actor);
-  const scope = timeEntryScope(db, actor, filters, seeOthers);
+  const { company, seen } = await readReportAccess(db, actor);
+  const scope = timeEntryScope(db, actor, filters, seen);
   const [finished, running, filterLabels] = await Promise.all([
     readFinishedTotals(db, scope(isFinishedInPeriod(filters))),
     readRunningTimerRows(db, actor, filters, company.timezone, scope, now),

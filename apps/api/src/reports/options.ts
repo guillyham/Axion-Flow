@@ -21,12 +21,12 @@ import {
   type ReportOptions,
   type ReportPeriod,
 } from '@rr/shared';
-import { asc, eq, inArray } from 'drizzle-orm';
-import { actorCan } from '../commands/permissions.js';
+import { and, asc, eq, inArray } from 'drizzle-orm';
+import { seenPeople, seenTimeOf } from '../commands/permissions.js';
 
 export async function reportOptions(db: Db, actor: Actor, now: Date): Promise<ReportOptions> {
   const [company] = await db.select().from(companies).where(eq(companies.id, actor.companyId));
-  const seeOthers = await actorCan(db, actor, 'time.see_others');
+  const seen = await seenTimeOf(db, actor);
   const [clientRows, projectRows, boardRows, teamRows, userRows, tagRows] = await Promise.all([
     db
       .select({ id: clients.id, name: clients.name })
@@ -52,7 +52,12 @@ export async function reportOptions(db: Db, actor: Actor, now: Date): Promise<Re
       .select({ id: users.id, name: users.name })
       .from(users)
       .where(
-        seeOthers ? inArray(users.id, visibleUserIds(db, actor)) : eq(users.id, actor.userId ?? ''),
+        seen === 'own'
+          ? eq(users.id, actor.userId ?? '')
+          : and(
+              inArray(users.id, visibleUserIds(db, actor)),
+              seenPeople(db, actor, seen, users.id),
+            ),
       )
       .orderBy(asc(users.name)),
     db

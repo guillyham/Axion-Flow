@@ -27,16 +27,16 @@ describe('the catalogue', () => {
       'cadastros',
       'integracoes',
     ]);
-    expect(permissionKeys()).toHaveLength(33);
-    expect(new Set(permissionKeys()).size).toBe(33);
+    expect(permissionKeys()).toHaveLength(32);
+    expect(new Set(permissionKeys()).size).toBe(32);
   });
 });
 
 describe('a profile being edited', () => {
   it('reads the saved grants until a switch is changed', () => {
     expect(isGranted(member, {}, 'time.adjust_own')).toBe(true);
-    expect(isGranted(member, {}, 'time.adjust_others')).toBe(false);
-    expect(isGranted(member, { 'time.adjust_others': true }, 'time.adjust_others')).toBe(true);
+    expect(isGranted(member, {}, 'time.see_others')).toBe(false);
+    expect(isGranted(member, { 'time.see_others': true }, 'time.see_others')).toBe(true);
   });
 
   it('Administrador has every switch on, whatever the draft says', () => {
@@ -46,7 +46,7 @@ describe('a profile being edited', () => {
       isLocked: true,
       grants: [],
     };
-    expect(isGranted(admin, { 'time.adjust_others': false }, 'time.adjust_others')).toBe(true);
+    expect(isGranted(admin, { 'time.see_others': false }, 'time.see_others')).toBe(true);
   });
 
   it('a fixed read-only profile has no write switches', () => {
@@ -60,20 +60,15 @@ describe('a profile being edited', () => {
   });
 
   it('a switch put back the way it was saved is no longer a change', () => {
-    const changed = setSwitches(member, {}, ['time.adjust_others'], true);
-    expect(changedKeys(changed)).toEqual(['time.adjust_others']);
-    expect(changedKeys(setSwitches(member, changed, ['time.adjust_others'], false))).toEqual([]);
+    const changed = setSwitches(member, {}, ['time.see_others'], true);
+    expect(changedKeys(changed)).toEqual(['time.see_others']);
+    expect(changedKeys(setSwitches(member, changed, ['time.see_others'], false))).toEqual([]);
   });
 
   it('"Ligar todas" turns on the whole group, counting only the ones that change', () => {
-    const time: PermissionKey[] = [
-      'time.adjust_own',
-      'time.adjust_others',
-      'time.justify_days',
-      'time.see_others',
-    ];
+    const time: PermissionKey[] = ['time.adjust_own', 'time.justify_days', 'time.see_others'];
     const draft = setSwitches(member, {}, time, true);
-    expect(changedKeys(draft)).toEqual(['time.adjust_others', 'time.see_others']);
+    expect(changedKeys(draft)).toEqual(['time.see_others']);
   });
 
   it('saving writes the saved grants with the draft applied, in catalogue order', () => {

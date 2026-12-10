@@ -84,7 +84,7 @@ export function AdjustTimeDialog({
   const me = useQuery(meQuery).data;
   const daily = useQuery(taskDailyTimeQuery(taskNumber));
   const people = daily.data?.people ?? [];
-  const mayAdjustOthers = me !== undefined && can(me, 'time.adjust_others');
+  const mayAdjustOthers = me?.profile.isAdministrator === true;
   const person = me
     ? adjustmentPerson(people, me, workedOn, chosenPersonId, mayAdjustOthers)
     : null;
@@ -92,7 +92,7 @@ export function AdjustTimeDialog({
   const change = boundedAdjustment(requestedChange, person?.recordedSeconds ?? 0);
   const newTotal = Math.max(0, (person?.totalSeconds ?? 0) + change);
   const mayAdjustPerson =
-    me && person && can(me, person.userId === me.id ? 'time.adjust_own' : 'time.adjust_others');
+    me && person && (person.userId === me.id ? can(me, 'time.adjust_own') : mayAdjustOthers);
   const canApply =
     workedOn !== '' && workedOn <= todayDate && daily.isSuccess && change !== 0 && mayAdjustPerson;
   const refreshTime = useRefreshTime();

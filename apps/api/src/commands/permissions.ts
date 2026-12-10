@@ -31,8 +31,15 @@ import {
   type PermissionReach,
   type PermissionTarget,
 } from '@rr/shared';
-import { and, eq, isNull } from 'drizzle-orm';
-import { dependsOnRelation, personRelation, taskRelation, type TaskOwnership } from './reach.js';
+import { and, eq, inArray, isNull, type SQL } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import {
+  dependsOnRelation,
+  personRelation,
+  taskRelation,
+  teammateIds,
+  type TaskOwnership,
+} from './reach.js';
 
 type Queryable = Db | Tx;
 
@@ -131,6 +138,31 @@ export async function actorCan(
   place: ActionPlace = {},
 ): Promise<boolean> {
   return holderCan(db, actor, await permissionsOf(db, actor), permission, place);
+}
+
+/** Whose time the actor reads: only their own (Ver horas off), their team's, or everyone's. */
+export type SeenTime = 'own' | 'team' | 'all';
+
+/** How far `time.see_others` reaches for the actor: the one place the time screens ask it. */
+export async function seenTimeOf(db: Queryable, actor: Actor): Promise<SeenTime> {
+  const reach = reachOf(await permissionsOf(db, actor), 'time.see_others');
+  return reach === 'team' || reach === 'all' ? reach : 'own';
+}
+
+/**
+ * The condition keeping `personColumn` to the people whose time `seen` allows, or nothing to add
+ * when it is everyone's. Their team is the people sharing a team with the actor; a bot has none
+ * and reads only its own.
+ */
+export function seenPeople(
+  db: Queryable,
+  actor: Actor,
+  seen: SeenTime,
+  personColumn: AnyPgColumn,
+): SQL | undefined {
+  if (seen === 'all') return undefined;
+  if (seen === 'team') return inArray(personColumn, teammateIds(db, actor));
+  return eq(personColumn, actor.userId ?? '');
 }
 
 /**

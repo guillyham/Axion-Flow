@@ -199,7 +199,7 @@ const noteInput = z.string().trim().max(TIME_NOTE_MAX).nullable();
 
 /**
  * `POST /tasks/:number/time-entries` (Ajustar, spec §24): time added (positive) or removed
- * (negative) on a day. Without `userId`, the actor's own; someone else's needs `time.adjust_others`.
+ * (negative) on a day. Without `userId`, the actor's own; someone else's is for administrators only.
  */
 export const addTimeEntryBody = z.strictObject({
   workedOn: dayInput,

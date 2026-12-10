@@ -13,7 +13,7 @@
 //   row is locked first so two plays at once run one after the other.
 // - A stopped stretch is split at each midnight of the company's time zone (§15), one row per day
 //   (timers.ts).
-// - Manual time needs `time.adjust_own` on one's own entries, `time.adjust_others` on anyone
+// - Manual time needs `time.adjust_own` on one's own entries and an administrator for anyone
 //   else's, and can never take a person's time on a task below zero for a day (§24). Timer and
 //   imported time are changed only by adding manual time, so they stay as they were recorded.
 //
@@ -41,7 +41,7 @@ import {
 import { and, eq, ne, sum } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand } from './bus.js';
-import { assertCan } from './permissions.js';
+import { assertAdministrator, assertCan } from './permissions.js';
 import { putFirstInMyPriorities } from './task-priorities.js';
 import { assignIfNobodyIs, movePausedTask, moveToWorkingStage, pausedStageFor } from './play.js';
 import { assertSeesBoardOfTask, numberInput, visibleTaskByNumber, type TaskRow } from './tasks.js';
@@ -237,10 +237,15 @@ export const pauseTimer = defineCommand({
   },
 });
 
-/** `time.adjust_own` for one's own entries, `time.adjust_others` for anyone else's (§23). */
+/**
+ * `time.adjust_own` for one's own entries; anyone else's only for an administrator (§23). Someone
+ * else's person out of the actor's sight is not found first (§11).
+ */
 async function assertCanAdjust(tx: Tx, actor: Actor, userId: string): Promise<void> {
   const isOwn = actor.kind === 'user' && actor.userId?.toUpperCase() === userId.toUpperCase();
-  await assertCan(tx, actor, isOwn ? 'time.adjust_own' : 'time.adjust_others');
+  if (isOwn) return assertCan(tx, actor, 'time.adjust_own');
+  await assertCanSee('user', tx, actor, userId);
+  await assertAdministrator(tx, actor, 'Only an administrator adjusts someone else’s hours');
 }
 
 /**
@@ -305,8 +310,6 @@ export const addTimeEntry = defineCommand({
     const task = await taskForTime(tx, ctx.actor, input.number);
     await assertPastOrToday(tx, task.companyId, input.workedOn, ctx.now);
     const userId = input.userId ?? personOf(ctx.actor);
-    // Someone else's day: a person out of the actor's sight is not found (spec §11).
-    if (input.userId !== undefined) await assertCanSee('user', tx, ctx.actor, userId);
     await assertCanAdjust(tx, ctx.actor, userId);
     await lockPerson(tx, task.companyId, userId);
     const stageId = await stageForTime(tx, task, input.stageId);

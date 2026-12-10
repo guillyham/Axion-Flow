@@ -2293,9 +2293,6 @@
           "label": "Ajustar os próprios registros",
           "hint": "Adicionar ou tirar horas do seu dia"
         },
-        "adjust_others": {
-          "label": "Ajustar registros de outras pessoas"
-        },
         "justify_days": {
           "label": "Justificar dias"
         },

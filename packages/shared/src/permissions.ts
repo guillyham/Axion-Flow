@@ -32,7 +32,6 @@ export const permissionKeyList = [
   'tasks.move_outside_membership',
   'tasks.move_without_requirements',
   'time.adjust_own',
-  'time.adjust_others',
   'time.justify_days',
   'time.see_others',
   'people.invite',

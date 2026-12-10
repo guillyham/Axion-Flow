@@ -418,7 +418,7 @@ describe('Ajustar: time added and removed by hand (spec §24)', () => {
     expect((await timeOf(ana, number)).body.workedSeconds).toBe(0);
   });
 
-  test('adjusting someone else’s time needs “ajustar registros de outros”', async () => {
+  test('adjusting someone else’s time is for administrators only', async () => {
     const number = await newTask([ana.id, bruno.id]);
     const body = { workedOn: '2026-11-22', durationSeconds: 600, userId: bruno.id };
 
@@ -426,7 +426,7 @@ describe('Ajustar: time added and removed by hand (spec §24)', () => {
     const byAdmin = await call(admin, 'POST', `/tasks/${number}/time-entries`, body);
 
     expect(byMember.status).toBe(403);
-    expect(byMember.body.error.details.permission).toBe('time.adjust_others');
+    expect(byMember.body.error.details).toEqual({ reason: 'administrator_only' });
     expect(byAdmin.status).toBe(201);
     expect(byAdmin.body.userId).toBe(bruno.id);
   });

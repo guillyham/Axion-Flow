@@ -99,8 +99,8 @@ test('Administrador (P.O.) has every switch on and cannot be changed', async ({ 
   const editor = tab.getByRole('region', { name: 'Perfil Administrador (P.O.)' });
   await expect(editor.getByText('Fixo: tem todas as permissões')).toBeVisible();
   const switches = editor.getByRole('switch');
-  // 33 permissions: the custom reports merge (47bf40e1) added `reports.custom`.
-  await expect(switches).toHaveCount(33);
+  // 32 permissions: the custom reports merge (47bf40e1) added `reports.custom`.
+  await expect(switches).toHaveCount(32);
   for (const control of await switches.all()) {
     await expect(control).toHaveAttribute('aria-checked', 'true');
     await expect(control).toBeDisabled();

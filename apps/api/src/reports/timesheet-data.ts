@@ -144,12 +144,12 @@ export async function reportTimesheetData(
   now: Date,
   requestedPage: number,
 ) {
-  const { company, seeOthers } = await readReportAccess(db, actor);
-  const scope = timeEntryScope(db, actor, filters, seeOthers);
+  const { company, seen } = await readReportAccess(db, actor);
+  const scope = timeEntryScope(db, actor, filters, seen);
   const [timerLines, filterLabels, justifications] = await Promise.all([
     readRunningTimerLines(db, actor, filters, company.timezone, scope, now),
     readFilterLabels(db, actor, filters, now),
-    readJustifications(db, actor, filters, seeOthers),
+    readJustifications(db, actor, filters, seen),
   ]);
   // Running timers with no line in the period have no place on any page.
   const timersWithLines = new Map([...timerLines].filter(([, lines]) => lines.length > 0));

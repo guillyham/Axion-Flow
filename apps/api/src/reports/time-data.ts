@@ -18,7 +18,7 @@ import {
 import type { Actor, ReportFilters } from '@rr/shared';
 import { and, asc, eq, gte, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { actorCan } from '../commands/permissions.js';
+import { seenPeople, seenTimeOf, type SeenTime } from '../commands/permissions.js';
 import { reportFilterLabels, reportOptions } from './options.js';
 import { readTimeRecords, splitRunningTimers } from './time-records.js';
 import { isFinishedInPeriod, isRunningUpTo, timeEntryScope } from './time-scope.js';
@@ -32,11 +32,11 @@ function isAnyOf(column: AnyPgColumn, ids: string[]): SQL {
   return sql`${column} = any(${sql.param(ids)}::char(26)[])`;
 }
 
-/** What every time report starts from: the company and whether the actor sees others' time. */
+/** What every time report starts from: the company and whose time the actor sees. */
 export async function readReportAccess(db: Db, actor: Actor) {
   const [company] = await db.select().from(companies).where(eq(companies.id, actor.companyId));
-  const seeOthers = await actorCan(db, actor, 'time.see_others');
-  return { company: company!, seeOthers };
+  const seen = await seenTimeOf(db, actor);
+  return { company: company!, seen };
 }
 
 /** The labels of the report's filters, for headers and the export cover. */
@@ -116,7 +116,7 @@ export async function readJustifications(
   db: Db,
   actor: Actor,
   filters: ReportFilters,
-  seeOthers: boolean,
+  seen: SeenTime,
 ) {
   // Daily justifications are independent of task/client filters (as in the reference's third tab).
   return db
@@ -134,7 +134,7 @@ export async function readJustifications(
         gte(timeDayJustifications.workedOn, filters.from),
         lte(timeDayJustifications.workedOn, filters.to),
         inArray(users.id, visibleUserIds(db, actor)),
-        seeOthers ? undefined : eq(users.id, actor.userId ?? ''),
+        seenPeople(db, actor, seen, users.id),
         filters.userId ? eq(users.id, filters.userId) : undefined,
         filters.teamId
           ? inArray(
@@ -152,8 +152,8 @@ export async function readJustifications(
 
 /** Every timesheet line of the period, with all it needs: what the exports list. */
 export async function reportTimeData(db: Db, actor: Actor, filters: ReportFilters, now: Date) {
-  const { company, seeOthers } = await readReportAccess(db, actor);
-  const scope = timeEntryScope(db, actor, filters, seeOthers);
+  const { company, seen } = await readReportAccess(db, actor);
+  const scope = timeEntryScope(db, actor, filters, seen);
   const records = await readTimeRecords(
     db,
     actor,
@@ -174,7 +174,7 @@ export async function reportTimeData(db: Db, actor: Actor, filters: ReportFilter
     readCapacity(db, actor, filters, userIds),
     readFilterLabels(db, actor, filters, now),
   ]);
-  const justifications = await readJustifications(db, actor, filters, seeOthers);
+  const justifications = await readJustifications(db, actor, filters, seen);
   return {
     company,
     filters,

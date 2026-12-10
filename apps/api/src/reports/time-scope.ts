@@ -15,6 +15,7 @@ import {
 } from '@rr/db';
 import type { Actor, ReportFilters } from '@rr/shared';
 import { and, eq, gte, inArray, isNotNull, isNull, lte, not, or, type SQL } from 'drizzle-orm';
+import { seenPeople, type SeenTime } from '../commands/permissions.js';
 
 /**
  * A timer still running: its saved duration means nothing yet, it is split per day from its start.
@@ -45,16 +46,16 @@ export function isRunningUpTo(filters: ReportFilters): SQL {
 export type EntryScope = (entries: SQL) => SQL;
 
 /**
- * The scope of a report's entries. `seeOthers` is the `time.see_others` permission: without it a
- * report shows only the actor's own time.
+ * The scope of a report's entries. `seen` is how far `time.see_others` reaches: without it a
+ * report shows only the actor's own time, at "sua equipe" the team's.
  */
 export function timeEntryScope(
   db: Db,
   actor: Actor,
   filters: ReportFilters,
-  seeOthers: boolean,
+  seen: SeenTime,
 ): EntryScope {
-  const allowed = allowedEntries(db, actor, filters, seeOthers);
+  const allowed = allowedEntries(db, actor, filters, seen);
   return (entries) => and(entries, tasksOfEntries(db, actor, entries), allowed)!;
 }
 
@@ -73,14 +74,15 @@ function tasksOfEntries(db: Db, actor: Actor, entries: SQL): SQL {
   return inArray(tasks.id, taskIds);
 }
 
-function allowedEntries(db: Db, actor: Actor, filters: ReportFilters, seeOthers: boolean): SQL {
+function allowedEntries(db: Db, actor: Actor, filters: ReportFilters, seen: SeenTime): SQL {
   const conditions = [
     eq(timeEntries.companyId, actor.companyId),
     visibleTasks(db, actor),
     or(isNull(tasks.projectId), inArray(tasks.projectId, visibleProjectIds(db, actor))),
     inArray(timeEntries.userId, visibleUserIds(db, actor)),
   ];
-  if (!seeOthers) conditions.push(eq(timeEntries.userId, actor.userId ?? ''));
+  const people = seenPeople(db, actor, seen, timeEntries.userId);
+  if (people) conditions.push(people);
   if (filters.clientId) conditions.push(eq(projects.clientId, filters.clientId));
   if (filters.projectId) conditions.push(eq(tasks.projectId, filters.projectId));
   if (filters.boardId) conditions.push(eq(tasks.boardId, filters.boardId));

@@ -248,14 +248,6 @@ const rows: {
     }),
   },
   {
-    permission: 'time.adjust_others',
-    action: async () => ({
-      method: 'POST',
-      path: `/tasks/${await adminTask()}/time-entries`,
-      payload: { workedOn: PAST_DAY, durationSeconds: 600, userId: admin.id },
-    }),
-  },
-  {
     // Ajustar › Justificar o dia: its own switch, apart from adding or removing hours.
     permission: 'time.justify_days',
     action: async () => ({
@@ -1295,5 +1287,168 @@ describe('lists.clients_and_projects × each change of a project', () => {
     await grantProbe(permissionKeyList);
     const allowed = await call(probeCookie, 'PATCH', `/projects/${projectId}`, payload());
     expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+  });
+});
+
+// Tempo: one's own hours ask Ajustar registros próprios; anyone else's only an administrator may
+// add, change or delete. Ver horas de outras pessoas reaches the team or everyone: every place
+// that reads another person's time keeps to the people of the probe's team at "sua equipe".
+describe('time × whose hours', () => {
+  /** Active, sees the team board's tasks (it is an administrator's to see) and shares no team. */
+  let outsider: TestUser;
+  let taskNumber: number;
+
+  const addFor = (userId: string, durationSeconds: number, by = adminCookie) =>
+    call(by, 'POST', `/tasks/${taskNumber}/time-entries`, {
+      workedOn: PAST_DAY,
+      durationSeconds,
+      userId,
+    });
+  const listOf = (userId: string, cookie = probeCookie) =>
+    call(cookie, 'GET', `/time-entries?userId=${userId}&from=2026-11-01&to=2026-11-30`);
+
+  beforeAll(async () => {
+    outsider = await createTestUser(t.db, admin, { role: 'member', name: 'Fora da equipe' });
+    await asAdmin('POST', `/boards/${boardId}/members`, { userId: outsider.id });
+    taskNumber = await adminTask({ assigneeIds: [probe.id, teammate.id, outsider.id] });
+    for (const [person, seconds] of [
+      [probe, 600],
+      [teammate, 1200],
+      [outsider, 2400],
+    ] as const) {
+      expect((await addFor(person.id, seconds)).status).toBe(201);
+    }
+  });
+
+  test('adjusting someone else’s hours: 403 administrator_only whatever the switches', async () => {
+    await grantProbe(permissionKeyList);
+    const added = await addFor(teammate.id, 300, probeCookie);
+    expect(added.status, JSON.stringify(added.body)).toBe(403);
+    expect(added.body.error.details).toEqual({ reason: 'administrator_only' });
+
+    const entry = (await addFor(teammate.id, 300)).body;
+    const changed = await call(probeCookie, 'PATCH', `/time-entries/${entry.id}`, {
+      durationSeconds: 900,
+    });
+    const deleted = await call(probeCookie, 'DELETE', `/time-entries/${entry.id}`);
+    expect(changed.status, JSON.stringify(changed.body)).toBe(403);
+    expect(changed.body.error.details).toEqual({ reason: 'administrator_only' });
+    expect(deleted.status, JSON.stringify(deleted.body)).toBe(403);
+    expect(deleted.body.error.details).toEqual({ reason: 'administrator_only' });
+  });
+
+  test('an administrator adjusts anyone’s hours; one’s own need only Ajustar registros próprios', async () => {
+    const entry = await addFor(outsider.id, 300);
+    expect(entry.status, JSON.stringify(entry.body)).toBe(201);
+    const changed = await call(adminCookie, 'PATCH', `/time-entries/${entry.body.id}`, {
+      durationSeconds: 900,
+    });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+
+    await grantProbe(permissionKeyList);
+    const own = await call(probeCookie, 'POST', `/tasks/${taskNumber}/time-entries`, {
+      workedOn: PAST_DAY,
+      durationSeconds: 60,
+    });
+    expect(own.status, JSON.stringify(own.body)).toBe(201);
+    const ownChanged = await call(probeCookie, 'PATCH', `/time-entries/${own.body.id}`, {
+      durationSeconds: 120,
+    });
+    expect(ownChanged.status, JSON.stringify(ownChanged.body)).toBe(200);
+    expect((await call(probeCookie, 'DELETE', `/time-entries/${own.body.id}`)).status).toBe(204);
+
+    await grantProbe(allBut('time.adjust_own'));
+    const refused = await call(probeCookie, 'POST', `/tasks/${taskNumber}/time-entries`, {
+      workedOn: PAST_DAY,
+      durationSeconds: 60,
+    });
+    expect(refused.status).toBe(403);
+    expect(refused.body.error.details).toEqual({ permission: 'time.adjust_own' });
+  });
+
+  test('Ver horas at team: a teammate’s list 200, a non-teammate’s 403 with the reach', async () => {
+    await grantProbe(permissionKeyList, { 'time.see_others': 'team' });
+    const mate = await listOf(teammate.id);
+    expect(mate.status, JSON.stringify(mate.body)).toBe(200);
+    expect(mate.body.items.length).toBeGreaterThan(0);
+    expect((await listOf(probe.id)).status).toBe(200);
+    const other = await listOf(outsider.id);
+    expect(other.status, JSON.stringify(other.body)).toBe(403);
+    expect(other.body.error.details).toEqual({ permission: 'time.see_others', reach: 'team' });
+
+    await grantProbe(permissionKeyList);
+    expect((await listOf(outsider.id)).status).toBe(200);
+  });
+
+  test('Ver horas at team: report people options and the timesheet keep to the team', async () => {
+    const period = { from: '2026-11-01', to: '2026-11-30' };
+    const names = async () =>
+      (await call(probeCookie, 'GET', '/reports/options')).body.users.map(
+        (person: { id: string }) => person.id,
+      );
+    const timesheet = async (extra = {}) =>
+      (await call(probeCookie, 'POST', '/reports/timesheet', { ...period, ...extra })).body;
+
+    await grantProbe(permissionKeyList, { 'time.see_others': 'team' });
+    const options = await names();
+    expect(options).toEqual(expect.arrayContaining([probe.id, teammate.id]));
+    expect(options).not.toContain(outsider.id);
+    const sheet = await timesheet({ userId: outsider.id });
+    expect(sheet.totalSeconds).toBe(0);
+    // Only the three people of the task have time on the board: 600 + 1200 of the team.
+    expect((await timesheet({ boardId })).totalSeconds).toBeGreaterThanOrEqual(1800);
+
+    await grantProbe(permissionKeyList);
+    expect(await names()).toContain(outsider.id);
+    expect((await timesheet({ userId: outsider.id })).totalSeconds).toBeGreaterThan(0);
+  });
+
+  test('Ver horas at team: the hours answers count the team’s time only', async () => {
+    const ask = async () =>
+      (
+        await call(
+          probeCookie,
+          'GET',
+          `/ask?${new URLSearchParams({ q: 'quem mais trabalhou no quadro quadro da equipe?' })}`,
+        )
+      ).body.totals;
+
+    await grantProbe(permissionKeyList, { 'time.see_others': 'team' });
+    const atTeam = await ask();
+    const teamNames = atTeam.people.map((person: { name: string }) => person.name);
+    expect(teamNames).toEqual(expect.arrayContaining(['Sonda', 'Colega']));
+    expect(teamNames).not.toContain('Fora da equipe');
+    expect(atTeam.isOwnTimeOnly).toBe(false);
+
+    await grantProbe(permissionKeyList);
+    expect((await ask()).people.map((person: { name: string }) => person.name)).toContain(
+      'Fora da equipe',
+    );
+  });
+
+  test('a bot on a profile with Ver horas at team reads only its own entries', async () => {
+    const profile = await asAdmin('POST', '/permission-profiles', { name: unique('Robô') });
+    await asAdmin('PATCH', `/permission-profiles/${profile.id}`, {
+      grants: [...permissionKeyList],
+      reaches: { 'time.see_others': 'team' },
+    });
+    const bot = await asAdmin('POST', '/integrations/bots', {
+      name: unique('Leitor'),
+      profileId: profile.id,
+    });
+    const auth = {
+      'app-key': bot.credentials.appKey,
+      'user-token': bot.credentials.userToken,
+    };
+    const asBot = (url: string) =>
+      app.inject({ method: 'GET', url: `/api/v1${url}`, headers: auth });
+    const range = 'from=2026-11-01&to=2026-11-30';
+
+    const own = await asBot(`/time-entries?${range}`);
+    expect(own.statusCode, own.body).toBe(200);
+    expect(own.json().items).toEqual([]);
+    const others = await asBot(`/time-entries?userId=${teammate.id}&${range}`);
+    expect(others.statusCode, others.body).toBe(403);
+    expect(others.json().error.details).toEqual({ permission: 'time.see_others', reach: 'team' });
   });
 });

@@ -337,7 +337,7 @@ export const timeRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
   );
 
   // One person's entries over some days, on tasks the actor sees, newest day first. Someone
-  // else's need `time.see_others` (403).
+  // else's need `time.see_others`, at its reach: "sua equipe" keeps to the actor's team (403).
   app.get(
     '/time-entries',
     {
@@ -355,7 +355,7 @@ export const timeRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
           issues: [{ path: 'userId', message: 'Required' }],
         });
       if (userId.toUpperCase() !== viewerOf(actor)?.toUpperCase()) {
-        await assertCan(db, actor, 'time.see_others');
+        await assertCan(db, actor, 'time.see_others', { personId: userId });
       }
       const rows = await db
         .select()

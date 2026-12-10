@@ -20,7 +20,7 @@ The server asks, in this order:
    (Administrador, Gestor, Membro, Convidado) is the visibility level: an administrator sees the
    whole company; a guest only their own boards, teams and themselves.
 2. **May the actor do it?** The person's permission profile (Configurações › Perfis) is a set of
-   33 switches (`packages/shared/src/permissions.ts`). `assertCan` in
+   32 switches (`packages/shared/src/permissions.ts`). `assertCan` in
    `apps/api/src/commands/permissions.ts` reads the profile from the database on every check, so a
    change applies to the next request. A missing switch answers **403** with
    `details.permission` naming it.
@@ -82,10 +82,9 @@ Rules that are not switches:
 
 | Switch | Label | G | M | C | Allows | API | Live | Web |
 |---|---|---|---|---|---|---|---|---|
-| `time.adjust_own` | Ajustar os próprios registros | ✓ | ✓ | | Add or remove hours on one's own day, any past day | `time.add`/`update`/`delete` | `time_entry.*` to who sees the task | disables Salvar in the task's Ajustar; Eu's Ajustar is always shown |
-| `time.adjust_others` | Ajustar registros de outras pessoas | | | | The same on anyone's day | same, with `userId` | same | person picker in Ajustar |
+| `time.adjust_own` | Ajustar os próprios registros | ✓ | ✓ | | Add or remove hours on one's own day, any past day; anyone else's hours are for administrators only (403 `administrator_only`) | `time.add`/`update`/`delete` | `time_entry.*` to who sees the task | disables Salvar in the task's Ajustar; Eu's Ajustar is always shown |
 | `time.justify_days` | Justificar dias | ✓ | ✓ | | Explain one's own day (Ajustar › Justificar o dia) | `time.justifyDay` (fixed on this branch) | own events only | not checked |
-| `time.see_others` | Ver o tempo de outras pessoas | ✓ | | | Read another person's time entries and timesheet | `GET /time-entries`, reports, search totals | see "Still open" | not checked |
+| `time.see_others` | Ver o tempo de outras pessoas | ✓ | | | Read another person's time entries and timesheet; at "sua equipe" only the people of one's team (a bot has none) | `GET /time-entries`, reports, search totals | see "Still open" | not checked |
 
 Play and pause need no switch: anyone assigned to a task (or anyone, on a task with nobody
 assigned) times it.
