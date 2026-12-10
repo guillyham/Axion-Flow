@@ -1,7 +1,8 @@
 // Equipes › Capacidade with time off (owner, 2026-12-09): someone away the whole week reads
 // "0h / 0h · Férias dd/mm até dd/mm", with the time off's own dates; someone away for part of it
 // keeps the hours left, with the dates in place of the free hours; someone with no time off reads
-// as before. Screenshots in e2e/screenshots/team-capacity-time-off/.
+// as before. Time off that has not started yet is a "!" beside the hours, its dates in the hint
+// (owner, 2026-12-10). Screenshots in e2e/screenshots/team-capacity-time-off/.
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
@@ -90,6 +91,7 @@ for (const theme of ['dark', 'light'] as const)
     const away = await newPerson(page, 'Nina Ferias', stamp);
     const partly = await newPerson(page, 'Otto Folga', stamp, eightAndHalfWeekdays);
     const present = await newPerson(page, 'Rui Presente', stamp);
+    const ahead = await newPerson(page, 'Lia Adiante', stamp);
     const team = await postJson<{ id: string }>(page, '/api/v1/teams', {
       name: `Ferias na semana ${stamp}`,
     });
@@ -97,7 +99,7 @@ for (const theme of ['dark', 'light'] as const)
       name: `Ferias ${stamp}`,
       teamIds: [team.id],
     });
-    for (const person of [away, partly, present]) {
+    for (const person of [away, partly, present, ahead]) {
       await postJson(page, `/api/v1/teams/${team.id}/members`, { userId: person.id });
       await postTask(page, {
         boardId: board.id,
@@ -112,9 +114,27 @@ for (const theme of ['dark', 'light'] as const)
       `/api/v1/users/${away.id}/capacity`,
     );
     const awayDays = { startsOn: addDays(week.startsOn, -3), endsOn: addDays(week.endsOn, 5) };
-    const partlyDays = { startsOn: addDays(week.startsOn, 1), endsOn: addDays(week.startsOn, 2) };
+    // Monday and Tuesday: begun whichever day of the week the run falls on.
+    const partlyDays = { startsOn: week.startsOn, endsOn: addDays(week.startsOn, 1) };
     await postJson(page, `/api/v1/users/${away.id}/time-off`, awayDays);
     await postJson(page, `/api/v1/users/${partly.id}/time-off`, partlyDays);
+    // A sprint running from this Monday for four weeks, with time off after this week: ahead of
+    // today, and inside the period the cell counts.
+    const sprint = await postJson<{ id: string }>(page, '/api/v1/boards', {
+      name: `Ferias adiante ${stamp}`,
+      teamIds: [team.id],
+      memberIds: [ahead.id],
+      isSprint: true,
+      sprintStartsOn: week.startsOn,
+      sprintEndsOn: addDays(week.endsOn, 21),
+    });
+    const participants = await page.request.put(`/api/v1/boards/${sprint.id}/sprint-participants`, {
+      data: { userIds: [ahead.id] },
+    });
+    expect(participants.ok(), await participants.text()).toBe(true);
+    const aheadDays = { startsOn: addDays(week.endsOn, 3), endsOn: addDays(week.endsOn, 5) };
+    await postJson(page, `/api/v1/users/${ahead.id}/time-off`, aheadDays);
+    const aheadText = `Férias ${dayAndMonth(aheadDays.startsOn)} até ${dayAndMonth(aheadDays.endsOn)}`;
 
     await page.goto('/equipes');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
@@ -142,8 +162,18 @@ for (const theme of ['dark', 'light'] as const)
       }),
     ).toBeVisible();
     await expect(cell(present).locator('.capacity-bar__text')).toHaveText('2h / 7h · 5h livres');
+    // Ahead of today: the hours and what is free, then a "!"; the dates in the bar's label and the
+    // "!"'s hint.
+    await expect(cell(ahead).locator('.capacity-bar__hours')).toHaveText(
+      /^\d+h(\d\d)? \/ \d+h(\d\d)? · \d+h(\d\d)? livres$/,
+    );
+    const marker = cell(ahead).getByRole('button', { name: 'Férias marcadas', exact: true });
+    await expect(marker).toBeVisible();
+    await expect(
+      cell(ahead).getByRole('img', { name: new RegExp(`; ${aheadText}$`) }),
+    ).toBeVisible();
     // The whole text fits the column, without being cut.
-    for (const person of [away, partly]) {
+    for (const person of [away, partly, ahead]) {
       const text = cell(person).locator('.capacity-bar__text');
       const fits = await text.evaluate((element) => element.scrollWidth <= element.clientWidth);
       expect(fits, person.name).toBe(true);
@@ -151,4 +181,20 @@ for (const theme of ['dark', 'light'] as const)
 
     await expect.poll(() => lowContrast(page), { message: `time-off-${theme}` }).toEqual([]);
     await section.screenshot({ path: screenshot(`equipes-${theme}`) });
+
+    await marker.hover();
+    await expect(page.getByRole('tooltip')).toHaveText(aheadText);
+    await expect(marker).toHaveAccessibleDescription(aheadText);
+    await section.screenshot({ path: screenshot(`ahead-hint-${theme}`) });
+    // The "!" is its own control: clicking it does not open the person's capacity.
+    await marker.click();
+    await expect(page.getByRole('dialog', { name: 'Capacidade', exact: true })).toHaveCount(0);
+    // From the keyboard: the bar's button, then the "!", which opens its hint on focus.
+    await page.mouse.move(0, 0);
+    await cell(ahead)
+      .getByRole('button', { name: /^Capacidade de Lia Adiante/ })
+      .focus();
+    await page.keyboard.press('Tab');
+    await expect(marker).toBeFocused();
+    await expect(page.getByRole('tooltip')).toHaveText(aheadText);
   });

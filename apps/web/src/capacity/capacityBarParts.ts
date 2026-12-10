@@ -47,3 +47,12 @@ export function capacityBar(capacity: PersonCapacity | null): CapacityBarState {
   const withinPercent = capacityMinutes === 0 ? 0 : (allocatedMinutes / capacityMinutes) * 100;
   return { ...balance, overMinutes: 0, withinPercent, overPercent: 0 };
 }
+
+/**
+ * Whether any of the time off has begun by `today` (`YYYY-MM-DD`). Until then the bar only marks
+ * it with a "!" whose hint holds the dates; from its first day on, the dates are written out
+ * (owner, 2026-12-10).
+ */
+export function timeOffHasStarted(timeOff: PersonCapacity['timeOff'], today: string): boolean {
+  return timeOff.some((period) => period.startsOn <= today);
+}

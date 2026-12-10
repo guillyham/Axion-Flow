@@ -1,11 +1,15 @@
 // The capacity bar itself (allocated against available, free or overload as the rest) and the
-// label of the period it covers; shared by the Equipes cell and the person's capacity dialog.
-// With time off in the period, its dates take the place of the free or overload hours (owner,
-// 2026-12-09: "0h / 0h · Férias 08/12 até 19/12").
+// label of the period it covers, for the Equipes cell. With time off in the period, its dates take
+// the place of the free or overload hours (owner, 2026-12-09: "0h / 0h · Férias 08/12 até 19/12");
+// while none of it has started, the free or overload hours stay and a "!" after them holds the dates
+// in its hint (owner, 2026-12-10).
 import type { PersonCapacity } from '@rr/shared';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import type { CapacityBarState } from './capacityBarParts.js';
+import { Hint } from '../components/HelpTip.js';
+import { AlertIcon } from '../components/icons.js';
+import { todayHere } from '../settings/workSchedule.js';
+import { timeOffHasStarted, type CapacityBarState } from './capacityBarParts.js';
 import { capacityDate, capacityDayAndMonth, capacityHours } from './format.js';
 
 /** "Semana atual" or the sprint names, with the dates when there is one period. */
@@ -21,40 +25,90 @@ export function usePeriodLabel(capacity: PersonCapacity) {
   });
 }
 
-/** The bar and its text, without the button; read out through its role="img" label. */
+type BalanceState = Extract<CapacityBarState, { kind: 'balance' }>;
+
+/**
+ * The bar and its text. The bar is the button that opens the person's capacity, named by `label`;
+ * its click area and focus ring cover the whole cell (capacity.css, .capacity-cell), so the "!"
+ * beside the hours can be a control of its own rather than one nested in a button.
+ */
 export function CapacityMeter({
   state,
   label,
+  title,
+  onOpen,
 }: {
-  state: Extract<CapacityBarState, { kind: 'balance' }>;
+  state: BalanceState;
   label: string;
+  /** Shown on hover over the cell: the period's name and dates. */
+  title: string;
+  onOpen: () => void;
 }) {
-  const { t } = useTranslation();
   const isOver = state.overMinutes > 0;
+  return (
+    <span className="capacity-bar" data-over={isOver}>
+      <button
+        type="button"
+        className="capacity-bar__open"
+        aria-haspopup="dialog"
+        title={title}
+        onClick={onOpen}
+      >
+        <span className="capacity-bar__track" role="img" aria-label={label}>
+          <span className="capacity-bar__within" style={{ width: `${state.withinPercent}%` }} />
+          {isOver && (
+            <span className="capacity-bar__over" style={{ width: `${state.overPercent}%` }} />
+          )}
+        </span>
+      </button>
+      <CapacityBarText state={state} />
+    </span>
+  );
+}
+
+/**
+ * "2h / 7h · 5h livres"; with time off that has begun, its dates in place of the free hours; with
+ * time off still ahead, the free hours and a "!" holding the dates.
+ */
+function CapacityBarText({ state }: { state: BalanceState }) {
+  const { t } = useTranslation();
   const hours = {
     allocated: capacityHours(state.allocatedMinutes),
     total: capacityHours(state.capacityMinutes),
     free: capacityHours(state.freeMinutes),
     over: capacityHours(state.overMinutes),
   };
-  return (
-    <span className="capacity-bar" data-over={isOver}>
-      <span className="capacity-bar__track" role="img" aria-label={label}>
-        <span className="capacity-bar__within" style={{ width: `${state.withinPercent}%` }} />
-        {isOver && (
-          <span className="capacity-bar__over" style={{ width: `${state.overPercent}%` }} />
-        )}
+  const balanceText = t(state.overMinutes > 0 ? 'capacity.barOver' : 'capacity.barFree', hours);
+  if (state.timeOff.length === 0) {
+    return (
+      <span className="capacity-bar__text" aria-hidden="true">
+        {balanceText}
       </span>
-      {state.timeOff.length > 0 ? (
-        // The dates go to a line of their own, whole, when they do not fit beside the hours.
-        <span className="capacity-bar__text capacity-bar__text--time-off" aria-hidden="true">
-          <span>{t('capacity.barHours', hours)}</span> <span>{timeOffText(state.timeOff, t)}</span>
-        </span>
-      ) : (
-        <span className="capacity-bar__text" aria-hidden="true">
-          {t(isOver ? 'capacity.barOver' : 'capacity.barFree', hours)}
-        </span>
-      )}
+    );
+  }
+  const dates = timeOffText(state.timeOff, t);
+  if (timeOffHasStarted(state.timeOff, todayHere())) {
+    return (
+      // The dates go to a line of their own, whole, when they do not fit beside the hours.
+      <span className="capacity-bar__text capacity-bar__text--time-off" aria-hidden="true">
+        <span className="capacity-bar__hours">{t('capacity.barHours', hours)}</span>{' '}
+        <span>{dates}</span>
+      </span>
+    );
+  }
+  // The bar's label already says the dates; the "!" gives them to sight and to the keyboard.
+  return (
+    <span className="capacity-bar__text">
+      <span className="capacity-bar__hours" aria-hidden="true">
+        {balanceText}
+      </span>{' '}
+      <Hint
+        className="capacity-bar__time-off-hint"
+        label={t('capacity.upcomingTimeOff')}
+        text={dates}
+      >
+        <AlertIcon size={14} />
+      </Hint>
     </span>
   );
 }

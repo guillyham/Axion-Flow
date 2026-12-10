@@ -1,7 +1,8 @@
 // Equipes › Capacidade: a compact bar of allocated hours against the hours a person has in the
 // period (their running sprints, or else the current week), with the free hours as the rest and
 // any overload in the warning colour, or the person's time off in the period when they have some
-// (owner, 2026-12-09). The row is a button that opens the person's capacity dialog.
+// (owner, 2026-12-09). The bar is a button that opens the person's capacity dialog; the whole cell
+// is its click area (CapacityMeter.tsx).
 import type { PersonCapacity } from '@rr/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,14 +28,14 @@ export function PersonCapacityBar({
 
   return (
     <>
-      <button
-        type="button"
-        className="capacity-cell"
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        <CapacityCellContent capacity={capacity} state={state} userName={userName} />
-      </button>
+      <div className="capacity-cell">
+        <CapacityCellContent
+          capacity={capacity}
+          state={state}
+          userName={userName}
+          onOpen={() => setOpen(true)}
+        />
+      </div>
       {open && (
         <CapacityDialog userId={userId} userName={userName} onClose={() => setOpen(false)} />
       )}
@@ -46,10 +47,12 @@ function CapacityCellContent({
   capacity,
   state,
   userName,
+  onOpen,
 }: {
   capacity: PersonCapacity;
   state: Extract<CapacityBarState, { kind: 'balance' }>;
   userName: string;
+  onOpen: () => void;
 }) {
   const { t } = useTranslation();
   const period = usePeriodLabel(capacity);
@@ -67,8 +70,8 @@ function CapacityCellContent({
       ? t('capacity.withTimeOff', { label: hoursLabel, timeOff: timeOffText(state.timeOff, t) })
       : hoursLabel;
   return (
-    <span className="capacity-cell__content" title={period}>
-      <CapacityMeter state={state} label={label} />
+    <span className="capacity-cell__content">
+      <CapacityMeter state={state} label={label} title={period} onOpen={onOpen} />
       {/* Each row names its period: Equipes' column heading no longer does (direction B). */}
       <span className="capacity-cell__period" aria-hidden="true">
         {capacity.period === 'sprint' ? capacity.sprintNames.join(', ') : t('capacity.currentWeek')}
