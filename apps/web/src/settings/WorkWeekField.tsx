@@ -5,6 +5,7 @@
 // goes back to the line while the days still agree.
 import { weekdays, type Weekday } from '@rr/shared';
 import { useTranslation } from 'react-i18next';
+import { TabState } from './TabState.js';
 import { quickDayMinutes, quickWeekOf, type QuickWeek } from './quickWeek.js';
 import type { WeekDraft } from './useWeekDraft.js';
 import { hoursText } from './workSchedule.js';
@@ -22,9 +23,8 @@ export function WorkWeekField({
   disabled: boolean;
 }) {
   const { t } = useTranslation();
-  if (week.edit === null || week.drafts === null) {
-    return <p className="notice">{t('settings.users.schedule.loading')}</p>;
-  }
+  // One placeholder line where the week will be, while it comes (TabState.tsx).
+  if (week.edit === null || week.drafts === null) return <TabState error={null} rows={1} />;
   if (week.edit.kind === 'line') {
     return (
       <OneLineWeek

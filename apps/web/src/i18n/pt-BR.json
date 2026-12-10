@@ -2910,7 +2910,6 @@
       "schedule": {
         "title": "Jornada",
         "of": "Jornada de {{name}}",
-        "loading": "Carregando a jornada…",
         "isDefault": "Ainda não definida: valem 8 h de segunda a sexta.",
         "day": "Dia",
         "hours": "Carga horária",

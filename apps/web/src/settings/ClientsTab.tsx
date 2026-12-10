@@ -11,7 +11,6 @@ import { changesFrom, hasChanges } from './changes.js';
 import { AddForm, RowEditor } from './SettingsForms.js';
 import { SettingsList } from './SettingsList.js';
 import { SettingsRow } from './SettingsRow.js';
-import { TabState } from './TabState.js';
 import { useListSave } from './useListSave.js';
 
 const REFRESH: readonly QueryFilters[] = [{ queryKey: keys.clients }];
@@ -28,15 +27,16 @@ export function ClientsTab() {
   const { t } = useTranslation();
   const clients = useQuery(clientsQuery);
   const projects = useQuery(projectsQuery);
-  if (!clients.data || !projects.data) return <TabState error={clients.error ?? projects.error} />;
-  const counts = projectCounts(projects.data);
+  // The rows say how many projects each client has, so they wait for both lists.
+  const counts = projects.data ? projectCounts(projects.data) : undefined;
 
   return (
     <SettingsList
       title={t('settings.tabs.clients')}
       hint={t('settings.clients.hint')}
       addForm={<NewClientForm />}
-      items={clients.data}
+      items={counts ? clients.data : undefined}
+      loadError={clients.error ?? projects.error}
       isArchived={(client) => !client.isActive}
       searchText={(client) => [client.name]}
       emptyText={t('settings.clients.empty')}
@@ -44,7 +44,7 @@ export function ClientsTab() {
         <SettingsRow
           key={client.id}
           name={client.name}
-          details={t('settings.clients.projects', { count: counts.get(client.id) ?? 0 })}
+          details={t('settings.clients.projects', { count: counts?.get(client.id) ?? 0 })}
           isArchived={!client.isActive}
           setArchived={(isArchived) => api.updateClient(client.id, { isActive: !isArchived })}
           refresh={REFRESH}

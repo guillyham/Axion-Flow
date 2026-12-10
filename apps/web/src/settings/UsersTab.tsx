@@ -9,8 +9,9 @@
 // People are never deleted, since tasks and history point at them: a deactivated person cannot
 // log in and leaves the pickers. The one exception is install.sh's `admin` setup account, which
 // Excluir deletes for good (owner, 2026-12-07), also from itself. The server checks every change;
-// this only hides what it would refuse.
-import type { TeamResponse, UserResponse } from '@rr/shared';
+// this only hides what it would refuse. While the people come, the title, search and headings show
+// at once over placeholder rows (owner, 2026-12-10; SettingsList.tsx).
+import type { PermissionProfileResponse, TeamResponse, UserResponse } from '@rr/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,7 +30,6 @@ import {
 import { PersonEditor } from './PersonEditor.js';
 import { PersonRow } from './PersonRow.js';
 import { SettingsList } from './SettingsList.js';
-import { TabState } from './TabState.js';
 import { usePeopleFacts } from './usePeopleFacts.js';
 
 /**
@@ -42,6 +42,8 @@ type UsersView =
   | { kind: 'new' };
 
 const NO_PEOPLE: readonly UserResponse[] = [];
+const NO_TEAMS: readonly TeamResponse[] = [];
+const NO_PROFILES: readonly PermissionProfileResponse[] = [];
 
 export function UsersTab() {
   const { t } = useTranslation();
@@ -49,11 +51,13 @@ export function UsersTab() {
   const teams = useQuery(teamsQuery);
   const me = useQuery(meQuery);
   // Only for those who manage or bind profiles (404 for everybody else): then no profile names.
-  const profiles = useQuery(permissionProfilesQuery).data ?? [];
+  const profilesQuery = useQuery(permissionProfilesQuery);
+  const profiles = profilesQuery.data ?? NO_PROFILES;
   const mayInvite = useCan('people.invite');
   const mayEdit = useCan('people.edit');
   const mayBind = useCan('people.bind_profiles');
   const mayDeactivate = useCan('people.deactivate');
+  const maySeeProfiles = useCan('people.manage_profiles') || mayBind;
   const [teamFilter, setTeamFilter] = useState<TeamFilter>('all');
   const [showInactive, setShowInactive] = useState(false);
   const [sort, setSort] = useState(DEFAULT_PERSON_SORT);
@@ -65,14 +69,14 @@ export function UsersTab() {
     inTeam.filter((person) => person.isActive || showInactive),
     profiles,
   );
-  if (!users.data || !teams.data) return <TabState error={users.error ?? teams.error} />;
-
-  const people = sortPeople(inTeam, sort, factsOf);
-  // Without the profiles' names (404 for whoever neither manages nor binds them), no Perfil.
-  const showProfile = profiles.length > 0;
+  const isLoaded = users.data !== undefined && teams.data !== undefined;
+  const people = isLoaded ? sortPeople(inTeam, sort, factsOf) : undefined;
+  // Without the profiles' names (404 for whoever neither manages nor binds them), no Perfil; while
+  // they come, its heading shows for whoever will get them.
+  const showProfile = profiles.length > 0 || (profilesQuery.isPending && maySeeProfiles);
   const columns = PERSON_COLUMNS.filter((column) => showProfile || column.key !== 'profile');
   const openPerson =
-    view.kind === 'person' ? users.data.find((person) => person.id === view.personId) : undefined;
+    view.kind === 'person' ? users.data?.find((person) => person.id === view.personId) : undefined;
   const backToList = () => setView({ kind: 'list' });
 
   return (
@@ -86,7 +90,8 @@ export function UsersTab() {
           archiveHint={t('settings.users.deactivateHint')}
           showArchivedLabel={(count) => t('settings.users.showInactive', { count })}
           addForm={
-            mayInvite && (
+            mayInvite &&
+            isLoaded && (
               <button
                 type="button"
                 className="button settings-add__open"
@@ -98,6 +103,7 @@ export function UsersTab() {
             )
           }
           items={people}
+          loadError={users.error ?? teams.error}
           isArchived={(person) => !person.isActive}
           showArchived={showInactive}
           onShowArchivedChange={setShowInactive}
@@ -106,7 +112,11 @@ export function UsersTab() {
           columns={columns.map((column) => ({ ...column, label: t(column.label) }))}
           sort={{ current: sort, onSort: setSort }}
           filters={
-            <TeamFilterSelect teams={teams.data} value={teamFilter} onChange={setTeamFilter} />
+            <TeamFilterSelect
+              teams={teams.data ?? NO_TEAMS}
+              value={teamFilter}
+              onChange={setTeamFilter}
+            />
           }
           renderRow={(person) => (
             <PersonRow
@@ -121,7 +131,7 @@ export function UsersTab() {
           )}
         />
       </div>
-      {openPerson && (
+      {openPerson && teams.data && (
         <PersonEditor
           key={openPerson.id}
           person={openPerson}
@@ -147,7 +157,7 @@ export function UsersTab() {
           onBack={backToList}
         />
       )}
-      {view.kind === 'new' && (
+      {view.kind === 'new' && teams.data && (
         <NewPersonEditor
           teams={teams.data}
           profiles={mayBind ? profiles : []}

@@ -13,7 +13,6 @@ import { changesFrom, hasChanges } from './changes.js';
 import { AddForm, RowEditor } from './SettingsForms.js';
 import { SettingsList } from './SettingsList.js';
 import { SettingsRow } from './SettingsRow.js';
-import { TabState } from './TabState.js';
 import { TeamDeleteButton, TeamLockButton, TeamLockedChip } from './TeamActions.js';
 import { TeamMembers } from './TeamMembers.js';
 import { TeamTaskTypes } from './TeamTaskTypes.js';
@@ -30,15 +29,17 @@ export function TeamsTab() {
   const { t } = useTranslation();
   const teams = useQuery(teamsQuery);
   const users = useQuery(usersQuery);
-  if (!teams.data || !users.data) return <TabState error={teams.error ?? users.error} />;
-  const usersById = new Map(users.data.map((user) => [user.id, user]));
+  // The rows search and list the members by name, so they wait for both lists.
+  const allUsers = users.data;
+  const usersById = new Map((allUsers ?? []).map((user) => [user.id, user]));
 
   return (
     <SettingsList
       title={t('settings.tabs.teams')}
       hint={t('settings.teams.hint')}
       addForm={<NewTeamForm />}
-      items={teams.data}
+      items={allUsers ? teams.data : undefined}
+      loadError={teams.error ?? users.error}
       isArchived={(team) => team.isArchived}
       searchText={(team) => [team.name, ...memberNames(team, usersById)]}
       emptyText={t('settings.teams.empty')}
@@ -61,7 +62,7 @@ export function TeamsTab() {
           panel={{
             buttonText: t('settings.teams.people', { count: team.members.length }),
             buttonLabel: t('settings.teams.peopleOf', { name: team.name }),
-            render: () => <TeamMembers team={team} users={users.data} />,
+            render: () => <TeamMembers team={team} users={allUsers ?? []} />,
           }}
         />
       )}

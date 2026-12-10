@@ -11,7 +11,6 @@ import { ColorField } from './ColorField.js';
 import { AddForm, RowEditor } from './SettingsForms.js';
 import { SettingsList } from './SettingsList.js';
 import { SettingsRow } from './SettingsRow.js';
-import { TabState } from './TabState.js';
 import { useListSave } from './useListSave.js';
 
 // Tasks show their tags' names and colours, so they are read again too.
@@ -20,13 +19,13 @@ const REFRESH: readonly QueryFilters[] = [{ queryKey: keys.tags }, { queryKey: k
 export function TagsTab() {
   const { t } = useTranslation();
   const tags = useQuery(tagsQuery);
-  if (!tags.data) return <TabState error={tags.error} />;
   return (
     <SettingsList
       title={t('settings.tabs.tags')}
       hint={t('settings.tags.hint')}
       addForm={<NewTagForm />}
       items={tags.data}
+      loadError={tags.error}
       isArchived={(tag) => tag.isArchived}
       searchText={(tag) => [tag.name]}
       emptyText={t('settings.tags.empty')}

@@ -4,7 +4,9 @@
 // until asked for, as they are in the pickers. Usuários words it as inactive people instead.
 // With `columns` the rows are a table under column headers (Usuários and Tipos: each row is a <tr>);
 // without, a list of <li>. With `sort` too, every heading sorts the table (SortableHeader.tsx); the
-// tab puts `items` in that order.
+// tab puts `items` in that order. While `items` are on their way (undefined), the title, search and
+// column headings draw at once with placeholder rows below them (owner request 2026-12-10,
+// components/LoadingPlaceholder.tsx), and the rows take their place when they arrive.
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SortableHeader, type SortDirection, type SortState } from '../lists/SortableHeader.js';
@@ -12,6 +14,11 @@ import { filterRows } from './listFilter.js';
 import { SectionHeader } from './SectionHeader.js';
 import { Toggle } from '../components/Toggle.js';
 import { SettingsAddFormTarget } from './SettingsAddFormTarget.js';
+import {
+  LoadingStatus,
+  PlaceholderListRows,
+  PlaceholderTableRows,
+} from '../components/LoadingPlaceholder.js';
 
 /**
  * A column of a table list: its header, whether only screen readers hear it (actions), and which
@@ -34,7 +41,8 @@ export function SettingsList<T extends { id: string }, Key extends string = stri
   title,
   hint,
   addForm,
-  items,
+  items: loadedItems,
+  loadError = null,
   isArchived,
   searchText,
   emptyText,
@@ -53,7 +61,10 @@ export function SettingsList<T extends { id: string }, Key extends string = stri
   hint: string;
   /** The tab's AddForm; nothing for someone who may not add. */
   addForm: ReactNode;
-  items: readonly T[];
+  /** The rows' items; undefined while they are on their way, and placeholders show instead. */
+  items: readonly T[] | undefined;
+  /** Why the items could not be read, said in place of the rows. */
+  loadError?: Error | null;
   isArchived: (item: T) => boolean;
   searchText: (item: T) => readonly (string | null)[];
   emptyText: string;
@@ -82,6 +93,8 @@ export function SettingsList<T extends { id: string }, Key extends string = stri
   const [ownShowArchived, setOwnShowArchived] = useState(false);
   const showArchived = shownArchived ?? ownShowArchived;
   const setShowArchived = onShowArchivedChange ?? setOwnShowArchived;
+  const isLoading = loadedItems === undefined;
+  const items = loadedItems ?? NO_ITEMS;
   const archivedCount = items.filter(isArchived).length;
   const rows = filterRows(items, { query, showArchived, isArchived, searchText });
 
@@ -119,22 +132,28 @@ export function SettingsList<T extends { id: string }, Key extends string = stri
                 : t('settings.showArchived', { count: archivedCount })}
             </Toggle>
           )}
-          <span className="settings-list__count" role="status">
-            {t('settings.shown', { count: rows.length })}
-          </span>
+          {isLoading && !loadError && <LoadingStatus />}
+          {!isLoading && (
+            <span className="settings-list__count" role="status">
+              {t('settings.shown', { count: rows.length })}
+            </span>
+          )}
         </div>
         <div className="settings-list__add-form" ref={setAddFormTarget} />
-        {rows.length > 0 && columns && (
+        {isLoading && (
+          <LoadingRows label={listName} columns={columns} sort={sort} error={loadError} />
+        )}
+        {!isLoading && rows.length > 0 && columns && (
           <SettingsTable label={listName} columns={columns} sort={sort}>
             {rows.map(renderRow)}
           </SettingsTable>
         )}
-        {rows.length > 0 && !columns && (
+        {!isLoading && rows.length > 0 && !columns && (
           <ul className="settings-list__rows" aria-label={listName}>
             {rows.map(renderRow)}
           </ul>
         )}
-        {rows.length === 0 && (
+        {!isLoading && rows.length === 0 && (
           <p className="settings-list__empty">
             {query.trim() === '' ? emptyText : t('settings.noMatch', { query: query.trim() })}
           </p>
@@ -144,20 +163,62 @@ export function SettingsList<T extends { id: string }, Key extends string = stri
   );
 }
 
+const NO_ITEMS: readonly never[] = [];
+
+/**
+ * Where the rows will be while they come: the table's real headings over placeholder rows, or a
+ * list of placeholder rows; or, when they could not be read, why.
+ */
+function LoadingRows<Key extends string>({
+  label,
+  columns,
+  sort,
+  error,
+}: {
+  label: string;
+  columns: readonly SettingsColumn<Key>[] | undefined;
+  sort: SettingsSort<Key> | undefined;
+  error: Error | null;
+}) {
+  const { t } = useTranslation();
+  if (error) {
+    return (
+      <p className="error-text" role="alert">
+        {t('app.error')}
+      </p>
+    );
+  }
+  if (columns) {
+    return (
+      <SettingsTable label={label} columns={columns} sort={sort} isBusy>
+        <PlaceholderTableRows columns={columns} />
+      </SettingsTable>
+    );
+  }
+  return (
+    <ul className="settings-list__rows" aria-label={label} aria-busy="true">
+      <PlaceholderListRows rowClassName="settings-row" />
+    </ul>
+  );
+}
+
 function SettingsTable<Key extends string>({
   label,
   columns,
   sort,
+  isBusy = false,
   children,
 }: {
   label: string;
   columns: readonly SettingsColumn<Key>[];
   sort: SettingsSort<Key> | undefined;
+  /** While placeholder rows stand in for the real ones. */
+  isBusy?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className="settings-table-frame">
-      <table className="settings-table" aria-label={label}>
+      <table className="settings-table" aria-label={label} aria-busy={isBusy}>
         <colgroup>
           {columns.map((column) => (
             <col key={column.key} className={`settings-table__column--${column.key}`} />
