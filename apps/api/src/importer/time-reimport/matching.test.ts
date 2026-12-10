@@ -59,15 +59,15 @@ it('finds tasks, people and stages by their Runrun.it ids', async () => {
 });
 
 it("the owner's mapping file names people the import did not know", async () => {
-  const person = await createTestUser(db, admin, { username: 'pichioli' });
+  const person = await createTestUser(db, admin, { username: 'bruno-lima' });
   const mapping = await readPeopleMapping(
-    await mappingFile(['pedro-teste,pichioli']),
+    await mappingFile(['bruno-teste,bruno-lima']),
     db,
     companyId,
   );
-  expect(mapping.get('pedro-teste')).toBe(person.id);
+  expect(mapping.get('bruno-teste')).toBe(person.id);
   const ids = await loadIds(db, companyId, mapping);
-  expect(ids.users.get('pedro-teste')).toBe(person.id);
+  expect(ids.users.get('bruno-teste')).toBe(person.id);
 });
 
 it('refuses a mapping to a username nobody has, or to a bot', async () => {

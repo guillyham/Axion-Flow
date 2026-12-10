@@ -55,9 +55,9 @@ function automaticallyFor(entry: Partial<TimeRecord>) {
 }
 
 it('says whether Runrun.it counted imported time automatically', () => {
-  expect(automaticallyFor({ source: 'imported', startedAt: new Date('2026-11-23T12:00:00Z') })).toBe(
-    'Sim',
-  );
+  expect(
+    automaticallyFor({ source: 'imported', startedAt: new Date('2026-11-23T12:00:00Z') }),
+  ).toBe('Sim');
   expect(automaticallyFor({ source: 'imported', note: IMPORTED_TIMER_DAY_NOTE })).toBe('Sim');
   expect(automaticallyFor({ source: 'imported' })).toBe('Não');
   expect(automaticallyFor({ source: 'timer', startedAt: new Date('2026-11-23T12:00:00Z') })).toBe(

@@ -1286,7 +1286,8 @@ export const eventPayloads = {
     })
     .refine(
       (payload) =>
-        payload.source === 'imported' || entrySeconds.safeParse(payload.before.durationSeconds).success,
+        payload.source === 'imported' ||
+        entrySeconds.safeParse(payload.before.durationSeconds).success,
       { error: 'Only an imported entry can have been longer than a day' },
     ),
 

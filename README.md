@@ -310,7 +310,7 @@ restore and upgrades.
 | `RR_SMTP_ALLOW_PRIVATE`      | no                                            | API: `true` lets the SMTP gateway of Configurações › E-mail be on a private or local address (a relay on your network); default `false`                                              |
 | `RR_UPLOADS_PER_HOUR`        | no                                            | files one person may upload in an hour (default `60`); past that, uploads answer 429 until the next hour                                                                             |
 | `RR_UPLOADS_COMPANY_MAX_MB`  | no                                            | the most the company's attachments may take, in MB (default `20480`, 20 GB); `0` for no limit. Past it, uploads answer 413                                                           |
-| `RUNRUNIT_APP_KEY`           | for `pnpm import:runrunit`                    | an admin's Runrun.it App-Key, for the command-line importer only: Configurações › Importar asks for it in its form and never saves it                                                |
+| `RUNRUNIT_APP_KEY`           | for `pnpm import:runrunit`                    | an admin's Runrun.it App-Key, for the command-line importer and `time:reimport --fetch` only: Configurações › Importar asks for it in its form and never saves it                    |
 | `RUNRUNIT_USER_TOKEN`        | for `pnpm import:runrunit`                    | that admin's User-Token, likewise for the command line only                                                                                                                          |
 | `RR_RUNRUNIT_DIR`            | no                                            | the Runrun.it import's cache and progress, shared by Configurações › Importar and `pnpm import:runrunit` (default `.data/runrunit`; compose uses the `rr-runrunit` volume)           |
 | `REPORT_READER_PASSWORD`     | for `report-reader`                           | the spreadsheet user's password (12+ characters); `REPORT_READER_USER` its name; network access is in pg_hba.conf                                                                    |
@@ -361,26 +361,27 @@ things are in the code, and how to add a route or a migration.
 
 ### Scripts
 
-| Command                                     | What it does                                                                            |
-| ------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `pnpm dev`                                  | local PostgreSQL, migrations, API, worker and web app                                   |
-| `pnpm dev:seed-admin`                       | a company and its first admin in the dev database                                       |
-| `pnpm dev:test-logins`                      | one password for every imported person in the dev database (refuses in production)      |
-| `pnpm import:runrunit`                      | the Runrun.it import into the dev database (`import:task-types`: task types only)       |
-| `pnpm test`                                 | unit and integration tests (Vitest) on a throwaway PostgreSQL, except the load tests    |
-| `pnpm test:load`                            | the load tests (`*.load.*.test.ts`) alone, after `pnpm test`                            |
-| `pnpm --filter @rr/web e2e`                 | Playwright browser tests (throwaway PostgreSQL, Vite on 5174); `pnpm e2e` in `apps/web` |
-| `pnpm typecheck`, `pnpm lint`               | `tsc` everywhere; typecheck plus `prettier --check` (`pnpm format` fixes formatting)    |
-| `pnpm smoke`                                | the whole system end to end in separate processes, on a throwaway PostgreSQL            |
-| `pnpm db:check`                             | read-only integrity report of the dev database and files; exits 1 on a problem          |
-| `pnpm db:clean-text`                        | normalizes free text already stored (with events); safe to repeat                       |
-| `pnpm db:fill-rule-descriptions`            | fills descriptions board rules left out before 2026-12-10; dry run unless `--apply`     |
-| `pnpm search:reindex`                       | builds or resumes the search index (`--restart` rebuilds it)                            |
-| `pnpm report-reader`                        | creates or updates the read-only spreadsheet user                                       |
-| `pnpm license:check`                        | checks the licenses of the installed dependencies against the allowed list              |
-| `pnpm export:public <empty-folder>`         | copies the tracked files, without history, for a public release                         |
-| `pnpm --filter @rr/db migrate`              | brings the database in `DATABASE_URL` up to date                                        |
-| `pnpm --filter @rr/db drizzle-kit generate` | drafts the next migration after a change in `packages/db/src/schema/`                   |
+| Command                                     | What it does                                                                                                                                                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                  | local PostgreSQL, migrations, API, worker and web app                                                                                                                                                   |
+| `pnpm dev:seed-admin`                       | a company and its first admin in the dev database                                                                                                                                                       |
+| `pnpm dev:test-logins`                      | one password for every imported person in the dev database (refuses in production)                                                                                                                      |
+| `pnpm import:runrunit`                      | the Runrun.it import into the dev database (`import:task-types`: task types only)                                                                                                                       |
+| `pnpm --filter @rr/api time:reimport`       | replaces imported time with Runrun.it's work periods, on a local copy of production; exports SQL for production ([importing-from-runrunit.md](docs/importing-from-runrunit.md#replacing-imported-time)) |
+| `pnpm test`                                 | unit and integration tests (Vitest) on a throwaway PostgreSQL, except the load tests                                                                                                                    |
+| `pnpm test:load`                            | the load tests (`*.load.*.test.ts`) alone, after `pnpm test`                                                                                                                                            |
+| `pnpm --filter @rr/web e2e`                 | Playwright browser tests (throwaway PostgreSQL, Vite on 5174); `pnpm e2e` in `apps/web`                                                                                                                 |
+| `pnpm typecheck`, `pnpm lint`               | `tsc` everywhere; typecheck plus `prettier --check` (`pnpm format` fixes formatting)                                                                                                                    |
+| `pnpm smoke`                                | the whole system end to end in separate processes, on a throwaway PostgreSQL                                                                                                                            |
+| `pnpm db:check`                             | read-only integrity report of the dev database and files; exits 1 on a problem                                                                                                                          |
+| `pnpm db:clean-text`                        | normalizes free text already stored (with events); safe to repeat                                                                                                                                       |
+| `pnpm db:fill-rule-descriptions`            | fills descriptions board rules left out before 2026-12-10; dry run unless `--apply`                                                                                                                     |
+| `pnpm search:reindex`                       | builds or resumes the search index (`--restart` rebuilds it)                                                                                                                                            |
+| `pnpm report-reader`                        | creates or updates the read-only spreadsheet user                                                                                                                                                       |
+| `pnpm license:check`                        | checks the licenses of the installed dependencies against the allowed list                                                                                                                              |
+| `pnpm export:public <empty-folder>`         | copies the tracked files, without history, for a public release                                                                                                                                         |
+| `pnpm --filter @rr/db migrate`              | brings the database in `DATABASE_URL` up to date                                                                                                                                                        |
+| `pnpm --filter @rr/db drizzle-kit generate` | drafts the next migration after a change in `packages/db/src/schema/`                                                                                                                                   |
 
 The root `dev:*`, `import:*`, `db:*` and `search:reindex` scripts work on the `pnpm dev` database.
 The `pnpm --filter @rr/api …` and `pnpm --filter @rr/db …` versions use whatever `DATABASE_URL`
