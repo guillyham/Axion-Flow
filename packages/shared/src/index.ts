@@ -640,6 +640,7 @@ export {
   widestReach,
 } from './permissions.js';
 export type {
+  BoardAction,
   BuiltInRole,
   Grant,
   PermissionGroup,

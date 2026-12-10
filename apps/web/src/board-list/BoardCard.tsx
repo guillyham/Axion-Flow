@@ -1,10 +1,11 @@
 // One board on Quadros: its name (cut with "…" when long, the whole name in the tooltip), a lock
-// when it is locked, and the ⋯ menu for those who administer it. The name opens the board.
+// when it is locked, and the ⋯ menu for those who may do something on it. The name opens the board.
 import type { BoardListItemResponse } from '@rr/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { BoardIcon, Lock } from '../components/icons.js';
 import { BoardCardMenu } from './BoardCardMenu.js';
+import { boardMenuEntries } from './boardMenu.js';
 import { isBoardLocked } from '../components/boardAvailability.js';
 
 export function BoardCard({
@@ -20,6 +21,7 @@ export function BoardCard({
 }) {
   const { t } = useTranslation();
   const locked = isBoardLocked(board);
+  const menuEntries = boardMenuEntries(board);
 
   return (
     <li className="board-card" data-locked={locked} data-sprint={board.isSprint}>
@@ -42,9 +44,10 @@ export function BoardCard({
           <Lock />
         </span>
       )}
-      {board.canAdmin && (
+      {menuEntries && (
         <BoardCardMenu
           board={board}
+          entries={menuEntries}
           onToggleLock={onToggleLock}
           onSettings={onSettings}
           onDelete={onDelete}

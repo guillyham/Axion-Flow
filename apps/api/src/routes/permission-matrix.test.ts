@@ -506,6 +506,30 @@ describe('task reaches × whose task it is', () => {
     expect(await flags('other')).toEqual({ canEdit: false, canDelete: false });
   });
 
+  // The board's card menus offer Apagar and the editing buttons by these, task by task.
+  test('the cards say the same: canEdit and canDelete on each', async () => {
+    await grantProbe(permissionKeyList, { 'tasks.edit': 'team', 'tasks.delete': 'own' });
+    const own = await taskOf('own');
+    const team = await taskOf('team');
+    const other = await taskOf('other');
+    const cardsOf = async () => {
+      const query = `boardId=${boardId}&order=newestCreated&limit=100`;
+      const res = await call(probeCookie, 'GET', `/tasks/cards?${query}`);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return (number: number) => {
+        const card = res.body.items.find((item: { number: number }) => item.number === number);
+        return { canEdit: card.canEdit, canDelete: card.canDelete };
+      };
+    };
+    const narrowed = await cardsOf();
+    expect(narrowed(own)).toEqual({ canEdit: true, canDelete: true });
+    expect(narrowed(team)).toEqual({ canEdit: true, canDelete: false });
+    expect(narrowed(other)).toEqual({ canEdit: false, canDelete: false });
+
+    await grantProbe(permissionKeyList);
+    expect((await cardsOf())(other)).toEqual({ canEdit: true, canDelete: true });
+  });
+
   // Review Focus 3: each task is checked on its own; the ones out of reach are refused alone.
   test('bulk delete at own: the own task goes, the other one is refused', async () => {
     await grantProbe(permissionKeyList, { 'tasks.delete': 'own' });
@@ -712,6 +736,25 @@ describe('chain doors × whose task it is', () => {
 
     expect(res.status, JSON.stringify(res.body)).toBe(403);
     expect(res.body.error.details).toEqual({ permission: 'tasks.assign', reach: 'team' });
+  });
+
+  test('Planejamento offers only the people Atribuir tarefas reaches', async () => {
+    const source = await taskOf('own', ruledColumnId);
+    const offered = async () => {
+      const res = await call(probeCookie, 'GET', `/tasks/${source}/planning`);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      const people: { id: string }[] = res.body.groups[0].assignablePeople;
+      return people.map((person) => person.id);
+    };
+
+    await grantProbe(permissionKeyList);
+    expect(await offered()).toEqual(expect.arrayContaining([plannedPerson.id, admin.id]));
+    await grantProbe(permissionKeyList, { 'tasks.assign': 'team' });
+    const team = await offered();
+    expect(team).not.toContain(plannedPerson.id);
+    expect(team).not.toContain(admin.id);
+    await grantProbe(allBut('tasks.assign'));
+    expect(await offered()).toEqual([]);
   });
 });
 
@@ -1069,13 +1112,45 @@ describe('board lines × the boards one administers', () => {
     });
     const asAdminOf = await call(probeCookie, 'GET', `/boards/${boardId}`);
     expect(asAdminOf.body.allowedBoardActions.sort()).toEqual(
-      ['boards.edit_settings', 'boards.manage_members', 'boards.manage_rules'].sort(),
+      [
+        'boards.archive',
+        'boards.edit_settings',
+        'boards.manage_members',
+        'boards.manage_rules',
+      ].sort(),
     );
     await setProbeAdmin(false);
     const notAdmin = await call(probeCookie, 'GET', `/boards/${boardId}`);
     expect(notAdmin.body.allowedBoardActions.sort()).toEqual(
-      ['boards.manage_members', 'boards.manage_rules'].sort(),
+      ['boards.archive', 'boards.manage_members', 'boards.manage_rules'].sort(),
     );
+  });
+
+  // Quadros' ⋯ menus: each card says what the person may do on its board, as that board itself
+  // does; being its admin alone gives nothing.
+  test('GET /boards lists the same actions per board, and hasTasks only where they may delete it', async () => {
+    const own = await asAdmin('POST', '/boards', { name: unique('Meu quadro'), teamIds: [teamId] });
+    await asAdmin('POST', `/boards/${own.id}/members`, { userId: probe.id, isAdmin: true });
+    const other = await asAdmin('POST', '/boards', { name: unique('Outro'), teamIds: [teamId] });
+    const listed = async (id: string) => {
+      const res = await call(probeCookie, 'GET', '/boards?limit=100');
+      return res.body.items.find((board: { id: string }) => board.id === id);
+    };
+
+    await grantProbe(['boards.archive', 'boards.manage_rules'], {
+      'boards.archive': 'administered',
+      'boards.manage_rules': 'all',
+    });
+    expect(await listed(own.id)).toMatchObject({
+      allowedBoardActions: ['boards.manage_rules', 'boards.archive'],
+      hasTasks: false,
+    });
+    expect((await listed(other.id)).allowedBoardActions).toEqual(['boards.manage_rules']);
+    expect(await listed(other.id)).not.toHaveProperty('hasTasks');
+
+    await grantProbe([]);
+    expect((await listed(own.id)).allowedBoardActions).toEqual([]);
+    expect(await listed(own.id)).not.toHaveProperty('hasTasks');
   });
 });
 

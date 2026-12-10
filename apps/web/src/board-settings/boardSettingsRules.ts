@@ -16,7 +16,10 @@ export type BoardSettingsTab = (typeof BOARD_SETTINGS_TABS)[number];
 /** Geral's two sections: the board's name and sprint, and who has access to it. */
 export type GeneralSections = { details: boolean; access: boolean };
 
-export function generalSections(board: BoardDetailResponse): GeneralSections {
+/** A board as far as what the person may do on it: opened, or a card of Quadros. */
+type BoardWithActions = Pick<BoardDetailResponse, 'allowedBoardActions'>;
+
+export function generalSections(board: BoardWithActions): GeneralSections {
   const mayEditSettings = canOnBoard(board, 'boards.edit_settings');
   return {
     details: mayEditSettings,
@@ -26,7 +29,7 @@ export function generalSections(board: BoardDetailResponse): GeneralSections {
 }
 
 /** The tabs this person may use on this board, in order; empty for someone who may change nothing. */
-export function boardSettingsTabs(board: BoardDetailResponse): BoardSettingsTab[] {
+export function boardSettingsTabs(board: BoardWithActions): BoardSettingsTab[] {
   const sections = generalSections(board);
   const allowed: Record<BoardSettingsTab, boolean> = {
     general: sections.details || sections.access,

@@ -4,6 +4,7 @@ import { boardMembers, boards, boardStages, tasks, type Db } from '@rr/db';
 import { createTestDb } from '@rr/db/testing';
 import { newId, type Actor, type StoredEvent } from '@rr/shared';
 import { userActor } from '../commands/users.js';
+import { countQueries } from '../test/count-queries.js';
 import { createTestUser, seedCompany, type TestUser } from '../test/helpers.js';
 import type { EventFeed } from './feed.js';
 import { createRelay, type LiveConnection, type ServerMessage } from './relay.js';
@@ -39,23 +40,6 @@ function fakeConnection(actor: Actor, index: number): LiveConnection & { sent: S
     close() {},
     revalidate: async () => actor,
   };
-}
-
-/** Counts the statements sent to PostgreSQL while `action` runs. */
-async function countQueries(action: () => Promise<void>): Promise<number> {
-  const pool = db.$client;
-  const original = pool.query;
-  let count = 0;
-  pool.query = ((...args: Parameters<typeof original>) => {
-    count++;
-    return (original as (...a: unknown[]) => unknown).apply(pool, args);
-  }) as typeof original;
-  try {
-    await action();
-  } finally {
-    pool.query = original;
-  }
-  return count;
 }
 
 beforeAll(async () => {
@@ -112,7 +96,7 @@ test('a task event reaches who sees the task in a few queries, however many peop
     dispatchedAt: null,
   };
 
-  const queries = await countQueries(async () => {
+  const queries = await countQueries(db, async () => {
     feed.push(event);
     await relay.close();
   });

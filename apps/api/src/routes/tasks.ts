@@ -19,6 +19,7 @@ import {
   bulkTaskBody,
   bulkTaskResponse,
   can,
+  canSomewhere,
   cloneTaskBody,
   createTaskBody,
   chainEnabledBody,
@@ -58,7 +59,12 @@ import { cloneTask } from '../commands/clone.js';
 import { setFollowupPlannedAssignee } from '../commands/followup-planned-assignee.js';
 import { createFollowup } from '../commands/followups.js';
 import { permissionsOf } from '../commands/permissions.js';
-import { relationIn, taskRelationsFor, type Relation } from '../commands/reach.js';
+import {
+  relationIn,
+  taskRelationsFor,
+  type Relation,
+  type TaskOwnership,
+} from '../commands/reach.js';
 import { deleteTask } from '../commands/task-delete.js';
 import { taskVersion } from '../commands/task-version.js';
 import {
@@ -263,10 +269,12 @@ export async function taskResponses(
   const commentCounts = await commentCountsOf(db, ids);
   const boardsById = await boardsOf(db, actor, rows);
   const stageNames = await stageNamesOf(db, rows);
-  const holder = await permissionsOf(db, actor);
-  const relations = await taskRelationsFor(db, actor, holder, TASK_REACHES, rows);
-  const editable = await editableOf(db, actor, rows, holder, relations);
-  const deletable = deletableOf(rows, holder, relations, boardsById);
+  const { editable, deletable } = await taskRightsOf(
+    db,
+    actor,
+    rows,
+    (boardId) => boardsById.get(boardId)?.canOpen === true,
+  );
   const finished = await finishedStageIds(db, [...new Set(rows.map((task) => task.stageId))]);
   return rows.map((task) => {
     const from = createdFromNumbers.get(task.id) ?? null;
@@ -304,6 +312,29 @@ async function stageNamesOf(db: Db, rows: TaskRow[]): Promise<Map<string, string
 /** The switches whose reach the task responses answer for: `canEdit` and `canDelete`. */
 const TASK_REACHES = ['tasks.edit', 'tasks.delete'] as const;
 
+/** What saying whether a task may be edited and deleted needs of it. */
+type TaskInItsBoard = TaskOwnership & { boardId: string };
+
+/**
+ * The ids of these tasks the actor may edit and may delete, for `canEdit` and `canDelete` on a
+ * task and on a card. A fixed number of queries for the whole list, never one per task: the
+ * profile, where the actor may edit and, only when a reach is narrower than "todas", whose each
+ * task is. `canOpenBoard`: whether the actor sees the task's board, which the caller has read.
+ */
+export async function taskRightsOf(
+  db: Db,
+  actor: Actor,
+  rows: readonly TaskInItsBoard[],
+  canOpenBoard: (boardId: string) => boolean,
+): Promise<{ editable: Set<string>; deletable: Set<string> }> {
+  const holder = await permissionsOf(db, actor);
+  const relations = await taskRelationsFor(db, actor, holder, TASK_REACHES, rows);
+  return {
+    editable: await editableOf(db, actor, rows, holder, relations),
+    deletable: deletableOf(rows, holder, relations, canOpenBoard),
+  };
+}
+
 /**
  * The ids of these tasks the actor may edit, as `assertCanWriteTask` would answer: where it may
  * edit (visibility.ts `editableTasks`: the task's board, or "pode editar"), and with Editar
@@ -312,10 +343,12 @@ const TASK_REACHES = ['tasks.edit', 'tasks.delete'] as const;
 async function editableOf(
   db: Db,
   actor: Actor,
-  rows: TaskRow[],
+  rows: readonly TaskInItsBoard[],
   holder: PermissionHolder,
   relations: Map<string, Relation>,
 ): Promise<Set<string>> {
+  // Off: they may edit none, so there is nothing to look up.
+  if (!canSomewhere(holder, 'tasks.edit')) return new Set();
   const where = await db
     .select({ id: tasks.id })
     .from(tasks)
@@ -342,14 +375,14 @@ async function editableOf(
  * the task's board (not only the task, as a follower), and Excluir tarefas reaches the task.
  */
 function deletableOf(
-  rows: TaskRow[],
+  rows: readonly TaskInItsBoard[],
   holder: PermissionHolder,
   relations: Map<string, Relation>,
-  boardsById: Map<string, { canOpen: boolean }>,
+  canOpenBoard: (boardId: string) => boolean,
 ): Set<string> {
   return new Set(
     rows
-      .filter((task) => boardsById.get(task.boardId)?.canOpen === true)
+      .filter((task) => canOpenBoard(task.boardId))
       .filter((task) => can(holder, 'tasks.delete', { relation: relationIn(relations, task.id) }))
       .map((task) => task.id),
   );

@@ -20,7 +20,7 @@ function board(changes: Partial<BoardListItemResponse> = {}): BoardListItemRespo
     name: 'Quadro',
     teamIds: [],
     isLocked: false,
-    canAdmin: false,
+    allowedBoardActions: [],
     stages: [],
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),

@@ -291,8 +291,8 @@ export type TaskResponse = z.infer<typeof taskResponse>;
  * done box draw and what their menus, drag and timer need, nothing from inside the task. No
  * description (kilobytes of HTML a card never shows), no chain, no "criada a partir de", no
  * revision for editors and no board or stage names (the board has them). `canOpenBoard` stays: a
- * task seen only as a follower has no Abrir em janela in its ⋯ menu. The task screen loads
- * the whole task (`GET /tasks/:number`). Owner request 2026-12-09: big boards opened too slowly.
+ * task seen only as a follower has no Abrir em janela in its ⋯ menu; so do `canEdit` and
+ * `canDelete`, which say what the card offers of the task. The task screen loads the whole task (`GET /tasks/:number`). Owner request 2026-12-09: big boards opened too slowly.
  */
 export const taskCardResponse = taskResponse.omit({
   version: true,
@@ -301,8 +301,6 @@ export const taskCardResponse = taskResponse.omit({
   chain: true,
   boardName: true,
   stageName: true,
-  canEdit: true,
-  canDelete: true,
 });
 export type TaskCardResponse = z.infer<typeof taskCardResponse>;
 

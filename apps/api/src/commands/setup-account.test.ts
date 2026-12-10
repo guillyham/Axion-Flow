@@ -7,6 +7,7 @@ import {
   events,
   projectViewers,
   sessions,
+  teamMembers,
   users,
   type Db,
 } from '@rr/db';
@@ -163,6 +164,46 @@ describe('the setup account', () => {
     });
     expect((await call(memberCookie, 'DELETE', `/users/${setupId}`)).statusCode).toBe(403);
     expect((await call(memberCookie, 'GET', '/auth/me')).json().setupAccountExists).toBe(false);
+  });
+
+  // The "!" offers the delete, so it shows only to whoever the delete would let through.
+  test('the alert follows how far Desativar pessoas reaches: the setup account or not', async () => {
+    const ownerCookie = await loginAs(t.app, owner);
+    const created = await call(ownerCookie, 'POST', '/permission-profiles', {
+      name: 'Desativa a equipe',
+      grants: ['people.deactivate'],
+      reaches: { 'people.deactivate': 'team' },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const profileId = created.json().id as string;
+    const leader = { username: 'lider', password: 'a senha do lider' };
+    const person = await call(ownerCookie, 'POST', '/users', {
+      ...leader,
+      name: 'Líder',
+      role: 'member',
+      profileId,
+    });
+    expect(person.statusCode, person.body).toBe(201);
+    const alertShown = async () => {
+      const cookie = await loginAs(t.app, leader);
+      return (await call(cookie, 'GET', '/auth/me')).json().setupAccountExists as boolean;
+    };
+
+    expect(await alertShown()).toBe(false);
+
+    const [setup] = await db.select().from(users).where(eq(users.id, setupId));
+    const teamId = (await call(ownerCookie, 'POST', '/teams', { name: 'Instalação' })).json().id;
+    for (const userId of [setupId, person.json().id as string]) {
+      await db.insert(teamMembers).values({ teamId, userId, companyId: setup!.companyId });
+    }
+    expect(await alertShown()).toBe(true);
+    await db.delete(teamMembers).where(eq(teamMembers.teamId, teamId));
+
+    const widened = await call(ownerCookie, 'PATCH', `/permission-profiles/${profileId}`, {
+      reaches: { 'people.deactivate': 'all' },
+    });
+    expect(widened.statusCode, widened.body).toBe(200);
+    expect(await alertShown()).toBe(true);
   });
 
   test('a row of its own it would leave behind stops the delete, changing nothing', async () => {

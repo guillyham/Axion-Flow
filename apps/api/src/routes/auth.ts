@@ -1,4 +1,4 @@
-import { permissionsOfUser, users } from '@rr/db';
+import { permissionsOfUser, users, type Db } from '@rr/db';
 import {
   actorRoles,
   AppError,
@@ -9,6 +9,7 @@ import {
   photoUrlOf,
   reachesOfHolder,
   sharedTabResponse,
+  type Actor,
 } from '@rr/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
@@ -26,8 +27,9 @@ import {
   sessionCookieOptions,
 } from '../auth/sessions.js';
 import { executeCommand } from '../commands/bus.js';
+import { actorCan } from '../commands/permissions.js';
 import { errorResponse } from '../http/errors.js';
-import { setupAccountExists } from '../initial-admin.js';
+import { setupAccountIdOf } from '../initial-admin.js';
 import { PUBLIC } from '../http/openapi.js';
 import { preferencesResponse, visiblePreferences } from './me.js';
 import { unopenedSharedTabs } from './task-shares.js';
@@ -60,7 +62,8 @@ export const meResponse = z.object({
   photoUrl: z.string().nullable(),
   /**
    * The install's `admin` / `admin` setup account still exists (initial-admin.ts): the top bar
-   * shows an alert. Only for people who can deactivate users; false for everyone else.
+   * shows an alert. Only for people whose Desativar pessoas reaches that account, the ones who may
+   * delete it; false for everyone else.
    */
   setupAccountExists: z.boolean(),
   /** This is the setup account: the app shows only Configurações › Usuários (auth/setup-account.ts). */
@@ -89,6 +92,13 @@ function tooManyLogins(reply: FastifyReply, retryAfterSeconds: number): AppError
     { retryAfterSeconds },
     'Too many login attempts; try again later',
   );
+}
+
+/** Whether the company still has the setup account and this person may delete it (setup-account.ts). */
+async function mayDeleteSetupAccount(db: Db, actor: Actor): Promise<boolean> {
+  const setupAccountId = await setupAccountIdOf(db, actor.companyId);
+  if (setupAccountId === null) return false;
+  return actorCan(db, actor, 'people.deactivate', { personId: setupAccountId });
 }
 
 export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, config, now }) => {
@@ -194,9 +204,6 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, co
         permissions: expandPermissions(holder),
         reaches: reachesOfHolder(holder),
       };
-      const accountToDelete =
-        profile.permissions.includes('people.deactivate') &&
-        (await setupAccountExists(db, actor.companyId));
       const { avatarFileKey, ...fields } = user;
       return {
         ...fields,
@@ -204,7 +211,7 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, co
         preferences,
         sharedTabs: await unopenedSharedTabs(db, actor),
         photoUrl: photoUrlOf(user.id, avatarFileKey),
-        setupAccountExists: accountToDelete,
+        setupAccountExists: await mayDeleteSetupAccount(db, actor),
         isSetupAccount: holder.isSetupAccount,
       };
     },

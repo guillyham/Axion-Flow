@@ -47,12 +47,13 @@ test('a board admin has a board line only when their profile has it on (the comp
     expect(can(atAdministered, key, { isBoardAdmin: false })).toBe(false);
   }
   expect(can(nobody, 'boards.create', { isBoardAdmin: true })).toBe(false);
-  expect(can(nobody, 'boards.archive', { isBoardAdmin: true })).toBe(false);
 });
 
 test('Gestor and Membro start with the four board lines at os que administra; Convidado none', () => {
+  const boardLines = BOARD_ACTION_PERMISSIONS.filter((key) => key !== 'boards.archive');
+  expect(boardLines).toHaveLength(4);
   for (const role of ['manager', 'member'] as const) {
-    for (const key of BOARD_ACTION_PERMISSIONS) {
+    for (const key of boardLines) {
       expect(DEFAULT_GRANTS[role]).toContainEqual({ key, reach: 'administered' });
     }
     expect(DEFAULT_GRANTS[role].some((grant) => grant.key === 'boards.archive')).toBe(false);

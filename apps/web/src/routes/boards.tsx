@@ -1,9 +1,9 @@
 // Quadros shows unlocked boards by default; "Mostrar bloqueados" includes locked work for access
 // and administration. Cards use the board switcher's
 // order: names A→Z, the newest sprint first among boards of one name (boardOrder.ts). "Novo quadro" for
-// those who may create boards; on each card the board's admins get a ⋯ menu to lock it, open its
-// Configurações (name, sprint, who sees it, automations) and delete it while it is empty. Each of
-// those opens a modal over this screen.
+// those who may create boards; on each card, a ⋯ menu to lock it, open its Configurações (name,
+// sprint, who sees it, automations) and delete it while it is empty, each for whoever may do it on
+// that board (board-list/boardMenu.ts). Each of those opens a modal over this screen.
 import type { BoardListItemResponse } from '@rr/shared';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';

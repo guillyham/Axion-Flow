@@ -21,9 +21,9 @@ export type { BuiltInProfileIds } from './permission-profiles.js';
 export * from './schema/index.js';
 export { assertServerSupported, UnsupportedServerError } from './server-check.js';
 export {
-  administeredBoardIds,
   administersEverythingTeamOpens,
   assertCanSee,
+  boardAdminIdsAmong,
   canAdminBoard,
   isBoardAdmin,
   canSee,

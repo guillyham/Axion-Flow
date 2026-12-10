@@ -20,7 +20,7 @@ import { namedAssigneesOf } from '../commands/tasks.js';
 import { errorResponse } from '../http/errors.js';
 import { pageResponse, parsePage } from '../http/pagination.js';
 import { taskCardPageQuery, taskPageSortKey, type TaskCardRow } from './task-queries.js';
-import { commentCountsOf, tagsOf } from './tasks.js';
+import { commentCountsOf, tagsOf, taskRightsOf } from './tasks.js';
 
 /**
  * The boards among these the actor may open. Someone who sees a task only because they follow it
@@ -35,7 +35,10 @@ async function openableBoardIds(db: Db, actor: Actor, rows: TaskCardRow[]): Prom
   return new Set(openable.map((board) => board.id));
 }
 
-/** The cards for these tasks, in the same order: their people, tags and comment counts. */
+/**
+ * The cards for these tasks, in the same order: their people, tags, comment counts and what the
+ * actor may do to each (the ⋯ menu and the card's own buttons).
+ */
 export async function taskCardResponses(
   db: Db,
   actor: Actor,
@@ -48,6 +51,7 @@ export async function taskCardResponses(
   const commentCounts = await commentCountsOf(db, ids);
   const finished = await finishedStageIds(db, [...new Set(rows.map((task) => task.stageId))]);
   const openable = await openableBoardIds(db, actor, rows);
+  const rights = await taskRightsOf(db, actor, rows, (boardId) => openable.has(boardId));
   return rows.map((task) => ({
     id: task.id,
     number: task.number,
@@ -71,6 +75,8 @@ export async function taskCardResponses(
     tags: tagsByTask.get(task.id) ?? [],
     commentCount: commentCounts.get(task.id) ?? 0,
     canOpenBoard: openable.has(task.boardId),
+    canEdit: rights.editable.has(task.id),
+    canDelete: rights.deletable.has(task.id),
     isLocked: finished.has(task.stageId),
   }));
 }

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { apiTokens, events, sessions, users, type Db } from '@rr/db';
-import { newId, permissionKeyList, type StoredEvent } from '@rr/shared';
+import { newId, permissionKeyList, reachesOfHolder, type StoredEvent } from '@rr/shared';
 import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { createCompany, systemActor } from '../commands/companies.js';
@@ -134,6 +134,8 @@ describe('login', () => {
         name: 'Administrador (P.O.)',
         isAdministrator: true,
         permissions: [...permissionKeyList],
+        // Administrador: every switch at its widest.
+        reaches: reachesOfHolder({ isAdministrator: true, permissions: [], reaches: {} }),
       },
       preferences: {
         theme: 'dark',

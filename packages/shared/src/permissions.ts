@@ -174,16 +174,20 @@ export const SETUP_ACCOUNT_PERMISSIONS: readonly PermissionKey[] = [
 ];
 
 /**
- * The board switches the board's own screens ask about (`allowedBoardActions`): its settings,
- * stages, members and rules. Whether someone has them on a board comes from their profile only
- * (`can`, at "os que administra" or "todos"), never from being the board's admin alone.
+ * The board switches the board's own screens and Quadros' cards ask about
+ * (`allowedBoardActions`): its settings, stages, members and rules, and deleting it. Whether
+ * someone has them on a board comes from their profile only (`can`, at "os que administra" or
+ * "todos"), never from being the board's admin alone.
  */
 export const BOARD_ACTION_PERMISSIONS = [
   'boards.edit_settings',
   'boards.edit_stages',
   'boards.manage_members',
   'boards.manage_rules',
+  'boards.archive',
 ] as const satisfies readonly PermissionKey[];
+
+export type BoardAction = (typeof BOARD_ACTION_PERMISSIONS)[number];
 
 /**
  * How far a switch reaches (the "reach" of a permission): on what the action may happen. Narrowest

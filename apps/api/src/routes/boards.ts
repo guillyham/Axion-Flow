@@ -1,6 +1,5 @@
 import {
   activePeopleWhoSeeBoard,
-  administeredBoardIds,
   assertCanSee,
   boardMembers,
   boards,
@@ -15,7 +14,6 @@ import {
   addBoardMemberBody,
   addedBoardMemberResponse,
   AppError,
-  BOARD_ACTION_PERMISSIONS,
   boardDetailResponse,
   boardListItemResponse,
   boardMemberParams,
@@ -33,6 +31,7 @@ import {
   updateBoardBody,
   updateStageBody,
   type Actor,
+  type BoardAction,
   type BoardDetailResponse,
   type BoardListItemResponse,
   type BoardResponse,
@@ -57,7 +56,7 @@ import {
 } from '../commands/boards.js';
 import { readOrganizeOrder } from '../commands/organize-order.js';
 import { executeCommand } from '../commands/bus.js';
-import { actorCan } from '../commands/permissions.js';
+import { assignableAmong, boardActionsOn } from '../commands/permissions.js';
 import { errorResponse } from '../http/errors.js';
 import { afterCursor, pageResponse, parsePage } from '../http/pagination.js';
 import { boardTaskCountsQuery } from './task-queries.js';
@@ -131,7 +130,7 @@ async function readBoard(db: Db, actor: Actor, boardId: string): Promise<BoardDe
     .from(boardMembers)
     .where(eq(boardMembers.boardId, board.id))
     .orderBy(boardMembers.createdAt, boardMembers.userId);
-  const allowedBoardActions = await allowedActionsOn(db, actor, board.id);
+  const allowedBoardActions = await actionsOnBoard(db, actor, board.id);
   const mayEditStages = allowedBoardActions.includes('boards.edit_stages');
   const stagesWithTasks = mayEditStages ? await stagesHoldingTasks(db, board.id) : null;
   const teamIds = await teamIdsOfBoard(db, board.id);
@@ -140,17 +139,10 @@ async function readBoard(db: Db, actor: Actor, boardId: string): Promise<BoardDe
   return { ...detail, allowedBoardActions };
 }
 
-/** The board switches the actor has on this board, from their profile or as its admin. */
-async function allowedActionsOn(
-  db: Db,
-  actor: Actor,
-  boardId: string,
-): Promise<NonNullable<BoardDetailResponse['allowedBoardActions']>> {
-  const allowed: NonNullable<BoardDetailResponse['allowedBoardActions']> = [];
-  for (const permission of BOARD_ACTION_PERMISSIONS) {
-    if (await actorCan(db, actor, permission, { boardId })) allowed.push(permission);
-  }
-  return allowed;
+/** The board switches the actor's profile gives them on this board. */
+async function actionsOnBoard(db: Db, actor: Actor, boardId: string): Promise<BoardAction[]> {
+  const actions = await boardActionsOn(db, actor, [boardId]);
+  return actions.get(boardId) ?? [];
 }
 
 /**
@@ -186,8 +178,8 @@ async function lockedTeamsOf(db: Db, teamIdsByBoard: Map<string, string[]>): Pro
 }
 
 /**
- * The boards of a page of `GET /boards` as Quadros' cards need them: `canAdmin` for each, and
- * `hasTasks` only where the caller administers the board (see `boardListItemResponse`).
+ * The boards of a page of `GET /boards` as Quadros' cards need them: what the caller may do on
+ * each, and `hasTasks` only where they may delete it (see `boardListItemResponse`).
  */
 async function toListItems(
   db: Db,
@@ -196,20 +188,17 @@ async function toListItems(
 ): Promise<BoardListItemResponse[]> {
   if (rows.length === 0) return [];
   const pageIds = rows.map((board) => board.id);
-  const administered = await db
-    .select({ id: boards.id })
-    .from(boards)
-    .where(and(inArray(boards.id, pageIds), inArray(boards.id, administeredBoardIds(db, actor))));
-  const adminIds = new Set(administered.map((board) => board.id));
+  const actionsByBoard = await boardActionsOn(db, actor, pageIds);
+  const deletableIds = pageIds.filter((id) => actionsByBoard.get(id)?.includes('boards.archive'));
   const withTasks =
-    adminIds.size === 0
+    deletableIds.length === 0
       ? []
       : await db
           .select({ boardId: boards.id })
           .from(boards)
           .where(
             and(
-              inArray(boards.id, [...adminIds]),
+              inArray(boards.id, deletableIds),
               exists(db.select({ id: tasks.id }).from(tasks).where(eq(tasks.boardId, boards.id))),
             ),
           );
@@ -217,12 +206,13 @@ async function toListItems(
   const teamIdsByBoard = await teamIdsOfBoards(db, pageIds);
   const lockedTeamIds = await lockedTeamsOf(db, teamIdsByBoard);
   return rows.map((board) => {
-    const canAdmin = adminIds.has(board.id);
+    const allowedBoardActions = actionsByBoard.get(board.id) ?? [];
     const teamIds = teamIdsByBoard.get(board.id) ?? [];
     const isTeamLocked = teamIds.some((teamId) => lockedTeamIds.has(teamId));
     const acceptsNewTasks = !board.isLocked && !isTeamLocked;
-    const item = { ...toBoard(board, teamIds), canAdmin, acceptsNewTasks };
-    return canAdmin ? { ...item, hasTasks: busyIds.has(board.id) } : item;
+    const item = { ...toBoard(board, teamIds), allowedBoardActions, acceptsNewTasks };
+    if (!allowedBoardActions.includes('boards.archive')) return item;
+    return { ...item, hasTasks: busyIds.has(board.id) };
   });
 }
 
@@ -312,7 +302,7 @@ export const boardRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, n
     async (request, reply) => {
       const actor = requireActor(request);
       const { result } = await executeCommand(db, { actor, now: now() }, createBoard, request.body);
-      const allowedBoardActions = await allowedActionsOn(db, actor, result.board.id);
+      const allowedBoardActions = await actionsOnBoard(db, actor, result.board.id);
       const organizeOrder = await readOrganizeOrder(db, result.board.id);
       const { board, teamIds, stages, members } = result;
       const detail = toDetail(board, teamIds, stages, members, organizeOrder);
@@ -352,15 +342,8 @@ export const boardRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, n
       const actor = requireActor(request);
       await assertCanSee('board', db, actor, request.params.id);
       const userIds = await activePeopleWhoSeeBoard(db, actor.companyId, request.params.id);
-      const people = [];
-      for (const id of userIds) {
-        // Each person as the Atribuir check of the assigning doors sees them (`assertMayAssign`).
-        people.push({
-          id,
-          assignable: await actorCan(db, actor, 'tasks.assign', { personId: id }),
-        });
-      }
-      return { userIds, people };
+      const assignable = await assignableAmong(db, actor, userIds);
+      return { userIds, people: userIds.map((id) => ({ id, assignable: assignable.has(id) })) };
     },
   );
 

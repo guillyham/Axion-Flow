@@ -1145,10 +1145,27 @@ export function isBoardAdmin(db: Queryable, actor: Actor, boardId: string): Prom
   return isTrue(db, isAmong(boardId, boardsOfMember(db, actor, user.id, { admin: true })));
 }
 
-/**
- * Ids of the boards the actor may administer (`canAdminBoard`), as a subquery. Quadros uses it
- * to offer each card's ⋯ menu (Bloquear, Apagar, Acesso) only where it would work.
- */
+/** Which of these boards the actor is one of the admins of (`isBoardAdmin`), in one query. */
+export async function boardAdminIdsAmong(
+  db: Queryable,
+  actor: Actor,
+  boardIds: readonly string[],
+): Promise<Set<string>> {
+  const user = userOf(actor);
+  if (!user || user.role === 'guest' || boardIds.length === 0) return new Set();
+  const rows = await db
+    .select({ id: boards.id })
+    .from(boards)
+    .where(
+      all(
+        inArray(boards.id, [...boardIds]),
+        inArray(boards.id, boardsOfMember(db, actor, user.id, { admin: true })),
+      ),
+    );
+  return new Set(rows.map((board) => board.id));
+}
+
+/** Ids of the boards the actor may administer (`canAdminBoard`), as a subquery. */
 export function administeredBoardIds(db: Queryable, actor: Actor): SQL {
   const user = userOf(actor);
   const access: SQL[] = [companyWide(db, actor, 'admin')];

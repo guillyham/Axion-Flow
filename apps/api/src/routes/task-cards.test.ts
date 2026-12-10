@@ -1,10 +1,14 @@
 // `GET /tasks/cards`: the board's columns ask for their tasks as cards, the same tasks, order and
 // pages as `GET /tasks`, without what is inside a task (its description, its chain). Owner
 // request 2026-12-09: big boards opened too slowly (docs/reports/2026-12-09-board-load.md).
+import { users } from '@rr/db';
 import { taskCardResponse, type TaskCardResponse } from '@rr/shared';
+import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
+import { addBoardMember } from '../commands/boards.js';
 import { createTag, setTaskTags } from '../commands/tags.js';
 import { moveTask, updateTask } from '../commands/tasks.js';
+import { countQueries } from '../test/count-queries.js';
 import { buildTestApp, createTestUser, loginAs, type TestApp } from '../test/helpers.js';
 import { createTaskWorld, type TaskWorld } from '../test/task-fixtures.js';
 
@@ -72,6 +76,35 @@ test('the cards are the tasks of GET /tasks, in its order and pages', async () =
   const fullNext = await get(memberCookie, `/tasks?${next}`);
   const cardsNext = await get(memberCookie, `/tasks/cards?${next}`);
   expect(numbers(cardsNext.body)).toEqual(numbers(fullNext.body));
+});
+
+// What each card may offer (canEdit, canDelete) is worked out for the page, also when the reaches
+// are narrow and whose each task is has to be read: big boards must open fast (owner, 2026-12-09).
+test('a page of cards costs the same queries whatever its size, at a narrow reach too', async () => {
+  const person = await createTestUser(t.db, world.admin, { name: 'Nara Própria' });
+  const created = await app.inject({
+    method: 'POST',
+    url: '/api/v1/permission-profiles',
+    headers: { cookie: await loginAs(app, world.admin) },
+    payload: {
+      name: 'Só as próprias',
+      grants: ['tasks.edit', 'tasks.delete'],
+      reaches: { 'tasks.edit': 'own', 'tasks.delete': 'team' },
+    },
+  });
+  expect(created.statusCode, created.body).toBe(201);
+  await t.db.update(users).set({ profileId: created.json().id }).where(eq(users.id, person.id));
+  await world.run(addBoardMember, { boardId: world.boardId, userId: person.id });
+  for (let index = 0; index < 12; index++) await world.newTask({ title: `Custo ${index}` });
+  const cookie = await loginAs(app, person);
+  const queriesFor = (limit: string) =>
+    countQueries(t.db, async () => {
+      const page = await get(cookie, `/tasks/cards?${columnQuery(world.backlogId, { limit })}`);
+      expect(page.body.items).toHaveLength(Number(limit));
+      expect(page.body.items[0]).toMatchObject({ canEdit: false, canDelete: false });
+    });
+
+  expect(await queriesFor('12')).toBe(await queriesFor('2'));
 });
 
 test('a delivered task’s card is locked, as the task is', async () => {

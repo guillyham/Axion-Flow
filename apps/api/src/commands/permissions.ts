@@ -12,6 +12,7 @@
 // profile changed a moment ago applies to the very next request, with no logout.
 import {
   apiTokens,
+  boardAdminIdsAmong,
   isBoardAdmin,
   permissionsOfUser,
   taskAssignees,
@@ -20,12 +21,14 @@ import {
 } from '@rr/db';
 import {
   AppError,
+  BOARD_ACTION_PERMISSIONS,
   can,
   canSomewhere,
   mayReopenTask,
   reachOf,
   SERVICE_PERMISSIONS,
   type Actor,
+  type BoardAction,
   type PermissionHolder,
   type PermissionKey,
   type PermissionReach,
@@ -36,6 +39,7 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   dependsOnRelation,
   personRelation,
+  personRelations,
   taskRelation,
   teammateIds,
   type TaskOwnership,
@@ -138,6 +142,44 @@ export async function actorCan(
   place: ActionPlace = {},
 ): Promise<boolean> {
   return holderCan(db, actor, await permissionsOf(db, actor), permission, place);
+}
+
+/**
+ * What the actor may do on each of these boards (`allowedBoardActions`), by board id: the board
+ * switches of their profile, with "os que administra" only where they are one of its admins. One
+ * query for all the boards, so Quadros can ask it for a whole page.
+ */
+export async function boardActionsOn(
+  db: Queryable,
+  actor: Actor,
+  boardIds: readonly string[],
+): Promise<Map<string, BoardAction[]>> {
+  const holder = await permissionsOf(db, actor);
+  const administered = await boardAdminIdsAmong(db, actor, boardIds);
+  return new Map(
+    boardIds.map((id) => {
+      const target = { isBoardAdmin: administered.has(id) };
+      return [id, BOARD_ACTION_PERMISSIONS.filter((key) => can(holder, key, target))];
+    }),
+  );
+}
+
+/**
+ * Which of these people the actor may put on or take off a task: Atribuir tarefas at its reach, as
+ * every assigning door checks it (`assertMayAssign` in tasks.ts). What the pickers offer.
+ */
+export async function assignableAmong(
+  db: Queryable,
+  actor: Actor,
+  userIds: readonly string[],
+): Promise<Set<string>> {
+  const holder = await permissionsOf(db, actor);
+  if (!canSomewhere(holder, 'tasks.assign')) return new Set();
+  if (!dependsOnRelation(holder, 'tasks.assign')) return new Set(userIds);
+  const relations = await personRelations(db, actor, userIds);
+  return new Set(
+    userIds.filter((id) => can(holder, 'tasks.assign', { relation: relations.get(id) })),
+  );
 }
 
 /** Whose time the actor reads: only their own (Ver horas off), their team's, or everyone's. */

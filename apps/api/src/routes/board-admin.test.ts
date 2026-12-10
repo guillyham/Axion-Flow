@@ -3,6 +3,7 @@
 // the person cannot see is a 404, never a 403. A locked board accepts nothing new (no task, no
 // column) with a 422 `board_locked`, while the tasks already on it can still be worked on.
 import { boardMembers, boards, boardStages, events, type Db } from '@rr/db';
+import { BOARD_ACTION_PERMISSIONS } from '@rr/shared';
 import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { executeCommand } from '../commands/bus.js';
@@ -335,7 +336,7 @@ describe('Criar novo and the list', () => {
     expect((await boardEvents(res.body.id, 'board.member_added')).length).toBe(2);
   });
 
-  test('the list says which boards the person administers, and to them whether each has tasks', async () => {
+  test('the list says what the person may do on each board, and whether it has tasks to whoever may delete it', async () => {
     const { user, cookie } = await person('member');
     const emptyId = await newBoard('Lista vazia', [user]);
     const busyId = await newBoard('Lista ocupada', [user]);
@@ -347,9 +348,11 @@ describe('Criar novo and the list', () => {
 
     const adminView = (id: string) => asAdmin.body.items.find((board: any) => board.id === id);
     const memberView = (id: string) => asMember.body.items.find((board: any) => board.id === id);
-    expect(adminView(emptyId)).toMatchObject({ isLocked: true, canAdmin: true, hasTasks: false });
-    expect(adminView(busyId)).toMatchObject({ isLocked: false, canAdmin: true, hasTasks: true });
-    expect(memberView(emptyId)).toMatchObject({ isLocked: true, canAdmin: false });
+    const everyAction = [...BOARD_ACTION_PERMISSIONS];
+    expect(adminView(emptyId)).toMatchObject({ isLocked: true, hasTasks: false });
+    expect(adminView(emptyId).allowedBoardActions).toEqual(everyAction);
+    expect(adminView(busyId)).toMatchObject({ isLocked: false, hasTasks: true });
+    expect(memberView(emptyId)).toMatchObject({ isLocked: true, allowedBoardActions: [] });
     expect(memberView(busyId).hasTasks).toBeUndefined();
   });
 

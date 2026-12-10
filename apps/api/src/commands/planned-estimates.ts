@@ -32,6 +32,7 @@ import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { plannedRowsOf, targetForTask } from './board-automation-target.js';
 import { awaitingTrigger } from './board-automation-trigger.js';
 import { defineCommand } from './bus.js';
+import { assignableAmong } from './permissions.js';
 import { tasksOfCreatedSteps } from './planned-step-tasks.js';
 import { plannedTitleOf } from './planned-titles.js';
 import { assertCanWriteTask } from './task-write-access.js';
@@ -176,8 +177,9 @@ async function chosenProjectOf(tx: Tx, taskId: string, automationId: string) {
 
 /**
  * One group per rule that applies: where it goes today (the board chosen on the task, else the
- * rule's target), the project and title chosen for its task, the task it already created if any, who may be
- * picked for it, and its rows, with their hours and people and, once created, their tasks.
+ * rule's target), the project and title chosen for its task, the task it already created if any,
+ * whom the actor may pick for it (Atribuir tarefas at its reach), and its rows, with their hours
+ * and people and, once created, their tasks.
  */
 async function planningGroups(tx: Tx, actor: Actor, task: TaskRow, now: Date) {
   const steps = await plannedStepsOf(tx, task.id);
@@ -194,6 +196,9 @@ async function planningGroups(tx: Tx, actor: Actor, task: TaskRow, now: Date) {
     const created = await latestCreatedTask(tx, rule.id, task.id);
     const stepTasks = created ? await tasksOfCreatedSteps(tx, actor, created.id) : new Map();
     const isCreatedVisible = created !== null && (await canSeeTask(tx, actor, created.id));
+    const offered = await assignablePeopleOn(tx, task.companyId, target?.id ?? null);
+    const offeredIds = offered.map((person) => person.id);
+    const assignable = await assignableAmong(tx, actor, offeredIds);
     groups.push({
       automationId: rule.id,
       automationName: rule.name,
@@ -208,7 +213,7 @@ async function planningGroups(tx: Tx, actor: Actor, task: TaskRow, now: Date) {
         boardName: created.boardName,
         projectName: created.projectName,
       },
-      assignablePeople: await assignablePeopleOn(tx, task.companyId, target?.id ?? null),
+      assignablePeople: offered.filter((person) => assignable.has(person.id)),
       // A person moved it into the rule's column and the rule waits for their Criar (2026-12-10).
       isAwaitingCreation:
         created === null && task.isChainEnabled && (await awaitingTrigger(tx, rule, task)) !== null,

@@ -151,18 +151,35 @@ export async function taskRelation(
   return relations.get(task.id) ?? 'other';
 }
 
+/** Who each of these people is to the actor, by the id given, in one query. */
+export async function personRelations(
+  db: Queryable,
+  actor: Actor,
+  userIds: readonly string[],
+): Promise<Map<string, Relation>> {
+  const relations = new Map<string, Relation>();
+  for (const userId of userIds) relations.set(userId, 'other');
+  const actorId = personOf(actor);
+  if (actorId === null || userIds.length === 0) return relations;
+
+  const teammates = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(inArray(users.id, [...userIds]), inArray(users.id, teammateIds(db, actor))));
+  const teammateKeys = new Set(teammates.map((person) => person.id.toUpperCase()));
+  for (const userId of userIds) {
+    if (sameId(userId, actorId)) relations.set(userId, 'own');
+    else if (teammateKeys.has(userId.toUpperCase())) relations.set(userId, 'team');
+  }
+  return relations;
+}
+
 /** Who the person `userId` is to the actor: itself, of its team, or someone else. */
 export async function personRelation(
   db: Queryable,
   actor: Actor,
   userId: string,
 ): Promise<Relation> {
-  const actorId = personOf(actor);
-  if (actorId === null) return 'other';
-  if (sameId(userId, actorId)) return 'own';
-  const [teammate] = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(and(eq(users.id, userId), inArray(users.id, teammateIds(db, actor))));
-  return teammate === undefined ? 'other' : 'team';
+  const relations = await personRelations(db, actor, [userId]);
+  return relations.get(userId) ?? 'other';
 }

@@ -2,7 +2,7 @@
 // `admin`, so the first login needs nothing but those two words (owner decision, 2026-12-07).
 // Anyone can guess them, so the account is the setup account (`users.is_setup_account`): it may
 // only manage people (SETUP_ACCOUNT_PERMISSIONS, auth/setup-account.ts), and for as long as it
-// exists the top bar shows an alert to the people who manage users (`setupAccountExists`, GET
+// exists the top bar shows an alert to the people who may delete it (`setupAccountExists`, GET
 // /auth/me). Once the company has an administrator of its own, Excluir in Configurações ›
 // Usuários deletes it for good (commands/setup-account.ts): the one person ever deleted.
 //
@@ -101,14 +101,14 @@ export async function createSetupAccount(
   return { id: user.id, companyId: user.companyId };
 }
 
-/** Whether the company still has the installer's setup account: the top bar's alert. */
-export async function setupAccountExists(db: Db, companyId: string): Promise<boolean> {
+/** The id of the installer's setup account while the company still has it: the top bar's alert. */
+export async function setupAccountIdOf(db: Db, companyId: string): Promise<string | null> {
   const [row] = await db
     .select({ id: users.id })
     .from(users)
     .where(and(eq(users.companyId, companyId), eq(users.isSetupAccount, true)))
     .limit(1);
-  return row !== undefined;
+  return row?.id ?? null;
 }
 
 async function main(): Promise<void> {

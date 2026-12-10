@@ -66,14 +66,15 @@ export const boardResponse = z.object({
 export type BoardResponse = z.infer<typeof boardResponse>;
 
 /**
- * A board as `GET /boards` lists it, for the cards of Quadros. `canAdmin`: the caller may lock,
- * delete and give access to it (its ⋯ menu). `hasTasks`: some task is on it, also one the caller
- * cannot see; `DELETE /boards/:id` refuses then (409). Sent only when `canAdmin`, since it hints
- * at tasks the caller may not see. `acceptsNewTasks`: neither the board nor its team is locked,
+ * A board as `GET /boards` lists it, for the cards of Quadros. `allowedBoardActions`: the board
+ * switches the caller has on it, as `GET /boards/:id` says them (its ⋯ menu). `hasTasks`: some
+ * task is on it, also one the caller cannot see; `DELETE /boards/:id` refuses then (409). Sent
+ * only to whoever may delete it (`boards.archive`), since it hints at tasks the caller may not
+ * see. `acceptsNewTasks`: neither the board nor its team is locked,
  * so the new-task form may offer it (a task made there would be refused with 422).
  */
 export const boardListItemResponse = boardResponse.extend({
-  canAdmin: z.boolean(),
+  allowedBoardActions: z.array(z.enum(BOARD_ACTION_PERMISSIONS)),
   acceptsNewTasks: z.boolean(),
   hasTasks: z.boolean().optional(),
 });
@@ -98,8 +99,8 @@ export const boardDetailResponse = boardResponse.extend({
    */
   organizeOrder: z.array(z.string()),
   /**
-   * `GET /boards/:id` only: the board switches (`BOARD_ACTION_PERMISSIONS`) the viewer has on this
-   * board, from their profile or as one of its admins (spec §23), so the screen hides the rest.
+   * `GET /boards/:id` only: the board switches (`BOARD_ACTION_PERMISSIONS`) the viewer's profile
+   * gives them on this board (spec §23), so the screen hides the rest.
    */
   allowedBoardActions: z.array(z.enum(BOARD_ACTION_PERMISSIONS)).optional(),
 });
