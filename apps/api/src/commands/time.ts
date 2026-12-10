@@ -19,7 +19,15 @@
 //
 // Locks, in the order of bus.ts: the moves' stages and tasks (2, 3), the task, then the person's
 // row (7), then their entries. The task lock also serializes personal-rule tag writes.
-import { boardStages, taskAssignees, tasks, timeEntries, users, type Tx } from '@rr/db';
+import {
+  assertCanSee,
+  boardStages,
+  taskAssignees,
+  tasks,
+  timeEntries,
+  users,
+  type Tx,
+} from '@rr/db';
 import {
   addTimeEntryBody,
   AppError,
@@ -48,10 +56,11 @@ function personOf(actor: Actor): string {
 
 /** Locks the person's row, so their timer commands run one after the other. */
 async function lockPerson(tx: Tx, companyId: string, userId: string): Promise<void> {
+  // Bots are not people: time is never theirs, as they are never assigned (docs/integrations.md).
   const [row] = await tx
     .select({ id: users.id })
     .from(users)
-    .where(and(eq(users.id, userId), eq(users.companyId, companyId)))
+    .where(and(eq(users.id, userId), eq(users.companyId, companyId), eq(users.isBot, false)))
     .for('update');
   if (!row) throw new AppError('not_found', 404);
 }
@@ -296,6 +305,8 @@ export const addTimeEntry = defineCommand({
     const task = await taskForTime(tx, ctx.actor, input.number);
     await assertPastOrToday(tx, task.companyId, input.workedOn, ctx.now);
     const userId = input.userId ?? personOf(ctx.actor);
+    // Someone else's day: a person out of the actor's sight is not found (spec §11).
+    if (input.userId !== undefined) await assertCanSee('user', tx, ctx.actor, userId);
     await assertCanAdjust(tx, ctx.actor, userId);
     await lockPerson(tx, task.companyId, userId);
     const stageId = await stageForTime(tx, task, input.stageId);

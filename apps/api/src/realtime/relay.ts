@@ -13,7 +13,7 @@
 // - Time (`time_entry.*`, spec §15): play, pause and adjustments go to the task's board topic and its
 //   task topic, whole (who, when, how long: nothing secret), so cards and the task screen tick and
 //   update in every browser. A pause by a switch names the task played instead only to who sees
-//   it (switched-task.ts).
+//   it, as a clone names the task it was cloned from (named-task.ts).
 // - Notifications (spec §26) need no topic: a `notification.created` goes to every connection of
 //   its recipient, as `{ op: 'notification', notification }`, while they still see its task.
 // - Visibility is asked again for every recipient of every event, so someone who lost access
@@ -42,7 +42,7 @@ import { ACCESS_EVENTS, EVERYONE, peopleWhoseAccessChanged } from './access-chan
 import type { Audience } from './audience.js';
 import { COMPANY_TOPIC, companyDelivery, type LiveEventSubject } from './company-topic.js';
 import type { EventFeed } from './feed.js';
-import { deliveriesOf } from './switched-task.js';
+import { deliveriesOf } from './named-task.js';
 import { taskOfCommentOrFile, taskOfTimeEntry } from './task-of-event.js';
 import { canSubscribe, topicsOf } from './topics.js';
 

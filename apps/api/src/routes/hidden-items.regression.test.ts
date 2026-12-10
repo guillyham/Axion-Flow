@@ -7,8 +7,11 @@
 // - The Registro: the numbers of tasks, and the names of boards and projects, out of sight are left
 //   out; the entry itself stays.
 // - A live pause by a switch to another task names that task only to who sees it.
+// - A live clone names the task it was cloned from only to who sees that task (permissions
+//   review, 2026-12-10).
 // - "Pode editar": only someone who still sees the task's board may give it, even its creator.
-// - Bots never follow tasks: they stay out of people, assignments and capacity.
+// - Bots never follow tasks, nor have time logged for them: they stay out of people, assignments
+//   and capacity.
 import { events, projects, taskTypes, users, type Db } from '@rr/db';
 import { newId, type Actor, type BoardAutomationBody, type StoredEvent } from '@rr/shared';
 import { and, asc, eq } from 'drizzle-orm';
@@ -259,7 +262,7 @@ describe('the Registro', () => {
   });
 });
 
-describe('a live pause by a switch to another task', () => {
+describe('live events that name another task', () => {
   /** A feed the test pushes events into, instead of polling the table. */
   function manualFeed(): EventFeed & { push(event: StoredEvent): void } {
     const listeners = new Set<(event: StoredEvent) => void>();
@@ -340,6 +343,38 @@ describe('a live pause by a switch to another task', () => {
     expect(pause.data.switchedToTaskNumber).toBeUndefined();
     expect(pause.data.switchedToTaskId).toBeUndefined();
   });
+
+  test('a clone names the task it was cloned from only to who sees that task', async () => {
+    const secret = await newTask('admin', hidden.id, 'Origem sigilosa');
+    const clone = await ok('admin', 'POST', `/tasks/${secret.number}/clone`, {
+      boardId: shared.id,
+      stageId: shared.backlogId,
+      title: 'Clone no quadro do membro',
+    });
+    const [cloned] = (await db
+      .select()
+      .from(events)
+      .where(and(eq(events.type, 'task.cloned'), eq(events.entityId, clone.id)))) as StoredEvent[];
+    expect(cloned!.payload).toEqual({ fromNumber: secret.number });
+
+    const feed = manualFeed();
+    const relay = createRelay({ db, feed });
+    const byMember = fakeConnection(userActor(member));
+    const byAdmin = fakeConnection(userActor(admin));
+    for (const connection of [byMember, byAdmin]) {
+      relay.add(connection);
+      expect(await relay.subscribe(connection, `board:${shared.id}`)).toBe('subscribed');
+    }
+    feed.push(cloned!);
+    await relay.close();
+
+    const heard = (connection: { sent: ServerMessage[] }) =>
+      connection.sent.flatMap((message) =>
+        message.op === 'event' && message.event.id === cloned!.id ? [message.event.payload] : [],
+      );
+    expect(heard(byMember)).toEqual([{}]);
+    expect(heard(byAdmin)).toEqual([{ fromNumber: secret.number }]);
+  });
 });
 
 describe('Seguidores', () => {
@@ -372,5 +407,21 @@ describe('Seguidores', () => {
     expect(added.status).toBe(422);
     const followers = await ok('member', 'GET', `/tasks/${task.number}/followers`);
     expect(JSON.stringify(followers)).not.toContain(bot.id);
+  });
+  // Permissions review, 2026-12-10: Ajustar with someone else's id took any user of the company.
+  test('nobody logs time for a bot, not even an administrator', async () => {
+    const bot = await createTestUser(db, admin, { role: 'member', name: 'Robô Sem Horas' });
+    await db.update(users).set({ isBot: true }).where(eq(users.id, bot.id));
+    const task = await newTask('admin', shared.id, 'Horas só de pessoas');
+
+    const added = await call('admin', 'POST', `/tasks/${task.number}/time-entries`, {
+      workedOn: '2026-11-27',
+      durationSeconds: 600,
+      userId: bot.id,
+    });
+
+    expect(added.status, JSON.stringify(added.body)).toBe(404);
+    const time = await ok('admin', 'GET', `/tasks/${task.number}/time`);
+    expect(time.workedSeconds).toBe(0);
   });
 });
