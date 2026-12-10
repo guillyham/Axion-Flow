@@ -9,6 +9,8 @@
 //   refuses anything else with a 500) or, for files, has the declared content type.
 // The routes' own test files (named in each row) cover their conflicts and business rules.
 import { writeFileSync } from 'node:fs';
+import { events } from '@rr/db';
+import { count } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { sweptRoutes } from '../test/api-sweep/catalogue.js';
 import type { RouteCase } from '../test/api-sweep/route-case.js';
@@ -134,6 +136,34 @@ describe.each(sweptRoutes.map((row) => [row.route, row] as const))('%s', (_key, 
   test.skipIf(!hasPathIds)("never lets another company's admin reach it by id: 404", async () => {
     const res = await send('stranger', method, await row.request(w, 'stranger'));
     expect(res.status).toBe(404);
+  });
+});
+
+// Bots only read (docs/permissions.md, "Bots stay read-only"). The sweep above says it of one on
+// Somente leitura; here its profile refuses nothing, so what stops it is being a bot.
+describe('a bot on Administrador', () => {
+  /** Every write route. `/mcp` is no write: its POST carries read-only questions (mcp.test.ts). */
+  const writes = sweptRoutes.filter(
+    (row) => !row.route.startsWith('GET ') && !row.route.endsWith(' /api/v1/mcp'),
+  );
+  const eventCount = async () => (await w.t.db.select({ count: count() }).from(events))[0]!.count;
+
+  beforeAll(async () => {
+    const { items } = await w.admin('GET', '/permission-profiles');
+    const administrador = items.find(
+      (profile: { builtInRole: string | null }) => profile.builtInRole === 'admin',
+    );
+    await w.admin('PUT', `/permission-profiles/${administrador.id}/people`, {
+      userIds: [w.users.bot.id],
+    });
+  });
+
+  test.each(writes.map((row) => [row.route, row] as const))('%s', async (_key, row) => {
+    const request = await row.request(w, 'bot');
+    const eventsBefore = await eventCount();
+    const res = await send('bot', split(row.route).method, request);
+    expect(res.status, JSON.stringify(res.body)).toBe(403);
+    expect(await eventCount()).toBe(eventsBefore);
   });
 });
 

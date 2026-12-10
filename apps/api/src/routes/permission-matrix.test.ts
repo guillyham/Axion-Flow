@@ -1674,30 +1674,108 @@ describe('time × whose hours', () => {
     }
   });
 
-  test('a bot on a profile with Ver horas at team reads only its own entries', async () => {
-    const profile = await asAdmin('POST', '/permission-profiles', { name: unique('Robô') });
-    await asAdmin('PATCH', `/permission-profiles/${profile.id}`, {
-      grants: [...permissionKeyList],
-      reaches: { 'time.see_others': 'team' },
-    });
-    const bot = await asAdmin('POST', '/integrations/bots', {
-      name: unique('Leitor'),
-      profileId: profile.id,
-    });
-    const auth = {
-      'app-key': bot.credentials.appKey,
-      'user-token': bot.credentials.userToken,
-    };
-    const asBot = (url: string) =>
-      app.inject({ method: 'GET', url: `/api/v1${url}`, headers: auth });
-    const range = 'from=2026-11-01&to=2026-11-30';
+  // A bot shares no team, so its own hours (it has none) are all "sua equipe" gives it.
+  describe('a bot, by the reach of Ver horas', () => {
+    const period = 'from=2026-11-01&to=2026-11-30';
 
-    const own = await asBot(`/time-entries?${range}`);
-    expect(own.statusCode, own.body).toBe(200);
-    expect(own.json().items).toEqual([]);
-    const others = await asBot(`/time-entries?userId=${teammate.id}&${range}`);
-    expect(others.statusCode, others.body).toBe(403);
-    expect(others.json().error.details).toEqual({ permission: 'time.see_others', reach: 'team' });
+    /** A bot on the team board, its profile with every switch and Ver horas as told. */
+    async function botWith(seeOthers: 'off' | 'team' | 'all') {
+      const isOff = seeOthers === 'off';
+      const profile = await asAdmin('POST', '/permission-profiles', {
+        name: unique('Robô'),
+        grants: isOff ? allBut('time.see_others') : permissionKeyList,
+        reaches: isOff ? {} : { 'time.see_others': seeOthers },
+      });
+      const bot = await asAdmin('POST', '/integrations/bots', {
+        name: unique('Leitor'),
+        profileId: profile.id,
+      });
+      await asAdmin('POST', `/boards/${boardId}/members`, { userId: bot.id });
+      const headers = {
+        'app-key': bot.credentials.appKey,
+        'user-token': bot.credentials.userToken,
+      };
+      const read = async (path: string): Promise<Reply> => {
+        const res = await app.inject({ method: 'GET', url: `/api/v1${path}`, headers });
+        return { status: res.statusCode, body: res.json() };
+      };
+      return { id: bot.id as string, read };
+    }
+    type Bot = Awaited<ReturnType<typeof botWith>>;
+
+    const teammatesEntries = (bot: Bot) =>
+      bot.read(`/time-entries?userId=${teammate.id}&${period}`);
+    const peopleInReports = async (bot: Bot): Promise<string[]> =>
+      (await bot.read('/reports/options')).body.users.map((person: { id: string }) => person.id);
+    const whoWorkedMost = async (bot: Bot) => {
+      const question = new URLSearchParams({
+        q: 'quem mais trabalhou no quadro quadro da equipe?',
+      });
+      const answer = await bot.read(`/ask?${question}`);
+      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+      return answer.body.totals;
+    };
+
+    test.each([
+      ['off', { permission: 'time.see_others' }],
+      ['team', { permission: 'time.see_others', reach: 'team' }],
+    ] as const)(
+      '%s: no list, report option or answer has another person’s hours',
+      async (at, refusal) => {
+        const bot = await botWith(at);
+
+        const own = await bot.read(`/time-entries?${period}`);
+        expect(own.status, JSON.stringify(own.body)).toBe(200);
+        expect(own.body.items).toEqual([]);
+        const others = await teammatesEntries(bot);
+        expect(others.status, JSON.stringify(others.body)).toBe(403);
+        expect(others.body.error.details).toEqual(refusal);
+
+        expect(await peopleInReports(bot)).toEqual([bot.id]);
+        expect(await whoWorkedMost(bot)).toMatchObject({ hours: 0, taskCount: 0, people: [] });
+      },
+    );
+
+    test('all: the same reads have everyone’s hours', async () => {
+      const bot = await botWith('all');
+
+      const others = await teammatesEntries(bot);
+      expect(others.status, JSON.stringify(others.body)).toBe(200);
+      expect(others.body.items.length).toBeGreaterThan(0);
+
+      expect(await peopleInReports(bot)).toEqual(
+        expect.arrayContaining([probe.id, teammate.id, outsider.id]),
+      );
+      const { people } = await whoWorkedMost(bot);
+      expect(people.map((person: { name: string }) => person.name)).toEqual(
+        expect.arrayContaining(['Sonda', 'Colega', 'Fora da equipe']),
+      );
+    });
+
+    test('a task itself says nothing of the hours worked on it, at any reach', async () => {
+      for (const at of ['off', 'all'] as const) {
+        const bot = await botWith(at);
+        const task = await bot.read(`/tasks/${taskNumber}`);
+        expect(task.status, JSON.stringify(task.body)).toBe(200);
+        expect(JSON.stringify(task.body)).not.toMatch(/worked|seconds|running/i);
+      }
+    });
+
+    // Not a rule, a fact to notice when it changes: whoever sees a task reads the time on it
+    // without Ver horas, a bot like a person (docs/permissions.md, "Still open").
+    test('still open: the time of a task and of its board asks no Ver horas', async () => {
+      const bot = await botWith('off');
+      const onTask = await bot.read(`/tasks/${taskNumber}/time`);
+      expect(onTask.body.people.map((person: { userId: string }) => person.userId)).toContain(
+        teammate.id,
+      );
+      const onBoard = await bot.read(`/boards/${boardId}/time`);
+      const card = onBoard.body.items.find(
+        (item: { taskNumber: number }) => item.taskNumber === taskNumber,
+      );
+      expect(card.workedSeconds).toBe(onTask.body.workedSeconds);
+      expect(card.workedSeconds).toBeGreaterThan(0);
+    });
   });
 });
 
