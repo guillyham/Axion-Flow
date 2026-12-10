@@ -59,6 +59,7 @@ export function TaskRow(props: TaskRowProps) {
       role="listitem"
       ref={rowRef}
       className="eu-row"
+      data-task-number={task.number}
       data-running={isRunning || undefined}
       style={{ ...rowStyle, ...stripeStyle(type) }}
     >
@@ -115,7 +116,7 @@ export function TaskRow(props: TaskRowProps) {
   );
 }
 
-function PriorityNumber({ task, position, ranked, handle }: TaskRowProps) {
+function PriorityNumber({ task, position, ranked, handle, isRunning }: TaskRowProps) {
   const { t } = useTranslation();
   if (!ranked || !handle) {
     return (
@@ -133,7 +134,7 @@ function PriorityNumber({ task, position, ranked, handle }: TaskRowProps) {
         ref={handle.setActivatorRef}
         className="eu-priority"
         data-ranked
-        title={t('eu.priority', { position })}
+        title={isRunning ? t('eu.priorityRunning') : t('eu.priority', { position })}
         aria-label={t('eu.priorityMove', { number: task.number })}
         {...handle.attributes}
         {...handle.listeners}

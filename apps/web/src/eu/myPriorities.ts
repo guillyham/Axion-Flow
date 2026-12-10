@@ -18,11 +18,23 @@ export const myPrioritiesQuery = queryOptions({
  * The order to save after a drag. The list shows only the tasks loaded so far, so `dragged` holds
  * those; tasks the person placed before that are not loaded keep their relative order after them.
  * Cut at the most the server takes.
+ *
+ * The task whose play runs (`runningTaskNumber`) is shown first only while it runs; its place is
+ * the one the person gave it, which only a drag of that task changes (owner, 2026-12-09: play and
+ * pause never change the saved order). So a drag of the other rows keeps it at its saved index,
+ * and leaves it out if it had none.
  */
-export function orderAfterDrag(dragged: readonly number[], saved: readonly number[]): number[] {
+export function orderAfterDrag(
+  dragged: readonly number[],
+  saved: readonly number[],
+  runningTaskNumber: number | null = null,
+): number[] {
   const draggedSet = new Set(dragged);
   const notLoaded = saved.filter((number) => !draggedSet.has(number));
-  return [...dragged, ...notLoaded].slice(0, MAX_TASK_PRIORITIES);
+  const order = [...dragged, ...notLoaded].filter((number) => number !== runningTaskNumber);
+  const savedIndex = runningTaskNumber === null ? -1 : saved.indexOf(runningTaskNumber);
+  if (savedIndex !== -1) order.splice(savedIndex, 0, runningTaskNumber!);
+  return order.slice(0, MAX_TASK_PRIORITIES);
 }
 
 /** The person's saved order, task numbers most important first. Empty while loading. */
@@ -31,8 +43,14 @@ export function useMyPriorities({ enabled = true }: { enabled?: boolean } = {}):
   return query.data?.taskNumbers ?? NO_PRIORITIES;
 }
 
-/** Saves the order after a drag on the priority number (`dragged`: the rows as now shown). */
-export function useSaveMyPriorities(): (dragged: readonly number[]) => void {
+/**
+ * Saves the order after a drag on the priority number (`dragged`: the rows as now shown;
+ * `runningTaskNumber`: the task shown first because its play runs, see `orderAfterDrag`).
+ */
+export function useSaveMyPriorities(): (
+  dragged: readonly number[],
+  runningTaskNumber?: number | null,
+) => void {
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationKey: SAVE_KEY,
@@ -51,9 +69,10 @@ export function useSaveMyPriorities(): (dragged: readonly number[]) => void {
     },
   });
 
-  return (dragged) => {
+  return (dragged, runningTaskNumber = null) => {
     const previous = queryClient.getQueryData<MyTaskPrioritiesResponse>(euKeys.priorities);
-    const order = orderAfterDrag(dragged, previous?.taskNumbers ?? NO_PRIORITIES);
+    const saved = previous?.taskNumbers ?? NO_PRIORITIES;
+    const order = orderAfterDrag(dragged, saved, runningTaskNumber);
     // A read still on its way would bring back the order from before the drag.
     void queryClient.cancelQueries({ queryKey: euKeys.priorities });
     // Set before the save starts, so the row lands where it was dropped without a flicker.

@@ -23,7 +23,7 @@ import { useMyPriorities, useSaveMyPriorities } from './myPriorities.js';
 import { taskCountsOf } from './taskCounts.js';
 import { useTaskTimes } from './taskTimes.js';
 import { useTimerActions } from '../time/useTimer.js';
-import { useRunningTaskNumber } from './timeData.js';
+import { useListRunningTaskNumber } from './timeData.js';
 import { boardsQuery, projectsQuery, taskTypesQuery } from '../queries.js';
 import { deliveryStage } from '../task/stages.js';
 import { ListPicker, plainGroups } from './ListPicker.js';
@@ -108,13 +108,13 @@ export function TaskListView({
   const deliveredStageIds = new Set(
     tasks.filter((task) => task.isLocked).map((task) => task.stageId),
   );
-  // The play running is the person's own: it only leads their own list.
-  const runningTaskNumber = useRunningTaskNumber();
-  const shown =
-    sort === 'priority'
-      ? sortTasks(tasks, sort, priorities, isOwnProfile ? runningTaskNumber : null)
-      : tasks;
-  const rows = useRows(shown, today, deliveredStageIds);
+  // The play running is the person's own: it only leads their own list. A play or pause counts
+  // the moment it is pressed, so the row moves before a busy server answers (owner, 2026-12-09).
+  const timer = useTimerActions();
+  const runningTaskNumber = useListRunningTaskNumber(timer);
+  const leadingTaskNumber = isOwnProfile ? runningTaskNumber : null;
+  const shown = sort === 'priority' ? sortTasks(tasks, sort, priorities, leadingTaskNumber) : tasks;
+  const rows = useRows(shown, today, deliveredStageIds, timer, runningTaskNumber);
   const sortable = isOwnProfile && tab === 'mine' && sort === 'priority';
 
   const screenFields: ScreenFilter[] = [
@@ -202,7 +202,7 @@ export function TaskListView({
         rows={rows}
         ranked={isOwnProfile && tab === 'mine'}
         sortable={sortable}
-        onReorder={saveMyPriorities}
+        onReorder={(dragged) => saveMyPriorities(dragged, leadingTaskNumber)}
       />
       {page.isError && (
         <p className="error-text" role="alert">
@@ -228,6 +228,8 @@ function useRows(
   tasks: TaskResponse[],
   today: string,
   deliveredStageIds: ReadonlySet<string>,
+  timer: ReturnType<typeof useTimerActions>,
+  running: number | null,
 ): RowData[] {
   const types = useQuery(taskTypesQuery).data ?? [];
   const projects = useQuery(projectsQuery).data ?? [];
@@ -235,8 +237,6 @@ function useRows(
   const details = useBoardDetails([...new Set(tasks.map((task) => task.boardId))]);
   const times = useTaskTimes(tasks);
   const pendingCounts = usePendingTaskCounts();
-  const running = useRunningTaskNumber();
-  const timer = useTimerActions();
   const deliver = useDeliverTask();
 
   return tasks.map((task) => {

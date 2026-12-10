@@ -36,6 +36,23 @@ export function useRefreshTime(): (writtenTaskNumbers: readonly number[]) => Pro
   };
 }
 
+/** A play or pause the person pressed whose answer, and the timer read after it, are on their way. */
+export type PendingTimer = { action: 'start' | 'pause'; taskNumber: number };
+
+/**
+ * The task whose play runs as the person last asked: `fromServer` (the running timer as last read)
+ * changed by the play or pause still on its way. Lists show this at once, so a press moves its row
+ * before a busy server answers (owner, 2026-12-09); the timer read after the answer confirms it.
+ */
+export function runningTaskAsAsked(
+  fromServer: number | null,
+  pending: PendingTimer | null,
+): number | null {
+  if (pending === null) return fromServer;
+  if (pending.action === 'start') return pending.taskNumber;
+  return fromServer === pending.taskNumber ? null : fromServer;
+}
+
 /** Play and pause on a task, for the person signed in. */
 export function useTimerActions() {
   const refreshTime = useRefreshTime();
@@ -51,10 +68,18 @@ export function useTimerActions() {
     onSettled: refreshAfterTimer,
   });
   const pause = useMutation({ mutationFn: api.pauseTimer, onSettled: refreshAfterTimer });
+  // Pending until the time read after it has come back (onSettled waits for it), so the change
+  // stays on screen until the server's own figures replace it.
+  const pending: PendingTimer[] = [];
+  if (start.isPending) pending.push({ action: 'start', taskNumber: start.variables });
+  if (pause.isPending) pending.push({ action: 'pause', taskNumber: pause.variables });
+  // Both on their way (play, then pause at once): the one pressed last is what the person wants.
+  if (pending.length === 2 && pause.submittedAt < start.submittedAt) pending.reverse();
   return {
     start: (taskNumber: number) => start.mutate(taskNumber),
     pause: (taskNumber: number) => pause.mutate(taskNumber),
     isPending: start.isPending || pause.isPending,
+    pending: pending.at(-1) ?? null,
     error: start.error ?? pause.error,
   };
 }

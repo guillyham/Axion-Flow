@@ -78,6 +78,17 @@ describe('orderAfterDrag', () => {
     expect(orderAfterDrag([3, 1, 2], [1, 9, 2, 8])).toEqual([3, 1, 2, 9, 8]);
   });
 
+  // Play puts its task first and pause puts it back (owner, 2026-12-09): the saved order is the
+  // person's, so a drag made while a play runs leaves the running task where they had put it.
+  it('a drag while a task runs leaves that task in its saved place', () => {
+    // Shown: 5 first because its play runs; saved: 5 was third. The person drags 3 to the top.
+    expect(orderAfterDrag([5, 3, 1, 2], [1, 2, 5, 3], 5)).toEqual([3, 1, 5, 2]);
+  });
+
+  it('a running task the person never placed stays out of the saved order', () => {
+    expect(orderAfterDrag([9, 2, 1], [1, 2], 9)).toEqual([2, 1]);
+  });
+
   it('never holds more than the server takes', () => {
     const dragged = Array.from({ length: MAX_TASK_PRIORITIES }, (_, index) => index + 1);
     expect(orderAfterDrag(dragged, [100_000])).toHaveLength(MAX_TASK_PRIORITIES);

@@ -23,7 +23,7 @@ import {
   workScheduleQuery,
   timeOffQuery,
 } from '../queries.js';
-import { useRefreshTime } from '../time/useTimer.js';
+import { runningTaskAsAsked, useRefreshTime, type PendingTimer } from '../time/useTimer.js';
 import { weekDates } from './week.js';
 import { useDayJustifications } from './justifications.js';
 
@@ -144,6 +144,14 @@ export function minutesByTask(entries: readonly TimeEntryResponse[]): ReadonlyMa
 /** The task whose timer is counting now, if any (one per person, spec §15). */
 export function useRunningTaskNumber(): number | null {
   return useQuery(myTimerQuery).data?.running?.taskNumber ?? null;
+}
+
+/**
+ * The running task as Eu's list shows it: the play or pause `timer` has on its way counts already,
+ * so the row moves the moment it is pressed (time/useTimer.ts, `runningTaskAsAsked`).
+ */
+export function useListRunningTaskNumber(timer: { pending: PendingTimer | null }): number | null {
+  return runningTaskAsAsked(useRunningTaskNumber(), timer.pending);
 }
 
 /** The week ending on `lastDate` (`YYYY-MM-DD`): the goal and the days that have records. */
