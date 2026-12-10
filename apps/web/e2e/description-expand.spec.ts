@@ -199,7 +199,9 @@ const SIZES = [
 ] as const;
 
 for (const theme of ['dark', 'light'] as const) {
-  test(`the panel fills the window to a thin margin and the text its whole width, in ${theme}`, async ({ page }) => {
+  test(`the panel fills the window to a thin margin and the text its whole width, in ${theme}`, async ({
+    page,
+  }) => {
     await logIn(page, seed.userA);
     await page.request.patch('/api/v1/me/preferences', { data: { theme } });
     try {
