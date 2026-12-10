@@ -4,7 +4,7 @@
 // type and where it lives, play and time, estimate bar, stage,
 // due date, small counts and the ✓ that delivers it. The estimate is the task's own; the time
 // comes from its board (eu/taskTimes.ts) and the counts from eu/taskCounts.ts.
-import type { StageResponse, TaskResponse, TaskTypeResponse } from '@rr/shared';
+import type { StageResponse, TaskCardResponse, TaskTypeResponse } from '@rr/shared';
 import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core';
 import { Link } from '@tanstack/react-router';
 import type { CSSProperties, Ref } from 'react';
@@ -26,7 +26,7 @@ export type PriorityHandle = {
 };
 
 export type TaskRowProps = {
-  task: TaskResponse;
+  task: TaskCardResponse;
   position: number;
   /** Only "Tarefas para mim" ranks tasks; the other lists show the number dimmed. */
   ranked: boolean;
@@ -59,6 +59,7 @@ export function TaskRow(props: TaskRowProps) {
       role="listitem"
       ref={rowRef}
       className="eu-row"
+      data-task-number={task.number}
       data-running={isRunning || undefined}
       style={{ ...rowStyle, ...stripeStyle(type) }}
     >
@@ -115,7 +116,7 @@ export function TaskRow(props: TaskRowProps) {
   );
 }
 
-function PriorityNumber({ task, position, ranked, handle }: TaskRowProps) {
+function PriorityNumber({ task, position, ranked, handle, isRunning }: TaskRowProps) {
   const { t } = useTranslation();
   if (!ranked || !handle) {
     return (
@@ -133,7 +134,7 @@ function PriorityNumber({ task, position, ranked, handle }: TaskRowProps) {
         ref={handle.setActivatorRef}
         className="eu-priority"
         data-ranked
-        title={t('eu.priority', { position })}
+        title={isRunning ? t('eu.priorityRunning') : t('eu.priority', { position })}
         aria-label={t('eu.priorityMove', { number: task.number })}
         {...handle.attributes}
         {...handle.listeners}
@@ -175,7 +176,7 @@ function TimeCell({ task, time, isRunning, onTogglePlay }: TaskRowProps) {
 }
 
 // The estimate is read from the task itself, so it shows before the board's time arrives.
-function EstimateCell({ task, workedSeconds }: { task: TaskResponse; workedSeconds: number }) {
+function EstimateCell({ task, workedSeconds }: { task: TaskCardResponse; workedSeconds: number }) {
   const { t } = useTranslation();
   if (task.isOngoing) {
     return (

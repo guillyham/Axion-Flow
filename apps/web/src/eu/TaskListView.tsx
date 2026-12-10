@@ -4,7 +4,7 @@
 // Filters and ordering run in SQL: 30 tasks first, then 20 more on request. The view lives in the
 // address (euView.ts), so it is the same when the person comes back from a task.
 import { QuickFilters, type ScreenFilter } from '../components/QuickFilters.js';
-import type { BoardDetailResponse, TaskResponse } from '@rr/shared';
+import type { BoardDetailResponse, TaskCardResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Search, SortLines } from '../components/icons.js';
@@ -23,7 +23,7 @@ import { useMyPriorities, useSaveMyPriorities } from './myPriorities.js';
 import { taskCountsOf } from './taskCounts.js';
 import { useTaskTimes } from './taskTimes.js';
 import { useTimerActions } from '../time/useTimer.js';
-import { useRunningTaskNumber } from './timeData.js';
+import { useListRunningTaskNumber } from './timeData.js';
 import { boardsQuery, projectsQuery, taskTypesQuery } from '../queries.js';
 import { deliveryStage } from '../task/stages.js';
 import { ListPicker, plainGroups } from './ListPicker.js';
@@ -108,13 +108,13 @@ export function TaskListView({
   const deliveredStageIds = new Set(
     tasks.filter((task) => task.isLocked).map((task) => task.stageId),
   );
-  // The play running is the person's own: it only leads their own list.
-  const runningTaskNumber = useRunningTaskNumber();
-  const shown =
-    sort === 'priority'
-      ? sortTasks(tasks, sort, priorities, isOwnProfile ? runningTaskNumber : null)
-      : tasks;
-  const rows = useRows(shown, today, deliveredStageIds);
+  // The play running is the person's own: it only leads their own list. A play or pause counts
+  // the moment it is pressed, so the row moves before a busy server answers (owner, 2026-12-09).
+  const timer = useTimerActions();
+  const runningTaskNumber = useListRunningTaskNumber(timer);
+  const leadingTaskNumber = isOwnProfile ? runningTaskNumber : null;
+  const shown = sort === 'priority' ? sortTasks(tasks, sort, priorities, leadingTaskNumber) : tasks;
+  const rows = useRows(shown, today, deliveredStageIds, timer, runningTaskNumber);
   const sortable = isOwnProfile && tab === 'mine' && sort === 'priority';
 
   const screenFields: ScreenFilter[] = [
@@ -193,16 +193,21 @@ export function TaskListView({
     >
       <div className="eu-filters">
         <QuickFilters fields={screenFields} />
-        <span className="eu-filters__count">
-          {t(page.hasMore ? 'eu.countLoaded' : 'eu.count', { count: shown.length })}
-        </span>
+        {page.isLoading ? (
+          <span className="skeleton skeleton--count" aria-hidden="true" />
+        ) : (
+          <span className="eu-filters__count">
+            {t(page.hasMore ? 'eu.countLoaded' : 'eu.count', { count: shown.length })}
+          </span>
+        )}
       </div>
       <TaskList
         label={taskTabLabel(t, tab, personName)}
         rows={rows}
         ranked={isOwnProfile && tab === 'mine'}
         sortable={sortable}
-        onReorder={saveMyPriorities}
+        isLoading={page.isLoading}
+        onReorder={(dragged) => saveMyPriorities(dragged, leadingTaskNumber)}
       />
       {page.isError && (
         <p className="error-text" role="alert">
@@ -210,8 +215,8 @@ export function TaskListView({
         </p>
       )}
       {page.isLoading && (
-        <p className="eu-list__more" role="status">
-          {t('eu.deliveries.loading')}
+        <p className="visually-hidden" role="status">
+          {t('eu.loading')}
         </p>
       )}
       {page.hasMore && (
@@ -225,9 +230,11 @@ export function TaskListView({
 
 /** Everything a row shows, put together from the real data and the pending module. */
 function useRows(
-  tasks: TaskResponse[],
+  tasks: TaskCardResponse[],
   today: string,
   deliveredStageIds: ReadonlySet<string>,
+  timer: ReturnType<typeof useTimerActions>,
+  running: number | null,
 ): RowData[] {
   const types = useQuery(taskTypesQuery).data ?? [];
   const projects = useQuery(projectsQuery).data ?? [];
@@ -235,8 +242,6 @@ function useRows(
   const details = useBoardDetails([...new Set(tasks.map((task) => task.boardId))]);
   const times = useTaskTimes(tasks);
   const pendingCounts = usePendingTaskCounts();
-  const running = useRunningTaskNumber();
-  const timer = useTimerActions();
   const deliver = useDeliverTask();
 
   return tasks.map((task) => {
@@ -262,6 +267,6 @@ function useRows(
   });
 }
 
-function stageOf(board: BoardDetailResponse | undefined, task: TaskResponse) {
+function stageOf(board: BoardDetailResponse | undefined, task: TaskCardResponse) {
   return board?.stages.find((stage) => stage.id === task.stageId) ?? null;
 }

@@ -1374,6 +1374,11 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   que cada um cita. Com ele os Gráficos do sprint acham as tarefas que já passaram por um quadro
   sem ler todos os eventos da empresa. Não muda nada no que as planilhas leem. Criado em
   `0013_events_task_board_index.sql`.
+- `task_assignees_user_task_idx`, `task_followers_user_task_idx`, `tasks_id_stage_idx` e
+  `tasks_created_by_stage_idx`: índices (não colunas) com que o Eu acha as tarefas abertas de uma
+  pessoa (para mim, que criei, que sigo) sem ler do disco cada tarefa já entregue que ela teve.
+  Guardam a etapa ao lado do código da tarefa e do criador. Não mudam nada no que as planilhas
+  leem. Criados em `0010_eu_open_task_indexes.sql`.
 - `tasks.created_from_task_number`: o número da tarefa de onde esta foi criada. Fica quando
   aquela tarefa é apagada (`created_from_task_id` fica vazio). Aparece em `report_tasks`.
 - `tasks.entered_stage_at` (UTC): quando a tarefa entrou na etapa em que está (ao ser criada, ou

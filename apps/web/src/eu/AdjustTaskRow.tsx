@@ -1,7 +1,7 @@
 // One task in "Ajustar horas" (eu-adj.html): project, number and title, the change waiting to be
 // saved (with × to undo it), the hours it will have that day, + and −. Pressing + or − opens the
 // editor under it: the hours, the team and the stage the time belongs to.
-import type { TaskResponse } from '@rr/shared';
+import type { TaskCardResponse } from '@rr/shared';
 import { useTranslation } from 'react-i18next';
 import { AdjustEditor } from './AdjustEditor.js';
 import { addChange, withoutChange, type AdjustDraft } from './adjustDraft.js';
@@ -16,7 +16,7 @@ export function AdjustTaskRow({
   editingMode,
   onEdit,
 }: {
-  task: TaskResponse;
+  task: TaskCardResponse;
   projectName: string;
   /** Minutes the task already has that day. */
   counted: number;

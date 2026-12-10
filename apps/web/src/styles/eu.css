@@ -1377,3 +1377,18 @@ button.eu-list__more {
 button.eu-list__more:hover {
   color: var(--color-link);
 }
+
+/* ---------- Placeholder rows while a list loads (TaskListPlaceholders.tsx) ---------- */
+/* The list's own rows with grey bars (board.css .skeleton), so the list keeps its shape. */
+.eu-row--placeholder {
+  --stripe: var(--color-card-edge);
+  padding-left: 0;
+}
+
+.eu-row--placeholder .skeleton-stack {
+  padding-right: var(--space-8);
+}
+
+.eu-row--placeholder > .skeleton--line {
+  max-width: 90px;
+}

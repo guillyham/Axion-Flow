@@ -13,9 +13,12 @@ export function EuTabs({
   panelId,
   onChange,
   personName,
+  isCounting = false,
 }: {
   tab: EuTab;
   counts: Partial<Record<EuTab, number>>;
+  /** The counts are on their way: the task tabs show a grey count, never a 0 that is not true. */
+  isCounting?: boolean;
   panelId: string;
   onChange: (tab: EuTab) => void;
   /** Another person's page has task tabs only; Tempo belongs to the signed-in person. */
@@ -60,6 +63,11 @@ export function EuTabs({
             ? t(`eu.tab.${each}`)
             : taskTabLabel(t, each, personName)}
           {counts[each] !== undefined && <span className="eu-tabs__count">{counts[each]}</span>}
+          {isCounting && each !== 'time' && each !== 'automations' && (
+            <span className="eu-tabs__count" aria-hidden="true">
+              <span className="skeleton skeleton--count" />
+            </span>
+          )}
         </button>
       ))}
     </div>

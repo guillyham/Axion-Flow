@@ -71,6 +71,13 @@
       "when": 1796865600110,
       "tag": "0009_task_shares",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796865660110,
+      "tag": "0010_eu_open_task_indexes",
+      "breakpoints": true
     }
   ]
 }
