@@ -22,7 +22,7 @@ const task: TaskResponse = {
   description: null,
   assignees: [{ id: 'ana', name: 'Ana' }],
   createdFrom: null,
-  chain: { main: null, followups: [] },
+  chain: { main: null, followups: [], isEnabled: true },
   tags: [],
   commentCount: 0,
   estimateMinutes: null,

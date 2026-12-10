@@ -704,6 +704,8 @@ export const createTask = defineCommand({
       mainTaskId: null,
       estimateMinutes: input.estimateMinutes,
       isOngoing: input.isOngoing,
+      // Tarefas encadeadas start on (owner, 2026-12-10; chain-switch.ts).
+      isChainEnabled: true,
       createdAt: ctx.now,
       updatedAt: ctx.now,
     };

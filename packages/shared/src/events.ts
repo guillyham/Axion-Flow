@@ -1053,6 +1053,11 @@ export const eventPayloads = {
     round: z.number().int().min(2),
     items: z.array(chainItem),
   }),
+  /**
+   * Someone turned the main task's Tarefas encadeadas off or on (owner, 2026-12-10). Off, its
+   * delivery neither offers nor creates the chain's tasks; the steps stay as they were.
+   */
+  'task.chain_enabled_set': z.strictObject({ isEnabled: z.boolean() }),
   /** One person added to the task's assignees (create and edit emit one per person). */
   'task.assigned': z.strictObject({ userId: id }),
   /** One person taken off the task's assignees. */

@@ -17,6 +17,10 @@
 // Remover etapa) and "+ Adicionar etapa" closes the list. They change this task's chain only: the
 // steps a rule creates when a rule acts on the task, else the task's own chain. The task type and
 // the board's chain stay as they are; created steps are a record.
+//
+// The heading ends with the chain's switch (owner, 2026-12-10; ChainSwitch.tsx). Off, the steps stay
+// in view greyed out and out of reach, under a line saying delivering creates none of them; a
+// follow-up task shows its main task's switch that way, without the switch itself.
 import type {
   ChainFollowupResponse,
   ChainTaskResponse,
@@ -37,6 +41,7 @@ import { ChainItem, itemState, TaskName } from './ChainItem.js';
 import { offeredFollowupId } from './chainNext.js';
 import { ChainRuleItem } from './ChainRuleItem.js';
 import { ChainStepMenu } from './ChainStepMenu.js';
+import { ChainSwitch, useChainSwitch } from './ChainSwitch.js';
 import { stepMoves } from './chainStepEdits.js';
 import {
   chainSteps,
@@ -84,69 +89,84 @@ export function ChainPanel({ task, creatingFollowupId, onCreate }: Props) {
   // A step both chains have: the rule creates it, so only its Contínua (it moves with the chain).
   const ruleMenu = (planned: RuleCreatedRow, isInOwnChain = false) =>
     canEditPlanning ? ruleStepMenu(rule, planned, isInOwnChain) : null;
+  const chainSwitch = useChainSwitch(task);
 
   return (
-    <section className="chain" aria-labelledby={headingId}>
-      <h2 className="chain__heading" id={headingId}>
-        {t('chain.title')}
-        <span className="chain__hint">
-          {' · '}
-          {groups.length > 0 ? t('chain.hintPlanned') : t('chain.hint')}
-        </span>
-      </h2>
-      {groups.map((group) => (
-        <ChainDestination
-          key={group.automationId}
-          taskNumber={task.number}
-          sourceBoardId={task.boardId}
-          sourceProjectId={task.projectId}
-          sourceTitle={task.title}
-          group={group}
-          canEdit={canEditPlanning}
-          showsName={groups.length > 1}
-        />
-      ))}
-      {steps.length === 0 && <p className="chain__empty">{t('chain.none')}</p>}
-      {steps.length > 0 && (
-        <ol className="chain__list">
-          <MainItem task={task} main={main} plannedFrom={planning?.plannedFrom ?? null} />
-          {steps.map((step) =>
-            step.kind === 'own' ? (
-              <ChainFollowupItem
-                key={step.followup.id}
-                task={task}
-                followup={step.followup}
-                planned={step.planned}
-                canEditPlanning={canEditPlanning}
-                isNext={step.followup.id === nextFollowupId}
-                isCreating={creatingFollowupId === step.followup.id}
-                onCreate={() => onCreate(step.followup.id)}
-                menu={step.planned === null ? ownMenu(step.followup) : ruleMenu(step.planned, true)}
-              />
-            ) : (
-              <ChainRuleItem
-                key={`${step.planned.group.automationId}-${step.planned.row.typeId}`}
-                taskNumber={task.number}
-                planned={step.planned}
-                name={step.planned.row.typeName}
-                canEdit={canEditPlanning}
-                menu={ruleMenu(step.planned)}
-              />
-            ),
-          )}
-        </ol>
+    <section
+      className={chainSwitch.isOn ? 'chain' : 'chain chain--off'}
+      aria-labelledby={headingId}
+    >
+      <div className="chain__top">
+        <h2 className="chain__heading" id={headingId}>
+          {t('chain.title')}
+          <span className="chain__hint">
+            {' · '}
+            {groups.length > 0 ? t('chain.hintPlanned') : t('chain.hint')}
+          </span>
+        </h2>
+        {isMainTask && <ChainSwitch state={chainSwitch} canEdit={taskRights(task).canEdit} />}
+      </div>
+      {!chainSwitch.isOn && (
+        <p className="chain__off">{isMainTask ? t('chain.off') : t('chain.offOnMain')}</p>
       )}
-      {isMainTask && (
-        <AddStep
-          task={task}
-          groups={groups}
-          own={canEditOwn ? own : null}
-          rule={canEditPlanning ? rule : null}
-        />
-      )}
-      {groups.length > 0 && planning && (
-        <PlanningFoot planning={planning} createdByRule={createdByRule} />
-      )}
+      {/* Off, the steps stay in view as they are, greyed out and out of reach (inert). */}
+      <div className="chain__content" inert={!chainSwitch.isOn}>
+        {groups.map((group) => (
+          <ChainDestination
+            key={group.automationId}
+            taskNumber={task.number}
+            sourceBoardId={task.boardId}
+            sourceProjectId={task.projectId}
+            sourceTitle={task.title}
+            group={group}
+            canEdit={canEditPlanning}
+            showsName={groups.length > 1}
+          />
+        ))}
+        {steps.length === 0 && <p className="chain__empty">{t('chain.none')}</p>}
+        {steps.length > 0 && (
+          <ol className="chain__list">
+            <MainItem task={task} main={main} plannedFrom={planning?.plannedFrom ?? null} />
+            {steps.map((step) =>
+              step.kind === 'own' ? (
+                <ChainFollowupItem
+                  key={step.followup.id}
+                  task={task}
+                  followup={step.followup}
+                  planned={step.planned}
+                  canEditPlanning={canEditPlanning}
+                  isNext={step.followup.id === nextFollowupId}
+                  isCreating={creatingFollowupId === step.followup.id}
+                  onCreate={() => onCreate(step.followup.id)}
+                  menu={
+                    step.planned === null ? ownMenu(step.followup) : ruleMenu(step.planned, true)
+                  }
+                />
+              ) : (
+                <ChainRuleItem
+                  key={`${step.planned.group.automationId}-${step.planned.row.typeId}`}
+                  taskNumber={task.number}
+                  planned={step.planned}
+                  name={step.planned.row.typeName}
+                  canEdit={canEditPlanning}
+                  menu={ruleMenu(step.planned)}
+                />
+              ),
+            )}
+          </ol>
+        )}
+        {isMainTask && (
+          <AddStep
+            task={task}
+            groups={groups}
+            own={canEditOwn ? own : null}
+            rule={canEditPlanning ? rule : null}
+          />
+        )}
+        {groups.length > 0 && planning && (
+          <PlanningFoot planning={planning} createdByRule={createdByRule} />
+        )}
+      </div>
     </section>
   );
 }

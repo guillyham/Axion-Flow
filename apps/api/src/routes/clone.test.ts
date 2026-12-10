@@ -315,7 +315,7 @@ describe('cloning a task', () => {
     });
 
     expect(res.status).toBe(201);
-    expect(res.body.chain).toEqual({ main: null, followups: [] });
+    expect(res.body.chain).toEqual({ main: null, followups: [], isEnabled: true });
   });
 });
 

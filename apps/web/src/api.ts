@@ -485,6 +485,9 @@ export const api = {
   /** The main task's steps still to be created, in order (Tarefas encadeadas). */
   setChainSteps: (number: number, steps: { typeId: string; isOngoing: boolean }[]) =>
     request<void>('PUT', `/tasks/${number}/chain-steps`, { steps }),
+  /** Tarefas encadeadas on or off on the main task: off, its delivery offers and creates none. */
+  setChainEnabled: (number: number, isEnabled: boolean) =>
+    request<void>('PUT', `/tasks/${number}/chain-enabled`, { isEnabled }),
   /** The person planning picked for one row; null leaves it to nobody yet. */
   setPlannedAssignee: (number: number, taskTypeId: string, userId: string | null) =>
     request<TaskPlanningResponse>(

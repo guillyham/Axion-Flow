@@ -99,8 +99,13 @@ export type RuleToEvaluate = { id?: string } & Pick<
   | 'missingEstimatePolicy'
 >;
 
-/** Whether the task is one the rule acts on: on the rule's board, of its type when it has one. */
+/**
+ * Whether the task is one the rule acts on: on the rule's board, of its type when it has one, with
+ * its Tarefas encadeadas on. Switched off on the task, the rule creates nothing from it: the task
+ * it would create is the first step of the task's chain (owner, 2026-12-10; chain-switch.ts).
+ */
 function conditionsMatch(rule: RuleToEvaluate, task: TaskRow): boolean {
+  if (!task.isChainEnabled) return false;
   if (task.boardId.toUpperCase() !== rule.boardId.toUpperCase()) return false;
   if (rule.taskTypeId === null) return true;
   return task.typeId !== null && task.typeId.toUpperCase() === rule.taskTypeId.toUpperCase();

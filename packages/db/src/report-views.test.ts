@@ -663,6 +663,17 @@ describe('report_tasks', () => {
     });
   });
 
+  test('says whether the task’s Tarefas encadeadas are on, the default, or switched off', async () => {
+    await db.update(tasks).set({ isChainEnabled: false }).where(eq(tasks.id, ids.logo));
+    try {
+      const rows = await viewRows('report_tasks', 'ORDER BY task_number');
+
+      expect(rows.map((row) => row.is_chain_enabled)).toEqual(['Não', 'Sim']);
+    } finally {
+      await db.update(tasks).set({ isChainEnabled: true }).where(eq(tasks.id, ids.logo));
+    }
+  });
+
   test('shows times in the company time zone, daylight saving time included', async () => {
     const [logo, review] = await viewRows('report_tasks', 'ORDER BY task_number');
 

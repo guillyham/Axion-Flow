@@ -383,6 +383,8 @@ export function logSentence(entry: TaskLogEntryResponse, context: LogContext): L
       return chainChanged(stepsOfTypeIds(data.before), stepsOfTypeIds(data.after), context);
     case 'task.chain_set':
       return chainChanged(stepsOfItems(data.before), stepsOfItems(data.after), context);
+    case 'task.chain_enabled_set':
+      return { key: data.isEnabled === true ? 'chainEnabled' : 'chainDisabled' };
     case 'task.planned_target_set':
       return plannedTargetSet(data);
     case 'task.planned_project_set':

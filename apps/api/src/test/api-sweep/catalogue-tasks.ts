@@ -142,6 +142,15 @@ export const taskRoutes: RouteCase[] = [
     outcomes('204 204 403 404 403 404'),
   ),
   route(
+    'PUT /api/v1/tasks/:number/chain-enabled',
+    [api('routes/chain-switch.test.ts')],
+    async (w) => ({
+      url: `/tasks/${(await w.make.taskWithFollowup()).number}/chain-enabled`,
+      payload: { isEnabled: false },
+    }),
+    outcomes('204 204 403 404 403 404'),
+  ),
+  route(
     'POST /api/v1/followups/:id/create',
     [api('routes/followups.test.ts')],
     async (w) => ({ url: `/followups/${(await w.make.taskWithFollowup()).followupId}/create` }),
