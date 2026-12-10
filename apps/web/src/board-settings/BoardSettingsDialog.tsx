@@ -21,6 +21,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BoardDetailResponse } from '@rr/shared';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { ApiError } from '../api.js';
 import { AutomationsPanel } from '../automations/AutomationsPanel.js';
 import { DiscardRulesDialog } from '../automations/DiscardRulesDialog.js';
@@ -144,7 +145,7 @@ function Content({
       </p>
     );
   } else if (!board) {
-    message = <p className="notice">{t('app.loading')}</p>;
+    message = <LoadingPlaceholder />;
   } else if (boardSettingsTabs(board).length === 0) {
     message = <p className="automations__notice">{t('boardSettings.adminsOnly')}</p>;
   }

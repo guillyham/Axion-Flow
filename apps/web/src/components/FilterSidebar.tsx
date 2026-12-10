@@ -21,6 +21,7 @@ import {
   type DateWindow,
   type ListField,
 } from '../board/filters.js';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { filterChoices, saveView, savedViews } from '../pending/board.js';
 import { FilterField, type FilterChoice } from './FilterField.js';
 import { ChevronDownSmall, Close, FilterLines } from './icons.js';
@@ -133,11 +134,7 @@ export function FilterSidebar({
       onClear={onClear ?? (() => onChange(NO_FILTERS))}
       top={
         <>
-          {loadingChoices && (
-            <p className="notice" role="status">
-              {t('app.loading')}
-            </p>
-          )}
+          {loadingChoices && <LoadingPlaceholder rows={2} />}
           {choicesError && (
             <p className="error-text" role="alert">
               {t('filters.lookupFailed')}{' '}

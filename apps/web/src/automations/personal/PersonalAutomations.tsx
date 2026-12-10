@@ -6,6 +6,7 @@ import type { PersonalAutomationBody, PersonalAutomationResponse } from '@rr/sha
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../../components/LoadingPlaceholder.js';
 import { api } from '../../api.js';
 import { keys } from '../../queries.js';
 import { DiscardRulesDialog } from '../DiscardRulesDialog.js';
@@ -68,7 +69,13 @@ export function PersonalAutomations({ meId }: { meId: string }) {
   const selectedRule =
     selection.kind === 'rule' ? rules.find((rule) => rule.id === selection.id) : undefined;
 
-  if (query.isPending) return <p className="personal-automations__loading">{t('app.loading')}</p>;
+  if (query.isPending) {
+    return (
+      <div className="personal-automations__loading">
+        <LoadingPlaceholder />
+      </div>
+    );
+  }
   return (
     <div className="personal-automations">
       {query.error && (

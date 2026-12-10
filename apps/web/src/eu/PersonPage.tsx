@@ -4,6 +4,7 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder, PlaceholderText } from '../components/LoadingPlaceholder.js';
 import { ApiError } from '../api.js';
 import { AppShell } from '../components/AppShell.js';
 import { meQuery, userQuery } from '../queries.js';
@@ -54,12 +55,19 @@ export function PersonPage() {
   return (
     <AppShell me={me}>
       <main className="page page--padded">
-        <p
-          className={person.isError ? 'error-text' : 'notice'}
-          role={person.isError ? 'alert' : 'status'}
-        >
-          {t(person.isError ? 'app.error' : 'app.loading')}
-        </p>
+        {person.isError ? (
+          <p className="error-text" role="alert">
+            {t('app.error')}
+          </p>
+        ) : (
+          <>
+            {/* The person's name and their list, in placeholders while they come. */}
+            <h1 className="page-title">
+              <PlaceholderText width="wide" />
+            </h1>
+            <LoadingPlaceholder rows={6} />
+          </>
+        )}
       </main>
     </AppShell>
   );

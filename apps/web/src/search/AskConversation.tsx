@@ -10,6 +10,7 @@ import { useInfiniteQuery, type InfiniteData } from '@tanstack/react-query';
 import { Component, useEffect, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { api } from '../api.js';
 import type { AskTurn } from '../assistant/AssistantProvider.js';
 import { AskAnswer } from './AskAnswer.js';
@@ -165,7 +166,7 @@ function Question({
   return (
     <div className="ask-history__turn">
       <p className="ask-history__question">{turn.text}</p>
-      {result.isPending && <p role="status">{t('app.loading')}</p>}
+      {result.isPending && <LoadingPlaceholder rows={3} />}
       {result.error instanceof UnreadableAnswer && <p role="status">{t('ask.unsupported')}</p>}
       {result.isError && !(result.error instanceof UnreadableAnswer) && (
         <p role="alert">

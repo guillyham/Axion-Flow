@@ -4,6 +4,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { formatHoursClock } from '../time/durationText.js';
 import { taskDailyTimeQuery } from '../queries.js';
 import { useNow } from '../time/useTimer.js';
@@ -29,11 +30,7 @@ export function DailyTimeHistory({ taskNumber }: { taskNumber: number }) {
         {t('adjustTime.daily.title')}
       </h3>
       <p className="adjust-time__daily-note">{t('adjustTime.daily.scope')}</p>
-      {query.isPending && (
-        <p className="adjust-time__empty" role="status">
-          {t('app.loading')}
-        </p>
-      )}
+      {query.isPending && <LoadingPlaceholder rows={3} />}
       {query.isError && (
         <p className="error-text" role="alert">
           {t('adjustTime.daily.failed')}

@@ -5,6 +5,7 @@
 // name.
 import { mayReopenTask, type BoardDetailResponse, type TaskResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
+import { PlaceholderText } from '../components/LoadingPlaceholder.js';
 import { meQuery } from '../queries.js';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronLeft, ChevronRight } from '../components/icons.js';
@@ -107,7 +108,9 @@ function Stepper({
           onClick={() => menu.setOpen(!menu.open)}
         >
           <span className="stage-dot" data-behaviour={current?.timeBehaviour} aria-hidden="true" />
-          <span className="stage-stepper__name">{currentName}</span>
+          <span className="stage-stepper__name">
+            {current ? current.name : <PlaceholderText width="narrow" />}
+          </span>
           <ChevronDown size={14} />
         </button>
         <button

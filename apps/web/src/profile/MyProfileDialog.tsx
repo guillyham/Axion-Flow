@@ -17,6 +17,7 @@ import type { MyProfileResponse } from '@rr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { api, type Me } from '../api.js';
 import { TabList } from '../components/TabList.js';
 import { useModal } from '../components/useModal.js';
@@ -66,9 +67,15 @@ export function MyProfileDialog({ onClose }: { onClose: () => void }) {
       {profile.data ? (
         <ProfileForm saved={profile.data} onDone={onClose} />
       ) : (
-        <p className="modal__body notice" role="status">
-          {profile.isError ? profile.error.message : t('profile.loading')}
-        </p>
+        <div className="modal__body">
+          {profile.isError ? (
+            <p className="error-text" role="alert">
+              {profile.error.message}
+            </p>
+          ) : (
+            <LoadingPlaceholder rows={5} />
+          )}
+        </div>
       )}
     </dialog>
   );

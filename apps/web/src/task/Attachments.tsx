@@ -7,6 +7,7 @@ import { isImageContentType } from '@rr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import type { Me } from '../api.js';
 import { api } from '../api.js';
 import { Download, Paperclip } from '../components/icons.js';
@@ -45,7 +46,7 @@ export function Attachments({ task, me, onShowComments }: Props) {
           {uploads.problem}
         </p>
       )}
-      {files.isPending && <p className="notice">{t('app.loading')}</p>}
+      {files.isPending && <LoadingPlaceholder rows={2} />}
       {files.isError && (
         <p className="error-text" role="alert">
           {t('app.error')}

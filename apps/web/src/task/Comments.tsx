@@ -6,6 +6,7 @@
 import type { AttachmentResponse, CommentResponse, TaskResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import type { Me } from '../api.js';
 import { ChainLink, Paperclip } from '../components/icons.js';
 import { taskAttachmentsQuery, taskCommentsQuery } from '../queries.js';
@@ -30,7 +31,7 @@ export function Comments({ task, me, people }: Props) {
       <div className="comments__scroll">
         <div className="comments__inner">
           <p className="comments__note">{t('comments.note')}</p>
-          {comments.isPending && <p className="notice">{t('app.loading')}</p>}
+          {comments.isPending && <LoadingPlaceholder rows={3} />}
           {comments.isError && (
             <p className="error-text" role="alert">
               {t('app.error')}

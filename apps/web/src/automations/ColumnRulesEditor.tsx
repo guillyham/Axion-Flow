@@ -12,6 +12,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { api } from '../api.js';
 import { boardColumnRulesQuery, keys } from '../queries.js';
 import { draftOf, emptyDraft, type ColumnRuleDraft } from './columnRuleDraft.js';
@@ -46,7 +47,7 @@ export function ColumnRulesEditor({
       </p>
     );
   }
-  if (!rules.data) return <p className="notice">{t('app.loading')}</p>;
+  if (!rules.data) return <LoadingPlaceholder />;
   return (
     <ColumnRules board={board} types={types} saved={rules.data} onUnsavedChange={onUnsavedChange} />
   );

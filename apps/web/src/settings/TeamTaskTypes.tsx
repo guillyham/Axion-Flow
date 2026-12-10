@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
 import { keys, taskTypesQuery, teamTaskTypesQuery } from '../queries.js';
 import { useModal } from '../components/useModal.js';
+import { TabState } from './TabState.js';
 export function TeamTaskTypes({ team }: { team: TeamResponse }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -40,7 +41,8 @@ function TeamTypesDialog({ team, onClose }: { team: TeamResponse; onClose: () =>
         />
       ) : (
         <div className="modal__body">
-          <p>{saved.isError || types.isError ? t('app.error') : t('app.loading')}</p>
+          {/* Placeholder rows where the types will be while they come, as in the panel. */}
+          <TabState error={saved.error ?? types.error} rows={3} />
           <button type="button" className="button" onClick={onClose}>
             {t('dialog.close')}
           </button>

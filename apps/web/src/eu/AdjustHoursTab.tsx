@@ -1,5 +1,6 @@
 // "Ajustar horas" (eu-adj.html, spec §24): the person's tasks, filterable and searchable, each with
 // the hours it has that day, + and − to add or take hours, and the change waiting to be saved.
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { QuickFilters, type ScreenFilter } from '../components/QuickFilters.js';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -139,7 +140,7 @@ export function AdjustHoursTab({
           {!page.isLoading && shown.length === 0 && (
             <p className="eu-adjust-hours__empty">{t('eu.adjust.noTasks')}</p>
           )}
-          {page.isLoading && <p role="status">{t('app.loading')}</p>}
+          {page.isLoading && <LoadingPlaceholder />}
           {page.isError && (
             <p role="alert" className="error-text">
               {t('app.error')}

@@ -24,6 +24,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { SelectField, type SelectChoice } from './SelectField.js';
 import { useModal } from './useModal.js';
 import { api } from '../api.js';
@@ -142,9 +143,7 @@ function ReopenDialog({
                 ? t('reopen.explanation', { from: request.fromStageName })
                 : t('reopen.explanationTo', { from: request.fromStageName, to: toName })}
           </p>
-          {request.checkBoard && options === null && !error && (
-            <p role="status">{t('app.loading')}</p>
-          )}
+          {request.checkBoard && options === null && !error && <LoadingPlaceholder rows={2} />}
           {error && (
             <p role="alert" className="error-text">
               {error}

@@ -13,7 +13,6 @@ import { pickable } from './listFilter.js';
 import { AddForm, RowEditor } from './SettingsForms.js';
 import { SettingsList } from './SettingsList.js';
 import { SettingsRow } from './SettingsRow.js';
-import { TabState } from './TabState.js';
 import { useListSave } from './useListSave.js';
 
 // The Clientes tab counts each client's projects.
@@ -25,16 +24,17 @@ export function ProjectsTab() {
   const { t } = useTranslation();
   const projects = useQuery(projectsQuery);
   const clients = useQuery(clientsQuery);
-  if (!projects.data || !clients.data) return <TabState error={projects.error ?? clients.error} />;
-  const clientName = new Map(clients.data.map((client) => [client.id, client.name]));
+  // The rows and the new project's form name the clients, so they wait for both lists.
   const allClients = clients.data;
+  const clientName = new Map((allClients ?? []).map((client) => [client.id, client.name]));
 
   return (
     <SettingsList
       title={t('settings.tabs.projects')}
       hint={t('settings.projects.hint')}
-      addForm={<NewProjectForm clients={allClients} />}
-      items={projects.data}
+      addForm={allClients && <NewProjectForm clients={allClients} />}
+      items={allClients ? projects.data : undefined}
+      loadError={projects.error ?? clients.error}
       isArchived={(project) => project.isClosed}
       searchText={(project) => [project.name, clientName.get(project.clientId) ?? null]}
       emptyText={t('settings.projects.empty')}
@@ -47,7 +47,7 @@ export function ProjectsTab() {
           setArchived={(isClosed) => api.updateProject(project.id, { isClosed })}
           refresh={REFRESH}
           renderEditor={(close) => (
-            <ProjectEditor project={project} clients={allClients} onDone={close} />
+            <ProjectEditor project={project} clients={allClients ?? []} onDone={close} />
           )}
         />
       )}

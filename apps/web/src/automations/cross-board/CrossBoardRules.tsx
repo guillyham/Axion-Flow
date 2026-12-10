@@ -13,6 +13,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../../components/LoadingPlaceholder.js';
 import { api } from '../../api.js';
 import { newestNumberFirst, numberedNameStems } from '../../components/boardOrder.js';
 import { boardAutomationsQuery, boardsQuery, keys } from '../../queries.js';
@@ -100,7 +101,7 @@ export function CrossBoardRules({
   const selectedRule =
     selection.kind === 'rule' ? rules.find((rule) => rule.id === selection.id) : undefined;
 
-  if (query.isPending) return <p className="notice">{t('app.loading')}</p>;
+  if (query.isPending) return <LoadingPlaceholder />;
   return (
     <div className="cross-board">
       {query.error && (

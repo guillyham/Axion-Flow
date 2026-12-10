@@ -21,6 +21,7 @@ import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { PlaceholderText } from '../components/LoadingPlaceholder.js';
 import type { Me } from '../api.js';
 import { closeTaskTab, nextAfterClose, usePreferences } from '../preferences.js';
 import { boardQuery, keys, myTimerQuery, taskQuery, taskTypesQuery } from '../queries.js';
@@ -74,7 +75,9 @@ function BoardTab({ boardId, current }: { boardId: string; current: boolean }) {
         aria-current={current ? 'page' : undefined}
       >
         <BoardIcon />
-        <span className="board-tab__name">{board.data?.name ?? t('app.loading')}</span>
+        <span className="board-tab__name">
+          {board.data?.name ?? <PlaceholderText width="narrow" />}
+        </span>
       </Link>
       <span className="board-tab__separator" aria-hidden="true" />
       <button
@@ -111,7 +114,6 @@ function TimerDot({ timer }: { timer: TimerState }) {
  * one follows the title (tab-dark.html); in the list of all tabs the dot always follows the title.
  */
 function TabLabel({ number, inList = false }: { number: number; inList?: boolean }) {
-  const { t } = useTranslation();
   const task = useQuery(taskQuery(number));
   const types = useQuery(taskTypesQuery);
   const type = types.data?.find((item) => item.id === task.data?.typeId) ?? null;
@@ -126,7 +128,9 @@ function TabLabel({ number, inList = false }: { number: number; inList?: boolean
         <span className="task-tab__mark" aria-hidden="true" style={stripeStyle(type)} />
       )}
       <span className="task-tab__number">#{number}</span>{' '}
-      <span className="task-tab__title">{task.data?.title ?? t('app.loading')}</span>
+      <span className="task-tab__title">
+        {task.data?.title ?? <PlaceholderText width="narrow" />}
+      </span>
       {!dotFirst && <TimerDot timer={timer} />}
     </>
   );

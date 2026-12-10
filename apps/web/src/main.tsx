@@ -10,6 +10,7 @@ import { createAppQueryClient } from './queryClient.js';
 import { createAppRouter } from './router.js';
 import './styles/tokens.css';
 import './styles/app.css';
+import './styles/placeholders.css';
 import './styles/task.css';
 import './styles/mini-windows.css';
 import './styles/task-time.css';

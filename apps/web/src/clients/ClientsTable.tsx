@@ -1,9 +1,11 @@
 // The table of Todos os clientes: one row per client, the columns the person chose (the eye;
 // a default set until they choose), every one sortable, the name a link to the client's projects, and the
-// client's ⋯. An inactive client's row is dimmed.
+// client's ⋯. An inactive client's row is dimmed. Until the clients come, the headings show over
+// placeholder rows (owner request 2026-12-10).
 import { clientSortKeys, type ClientSortKey, type ClientSummaryResponse } from '@rr/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { PlaceholderTableRows } from '../components/LoadingPlaceholder.js';
 import { ActivityCell } from '../lists/Bars.js';
 import { SortableHeader, type SortState } from '../lists/SortableHeader.js';
 import { isTotalColumn, TotalCell } from '../lists/TotalCell.js';
@@ -20,7 +22,8 @@ export function ClientsTable({
   sort,
   onSort,
 }: {
-  clients: readonly ClientSummaryResponse[];
+  /** The page's clients; undefined while they come. */
+  clients: readonly ClientSummaryResponse[] | undefined;
   /** The chosen columns besides the name. */
   shown: readonly ClientSortKey[];
   sort: SortState<ClientSortKey>;
@@ -30,7 +33,7 @@ export function ClientsTable({
   const columns = CLIENT_COLUMNS.filter((column) => column === 'name' || shown.includes(column));
   return (
     <div className="list-table-scroll">
-      <table className="list-table clients-table">
+      <table className="list-table clients-table" aria-busy={clients === undefined}>
         <thead>
           <tr>
             {columns.map((column) => (
@@ -49,14 +52,15 @@ export function ClientsTable({
           </tr>
         </thead>
         <tbody>
-          {clients.length === 0 && (
+          {clients === undefined && <PlaceholderTableRows columns={columns.length + 1} />}
+          {clients?.length === 0 && (
             <tr>
               <td colSpan={columns.length + 1} className="list-table__empty">
                 {t('clients.empty')}
               </td>
             </tr>
           )}
-          {clients.map((client) => (
+          {clients?.map((client) => (
             <tr
               key={client.id}
               className="list-table__row"

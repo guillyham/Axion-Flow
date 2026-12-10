@@ -98,15 +98,15 @@ export function ClientsScreen() {
               onChange={(columns) => update({ clientListColumns: columns }, { immediate: true })}
             />
           </div>
-          {list.isPending && <p className="notice">{t('clients.loading')}</p>}
           {list.isError && (
             <p className="error-text" role="alert">
               {t('app.error')}
             </p>
           )}
-          {page && (
+          {/* Its headings at once, over placeholder rows while the page comes. */}
+          {!list.isError && (
             <ClientsTable
-              clients={page.items}
+              clients={page?.items}
               shown={shown}
               sort={{ sort: view.sort, direction: view.direction }}
               onSort={(sort) => show(sort)}

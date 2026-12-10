@@ -24,7 +24,6 @@
 
 .personal-automations__loading {
   padding: var(--space-8);
-  color: var(--color-text-muted);
 }
 
 @media (max-width: 960px) {

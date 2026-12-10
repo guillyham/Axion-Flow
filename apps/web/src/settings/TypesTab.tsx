@@ -20,7 +20,6 @@ import { ColorField } from './ColorField.js';
 import { AddForm, RowEditor } from './SettingsForms.js';
 import { SettingsList } from './SettingsList.js';
 import { TypeRow } from './TypeRow.js';
-import { TabState } from './TabState.js';
 import { useListSave } from './useListSave.js';
 import { WorkKindField } from './WorkKindField.js';
 
@@ -38,13 +37,13 @@ function shortNameOf(text: string): string | null {
 export function TypesTab() {
   const { t } = useTranslation();
   const types = useQuery(taskTypesQuery);
-  if (!types.data) return <TabState error={types.error} />;
   return (
     <SettingsList
       title={t('settings.tabs.types')}
       hint={t('settings.types.hint')}
       addForm={<NewTypeForm />}
       items={types.data}
+      loadError={types.error}
       isArchived={(type) => type.isHidden}
       searchText={(type) => [type.name, type.shortName]}
       emptyText={t('settings.types.empty')}

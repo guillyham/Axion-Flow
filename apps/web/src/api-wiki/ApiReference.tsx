@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { SelectField } from '../components/SelectField.js';
 import { apiDocumentQuery } from './apiDocument.js';
 import { EndpointDetails } from './EndpointDetails.js';
@@ -75,7 +76,7 @@ export function ApiReference() {
           {t('apiWiki.clear')}
         </button>
       </div>
-      {document.isPending && <p role="status">{t('apiWiki.loading')}</p>}
+      {document.isPending && <LoadingPlaceholder rows={6} />}
       {document.isError && (
         <div role="alert">
           <p>{t('apiWiki.loadError')}</p>

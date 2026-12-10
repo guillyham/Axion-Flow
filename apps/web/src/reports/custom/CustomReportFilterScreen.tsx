@@ -12,6 +12,7 @@ import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder, PlaceholderText } from '../../components/LoadingPlaceholder.js';
 import { api, ApiError } from '../../api.js';
 import { AppShell } from '../../components/AppShell.js';
 import { Pencil } from '../../components/icons.js';
@@ -127,7 +128,7 @@ export function CustomReportFilterScreen({ reportId }: { reportId: string }) {
           </ol>
         </nav>
         <div className="reports__heading">
-          <h1 className="page-title">{report.data?.name ?? t('app.loading')}</h1>
+          <h1 className="page-title">{report.data?.name ?? <PlaceholderText width="wide" />}</h1>
           <Link
             className="button button--outline custom-report__icon-button"
             to="/relatorios/personalizados/$reportId/editar"
@@ -146,7 +147,7 @@ export function CustomReportFilterScreen({ reportId }: { reportId: string }) {
             {loadError.message}
           </p>
         ) : !report.data || !filters.data ? (
-          <p role="status">{t('app.loading')}</p>
+          <LoadingPlaceholder rows={4} />
         ) : (
           <FiltersAndResult
             report={report.data}
