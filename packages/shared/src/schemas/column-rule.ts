@@ -90,6 +90,16 @@ export const columnRuleListResponse = z.object({ items: z.array(columnRuleRespon
 export type ColumnRuleListResponse = z.infer<typeof columnRuleListResponse>;
 
 /**
+ * `GET /boards/:id/blocked-tasks`: the board's open tasks that miss a column rule ("Bloqueadas"),
+ * each with the rules it misses, and the board's rules, so a card can say what is missing.
+ */
+export const boardBlockedTasksResponse = z.object({
+  tasks: z.array(z.object({ taskId: z.string(), ruleIds: z.array(z.string()) })),
+  rules: z.array(columnRuleResponse),
+});
+export type BoardBlockedTasksResponse = z.infer<typeof boardBlockedTasksResponse>;
+
+/**
  * One unmet rule, as a refused move names it (`column_requirements_unmet`, details `unmet`): the
  * rule and what it asks for, so the client can say what is missing ("anexe um arquivo .sql").
  */

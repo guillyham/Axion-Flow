@@ -375,6 +375,7 @@ export type {
 export {
   automationCopyModes,
   automationCopyReport,
+  boardBlockedTasksResponse,
   columnRuleBody,
   columnRuleListResponse,
   columnRuleRequirementInput,
@@ -391,6 +392,7 @@ export {
 export type {
   AutomationCopyMode,
   AutomationCopyReport,
+  BoardBlockedTasksResponse,
   ColumnRequirementsUnmetDetails,
   ColumnRuleBody,
   ColumnRuleInput,

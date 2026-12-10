@@ -1,6 +1,5 @@
-// The board's data that has no backend yet: checklists, card alerts (blocked-column rules), the
-// timer's auto-pause reason, followers and reviewers as filters, saved views and the sprint
-// report. (Tags, clients, estimates and delivery dates now come from the API: TaskCardResponse and
+// The board's data that has no backend yet: checklists, the timer's auto-pause reason, followers
+// and reviewers as filters, saved views and the sprint report. (Tags, clients, estimates and delivery dates now come from the API: TaskCardResponse and
 // board/doneColumns.ts.)
 //
 // It arrives later from our own API, filled by the Runrun.it import. Connecting it means
@@ -9,9 +8,6 @@
 // control the Fluxo prototype has, empty, in its place. Nothing here is sample data, and nothing
 // is ever written to the database from here.
 import type { TaskCardResponse } from '@rr/shared';
-
-/** A board rule that holds the task where it is ("Não pode sair daqui: falta o Changelog"). */
-export type TaskAlert = { id: string; message: string };
 
 export type ChecklistProgress = { done: number; total: number };
 
@@ -37,11 +33,6 @@ export type SavedView = { id: string; name: string };
 
 export function taskChecklist(_task: TaskCardResponse): ChecklistProgress {
   return { done: 0, total: 0 };
-}
-
-/** The rules that block the task from leaving its column; the card's ⚠ counts them. */
-export function taskAlerts(_task: TaskCardResponse): readonly TaskAlert[] {
-  return [];
 }
 
 /** Why the task's timer stopped by itself ("você deu play na outra tarefa"), if it did. */

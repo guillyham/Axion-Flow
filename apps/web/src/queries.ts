@@ -17,6 +17,7 @@ import type {
 } from '@rr/shared';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { api } from './api.js';
+import { blockingRulesByTask } from './board/blockedTasks.js';
 import { withSidebarFilters } from './task-table/taskTableFilters.js';
 
 export const keys = {
@@ -35,7 +36,7 @@ export const keys = {
   /** The active people who see the board: who its tasks can be assigned to. */
   boardPeople: (id: string) => ['board', id, 'people'] as const,
   boardTasks: (id: string) => ['board', id, 'tasks'] as const,
-  boardBlockedCount: (id: string) => ['board', id, 'tasks', 'blocked-count'] as const,
+  boardBlockedTasks: (id: string) => ['board', id, 'tasks', 'blocked'] as const,
   /** Every loaded column of the board, whatever its order, filters or search. */
   boardColumns: (id: string) => ['board', id, 'tasks', 'column'] as const,
   column: (boardId: string, stageId: string, order: TaskListOrder, filters: TaskFilterParams) =>
@@ -161,8 +162,11 @@ export const userCapacityQuery = (id: string) =>
   queryOptions({ queryKey: keys.userCapacity(id), queryFn: () => api.userCapacity(id) });
 export const teamTaskTypesQuery = (id: string) =>
   queryOptions({ queryKey: ['team-task-types', id], queryFn: () => api.teamTaskTypes(id) });
-export const boardBlockedCountQuery = (id: string) =>
-  queryOptions({ queryKey: keys.boardBlockedCount(id), queryFn: () => api.boardBlockedCount(id) });
+export const boardBlockedTasksQuery = (id: string) =>
+  queryOptions({
+    queryKey: keys.boardBlockedTasks(id),
+    queryFn: async () => blockingRulesByTask(await api.boardBlockedTasks(id)),
+  });
 export const boardFavouritesQuery = queryOptions({
   queryKey: keys.boardFavourites,
   queryFn: api.boardFavourites,

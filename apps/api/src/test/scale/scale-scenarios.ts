@@ -459,7 +459,7 @@ export function boardOpenRequests(
   return [
     { method: 'GET', url: `/boards/${board}` },
     { method: 'GET', url: `/boards/${board}/task-counts` },
-    { method: 'GET', url: `/boards/${board}/blocked-task-count` },
+    { method: 'GET', url: `/boards/${board}/blocked-tasks` },
     { method: 'GET', url: `/boards/${board}/time` },
     ...(['backlog', 'doing', 'review'] as const).map((stage) => ({
       method: 'GET' as const,

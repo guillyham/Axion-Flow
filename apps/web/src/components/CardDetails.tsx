@@ -1,16 +1,21 @@
 // The parts of a card and a Backlog row past the basics (l-dark.html, blk-dark.html): the tag
-// chips with their "+N", the checklist and comment counts, the ⚠ alert badge, the lines under
-// the title ("Pausou sozinha: …", "Não pode sair daqui: …") and a row's "4h estimadas".
-// Tags and comments are real (TaskCardResponse.tags, .commentCount); the rest comes from
-// pending/board.ts, empty until it has a backend: ☑ 0/0, no alerts, no estimate. A count that is
-// zero is left out: "☑ 0/0" and "💬 0" only add noise to a card.
+// chips with their "+N", the checklist and comment counts, the ⚠ of a blocked task, the line under
+// the title ("Pausou sozinha: …") and a row's "4h estimadas".
+// Tags, comments and the ⚠ are real (TaskCardResponse.tags, .commentCount, the board's blocked
+// tasks); the rest comes from pending/board.ts, empty until it has a backend: ☑ 0/0, no estimate.
+// A count that is zero is left out: "☑ 0/0" and "💬 0" only add noise to a card.
+//
+// The prototype also writes "Não pode sair daqui: …" under the title of a blocked task. That line
+// would make the card taller as it becomes blocked, so the ⚠'s tooltip says it instead.
 import type { TaskCardResponse, TaskTagResponse } from '@rr/shared';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { blockedText } from '../board/blockedTasks.js';
+import { useTaskBlockingRules } from '../board/useBlockedTasks.js';
 import { formatShortHours } from '../time/durationText.js';
-import { taskAlerts, taskAutoPauseReason, taskChecklist } from '../pending/board.js';
+import { taskAutoPauseReason, taskChecklist } from '../pending/board.js';
 import { taskEstimateSeconds } from '../time/timeTotals.js';
-import { Checklist, CommentBubble, Lock, Tag, WarningSmall } from './icons.js';
+import { Checklist, CommentBubble, Tag, WarningSmall } from './icons.js';
 
 /** How many tags a card shows before "+N". */
 const MAX_TAGS = 2;
@@ -83,41 +88,30 @@ export function CardCounts({ task }: { task: TaskCardResponse }) {
   );
 }
 
-/** ⚠ N next to the date: the rules holding the task, listed in its name. */
+/**
+ * ⚠ N next to the date (blk-dark.html): the task misses N of the board's column rules, so it is
+ * one of the board's "Bloqueadas". Its name and tooltip say what it misses. Nothing otherwise.
+ */
 export function AlertBadge({ task }: { task: TaskCardResponse }) {
   const { t } = useTranslation();
-  const alerts = taskAlerts(task);
-  if (alerts.length === 0) return null;
-  const list = alerts.map((alert) => alert.message).join('; ');
-  const label = t('card.alerts', { count: alerts.length, list });
+  const rules = useTaskBlockingRules(task);
+  if (rules.length === 0) return null;
+  const label = blockedText(t, rules);
   return (
-    <span className="alert-badge" role="img" aria-label={label} title={list}>
+    <span className="alert-badge" role="img" aria-label={label} title={label}>
       <WarningSmall />
-      {alerts.length}
+      {rules.length}
     </span>
   );
 }
 
-/** The lines under a card's chips: why its timer stopped, and what keeps it in its column. */
+/** The line under a card's chips: why its timer stopped. */
 export function CardNotes({ task }: { task: TaskCardResponse }) {
   const { t } = useTranslation();
   const pausedBecause = taskAutoPauseReason(task);
-  const alerts = taskAlerts(task);
-  if (pausedBecause === null && alerts.length === 0) return null;
+  if (pausedBecause === null) return null;
   return (
-    <>
-      {pausedBecause !== null && (
-        <p className="card-note card-note--paused">
-          {t('card.autoPaused', { reason: pausedBecause })}
-        </p>
-      )}
-      {alerts.map((alert) => (
-        <p key={alert.id} className="card-note card-note--blocked">
-          <Lock />
-          {t('card.blocked', { reason: alert.message })}
-        </p>
-      ))}
-    </>
+    <p className="card-note card-note--paused">{t('card.autoPaused', { reason: pausedBecause })}</p>
   );
 }
 

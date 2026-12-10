@@ -56,7 +56,10 @@ const TRIES = 5;
 const QUICK_MS = 250;
 /** Every card's time on the board: one sum per task with time, 2,500 of them here. */
 const TIME_MS = 500;
-/** The ⚠'s count: it reads the description of every open task, 2,400 of them here. */
+/**
+ * The ⚠'s blocked tasks (the count, and since 2026-12-10 the list the cards' ⚠ read): each reads
+ * the description of every open task, 2,400 of them here.
+ */
 const BLOCKED_COUNT_MS = 1_000;
 /** The board's first requests together, the blocked count left out (it waits for them). */
 const WHOLE_BOARD_MS = 1_000;
@@ -393,6 +396,11 @@ describe.each(['admin', 'member'] as const)('opening a 5,000-task sprint as %s',
     await record(
       'GET /boards/:id/blocked-task-count',
       `/boards/${boardId}/blocked-task-count`,
+      BLOCKED_COUNT_MS,
+    );
+    await record(
+      'GET /boards/:id/blocked-tasks',
+      `/boards/${boardId}/blocked-tasks`,
       BLOCKED_COUNT_MS,
     );
     // For comparison only: the whole tasks the board asked for before 2026-12-09.
