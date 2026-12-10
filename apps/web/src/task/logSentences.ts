@@ -245,11 +245,73 @@ function boardRuleRan(data: Data): LogSentence {
   return { key: `boardRuleCreated${missing}`, values: { rule, number, board }, taskLink: number };
 }
 
-/** Planned hours for one of the tasks a board rule will create, set or cleared. */
+/**
+ * Planned hours for one of the tasks a board rule will create, set or cleared; or the step made
+ * Contínua (no hours), or no longer Contínua without hours (owner, 2026-12-10).
+ */
 function plannedEstimateSet(data: Data, context: LogContext): LogSentence {
   const type = context.typeName(text(data.taskTypeId));
-  if (typeof data.after !== 'number') return { key: 'plannedEstimateCleared', values: { type } };
-  return { key: 'plannedEstimateSet', values: { type, hours: formatDuration(data.after) } };
+  if (typeof data.after === 'number') {
+    return { key: 'plannedEstimateSet', values: { type, hours: formatDuration(data.after) } };
+  }
+  if (data.isOngoing === true) return { key: 'plannedStepOngoing', values: { type } };
+  if (data.wasOngoing === true) return { key: 'plannedStepNotOngoing', values: { type } };
+  return { key: 'plannedEstimateCleared', values: { type } };
+}
+
+/** A step of a chain as a Registro sentence compares it: its type and whether it is Contínua. */
+type ChainStepOfLog = { typeId: string; isOngoing: boolean };
+
+/** The chain items an event lists (`task.chain_set`), as steps. */
+function stepsOfItems(items: unknown): ChainStepOfLog[] {
+  if (!Array.isArray(items)) return [];
+  return items.map((item: Data) => ({
+    typeId: text(item.typeId),
+    isOngoing: item.isOngoing === true,
+  }));
+}
+
+/** The type ids an event lists (`task.planned_steps_set`), as steps. */
+function stepsOfTypeIds(typeIds: unknown): ChainStepOfLog[] {
+  if (!Array.isArray(typeIds)) return [];
+  return typeIds.map((typeId) => ({ typeId: text(typeId), isOngoing: false }));
+}
+
+/**
+ * What changed in a chain (owner, 2026-12-10: steps removed, added, moved or made Contínua on one
+ * task): one step added or removed, the new order, one step made Contínua or not, or else the whole
+ * new list.
+ */
+function chainChanged(
+  before: ChainStepOfLog[],
+  after: ChainStepOfLog[],
+  context: LogContext,
+): LogSentence {
+  const typesOf = (steps: ChainStepOfLog[]) => steps.map((step) => step.typeId.toUpperCase());
+  const beforeTypes = typesOf(before);
+  const afterTypes = typesOf(after);
+  const added = after.filter((step) => !beforeTypes.includes(step.typeId.toUpperCase()));
+  const removed = before.filter((step) => !afterTypes.includes(step.typeId.toUpperCase()));
+  const names = (steps: ChainStepOfLog[]) =>
+    steps.map((step) => context.typeName(step.typeId)).join(', ');
+
+  if (added.length === 1 && removed.length === 0) {
+    return { key: 'chainStepAdded', values: { type: context.typeName(added[0]!.typeId) } };
+  }
+  if (removed.length === 1 && added.length === 0) {
+    return { key: 'chainStepRemoved', values: { type: context.typeName(removed[0]!.typeId) } };
+  }
+  if (added.length === 0 && removed.length === 0) {
+    const flipped = after.find((step, index) => step.isOngoing !== before[index]?.isOngoing);
+    const isSameOrder = beforeTypes.every((typeId, index) => typeId === afterTypes[index]);
+    if (isSameOrder && flipped) {
+      const key = flipped.isOngoing ? 'chainStepOngoing' : 'chainStepNotOngoing';
+      return { key, values: { type: context.typeName(flipped.typeId) } };
+    }
+    return { key: 'chainStepsMoved', values: { steps: names(after) } };
+  }
+  if (after.length === 0) return { key: 'chainSetEmpty' };
+  return { key: 'chainSet', values: { steps: names(after) } };
 }
 
 /**
@@ -317,6 +379,10 @@ export function logSentence(entry: TaskLogEntryResponse, context: LogContext): L
       return boardRuleRan(data);
     case 'task.planned_estimate_set':
       return plannedEstimateSet(data, context);
+    case 'task.planned_steps_set':
+      return chainChanged(stepsOfTypeIds(data.before), stepsOfTypeIds(data.after), context);
+    case 'task.chain_set':
+      return chainChanged(stepsOfItems(data.before), stepsOfItems(data.after), context);
     case 'task.planned_target_set':
       return plannedTargetSet(data);
     case 'task.planned_project_set':

@@ -6,15 +6,18 @@
 // instead, so nothing counts twice.
 //
 // The rule's target is resolved as the rule itself resolves it today (board-automation-target.ts),
-// and a board chosen in the task's Planejamento stands in for it. Only tasks the viewer sees count,
+// and a board chosen in the task's Planejamento stands in for it. Steps removed or added on the
+// source task (owner, 2026-12-10) count as that task will create them. Only tasks the viewer sees count,
 // so nothing about a hidden board shows through the totals (as in person-load.ts).
 import {
   boardAutomationRuns,
   boardAutomations,
   boardStages,
   taskPlannedEstimates,
+  taskPlannedSteps,
   taskPlannedTargets,
   tasks,
+  taskTypes,
   visibleTasks,
   type Tx,
 } from '@rr/db';
@@ -68,13 +71,18 @@ export async function plannedRuleSteps(
     .from(boardAutomations)
     .where(and(eq(boardAutomations.companyId, companyId), eq(boardAutomations.isEnabled, true)));
   const steps: PlannedRuleStep[] = [];
+  const companyTypeNames = rules.length === 0 ? new Map() : await typeNamesOf(tx, companyId);
   for (const rule of rules) {
     const ruleTarget = await resolveTargetBoard(tx, companyId, rule, now);
     const namesByTarget = new Map<string, Map<string, string>>();
+    const changedOnTask = await stepsChangedByTask(tx, rule.id);
     for (const source of await sourcesOf(tx, viewer, rule)) {
       const targetBoardId = source.chosenBoardId ?? ruleTarget?.id ?? null;
       if (targetBoardId === null || source.minutes === null) continue;
-      const names = await typeNamesOn(tx, rule.createdTypeId, targetBoardId, namesByTarget);
+      const changed = changedOnTask.get(source.taskId.toUpperCase());
+      const names = changed
+        ? namesOfTypes(changed, companyTypeNames)
+        : await typeNamesOn(tx, rule.createdTypeId, targetBoardId, namesByTarget);
       const typeName = names.get(source.typeId.toUpperCase());
       if (typeName === undefined) continue;
       steps.push({
@@ -105,6 +113,37 @@ async function typeNamesOn(
   return names;
 }
 
+/** Every type name of the company, by type id (upper case). */
+async function typeNamesOf(tx: Tx, companyId: string): Promise<Map<string, string>> {
+  const rows = await tx
+    .select({ id: taskTypes.id, name: taskTypes.name })
+    .from(taskTypes)
+    .where(eq(taskTypes.companyId, companyId));
+  return new Map(rows.map((row) => [row.id.toUpperCase(), row.name]));
+}
+
+/** The names of just these types (upper-case ids), from the company's. */
+function namesOfTypes(typeIds: string[], companyTypeNames: Map<string, string>) {
+  return new Map(typeIds.map((typeId) => [typeId, companyTypeNames.get(typeId) ?? '']));
+}
+
+/**
+ * The tasks the rule creates from each source task whose steps were changed on it (its own task
+ * first), by source task id; upper-case ids. Sources not listed keep the target board's chain.
+ */
+async function stepsChangedByTask(tx: Tx, automationId: string): Promise<Map<string, string[]>> {
+  const rows = await tx
+    .select({ taskId: taskPlannedSteps.taskId, typeId: taskPlannedSteps.taskTypeId })
+    .from(taskPlannedSteps)
+    .where(eq(taskPlannedSteps.automationId, automationId));
+  const byTask = new Map<string, string[]>();
+  for (const row of rows) {
+    const taskId = row.taskId.toUpperCase();
+    byTask.set(taskId, [...(byTask.get(taskId) ?? []), row.typeId.toUpperCase()]);
+  }
+  return byTask;
+}
+
 /**
  * The planned hours of the rule's board tasks it acts on and has not created anything from yet,
  * with the board each chose in Planejamento. Aborted tasks will not be delivered, so they plan
@@ -117,6 +156,7 @@ async function sourcesOf(tx: Tx, viewer: Actor, rule: typeof boardAutomations.$i
       minutes: taskPlannedEstimates.estimateMinutes,
       plannedAssigneeId: taskPlannedEstimates.plannedAssigneeId,
       chosenBoardId: taskPlannedTargets.targetBoardId,
+      taskId: tasks.id,
       sourceNumber: tasks.number,
     })
     .from(taskPlannedEstimates)

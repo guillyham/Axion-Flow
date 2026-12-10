@@ -12,7 +12,9 @@
 // estimate and each chain step's duration taken from Planejamento. It is assigned to the person
 // Planejamento picked for it, and each chain step keeps its own person for when its task is
 // created; the rule's own "Responsáveis" is nobody, so a picked person always wins (owner,
-// 2026-12-03). Someone who may no longer be assigned on the target is left out. The run is logged once (`board_automation_runs`, unique
+// 2026-12-03). A step planned as Contínua is created as Contínua and is not missing hours; steps
+// removed, added or moved on the source task make the new task's chain instead of the target
+// board's (owner, 2026-12-10). Someone who may no longer be assigned on the target is left out. The run is logged once (`board_automation_runs`, unique
 // per rule, event and task) and the people concerned are told.
 import {
   activePeopleWhoSeeBoard,
@@ -37,7 +39,7 @@ import {
 } from '@rr/shared';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { rowsOf, targetForTask } from './board-automation-target.js';
+import { plannedRowsOf, targetForTask } from './board-automation-target.js';
 import { mayCreateOn, readBoardAutomation, type BoardAutomationRow } from './board-automations.js';
 import { defineCommand, type CommandContext, type Emit } from './bus.js';
 import { isLostRace } from './lost-race.js';
@@ -45,13 +47,20 @@ import { runNestedCommandForResult } from './nested-command.js';
 import { plannedStepsOf, stepOf } from './planned-estimates.js';
 import { chosenProjectId } from './planned-projects.js';
 import { plannedTitleOf } from './planned-titles.js';
+import { chainItemOfEvent, insertChainItems } from './chain.js';
 import { createTask, type TaskRow } from './tasks.js';
 
-/** A row of the rule with the hours and person Planejamento has for it (null: none). */
+/** A row of the rule with the hours, Contínua and person Planejamento has for it (null: none). */
 export type EstimatedRow = PlannedRow & {
   estimateMinutes: number | null;
+  isOngoing: boolean;
   plannedAssigneeId: string | null;
 };
+
+/** A row still waiting for its hours: none planned, and not Contínua. */
+export function isMissingHours(row: EstimatedRow): boolean {
+  return row.estimateMinutes === null && !row.isOngoing;
+}
 
 /** What the rule comes to for one task, before anything is written. */
 export type BoardRuleEvaluation =
@@ -64,7 +73,14 @@ export type BoardRuleEvaluation =
       target: BoardAutomationTargetBoard | null;
       rows: EstimatedRow[];
     }
-  | { kind: 'create'; task: TaskRow; target: BoardAutomationTargetBoard; rows: EstimatedRow[] };
+  | {
+      kind: 'create';
+      task: TaskRow;
+      target: BoardAutomationTargetBoard;
+      rows: EstimatedRow[];
+      /** The steps were changed on the task: they, not the target board's chain, are the chain. */
+      isChangedOnTask: boolean;
+    };
 
 /**
  * The rule's fields evaluation needs. A rule being written in Simular has no id yet; with an id, a
@@ -107,11 +123,13 @@ export async function evaluateBoardRule(
 
   const { target } = await targetForTask(tx, ctx.actor.companyId, rule, task.id, ctx.now);
   const steps = await plannedStepsOf(tx, task.id);
-  const rows = (await rowsOf(tx, rule.createdTypeId, target?.id ?? null)).map((row) => {
+  const planned = await plannedRowsOf(tx, rule, task.id, target?.id ?? null);
+  const rows = planned.rows.map((row) => {
     const step = stepOf(steps, row.typeId);
     return {
       ...row,
       estimateMinutes: step.estimateMinutes,
+      isOngoing: step.isOngoing,
       plannedAssigneeId: step.plannedAssignee?.id ?? null,
     };
   });
@@ -121,9 +139,9 @@ export async function evaluateBoardRule(
   if (!(await canSeeTask(tx, ctx.actor, task.id))) return skip('not_visible');
   if (target === null) return skip('no_target_board');
   if (!(await mayCreateOn(tx, ctx.actor, target.id))) return skip('not_allowed');
-  const isMissing = rows.some((row) => row.estimateMinutes === null);
+  const isMissing = rows.some(isMissingHours);
   if (isMissing && rule.missingEstimatePolicy === 'skip_and_warn') return skip('missing_estimate');
-  return { kind: 'create', task, target, rows };
+  return { kind: 'create', task, target, rows, isChangedOnTask: planned.isChangedOnTask };
 }
 
 /**
@@ -227,19 +245,23 @@ async function createOnTarget(
       projectId: chosenProject ?? evaluation.task.projectId,
       typeId: rule.createdTypeId,
       createdFromNumber: evaluation.task.number,
-      applyChainRule: true,
+      // Steps changed on the source task are the chain (added below), not the board's.
+      applyChainRule: !evaluation.isChangedOnTask,
       estimateMinutes: createdRow?.estimateMinutes ?? null,
+      isOngoing: createdRow?.isOngoing ?? false,
       assigneeIds: createdRow?.plannedAssigneeId ? [createdRow.plannedAssigneeId] : [],
-      // Each step's duration is Planejamento's hours for its type, overriding the board's default
-      // for this task only; a step without hours has none ("sem estimativa do planejamento"). Its
-      // person waits on the step until its task is created (followups.ts).
-      followupDetails: chain.map((row) => ({
-        typeId: row.typeId,
-        maxDurationMinutes: row.estimateMinutes,
-        ...(row.plannedAssigneeId === null ? {} : { plannedAssigneeId: row.plannedAssigneeId }),
-      })),
+      ...(evaluation.isChangedOnTask ? {} : { followupDetails: chain.map(stepDetails) }),
     });
     created.events.forEach(emit);
+    if (evaluation.isChangedOnTask) {
+      const items = await insertChainItems(tx, created.result, chain.map(chainStep), ctx.now);
+      emit({
+        type: 'task.chain_set',
+        entityType: 'task',
+        entityId: created.result.id,
+        payload: { before: [], after: items.map(chainItemOfEvent) },
+      });
+    }
     // Creating never fails over a planned person; the new task's Registro says who was left out.
     for (const row of leftOut) {
       emit({
@@ -253,6 +275,31 @@ async function createOnTarget(
   } catch (error) {
     return { reason: skipReasonOf(error) };
   }
+}
+
+/**
+ * A step's planned details for `tasks.create`: its duration is Planejamento's hours for its type,
+ * overriding the board's default for this task only; a step without hours has none ("sem
+ * estimativa do planejamento"); a Contínua one is created as Contínua. Its person waits on the step
+ * until its task is created (followups.ts).
+ */
+function stepDetails(row: EstimatedRow) {
+  return {
+    typeId: row.typeId,
+    maxDurationMinutes: row.estimateMinutes,
+    ...(row.isOngoing ? { isOngoing: true } : {}),
+    ...(row.plannedAssigneeId === null ? {} : { plannedAssigneeId: row.plannedAssigneeId }),
+  };
+}
+
+/** A step changed on the source task, as the new task's chain holds it. */
+function chainStep(row: EstimatedRow) {
+  return {
+    typeId: row.typeId,
+    maxDurationMinutes: row.isOngoing ? null : row.estimateMinutes,
+    isOngoing: row.isOngoing,
+    plannedAssigneeId: row.plannedAssigneeId,
+  };
 }
 
 type Notice = { userId: string; kind: NotificationKind; taskId: string };
@@ -385,7 +432,7 @@ export const applyBoardAutomation = defineCommand({
 
     let createdTaskId: string | null = null;
     let reason: BoardAutomationSkipReason | null = null;
-    const missing = evaluation.rows.filter((row) => row.estimateMinutes === null);
+    const missing = evaluation.rows.filter(isMissingHours);
     if (isStoppedByLoopLimits(rule.id, await automationsBehind(tx, input.triggerEventId))) {
       reason = 'loop_stopped';
     } else if (evaluation.kind === 'skip') {

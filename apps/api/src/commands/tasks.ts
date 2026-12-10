@@ -57,6 +57,7 @@ import {
   nextFollowupAfter,
   offersNextFollowup,
   startRoundIfDue,
+  chainItemOfEvent,
 } from './chain.js';
 import { changedFields } from './changes.js';
 import { storedDescription } from './description.js';
@@ -531,6 +532,7 @@ type CreatedFollowup = {
   maxDurationMinutes: number | null;
   plannedTitle?: string | null;
   plannedAssigneeId?: string | null;
+  isOngoing?: boolean;
 };
 
 /**
@@ -559,15 +561,7 @@ export function taskCreatedAfter(task: TaskRow, followups: CreatedFollowup[] = [
     ...(followups.length === 0
       ? {}
       : {
-          followups: followups.map(
-            ({ id, typeId, maxDurationMinutes, plannedTitle, plannedAssigneeId }) => ({
-              id,
-              typeId,
-              maxDurationMinutes,
-              ...(plannedTitle == null ? {} : { title: plannedTitle }),
-              ...(plannedAssigneeId == null ? {} : { plannedAssigneeId }),
-            }),
-          ),
+          followups: followups.map(chainItemOfEvent),
         }),
   };
 }

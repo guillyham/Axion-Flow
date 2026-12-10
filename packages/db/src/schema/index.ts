@@ -53,6 +53,7 @@ export {
   taskPlannedEstimates,
   taskPlannedProjects,
   taskPlannedTargets,
+  taskPlannedSteps,
   taskPlannedTitles,
 } from './board-automations.js';
 export {

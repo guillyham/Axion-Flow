@@ -23,13 +23,13 @@ import {
 import {
   AppError,
   idInput,
-  plannedEstimateBody,
+  plannedEstimateFields,
   type Actor,
   type TaskPlanningResponse,
 } from '@rr/shared';
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
-import { rowsOf, targetForTask } from './board-automation-target.js';
+import { plannedRowsOf, targetForTask } from './board-automation-target.js';
 import { defineCommand } from './bus.js';
 import { tasksOfCreatedSteps } from './planned-step-tasks.js';
 import { plannedTitleOf } from './planned-titles.js';
@@ -53,9 +53,13 @@ export async function rulesApplyingTo(tx: Tx, task: Pick<TaskRow, 'boardId' | 't
     .orderBy(asc(boardAutomations.createdAt), asc(boardAutomations.id));
 }
 
-/** What planning agreed for one type: its hours and its person, each null when not given. */
+/**
+ * What planning agreed for one type: its hours and its person, each null when not given, and
+ * whether it is Contínua (no hours; owner, 2026-12-10).
+ */
 export type PlannedStep = {
   estimateMinutes: number | null;
+  isOngoing: boolean;
   plannedAssignee: { id: string; name: string } | null;
 };
 
@@ -68,6 +72,7 @@ export async function plannedStepsOf(tx: Tx, taskId: string): Promise<Map<string
     .select({
       typeId: taskPlannedEstimates.taskTypeId,
       minutes: taskPlannedEstimates.estimateMinutes,
+      isOngoing: taskPlannedEstimates.isOngoing,
       personId: plannedPeople.id,
       personName: plannedPeople.name,
     })
@@ -79,6 +84,7 @@ export async function plannedStepsOf(tx: Tx, taskId: string): Promise<Map<string
       row.typeId.toUpperCase(),
       {
         estimateMinutes: row.minutes,
+        isOngoing: row.isOngoing,
         plannedAssignee:
           row.personId === null ? null : { id: row.personId, name: row.personName ?? '' },
       },
@@ -88,7 +94,8 @@ export async function plannedStepsOf(tx: Tx, taskId: string): Promise<Map<string
 
 /** The step a type has, or nothing planned. */
 export function stepOf(steps: Map<string, PlannedStep>, typeId: string): PlannedStep {
-  return steps.get(typeId.toUpperCase()) ?? { estimateMinutes: null, plannedAssignee: null };
+  const nothingPlanned = { estimateMinutes: null, isOngoing: false, plannedAssignee: null };
+  return steps.get(typeId.toUpperCase()) ?? nothingPlanned;
 }
 
 /**
@@ -110,7 +117,7 @@ export async function assignablePeopleOn(tx: Tx, companyId: string, boardId: str
  * The task the rule's latest run created from `taskId`, while it still exists: where it went, and
  * the project it is in.
  */
-async function latestCreatedTask(tx: Tx, automationId: string, taskId: string) {
+export async function latestCreatedTask(tx: Tx, automationId: string, taskId: string) {
   const [run] = await tx
     .select({
       id: tasks.id,
@@ -182,7 +189,7 @@ async function planningGroups(tx: Tx, actor: Actor, task: TaskRow, now: Date) {
       task.id,
       now,
     );
-    const rows = await rowsOf(tx, rule.createdTypeId, target?.id ?? null);
+    const { rows } = await plannedRowsOf(tx, rule, task.id, target?.id ?? null);
     const created = await latestCreatedTask(tx, rule.id, task.id);
     const stepTasks = created ? await tasksOfCreatedSteps(tx, actor, created.id) : new Map();
     const isCreatedVisible = created !== null && (await canSeeTask(tx, actor, created.id));
@@ -239,14 +246,15 @@ export async function plannedRowFor(
 }
 
 /**
- * Writes one step's row: its hours and person as given, who changed it and when. A step with
- * neither is deleted, so a row always plans something (`task_planned_estimates_has_plan_check`).
+ * Writes one step's row: its hours (or Contínua) and person as given, who changed it and when. A
+ * step with none of them is deleted, so a row always plans something
+ * (`task_planned_estimates_has_plan_check`).
  */
 export async function saveStep(
   tx: Tx,
   task: TaskRow,
   typeId: string,
-  step: { estimateMinutes: number | null; plannedAssigneeId: string | null },
+  step: { estimateMinutes: number | null; isOngoing: boolean; plannedAssigneeId: string | null },
   setBy: string,
   now: Date,
 ) {
@@ -254,7 +262,7 @@ export async function saveStep(
     eq(taskPlannedEstimates.taskId, task.id),
     eq(taskPlannedEstimates.taskTypeId, typeId),
   );
-  if (step.estimateMinutes === null && step.plannedAssigneeId === null) {
+  if (step.estimateMinutes === null && !step.isOngoing && step.plannedAssigneeId === null) {
     await tx.delete(taskPlannedEstimates).where(ofThisStep);
     return;
   }
@@ -356,8 +364,10 @@ export async function readTaskPlanning(
 }
 
 /**
- * Sets, changes or clears (null) the planned hours for one type on a task. Input: `{ number,
- * taskTypeId, estimateMinutes }`. For whoever may write the task (as for Estimativa); a hidden
+ * Sets, changes or clears (null) the planned hours for one type on a task, or makes it Contínua
+ * (`isOngoing`, owner 2026-12-10: no hours, its task created as Contínua; hours end it, as on a
+ * task). Input: `{ number, taskTypeId, estimateMinutes, isOngoing? }`; hours and Contínua together
+ * → `validation` (400). For whoever may write the task (as for Estimativa); a hidden
  * task → `not_found`, a follower → `forbidden`. The type must be a row of a rule that applies to
  * the task (`invalid_planned_type`, 422), except to clear hours left from a rule changed since.
  * Allowed on a finished task: the hours are about the work still to come, and a rule set to "Não
@@ -368,17 +378,22 @@ export async function readTaskPlanning(
  */
 export const setPlannedEstimate = defineCommand({
   name: 'tasks.setPlannedEstimate',
-  input: plannedEstimateBody.extend({ number: numberInput, taskTypeId: idInput }),
+  input: plannedEstimateFields.extend({ number: numberInput, taskTypeId: idInput }),
   async run(tx, ctx, input, io): Promise<{ changed: boolean }> {
     const { actor } = ctx;
+    if (input.isOngoing === true && input.estimateMinutes !== null) {
+      throw new AppError('validation', 400, undefined, 'A Contínua step has no hours');
+    }
     const task = await lockVisibleTask(tx, actor, input.number);
     const existing = await savedStep(tx, task.id, input.taskTypeId);
     const before = existing?.estimateMinutes ?? null;
-    if (before === input.estimateMinutes) return { changed: false };
+    const wasOngoing = existing?.isOngoing ?? false;
+    const isOngoing = input.estimateMinutes !== null ? false : (input.isOngoing ?? wasOngoing);
+    if (before === input.estimateMinutes && wasOngoing === isOngoing) return { changed: false };
 
     const planned = await plannedRowFor(tx, actor, task, input.taskTypeId, ctx.now);
     let typeId = existing?.taskTypeId ?? null;
-    if (input.estimateMinutes !== null) {
+    if (input.estimateMinutes !== null || isOngoing) {
       if (!planned) {
         throw new AppError('invalid_planned_type', 422, { taskTypeId: input.taskTypeId });
       }
@@ -392,6 +407,7 @@ export const setPlannedEstimate = defineCommand({
       typeId,
       {
         estimateMinutes: input.estimateMinutes,
+        isOngoing,
         plannedAssigneeId: existing?.plannedAssigneeId ?? null,
       },
       plannerOf(actor),
@@ -401,7 +417,13 @@ export const setPlannedEstimate = defineCommand({
       type: 'task.planned_estimate_set',
       entityType: 'task',
       entityId: task.id,
-      payload: { taskTypeId: typeId, before, after: input.estimateMinutes },
+      payload: {
+        taskTypeId: typeId,
+        before,
+        after: input.estimateMinutes,
+        // Only about Contínua steps, so the hours of every other step read as they always did.
+        ...(wasOngoing || isOngoing ? { wasOngoing, isOngoing } : {}),
+      },
     });
     return { changed: true };
   },

@@ -4,10 +4,13 @@
 // 2026-12-03): whoever creates it, by Criar or by the delivery prompt, makes it with that person
 // assigned. A created step shows its task and real assignees; one whose task the person does not
 // see (`isTaskHidden`) says only that it was created. A step a "Criar em outro quadro" rule
-// creates from this task is the rule's row instead (ChainRuleItem.tsx): no Criar there.
+// creates from this task is the rule's row instead (ChainRuleItem.tsx): no Criar there. A step
+// still to be created has the ⋯ menu the panel builds (Contínua, move, remove; owner 2026-12-10),
+// and a Contínua one says so where its maximum duration would be.
 import type { ChainFollowupResponse, TaskResponse } from '@rr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
 import { boardPeopleQuery, keys, usersQuery } from '../queries.js';
@@ -27,6 +30,7 @@ export function ChainFollowupItem({
   isNext,
   isCreating,
   onCreate,
+  menu = null,
 }: {
   /** The task on screen. */
   task: TaskResponse;
@@ -39,6 +43,8 @@ export function ChainFollowupItem({
   isNext: boolean;
   isCreating: boolean;
   onCreate: () => void;
+  /** The ⋯ menu of a step still to be created, for whoever may change the chain. */
+  menu?: ReactNode;
 }) {
   const { t } = useTranslation();
   const created = followup.task;
@@ -60,6 +66,7 @@ export function ChainFollowupItem({
         planned={planned}
         name={name}
         canEdit={canEditPlanning}
+        menu={menu}
       />
     );
   }
@@ -72,6 +79,7 @@ export function ChainFollowupItem({
         isNext={isNext}
         isCreating={isCreating}
         onCreate={onCreate}
+        menu={menu}
       />
     );
   }
@@ -106,6 +114,7 @@ function PendingStep({
   isNext,
   isCreating,
   onCreate,
+  menu,
 }: {
   task: TaskResponse;
   followup: ChainFollowupResponse;
@@ -113,13 +122,11 @@ function PendingStep({
   isNext: boolean;
   isCreating: boolean;
   onCreate: () => void;
+  menu: ReactNode;
 }) {
   const { t } = useTranslation();
   const canWork = taskRights(task).canWorkOnBoard;
-  const limit =
-    followup.maxDurationMinutes === null
-      ? t('chain.noLimit')
-      : t('chain.limit', { duration: formatDuration(followup.maxDurationMinutes) });
+  const limit = stepLimit(followup, t);
   const when = isNext ? t('chain.pendingNext') : t('chain.pending');
   const person = followup.plannedAssignee?.name ?? t('chain.nobodyYet');
   return (
@@ -145,6 +152,7 @@ function PendingStep({
               {t('chain.createShort')}
             </button>
           )}
+          {menu}
         </>
       }
     />
@@ -185,6 +193,13 @@ function StepPersonPicker({
       estimateMinutes={followup.maxDurationMinutes}
     />
   );
+}
+
+/** What a step still to be created may take: Contínua, its maximum duration, or no limit. */
+function stepLimit(followup: ChainFollowupResponse, t: TFunction): string {
+  if (followup.isOngoing) return t('chain.ongoingShort');
+  if (followup.maxDurationMinutes === null) return t('chain.noLimit');
+  return t('chain.limit', { duration: formatDuration(followup.maxDurationMinutes) });
 }
 
 /** A follow-up's type, with its round after the first ("Revisão · rodada 2"). */

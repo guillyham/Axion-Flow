@@ -154,6 +154,11 @@ export const taskPlannedEstimates = pgTable(
      * rule creates on, never a bot. The rule assigns them when it creates the task.
      */
     plannedAssigneeId: ulid('planned_assignee_id').references(() => users.id),
+    /**
+     * Contínua (owner, 2026-12-10): the task is created as Contínua, with no hours and no time limit,
+     * instead of with planned hours; never both. It is not missing an estimate.
+     */
+    isOngoing: boolean('is_ongoing').notNull().default(false),
     setBy: ulid('set_by')
       .notNull()
       .references(() => users.id),
@@ -166,8 +171,49 @@ export const taskPlannedEstimates = pgTable(
     check('task_planned_estimates_minutes_check', sql`${table.estimateMinutes} > 0`),
     check(
       'task_planned_estimates_has_plan_check',
-      sql`${table.estimateMinutes} IS NOT NULL OR ${table.plannedAssigneeId} IS NOT NULL`,
+      sql`${table.estimateMinutes} IS NOT NULL OR ${table.plannedAssigneeId} IS NOT NULL OR ${table.isOngoing}`,
     ),
+    check(
+      'task_planned_estimates_ongoing_without_estimate_check',
+      sql`NOT (${table.isOngoing} AND ${table.estimateMinutes} IS NOT NULL)`,
+    ),
+  ],
+);
+
+/**
+ * The steps a board rule creates from this one task, when they were changed on the task (owner,
+ * 2026-12-10: remove, add and move steps per task, the rule and the target board's chain staying as
+ * they are). One row per task the rule will create, in order: position 0 is the rule's own task, the
+ * others its chain steps. No rows: the rule's task and the target board's chain for its type, as
+ * they are on the day. Once the rule has created its task the rows no longer change. Removing the
+ * rule removes them. Changed by `tasks.setPlannedSteps` (`task.planned_steps_set`).
+ */
+export const taskPlannedSteps = pgTable(
+  'task_planned_steps',
+  {
+    companyId: companyId(),
+    taskId: ulid('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    automationId: ulid('automation_id')
+      .notNull()
+      .references(() => boardAutomations.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    taskTypeId: ulid('task_type_id')
+      .notNull()
+      .references(() => taskTypes.id),
+    setBy: ulid('set_by')
+      .notNull()
+      .references(() => users.id),
+    setAt: at('set_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.taskId, table.automationId, table.position] }),
+    unique('task_planned_steps_type_unique').on(table.taskId, table.automationId, table.taskTypeId),
+    index('task_planned_steps_automation_id_idx').on(table.automationId),
+    index('task_planned_steps_task_type_id_idx').on(table.taskTypeId),
+    index('task_planned_steps_company_id_idx').on(table.companyId),
+    check('task_planned_steps_position_check', sql`${table.position} >= 0`),
   ],
 );
 

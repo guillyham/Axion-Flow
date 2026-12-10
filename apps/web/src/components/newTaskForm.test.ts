@@ -47,6 +47,7 @@ function task(changes: Partial<TaskResponse> = {}): TaskResponse {
           typeId: 'type-test',
           typeName: 'Teste',
           maxDurationMinutes: 90,
+          isOngoing: false,
           task: null,
         },
       ],

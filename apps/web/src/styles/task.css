@@ -2159,6 +2159,111 @@
   min-width: 300px;
 }
 
+/* A step's ⋯ menu (per task, owner 2026-12-10): Contínua, Mover para cima/baixo, Remover etapa. */
+.chain__step-menu {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.chain__step-menu-button {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+}
+
+.chain__step-menu-button:hover:not(:disabled),
+.chain__step-menu-button[aria-expanded='true'] {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.chain__step-menu-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.chain__step-menu-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.chain__step-menu-list {
+  min-width: 240px;
+}
+
+.chain__ongoing-item {
+  height: auto;
+  min-height: 36px;
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+.chain__ongoing-item .menu__hint {
+  display: block;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.chain__ongoing-check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-primary);
+}
+
+.chain__ongoing-check svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* In place of the hours: the step is Contínua, its task has no hours. */
+.chain__ongoing {
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* "+ Adicionar etapa" under the list: dashed like the other add buttons. */
+.chain__add {
+  margin-top: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.chain__add > .search-picker {
+  flex: none;
+  width: auto;
+}
+
+.chain__add .search-picker__icon-button {
+  width: auto;
+  height: 30px;
+  padding: 0 var(--space-5);
+  gap: var(--space-2);
+  border: 1px dashed var(--color-control-edge);
+  border-radius: var(--radius-round);
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
+.chain__add .search-picker__icon-button:hover:not(:disabled) {
+  background: var(--color-hover);
+}
+
 .chain__people-list {
   margin: 0;
   padding: 0;

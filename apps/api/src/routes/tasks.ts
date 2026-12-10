@@ -21,6 +21,7 @@ import {
   can,
   cloneTaskBody,
   createTaskBody,
+  chainStepsBody,
   followupPlannedAssigneeBody,
   idParams,
   moveTaskBody,
@@ -46,6 +47,7 @@ import type { RouteDeps } from '../app.js';
 import { requireActor } from '../auth/plugin.js';
 import { applyBulkAction } from '../commands/bulk.js';
 import { executeCommand } from '../commands/bus.js';
+import { setChainSteps } from '../commands/chain-steps.js';
 import { cloneTask } from '../commands/clone.js';
 import { setFollowupPlannedAssignee } from '../commands/followup-planned-assignee.js';
 import { createFollowup } from '../commands/followups.js';
@@ -88,6 +90,7 @@ async function chainsOf(
       typeName: taskTypes.name,
       plannedTitle: taskFollowups.plannedTitle,
       maxDurationMinutes: taskFollowups.maxDurationMinutes,
+      isOngoing: taskFollowups.isOngoing,
       createdTaskId: taskFollowups.createdTaskId,
       plannedAssigneeId: users.id,
       plannedAssigneeName: users.name,
@@ -147,6 +150,7 @@ async function chainsOf(
           : {
               plannedAssignee: { id: item.plannedAssigneeId, name: item.plannedAssigneeName ?? '' },
             }),
+        isOngoing: item.isOngoing,
         task: item.createdTaskId === null ? null : (summaryOf.get(item.createdTaskId) ?? null),
         // Created (a deleted task leaves the step pending), but out of the actor's sight.
         ...(item.createdTaskId !== null && !summaryOf.has(item.createdTaskId)
@@ -601,6 +605,27 @@ export const taskRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
         guards,
       );
       return reply.code(201).send({ ...(await taskResponseOf(db, actor, result)), flags });
+    },
+  );
+
+  // The main task's steps still to be created, in order (Tarefas encadeadas: removed, added, moved
+  // or made Contínua on this task only). For whoever may edit the task.
+  app.put(
+    '/tasks/:number/chain-steps',
+    {
+      schema: {
+        params: taskNumberParams,
+        body: chainStepsBody,
+        response: { 204: z.null().describe('No content'), ...writeErrors },
+      },
+    },
+    async (request, reply) => {
+      const actor = requireActor(request);
+      await executeCommand(db, { actor, now: now() }, setChainSteps, {
+        number: request.params.number,
+        steps: request.body.steps,
+      });
+      reply.code(204);
     },
   );
 

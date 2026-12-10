@@ -8,8 +8,17 @@
 // target. The rows: the rule's own type, then the target board's Tarefas seguintes for that type.
 //
 // A task may choose another board in its Planejamento (owner request 2026-12-03); that board then
-// stands in for the rule's target for this task only (`targetForTask`).
-import { boards, boardStages, taskPlannedTargets, taskTypes, type Db, type Tx } from '@rr/db';
+// stands in for the rule's target for this task only (`targetForTask`). It may also change the
+// steps after the rule's task, for itself only (owner, 2026-12-10; `plannedRowsOf`).
+import {
+  boards,
+  boardStages,
+  taskPlannedSteps,
+  taskPlannedTargets,
+  taskTypes,
+  type Db,
+  type Tx,
+} from '@rr/db';
 import {
   localDate,
   type BoardAutomationRow,
@@ -187,9 +196,22 @@ export async function rowsOf(
   createdTypeId: string,
   targetBoardId: string | null,
 ): Promise<BoardAutomationRow[]> {
-  const chain =
-    targetBoardId === null ? null : await chainRuleFor(tx, targetBoardId, createdTypeId);
-  const typeIds = [createdTypeId, ...(chain ?? []).map((step) => step.typeId)];
+  return namedRows(tx, [createdTypeId, ...(await boardStepsOf(tx, createdTypeId, targetBoardId))]);
+}
+
+/** The target board's Tarefas seguintes for the rule's type, by type id; none without a board. */
+export async function boardStepsOf(
+  tx: Tx,
+  createdTypeId: string,
+  targetBoardId: string | null,
+): Promise<string[]> {
+  if (targetBoardId === null) return [];
+  const chain = await chainRuleFor(tx, targetBoardId, createdTypeId);
+  return (chain ?? []).map((step) => step.typeId);
+}
+
+/** The rows for these types in order: the first is the task the rule creates, the rest its steps. */
+async function namedRows(tx: Tx, typeIds: string[]): Promise<BoardAutomationRow[]> {
   const names = await tx
     .select({ id: taskTypes.id, name: taskTypes.name })
     .from(taskTypes)
@@ -200,4 +222,49 @@ export async function rowsOf(
     typeName: nameOf.get(typeId.toUpperCase()) ?? '',
     role: index === 0 ? 'created' : 'followup',
   }));
+}
+
+/**
+ * The steps after the rule's own task that were changed on this task (owner, 2026-12-10), in
+ * order, by type id; null when the task keeps the target board's chain. The stored position 0 is
+ * the rule's task (it marks the list as changed even when every step was removed); the rule's
+ * type is never a step after it.
+ */
+export async function stepsChangedOnTask(
+  db: Db | Tx,
+  rule: { id: string; createdTypeId: string },
+  taskId: string,
+): Promise<string[] | null> {
+  const stored = await db
+    .select({ position: taskPlannedSteps.position, typeId: taskPlannedSteps.taskTypeId })
+    .from(taskPlannedSteps)
+    .where(and(eq(taskPlannedSteps.taskId, taskId), eq(taskPlannedSteps.automationId, rule.id)))
+    .orderBy(asc(taskPlannedSteps.position));
+  if (stored.length === 0) return null;
+  return stored
+    .filter((step) => step.position > 0)
+    .map((step) => step.typeId)
+    .filter((typeId) => typeId.toUpperCase() !== rule.createdTypeId.toUpperCase());
+}
+
+/**
+ * The tasks the rule creates from this task, in order: its own task, then the steps changed on the
+ * task or, when none were, the target board's chain for its type. A rule still being written in
+ * Simular has no id, so no task has changed its steps.
+ */
+export async function plannedRowsOf(
+  tx: Tx,
+  rule: { id?: string; createdTypeId: string },
+  taskId: string,
+  targetBoardId: string | null,
+): Promise<{ rows: BoardAutomationRow[]; isChangedOnTask: boolean }> {
+  const changed =
+    rule.id === undefined
+      ? null
+      : await stepsChangedOnTask(tx, { id: rule.id, createdTypeId: rule.createdTypeId }, taskId);
+  const steps = changed ?? (await boardStepsOf(tx, rule.createdTypeId, targetBoardId));
+  return {
+    rows: await namedRows(tx, [rule.createdTypeId, ...steps]),
+    isChangedOnTask: changed !== null,
+  };
 }

@@ -139,6 +139,8 @@ export const chainFollowupResponse = z.object({
    * task a board rule created this chain from. Absent for nobody.
    */
   plannedAssignee: z.object({ id: z.string(), name: z.string() }).optional(),
+  /** Contínua: its task is created as Contínua, with no estimate (owner, 2026-12-10). */
+  isOngoing: z.boolean(),
   task: chainTaskResponse.nullable(),
   /**
    * True when the step's task was created but the reader cannot see it: `task` is then null and
@@ -154,6 +156,22 @@ export type ChainFollowupResponse = z.infer<typeof chainFollowupResponse>;
  */
 export const followupPlannedAssigneeBody = z.strictObject({ userId: idInput.nullable() });
 export type FollowupPlannedAssigneeBody = z.infer<typeof followupPlannedAssigneeBody>;
+
+/**
+ * `PUT /tasks/:number/chain-steps` (owner, 2026-12-10: steps removed, added, moved or made
+ * Contínua on one task): the steps of the main task's latest round still to be created, in order.
+ * Types of the company, each at most once in the round; the created steps stay before them.
+ */
+export const chainStepsBody = z.strictObject({
+  steps: z
+    .array(z.strictObject({ typeId: idInput, isOngoing: z.boolean() }))
+    .max(MAX_TASK_FOLLOWUPS)
+    .refine(
+      (steps) => new Set(steps.map((step) => step.typeId.toUpperCase())).size === steps.length,
+      'Each type at most once',
+    ),
+});
+export type ChainStepsBody = z.infer<typeof chainStepsBody>;
 
 /**
  * A task's chain. On a main task: `main` null and its follow-ups. On a follow-up task: its main
@@ -372,6 +390,8 @@ export const createTaskInput = z
           // Who the step's task goes to when it is created: someone who may be assigned on the
           // board, as for `assigneeIds`. A board rule passes the person Planejamento picked.
           plannedAssigneeId: idInput.optional(),
+          // Contínua: the step's task is created as Contínua; `maxDurationMinutes` is then null.
+          isOngoing: z.boolean().optional(),
         }),
       )
       .max(MAX_TASK_FOLLOWUPS)

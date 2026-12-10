@@ -32,6 +32,8 @@ export type ChainStep = {
   plannedTitle?: string | null;
   /** Who the step's task goes to when created (Planejamento's person); null or absent: nobody. */
   plannedAssigneeId?: string | null;
+  /** Contínua: its task is created as Contínua, with no estimate (owner, 2026-12-10). */
+  isOngoing?: boolean;
 };
 
 /** Only the selected chain's steps may receive per-task titles and durations. */
@@ -42,6 +44,7 @@ export function withFollowupDetails(
     title?: string;
     maxDurationMinutes: number | null;
     plannedAssigneeId?: string;
+    isOngoing?: boolean;
   }[] = [],
 ): ChainStep[] {
   const byType = new Map(details.map((item) => [item.typeId.toUpperCase(), item]));
@@ -56,8 +59,9 @@ export function withFollowupDetails(
     return {
       ...step,
       plannedTitle: detail.title ?? null,
-      maxDurationMinutes: detail.maxDurationMinutes,
+      maxDurationMinutes: detail.isOngoing === true ? null : detail.maxDurationMinutes,
       plannedAssigneeId: detail.plannedAssigneeId ?? null,
+      isOngoing: detail.isOngoing ?? false,
     };
   });
 }
@@ -72,6 +76,7 @@ export async function chainStepsOf(tx: Tx, taskId: string): Promise<ChainStep[]>
       maxDurationMinutes: taskFollowups.maxDurationMinutes,
       plannedTitle: taskFollowups.plannedTitle,
       plannedAssigneeId: taskFollowups.plannedAssigneeId,
+      isOngoing: taskFollowups.isOngoing,
     })
     .from(taskFollowups)
     .where(and(eq(taskFollowups.taskId, taskId), eq(taskFollowups.round, 1)))
@@ -99,11 +104,31 @@ export async function insertChainItems(
     maxDurationMinutes: step.maxDurationMinutes,
     plannedTitle: step.plannedTitle ?? null,
     plannedAssigneeId: step.plannedAssigneeId ?? null,
+    isOngoing: step.isOngoing ?? false,
     createdTaskId: null,
     createdAt: now,
   }));
   if (items.length > 0) await tx.insert(taskFollowups).values(items);
   return items;
+}
+
+/** A chain item as the events name it (`task.created`, `task.chain_set`, new rounds). */
+export function chainItemOfEvent(item: {
+  id: string;
+  typeId: string;
+  maxDurationMinutes: number | null;
+  plannedTitle?: string | null;
+  plannedAssigneeId?: string | null;
+  isOngoing?: boolean;
+}) {
+  return {
+    id: item.id,
+    typeId: item.typeId,
+    maxDurationMinutes: item.maxDurationMinutes,
+    ...(item.plannedTitle == null ? {} : { title: item.plannedTitle }),
+    ...(item.plannedAssigneeId == null ? {} : { plannedAssigneeId: item.plannedAssigneeId }),
+    ...(item.isOngoing === true ? { isOngoing: true as const } : {}),
+  };
 }
 
 /**
@@ -148,6 +173,7 @@ export async function startRoundIfDue(
       typeId: item.typeId,
       maxDurationMinutes: item.maxDurationMinutes,
       plannedTitle: item.plannedTitle,
+      isOngoing: item.isOngoing,
     }));
   const round = latestFirst.round + 1;
   const added = await insertChainItems(tx, task, steps, now, round);
@@ -157,12 +183,7 @@ export async function startRoundIfDue(
     entityId: task.id,
     payload: {
       round,
-      items: added.map((item) => ({
-        id: item.id,
-        typeId: item.typeId,
-        maxDurationMinutes: item.maxDurationMinutes,
-        ...(item.plannedTitle === null ? {} : { title: item.plannedTitle }),
-      })),
+      items: added.map(({ plannedAssigneeId: _person, ...item }) => chainItemOfEvent(item)),
     },
   });
 }

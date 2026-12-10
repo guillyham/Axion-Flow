@@ -272,6 +272,7 @@ export { bulkTaskAction, bulkTaskBody, bulkTaskResponse, MAX_BULK_TASKS } from '
 export type { BulkTaskAction, BulkTaskBody, BulkTaskResponse } from './schemas/bulk.js';
 export {
   chainFollowupResponse,
+  chainStepsBody,
   followupPlannedAssigneeBody,
   chainTaskResponse,
   cloneTaskBody,
@@ -317,6 +318,7 @@ export {
 } from './schemas/task.js';
 export type {
   ChainFollowupResponse,
+  ChainStepsBody,
   FollowupPlannedAssigneeBody,
   ChainTaskResponse,
   CloneTaskBody,

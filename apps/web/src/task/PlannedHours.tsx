@@ -89,10 +89,30 @@ export function PlannedHours({ taskNumber, row }: { taskNumber: number; row: Pla
 }
 
 /** A step's hours as locked text: once the rule has created its task, or for whoever may not edit. */
-export function PlannedHoursText({ minutes }: { minutes: number | null }) {
+export function PlannedHoursText({
+  minutes,
+  isOngoing = false,
+}: {
+  minutes: number | null;
+  isOngoing?: boolean;
+}) {
+  if (isOngoing) return <OngoingText />;
   return (
     <span className="planning__hours-text">
       {minutes === null ? '—' : formatHoursInput(minutes)}
+    </span>
+  );
+}
+
+/** "contínua" where a Contínua step's hours would be (owner, 2026-12-10): it has none. */
+export function OngoingText({ typeName }: { typeName?: string }) {
+  const { t } = useTranslation();
+  return (
+    <span
+      className="chain__ongoing"
+      title={typeName === undefined ? undefined : t('chain.ongoingOf', { type: typeName })}
+    >
+      {t('chain.ongoingShort')}
     </span>
   );
 }

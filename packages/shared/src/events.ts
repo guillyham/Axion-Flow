@@ -265,6 +265,8 @@ const chainItem = z.strictObject({
   maxDurationMinutes: z.number().int().positive().nullable(),
   /** Who the step's task goes to when created: the person Planejamento picked (2026-12-03). */
   plannedAssigneeId: id.optional(),
+  /** Contínua: its task is created as Contínua (2026-12-10); absent on older events and when not. */
+  isOngoing: z.literal(true).optional(),
 });
 
 /** A person named in a snapshot: the id, and the name at that moment. */
@@ -922,6 +924,21 @@ export const eventPayloads = {
     taskTypeId: id,
     before: z.number().int().positive().max(PLANNED_ESTIMATE_MINUTES_MAX).nullable(),
     after: z.number().int().positive().max(PLANNED_ESTIMATE_MINUTES_MAX).nullable(),
+    /**
+     * Whether the step was and is Contínua (no hours; owner, 2026-12-10). Absent on events from
+     * before Contínua steps existed, which were never Contínua.
+     */
+    wasOngoing: z.boolean().optional(),
+    isOngoing: z.boolean().optional(),
+  }),
+  /**
+   * The steps one board rule creates from this task after its own task, changed on this task
+   * (owner, 2026-12-10): type ids before and after, in order. Entity: the task.
+   */
+  'task.planned_steps_set': z.strictObject({
+    automationId: id,
+    before: z.array(id),
+    after: z.array(id),
   }),
   /**
    * Planejamento: the person planning picked to do a type of task still to be created from this
@@ -1015,9 +1032,19 @@ export const eventPayloads = {
   }),
   /**
    * A board chain rule set the task's chain again after its type changed, while none of its
-   * follow-ups existed yet (spec §22, A8): the whole chain before and after.
+   * follow-ups existed yet (spec §22, A8): the whole chain before and after. Also when someone
+   * changed the steps still to be created on the task (with `round`), and when a board rule's
+   * task got the steps planned on its source task.
    */
-  'task.chain_set': z.strictObject({ before: z.array(chainItem), after: z.array(chainItem) }),
+  'task.chain_set': z.strictObject({
+    before: z.array(chainItem),
+    after: z.array(chainItem),
+    /**
+     * The round changed, when steps were removed, added, moved or made Contínua on the task
+     * (owner, 2026-12-10); absent when the whole chain was set (a type change, a board rule).
+     */
+    round: z.number().int().min(1).optional(),
+  }),
   /**
    * A main task delivered again after a reopen, once its latest round's first follow-up existed,
    * got a new round of its chain (spec §22): the same steps, every item still to be created.

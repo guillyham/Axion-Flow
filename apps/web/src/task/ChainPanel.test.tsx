@@ -40,6 +40,10 @@ vi.mock('../api.js', () => ({
     boardPeople: vi.fn(),
     board: vi.fn(),
     boardCapacity: vi.fn(),
+    setChainSteps: vi.fn(),
+    setPlannedSteps: vi.fn(),
+    setPlannedOngoing: vi.fn(),
+    taskTypes: vi.fn(),
   },
 }));
 
@@ -81,6 +85,7 @@ const pendingStep = (id: string, typeId: string, typeName: string, position: num
   typeId,
   typeName,
   maxDurationMinutes: null,
+  isOngoing: false,
   task: null,
 });
 
@@ -117,6 +122,7 @@ const row = (typeId: string, typeName: string, role: Row['role'], minutes: numbe
   typeName,
   role,
   estimateMinutes: minutes,
+  isOngoing: false,
   plannedAssignee: null,
   task: null,
 });
@@ -750,4 +756,179 @@ test('chain tasks out of sight show neither number nor link, and a created one o
     },
   ]);
   expect(container.querySelector('.planning__target')).toBeNull();
+});
+
+// Per task (owner, 2026-12-10: "a per task option, set a stage ongoing and remove/add stage"): a
+// ⋯ menu on each step still to be created (Contínua, Mover para cima/baixo, Remover etapa) and
+// "+ Adicionar etapa" under the list, for this task only.
+const stepMenu = (type: string) =>
+  container.querySelector<HTMLButtonElement>(`button[aria-label="Opções de ${type}"]`);
+
+/** Opens a step's ⋯ menu: each item's name and whether it may be picked. */
+async function menuItems(type: string) {
+  await click(stepMenu(type)!);
+  return [...container.querySelectorAll<HTMLButtonElement>('[role="menu"] button')].map((item) => ({
+    name: item.childNodes[1]?.firstChild?.textContent ?? item.textContent,
+    disabled: item.disabled,
+  }));
+}
+
+async function pickInMenu(type: string, name: string) {
+  await click(stepMenu(type)!);
+  const item = [...container.querySelectorAll<HTMLButtonElement>('[role="menu"] button')].find(
+    (candidate) => candidate.textContent!.startsWith(name),
+  )!;
+  await click(item);
+}
+
+const addStep = () =>
+  container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Adicionar uma etapa às tarefas encadeadas"]',
+  );
+
+function typesInCompany() {
+  const type = (id: string, name: string, isHidden = false) => ({
+    id,
+    name,
+    shortName: null,
+    color: null,
+    isChainable: true,
+    isHidden,
+  });
+  vi.mocked(api.taskTypes).mockResolvedValue({
+    items: [
+      type(WEB, 'Implementação Web'),
+      type(REVIEW, 'Revisar o código'),
+      type(TEST_SIMPLE, 'Testar funcionalidade - simples'),
+      type(TEST_MEDIUM, 'Testar funcionalidade - médio'),
+      type('01JTYPE0000000000000DOC000', 'Documentação'),
+      type('01JTYPE0000000000000OLD000', 'Arquivado', true),
+    ],
+  } as Awaited<ReturnType<typeof api.taskTypes>>);
+}
+
+test('each step a rule creates has a ⋯ menu; its own task only Contínua', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([600, 90, null]));
+  await show(noChainTask);
+
+  expect(await menuItems('Implementação Web')).toEqual([{ name: 'Contínua', disabled: false }]);
+  await click(stepMenu('Implementação Web')!);
+  expect(await menuItems('Revisar o código')).toEqual([
+    { name: 'Contínua', disabled: false },
+    { name: 'Mover para cima', disabled: true },
+    { name: 'Mover para baixo', disabled: false },
+    { name: 'Remover etapa', disabled: false },
+  ]);
+});
+
+test('Remover etapa leaves the step out of what the rule creates for this task', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([600, 90, null]));
+  vi.mocked(api.setPlannedSteps).mockResolvedValue(planningWith([600, 90, null]));
+  await show(noChainTask);
+
+  await pickInMenu('Revisar o código', 'Remover etapa');
+  expect(api.setPlannedSteps).toHaveBeenCalledWith(64233, 'r1', [TEST_SIMPLE]);
+});
+
+test('Contínua: the step has no hours, and it no longer lacks its estimate', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([600, 90, null]));
+  const ongoing = planningWith([600, 90, null]);
+  ongoing.groups[0]!.rows[2] = { ...ongoing.groups[0]!.rows[2]!, isOngoing: true };
+  vi.mocked(api.setPlannedOngoing).mockResolvedValue(ongoing);
+  await show(noChainTask);
+
+  await pickInMenu('Testar funcionalidade - simples', 'Contínua');
+  expect(api.setPlannedOngoing).toHaveBeenCalledWith(64233, TEST_SIMPLE, true);
+  expect(hours('Testar funcionalidade - simples')).toBeNull();
+  expect(
+    container.querySelectorAll('.chain__item')[3]!.querySelector('.chain__ongoing')!.textContent,
+  ).toBe('contínua');
+  expect(container.querySelector('.planning__missing')).toBeNull();
+});
+
+test('the task’s own chain: a step moves down, and a type is added at the end', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(noRule);
+  vi.mocked(api.setChainSteps).mockResolvedValue(undefined);
+  typesInCompany();
+  await show(specTask);
+
+  expect((await menuItems('Implementação Web')).map((item) => item.name)).toEqual([
+    'Contínua',
+    'Mover para cima',
+    'Mover para baixo',
+    'Remover etapa',
+  ]);
+  await click(stepMenu('Implementação Web')!);
+  await pickInMenu('Implementação Web', 'Mover para baixo');
+  expect(api.setChainSteps).toHaveBeenLastCalledWith(64228, [
+    { typeId: REVIEW, isOngoing: false },
+    { typeId: WEB, isOngoing: false },
+    { typeId: TEST_MEDIUM, isOngoing: false },
+  ]);
+
+  await click(addStep()!);
+  const offered = [...container.querySelectorAll('[role="option"]')].map((o) => o.textContent);
+  // Not the types the chain has, nor a hidden one; by name.
+  expect(offered).toEqual(['Documentação', 'Testar funcionalidade - simples']);
+  await click(
+    [...container.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (option) => option.textContent === 'Documentação',
+    )!,
+  );
+  expect(api.setChainSteps).toHaveBeenLastCalledWith(64228, [
+    { typeId: WEB, isOngoing: false },
+    { typeId: REVIEW, isOngoing: false },
+    { typeId: TEST_MEDIUM, isOngoing: false },
+    { typeId: '01JTYPE0000000000000DOC000', isOngoing: false },
+  ]);
+});
+
+test('on a task a rule acts on, a step is added to what the rule creates', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([600, 90, null]));
+  vi.mocked(api.setPlannedSteps).mockResolvedValue(planningWith([600, 90, null]));
+  typesInCompany();
+  await show(noChainTask);
+
+  await click(addStep()!);
+  const offered = [...container.querySelectorAll('[role="option"]')].map((o) => o.textContent);
+  expect(offered).toEqual(['Documentação', 'Testar funcionalidade - médio']);
+  await click(
+    [...container.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (option) => option.textContent === 'Documentação',
+    )!,
+  );
+  expect(api.setPlannedSteps).toHaveBeenCalledWith(64233, 'r1', [
+    REVIEW,
+    TEST_SIMPLE,
+    '01JTYPE0000000000000DOC000',
+  ]);
+});
+
+test('whoever may not change the chain sees no ⋯ menu and no Adicionar etapa', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue({
+    ...planningWith([600, 90, null]),
+    canEdit: false,
+  });
+  typesInCompany();
+  await show({ ...noChainTask, canEdit: false });
+  expect(container.querySelector('.chain__step-menu-button')).toBeNull();
+  expect(addStep()).toBeNull();
+
+  vi.mocked(api.taskPlanning).mockResolvedValue(noRule);
+  await show({ ...specTask, canEdit: false });
+  expect(container.querySelector('.chain__step-menu-button')).toBeNull();
+  expect(addStep()).toBeNull();
+});
+
+test('once the rule has created its task, its steps are a record: no menu, nothing to add', async () => {
+  const done = planningWith([600, 90, 30]);
+  done.groups[0] = {
+    ...done.groups[0]!,
+    createdTask: { number: 64300, boardName: 'Sprint 161', projectName: '123' },
+  };
+  vi.mocked(api.taskPlanning).mockResolvedValue(done);
+  typesInCompany();
+  await show(noChainTask);
+  expect(container.querySelector('.chain__step-menu-button')).toBeNull();
+  expect(addStep()).toBeNull();
 });
