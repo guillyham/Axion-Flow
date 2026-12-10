@@ -1,5 +1,5 @@
-// Eu lists filter and sort in SQL and load the next page only when asked, as cards: what a row
-// shows, never the description (GET /tasks/cards).
+// Eu lists filter and sort in SQL and load the next page only when asked, as rows: only what a
+// row shows, never the description (GET /tasks/rows).
 import type { TaskFilterParams, TaskListDirection } from '@rr/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -33,7 +33,7 @@ export function usePagedTasks(
     queryKey: [...euKeys.tasks, 'paged', personId, tab, filters, order, direction ?? 'usual'],
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) =>
-      api.taskCardPage(
+      api.taskRowPage(
         filters,
         order,
         pageParam,

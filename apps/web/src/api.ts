@@ -150,6 +150,7 @@ import type {
   TaskLogEntryResponse,
   TaskMoveResponse,
   TaskCardResponse,
+  TaskListRowResponse,
   TaskResponse,
   TaskTypeListResponse,
   TaskTypeResponse,
@@ -668,19 +669,19 @@ export const api = {
   taskCount: async (filters: TaskFilterParams) =>
     (await request<{ count: number }>('GET', `/tasks/count${queryString(filters)}`)).count,
   /**
-   * The same page as `taskPage`, as cards: what a list row shows, without the description, chain
-   * or editing rights (Eu's lists; GET /tasks/cards).
+   * The same page as `taskPage`, as Eu's list rows: only what a row shows, never the description
+   * or comments (GET /tasks/rows).
    */
-  taskCardPage: (
+  taskRowPage: (
     filters: TaskFilterParams,
     order: TaskListOrder,
     cursor: string | null,
     limit: number,
     direction?: TaskListDirection,
   ) =>
-    request<Page<TaskCardResponse>>(
+    request<Page<TaskListRowResponse>>(
       'GET',
-      `/tasks/cards${queryString({ ...filters, order, direction, cursor: cursor ?? undefined, limit: String(limit) })}`,
+      `/tasks/rows${queryString({ ...filters, order, direction, cursor: cursor ?? undefined, limit: String(limit) })}`,
     ),
   taskPage: (
     filters: TaskFilterParams,

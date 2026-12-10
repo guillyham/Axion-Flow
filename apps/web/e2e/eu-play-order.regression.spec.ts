@@ -145,14 +145,21 @@ test('the list shows grey rows, not "Nenhuma tarefa aqui.", until its tasks come
 }) => {
   const { person, tasks } = await personWithFiveTasks(page);
   await logIn(page, person);
-  const cards = await holdRequests(page, '**/api/v1/tasks/cards?**');
+  const rows = await holdRequests(page, '**/api/v1/tasks/rows?**');
+  // Owner, 2026-12-09: the list asks for rows (only what a row shows), never whole tasks or cards.
+  const wideLists: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/v1/tasks' || path === '/api/v1/tasks/cards') wideLists.push(path);
+  });
   await page.goto('/eu');
 
   await expect(myTasks(page).locator('.eu-row--placeholder').first()).toBeVisible();
   await expect(myTasks(page)).toHaveAttribute('aria-busy', 'true');
   await expect(page.getByText('Nenhuma tarefa aqui.')).toHaveCount(0);
 
-  cards.release();
+  rows.release();
   await expect.poll(() => shownTitles(page)).toEqual(titlesOf(tasks, [1, 2, 3, 4, 5]));
   await expect(myTasks(page).locator('.eu-row--placeholder')).toHaveCount(0);
+  expect(wideLists).toEqual([]);
 });

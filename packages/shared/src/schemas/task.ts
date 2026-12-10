@@ -256,6 +256,31 @@ export const taskCardResponse = taskResponse.omit({
 });
 export type TaskCardResponse = z.infer<typeof taskCardResponse>;
 
+/**
+ * A task as Eu's lists show it (`GET /tasks/rows`): the row's number, title, urgency, project,
+ * type, stage, due day, delivery day (`enteredStageAt` in a done stage), estimate, lock and comment
+ * count, nothing else. No people, tags or board rights, no creation or change dates and never the
+ * description. Owner, 2026-12-09: a list selects only what the list needs.
+ */
+export const taskListRowResponse = taskCardResponse.pick({
+  id: true,
+  number: true,
+  title: true,
+  boardId: true,
+  stageId: true,
+  projectId: true,
+  typeId: true,
+  enteredStageAt: true,
+  desiredDueAt: true,
+  isUrgent: true,
+  isClosed: true,
+  estimateMinutes: true,
+  isOngoing: true,
+  commentCount: true,
+  isLocked: true,
+});
+export type TaskListRowResponse = z.infer<typeof taskListRowResponse>;
+
 /** A warning from a board rule that let the change through. */
 export const guardFlagResponse = z.object({ ruleId: z.string(), message: z.string() });
 

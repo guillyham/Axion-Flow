@@ -29,7 +29,7 @@ export function withDoneStageOpen(
  * elsewhere. A task in an open stage has none.
  */
 export function deliveredAt(
-  task: TaskCardResponse,
+  task: Pick<TaskCardResponse, 'stageId' | 'enteredStageAt'>,
   stages: readonly StageResponse[],
 ): string | null {
   const stage = stages.find((candidate) => candidate.id === task.stageId);

@@ -83,7 +83,7 @@ afterAll(async () => t?.close());
 function euRequests(personId: string): Record<string, string> {
   const overdue = `..${new Date().toISOString()}`;
   return {
-    'Tarefas para mim (cards)': `/tasks/cards?assignedTo=${personId}&stageKind=open&search=&order=due&limit=30`,
+    'Tarefas para mim (rows)': `/tasks/rows?assignedTo=${personId}&stageKind=open&search=&order=due&limit=30`,
     'Tarefas para mim (whole tasks)': `/tasks?assignedTo=${personId}&stageKind=open&search=&order=due&limit=30`,
     'badge: para mim': `/tasks/count?assignedTo=${personId}&stageKind=open`,
     'badge: que criei': `/tasks/count?createdBy=${personId}&stageKind=open`,
