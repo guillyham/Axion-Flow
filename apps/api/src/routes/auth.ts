@@ -191,6 +191,7 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, co
         name: holder.profileName,
         isAdministrator: holder.isAdministrator,
         permissions: expandPermissions(holder),
+        reaches: {},
       };
       const accountToDelete =
         profile.permissions.includes('people.deactivate') &&

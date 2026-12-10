@@ -25,6 +25,8 @@ export const permissionKeyList = [
   'boards.manage_rules',
   'boards.archive',
   'tasks.create',
+  'tasks.edit',
+  'tasks.assign',
   'tasks.work_on_own',
   'tasks.edit_others',
   'tasks.delete',
@@ -168,18 +170,76 @@ export const BOARD_ADMIN_PERMISSIONS = [
 
 const boardAdminKeys: readonly PermissionKey[] = BOARD_ADMIN_PERMISSIONS;
 
+/**
+ * How far a switch reaches (the "reach" of a permission): on what the action may happen. Narrowest
+ * first within each key's `REACHES` list.
+ */
+export const reachList = ['own', 'team', 'all', 'administered'] as const;
+export type PermissionReach = (typeof reachList)[number];
+
+/** The reaches each switch offers, narrowest first. A switch not listed is simply on or off. */
+export const REACHES: Readonly<Partial<Record<PermissionKey, readonly PermissionReach[]>>> = {
+  'boards.edit_settings': ['administered', 'all'],
+  'boards.edit_stages': ['administered', 'all'],
+  'boards.manage_members': ['administered', 'all'],
+  'boards.manage_rules': ['administered', 'all'],
+  'boards.archive': ['administered', 'all'],
+  'tasks.edit': ['own', 'team', 'all'],
+  'tasks.assign': ['own', 'team', 'all'],
+  'tasks.delete': ['own', 'team', 'all'],
+  'time.see_others': ['team', 'all'],
+  'people.edit': ['team', 'all'],
+  'people.deactivate': ['team', 'all'],
+};
+
+/** The widest reach of a switch, or null when it has none. */
+export function widestReach(key: PermissionKey): PermissionReach | null {
+  return REACHES[key]?.at(-1) ?? null;
+}
+
+/** One switch that is on, with how far it reaches (null for a switch without reaches). */
+export type Grant = { key: PermissionKey; reach: PermissionReach | null };
+
 /** What an actor's profile allows, as `permissionsOf` reads it from the database. */
 export type PermissionHolder = {
   /** Administrador (P.O.): every key, also ones added after the profile was made. */
   isAdministrator: boolean;
   permissions: readonly PermissionKey[];
+  /** The reach of each switch that has one. A switch that is on without an entry is widest. */
+  reaches: Readonly<Partial<Record<PermissionKey, PermissionReach>>>;
 };
 
 /** Where the action happens, when that matters. */
 export type PermissionTarget = {
   /** The actor administers the board the action is on (`board_members.is_admin`). */
   isBoardAdmin?: boolean;
+  /** How the thing acted on relates to the actor: theirs, a teammate's, or someone else's. */
+  relation?: 'own' | 'team' | 'other';
 };
+
+/** The reach the holder has on `key`: null when it is off or has no reaches. */
+export function reachOf(holder: PermissionHolder, key: PermissionKey): PermissionReach | null {
+  if (!holder.isAdministrator && !holder.permissions.includes(key)) return null;
+  // Profiles stored before reaches existed carry none: those count as the widest.
+  return holder.reaches[key] ?? widestReach(key);
+}
+
+/** Whether the switch is on at any reach, for "may they do this anywhere at all?". */
+export function canSomewhere(holder: PermissionHolder, key: PermissionKey): boolean {
+  return holder.isAdministrator || holder.permissions.includes(key);
+}
+
+/** Whether `reach` is no wider than `ceiling` for `key` (the Gerenciar perfis ceiling). */
+export function isWithinReach(
+  reach: PermissionReach,
+  ceiling: PermissionReach,
+  key: PermissionKey,
+): boolean {
+  const offered = REACHES[key] ?? [];
+  const reachIndex = offered.indexOf(reach);
+  const ceilingIndex = offered.indexOf(ceiling);
+  return reachIndex !== -1 && ceilingIndex !== -1 && reachIndex <= ceilingIndex;
+}
 
 /** Whether the holder may take the action `key`, on `target` when given. */
 export function can(
@@ -188,8 +248,14 @@ export function can(
   target: PermissionTarget = {},
 ): boolean {
   if (holder.isAdministrator) return true;
-  if (holder.permissions.includes(key)) return true;
-  return target.isBoardAdmin === true && boardAdminKeys.includes(key);
+  if (!holder.permissions.includes(key)) {
+    return target.isBoardAdmin === true && boardAdminKeys.includes(key);
+  }
+  const reach = reachOf(holder, key);
+  if (reach === null || reach === 'all') return true;
+  if (reach === 'administered') return target.isBoardAdmin === true;
+  if (reach === 'team') return target.relation === 'own' || target.relation === 'team';
+  return target.relation === 'own';
 }
 
 /** Every key the holder has, in catalogue order (Administrador: all of them). */

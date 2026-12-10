@@ -18,6 +18,7 @@ function me(
       name: 'Perfil',
       isAdministrator,
       permissions: [...permissions],
+      reaches: {},
     },
     preferences: {} as Me['preferences'],
     photoUrl: null,

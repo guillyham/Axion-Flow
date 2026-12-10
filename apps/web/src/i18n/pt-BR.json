@@ -2267,6 +2267,12 @@
         "create": {
           "label": "Criar tarefas"
         },
+        "edit": {
+          "label": "Editar tarefas"
+        },
+        "assign": {
+          "label": "Atribuir tarefas"
+        },
         "work_on_own": {
           "label": "Trabalhar nas próprias tarefas",
           "hint": "As que criou ou em que está alocada: editar, mover, comentar, anexar"

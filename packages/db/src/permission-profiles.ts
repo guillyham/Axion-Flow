@@ -121,6 +121,7 @@ export async function permissionsOfUser(
       isAdministrator: false,
       isSetupAccount: true,
       permissions: [...SETUP_ACCOUNT_PERMISSIONS],
+      reaches: {},
     };
   }
   const isAdministrator = row.builtInRole === 'admin';
@@ -132,5 +133,6 @@ export async function permissionsOfUser(
     isAdministrator,
     isSetupAccount: false,
     permissions: permissions.filter(isPermissionKey),
+    reaches: {},
   };
 }

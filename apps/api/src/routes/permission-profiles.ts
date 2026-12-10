@@ -93,7 +93,10 @@ async function readProfiles(
         grants: expandPermissions({
           isAdministrator: row.builtInRole === 'admin',
           permissions: row.isReadOnly ? [] : stored,
+          reaches: {},
         }),
+        // Reaches are stored from Task 3 on; until then every switch is at its widest.
+        reaches: {},
         people: people
           .filter((person) => sameId(person.profileId, row.id))
           .map(({ id, name }) => ({ id, name })),

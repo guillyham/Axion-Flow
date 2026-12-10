@@ -11,6 +11,7 @@ const member: PermissionProfile = {
   builtInRole: 'member',
   isLocked: false,
   grants: ['tasks.create', 'time.adjust_own', 'time.justify_days'],
+  reaches: {},
   people: [],
   createdAt: '2026-11-28T00:00:00.000Z',
   updatedAt: '2026-11-28T00:00:00.000Z',
@@ -26,8 +27,8 @@ describe('the catalogue', () => {
       'cadastros',
       'integracoes',
     ]);
-    expect(permissionKeys()).toHaveLength(33);
-    expect(new Set(permissionKeys()).size).toBe(33);
+    expect(permissionKeys()).toHaveLength(35);
+    expect(new Set(permissionKeys()).size).toBe(35);
   });
 });
 

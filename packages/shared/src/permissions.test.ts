@@ -3,12 +3,19 @@ import {
   can,
   DEFAULT_GRANTS,
   expandPermissions,
+  canSomewhere,
+  isWithinReach,
+  reachOf,
+  REACHES,
+  reachList,
+  widestReach,
   PERMISSION_GROUPS,
   permissionKeyList,
   SERVICE_PERMISSIONS,
 } from './permissions.js';
+import type { PermissionHolder, PermissionKey } from './permissions.js';
 
-const nobody = { isAdministrator: false, permissions: [] };
+const nobody = { isAdministrator: false, permissions: [], reaches: {} };
 
 test('every key is in exactly one group, and the groups keep catalogue order', () => {
   const grouped = PERMISSION_GROUPS.flatMap((group) => [...group.permissions]);
@@ -20,14 +27,14 @@ test('keys are readable English: area.action in snake_case', () => {
 });
 
 test('a profile may do what it grants and nothing else', () => {
-  const member = { isAdministrator: false, permissions: DEFAULT_GRANTS.member };
+  const member = { isAdministrator: false, permissions: DEFAULT_GRANTS.member, reaches: {} };
   expect(can(member, 'tasks.create')).toBe(true);
   expect(can(member, 'boards.create')).toBe(false);
   expect(can(nobody, 'tasks.create')).toBe(false);
 });
 
 test('Administrador may do everything, keys added later included', () => {
-  const administrator = { isAdministrator: true, permissions: [] };
+  const administrator = { isAdministrator: true, permissions: [], reaches: {} };
   for (const key of permissionKeyList) expect(can(administrator, key)).toBe(true);
   expect(expandPermissions(administrator)).toEqual([...permissionKeyList]);
 });
@@ -53,4 +60,94 @@ test('the guest profile grants nothing; members cannot manage the company lists'
   expect(DEFAULT_GRANTS.member.some((key) => key.startsWith('lists.'))).toBe(false);
   expect(DEFAULT_GRANTS.manager).toContain('lists.teams');
   expect(DEFAULT_GRANTS.manager).not.toContain('lists.tags');
+});
+
+const holding = (
+  permissions: PermissionKey[],
+  reaches: PermissionHolder['reaches'] = {},
+): PermissionHolder => ({ isAdministrator: false, permissions, reaches });
+
+test('the catalogue gains tasks.edit and tasks.assign and keeps the keys still enforced', () => {
+  expect(permissionKeyList).toContain('tasks.edit');
+  expect(permissionKeyList).toContain('tasks.assign');
+  expect(permissionKeyList).toContain('tasks.work_on_own');
+  expect(permissionKeyList).toContain('tasks.edit_others');
+});
+
+test('reaches are listed narrowest first, and the four words are known', () => {
+  expect(reachList).toEqual(['own', 'team', 'all', 'administered']);
+  expect(REACHES['tasks.delete']).toEqual(['own', 'team', 'all']);
+  expect(REACHES['boards.edit_stages']).toEqual(['administered', 'all']);
+  expect(REACHES['people.edit']).toEqual(['team', 'all']);
+  expect(REACHES['boards.create']).toBeUndefined();
+  expect(widestReach('tasks.delete')).toBe('all');
+  expect(widestReach('boards.create')).toBeNull();
+});
+
+test('at team reach, an own or team task is allowed, another is not, nor is no target', () => {
+  const holder = holding(['tasks.delete'], { 'tasks.delete': 'team' });
+  expect(can(holder, 'tasks.delete', { relation: 'own' })).toBe(true);
+  expect(can(holder, 'tasks.delete', { relation: 'team' })).toBe(true);
+  expect(can(holder, 'tasks.delete', { relation: 'other' })).toBe(false);
+  expect(can(holder, 'tasks.delete')).toBe(false);
+});
+
+test('an own task is within team reach even for someone in no team', () => {
+  const holder = holding(['tasks.delete'], { 'tasks.delete': 'team' });
+  expect(can(holder, 'tasks.delete', { relation: 'own' })).toBe(true);
+  expect(can(holder, 'tasks.delete', { relation: 'other' })).toBe(false);
+});
+
+test('at own reach only the own relation passes; at all reach anything does', () => {
+  const own = holding(['tasks.edit'], { 'tasks.edit': 'own' });
+  expect(can(own, 'tasks.edit', { relation: 'own' })).toBe(true);
+  expect(can(own, 'tasks.edit', { relation: 'team' })).toBe(false);
+  const all = holding(['tasks.edit'], { 'tasks.edit': 'all' });
+  expect(can(all, 'tasks.edit')).toBe(true);
+  expect(can(all, 'tasks.edit', { relation: 'other' })).toBe(true);
+});
+
+test('at administered reach the actor must administer the board', () => {
+  const holder = holding(['boards.edit_stages'], { 'boards.edit_stages': 'administered' });
+  expect(can(holder, 'boards.edit_stages', { isBoardAdmin: true })).toBe(true);
+  expect(can(holder, 'boards.edit_stages', { isBoardAdmin: false })).toBe(false);
+  expect(can(holder, 'boards.edit_stages')).toBe(false);
+});
+
+test('a key that is on with no stored reach counts as its widest reach', () => {
+  const stored = holding(['tasks.delete', 'boards.edit_stages', 'people.edit']);
+  expect(can(stored, 'tasks.delete')).toBe(true);
+  expect(can(stored, 'tasks.delete', { relation: 'other' })).toBe(true);
+  expect(can(stored, 'boards.edit_stages')).toBe(true);
+  expect(reachOf(stored, 'people.edit')).toBe('all');
+});
+
+test('a key off is false at any target; a key without reaches needs none', () => {
+  expect(can(nobody, 'tasks.delete', { relation: 'own' })).toBe(false);
+  expect(can(holding(['boards.create']), 'boards.create')).toBe(true);
+});
+
+test('Administrador may do every key with any target, at its widest reach', () => {
+  const administrator = { isAdministrator: true, permissions: [], reaches: {} };
+  for (const key of permissionKeyList) {
+    expect(can(administrator, key, { relation: 'other' })).toBe(true);
+    expect(can(administrator, key)).toBe(true);
+  }
+  expect(reachOf(administrator, 'tasks.delete')).toBe('all');
+  expect(reachOf(administrator, 'boards.create')).toBeNull();
+});
+
+test('canSomewhere is true at any reach and false when the key is off', () => {
+  const holder = holding(['tasks.delete'], { 'tasks.delete': 'own' });
+  expect(canSomewhere(holder, 'tasks.delete')).toBe(true);
+  expect(canSomewhere(holder, 'tasks.edit')).toBe(false);
+  expect(reachOf(holder, 'tasks.delete')).toBe('own');
+  expect(reachOf(holder, 'tasks.edit')).toBeNull();
+});
+
+test("isWithinReach compares by the key's own order, for the Gerenciar perfis ceiling", () => {
+  expect(isWithinReach('all', 'team', 'tasks.delete')).toBe(false);
+  expect(isWithinReach('own', 'team', 'tasks.delete')).toBe(true);
+  expect(isWithinReach('team', 'team', 'tasks.delete')).toBe(true);
+  expect(isWithinReach('own', 'team', 'people.edit')).toBe(false);
 });

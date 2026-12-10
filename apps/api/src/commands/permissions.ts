@@ -30,8 +30,8 @@ import { and, eq, isNull } from 'drizzle-orm';
 
 type Queryable = Db | Tx;
 
-const NOTHING: PermissionHolder = { isAdministrator: false, permissions: [] };
-const EVERYTHING: PermissionHolder = { isAdministrator: true, permissions: [] };
+const NOTHING: PermissionHolder = { isAdministrator: false, permissions: [], reaches: {} };
+const EVERYTHING: PermissionHolder = { isAdministrator: true, permissions: [], reaches: {} };
 
 /** Whether a service actor's token is live and has the `write:all` scope. */
 async function serviceCanWrite(db: Queryable, actor: Actor): Promise<boolean> {
@@ -63,7 +63,7 @@ export async function permissionsOf(db: Queryable, actor: Actor): Promise<Permis
     }
     case 'service':
       return (await serviceCanWrite(db, actor))
-        ? { isAdministrator: false, permissions: SERVICE_PERMISSIONS }
+        ? { isAdministrator: false, permissions: SERVICE_PERMISSIONS, reaches: {} }
         : NOTHING;
     case 'importer':
     case 'rule':

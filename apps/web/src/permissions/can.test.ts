@@ -10,7 +10,7 @@ function me(permissions: PermissionKey[]): Me {
     username: 'ana',
     email: null,
     role: 'member',
-    profile: { id: 'perfil', name: 'Perfil', isAdministrator: false, permissions },
+    profile: { id: 'perfil', name: 'Perfil', isAdministrator: false, permissions, reaches: {} },
     preferences: {} as Me['preferences'],
     photoUrl: null,
     setupAccountExists: false,

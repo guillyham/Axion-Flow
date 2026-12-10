@@ -83,7 +83,7 @@ const me: Me = {
   username: 'ana',
   email: 'ana@example.com',
   role: 'member',
-  profile: { id: 'membro', name: 'Membro', isAdministrator: false, permissions: [] },
+  profile: { id: 'membro', name: 'Membro', isAdministrator: false, permissions: [], reaches: {} },
   photoUrl: null,
   setupAccountExists: false,
   isSetupAccount: false,

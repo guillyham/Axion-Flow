@@ -577,19 +577,27 @@ export {
   BUILT_IN_PROFILES,
   builtInRoles,
   can,
+  canSomewhere,
   DEFAULT_GRANTS,
   expandPermissions,
   isPermissionKey,
+  isWithinReach,
   PERMISSION_GROUPS,
   permissionKeyList,
+  reachList,
+  reachOf,
+  REACHES,
   SERVICE_PERMISSIONS,
   SETUP_ACCOUNT_PERMISSIONS,
+  widestReach,
 } from './permissions.js';
 export type {
   BuiltInRole,
+  Grant,
   PermissionGroup,
   PermissionHolder,
   PermissionKey,
+  PermissionReach,
   PermissionTarget,
 } from './permissions.js';
 export {

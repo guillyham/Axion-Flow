@@ -87,6 +87,7 @@ async function grantsOf(tx: Tx, profile: ProfileRow): Promise<PermissionKey[]> {
   return expandPermissions({
     isAdministrator: isAdministratorProfile(profile),
     permissions: stored as PermissionKey[],
+    reaches: {},
   });
 }
 
