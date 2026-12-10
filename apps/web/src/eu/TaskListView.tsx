@@ -33,6 +33,7 @@ import {
   deliveredDayOf,
   dueOf,
   isDelivered,
+  runsOneWayOnly,
   sortTasks,
   usualSortDirection,
   type EuListTab,
@@ -45,11 +46,12 @@ import { DEFAULT_EU_VIEW, type EuView } from './euView.js';
 import { useAddressText } from './useAddressText.js';
 import { useBoardDetails } from './queries.js';
 import { TaskList, type RowData } from './TaskList.js';
+import { stageGroupsOf } from './stageGroups.js';
 import { useDeliverTask } from './useDeliverTask.js';
 import { taskTabLabel } from './taskTabLabel.js';
 
 const SITUATIONS: Situation[] = ['open', 'delivered', 'all'];
-const SORT_ORDERS: SortOrder[] = ['priority', 'due', 'recent', 'news'];
+const SORT_ORDERS: SortOrder[] = ['priority', 'stage', 'due', 'recent', 'news'];
 
 export function TaskListView({
   tab,
@@ -94,8 +96,9 @@ export function TaskListView({
   const hiddenFields = [PERSON_SCOPE_FIELDS[tab]];
   const effectiveFilters = withoutListFields(fieldFilters, hiddenFields);
   const params = taskFilterParams(effectiveFilters, { onlyMine: false, personId }, new Date());
-  // "Por prioridade" is sorted here, from the due-date pages, and runs one way only.
-  const canTurnAround = sort !== 'priority';
+  // "Por prioridade" is sorted here, from the due-date pages; "Por etapa" follows the boards'
+  // stages (sorted by the server, then by priority inside each stage). Both run one way only.
+  const canTurnAround = !runsOneWayOnly(sort);
   const page = usePagedTasks(
     personId,
     tab,
@@ -114,9 +117,16 @@ export function TaskListView({
   const timer = useTimerActions();
   const runningTaskNumber = useListRunningTaskNumber(timer);
   const leadingTaskNumber = isOwnProfile ? runningTaskNumber : null;
-  const shown = sort === 'priority' ? sortTasks(tasks, sort, priorities, leadingTaskNumber) : tasks;
-  const rows = useRows(shown, today, deliveredStageIds, timer, runningTaskNumber);
-  const sortable = isOwnProfile && tab === 'mine' && sort === 'priority';
+  const shown = runsOneWayOnly(sort)
+    ? sortTasks(tasks, sort, priorities, leadingTaskNumber)
+    : tasks;
+  const { rows, boardNames } = useRows(shown, today, deliveredStageIds, timer, runningTaskNumber);
+  const groups = sort === 'stage' ? stageGroupsOf(rows, boardNames) : null;
+  const isRanked = isOwnProfile && tab === 'mine';
+  // Dragging the number reorders the whole list, so only "Por prioridade" offers it. The play
+  // choice matters wherever the person's own order ranks the rows: inside each stage too.
+  const sortable = isRanked && sort === 'priority';
+  const showsPlayChoice = isRanked && runsOneWayOnly(sort);
   const playStaysFirst = usePlayStaysFirst();
 
   const screenFields: ScreenFilter[] = [
@@ -177,7 +187,7 @@ export function TaskListView({
             isDisabled={!canTurnAround}
             onChange={changeDirection}
           />
-          {sortable && <PriorityOnPlayPicker />}
+          {showsPlayChoice && <PriorityOnPlayPicker />}
         </>
       ),
     },
@@ -207,7 +217,8 @@ export function TaskListView({
       <TaskList
         label={taskTabLabel(t, tab, personName)}
         rows={rows}
-        ranked={isOwnProfile && tab === 'mine'}
+        groups={groups}
+        ranked={isRanked}
         sortable={sortable}
         isLoading={page.isLoading}
         playStaysFirst={playStaysFirst}
@@ -239,7 +250,7 @@ function useRows(
   deliveredStageIds: ReadonlySet<string>,
   timer: ReturnType<typeof useTimerActions>,
   running: number | null,
-): RowData[] {
+): { rows: RowData[]; boardNames: Map<string, string> } {
   const types = useQuery(taskTypesQuery).data ?? [];
   const projects = useQuery(projectsQuery).data ?? [];
   const boards = useQuery(boardsQuery).data ?? [];
@@ -248,7 +259,11 @@ function useRows(
   const pendingCounts = usePendingTaskCounts();
   const deliver = useDeliverTask();
 
-  return tasks.map((task) => {
+  const boardNames = new Map<string, string>();
+  for (const board of boards) boardNames.set(board.id, board.name);
+  for (const [boardId, board] of details) boardNames.set(boardId, board.name);
+
+  const rows = tasks.map((task) => {
     const board = details.get(task.boardId);
     const delivery = board ? deliveryStage(board.stages) : null;
     const isRunning = running === task.number;
@@ -269,6 +284,7 @@ function useRows(
       onDeliver: () => delivery && deliver.mutate({ number: task.number, stageId: delivery.id }),
     };
   });
+  return { rows, boardNames };
 }
 
 function stageOf(board: BoardDetailResponse | undefined, task: TaskListRowResponse) {

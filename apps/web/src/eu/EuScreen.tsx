@@ -4,19 +4,21 @@
 // filtered pages, so the header never downloads every task merely to count it.
 //
 // The sub-tab and each list's filters, order and search live in the address (euView.ts), so
-// closing a task opened from here comes back to the screen as it was (task/taskOrigins.ts).
+// closing a task opened from here comes back to the screen as it was (task/taskOrigins.ts), and
+// are remembered for the next time the person comes to Eu (euViewMemory.ts).
 // "Abrir em janela" on a task's row opens the task window over the screen (`?task=<number>`,
 // task/taskOpening.ts), as on Equipes; closing it leaves the screen as it was.
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { Me } from '../api.js';
-import { useId } from 'react';
+import { useEffect, useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppShell } from '../components/AppShell.js';
 import { meQuery } from '../queries.js';
 import { EuHeader } from './EuHeader.js';
 import { EuTabs } from './EuTabs.js';
 import { DEFAULT_EU_VIEW, euSearchOf, euViewFrom, type EuView } from './euView.js';
+import { rememberEuView } from './euViewMemory.js';
 import { useEuTaskCounts } from './useEuTaskCounts.js';
 import { TaskListView } from './TaskListView.js';
 import { TimeView } from './TimeView.js';
@@ -30,7 +32,11 @@ export function EuScreen() {
   const { data: me } = useSuspenseQuery(meQuery);
   const search = useSearch({ from: '/authed/eu' });
   const navigate = useNavigate();
-  const view = euViewFrom(search);
+  const view = useMemo(() => euViewFrom(search), [search]);
+  // The view shown is the one the person comes back to (euViewMemory.ts).
+  useEffect(() => {
+    rememberEuView(me.id, view);
+  }, [me.id, view]);
   // A new view replaces the address (Back leaves Eu); a window is a step of its own.
   const showView = (next: EuView) => {
     void navigate({

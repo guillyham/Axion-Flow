@@ -44,6 +44,7 @@ import { NoticeProvider } from './components/Notice.js';
 import { ErrorScreen } from './errors/ErrorScreen.js';
 import { EuScreen } from './eu/EuScreen.js';
 import { euSearchFrom } from './eu/euView.js';
+import { euEntrySearch } from './eu/euViewMemory.js';
 import { PersonPage } from './eu/PersonPage.js';
 import { LiveConnectionProvider } from './live/LiveConnection.js';
 import { meQuery } from './queries.js';
@@ -213,6 +214,14 @@ export const euRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/eu',
   validateSearch: euSearchFrom,
+  // Coming to Eu from elsewhere at a bare `/eu` (the top bar's Eu link, a board) brings back the
+  // person's last view (eu/euViewMemory.ts). Only on the way in: inside Eu, a change of sub-tab or
+  // Limpar filtros that reaches the defaults stays there.
+  beforeLoad: ({ context, search, cause }) => {
+    if (cause !== 'enter') return;
+    const remembered = euEntrySearch(context.me.id, search);
+    if (remembered !== null) throw redirect({ to: '/eu', search: remembered, replace: true });
+  },
   component: EuScreen,
 });
 

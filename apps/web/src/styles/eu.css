@@ -533,16 +533,46 @@ button.eu-priority {
   background: var(--color-text-muted);
 }
 
-.eu-stage[data-behaviour='counting'] .eu-stage__dot {
+:is(.eu-stage, .eu-group__head)[data-behaviour='counting'] .eu-stage__dot {
   background: var(--color-live);
 }
 
-.eu-stage[data-behaviour='paused'] .eu-stage__dot {
+:is(.eu-stage, .eu-group__head)[data-behaviour='paused'] .eu-stage__dot {
   background: var(--color-warning);
 }
 
-.eu-stage[data-behaviour='done'] .eu-stage__dot {
+:is(.eu-stage, .eu-group__head)[data-behaviour='done'] .eu-stage__dot {
   background: var(--color-link);
+}
+
+/*
+ * "Por etapa": a heading over each stage's rows (TaskList.tsx), lined up with the task column
+ * and quieter than the column headings above it: the stage's dot and name, and its board when
+ * another group has a stage of the same name.
+ */
+.eu-group__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 34px;
+  padding: var(--space-2) var(--space-5) var(--space-2) 52px;
+  border-bottom: 1px solid var(--color-divider);
+  background: color-mix(in srgb, var(--color-subtle) 60%, var(--color-surface));
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.eu-group__name {
+  font-weight: var(--weight-semibold);
+}
+
+.eu-group__board {
+  color: var(--color-text-muted);
+}
+
+.eu-group__placeholder {
+  width: 96px;
+  height: 10px;
 }
 
 .eu-due {
