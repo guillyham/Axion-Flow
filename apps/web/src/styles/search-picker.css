@@ -180,6 +180,18 @@
   white-space: nowrap;
 }
 
+/* An option that cannot be picked: dimmed, with its reason at the right. */
+.search-picker__option[aria-disabled='true'] {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.search-picker__reason {
+  flex: none;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
 /* Tipo: the standard time at the right, small and muted. */
 .search-picker__note {
   flex: none;

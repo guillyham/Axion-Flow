@@ -9,7 +9,8 @@
 // Keyboard (ARIA 1.2 combobox with a listbox popup): the field opens with a click, Enter, Space
 // or ↓, or by typing on it, which starts the search with that letter. Focus then stays in the
 // search box; ↑/↓ move the highlight through the options (headings
-// are skipped), Enter picks, Esc closes and gives the focus back to the field. The search and the
+// are skipped), Enter picks, Esc closes and gives the focus back to the field. An option that cannot
+// be picked stays in the list, dimmed, with its reason (`disabledReason`). The search and the
 // sections live in pickerSections.ts.
 //
 // The task screen's summary opens the same list from a small icon button instead of a field
@@ -137,6 +138,7 @@ export function SearchPicker<Option extends PickerOption>({
   };
 
   const pick = (option: Option) => {
+    if (option.disabledReason !== undefined) return;
     onPick(option.id);
     close();
   };
@@ -179,6 +181,7 @@ export function SearchPicker<Option extends PickerOption>({
         id={optionId(option)}
         role="option"
         aria-selected={isChosen}
+        aria-disabled={option.disabledReason !== undefined || undefined}
         data-highlighted={option.id === highlighted?.id || undefined}
         className="search-picker__option"
         onMouseDown={(event) => event.preventDefault()}
@@ -192,6 +195,9 @@ export function SearchPicker<Option extends PickerOption>({
           renderOption(option)
         ) : (
           <span className="search-picker__name">{option.name}</span>
+        )}
+        {option.disabledReason !== undefined && (
+          <span className="search-picker__reason">{option.disabledReason}</span>
         )}
       </div>
     );

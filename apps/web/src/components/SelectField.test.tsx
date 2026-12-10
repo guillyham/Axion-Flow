@@ -79,6 +79,26 @@ describe('SelectField', () => {
     expect(headings.map((heading) => heading.textContent)).toEqual(['Geral']);
   });
 
+  test('a choice with a reason against it shows it, and cannot be picked by mouse or keyboard', () => {
+    const onChange = vi.fn();
+    const choices = [sizes[0]!, { ...sizes[1]!, disabledReason: 'só para administradores' }];
+    show({ choices, onChange });
+    act(() => field().click());
+    const option = optionNamed('50 por páginasó para administradores');
+    expect(option.getAttribute('aria-disabled')).toBe('true');
+
+    act(() => option.click());
+    const search = container.querySelector('.search-picker__search')!;
+    for (const key of ['ArrowDown', 'Enter']) {
+      act(() => {
+        search.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      });
+    }
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="listbox"]')).not.toBeNull();
+  });
+
   test('a disabled field does not open', () => {
     show({ disabled: true });
     act(() => field().click());

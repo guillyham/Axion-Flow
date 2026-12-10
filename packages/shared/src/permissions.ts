@@ -8,12 +8,12 @@
 // The plan with every key and the command that checks it:
 // docs/superpowers/plans/2026-11-28-permission-profiles.md.
 
-/** One group of switches on the Perfis screen, in screen order. */
+/** One group of permissions on the Perfis screen, in screen order (owner, 2026-12-10). */
 export type PermissionGroup = {
   /** Also the i18n key of the group's title (`perfis.group.<key>`). */
   key: 'quadros' | 'tarefas' | 'tempo' | 'pessoas' | 'cadastros' | 'integracoes';
   permissions: readonly PermissionKey[];
-  /** Whether the group ends with a note (Quadros: what board admins may do anyway). */
+  /** Whether the group ends with a note (`perfis.note.<key>`), such as whose hours Tempo is about. */
   hasNote: boolean;
 };
 
@@ -64,7 +64,11 @@ const keysStartingWith = (prefix: string): PermissionKey[] =>
 export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
   { key: 'quadros', permissions: keysStartingWith('boards.'), hasNote: true },
   { key: 'tarefas', permissions: keysStartingWith('tasks.'), hasNote: false },
-  { key: 'tempo', permissions: keysStartingWith('time.'), hasNote: false },
+  {
+    key: 'tempo',
+    permissions: ['time.adjust_own', 'time.see_others', 'time.justify_days'],
+    hasNote: true,
+  },
   { key: 'pessoas', permissions: keysStartingWith('people.'), hasNote: false },
   { key: 'cadastros', permissions: keysStartingWith('lists.'), hasNote: false },
   {
@@ -74,9 +78,8 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
       'reports.custom',
       'integrations.api_tokens',
       'integrations.webhooks',
-      'automations.company_rules',
     ],
-    hasNote: false,
+    hasNote: true,
   },
 ];
 

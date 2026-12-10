@@ -3,7 +3,12 @@
 // the search can be tested on its own.
 import { matchesEveryWord } from '@rr/shared';
 
-export type PickerOption = { id: string; name: string };
+export type PickerOption = {
+  id: string;
+  name: string;
+  /** The option shows but cannot be picked, for this reason, said beside its name. */
+  disabledReason?: string;
+};
 
 export type PickerSection<Option extends PickerOption> = {
   /** A bold row above the options; null for a list without groups. */

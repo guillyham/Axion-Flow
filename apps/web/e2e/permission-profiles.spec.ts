@@ -99,8 +99,15 @@ test('Administrador (P.O.) has every switch on and cannot be changed', async ({ 
   const editor = tab.getByRole('region', { name: 'Perfil Administrador (P.O.)' });
   await expect(editor.getByText('Fixo: tem todas as permissões')).toBeVisible();
   const switches = editor.getByRole('switch');
-  // 32 permissions: the custom reports merge (47bf40e1) added `reports.custom`.
-  await expect(switches).toHaveCount(32);
+  // One per line of the menu (PERMISSION_GROUPS); `automations.company_rules` is not in it.
+  await expect(switches).toHaveCount(31);
+  // How far each reaches shows too, at its widest, and cannot be changed either.
+  const reaches = editor.getByRole('combobox', { name: /^Alcance de / });
+  await expect(reaches).toHaveCount(11);
+  for (const reach of await reaches.all()) {
+    await expect(reach).toHaveText(/^tod[ao]s$/);
+    await expect(reach).toBeDisabled();
+  }
   for (const control of await switches.all()) {
     await expect(control).toHaveAttribute('aria-checked', 'true');
     await expect(control).toBeDisabled();

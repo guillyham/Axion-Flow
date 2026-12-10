@@ -2259,136 +2259,81 @@
       "cadastros": "Cadastros",
       "integracoes": "Relatórios e integrações"
     },
-    "quadrosNote": "Admins de um quadro sempre podem editar, criar etapas, gerenciar membros e regras naquele quadro, mesmo com estas chaves desligadas.",
+    "note": {
+      "quadros": "Quem administra um quadro já começa com \"os que administra\" nele.",
+      "tempo": "Ajustar horas vale só para as próprias horas. As de outras pessoas, só administradores.",
+      "integracoes": "Relatórios SQL lê as horas de toda a empresa, qualquer que seja o alcance de Ver horas de outros."
+    },
     "permissions": {
       "boards": {
-        "create": {
-          "label": "Criar quadros",
-          "hint": "Novo quadro ou sprint"
-        },
-        "edit_settings": {
-          "label": "Editar configurações do quadro",
-          "hint": "Nome, datas do sprint, contagem de tempo"
-        },
-        "edit_stages": {
-          "label": "Criar e editar etapas",
-          "hint": "Ex.: Abortada, Revisão; ordem e tipo de tempo"
-        },
-        "manage_members": {
-          "label": "Gerenciar membros do quadro",
-          "hint": "Quem participa de cada quadro"
-        },
-        "manage_rules": {
-          "label": "Regras do quadro",
-          "hint": "Automação e bloqueios"
-        },
-        "archive": {
-          "label": "Arquivar quadros"
-        }
+        "create": "Criar quadros",
+        "edit_settings": "Configurar quadros",
+        "edit_stages": "Etapas",
+        "manage_members": "Membros do quadro",
+        "manage_rules": "Regras do quadro",
+        "archive": "Excluir quadros"
       },
       "tasks": {
-        "create": {
-          "label": "Criar tarefas"
-        },
-        "edit": {
-          "label": "Editar tarefas"
-        },
-        "assign": {
-          "label": "Atribuir tarefas"
-        },
-        "delete": {
-          "label": "Excluir tarefas",
-          "hint": "Fica no histórico"
-        },
-        "reopen": {
-          "label": "Reabrir tarefas entregues"
-        },
-        "move_outside_membership": {
-          "label": "Mover tarefas em quadros dos quais não participa"
-        },
-        "move_without_requirements": {
-          "label": "Mover tarefas sem cumprir os requisitos",
-          "hint": "Das Regras de colunas, como o anexo exigido; pede confirmação e fica no registro"
-        }
+        "create": "Criar tarefas",
+        "edit": "Editar tarefas",
+        "assign": "Atribuir tarefas",
+        "delete": "Excluir tarefas",
+        "reopen": "Reabrir entregues",
+        "move_outside_membership": "Mover em quadros dos quais não participa",
+        "move_without_requirements": "Mover sem cumprir os requisitos"
       },
       "time": {
-        "adjust_own": {
-          "label": "Ajustar os próprios registros",
-          "hint": "Adicionar ou tirar horas do seu dia"
-        },
-        "justify_days": {
-          "label": "Justificar dias"
-        },
-        "see_others": {
-          "label": "Ver o tempo de outras pessoas",
-          "hint": "Tela Equipes e relatórios de tempo"
-        }
+        "adjust_own": "Ajustar horas",
+        "see_others": "Ver horas de outros",
+        "justify_days": "Justificar dias"
       },
       "people": {
-        "invite": {
-          "label": "Convidar pessoas"
-        },
-        "edit": {
-          "label": "Editar pessoas",
-          "hint": "Nome, equipe, horário"
-        },
-        "deactivate": {
-          "label": "Desativar pessoas"
-        },
-        "bind_profiles": {
-          "label": "Vincular perfis às pessoas"
-        },
-        "manage_profiles": {
-          "label": "Gerenciar perfis",
-          "hint": "Esta tela"
-        }
+        "invite": "Convidar pessoas",
+        "edit": "Editar pessoas",
+        "deactivate": "Desativar pessoas",
+        "bind_profiles": "Vincular perfis",
+        "manage_profiles": "Gerenciar perfis"
       },
       "lists": {
-        "task_types": {
-          "label": "Tipos de tarefa"
-        },
-        "tags": {
-          "label": "Tags"
-        },
-        "teams": {
-          "label": "Equipes",
-          "hint": "Pôr pessoas numa equipe também pede ser administrador dos quadros dela"
-        },
-        "clients_and_projects": {
-          "label": "Clientes e projetos"
-        },
-        "justification_reasons": {
-          "label": "Motivos de justificativa",
-          "hint": "Lista do Ajustar › Justificar o dia"
-        },
-        "schedules_and_calendar": {
-          "label": "Horários e calendário",
-          "hint": "Jornadas, feriados, férias"
-        }
+        "task_types": "Tipos de tarefa",
+        "tags": "Tags",
+        "teams": "Equipes",
+        "clients_and_projects": "Clientes e projetos",
+        "justification_reasons": "Motivos de justificativa",
+        "schedules_and_calendar": "Horários e calendário"
       },
       "reports": {
-        "company": {
-          "label": "Relatórios da equipe e da empresa"
-        },
-        "custom": {
-          "label": "Relatórios personalizados (SQL)",
-          "hint": "Vê os dados de toda a empresa"
-        }
+        "company": "Relatórios",
+        "custom": "Relatórios SQL"
       },
       "integrations": {
-        "api_tokens": {
-          "label": "Tokens de API"
-        },
-        "webhooks": {
-          "label": "Webhooks"
-        }
-      },
-      "automations": {
-        "company_rules": {
-          "label": "Regras de automação da empresa"
-        }
+        "api_tokens": "Bots e tokens",
+        "webhooks": "Webhooks"
       }
     },
+    "reachOf": "Alcance de {{permission}}",
+    "reach": {
+      "boards": {
+        "administered": "os que administra",
+        "all": "todos"
+      },
+      "tasks": {
+        "own": "as próprias",
+        "team": "da equipe",
+        "all": "todas"
+      },
+      "assign": {
+        "own": "só a si",
+        "team": "sua equipe",
+        "all": "todos"
+      },
+      "people": {
+        "team": "sua equipe",
+        "all": "todas"
+      }
+    },
+    "notYours": "Seu perfil não tem esta permissão.",
+    "beyondYourReach": "além do seu alcance",
     "newProfileName": "Novo perfil",
     "copyName": "Cópia de {{name}}",
     "readOnly": "Só quem tem \"Gerenciar perfis\" muda as permissões deste perfil.",
@@ -2409,7 +2354,8 @@
       "forbidden": "Seu perfil não permite esta mudança.",
       "other": "Não foi possível salvar: {{message}}"
     },
-    "readOnlyBadge": "Fixo: somente leitura"
+    "readOnlyBadge": "Fixo: somente leitura",
+    "ownProfile": "Este é o seu perfil: só um administrador muda o próprio perfil."
   },
   "search": {
     "placeholder": "Buscar em tudo",

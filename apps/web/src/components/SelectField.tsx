@@ -4,15 +4,23 @@
 // `onChange` with the picked value. The list, its search and its keyboard are SearchPicker's.
 import { useTranslation } from 'react-i18next';
 import { SearchPicker } from './SearchPicker.js';
-import type { PickerSection } from './pickerSections.js';
+import type { PickerOption, PickerSection } from './pickerSections.js';
 
 /** One choice: the value the form keeps and the text the person reads. */
-export type SelectChoice = { value: string; label: string };
+export type SelectChoice<Value extends string = string> = {
+  value: Value;
+  label: string;
+  /** The choice shows but cannot be picked, for this reason. */
+  disabledReason?: string;
+};
 
 /** Choices under a heading that cannot be picked (a client's name over its projects). */
-export type SelectChoiceGroup = { heading: string | null; choices: readonly SelectChoice[] };
+export type SelectChoiceGroup<Value extends string = string> = {
+  heading: string | null;
+  choices: readonly SelectChoice<Value>[];
+};
 
-type SelectFieldProps = {
+type SelectFieldProps<Value extends string> = {
   /** The field's id, for a `<label htmlFor>` beside it. */
   id?: string;
   /** What the field and its list are ("Projeto"): their accessible name. */
@@ -20,11 +28,11 @@ type SelectFieldProps = {
   /** The visible label's id, when there is one: the field is then named by it and its value. */
   labelId?: string;
   value: string;
-  onChange: (value: string) => void;
+  onChange: (value: Value) => void;
   /** The choices, without groups. */
-  choices?: readonly SelectChoice[];
+  choices?: readonly SelectChoice<Value>[];
   /** The choices in groups; a group with a null heading shows its choices loose. */
-  groups?: readonly SelectChoiceGroup[];
+  groups?: readonly SelectChoiceGroup<Value>[];
   /** What the field says while the value is none of the choices. */
   placeholder?: string;
   disabled?: boolean;
@@ -38,21 +46,23 @@ type SelectFieldProps = {
   className?: string;
 };
 
-type ChoiceOption = { id: string; name: string };
-
 /** The choices as SearchPicker lists them: an option's id is the choice's value. */
 function sectionsOf(
   choices: readonly SelectChoice[] | undefined,
   groups: readonly SelectChoiceGroup[] | undefined,
-): PickerSection<ChoiceOption>[] {
+): PickerSection<PickerOption>[] {
   const allGroups = groups ?? [{ heading: null, choices: choices ?? [] }];
   return allGroups.map((group) => ({
     heading: group.heading,
-    options: group.choices.map((choice) => ({ id: choice.value, name: choice.label })),
+    options: group.choices.map(({ value, label, disabledReason }) => ({
+      id: value,
+      name: label,
+      disabledReason,
+    })),
   }));
 }
 
-export function SelectField({
+export function SelectField<Value extends string = string>({
   id,
   label,
   labelId,
@@ -66,7 +76,7 @@ export function SelectField({
   invalid = false,
   staysInScrollingArea = false,
   className,
-}: SelectFieldProps) {
+}: SelectFieldProps<Value>) {
   const { t } = useTranslation();
   return (
     <SearchPicker
@@ -77,7 +87,8 @@ export function SelectField({
       chosenId={value}
       placeholder={placeholder}
       searchPlaceholder={t('picker.search')}
-      onPick={onChange}
+      // Only the choices above are ever picked.
+      onPick={(picked) => onChange(picked as Value)}
       disabled={disabled}
       describedBy={describedBy}
       invalid={invalid}

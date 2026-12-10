@@ -1,9 +1,9 @@
 // The data of Configurações › Perfis de permissão (spec §23), from `/api/v1/permission-profiles`:
-// the profiles, their switches and the people bound to them. It replaces the pending module the
+// the profiles, their switches and reaches, and the people bound to them. It replaces the pending module the
 // screen was built on, with the same names. Every write reads the profiles and the person's own
 // permissions again, since a change applies at once to everyone bound to the profile, the person
 // changing it too.
-import type { PermissionKey, PermissionProfileResponse } from '@rr/shared';
+import { reachesByKey, type Grant, type PermissionProfileResponse } from '@rr/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { api } from '../api.js';
@@ -20,8 +20,8 @@ export function usePermissionProfiles(): readonly PermissionProfile[] {
 }
 
 export type ProfileWrites = {
-  /** Saves a profile's switches; it applies at once to everyone bound to it (§23). */
-  saveProfileGrants(profileId: string, grants: readonly PermissionKey[]): Promise<void>;
+  /** Saves a profile's switches and reaches; they apply at once to everyone bound to it (§23). */
+  saveProfileGrants(profileId: string, grants: readonly Grant[]): Promise<void>;
   /** "+ Novo perfil", or "Copiar" with the switches of the profile it copies. */
   createProfile(copyOfProfileId: string | null, name: string): Promise<PermissionProfile>;
   /** "Vincular pessoas": binds people to the profile (each person has exactly one). */
@@ -34,7 +34,10 @@ export function useProfileWrites(): ProfileWrites {
     const refresh = () => refreshOwnPermissions(queryClient);
     return {
       async saveProfileGrants(profileId, grants) {
-        await api.updatePermissionProfile(profileId, { grants: [...grants] });
+        await api.updatePermissionProfile(profileId, {
+          grants: grants.map((grant) => grant.key),
+          reaches: reachesByKey(grants),
+        });
         await refresh();
       },
       async createProfile(copyOfProfileId, name) {

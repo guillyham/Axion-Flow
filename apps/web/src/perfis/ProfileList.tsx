@@ -16,7 +16,7 @@ export function ProfileList({
   onSelect: (id: string) => void;
 }) {
   const { t } = useTranslation();
-  const total = permissionKeys().length;
+  const shownKeys = permissionKeys();
 
   // Up and down move the choice, as in any listbox.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -42,7 +42,10 @@ export function ProfileList({
         const summary =
           profile.builtInRole === 'admin'
             ? t('perfis.allPermissions')
-            : t('perfis.someOf', { on: profile.grants.length, total });
+            : t('perfis.someOf', {
+                on: shownKeys.filter((key) => profile.grants.includes(key)).length,
+                total: shownKeys.length,
+              });
         return (
           <button
             key={profile.id}
