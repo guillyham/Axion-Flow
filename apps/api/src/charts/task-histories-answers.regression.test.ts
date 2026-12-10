@@ -33,6 +33,11 @@ afterAll(async () => {
 });
 
 /** The histories as they were read before: every chart event of every task, whole payloads. */
+/** Histories in task id order, to compare two reads that each return them in any order. */
+function byTask<History extends { taskId: string }>(histories: History[]): History[] {
+  return [...histories].sort((first, second) => first.taskId.localeCompare(second.taskId));
+}
+
 async function plainHistories(boardId: string, boardStageIds: Set<string>) {
   const rows = await db.select().from(tasks).where(eq(tasks.boardId, boardId));
   const placementEvents = await db
@@ -218,7 +223,11 @@ describe('the sprint charts read of a board’s task histories', () => {
     const expected = await plainHistories(boardId, stageIds);
     const read = await boardTaskHistories(db, world.admin.companyId, boardId, stageIds);
 
-    expect(read.histories.map(({ taskId, changes }) => ({ taskId, changes }))).toEqual(expected);
+    // Task by task: neither read asks for an order of tasks, so it follows the plan PostgreSQL
+    // picks, and the charts only add histories up.
+    expect(byTask(read.histories.map(({ taskId, changes }) => ({ taskId, changes })))).toEqual(
+      byTask(expected),
+    );
     // The deleted task is named by its last title, the one its events gave it.
     expect(read.histories.find((task) => task.taskId === renamed.id)?.title).toBe('Nome novo');
     // The re-import after the description save counts by its own date (delivered at minute 9).

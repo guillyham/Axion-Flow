@@ -421,7 +421,12 @@ test.each(['admin', 'member'] as const)(
 
 test("Equipes finds when each task last moved from an index of the moves, not the task's history", async () => {
   const reads = await statementsOfRequest('admin', '/teams/overview/tasks');
-  const lastMoves = reads.filter((statement) => statement.text.includes('"occurred_at"'));
+  // The reads of the moves alone: the live feed may read new events by id while the request runs,
+  // and its statement names occurred_at too.
+  const lastMoves = reads.filter(
+    (statement) =>
+      statement.text.includes('"occurred_at"') && statement.text.includes("type = 'task.moved'"),
+  );
   expect(lastMoves.length).toBeGreaterThan(0);
   for (const statement of lastMoves) {
     const { rows } = await t.db.$client.query<{ 'QUERY PLAN': string }>(

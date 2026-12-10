@@ -2449,6 +2449,7 @@
     "withoutStart_zero": "Todas as entregas têm início registrado.",
     "withoutStart_one": "{{count}} entrega sem início registrado ficou de fora.",
     "withoutStart_other": "{{count}} entregas sem início registrado ficaram de fora.",
+    "loading": "Carregando os gráficos…",
     "failed": "Não foi possível carregar os gráficos. Tente de novo.",
     "empty": "Este quadro ainda não teve tarefas. Os gráficos aparecem quando houver."
   },
