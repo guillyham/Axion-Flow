@@ -84,9 +84,10 @@ const personTask = alias(tasks, 'person_task');
 /**
  * Of the tasks `taskIds` selects (a person's: assigned, followed), those in stages of `kind`, or all
  * of them without a kind. Eu asks for a person's open tasks, a handful among years of delivered
- * ones after the Runrun.it import (owner, 2026-12-09): the stage is read from `tasks_id_stage_idx`,
- * which holds it beside the id, so the delivered tasks are told apart there and never read from
- * the table (0.7 s for 5 open tasks before; routes/eu-lists.explain.regression.test.ts).
+ * ones after the Runrun.it import (owner, 2026-12-09): the stage is read from an index,
+ * `tasks_id_stage_idx` (the stage beside the id), or `tasks_stage_entered_idx` when the company has
+ * fewer open tasks than the person has tasks, so the delivered ones are told apart there and never
+ * read from the table (0.7 s for 5 open tasks before; routes/eu-lists.explain.regression.test.ts).
  */
 function ofStageKind(db: Db, taskIds: SQL, kind: StageKind | undefined): SQL {
   if (kind === undefined) return taskIds;
