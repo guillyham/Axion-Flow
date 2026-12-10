@@ -197,7 +197,7 @@ board. Delivered and aborted tasks keep their recorded clocks, without play cont
 Each person has one permission profile (Configurações › Perfis), which decides what they may do.
 A company administrator is a person on the built-in Administrador (P.O.) profile: moving someone
 to another profile takes away everything only administrators see and do, such as every board,
-E-mail, Importar and Erros, on their very next request. The person's role (Administrador, Gestor, Membro,
+E-mail, Importar, Erros and Log de atividades, on their very next request. The person's role (Administrador, Gestor, Membro,
 Convidado) follows the profile: Administrador only on that profile, a built-in profile's own role,
 and on a profile the company made, the role they had, with Membro for a former Administrador.
 
@@ -220,6 +220,19 @@ displayed columns. Current filters and ordering apply to either export.
 
 **Buscar em tudo** searches tasks by number, words and, with pgvector, meaning; see
 [history-search.md](history-search.md).
+
+## Log de atividades
+
+Configurações › Log de atividades shows administrators what was done to the company, like
+Runrun.it's log: who (a person, a bot, an integration's token or Sistema), when in the company's
+time zone, the Ação and a sentence such as `Criou a etapa "Aguardando Estimativa" no quadro
+"Especificação"` or `A tarefa "#64246 - título" foi apagada.`, by name even when the thing is gone.
+It lists administrative and destructive actions (people, profiles, teams, deleted tasks, boards,
+stages, rules, company lists, settings, integrations, custom reports and what an import brought
+in), never the daily work on tasks, which stays in each task's Registro. It reads the permanent
+history, 25 a page, newest first, with filters by person, Ação and period. The list of events it
+shows is `packages/shared/src/activity-log.ts`; spreadsheets read it as `report_activity_log`
+([database.md](database.md)).
 
 ## Reports
 

@@ -44,6 +44,7 @@ import './styles/team-overview.css';
 import './styles/projects.css';
 import './styles/reports.css';
 import './styles/errors.css';
+import './styles/activity-log.css';
 import './styles/notice.css';
 import './styles/profile.css';
 import './styles/api-wiki.css';

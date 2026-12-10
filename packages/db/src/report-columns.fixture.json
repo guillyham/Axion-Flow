@@ -1,4 +1,18 @@
 {
+  "report_activity_log": [
+    "happened_at",
+    "done_by",
+    "action",
+    "subject",
+    "detail_name",
+    "company_name",
+    "event_type",
+    "event_sequence",
+    "event_id",
+    "entity_id",
+    "actor_id",
+    "company_id"
+  ],
   "report_board_automation_runs": [
     "company",
     "board",

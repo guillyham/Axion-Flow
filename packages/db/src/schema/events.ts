@@ -1,5 +1,6 @@
 import { ciVarchar as varchar } from './columns.js';
-import { sql } from 'drizzle-orm';
+import { ACTIVITY_LOG_CHANGED_FIELDS, ACTIVITY_LOG_EVENT_TYPES } from '@rr/shared';
+import { sql, type SQL } from 'drizzle-orm';
 import { bigint, index, jsonb as json, pgTable } from 'drizzle-orm/pg-core';
 import { at, byteVarchar, ulid } from './columns.js';
 import { companyId } from './org.js';
@@ -26,6 +27,29 @@ export const isTaskMove = sql`type = 'task.moved'`;
  * repeated word for word by the queries that use it.
  */
 export const isTaskChartEvent = sql`entity_type = 'task' AND (type IN ('task.created', 'task.imported', 'task.moved', 'task.deleted') OR (type = 'task.updated' AND (payload -> 'after') ?| ARRAY['estimateMinutes', 'title']))`;
+
+/** `'a', 'b'` for a list of plain words, written into SQL (event types and field names). */
+function quotedList(words: readonly string[]): string {
+  return words.map((word) => `'${word}'`).join(', ');
+}
+
+/**
+ * The events Configurações › Log de atividades lists (packages/shared/src/activity-log.ts): the
+ * types it lists, and of those it lists only when certain fields changed, the rows where one of
+ * them did. Built from that module, so the list lives in one place; a change to the list changes
+ * this text, and the migration test then asks for a migration rebuilding `events_activity_log_idx`.
+ * A condition on `events`, the predicate of that index and repeated word for word by the query.
+ */
+function activityLogCondition(): SQL {
+  const always = ACTIVITY_LOG_EVENT_TYPES.filter((type) => !(type in ACTIVITY_LOG_CHANGED_FIELDS));
+  const someFieldsOnly = Object.entries(ACTIVITY_LOG_CHANGED_FIELDS).map(
+    ([type, fields]) =>
+      `(type = '${type}' AND (payload -> 'after') ?| ARRAY[${quotedList(fields ?? [])}])`,
+  );
+  return sql.raw(`(type IN (${quotedList(always)}) OR ${someFieldsOnly.join(' OR ')})`);
+}
+
+export const isActivityLogEvent = activityLogCondition();
 
 /**
  * Every board a task placement event names, as a text array: where the task was created or
@@ -86,5 +110,8 @@ export const events = pgTable(
     // Each task's history as the sprint charts read it, in order, without touching the events
     // they do not draw (migration 0014).
     index('events_task_chart_idx').on(t.entityId, t.seq).where(isTaskChartEvent),
+    // Configurações › Log de atividades, newest first, for one company, without reading the task
+    // work that is almost all of the table (migration 0018).
+    index('events_activity_log_idx').on(t.companyId, t.occurredAt, t.seq).where(isActivityLogEvent),
   ],
 );

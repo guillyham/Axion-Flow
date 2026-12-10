@@ -47,6 +47,7 @@ import type {
 import type { BoardCapacityResponse, UserCapacityResponse } from '@rr/shared';
 import type { OpenApiDocument } from './api-wiki/openApi.js';
 import type { DescriptionEditResponse } from '@rr/shared';
+import type { ActivityLogQuery, ActivityLogResponse } from '@rr/shared';
 import type {
   HoursReport,
   ReportFilters,
@@ -1203,6 +1204,15 @@ export const api = {
     request<ErrorGroupDetailResponse>('GET', `/error-groups/${encodeURIComponent(id)}`),
   updateErrorGroup: (id: string, status: ErrorGroupStatus) =>
     request<ErrorGroupResponse>('PATCH', `/error-groups/${encodeURIComponent(id)}`, { status }),
+  /** Configurações › Log de atividades (admins only; 404 for everyone else): one page. */
+  activityLog: (query: ActivityLogQuery) => {
+    const params = new URLSearchParams({ page: String(query.page), sort: query.sort });
+    for (const key of ['action', 'actor', 'from', 'to'] as const) {
+      const value = query[key];
+      if (value !== undefined) params.set(key, value);
+    }
+    return request<ActivityLogResponse>('GET', `/activity-log?${params}`);
+  },
   /** Configurações › E-mail (admins only; 404 for everyone else). Never the password. */
   emailSettings: () => request<EmailSettingsResponse>('GET', '/company/email-settings'),
   /** `password` left out keeps the saved one. */

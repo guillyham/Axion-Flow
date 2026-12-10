@@ -3,6 +3,7 @@ REVOKE ALL ON ALL TABLES IN SCHEMA public FROM :user;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM :user;
 REVOKE ALL ON SCHEMA public FROM :user;
 GRANT USAGE ON SCHEMA public TO :user;
+GRANT SELECT ON public.report_activity_log TO :user;
 GRANT SELECT ON public.report_board_automation_runs TO :user;
 GRANT SELECT ON public.report_board_automations TO :user;
 GRANT SELECT ON public.report_board_organize_order TO :user;

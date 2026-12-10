@@ -16,6 +16,7 @@ export { errorGroups, errorGroupUsers, errorOccurrences } from './errors.js';
 export {
   boardIdsOfTaskPlacement,
   events,
+  isActivityLogEvent,
   isTaskChartEvent,
   isTaskMove,
   isTaskPlacementEvent,

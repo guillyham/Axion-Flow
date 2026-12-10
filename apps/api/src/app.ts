@@ -35,6 +35,7 @@ import { columnRuleRoutes } from './routes/column-rules.js';
 import { clientRoutes } from './routes/clients.js';
 import { commentRoutes } from './routes/comments.js';
 import { emailSettingsRoutes } from './routes/email-settings.js';
+import { activityLogRoutes } from './routes/activity-log.js';
 import { importRoutes } from './routes/imports.js';
 import { ImportRuns } from './imports/import-runs.js';
 import type { RunrunitImportOptions } from './imports/runrunit-import-job.js';
@@ -237,6 +238,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(searchRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(errorReportRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(emailSettingsRoutes, { ...routeDeps, prefix: API_PREFIX });
+  await app.register(activityLogRoutes, { ...routeDeps, prefix: API_PREFIX });
   // One import at a time in this process; closing the app stops the one going.
   const importRuns = new ImportRuns();
   app.addHook('onClose', async () => importRuns.close());
