@@ -17,12 +17,15 @@ import {
   type Db,
 } from '@rr/db';
 import {
+  countingWindow,
+  localDate,
   taskLoadMinutes,
   type Actor,
   type BoardCapacityResponse,
   type SprintParticipantCapacity,
 } from '@rr/shared';
 import { and, eq, inArray, isNotNull, isNull, lte, notExists, sql, sum } from 'drizzle-orm';
+import { companyTimeZone } from '../commands/company-time-zone.js';
 import { actorCan } from '../commands/permissions.js';
 import { userActor } from '../commands/users.js';
 import { participantCalendars } from './calendars.js';
@@ -206,6 +209,7 @@ export async function readBoardCapacity(
   if (!board.isSprint || !board.sprintStartsOn || !board.sprintEndsOn)
     return {
       ...base,
+      countsFrom: null,
       capacityMinutes: null,
       freeMinutes: null,
       estimatedMinutes: 0,
@@ -213,7 +217,16 @@ export async function readBoardCapacity(
       participants: [],
       balance: null,
     };
-  const sprint = { startsOn: board.sprintStartsOn, endsOn: board.sprintEndsOn };
+  // While the sprint runs, everything counts from today to its end: the days gone are never free
+  // time, and what is left to do can only be done in the days ahead (owner, 2026-12-10).
+  const now = options.now ?? new Date();
+  const today = localDate(now, await companyTimeZone(db, board.companyId));
+  const { countsFrom, ...sprint } = countingWindow(
+    { startsOn: board.sprintStartsOn, endsOn: board.sprintEndsOn },
+    today,
+  );
+  // Other sprints' remainders are spread over their own days ahead, unless this one is over.
+  const from = today <= board.sprintEndsOn ? today : undefined;
   const people = await sprintParticipants(db, board.id, board.companyId);
   const peopleIds = people.map((person) => person.id);
   const calendars = await participantCalendars(db, peopleIds, board.companyId);
@@ -223,7 +236,8 @@ export async function readBoardCapacity(
       userIds: peopleIds,
       period: sprint,
       calendars,
-      now: options.now,
+      now,
+      from,
     }),
   ]);
   const participants: SprintParticipantCapacity[] = [];
@@ -258,9 +272,7 @@ export async function readBoardCapacity(
     .filter((person) => person.isCountedInCapacity)
     .reduce((sum, person) => sum + person.capacityMinutes, 0);
   const sprintBoard = { id: board.id, companyId: board.companyId, ...sprint };
-  const ruleWork = await db.transaction((tx) =>
-    plannedRuleWork(tx, viewer, sprintBoard, options.now ?? new Date()),
-  );
+  const ruleWork = await db.transaction((tx) => plannedRuleWork(tx, viewer, sprintBoard, now));
   const balance = await readSprintBalance(
     db,
     sprintBoard,
@@ -269,6 +281,7 @@ export async function readBoardCapacity(
   );
   return {
     ...base,
+    countsFrom,
     capacityMinutes,
     estimatedMinutes: pool.estimatedMinutes,
     freeMinutes: capacityMinutes - pool.estimatedMinutes,

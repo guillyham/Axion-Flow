@@ -265,6 +265,11 @@ contadas. Alterar participantes não muda acesso, jornada nem alocação de tare
 | `capacity_hours` | Soma das cargas horárias, excluindo férias/folgas e feriados da empresa ou da pessoa. Feriados anuais repetem mês/dia; sem jornada cadastrada, são 8h de segunda a sexta. |
 | `allocated_hours` | O trabalho da pessoa **neste período**, em tarefas atribuídas a ela em quadros de sprint cujas datas encontram as deste: as horas que ela trabalhou na tarefa nos dias do período e, enquanto a tarefa está aberta, o que falta da estimativa (estimativa menos todo o tempo dela na tarefa, nunca abaixo de zero). Tarefas entregues, abortadas ou contínuas (sem estimativa) contam só as horas trabalhadas no período, então o histórico entregue antes, importado ou não, não conta. O que falta de uma tarefa de **outro sprint** que se sobrepõe conta pela fração das horas de trabalho da pessoa naquele sprint que cai neste (1 no próprio quadro). Quadros que não são sprint não contam. **Cada alocado carrega o restante inteiro**, sem rateio. |
 | `free_hours` | Capacidade menos alocação; pode ser negativo. |
+
+A visão conta sempre o sprint inteiro, do primeiro ao último dia. A Capacidade do app e a de
+Equipes, com o sprint em andamento, contam de hoje até o fim (pedido do dono, 2026-12-10: o que já
+passou não é livre): a capacidade desses dias, o trabalhado a partir de hoje e o que falta. Por isso,
+num sprint em andamento, `free_hours` não é o Livre do app; antes do início e depois do fim, é.
 | `board_id`, `user_id`, `company_id` | Identificadores para relacionar outras visões. |
 
 `sprint_capacity_minutes` reproduz o cálculo puro de `packages/shared/src/sprint-capacity.ts` para

@@ -66,5 +66,5 @@ function SprintAmounts({ boardId }: { boardId: string }) {
       </p>
     );
   if (!capacity.data.balance) return null;
-  return <SprintBalance balance={capacity.data.balance} />;
+  return <SprintBalance balance={capacity.data.balance} sprint={capacity.data} />;
 }

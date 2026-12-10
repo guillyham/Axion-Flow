@@ -77,6 +77,12 @@
   align-items: flex-end;
   gap: var(--space-4) var(--space-7);
 }
+/* "Contando de hoje, 10/12, até 31/12" under the numbers while the sprint runs. */
+.capacity-counting-note {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
 .capacity-balance__term {
   display: grid;
   gap: var(--space-2);

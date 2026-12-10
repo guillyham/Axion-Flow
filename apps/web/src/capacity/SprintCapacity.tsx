@@ -17,7 +17,7 @@ import { CapacitySuggestions } from './CapacitySuggestions.js';
 import { occupancyLevel } from './occupancy.js';
 import { PersonOccupancy } from './PersonOccupancy.js';
 import { SprintParticipantsEditor } from './SprintParticipantsEditor.js';
-import { SprintBalance } from './SprintBalance.js';
+import { CountingNote, SprintBalance } from './SprintBalance.js';
 import { ParticipantCountToggle } from './ParticipantCountToggle.js';
 import { capacityDate, capacityHours } from './format.js';
 
@@ -66,7 +66,7 @@ export function SprintCapacity({
         <p>{t('capacity.noSprint')}</p>
       ) : (
         <>
-          {sprint.balance && <SprintBalance balance={sprint.balance} />}
+          {sprint.balance && <SprintBalance balance={sprint.balance} sprint={sprint} />}
           <div className="capacity-people-heading">
             <h4>
               {t('capacity.participants')} <span className="capacity-count">{people.length}</span>
@@ -152,6 +152,7 @@ function PersonSprint({
       )}
       {person ? (
         <>
+          <CountingNote sprint={sprint} />
           <PersonOccupancy person={person} />
           <CapacitySuggestions person={person} />
         </>
