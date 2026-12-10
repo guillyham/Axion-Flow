@@ -15,6 +15,8 @@ import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { api } from '../api.js';
+import { AssigneesField } from '../components/AssigneesField.js';
+import { NewTaskStepPerson } from '../components/NewTaskStepPerson.js';
 import { PeopleChecklist } from '../components/PeopleChecklist.js';
 import '../i18n/index.js';
 import { keys } from '../queries.js';
@@ -113,6 +115,18 @@ test('Alocados offers whom the person may assign; who is there beyond the reach 
   expect(container.textContent).toContain(NOT_ALLOWED);
 });
 
+test('why someone cannot be taken off is text in sight beside them, not a hint on hover', () => {
+  showAlocados(taskOf(there(bruno, false)), 'own');
+
+  const reasons = [...container.querySelectorAll('label')].filter((each) =>
+    each.textContent!.includes(NOT_ALLOWED),
+  );
+  expect(reasons).toHaveLength(1);
+  expect(reasons[0]!.textContent).toContain('Bruno Lima');
+  expect(reasons[0]!.querySelector('.visually-hidden')).toBeNull();
+  expect(reasons[0]!.title).toBe('');
+});
+
 // Regression (permission reach, Task 10 review): "not offered by the board" was read as "beyond my
 // reach", so a teammate deactivated or off the board could not be taken off, though the server
 // lets them be.
@@ -162,6 +176,45 @@ test('the list of bulk actions and new tasks offers only whom the person may ass
 
   expect(container.textContent).toContain('Ana Prado');
   expect(container.textContent).not.toContain('Carla Dias');
+});
+
+const newTaskAssignees = (assigneeIds: string[]) => (
+  <AssigneesField
+    labelId="alocados"
+    boardId={BOARD}
+    assigneeIds={assigneeIds}
+    onChange={() => {}}
+  />
+);
+const newTaskStepPerson = (personId: string | null) => (
+  <NewTaskStepPerson boardId={BOARD} typeName="Revisão" personId={personId} onPick={() => {}} />
+);
+
+test.each([
+  { what: 'its people', empty: newTaskAssignees([]), filled: newTaskAssignees([bruno.id]) },
+  { what: 'a step’s person', empty: newTaskStepPerson(null), filled: newTaskStepPerson(bruno.id) },
+])('without Atribuir tarefas, a new task shows $what with nothing to open', ({ empty, filled }) => {
+  show(empty, null);
+  expect(container.querySelector('button')).toBeNull();
+  expect(container.textContent).toBe('Ninguém ainda');
+  act(() => root!.unmount());
+  container.remove();
+
+  show(filled, null);
+  expect(container.querySelector('button')).toBeNull();
+  expect(container.textContent).toContain('Bruno Lima');
+});
+
+test('with Atribuir tarefas, a new task’s two lists of people open', () => {
+  show(newTaskAssignees([]), 'own');
+  act(() => container.querySelector('button')!.click());
+  expect(people('checkbox').map((person) => person.name)).toEqual(['Ana Prado']);
+  act(() => root!.unmount());
+  container.remove();
+
+  show(newTaskStepPerson(null), 'own');
+  act(() => container.querySelector('button')!.click());
+  expect(people('radio').map((person) => person.name)).toEqual([undefined, 'Ana Prado']);
 });
 
 const picker = (person: RemovablePersonResponse | null) => (

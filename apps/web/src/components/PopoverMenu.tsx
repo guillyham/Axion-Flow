@@ -27,12 +27,18 @@ export function useFixedMenu(options: ScreenPlacementOptions = {}) {
 export function MenuItem({
   autoFocus = false,
   disabled = false,
+  unavailable = false,
   danger = false,
   onSelect,
   children,
 }: {
   autoFocus?: boolean;
   disabled?: boolean;
+  /**
+   * As `disabled`, but it takes the focus, so the keyboard reaches it and its reason is read out.
+   * For an entry that may be the only one of its menu.
+   */
+  unavailable?: boolean;
   danger?: boolean;
   onSelect: () => void;
   children: ReactNode;
@@ -44,7 +50,8 @@ export function MenuItem({
       className={danger ? 'menu__item menu__item--danger' : 'menu__item'}
       autoFocus={autoFocus}
       disabled={disabled}
-      onClick={onSelect}
+      aria-disabled={unavailable || undefined}
+      onClick={unavailable ? undefined : onSelect}
     >
       {children}
     </button>

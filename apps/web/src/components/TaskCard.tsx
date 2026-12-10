@@ -12,8 +12,8 @@
 //   its window button and ⋯ show on hover or focus.
 // - Done row: a box with the type stripe; `#n`, "entregue 25/11" and the time spent on top, the
 //   title on one line under it; its window button and ⋯ show on hover or focus.
-// All are dragged to move them (spec §27, `drag`); the keyboard moves them with the handle, the
-// task screen's Entregar and stage stepper. A click anywhere on one, or Enter
+// All are dragged to move them (spec §27, `drag`), when the person may edit the task; the keyboard
+// moves them with the handle, the task screen's Entregar and stage stepper. A click anywhere on one, or Enter
 // while it has focus, opens the task as its title does, except on its own controls
 // (board/cardClick.ts). A checkbox, shown on hover, selects them for a bulk action.
 // "Personalizar cards" hides fields of the card and the Backlog row (number, date, project, type,
@@ -65,7 +65,7 @@ export type TaskItemProps = {
   onAssign: (number: number) => void;
 };
 
-type ContentProps = TaskItemProps & { handle: TaskHandle };
+type ContentProps = TaskItemProps & { handle: TaskHandle | null };
 
 /** The look of the item for its state: urgent, selected, being dragged. */
 function itemClass(
@@ -90,7 +90,7 @@ function useOpenTask(number: number) {
   return () => void navigate({ to: '/tasks/$number', params: { number: String(number) } });
 }
 
-/** The draggable box around an item's content, the same for the three layouts. */
+/** The box around an item's content, draggable or not, the same for the three layouts. */
 function DraggableItem({
   base,
   props,
@@ -167,7 +167,7 @@ const BacklogRowContent = memo(function BacklogRowContent(props: ContentProps) {
       {/* In the row's own top-right corner, over the free space above the assignees, ⊕ and ▶;
           inside the text block they floated beside the title (owner, 2026-12-10). */}
       <div className="row__actions">
-        <DragHandle handle={handle} />
+        {handle && <DragHandle handle={handle} />}
         <OpenInWindow task={task} />
         <CardMenu task={task} />
       </div>
@@ -211,7 +211,7 @@ const DoneRowContent = memo(function DoneRowContent(props: ContentProps) {
         <TaskLink task={task} />
       </div>
       <div className="row__actions">
-        <DragHandle handle={handle} />
+        {handle && <DragHandle handle={handle} />}
         <OpenInWindow task={task} />
         <CardMenu task={task} />
       </div>
@@ -246,7 +246,7 @@ const TaskCardContent = memo(function TaskCardContent(props: ContentProps) {
           <AlertBadge task={task} />
           {task.isUrgent && <UrgentMark size={11} />}
           <span className="card__actions">
-            <DragHandle handle={handle} />
+            {handle && <DragHandle handle={handle} />}
             <span className="card__hover-actions">
               <OpenInWindow task={task} />
               <UrgentToggle task={task} />

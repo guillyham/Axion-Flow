@@ -1977,10 +1977,19 @@
   background: var(--color-hover);
 }
 
-/* Someone assigned whom the person's profile does not let them take off. */
+/* Someone assigned whom the person's profile does not let them take off: the reason is under the
+   name, so the row grows with it. */
 .people-menu__item:has(input:disabled) {
+  height: auto;
+  min-height: 36px;
+  padding-block: var(--space-2);
   color: var(--color-text-muted);
   cursor: default;
+}
+
+.people-menu__reason {
+  display: block;
+  font-size: var(--text-xs);
 }
 
 /* Tarefas encadeadas: a timeline at the foot of the column. */

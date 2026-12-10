@@ -706,6 +706,7 @@
 
 .flow-step .assignees-field__value {
   gap: var(--space-3);
+  font-size: var(--text-md);
 }
 
 /* Step 1's days: a calendar box each while empty, the day once set. */
@@ -760,6 +761,18 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* For someone without Atribuir tarefas: who it is, with nothing to open. */
+.flow-person--fixed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-md);
+}
+
+.flow-person--fixed[data-empty] {
+  color: var(--color-text-muted);
 }
 
 /* Fixed beside its field by NewTaskStepPerson.tsx; wide enough for a name and its free hours. */

@@ -130,9 +130,22 @@ it('a switch the editor lacks, and a reach beyond theirs, are disabled with the 
   expect(reachOf('Excluir tarefas')!.textContent).toBe('as próprias');
 });
 
-it('Quadros, Tempo and Relatórios end with their note', () => {
-  show('quadros');
-  expect(container.textContent).toContain(
-    'Quem administra um quadro já começa com "os que administra" nele.',
-  );
+it.each([
+  ['quadros', 'Quem administra um quadro já começa com "os que administra" nele.'],
+  [
+    'tempo',
+    'Ajustar horas vale só para as próprias horas. As de outras pessoas, só administradores.',
+  ],
+  [
+    'integracoes',
+    'Relatórios SQL lê as horas de toda a empresa, qualquer que seja o alcance de Ver horas de outros.',
+  ],
+  ['tarefas', null],
+  ['pessoas', null],
+  ['cadastros', null],
+])('Quadros, Tempo and Relatórios end with their note, the others with none: %s', (key, note) => {
+  show(key);
+  const fieldset = container.querySelector('fieldset')!;
+  expect(fieldset.querySelector('.perfis-group__note')?.textContent ?? null).toBe(note);
+  if (note !== null) expect(fieldset.lastElementChild!.textContent).toBe(note);
 });

@@ -262,6 +262,22 @@ function boardChanged(event: LiveEvent): QueryFilters[] {
   ];
 }
 
+/** Events that change who is of whose team, so what "da equipe" reaches for every reader. */
+const TEAMMATES_EVENTS = new Set(['team.member_added', 'team.member_removed', 'team.deleted']);
+
+/**
+ * The answers that say what the reader may do with a task or person of their team: `canEdit`,
+ * `canDelete` and `canUnassign` of every open task, its Planejamento and the cards. The people a
+ * board offers (`assignable`) are in the catalogue's `team`, with every other change to a team.
+ */
+const TEAM_RIGHTS: readonly QueryFilters[] = [
+  partsOfTask(undefined, ['summary', 'planning']),
+  {
+    predicate: ({ queryKey }) =>
+      queryKey[0] === 'board' && queryKey[2] === 'tasks' && queryKey[3] === 'column',
+  },
+];
+
 /** The catalogue: what each kind of company-wide change makes stale. */
 const CATALOGUE: Record<string, () => QueryFilters[]> = {
   webhook: () => [byKey(keys.integrations)],
@@ -362,6 +378,9 @@ function baseQueriesToRefresh(event: LiveEvent): QueryFilters[] {
   if (type === 'task.share_opened') return [];
   if (entityType === 'task') return taskChanged(event);
   const catalogue = CATALOGUE[entityType];
+  if (TEAMMATES_EVENTS.has(type)) {
+    return [...CATALOGUE.team!(), byKey(['task-filter-options']), ...TEAM_RIGHTS];
+  }
   return catalogue ? [...catalogue(), byKey(['task-filter-options'])] : [];
 }
 

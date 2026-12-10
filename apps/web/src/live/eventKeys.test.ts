@@ -85,6 +85,7 @@ const SCREEN_QUERIES: Record<string, QueryKey> = {
   'board automations': keys.boardAutomations(BOARD),
   'board charts': keys.boardCharts(BOARD),
   'sprint capacity': keys.boardCapacity(BOARD),
+  'another task planning': keys.taskPlanning(7),
   'other board column': keys.column(OTHER_BOARD, 'stage', 'position', {}),
   'task screen': keys.task(64185),
   'task comments': keys.taskComments(64185),
@@ -308,6 +309,26 @@ describe('queries a live event refreshes', () => {
       ]),
     );
   });
+
+  // Editar, Excluir and Atribuir at "da equipe" follow who shares a team: the server's answers that
+  // carry `canEdit`, `canDelete`, `canUnassign` and `assignable` are read again, and no others.
+  it.each(['team.member_added', 'team.member_removed', 'team.deleted'])(
+    '%s reaches what says whose tasks and people are the reader’s team’s',
+    (type) => {
+      const ofAnyTeamChange = refreshedBy(event('team.updated', 'team'));
+      expect(refreshedBy(event(type, 'team'))).toEqual(
+        [
+          ...ofAnyTeamChange,
+          'another task planning',
+          'another task screen',
+          'board column',
+          'other board column',
+          'task planning',
+          'task screen',
+        ].sort(),
+      );
+    },
+  );
 
   it('catalogue changes reach the settings modals and the screens that show their names', () => {
     expect(refreshedBy(event('team.updated', 'team'))).toEqual(

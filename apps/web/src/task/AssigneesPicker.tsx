@@ -3,8 +3,9 @@
 // shows their name ("Você" for oneself), as the prototype's Responsável does. The + lists the
 // people the person may assign there to tick or untick; every change saves the whole list at once.
 // Someone already assigned whom they may not take off (the server says so with each of them,
-// `canUnassign`) stays listed, ticked and fixed. Without `canChange`
-// (someone who may not edit the task, or cannot open its board) or Atribuir tarefas there is no +.
+// `canUnassign`) stays listed, ticked and fixed, with the reason under their name. Without
+// `canChange` (someone who may not edit the task, or cannot open its board) or Atribuir tarefas
+// there is no +.
 // As every select (owner rule 2026-12-08), the list has a search box on top (PeopleMenuSearch.tsx);
 // it hangs under the + (task.css), so it always opens downwards.
 import type { TaskResponse } from '@rr/shared';
@@ -108,11 +109,7 @@ export function AssigneesPicker({
             <p className="notice">{t('picker.noMatch')}</p>
           )}
           {listed.map((person) => (
-            <label
-              key={person.id}
-              className="people-menu__item"
-              title={isFixed(person.id) ? t('assignees.cannotUnassign') : undefined}
-            >
+            <label key={person.id} className="people-menu__item">
               <input
                 type="checkbox"
                 checked={shownIds.includes(person.id)}
@@ -120,10 +117,12 @@ export function AssigneesPicker({
                 onChange={(event) => toggle(person.id, event.target.checked)}
               />
               <Avatar personId={person.id} name={person.name} />
-              {person.name}
-              {isFixed(person.id) && (
-                <span className="visually-hidden">{t('assignees.cannotUnassign')}</span>
-              )}
+              <span className="people-menu__person">
+                {person.name}
+                {isFixed(person.id) && (
+                  <span className="people-menu__reason">{t('assignees.cannotUnassign')}</span>
+                )}
+              </span>
               <AssigneeCapacity
                 boardId={task.boardId}
                 userId={person.id}

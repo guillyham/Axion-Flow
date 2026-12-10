@@ -2,9 +2,16 @@
 // the keyboard only from the card's handle button, so Enter on the title link still opens the
 // task instead of picking the card up. The handle keeps its identity between pointer moves, so
 // a card's memoised content (TaskCard.tsx) does not draw again while something is dragged.
+//
+// A card the person may not edit is not picked up at all: moving a task, to another column or
+// another place in its own, starts by asking Editar tarefas of that task (`moveTask` in
+// apps/api/src/commands/tasks.ts), which is what the server answered with `canEdit`. The rest it
+// asks (membership, requirements, reopening) depends on where the card goes, so those drags start
+// and a refusal puts the card back. Other cards still go around it.
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core';
+import type { TaskCardResponse } from '@rr/shared';
 import { useMemo, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -18,22 +25,28 @@ export type TaskHandle = DraggableAttributes & {
 export type TaskDrag = {
   setNodeRef: (element: HTMLElement | null) => void;
   style: CSSProperties;
+  /** Undefined for a card the person may not move. */
   listeners: DraggableSyntheticListeners;
-  handle: TaskHandle;
+  /** Null for a card the person may not move. */
+  handle: TaskHandle | null;
   isDragging: boolean;
 };
 
-export function useSortableTask(number: number): TaskDrag {
+export function useSortableTask({
+  number,
+  canEdit,
+}: Pick<TaskCardResponse, 'number' | 'canEdit'>): TaskDrag {
   const { t } = useTranslation();
   const sortable = useSortable({
     id: number,
     attributes: { roleDescription: t('drag.roleDescription') },
+    disabled: { draggable: !canEdit, droppable: false },
   });
   const label = t('drag.handle', { number });
   const { attributes, setActivatorNodeRef } = sortable;
   const handle = useMemo(
-    () => ({ ...attributes, ref: setActivatorNodeRef, 'aria-label': label }),
-    [attributes, setActivatorNodeRef, label],
+    () => (canEdit ? { ...attributes, ref: setActivatorNodeRef, 'aria-label': label } : null),
+    [canEdit, attributes, setActivatorNodeRef, label],
   );
   return {
     setNodeRef: sortable.setNodeRef,

@@ -52,7 +52,7 @@ export function BoardCardMenu({
           style={menu.placement}
           onKeyDown={moveFocusWithArrows}
         >
-          {/* Focus starts on the first entry shown. */}
+          {/* Focus starts on the first entry shown, an Apagar that cannot be used included. */}
           {entries.lock && (
             <MenuItem autoFocus onSelect={() => menu.choose(onToggleLock)}>
               {board.isLocked ? t('boardList.unlock') : t('boardList.lock')}
@@ -69,7 +69,7 @@ export function BoardCardMenu({
               <MenuItem
                 danger
                 autoFocus={!entries.settings}
-                disabled={!canDelete}
+                unavailable={!canDelete}
                 onSelect={() => menu.choose(onDelete)}
               >
                 {t('boardList.delete')}

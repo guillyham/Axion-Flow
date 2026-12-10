@@ -2,12 +2,14 @@
 // ainda" when nobody) and opens the board's people to tick, with a search on top. Any number of
 // people (plan Decision 1), kept in the order they were ticked. The list is fixed to the screen
 // beside the field (useScreenPlacement): the Fluxo column clipped it and squeezed the names
-// (owner, 2026-12-04).
+// (owner, 2026-12-04). Without Atribuir tarefas, who it goes to shows as text, with nothing to
+// open, as in the task's own Alocados (AssigneesPicker.tsx).
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { meQuery, usersQuery } from '../queries.js';
 import { Avatar } from '../task/Avatar.js';
+import { useAssignReach } from '../task/useAssigning.js';
 import { usePopover } from '../task/usePopover.js';
 import { ChevronDown } from './icons.js';
 import { useScreenPlacement } from './useScreenPlacement.js';
@@ -37,6 +39,7 @@ export function AssigneesField({
   const [search, setSearch] = useState('');
   const me = useQuery(meQuery);
   const users = useQuery(usersQuery);
+  const mayAssign = useAssignReach() !== 'none';
 
   const nameOf = (id: string) => {
     if (id === me.data?.id) return t('assignees.you');
@@ -49,6 +52,21 @@ export function AssigneesField({
     popover.setOpen(!popover.open);
   };
 
+  const value = (
+    <span className="assignees-field__value" id={valueId}>
+      {chosen.length === 0 && (
+        <span className="assignees-field__placeholder">{t('newTask.assigneesPlaceholder')}</span>
+      )}
+      {chosen.map((person) => (
+        <span key={person.id} className="assignees-field__person">
+          <Avatar personId={person.id} name={person.name} />
+          {person.name}
+        </span>
+      ))}
+    </span>
+  );
+  if (!mayAssign) return <div className="assignees-field">{value}</div>;
+
   return (
     <div className="assignees-field" ref={popover.root} onKeyDown={popover.onKeyDown}>
       <button
@@ -59,19 +77,7 @@ export function AssigneesField({
         aria-expanded={popover.open}
         onClick={toggleOpen}
       >
-        <span className="assignees-field__value" id={valueId}>
-          {chosen.length === 0 && (
-            <span className="assignees-field__placeholder">
-              {t('newTask.assigneesPlaceholder')}
-            </span>
-          )}
-          {chosen.map((person) => (
-            <span key={person.id} className="assignees-field__person">
-              <Avatar personId={person.id} name={person.name} />
-              {person.name}
-            </span>
-          ))}
-        </span>
+        {value}
         <ChevronDown />
       </button>
       {popover.open && (

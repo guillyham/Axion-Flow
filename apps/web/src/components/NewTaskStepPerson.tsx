@@ -4,7 +4,8 @@
 // form sends the pick with the task (`followupDetails[].plannedAssigneeId`). The list is fixed to
 // the screen beside the field, like Alocados' (AssigneesField.tsx), so the column does not cut it.
 // As every select (owner rule 2026-12-08), it has a search box on top (PeopleMenuSearch.tsx) and
-// always opens below the field.
+// always opens below the field. Without Atribuir tarefas the person, or "Ninguém ainda", shows as
+// text, with nothing to open.
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,7 +37,7 @@ export function NewTaskStepPerson({
   });
   const [search, setSearch] = useState('');
   const users = useQuery(usersQuery);
-  const { assignableIds } = useAssigning(boardId);
+  const { mayAssign, assignableIds } = useAssigning(boardId);
   const offered = assignablePeople(
     users.data ?? [],
     assignableIds,
@@ -50,6 +51,23 @@ export function NewTaskStepPerson({
     picker.button.current?.focus();
     if (userId !== personId) onPick(userId);
   };
+
+  const value =
+    person === null ? (
+      t('newTask.flow.nobody')
+    ) : (
+      <>
+        <Avatar personId={person.id} name={person.name} />
+        <span className="flow-person__name">{person.name}</span>
+      </>
+    );
+  if (!mayAssign) {
+    return (
+      <div className="flow-person flow-person--fixed" data-empty={person === null || undefined}>
+        {value}
+      </div>
+    );
+  }
 
   return (
     <div className="flow-person" ref={picker.root} onKeyDown={picker.onKeyDown}>
@@ -68,14 +86,7 @@ export function NewTaskStepPerson({
           picker.setOpen(!picker.open);
         }}
       >
-        {person === null ? (
-          t('newTask.flow.nobody')
-        ) : (
-          <>
-            <Avatar personId={person.id} name={person.name} />
-            <span className="flow-person__name">{person.name}</span>
-          </>
-        )}
+        {value}
       </button>
       {picker.open && (
         <fieldset

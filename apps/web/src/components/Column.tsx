@@ -116,9 +116,9 @@ function layoutOf(stage: StageResponse, isDone: boolean): ColumnLayout {
   return isDone ? 'done' : 'cards';
 }
 
-/** A card or Backlog row, made draggable within its column's sortable list. */
+/** A card or Backlog row in its column's sortable list, draggable when the person may edit it. */
 function SortableItem({ layout, ...props }: TaskItemProps & { layout: ColumnLayout }) {
-  const drag = useSortableTask(props.task.number);
+  const drag = useSortableTask(props.task);
   const { Item } = layouts[layout];
   return <Item {...props} drag={drag} />;
 }
