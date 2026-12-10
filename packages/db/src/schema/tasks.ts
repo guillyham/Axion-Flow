@@ -136,6 +136,21 @@ export const tasks = pgTable(
     index('tasks_board_stage_idx').on(t.boardId, t.stageId, t.companyId, t.id),
     // A done column, newest delivered first, a page at a time.
     index('tasks_stage_entered_idx').on(t.stageId, t.enteredStageAt, t.id),
+    // The open tasks of the people in Equipes (their counts, late and urgent ones, and estimates),
+    // found by the open stages and read from this index alone: open tasks are spread over the
+    // whole table, so reading their rows read most of it (migration 0011,
+    // docs/reports/2026-12-09-teams-load.md). Company, board and id are here for the visibility
+    // check.
+    index('tasks_stage_work_idx').on(
+      t.stageId,
+      t.id,
+      t.companyId,
+      t.boardId,
+      t.number,
+      t.isUrgent,
+      t.desiredDueAt,
+      t.estimateMinutes,
+    ),
     // Empresa's lists (Tarefas, the project and client totals) read every task of the company:
     // this index holds all they filter, sort and add up by, so they never read the rows.
     index('tasks_company_lists_idx').on(

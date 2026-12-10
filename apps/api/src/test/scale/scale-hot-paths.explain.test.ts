@@ -362,3 +362,71 @@ test("Equipes' week bars add up each person's estimates, not list every open tas
   // Before: a row for every open task of every person, with its time entries added up.
   expect(rowCount).toBeLessThanOrEqual(PLAN_SCALE.people + 5);
 });
+
+type PlannedNode = ScanNode & { 'Node Type'?: string; Plans?: PlannedNode[] };
+
+/** How many times this plan reads every row of `table` (a sequential scan). */
+function sequentialScansOf(node: PlannedNode, table: string): number {
+  const own = node['Node Type'] === 'Seq Scan' && node['Relation Name'] === table ? 1 : 0;
+  return own + (node.Plans ?? []).reduce((sum, child) => sum + sequentialScansOf(child, table), 0);
+}
+
+/** Each read statement of a persona's request: the `tasks` rows it looked at, and its full scans. */
+async function taskReadsOfRequest(persona: keyof ScaleWorld['personas'], url: string) {
+  const statements = await statementsOfRequest(persona, url);
+  const reads: { text: string; rows: number; sequentialScans: number }[] = [];
+  for (const statement of statements) {
+    if (!/^\s*(select|with)/i.test(statement.text)) continue;
+    const { rows } = await t.db.$client.query<{ 'QUERY PLAN': [{ Plan: PlannedNode }] }>(
+      `EXPLAIN (ANALYZE, FORMAT JSON) ${statement.text}`,
+      statement.values,
+    );
+    const plan = rows[0]!['QUERY PLAN'][0].Plan;
+    reads.push({
+      text: statement.text,
+      rows: rowsScanned(plan, 'tasks'),
+      sequentialScans: sequentialScansOf(plan, 'tasks'),
+    });
+  }
+  return reads;
+}
+
+// Owner request 2026-12-09: Equipes took over 2 s per request after the import of 61,000 tasks
+// (docs/reports/2026-12-09-teams-load.md). Every count it shows is about open tasks or this week's
+// deliveries, yet PostgreSQL could not tell how few tasks are open from the stages alone and read
+// every task of the company to find them, once for Capacidade and twice for the tasks.
+test.each(['admin', 'member'] as const)(
+  "Equipes' Capacidade and tasks, as %s, look at the open tasks and this week's deliveries, never every task",
+  async (persona) => {
+    const { rows } = await t.db.$client.query<{ open: string; delivered: string }>(
+      `SELECT count(*) FILTER (WHERE board_stages.time_behaviour <> 'done') AS open,
+              count(*) FILTER (WHERE board_stages.time_behaviour = 'done'
+                                 AND tasks.entered_stage_at >= now() - interval '8 days') AS delivered
+       FROM tasks JOIN board_stages ON board_stages.id = tasks.stage_id`,
+    );
+    // An open task can be looked at twice: once to count it, once more for its title in a list.
+    const bound = 2 * Number(rows[0]!.open) + Number(rows[0]!.delivered);
+    expect(bound).toBeLessThan(PLAN_SCALE.tasks);
+    for (const part of ['capacity', 'tasks']) {
+      for (const read of await taskReadsOfRequest(persona, `/teams/overview/${part}`)) {
+        expect(read.sequentialScans, read.text).toBe(0);
+        expect(read.rows, read.text).toBeLessThanOrEqual(bound);
+      }
+    }
+  },
+);
+
+test("Equipes finds when each task last moved from an index of the moves, not the task's history", async () => {
+  const reads = await statementsOfRequest('admin', '/teams/overview/tasks');
+  const lastMoves = reads.filter((statement) => statement.text.includes('"occurred_at"'));
+  expect(lastMoves.length).toBeGreaterThan(0);
+  for (const statement of lastMoves) {
+    const { rows } = await t.db.$client.query<{ 'QUERY PLAN': string }>(
+      `EXPLAIN ${statement.text}`,
+      statement.values,
+    );
+    const plan = rows.map((row) => row['QUERY PLAN']).join('\n');
+    // Before: each task's whole history (events_entity_seq_idx), its rows read to find the moves.
+    expect(plan, statement.text).toContain('Index Only Scan Backward using events_task_moves_idx');
+  }
+});

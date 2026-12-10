@@ -8,9 +8,9 @@
 // timers arrive, the task whose timer runs comes first. "Went into its stage" is the task's last
 // `task.moved` event; a task created straight into the stage has none, so its creation counts.
 import {
-  boardStages,
   clients,
   events,
+  isTaskMove,
   projects,
   taskAssignees,
   tasks,
@@ -35,34 +35,21 @@ import { OVERVIEW_LIST_LIMIT } from '@rr/shared';
 import { and, asc, desc, eq, inArray, max, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { overviewCapacities } from '../capacity/overview-capacity.js';
+import { taskIsInStageOf } from '../capacity/task-stage-kinds.js';
 
 /** How far back "delivered" looks. */
 export const DELIVERED_WINDOW_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type TaskRow = {
-  id: string;
+/** A task in one of the lists under a count (Abertas, Entregues). */
+type ListedTask = {
   number: number;
   title: string;
   isUrgent: boolean;
   desiredDueAt: Date | null;
-  projectId: string | null;
-  createdAt: Date;
-  timeBehaviour: string;
 };
 
-const taskColumns = {
-  id: tasks.id,
-  number: tasks.number,
-  title: tasks.title,
-  isUrgent: tasks.isUrgent,
-  desiredDueAt: tasks.desiredDueAt,
-  projectId: tasks.projectId,
-  createdAt: tasks.createdAt,
-  timeBehaviour: boardStages.timeBehaviour,
-};
-
-function toOverviewTask(task: TaskRow): OverviewTaskResponse {
+function toOverviewTask(task: ListedTask): OverviewTaskResponse {
   return {
     number: task.number,
     title: task.title,
@@ -103,17 +90,21 @@ async function teamsWithPeople(db: Db, actor: Actor) {
   return { teamRows, memberRows };
 }
 
-/** When the task last moved between stages: its newest `task.moved` event, null if it never moved. */
+/**
+ * When the task last moved between stages: its newest `task.moved` event, null if it never moved.
+ * `isTaskMove` is the predicate of `events_task_moves_idx`, so the newest move is read from that
+ * index alone rather than by going through the task's whole history.
+ */
 function lastMoveOf(db: Db) {
   const lastMove = db
     .select({ at: max(events.occurredAt) })
     .from(events)
-    .where(and(eq(events.entityId, tasks.id), eq(events.type, 'task.moved')));
+    .where(and(eq(events.entityId, tasks.id), isTaskMove));
   return sql<Date | null>`(${lastMove})`.mapWith(events.occurredAt);
 }
 
 /** One person's list under a count: its first tasks by number, and how many there are in all. */
-type PersonList = { tasks: TaskRow[]; count: number; lateCount: number; urgentCount: number };
+type PersonList = { tasks: ListedTask[]; count: number; lateCount: number; urgentCount: number };
 
 /**
  * Cuts rows that are already one person's list each into at most OVERVIEW_LIST_LIMIT tasks per
@@ -122,10 +113,23 @@ type PersonList = { tasks: TaskRow[]; count: number; lateCount: number; urgentCo
  * of 800,000 tasks (docs/reports/2026-12-03-scale-simulation.md). The person is compared with
  * collation "C": ids are plain ASCII, and the database's case-folding collation makes grouping
  * hundreds of thousands of rows several times slower.
+ *
+ * Open tasks come from `tasks_stage_work_idx` alone, which holds what the counts and the order
+ * need but not the title: their titles are then read for the tasks that make the lists, each by
+ * its primary key, not for every task counted (docs/reports/2026-12-09-teams-load.md). A subquery
+ * per listed task on purpose: as a join, PostgreSQL read the whole table when the lists were long.
  */
-async function firstOfEachList(db: Db, rows: SQL, now: Date): Promise<Map<string, PersonList>> {
+async function firstOfEachList(
+  db: Db,
+  list: { rows: SQL; titles: 'inRows' | 'lookedUp' },
+  now: Date,
+): Promise<Map<string, PersonList>> {
+  const title =
+    list.titles === 'inRows'
+      ? sql``
+      : sql`, (select ${tasks.title} from ${tasks} where ${tasks.id} = ranked."id") as "title"`;
   const result = await db.execute<
-    TaskRow & {
+    ListedTask & {
       userId: string;
       positionInList: string;
       count: string;
@@ -133,13 +137,13 @@ async function firstOfEachList(db: Db, rows: SQL, now: Date): Promise<Map<string
       urgentCount: string;
     }
   >(sql`
-    select * from (
+    select ranked.*${title} from (
       select listed.*,
         row_number() over person_list as "positionInList",
         count(*) over person as "count",
         count(*) filter (where listed."desiredDueAt" < ${now}) over person as "lateCount",
         count(*) filter (where listed."isUrgent") over person as "urgentCount"
-      from (${rows}) as listed
+      from (${list.rows}) as listed
       window person as (partition by listed."userId" collate "C"),
         person_list as (partition by listed."userId" collate "C" order by listed."number")
     ) as ranked
@@ -154,9 +158,10 @@ async function firstOfEachList(db: Db, rows: SQL, now: Date): Promise<Map<string
       urgentCount: Number(row.urgentCount),
     };
     list.tasks.push({
-      ...row,
+      number: row.number,
+      title: row.title,
+      isUrgent: row.isUrgent,
       desiredDueAt: asDate(row.desiredDueAt),
-      createdAt: asDate(row.createdAt)!,
     });
     lists.set(row.userId, list);
   }
@@ -169,22 +174,20 @@ function asDate(value: Date | string | null): Date | null {
   return value instanceof Date ? value : new Date(value);
 }
 
-/** The columns every list selects, named as `TaskRow` names them. */
-function listColumns(userId: SQL | AnyPgColumn) {
-  return sql`${tasks.id} as "id", ${tasks.number} as "number", ${tasks.title} as "title",
-    ${tasks.isUrgent} as "isUrgent", ${tasks.desiredDueAt} as "desiredDueAt",
-    ${tasks.projectId} as "projectId", ${tasks.createdAt} as "createdAt",
-    ${boardStages.timeBehaviour} as "timeBehaviour", ${userId} as "userId"`;
+/** The columns of a list's rows, named as `firstOfEachList` reads them; the title only if asked. */
+function listColumns(userId: SQL | AnyPgColumn, options: { withTitle: boolean }) {
+  const title = options.withTitle ? sql`${tasks.title} as "title", ` : sql``;
+  return sql`${tasks.id} as "id", ${tasks.number} as "number", ${title}
+    ${tasks.isUrgent} as "isUrgent", ${tasks.desiredDueAt} as "desiredDueAt", ${userId} as "userId"`;
 }
 
 /** The open tasks the viewer sees assigned to one of `people` (Abertas), one row per task and person. */
 function openAssignedRows(db: Db, actor: Actor, people: string[]): SQL {
-  return sql`select ${listColumns(taskAssignees.userId)}
+  return sql`select ${listColumns(taskAssignees.userId, { withTitle: false })}
     from ${taskAssignees}
     join ${tasks} on ${tasks.id} = ${taskAssignees.taskId}
-    join ${boardStages} on ${boardStages.id} = ${tasks.stageId}
     where ${inArray(taskAssignees.userId, people)}
-      and ${boardStages.timeBehaviour} <> 'done'
+      and ${taskIsInStageOf(db, 'open')}
       and ${visibleTasks(db, actor)}`;
 }
 
@@ -199,12 +202,11 @@ function openAssignedRows(db: Db, actor: Actor, people: string[]): SQL {
  */
 function deliveredRows(db: Db, actor: Actor, people: string[], deliveredSince: Date): SQL {
   const movedAt = sql`coalesce(${lastMoveOf(db)}, ${tasks.createdAt})`;
-  return sql`select ${listColumns(taskAssignees.userId)}
+  return sql`select ${listColumns(taskAssignees.userId, { withTitle: true })}
     from ${taskAssignees}
     join ${tasks} on ${tasks.id} = ${taskAssignees.taskId}
-    join ${boardStages} on ${boardStages.id} = ${tasks.stageId}
     where ${inArray(taskAssignees.userId, people)}
-      and ${boardStages.timeBehaviour} = 'done'
+      and ${taskIsInStageOf(db, 'done')}
       and ${tasks.enteredStageAt} >= ${deliveredSince}
       and ${movedAt} >= ${deliveredSince}
       and ${visibleTasks(db, actor)}`;
@@ -221,17 +223,18 @@ async function workingOnByPerson(db: Db, actor: Actor, people: string[]) {
     .as('moved_at');
   const rows = await db
     .selectDistinctOn([taskAssignees.userId], {
-      ...taskColumns,
+      number: tasks.number,
+      title: tasks.title,
+      projectId: tasks.projectId,
       userId: taskAssignees.userId,
       movedAt,
     })
     .from(taskAssignees)
     .innerJoin(tasks, eq(tasks.id, taskAssignees.taskId))
-    .innerJoin(boardStages, eq(boardStages.id, tasks.stageId))
     .where(
       and(
         inArray(taskAssignees.userId, people),
-        eq(boardStages.timeBehaviour, 'counting'),
+        taskIsInStageOf(db, 'counting'),
         visibleTasks(db, actor),
       ),
     )
@@ -261,8 +264,13 @@ async function tasksOfPeople(
 ): Promise<Map<string, OverviewPersonTasksResponse>> {
   const deliveredSince = new Date(now.getTime() - DELIVERED_WINDOW_DAYS * DAY_MS);
   const [assigned, delivered, workingOn] = await Promise.all([
-    firstOfEachList(db, openAssignedRows(db, actor, people), now),
-    firstOfEachList(db, deliveredRows(db, actor, people, deliveredSince), now),
+    firstOfEachList(db, { rows: openAssignedRows(db, actor, people), titles: 'lookedUp' }, now),
+    // This week's deliveries are read from the table anyway (when each entered its stage).
+    firstOfEachList(
+      db,
+      { rows: deliveredRows(db, actor, people, deliveredSince), titles: 'inRows' },
+      now,
+    ),
     workingOnByPerson(db, actor, people),
   ]);
   const names = await projectNames(db, [

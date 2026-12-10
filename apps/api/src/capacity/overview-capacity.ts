@@ -4,7 +4,7 @@
 // can say why they are fewer (owner, 2026-12-09: "Férias 08/12 até 19/12").
 import { userTimeOff, type Db } from '@rr/db';
 import type { Actor, PersonCapacity } from '@rr/shared';
-import { and, asc, gte, inArray } from 'drizzle-orm';
+import { and, asc, gte, inArray, lte } from 'drizzle-orm';
 import { availabilityByUser } from './running-sprints.js';
 import { peopleWithWorkSchedule, readWeekCapacities } from './week-capacity.js';
 
@@ -56,8 +56,10 @@ async function timeOffInPeriods(
 ): Promise<Map<string, TimeOffPeriod[]>> {
   const result = new Map<string, TimeOffPeriod[]>();
   const starts = [...capacities.values()].flatMap((capacity) => capacity.startsOn ?? []).sort();
+  const ends = [...capacities.values()].flatMap((capacity) => capacity.endsOn ?? []).sort();
   if (starts.length === 0) return result;
-  // Past time off is history that stays; leave out what ended before any period starts.
+  // Time off is history that stays, and can be planned far ahead; leave out what ended before
+  // any period starts or starts after every period ends.
   const rows = await db
     .select({
       userId: userTimeOff.userId,
@@ -66,7 +68,11 @@ async function timeOffInPeriods(
     })
     .from(userTimeOff)
     .where(
-      and(inArray(userTimeOff.userId, [...capacities.keys()]), gte(userTimeOff.endsOn, starts[0]!)),
+      and(
+        inArray(userTimeOff.userId, [...capacities.keys()]),
+        gte(userTimeOff.endsOn, starts[0]!),
+        lte(userTimeOff.startsOn, ends[ends.length - 1]!),
+      ),
     )
     .orderBy(asc(userTimeOff.startsOn), asc(userTimeOff.endsOn), asc(userTimeOff.id));
   for (const { userId, startsOn, endsOn } of rows) {

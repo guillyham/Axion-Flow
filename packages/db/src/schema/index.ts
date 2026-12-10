@@ -13,7 +13,7 @@ export { clients, projects } from './clients.js';
 export { companyEmailSettings } from './email-settings.js';
 export { projectViewers, projectViewerTeams } from './project-viewers.js';
 export { errorGroups, errorGroupUsers, errorOccurrences } from './errors.js';
-export { boardIdsOfTaskPlacement, events, isTaskPlacementEvent } from './events.js';
+export { boardIdsOfTaskPlacement, events, isTaskMove, isTaskPlacementEvent } from './events.js';
 export { notifications } from './notifications.js';
 export {
   companies,
