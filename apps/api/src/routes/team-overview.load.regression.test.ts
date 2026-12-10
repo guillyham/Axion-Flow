@@ -35,18 +35,18 @@ const IMPORT_SCALE: ScaleSizes = {
 const TRIES = 5;
 
 // Budgets, in milliseconds, well above what a developer machine measures (docs/reports/
-// 2026-12-09-teams-load.md: the people in about 3 ms, Capacidade in about 60, the tasks in about
-// 85, the three at once in about 120; before, Capacidade took 100–185 and the tasks 145–275), so a
-// busy machine passes. Reading every task again is what scale-hot-paths.explain.test.ts catches,
-// whatever the machine.
+// 2026-12-09-teams-load.md: the people in about 3 ms, Capacidade in 60–90, the counts in 30–40,
+// the three at once in 70–75, a count's list in 8–25; before, Capacidade took 100–185 and the
+// tasks, with their lists, 145–275), so a busy machine passes. Reading every task again is what
+// scale-hot-paths.explain.test.ts catches, whatever the machine.
 /** The teams and their people: two small queries. */
 const PEOPLE_MS = 100;
 /** Capacidade: the running sprints' work and the week's open estimates of everyone listed. */
 const CAPACITY_MS = 200;
 /** The counts: every listed person's open tasks, this week's deliveries and what they are on now. */
-const TASKS_MS = 300;
+const TASKS_MS = 200;
 /** The three at once, as the screen sends them. */
-const SCREEN_MS = 450;
+const SCREEN_MS = 350;
 /** One count's list, when it opens: the longest Abertas, and the longest Entregues. */
 const LIST_MS = 100;
 
