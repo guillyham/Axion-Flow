@@ -166,13 +166,15 @@ export async function boardActionsOn(
 
 /**
  * Which of these people the actor may put on or take off a task: Atribuir tarefas at its reach, as
- * every assigning door checks it (`assertMayAssign` in tasks.ts). What the pickers offer.
+ * every assigning door checks it (`assertMayAssign` in tasks.ts). What the pickers offer, and
+ * `canUnassign` of who is already there. A fixed number of queries, whatever the number of people.
  */
 export async function assignableAmong(
   db: Queryable,
   actor: Actor,
   userIds: readonly string[],
 ): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
   const holder = await permissionsOf(db, actor);
   if (!canSomewhere(holder, 'tasks.assign')) return new Set();
   if (!dependsOnRelation(holder, 'tasks.assign')) return new Set(userIds);

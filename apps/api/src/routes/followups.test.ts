@@ -463,7 +463,7 @@ describe('the person planned for a step', () => {
 
     expect((await plan('member', step.id, member.id)).status).toBe(204);
     const planned = (await call('member', 'GET', `/tasks/${main.number}`)).body;
-    expect(planned.chain.followups[0].plannedAssignee).toEqual({
+    expect(planned.chain.followups[0].plannedAssignee).toMatchObject({
       id: member.id,
       name: member.name,
     });

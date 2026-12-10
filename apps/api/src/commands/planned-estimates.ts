@@ -179,10 +179,12 @@ async function chosenProjectOf(tx: Tx, taskId: string, automationId: string) {
  * One group per rule that applies: where it goes today (the board chosen on the task, else the
  * rule's target), the project and title chosen for its task, the task it already created if any,
  * whom the actor may pick for it (Atribuir tarefas at its reach), and its rows, with their hours
- * and people and, once created, their tasks.
+ * and people (and whether the actor may take them off) and, once created, their tasks.
  */
 async function planningGroups(tx: Tx, actor: Actor, task: TaskRow, now: Date) {
   const steps = await plannedStepsOf(tx, task.id);
+  const plannedIds = [...steps.values()].flatMap((step) => step.plannedAssignee?.id ?? []);
+  const removable = await assignableAmong(tx, actor, [...new Set(plannedIds)]);
   const groups: TaskPlanningResponse['groups'] = [];
   for (const rule of await rulesApplyingTo(tx, task)) {
     const { target, ruleTarget, chosenBoardId } = await targetForTask(
@@ -217,11 +219,15 @@ async function planningGroups(tx: Tx, actor: Actor, task: TaskRow, now: Date) {
       // A person moved it into the rule's column and the rule waits for their Criar (2026-12-10).
       isAwaitingCreation:
         created === null && task.isChainEnabled && (await awaitingTrigger(tx, rule, task)) !== null,
-      rows: rows.map((row) => ({
-        ...row,
-        ...stepOf(steps, row.typeId),
-        task: stepTasks.get(row.typeId.toUpperCase()) ?? null,
-      })),
+      rows: rows.map((row) => {
+        const { plannedAssignee: person, ...step } = stepOf(steps, row.typeId);
+        return {
+          ...row,
+          ...step,
+          plannedAssignee: person && { ...person, canUnassign: removable.has(person.id) },
+          task: stepTasks.get(row.typeId.toUpperCase()) ?? null,
+        };
+      }),
     });
   }
   return groups;

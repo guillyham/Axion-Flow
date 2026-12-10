@@ -20,7 +20,7 @@ const task: TaskResponse = {
   createdAt: '2026-11-27T12:00:00.000Z',
   updatedAt: '2026-11-27T12:00:00.000Z',
   description: null,
-  assignees: [{ id: 'ana', name: 'Ana' }],
+  assignees: [{ id: 'ana', name: 'Ana', canUnassign: false }],
   createdFrom: null,
   chain: { main: null, followups: [], isEnabled: true },
   tags: [],
@@ -49,13 +49,13 @@ describe('withChanges', () => {
   it('shows the new assignee list in order, with their names', () => {
     const shown = withChanges(task, { assigneeIds: ['ana', 'bia'] }, names);
     expect(shown.assignees).toEqual([
-      { id: 'ana', name: 'Ana' },
-      { id: 'bia', name: 'Bia' },
+      { id: 'ana', name: 'Ana', canUnassign: false },
+      { id: 'bia', name: 'Bia', canUnassign: true },
     ]);
   });
 
   it('leaves out a person whose name it does not know yet (the answer brings it)', () => {
     const shown = withChanges(task, { assigneeIds: ['ana', 'zeca'] }, names);
-    expect(shown.assignees).toEqual([{ id: 'ana', name: 'Ana' }]);
+    expect(shown.assignees).toEqual([{ id: 'ana', name: 'Ana', canUnassign: false }]);
   });
 });

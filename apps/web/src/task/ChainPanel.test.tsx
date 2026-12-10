@@ -372,7 +372,7 @@ test('the task’s own steps come first; a step the rule does not create keeps C
 test('a step’s person is picked from those who may be assigned where it goes', async () => {
   vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([600, 90, 30]));
   const picked = planningWith([600, 90, 30]);
-  picked.groups[0]!.rows[1]!.plannedAssignee = rafael;
+  picked.groups[0]!.rows[1]!.plannedAssignee = { ...rafael, canUnassign: true };
   vi.mocked(api.setPlannedAssignee).mockResolvedValue(picked);
   await show(noChainTask);
 
@@ -510,7 +510,7 @@ test('once the rule created its task, the steps are a record: tasks, people and 
   };
   created.groups[0].rows[0] = {
     ...created.groups[0].rows[0]!,
-    plannedAssignee: felipe,
+    plannedAssignee: { ...felipe, canUnassign: true },
     task: {
       number: 64229,
       title: 'Cadastro de descontos',
@@ -519,7 +519,7 @@ test('once the rule created its task, the steps are a record: tasks, people and 
       assignees: [felipe],
     },
   };
-  created.groups[0].rows[1]!.plannedAssignee = rafael;
+  created.groups[0].rows[1]!.plannedAssignee = { ...rafael, canUnassign: true };
   vi.mocked(api.taskPlanning).mockResolvedValue(created);
   vi.mocked(api.visibleTaskLinks).mockResolvedValue({ items: [] });
   await show(noChainTask);
@@ -709,7 +709,10 @@ test('a plain step shows its planned person; a created one shows its real assign
             assignees: [rafael],
           },
         },
-        { ...pendingStep('f2', REVIEW, 'Revisar o código', 2), plannedAssignee: felipe },
+        {
+          ...pendingStep('f2', REVIEW, 'Revisar o código', 2),
+          plannedAssignee: { ...felipe, canUnassign: true },
+        },
       ],
     },
   } as TaskResponse;

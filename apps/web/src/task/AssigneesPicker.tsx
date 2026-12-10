@@ -2,7 +2,8 @@
 // order they were assigned, as avatars with a dashed + after them (task.dc.html). One person also
 // shows their name ("Você" for oneself), as the prototype's Responsável does. The + lists the
 // people the person may assign there to tick or untick; every change saves the whole list at once.
-// Someone already assigned beyond their reach stays listed, ticked and fixed. Without `canChange`
+// Someone already assigned whom they may not take off (the server says so with each of them,
+// `canUnassign`) stays listed, ticked and fixed. Without `canChange`
 // (someone who may not edit the task, or cannot open its board) or Atribuir tarefas there is no +.
 // As every select (owner rule 2026-12-08), the list has a search box on top (PeopleMenuSearch.tsx);
 // it hangs under the + (task.css), so it always opens downwards.
@@ -32,9 +33,9 @@ export function AssigneesPicker({
   const users = useQuery(usersQuery);
   const me = useQuery(meQuery);
   const assignedIds = task.assignees.map((person) => person.id);
-  const { mayAssign, assignableIds, isBeyondReach } = useAssigning(
-    task.canOpenBoard ? task.boardId : null,
-  );
+  const { mayAssign, assignableIds } = useAssigning(task.canOpenBoard ? task.boardId : null);
+  const isFixed = (userId: string) =>
+    task.assignees.some((person) => person.id === userId && !person.canUnassign);
   const mayPick = canChange && mayAssign;
   const offered = assignablePeople(users.data ?? [], assignableIds, assignedIds);
   const [search, setSearch] = useState('');
@@ -110,18 +111,18 @@ export function AssigneesPicker({
             <label
               key={person.id}
               className="people-menu__item"
-              title={isBeyondReach(person.id) ? t('assignees.beyondReach') : undefined}
+              title={isFixed(person.id) ? t('assignees.cannotUnassign') : undefined}
             >
               <input
                 type="checkbox"
                 checked={shownIds.includes(person.id)}
-                disabled={isBeyondReach(person.id)}
+                disabled={isFixed(person.id)}
                 onChange={(event) => toggle(person.id, event.target.checked)}
               />
               <Avatar personId={person.id} name={person.name} />
               {person.name}
-              {isBeyondReach(person.id) && (
-                <span className="visually-hidden">{t('assignees.beyondReach')}</span>
+              {isFixed(person.id) && (
+                <span className="visually-hidden">{t('assignees.cannotUnassign')}</span>
               )}
               <AssigneeCapacity
                 boardId={task.boardId}

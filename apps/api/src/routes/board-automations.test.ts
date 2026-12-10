@@ -1049,7 +1049,7 @@ describe('Planejamento’s people', () => {
     const createdTask = await ok('member', 'GET', `/tasks/${created!.number}`);
     expect(createdTask.assignees.map((person: { id: string }) => person.id)).toEqual([member.id]);
     const [review, testStep] = createdTask.chain.followups;
-    expect(review.plannedAssignee).toEqual({ id: admin.id, name: admin.name });
+    expect(review.plannedAssignee).toMatchObject({ id: admin.id, name: admin.name });
     expect(testStep.plannedAssignee).toBeUndefined();
     const reviewTask = await ok('member', 'POST', `/followups/${review.id}/create`);
     const reviewRead = await ok('member', 'GET', `/tasks/${reviewTask.number}`);

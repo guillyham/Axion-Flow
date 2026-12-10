@@ -58,7 +58,7 @@ import { setChainEnabled } from '../commands/chain-switch.js';
 import { cloneTask } from '../commands/clone.js';
 import { setFollowupPlannedAssignee } from '../commands/followup-planned-assignee.js';
 import { createFollowup } from '../commands/followups.js';
-import { permissionsOf } from '../commands/permissions.js';
+import { assignableAmong, permissionsOf } from '../commands/permissions.js';
 import {
   relationIn,
   taskRelationsFor,
@@ -113,6 +113,8 @@ async function chainsOf(
     .leftJoin(users, eq(users.id, taskFollowups.plannedAssigneeId))
     .where(inArray(taskFollowups.taskId, mainIds))
     .orderBy(asc(taskFollowups.taskId), asc(taskFollowups.round), asc(taskFollowups.position));
+  const plannedIds = [...new Set(items.flatMap((item) => item.plannedAssigneeId ?? []))];
+  const removable = await assignableAmong(db, actor, plannedIds);
   const summaryIds = [
     ...new Set([
       ...rows.flatMap((task) => task.mainTaskId ?? []),
@@ -161,7 +163,11 @@ async function chainsOf(
         ...(item.plannedAssigneeId === null
           ? {}
           : {
-              plannedAssignee: { id: item.plannedAssigneeId, name: item.plannedAssigneeName ?? '' },
+              plannedAssignee: {
+                id: item.plannedAssigneeId,
+                name: item.plannedAssigneeName ?? '',
+                canUnassign: removable.has(item.plannedAssigneeId),
+              },
             }),
         isOngoing: item.isOngoing,
         task: item.createdTaskId === null ? null : (summaryOf.get(item.createdTaskId) ?? null),
@@ -251,8 +257,8 @@ export async function commentCountsOf(db: Db, ids: string[]): Promise<Map<string
 }
 
 /**
- * The responses for these tasks, in the same order, with their assignees and the number of the
- * task each was created from (`created_from_task_number`, which stays when that task is deleted),
+ * The responses for these tasks, in the same order, with their assignees (and which of them the
+ * actor may take off) and the number of the task each was created from (`created_from_task_number`, which stays when that task is deleted),
  * their chains, their comment counts and their tags.
  */
 export async function taskResponses(
@@ -263,6 +269,8 @@ export async function taskResponses(
   if (rows.length === 0) return [];
   const ids = rows.map((task) => task.id);
   const byTask = await namedAssigneesOf(db, ids);
+  const assignedIds = [...new Set([...byTask.values()].flat().map((person) => person.id))];
+  const removable = await assignableAmong(db, actor, assignedIds);
   const chains = await chainsOf(db, actor, rows);
   const createdFromNumbers = await createdFromNumbersOf(db, actor, rows);
   const tagsByTask = await tagsOf(db, ids);
@@ -284,7 +292,10 @@ export async function taskResponses(
         task,
         (byTask.get(task.id) ?? []).map((person) => person.id),
       ),
-      assignees: byTask.get(task.id) ?? [],
+      assignees: (byTask.get(task.id) ?? []).map((person) => ({
+        ...person,
+        canUnassign: removable.has(person.id),
+      })),
       createdFrom: from === null ? null : { number: from },
       chain: chains.get(task.id)!,
       tags: tagsByTask.get(task.id) ?? [],

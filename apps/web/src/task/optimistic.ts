@@ -3,7 +3,10 @@
 // error, the task is reloaded).
 import type { TaskResponse, UpdateTaskBody } from '@rr/shared';
 
-/** `task` with `changes` applied. Assignees are looked up in `names`; unknown ones wait. */
+/**
+ * `task` with `changes` applied. Assignees are looked up in `names`; unknown ones wait. Someone just
+ * put on by the person can be taken off by them too.
+ */
 export function withChanges(
   task: TaskResponse,
   changes: UpdateTaskBody,
@@ -13,8 +16,10 @@ export function withChanges(
   const shown: TaskResponse = { ...task, ...fields };
   if (assigneeIds === undefined) return shown;
   const assignees = assigneeIds.flatMap((id) => {
+    const already = task.assignees.find((person) => person.id === id);
+    if (already) return [already];
     const name = names.get(id);
-    return name === undefined ? [] : [{ id, name }];
+    return name === undefined ? [] : [{ id, name, canUnassign: true }];
   });
   return { ...shown, assignees };
 }

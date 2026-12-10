@@ -1,6 +1,8 @@
-// Whom the signed-in person may assign on a board (Atribuir tarefas at its reach): the server marks
-// them `assignable` in `GET /boards/:id/people`, and refuses anyone else. Every picker of people for
-// a task (Alocados, a step's person, the new-task form, the bulk actions) asks here.
+// Whom the signed-in person may put on a task of a board (Atribuir tarefas at its reach): the server
+// marks them `assignable` in `GET /boards/:id/people`, and refuses anyone else. Every picker of
+// people for a task (Alocados, a step's person, the new-task form, the bulk actions) asks here.
+// Nothing here says whether someone already there may be taken off: a teammate who was deactivated
+// or left the board is not offered and still may. That comes with them, as `canUnassign`.
 import type { BoardPeopleResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { reachOf } from '../permissions/can.js';
@@ -38,8 +40,6 @@ export type Assigning = {
   mayAssign: boolean;
   /** Who may be added; nobody while the board's people are on their way. */
   assignableIds: readonly string[];
-  /** Whether someone already there must stay: adding or taking them off would be refused. */
-  isBeyondReach: (userId: string) => boolean;
 };
 
 /** `boardId` null: no board to ask about (none chosen, or one the person cannot open). */
@@ -50,10 +50,5 @@ export function useAssigning(boardId: string | null): Assigning {
     enabled: boardId !== null,
     select: assignableIdsOf,
   });
-  const assignableIds = people.data ?? NOBODY;
-  return {
-    mayAssign: reach !== 'none',
-    assignableIds,
-    isBeyondReach: (userId) => reach !== 'everyone' && !assignableIds.includes(userId),
-  };
+  return { mayAssign: reach !== 'none', assignableIds: people.data ?? NOBODY };
 }

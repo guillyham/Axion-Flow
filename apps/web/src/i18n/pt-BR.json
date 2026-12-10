@@ -1185,7 +1185,7 @@
     "add": "Alocar pessoas",
     "choose": "Pessoas do quadro",
     "nobody": "Ninguém neste quadro para alocar.",
-    "beyondReach": "Seu perfil não deixa tirar esta pessoa.",
+    "cannotUnassign": "Seu perfil não deixa tirar esta pessoa.",
     "you": "Você"
   },
   "chain": {

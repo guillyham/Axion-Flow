@@ -7,18 +7,19 @@
 // less the step's own hours (Pessoa | Disponível; AssigneeCapacity). The person already picked has
 // the step in their load (person-load.ts), so it is not charged to them twice.
 //
-// The server refuses a change to whom Atribuir tarefas does not reach, taking them off included
-// (useAssigning.ts): then the person shows as text, with nothing to open.
+// Without Atribuir tarefas, or with someone there the server says may not be taken off
+// (`canUnassign`), the person shows as text, with nothing to open.
 //
 // As every select (owner rule 2026-12-08), the list has a search box on top (PeopleMenuSearch.tsx)
 // and always opens below the button (useFixedMenu belowOnly).
+import type { RemovablePersonResponse } from '@rr/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AssigneeCapacity } from '../capacity/AssigneeCapacity.js';
 import { PeopleMenuSearch, peopleMatching } from '../components/PeopleMenuSearch.js';
 import { useFixedMenu } from '../components/PopoverMenu.js';
+import { useCan } from '../permissions/can.js';
 import { Avatar } from './Avatar.js';
-import { useAssignReach } from './useAssigning.js';
 
 export type PlannedPerson = { id: string; name: string };
 
@@ -33,7 +34,7 @@ export function PlannedPersonPicker({
 }: {
   /** The step's type, for the button's and the list's names. */
   typeName: string;
-  person: PlannedPerson | null;
+  person: RemovablePersonResponse | null;
   /** Who may be picked; the person already picked stays listed so they can be taken off. */
   offered: readonly PlannedPerson[];
   isSaving: boolean;
@@ -48,11 +49,12 @@ export function PlannedPersonPicker({
   // is narrow and clips what overflows it, and the main column would cover it.
   const picker = useFixedMenu({ belowOnly: true });
   const [search, setSearch] = useState('');
-  const assignReach = useAssignReach();
-  const isPersonOffered = person === null || offered.some((each) => each.id === person.id);
-  if (assignReach === 'none' || (assignReach === 'limited' && !isPersonOffered))
-    return <PlannedPersonText person={person} />;
-  const everyone = isPersonOffered ? offered : [person, ...offered];
+  const mayAssign = useCan('tasks.assign');
+  if (!mayAssign || person?.canUnassign === false) return <PlannedPersonText person={person} />;
+  const everyone =
+    person === null || offered.some((each) => each.id === person.id)
+      ? offered
+      : [person, ...offered];
   const listed = peopleMatching(everyone, search);
   const toggle = () => {
     setSearch('');

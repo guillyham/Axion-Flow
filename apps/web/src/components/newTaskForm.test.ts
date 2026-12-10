@@ -32,8 +32,8 @@ function task(changes: Partial<TaskResponse> = {}): TaskResponse {
     updatedAt: '2026-11-01T00:00:00.000Z',
     description: 'Por situação',
     assignees: [
-      { id: 'user-ana', name: 'Ana' },
-      { id: 'user-marcio', name: 'Márcio' },
+      { id: 'user-ana', name: 'Ana', canUnassign: true },
+      { id: 'user-marcio', name: 'Márcio', canUnassign: true },
     ],
     createdFrom: null,
     tags: [],

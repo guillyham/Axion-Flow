@@ -205,8 +205,8 @@ function NewTaskForPerson({
   const label = t('teams.newTaskFor', { name: person.name });
   // Asked only of someone whose Atribuir stops short of everyone: the same answer for every row.
   const isLimited = useAssignReach() === 'limited';
-  const { mayAssign, isBeyondReach } = useAssigning(isLimited ? boardId : null);
-  if (!mayAssign || isBeyondReach(person.userId)) return null;
+  const { mayAssign, assignableIds } = useAssigning(isLimited ? boardId : null);
+  if (!mayAssign || (isLimited && !assignableIds.includes(person.userId))) return null;
 
   return (
     <>

@@ -4,7 +4,12 @@
 // hours planning agreed for it (Planejamento, `task_planned_estimates`).
 import { z } from 'zod';
 import { idInput, isoDateTime } from './common.js';
-import { chainTaskResponse, MAX_TASK_FOLLOWUPS, TASK_TITLE_MAX } from './task.js';
+import {
+  chainTaskResponse,
+  MAX_TASK_FOLLOWUPS,
+  removablePersonResponse,
+  TASK_TITLE_MAX,
+} from './task.js';
 import { textInput } from '../text.js';
 
 export const MAX_BOARD_AUTOMATIONS = 50;
@@ -336,7 +341,7 @@ export const taskPlanningResponse = z.object({
           /** Contínua: created as Contínua, with no hours, and not missing any (2026-12-10). */
           isOngoing: z.boolean(),
           /** The person planning picked for the row; null for nobody yet. */
-          plannedAssignee: plannedPerson.nullable(),
+          plannedAssignee: removablePersonResponse.nullable(),
           /**
            * The row's task once the rule has created it (the created task, or one of its chain
            * steps), for whoever sees it; null before, or when hidden.

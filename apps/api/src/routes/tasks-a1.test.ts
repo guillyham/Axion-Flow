@@ -173,7 +173,11 @@ describe('description and assignees', () => {
     );
     expect(listed).toMatchObject({
       description: '<p>Primeira linha</p><p>Segunda linha</p>',
-      assignees: read.body.assignees,
+      // The same people; whether one may take them off is each reader's own (`canUnassign`).
+      assignees: read.body.assignees.map(({ id, name }: { id: string; name: string }) => ({
+        id,
+        name,
+      })),
       createdFrom: null,
     });
   });
@@ -195,7 +199,7 @@ describe('description and assignees', () => {
       call('member', 'PATCH', path, { assigneeIds: [manager.id] }),
     );
     expect(fewer.status).toBe(200);
-    expect(fewer.body.assignees).toEqual([{ id: manager.id, name: manager.name }]);
+    expect(fewer.body.assignees).toMatchObject([{ id: manager.id, name: manager.name }]);
     let last = (await eventsOf(task.id)).at(-1)!;
     expect(last).toMatchObject({ type: 'task.unassigned', payload: { userId: member.id } });
 

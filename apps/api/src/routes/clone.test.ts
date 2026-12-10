@@ -300,7 +300,7 @@ describe('cloning a task', () => {
 
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ boardId: otherBoard.id, stageId });
-    expect(res.body.assignees).toEqual([{ id: member.id, name: member.name }]);
+    expect(res.body.assignees).toMatchObject([{ id: member.id, name: member.name }]);
   });
 
   test('the follow-ups of a follow-up task are its own (none): the clone is not in the chain', async () => {

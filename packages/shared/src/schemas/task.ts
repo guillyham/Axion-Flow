@@ -110,6 +110,18 @@ export const taskFollowupsInput = z
     'Each type at most once',
   );
 
+/** Someone a task is assigned to. */
+export const taskAssigneeResponse = z.object({ id: z.string(), name: z.string() });
+
+/**
+ * Someone already there, where the reader may change who it is: a task's assignees, or the person
+ * a step is planned for. `canUnassign`: whether their Atribuir tarefas lets them take this person
+ * off (`assertMayAssign`). It also answers for someone deactivated or no longer on the board, whom
+ * `GET /boards/:id/people` does not offer. Whether they may change the task is `canEdit`.
+ */
+export const removablePersonResponse = taskAssigneeResponse.extend({ canUnassign: z.boolean() });
+export type RemovablePersonResponse = z.infer<typeof removablePersonResponse>;
+
 /** A task as the chain shows it. A deleted task is no longer in any chain (spec §28). */
 export const chainTaskResponse = z.object({
   number: z.number().int(),
@@ -138,7 +150,7 @@ export const chainFollowupResponse = z.object({
    * Who the step's task goes to when it is created: the person Planejamento picked for it on the
    * task a board rule created this chain from. Absent for nobody.
    */
-  plannedAssignee: z.object({ id: z.string(), name: z.string() }).optional(),
+  plannedAssignee: removablePersonResponse.optional(),
   /** Contínua: its task is created as Contínua, with no estimate (owner, 2026-12-10). */
   isOngoing: z.boolean(),
   task: chainTaskResponse.nullable(),
@@ -221,9 +233,6 @@ export const ruleTasksOfferResponse = z.object({
 });
 export type RuleTasksOfferResponse = z.infer<typeof ruleTasksOfferResponse>;
 
-/** Someone a task is assigned to. */
-export const taskAssigneeResponse = z.object({ id: z.string(), name: z.string() });
-
 export const taskResponse = z.object({
   id: z.string(),
   /** Opaque revision used by native editors to reject stale saves. */
@@ -247,7 +256,7 @@ export const taskResponse = z.object({
   updatedAt: isoDateTime,
   description: z.string().nullable(),
   /** In the order they were assigned. */
-  assignees: z.array(taskAssigneeResponse),
+  assignees: z.array(removablePersonResponse),
   /** The task this one was created from ("Criar a partir desta"), even if since deleted. */
   createdFrom: z.object({ number: z.number().int() }).nullable(),
   /** Its chain of follow-ups (spec §22). */
@@ -292,16 +301,20 @@ export type TaskResponse = z.infer<typeof taskResponse>;
  * description (kilobytes of HTML a card never shows), no chain, no "criada a partir de", no
  * revision for editors and no board or stage names (the board has them). `canOpenBoard` stays: a
  * task seen only as a follower has no Abrir em janela in its ⋯ menu; so do `canEdit` and
- * `canDelete`, which say what the card offers of the task. The task screen loads the whole task (`GET /tasks/:number`). Owner request 2026-12-09: big boards opened too slowly.
+ * `canDelete`, which say what the card offers of the task. Nobody is taken off on a card, so its
+ * people come without `canUnassign`. The task screen loads the whole task (`GET /tasks/:number`).
+ * Owner request 2026-12-09: big boards opened too slowly.
  */
-export const taskCardResponse = taskResponse.omit({
-  version: true,
-  description: true,
-  createdFrom: true,
-  chain: true,
-  boardName: true,
-  stageName: true,
-});
+export const taskCardResponse = taskResponse
+  .omit({
+    version: true,
+    description: true,
+    createdFrom: true,
+    chain: true,
+    boardName: true,
+    stageName: true,
+  })
+  .extend({ assignees: z.array(taskAssigneeResponse) });
 export type TaskCardResponse = z.infer<typeof taskCardResponse>;
 
 /**
