@@ -6,6 +6,7 @@
 // Each look is checked in both themes, with the contrast rule.
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { searchAdjust } from './support/adjust.js';
 import { pickerField, pickIn } from './support/pickers.js';
 import { lowContrast } from './support/contrast.js';
 import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
@@ -108,7 +109,7 @@ test('time boxes put the colon in as digits are typed, and read pasted times', a
   await page.getByRole('button', { name: 'Ajustar este dia' }).click();
   const dialog = page.getByRole('dialog', { name: 'Ajustar registros' });
   // The list comes a page at a time, by due date; other specs' tasks may fill the first page.
-  await dialog.getByRole('textbox', { name: 'Buscar tarefa' }).fill(mine.title);
+  await searchAdjust(page, dialog, mine.title);
   await dialog.getByRole('button', { name: `Adicionar horas na tarefa ${mine.number}` }).click();
   const hours = dialog.getByRole('textbox', { name: 'ADICIONAR' });
   await hours.pressSequentially('0830');

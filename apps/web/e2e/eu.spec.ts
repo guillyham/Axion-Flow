@@ -4,6 +4,7 @@
 // order is covered by eu-priorities.spec.ts. Perfis de permissão is a tab of the
 // Configurações panel now; config-panel.spec.ts covers it.
 import { expect, test, type Page } from '@playwright/test';
+import { searchAdjust } from './support/adjust.js';
 import { pickerField, pickIn } from './support/pickers.js';
 import { getJson, logIn, people, postTask, seed } from './support/session.js';
 
@@ -186,7 +187,7 @@ test.describe('Eu', () => {
     const save = dialog.getByRole('button', { name: /^Salvar/ });
     await expect(save).toBeDisabled();
     // Ana's tasks run past the dialog's first page of 30: look this one up.
-    await dialog.getByRole('textbox', { name: 'Buscar tarefa' }).fill(task.title);
+    await searchAdjust(page, dialog, task.title);
 
     // + opens the editor; 1h30 becomes a change waiting to be saved.
     await dialog.getByRole('button', { name: `Adicionar horas na tarefa ${task.number}` }).click();
