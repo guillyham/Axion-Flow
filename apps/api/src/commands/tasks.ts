@@ -24,6 +24,7 @@ import {
   projects,
   taskAssignees,
   taskCounters,
+  taskFollowers,
   tasks,
   taskTypes,
   users,
@@ -132,13 +133,42 @@ export async function assertSeesBoardOfTask(db: Db | Tx, actor: Actor, taskId: s
   throw followerOnly();
 }
 
+/** Whether the actor follows the task (Seguidores). */
+async function isFollowing(db: Db | Tx, actor: Actor, taskId: string): Promise<boolean> {
+  const userId = actor.kind === 'user' ? actor.userId : null;
+  if (userId === null) return false;
+  const [following] = await db
+    .select({ userId: taskFollowers.userId })
+    .from(taskFollowers)
+    .where(and(eq(taskFollowers.taskId, taskId), eq(taskFollowers.userId, userId)));
+  return following !== undefined;
+}
+
 /**
- * Throws `forbidden` unless the actor may write comments: Editar tarefas switched on, at whatever
- * reach, on any task it sees (a follower too, without seeing the board). The reach does not apply
- * to comments: before reaches, comments asked for either task-writing switch, whatever the task
- * (owner ruling for the 1:1 port, 2026-12-10).
+ * Throws `forbidden` unless the actor may post a comment on this task: Editar tarefas reaching
+ * it, where a task it follows counts as its own (following is asking to take part in the
+ * conversation), and a follower comments without seeing the board. Own is the narrowest reach, so
+ * on a followed task the switch on at any reach is enough. The 1:1 port of the old rule
+ * (`tasks.work_on_own` on one's own or followed task, `tasks.edit_others` on any other).
  */
-export async function assertCanComment(db: Db | Tx, actor: Actor): Promise<void> {
+export async function assertCanCommentOn(
+  db: Db | Tx,
+  actor: Actor,
+  task: Pick<TaskRow, 'id' | 'createdBy'>,
+): Promise<void> {
+  if (await isFollowing(db, actor, task.id)) {
+    await assertCanSomewhere(db, actor, 'tasks.edit');
+    return;
+  }
+  await assertCan(db, actor, 'tasks.edit', { task });
+}
+
+/**
+ * Throws `forbidden` unless the actor may edit its own comments: Editar tarefas switched on, at
+ * whatever reach, whatever the task. The 1:1 port of the old rule (either task-writing switch, no
+ * task asked), so a comment stays editable after its task left the author's reach.
+ */
+export async function assertCanEditOwnComments(db: Db | Tx, actor: Actor): Promise<void> {
   await assertCanSomewhere(db, actor, 'tasks.edit');
 }
 

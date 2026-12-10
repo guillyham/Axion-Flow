@@ -532,13 +532,27 @@ describe('task reaches × whose task it is', () => {
     expect(res.body.error.details).toEqual({ permission: 'tasks.edit' });
   });
 
-  // Commenting asks Editar tarefas at any reach, whatever the task: the reach is not asked, as
-  // comments asked for either task-writing switch before reaches (1:1 port).
-  test('comments at own: allowed on a colleague’s task; edited by their author', async () => {
+  // Posting a comment asks Editar tarefas on the task, where a followed task counts as one's own;
+  // editing one's own comment asks the switch at any reach, whatever the task (the 1:1 port).
+  test('comments at own: a colleague’s task 403, once followed 201', async () => {
     await grantProbe(permissionKeyList, { 'tasks.edit': 'own' });
+    const other = await taskOf('other');
+    const refused = await call(probeCookie, 'POST', `/tasks/${other}/comments`, { body: 'Oi' });
+    expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+    expect(refused.body.error.details).toEqual({ permission: 'tasks.edit', reach: 'own' });
+
+    await asAdmin('POST', `/tasks/${other}/followers`, { userId: probe.id });
+    const allowed = await call(probeCookie, 'POST', `/tasks/${other}/comments`, { body: 'Oi' });
+    expect(allowed.status, JSON.stringify(allowed.body)).toBe(201);
+  });
+
+  test('comments at own: one’s own comment on a colleague’s task stays editable', async () => {
+    await grantProbe(permissionKeyList);
     const other = await taskOf('other');
     const posted = await call(probeCookie, 'POST', `/tasks/${other}/comments`, { body: 'Oi' });
     expect(posted.status, JSON.stringify(posted.body)).toBe(201);
+
+    await grantProbe(permissionKeyList, { 'tasks.edit': 'own' });
     const edited = await call(probeCookie, 'PATCH', `/comments/${posted.body.id}`, {
       body: 'Olá',
     });

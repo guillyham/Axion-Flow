@@ -34,7 +34,7 @@ import { z } from 'zod';
 import { attachToComment } from './attachments.js';
 import { defineCommand, type Emit } from './bus.js';
 import { isAdministrator } from './permissions.js';
-import { assertCanComment, visibleTaskByNumber } from './tasks.js';
+import { assertCanCommentOn, assertCanEditOwnComments, visibleTaskByNumber } from './tasks.js';
 
 export type CommentRow = typeof taskComments.$inferSelect;
 
@@ -97,7 +97,7 @@ export const createComment = defineCommand({
   async run(tx, ctx, input, io) {
     const { actor } = ctx;
     const found = await visibleTaskByNumber(tx, actor, input.number);
-    await assertCanComment(tx, actor);
+    await assertCanCommentOn(tx, actor, found);
     const authorId = authorOf(actor);
 
     const task = await lockTask(tx, found.id);
@@ -214,7 +214,7 @@ export const updateComment = defineCommand({
     const { actor } = ctx;
     const row = await lockVisibleComment(tx, actor, input.id);
     // Only the author edits it (below); someone whose profile writes no task at all may not.
-    await assertCanComment(tx, actor);
+    await assertCanEditOwnComments(tx, actor);
     if (actor.kind !== 'user' || actor.userId !== row.authorId) {
       throw new AppError('forbidden', 403, undefined, 'Only the author edits a comment');
     }
