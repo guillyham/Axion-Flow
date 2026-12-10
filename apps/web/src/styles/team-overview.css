@@ -427,6 +427,62 @@
   white-space: nowrap;
 }
 
+/* Where a part of Equipes is still coming (team-overview/Placeholder.tsx): a rounded bar in the
+   pill colour with a visible edge in both themes, and a soft light passing over it, which stops
+   for whoever asked for less motion. */
+.team-overview__placeholder {
+  display: block;
+  height: 12px;
+  border: 1px solid var(--color-card-edge);
+  border-radius: var(--radius-round);
+  background-color: var(--color-pill);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--color-card) 45%, transparent) 50%,
+    transparent 100%
+  );
+  background-repeat: no-repeat;
+  background-size: 200% 100%;
+  animation: team-overview-placeholder 1.4s ease-in-out infinite;
+}
+
+.team-overview__placeholder--line {
+  width: 72%;
+  max-width: 180px;
+}
+
+.team-overview__placeholder--short {
+  width: 120px;
+}
+
+/* The size of a count's box, so the row keeps its height when the number arrives. */
+.team-overview__placeholder--count {
+  width: 34px;
+  height: 28px;
+  border-radius: var(--radius-md);
+}
+
+.team-overview__summary .team-overview__placeholder {
+  width: 260px;
+}
+
+@keyframes team-overview-placeholder {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .team-overview__placeholder {
+    animation: none;
+    background-image: none;
+  }
+}
+
 /* Configurações › Equipes: the lock in a locked team's "Bloqueada" chip. */
 .settings-row__archived .icon {
   width: 11px;

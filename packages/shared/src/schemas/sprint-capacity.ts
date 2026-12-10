@@ -182,6 +182,12 @@ export const personCapacity = z.object({
   capacityMinutes: z.number(),
   allocatedMinutes: z.number(),
   freeMinutes: z.number(),
+  /**
+   * The person's time off (férias, folgas) that falls in the period, earliest first, each with
+   * its own first and last day, which may lie outside the period. `capacityMinutes` already
+   * leaves those days out; Equipes names them ("Férias 08/12 até 19/12", owner, 2026-12-09).
+   */
+  timeOff: z.array(z.object({ startsOn: z.string(), endsOn: z.string() })),
 });
 export type BoardCapacityResponse = z.infer<typeof boardCapacityResponse>;
 export type UserCapacityResponse = z.infer<typeof userCapacityResponse>;

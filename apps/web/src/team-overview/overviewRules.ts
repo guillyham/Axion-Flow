@@ -4,7 +4,7 @@
 // and the summary beside a team's name.
 import type {
   BoardListItemResponse,
-  OverviewPersonResponse,
+  OverviewPersonTasksResponse,
   OverviewTaskResponse,
 } from '@rr/shared';
 
@@ -46,7 +46,10 @@ export type TeamSummary = { workingCount: number; openCount: number; deliveredCo
  * open and delivered counts added up. A task two of them share counts for each, as on their rows.
  */
 export function teamSummary(
-  people: readonly Pick<OverviewPersonResponse, 'workingOn' | 'assignedCount' | 'deliveredCount'>[],
+  people: readonly Pick<
+    OverviewPersonTasksResponse,
+    'workingOn' | 'assignedCount' | 'deliveredCount'
+  >[],
 ): TeamSummary {
   let workingCount = 0;
   let openCount = 0;

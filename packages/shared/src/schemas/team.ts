@@ -75,11 +75,17 @@ export type OverviewTaskResponse = z.infer<typeof overviewTaskResponse>;
  */
 export const OVERVIEW_LIST_LIMIT = 50;
 
-export const overviewPersonResponse = z.object({
+/** A person of a team on the Equipes overview, without their tasks or capacity. */
+export const overviewTeamPersonResponse = z.object({
   userId: z.string(),
   name: z.string(),
   isManager: z.boolean(),
-  availability: personCapacity.nullable().optional(),
+});
+export type OverviewTeamPersonResponse = z.infer<typeof overviewTeamPersonResponse>;
+
+/** A person's tasks on the Equipes overview: what they are on now, Abertas and Entregues. */
+export const overviewPersonTasksResponse = z.object({
+  userId: z.string(),
   workingOn: z
     .object({
       number: z.number().int(),
@@ -97,6 +103,11 @@ export const overviewPersonResponse = z.object({
   delivered: z.array(overviewTaskResponse),
   deliveredCount: z.number().int(),
 });
+export type OverviewPersonTasksResponse = z.infer<typeof overviewPersonTasksResponse>;
+
+export const overviewPersonResponse = overviewTeamPersonResponse
+  .extend({ availability: personCapacity.nullable().optional() })
+  .extend(overviewPersonTasksResponse.shape);
 export type OverviewPersonResponse = z.infer<typeof overviewPersonResponse>;
 
 /** `GET /teams/overview`: the teams the viewer sees, not archived, by name, people by name. */
@@ -106,3 +117,31 @@ export const teamOverviewResponse = z.object({
   ),
 });
 export type TeamOverviewResponse = z.infer<typeof teamOverviewResponse>;
+
+/*
+ * The overview in three parts, so Equipes draws its teams and people at once and fills in each
+ * person's capacity and tasks as they arrive (2026-12-09: the whole screen waited on the slowest
+ * count). Each part lists the same people `GET /teams/overview` does.
+ */
+
+/** `GET /teams/overview/people`: the teams and their people, quick to read. */
+export const teamOverviewPeopleResponse = z.object({
+  teams: z.array(
+    z.object({ id: z.string(), name: z.string(), people: z.array(overviewTeamPersonResponse) }),
+  ),
+});
+export type TeamOverviewPeopleResponse = z.infer<typeof teamOverviewPeopleResponse>;
+
+/** `GET /teams/overview/capacity`: each person's Capacidade, once per person. */
+export const teamOverviewCapacityResponse = z.object({
+  people: z.array(
+    z.object({ userId: z.string(), availability: personCapacity.nullable().optional() }),
+  ),
+});
+export type TeamOverviewCapacityResponse = z.infer<typeof teamOverviewCapacityResponse>;
+
+/** `GET /teams/overview/tasks`: each person's tasks, once per person. */
+export const teamOverviewTasksResponse = z.object({
+  people: z.array(overviewPersonTasksResponse),
+});
+export type TeamOverviewTasksResponse = z.infer<typeof teamOverviewTasksResponse>;

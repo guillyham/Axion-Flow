@@ -1,7 +1,9 @@
 // What the Equipes capacity bar draws for a person (PersonCapacityBar.tsx). The hours come from
 // the API; this only turns them into the bar's parts. When allocation fits, the filled part is
 // allocated over available and the rest is free. When it does not, the whole bar is the
-// allocation: the part the period holds, then the hours above it in the warning colour.
+// allocation: the part the period holds, then the hours above it in the warning colour. Time off
+// that takes the whole period shows 0 h of 0 h on an empty bar (owner, 2026-12-09): the person is
+// away, and their tasks against no hours would read as an overload.
 import type { PersonCapacity } from '@rr/shared';
 
 export type CapacityBarState =
@@ -18,15 +20,25 @@ export type CapacityBarState =
       withinPercent: number;
       /** Width of the overload, as a percentage of the bar. */
       overPercent: number;
+      /** The person's time off in the period, which the text names. */
+      timeOff: PersonCapacity['timeOff'];
     };
 
 export function capacityBar(capacity: PersonCapacity | null): CapacityBarState {
   if (!capacity) return { kind: 'none' };
 
-  const { allocatedMinutes, capacityMinutes } = capacity;
+  const { capacityMinutes, timeOff } = capacity;
+  const isAwayAllPeriod = capacityMinutes === 0 && timeOff.length > 0;
+  const allocatedMinutes = isAwayAllPeriod ? 0 : capacity.allocatedMinutes;
   const overMinutes = Math.max(0, allocatedMinutes - capacityMinutes);
   const freeMinutes = Math.max(0, capacityMinutes - allocatedMinutes);
-  const balance = { kind: 'balance' as const, allocatedMinutes, capacityMinutes, freeMinutes };
+  const balance = {
+    kind: 'balance' as const,
+    allocatedMinutes,
+    capacityMinutes,
+    freeMinutes,
+    timeOff,
+  };
 
   if (overMinutes > 0) {
     const overPercent = (overMinutes / allocatedMinutes) * 100;
