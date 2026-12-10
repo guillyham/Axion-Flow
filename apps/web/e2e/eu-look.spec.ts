@@ -64,6 +64,8 @@ test('Eu and Perfis, dark and light, every state', async ({ page }) => {
   for (const theme of ['dark', 'light'] as const) {
     await setTheme(page, theme);
     await page.goto('/eu');
+    // Eu comes back where the person left it (the first theme ends on Tempo): back to the list.
+    await page.getByRole('tab', { name: /^Tarefas para mim/ }).click();
     const forMe = page.getByRole('list', { name: 'Tarefas para mim' });
     await expect(forMe.getByText(TASKS[2]!.title)).toBeVisible();
     await shoot(page, `eu-${theme}`);
