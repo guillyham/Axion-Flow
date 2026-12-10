@@ -151,8 +151,8 @@ test('outside the backlog hours the loop indexes fresh edits and leaves the back
     signal: stop.signal,
     logger: { info() {}, warn() {}, error() {} },
     embedder: fakeEmbedder(),
-    backlogHours: parseBacklogHours('18:00-07:00'),
-    // A Thursday, 10:00 in São Paulo (the seeded company's time zone).
+    backlogHours: parseBacklogHours('00:10-07:00'),
+    // 10:00 in São Paulo (the seeded company's time zone).
     now: () => new Date('2026-12-10T13:00:00Z'),
   });
   await expect.poll(indexed, { timeout: 10_000 }).toEqual([editedTask]);
