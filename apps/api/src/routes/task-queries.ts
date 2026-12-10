@@ -43,6 +43,7 @@ import {
   type AnyColumn,
   type SQL,
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
   numericCursorKey,
   textCursorKey,
@@ -60,8 +61,13 @@ import {
  * board, only its stages, so PostgreSQL reads just the tasks of those few stages.
  */
 function inStagesOfKind(db: Db, kind: StageKind, boardId: string | undefined): SQL {
+  return inArray(tasks.stageId, stageIdsOfKind(db, kind, boardId));
+}
+
+/** The ids of the stages of this kind, of one board or of every board, as a subquery. */
+function stageIdsOfKind(db: Db, kind: StageKind, boardId: string | undefined) {
   const isDone = eq(boardStages.timeBehaviour, 'done');
-  const stageIds = db
+  return db
     .select({ id: boardStages.id })
     .from(boardStages)
     .where(
@@ -70,34 +76,75 @@ function inStagesOfKind(db: Db, kind: StageKind, boardId: string | undefined): S
         boardId === undefined ? undefined : eq(boardStages.boardId, boardId),
       ),
     );
-  return inArray(tasks.stageId, stageIds);
+}
+
+/** A second name for `tasks`, for the subqueries below that read tasks inside a query on tasks. */
+const personTask = alias(tasks, 'person_task');
+
+/**
+ * Of the tasks `taskIds` selects (a person's: assigned, followed), those in stages of `kind`, or all
+ * of them without a kind. Eu asks for a person's open tasks, a handful among years of delivered
+ * ones after the Runrun.it import (owner, 2026-12-09): the stage is read from `tasks_id_stage_idx`,
+ * which holds it beside the id, so the delivered tasks are told apart there and never read from
+ * the table (0.7 s for 5 open tasks before; routes/eu-lists.explain.regression.test.ts).
+ */
+function ofStageKind(db: Db, taskIds: SQL, kind: StageKind | undefined): SQL {
+  if (kind === undefined) return taskIds;
+  return sql`${db
+    .select({ id: personTask.id })
+    .from(personTask)
+    .where(
+      and(
+        inArray(personTask.id, taskIds),
+        inArray(personTask.stageId, stageIdsOfKind(db, kind, undefined)),
+      ),
+    )}`;
 }
 
 /**
- * Tasks this person follows (through `task_followers_user_id_idx`). Like `assignedToAnyOf`, the
- * ids come as an array, so the person's few hundred tasks are looked up by primary key.
+ * Tasks this person follows (through `task_followers_user_task_idx`), of `kind` when given. Like
+ * `assignedToAnyOf`, the ids come as an array, so the person's tasks are looked up by primary key.
  */
-function followedBy(db: Db, userId: string): SQL {
+function followedBy(db: Db, userId: string, kind: StageKind | undefined): SQL {
   const followedTaskIds = db
     .select({ taskId: taskFollowers.taskId })
     .from(taskFollowers)
     .where(eq(taskFollowers.userId, userId));
-  return sql`${tasks.id} = any(array(${followedTaskIds}))`;
+  return sql`${tasks.id} = any(array(${ofStageKind(db, sql`${followedTaskIds}`, kind)}))`;
 }
 
 /**
- * Tasks with any of these people among their assignees. The ids come as an array
- * (`id = any(array(...))`), which PostgreSQL looks up in the primary key one by one: as
+ * Tasks with any of these people among their assignees, of `kind` when given. The ids come as an
+ * array (`id = any(array(...))`), which PostgreSQL looks up in the primary key one by one: as
  * `id IN (subquery)` it hash-joined against every task of the company instead, hashing each id
  * through the rr_ci collation, 440 ms against 29 ms for Eu's list of a person with 1,500 tasks in a
  * company of 80,000 (docs/reports/2026-12-03-scale-simulation.md).
  */
-function assignedToAnyOf(db: Db, userIds: readonly string[]): SQL {
+function assignedToAnyOf(db: Db, userIds: readonly string[], kind?: StageKind): SQL {
   const assignedTaskIds = db
     .select({ taskId: taskAssignees.taskId })
     .from(taskAssignees)
     .where(inArray(taskAssignees.userId, [...userIds]));
-  return sql`${tasks.id} = any(array(${assignedTaskIds}))`;
+  return sql`${tasks.id} = any(array(${ofStageKind(db, sql`${assignedTaskIds}`, kind)}))`;
+}
+
+/**
+ * Tasks this person created, of `kind` when given: then found in `tasks_created_by_stage_idx`,
+ * which holds each creator's tasks with their stage, so only the ones of that kind are read
+ * (Eu › Que criei, after years of imported tasks).
+ */
+function createdByPerson(db: Db, userId: string, kind: StageKind | undefined): SQL {
+  if (kind === undefined) return eq(tasks.createdBy, userId);
+  const createdTaskIds = db
+    .select({ id: personTask.id })
+    .from(personTask)
+    .where(
+      and(
+        eq(personTask.createdBy, userId),
+        inArray(personTask.stageId, stageIdsOfKind(db, kind, undefined)),
+      ),
+    );
+  return sql`${tasks.id} = any(array(${createdTaskIds}))`;
 }
 
 /** Tasks carrying any of these tags. */
@@ -153,7 +200,12 @@ export function taskFilterConditions(
   boardId: string | undefined,
 ): (SQL | undefined)[] {
   const conditions: (SQL | undefined)[] = [];
-  if (filters.createdBy !== undefined) conditions.push(eq(tasks.createdBy, filters.createdBy));
+  // Eu's sub-tabs ask for one person's tasks of a stage kind: the kind is also checked among that
+  // person's task ids, in the indexes, so their delivered history is not read (migration 0010).
+  const kind = filters.stageKind;
+  if (filters.createdBy !== undefined) {
+    conditions.push(createdByPerson(db, filters.createdBy, kind));
+  }
   if (filters.boardIds !== undefined) conditions.push(inArray(tasks.boardId, filters.boardIds));
   if (filters.stageIds !== undefined) conditions.push(inArray(tasks.stageId, filters.stageIds));
   if (filters.followerIds !== undefined) {
@@ -167,9 +219,11 @@ export function taskFilterConditions(
     conditions.push(inStagesOfKind(db, filters.stageKind, boardId));
   }
   if (filters.assignedTo !== undefined) {
-    conditions.push(assignedToAnyOf(db, [filters.assignedTo]));
+    conditions.push(assignedToAnyOf(db, [filters.assignedTo], kind));
   }
-  if (filters.followedBy !== undefined) conditions.push(followedBy(db, filters.followedBy));
+  if (filters.followedBy !== undefined) {
+    conditions.push(followedBy(db, filters.followedBy, kind));
+  }
   if (filters.assigneeIds !== undefined) conditions.push(assignedToAnyOf(db, filters.assigneeIds));
   if (filters.creatorIds !== undefined) {
     conditions.push(inArray(tasks.createdBy, filters.creatorIds));

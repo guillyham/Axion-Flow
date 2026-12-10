@@ -148,6 +148,12 @@ export const tasks = pgTable(
       t.isUrgent,
       t.estimateMinutes,
     ),
+    // Eu's lists and badges want a person's open tasks out of years of delivered ones (owner,
+    // 2026-12-09). These hold the stage beside the id and beside the creator, so PostgreSQL tells
+    // open from delivered in the index and reads only the open rows from the table (migration
+    // 0010; routes/eu-lists.explain.regression.test.ts).
+    index('tasks_id_stage_idx').on(t.id, t.stageId),
+    index('tasks_created_by_stage_idx').on(t.createdBy, t.stageId, t.id),
     check('tasks_number_check', sql`${t.number} > 0`),
     check('tasks_estimate_minutes_check', sql`${t.estimateMinutes} > 0`),
     check(
@@ -194,6 +200,8 @@ export const taskAssignees = pgTable(
     primaryKey({ columns: [t.taskId, t.userId] }),
     unique('task_assignees_task_position_unique').on(t.taskId, t.position),
     check('task_assignees_position_check', sql`${t.position} >= 0`),
+    // A person's tasks (Eu › Tarefas para mim) from the index alone (migration 0010).
+    index('task_assignees_user_task_idx').on(t.userId, t.taskId),
   ],
 );
 
@@ -222,6 +230,8 @@ export const taskFollowers = pgTable(
     primaryKey({ columns: [t.taskId, t.userId] }),
     // "The tasks this person follows": visibility and Que sigo start from the person.
     index('task_followers_user_id_idx').on(t.userId),
+    // The same from the index alone, with the task ids (migration 0010).
+    index('task_followers_user_task_idx').on(t.userId, t.taskId),
   ],
 );
 

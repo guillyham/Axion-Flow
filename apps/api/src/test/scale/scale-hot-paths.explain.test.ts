@@ -12,6 +12,7 @@ import { boardTimeTotalsQuery } from '../../routes/board-time.js';
 import { notificationPageQuery, unreadCountQuery } from '../../routes/notifications.js';
 import { taskPageQuery } from '../../routes/task-queries.js';
 import { buildTestApp, loginAs, type TestApp } from '../helpers.js';
+import { tableRowsReadBy } from '../plan-reads.js';
 import { generateScaleData, type ScaleWorld } from './scale-data.js';
 import type { ScaleSizes } from './scale-sizes.js';
 
@@ -187,7 +188,9 @@ test("Eu's list reads the person's assigned tasks, not every task of the company
   };
   expect((await taskPageQuery(t.db, member, page)).length).toBeGreaterThan(0);
   // Before: a scan of every task the member sees (8,000 here), each id hashed through rr_ci.
-  const read = await taskRowsReadBy(() => taskPageQuery(t.db, member, page));
+  // Rows of the table only: the open ones are told apart in an index first (migration 0010),
+  // whose lookups are not reads of the tasks (eu-lists.explain.regression.test.ts).
+  const read = await tableRowsReadBy(t.db, 'tasks', () => taskPageQuery(t.db, member, page));
   expect(read).toBeLessThanOrEqual(Number(rows[0]!.assigned));
 });
 
