@@ -273,6 +273,7 @@ export { bulkTaskAction, bulkTaskBody, bulkTaskResponse, MAX_BULK_TASKS } from '
 export type { BulkTaskAction, BulkTaskBody, BulkTaskResponse } from './schemas/bulk.js';
 export {
   chainFollowupResponse,
+  chainEnabledBody,
   chainStepsBody,
   followupPlannedAssigneeBody,
   chainTaskResponse,
@@ -290,6 +291,7 @@ export {
   reopenReasonInput,
   reopenReasons,
   nextFollowupResponse,
+  ruleTasksOfferResponse,
   TASK_DESCRIPTION_MAX,
   TASK_ESTIMATE_MAX_MINUTES,
   TASK_NUMBER_MAX,
@@ -319,6 +321,7 @@ export {
 } from './schemas/task.js';
 export type {
   ChainFollowupResponse,
+  ChainEnabledBody,
   ChainStepsBody,
   FollowupPlannedAssigneeBody,
   ChainTaskResponse,
@@ -329,6 +332,7 @@ export type {
   ReopenReason,
   ReopenReasonInput,
   NextFollowupResponse,
+  RuleTasksOfferResponse,
   TaskCardResponse,
   TaskListRowResponse,
   TaskChainResponse,

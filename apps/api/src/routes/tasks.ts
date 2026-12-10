@@ -21,13 +21,16 @@ import {
   can,
   cloneTaskBody,
   createTaskBody,
+  chainEnabledBody,
   chainStepsBody,
   followupPlannedAssigneeBody,
+  idInput,
   idParams,
   moveTaskBody,
   pageOf,
   taskListQuery,
   taskFilterQuery,
+  ruleTasksCreateResponse,
   taskMoveResponse,
   taskNumberParams,
   taskResponse,
@@ -45,9 +48,11 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { RouteDeps } from '../app.js';
 import { requireActor } from '../auth/plugin.js';
+import { createRuleTasks, ruleOffersFor } from '../commands/board-automation-offers.js';
 import { applyBulkAction } from '../commands/bulk.js';
 import { executeCommand } from '../commands/bus.js';
 import { setChainSteps } from '../commands/chain-steps.js';
+import { setChainEnabled } from '../commands/chain-switch.js';
 import { cloneTask } from '../commands/clone.js';
 import { setFollowupPlannedAssignee } from '../commands/followup-planned-assignee.js';
 import { createFollowup } from '../commands/followups.js';
@@ -159,11 +164,21 @@ async function chainsOf(
       },
     ]);
   }
+  // The switch is the main task's (chain-switch.ts); a follow-up's chain follows it.
+  const switches = await db
+    .select({ id: tasks.id, isChainEnabled: tasks.isChainEnabled })
+    .from(tasks)
+    .where(inArray(tasks.id, mainIds));
+  const isEnabledOf = new Map(switches.map((row) => [row.id, row.isChainEnabled]));
   return new Map(
     rows.map((task) => {
       const main = task.mainTaskId === null ? null : (summaryOf.get(task.mainTaskId) ?? null);
       const isMainHidden = task.mainTaskId !== null && main === null;
-      const chain: TaskChainResponse = { main, followups: followupsOf.get(mainOf(task)) ?? [] };
+      const chain: TaskChainResponse = {
+        main,
+        followups: followupsOf.get(mainOf(task)) ?? [],
+        isEnabled: isEnabledOf.get(mainOf(task)) ?? true,
+      };
       return [task.id, isMainHidden ? { ...chain, isMainHidden } : chain];
     }),
   );
@@ -553,7 +568,29 @@ export const taskRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
         ...(await taskResponseOf(db, actor, result.task)),
         flags,
         nextFollowup: result.nextFollowup,
+        ruleOffers: result.hasEnteredStage ? await ruleOffersFor(db, result.task, now()) : [],
       };
+    },
+  );
+
+  // Criar for a "Criar em outro quadro" rule that waits on this task (owner, 2026-12-10): the
+  // person who moved the task into the rule's column, or anyone who may write the task, says Criar
+  // and the rule runs as its saver. 409 when nothing waits (it ran, the task left the column).
+  app.post(
+    '/tasks/:number/rule-tasks/:automationId',
+    {
+      schema: {
+        params: taskNumberParams.extend({ automationId: idInput }),
+        response: { 200: ruleTasksCreateResponse, ...writeErrors },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      return createRuleTasks(
+        db,
+        { actor, now: now(), guards },
+        { number: request.params.number, automationId: request.params.automationId },
+      );
     },
   );
 
@@ -624,6 +661,27 @@ export const taskRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
       await executeCommand(db, { actor, now: now() }, setChainSteps, {
         number: request.params.number,
         steps: request.body.steps,
+      });
+      reply.code(204);
+    },
+  );
+
+  // Tarefas encadeadas on or off on the main task: off, its delivery neither offers nor creates the
+  // chain's tasks. For whoever may edit the task.
+  app.put(
+    '/tasks/:number/chain-enabled',
+    {
+      schema: {
+        params: taskNumberParams,
+        body: chainEnabledBody,
+        response: { 204: z.null().describe('No content'), ...writeErrors },
+      },
+    },
+    async (request, reply) => {
+      const actor = requireActor(request);
+      await executeCommand(db, { actor, now: now() }, setChainEnabled, {
+        number: request.params.number,
+        isEnabled: request.body.isEnabled,
       });
       reply.code(204);
     },

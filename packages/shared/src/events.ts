@@ -803,6 +803,11 @@ export const eventPayloads = {
     createdTaskId: id.nullable(),
     targetBoardId: id.nullable(),
     missingTypeIds: z.array(id),
+    /**
+     * Who said Criar, when a person's own move fired the rule and it asked them first (owner,
+     * 2026-12-10); absent for a run nobody was asked about.
+     */
+    confirmedBy: id.optional(),
   }),
 
   /** A type made by hand in the Configurações panel. Entity: the type. */
@@ -1053,6 +1058,11 @@ export const eventPayloads = {
     round: z.number().int().min(2),
     items: z.array(chainItem),
   }),
+  /**
+   * Someone turned the main task's Tarefas encadeadas off or on (owner, 2026-12-10). Off, its
+   * delivery neither offers nor creates the chain's tasks; the steps stay as they were.
+   */
+  'task.chain_enabled_set': z.strictObject({ isEnabled: z.boolean() }),
   /** One person added to the task's assignees (create and edit emit one per person). */
   'task.assigned': z.strictObject({ userId: id }),
   /** One person taken off the task's assignees. */

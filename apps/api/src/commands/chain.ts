@@ -147,16 +147,17 @@ export function followupTitle(
  * On the delivery of a main task: starts a new round of its chain when its latest round's first
  * follow-up already exists (it was delivered before, then reopened). The new round has the same
  * steps, every item still to be created; nothing else changes. Emits `task.chain_round_started`.
- * Does nothing for a follow-up task, a task without a chain, or while the latest round's first
- * step is still to be created (that one is offered again instead).
+ * Does nothing for a follow-up task, a task without a chain or with its chain switched off
+ * (chain-switch.ts), or while the latest round's first step is still to be created (that one is
+ * offered again instead).
  */
 export async function startRoundIfDue(
   tx: Tx,
   emit: Emit,
-  task: { id: string; companyId: string; mainTaskId: string | null },
+  task: { id: string; companyId: string; mainTaskId: string | null; isChainEnabled: boolean },
   now: Date,
 ): Promise<void> {
-  if (task.mainTaskId !== null) return;
+  if (task.mainTaskId !== null || !task.isChainEnabled) return;
   // Locked, like `followups.create` locks its item: two deliveries at once start one round.
   const items = await tx
     .select()
@@ -234,14 +235,15 @@ async function nextInOwnRound(db: Db | Tx, mainId: string, followupTaskId: strin
 /**
  * The chain item that comes right after `task`, if it is still to be created: for a main task the
  * first follow-up of its latest round, for a follow-up task the next one in its own round (the
- * chain is sequential). Null when the task is in no chain, is the last step, or the next
- * follow-up exists already.
+ * chain is sequential). Null when the task is in no chain, its main task's chain is switched off
+ * (chain-switch.ts), it is the last step, or the next follow-up exists already.
  */
 export async function nextFollowupAfter(
   db: Db | Tx,
   task: { id: string; number: number; title: string; mainTaskId: string | null },
 ): Promise<NextFollowupResponse | null> {
   const mainId = task.mainTaskId ?? task.id;
+  if (!(await isChainEnabled(db, mainId))) return null;
   const next =
     task.mainTaskId === null
       ? await firstOfLatestRound(db, mainId)
@@ -263,4 +265,13 @@ export async function nextFollowupAfter(
       next.plannedTitle ?? followupTitle({ name: next.typeName, shortName: next.shortName }, main),
     typeName: next.typeName,
   };
+}
+
+/** Whether the main task's Tarefas encadeadas are on (owner, 2026-12-10; chain-switch.ts). */
+async function isChainEnabled(db: Db | Tx, mainId: string): Promise<boolean> {
+  const [main] = await db
+    .select({ isChainEnabled: tasks.isChainEnabled })
+    .from(tasks)
+    .where(eq(tasks.id, mainId));
+  return main?.isChainEnabled ?? false;
 }

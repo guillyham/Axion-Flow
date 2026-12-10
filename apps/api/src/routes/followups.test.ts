@@ -172,7 +172,7 @@ describe('the chain on create', () => {
 
   test('a task without follow-ups has an empty chain', async () => {
     const task = await newTask({ title: 'Sozinha' });
-    expect(task.chain).toEqual({ main: null, followups: [] });
+    expect(task.chain).toEqual({ main: null, followups: [], isEnabled: true });
   });
 
   test('create with Revisão + Teste → two pending follow-ups, in order', async () => {
@@ -420,7 +420,7 @@ describe('delivering and the prompt', () => {
     expect((await call('member', 'DELETE', `/tasks/${main.number}`)).status).toBe(204);
 
     const got = (await call('member', 'GET', `/tasks/${review.number}`)).body;
-    expect(got.chain).toEqual({ main: null, followups: [] });
+    expect(got.chain).toEqual({ main: null, followups: [], isEnabled: true });
     const delivered = await move(review.number, doneId);
     expect(delivered.nextFollowup).toBeNull();
     const res = await call('member', 'POST', `/followups/${main.chain.followups[1].id}/create`);

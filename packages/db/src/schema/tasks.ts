@@ -123,6 +123,13 @@ export const tasks = pgTable(
      * the task screen shows the time worked without a progress bar.
      */
     isOngoing: boolean('is_ongoing').notNull().default(false),
+    /**
+     * Whether delivering this main task makes its Tarefas encadeadas: offers its chain's next step,
+     * and lets a "Criar em outro quadro" rule create its task and steps. Off keeps every step as it
+     * was, so turning it on again loses nothing (owner, 2026-12-10). A follow-up task's chain
+     * follows its main task's switch.
+     */
+    isChainEnabled: boolean('is_chain_enabled').notNull().default(true),
     ...timestamps(),
   },
   (t) => [

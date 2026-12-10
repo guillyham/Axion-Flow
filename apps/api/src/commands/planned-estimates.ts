@@ -30,6 +30,7 @@ import {
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { plannedRowsOf, targetForTask } from './board-automation-target.js';
+import { awaitingTrigger } from './board-automation-trigger.js';
 import { defineCommand } from './bus.js';
 import { tasksOfCreatedSteps } from './planned-step-tasks.js';
 import { plannedTitleOf } from './planned-titles.js';
@@ -208,6 +209,9 @@ async function planningGroups(tx: Tx, actor: Actor, task: TaskRow, now: Date) {
         projectName: created.projectName,
       },
       assignablePeople: await assignablePeopleOn(tx, task.companyId, target?.id ?? null),
+      // A person moved it into the rule's column and the rule waits for their Criar (2026-12-10).
+      isAwaitingCreation:
+        created === null && task.isChainEnabled && (await awaitingTrigger(tx, rule, task)) !== null,
       rows: rows.map((row) => ({
         ...row,
         ...stepOf(steps, row.typeId),

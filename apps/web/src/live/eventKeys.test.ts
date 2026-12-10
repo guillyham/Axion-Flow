@@ -240,7 +240,9 @@ describe('queries a live event refreshes', () => {
   });
 
   it('a chain change or a delete reaches every task’s summary and chain, since others link to it', () => {
-    for (const type of ['task.deleted', 'task.chain_set', 'followup.created', 'task.link_cut']) {
+    const linking = ['task.deleted', 'task.chain_set', 'followup.created', 'task.link_cut'];
+    // The chain switch too: a follow-up's panel shows its main task's (chain-switch.ts).
+    for (const type of [...linking, 'task.chain_enabled_set']) {
       const reached = refreshedBy(event(type, 'task', onTask));
       expect(reached, type).toEqual(
         expect.arrayContaining(['another task screen', 'another task chain']),

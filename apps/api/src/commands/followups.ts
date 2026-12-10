@@ -161,6 +161,8 @@ export const createFollowup = defineCommand({
       // is Contínua, with none.
       estimateMinutes: item.isOngoing ? null : item.maxDurationMinutes,
       isOngoing: item.isOngoing,
+      // A follow-up's chain is its main task's, switched there (chain-switch.ts).
+      isChainEnabled: true,
       createdAt: ctx.now,
       updatedAt: ctx.now,
     };

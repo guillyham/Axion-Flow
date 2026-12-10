@@ -608,6 +608,7 @@
     "type_standard_effort_hours",
     "estimate_hours",
     "is_ongoing",
+    "is_chain_enabled",
     "worked_hours",
     "reopen_count",
     "chain_main_task_number",

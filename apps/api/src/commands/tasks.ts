@@ -704,6 +704,8 @@ export const createTask = defineCommand({
       mainTaskId: null,
       estimateMinutes: input.estimateMinutes,
       isOngoing: input.isOngoing,
+      // Tarefas encadeadas start on (owner, 2026-12-10; chain-switch.ts).
+      isChainEnabled: true,
       createdAt: ctx.now,
       updatedAt: ctx.now,
     };
@@ -917,6 +919,8 @@ function emitReopened(
  * reopen, whose latest round's first follow-up exists, first gets a new round of its chain
  * (`startRoundIfDue`, emitting `task.chain_round_started`), and that round's first step is offered.
  * The move never creates it: the person is asked, and `followups.create` does it.
+ * `hasEnteredStage`: the task entered another column, so that column's board rules may ask the
+ * person to create their tasks (board-automation-offers.ts).
  *
  * Task, board, stage or neighbour not visible → `not_found`; a stage of another board than the
  * task's (or than `boardId`), or the task as its own neighbour → `validation`; a neighbour that is
@@ -1015,7 +1019,7 @@ export const moveTask = defineCommand({
     };
     await io.guard(subject);
     const none: NextFollowupResponse | null = null;
-    if (alreadyThere) return { task, nextFollowup: none };
+    if (alreadyThere) return { task, nextFollowup: none, hasEnteredStage: false };
 
     // Reordering within the stage keeps the time it entered it (a delivery stays dated).
     const enteredStageAt = task.stageId === stage.id ? task.enteredStageAt : ctx.now;
@@ -1052,6 +1056,8 @@ export const moveTask = defineCommand({
     return {
       task: { ...task, ...moved, updatedAt: ctx.now },
       nextFollowup: isDelivery ? await nextFollowupAfter(tx, task) : none,
+      // Entering a column may fire its board rules, which ask the mover first (2026-12-10).
+      hasEnteredStage: subject.fromStageId !== subject.toStageId,
     };
   },
 });

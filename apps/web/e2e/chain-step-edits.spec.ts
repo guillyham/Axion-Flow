@@ -220,9 +220,15 @@ test('a rule’s steps: removed, added and Contínua on the task, then created t
   await screenshots(page, chain, 'rule', 'Testar funcionalidade');
 
   // Delivered: the sprint task comes with this task's steps, the last one Contínua.
-  await postJson(page, `/api/v1/tasks/${task.number}/move`, {
-    stageId: spec.stages.find((stage) => stage.name === 'Entregue')!.id,
-  });
+  const moved = await postJson<{ ruleOffers: { taskNumber: number; automationId: string }[] }>(
+    page,
+    `/api/v1/tasks/${task.number}/move`,
+    { stageId: spec.stages.find((stage) => stage.name === 'Entregue')!.id },
+  );
+  // The rule asks whoever moved it first (2026-12-10): Criar.
+  for (const offer of moved.ruleOffers) {
+    await postJson(page, `/api/v1/tasks/${offer.taskNumber}/rule-tasks/${offer.automationId}`, {});
+  }
   let createdNumber = 0;
   await expect
     .poll(async () => {

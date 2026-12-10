@@ -10,7 +10,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api.js';
 import { useColumnRules } from '../components/ColumnRulePrompt.js';
-import { useOfferFollowup } from '../components/FollowupPrompt.js';
+import { useOfferAfterMove } from '../components/FollowupPrompt.js';
 import { ownWrites } from '../live/ownWrites.js';
 import { boardQuery, keys } from '../queries.js';
 import { stageOnNewBoard } from './boardMove.js';
@@ -57,7 +57,7 @@ export function useTaskActions(task: TaskResponse): TaskActions {
   // Capture the saved revision before an optimistic render changes its displayed fields.
   if (task.version && !savedBases.current.has(task.version))
     savedBases.current.set(task.version, editValues(task));
-  const offerFollowup = useOfferFollowup();
+  const offerAfterMove = useOfferAfterMove();
   const runWithColumnRules = useColumnRules();
 
   const refreshBoard = () =>
@@ -165,19 +165,19 @@ export function useTaskActions(task: TaskResponse): TaskActions {
         ownWrites.rememberBoardsReloaded([moved.number], [moved.boardId]);
         void queryClient.invalidateQueries({ queryKey: keys.boardTasks(moved.boardId) });
       }
-      offerFollowup(moved.nextFollowup);
+      offerAfterMove(moved);
     },
     onError: report,
   });
   const moveToBoard = useMutation({
     mutationFn: (boardId: string) => moveToOtherBoard(task, boardId),
-    onSuccess: async ({ toBoardId, nextFollowup }) => {
+    onSuccess: async ({ toBoardId, nextFollowup, ruleOffers }) => {
       setProblem(null);
       ownWrites.rememberBoardsReloaded([task.number], [task.boardId, toBoardId]);
       await queryClient.invalidateQueries({ queryKey: keys.task(task.number) });
       void refreshBoard();
       void queryClient.invalidateQueries({ queryKey: keys.boardTasks(toBoardId) });
-      offerFollowup(nextFollowup);
+      offerAfterMove({ nextFollowup, ruleOffers });
     },
     onError: report,
   });
@@ -200,7 +200,11 @@ export function useTaskActions(task: TaskResponse): TaskActions {
     });
     const [refusal] = answer.refused;
     if (refusal) throw new Error(refusal.message);
-    return { toBoardId, nextFollowup: answer.nextFollowups[0]?.followup ?? null };
+    return {
+      toBoardId,
+      nextFollowup: answer.nextFollowups[0]?.followup ?? null,
+      ruleOffers: answer.ruleOffers,
+    };
   }
 
   const createFollowup = useMutation({

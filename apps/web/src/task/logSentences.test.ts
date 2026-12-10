@@ -185,6 +185,14 @@ describe('logSentence', () => {
     });
   });
 
+  it('says who turned the task’s Tarefas encadeadas off, and on again', () => {
+    const off = entry('task.chain_enabled_set', { isEnabled: false });
+    const on = entry('task.chain_enabled_set', { isEnabled: true });
+
+    expect(logSentence(off, context)).toEqual({ key: 'chainDisabled' });
+    expect(logSentence(on, context)).toEqual({ key: 'chainEnabled' });
+  });
+
   it('says who someone picked to do a planned task, or that nobody is picked any more', () => {
     const picked = entry('task.planned_assignee_set', {
       taskTypeId: 't1',

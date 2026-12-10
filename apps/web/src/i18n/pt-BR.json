@@ -1103,6 +1103,8 @@
       "chainStepNotOngoing": "{{name}} tirou o contínua de {{type}} nas tarefas encadeadas",
       "chainSet": "{{name}} mudou as tarefas encadeadas: {{steps}}",
       "chainSetEmpty": "{{name}} tirou todas as tarefas encadeadas",
+      "chainDisabled": "{{name}} desligou as tarefas encadeadas: entregar esta tarefa não cria as seguintes",
+      "chainEnabled": "{{name}} ligou as tarefas encadeadas de novo",
       "plannedAssigneeSet": "{{name}} escolheu {{person}} para fazer {{type}} no Planejamento",
       "plannedAssigneeCleared": "{{name}} deixou {{type}} sem ninguém no Planejamento",
       "followupAssigneeSet": "{{name}} escolheu {{person}} para fazer a tarefa seguinte {{type}}",
@@ -1187,6 +1189,11 @@
   "chain": {
     "title": "Tarefas encadeadas",
     "hint": "oferecidas ao entregar",
+    "switch": "Ligadas",
+    "switchLabel": "Tarefas encadeadas ligadas",
+    "switchHelp": "Ligadas, entregar esta tarefa oferece a próxima etapa (ou a regra do quadro cria as tarefas dela). Desligadas, nada é oferecido nem criado; as etapas ficam guardadas e voltam como estavam quando você ligar de novo.",
+    "off": "Desligadas: entregar esta tarefa não oferece nem cria as seguintes.",
+    "offOnMain": "Desligadas na tarefa principal: entregar não oferece nem cria as seguintes.",
     "none": "Nenhuma tarefa encadeada.",
     "main": "Principal",
     "thisTask": "esta tarefa",
@@ -1453,6 +1460,16 @@
     "hintMany": "Elas entram no Backlog do quadro. Se for “Agora não”, cada uma fica com o botão Criar em Tarefas encadeadas.",
     "createMany": "Criar todas",
     "failedMany": "Não foi possível criar: {{titles}}"
+  },
+  "ruleTasksPrompt": {
+    "question": "Criar as tarefas em {{board}}?",
+    "questionMany": "Criar as tarefas em outros quadros?",
+    "onBoard": "em {{board}}",
+    "then": "depois {{steps}}",
+    "hint": "A regra do quadro cria a tarefa e as seguintes vêm ao entregá-la. Se for “Agora não”, o botão Criar fica em Tarefas encadeadas.",
+    "createHere": "Criar as tarefas em {{board}}",
+    "createHereShort": "Criar",
+    "waiting": "A regra espera o Criar para fazer as tarefas em {{board}}."
   },
   "column": {
     "newTaskHere": "Nova tarefa nesta coluna",

@@ -41,9 +41,11 @@ vi.mock('../api.js', () => ({
     board: vi.fn(),
     boardCapacity: vi.fn(),
     setChainSteps: vi.fn(),
+    setChainEnabled: vi.fn(),
     setPlannedSteps: vi.fn(),
     setPlannedOngoing: vi.fn(),
     taskTypes: vi.fn(),
+    createRuleTasks: vi.fn(),
   },
 }));
 
@@ -99,6 +101,7 @@ const specTask = {
   canOpenBoard: true,
   isLocked: false,
   chain: {
+    isEnabled: true,
     main: null,
     followups: [
       pendingStep('f1', WEB, 'Implementação Web', 1),
@@ -112,7 +115,7 @@ const specTask = {
 const noChainTask = {
   ...specTask,
   number: 64233,
-  chain: { main: null, followups: [] },
+  chain: { main: null, followups: [], isEnabled: true },
 } as TaskResponse;
 
 type Row = TaskPlanningResponse['groups'][number]['rows'][number];
@@ -145,6 +148,7 @@ function planningWith(
         chosenTitle: null,
         createdTask: null,
         assignablePeople: [felipe, rafael],
+        isAwaitingCreation: false,
         rows: [
           row(WEB, 'Implementação Web', 'created', web),
           row(REVIEW, 'Revisar o código', 'followup', review),
@@ -514,7 +518,8 @@ test('once the rule created its task, the steps are a record: tasks, people and 
   expect(
     [...container.querySelectorAll('.planning__went')].map((line) => line.textContent),
   ).toEqual(['Foi para Sprint 161: #64229', 'Foi para o projeto web build 01']);
-  expect(container.querySelector('input')).toBeNull();
+  // The chain's own switch sits in the heading; the plan itself has nothing to type or pick.
+  expect(container.querySelector('.chain__content input')).toBeNull();
   expect(container.querySelector('.chain__person-button')).toBeNull();
   expect(steps()).toEqual([
     { head: '#64229 Cadastro de descontos', sub: 'Implementação Web · Backlog', hasCreate: false },
@@ -537,8 +542,9 @@ test('someone who may not edit the task reads the plan as text', async () => {
     canEdit: false,
   });
   await show({ ...noChainTask, canEdit: false } as TaskResponse);
+  // The chain's switch, greyed out, is in the heading; nothing in the plan takes input.
 
-  expect(container.querySelector('input')).toBeNull();
+  expect(container.querySelector('.chain__content input')).toBeNull();
   expect(container.querySelector('[role="combobox"]')).toBeNull();
   expect(container.querySelector('.chain__person-button')).toBeNull();
   expect(container.textContent).toContain('Vai para a sprint atual: Sprint 161');
@@ -581,6 +587,7 @@ test('someone who may not edit the task reads the project chosen as text', async
   };
   vi.mocked(api.taskPlanning).mockResolvedValue(chosen);
   await show({ ...noChainTask, canEdit: false } as TaskResponse);
+  // The chain's switch, greyed out, is in the heading; nothing in the plan takes input.
 
   expect(container.querySelector('[role="combobox"]')).toBeNull();
   expect(container.textContent).toContain(
@@ -629,6 +636,7 @@ test('someone who may not edit the task reads the title planned as text', async 
   planned.groups[0] = { ...planned.groups[0]!, chosenTitle: 'Cadastro na sprint' };
   vi.mocked(api.taskPlanning).mockResolvedValue(planned);
   await show({ ...noChainTask, canEdit: false } as TaskResponse);
+  // The chain's switch, greyed out, is in the heading; nothing in the plan takes input.
 
   expect(container.querySelector('.planning__target--title')).toBeNull();
   expect(container.textContent).toContain(
@@ -679,6 +687,7 @@ test('a plain step shows its planned person; a created one shows its real assign
   const task = {
     ...specTask,
     chain: {
+      isEnabled: true,
       main: null,
       followups: [
         {
@@ -730,6 +739,7 @@ test('chain tasks out of sight show neither number nor link, and a created one o
     ...specTask,
     number: 64300,
     chain: {
+      isEnabled: true,
       main: null,
       isMainHidden: true,
       followups: [
@@ -952,4 +962,96 @@ test('Contínua is one line: "sem horas" on its right, a check once the step is 
   const on = container.querySelector('[role="menuitemcheckbox"]')!;
   expect(on.getAttribute('aria-checked')).toBe('true');
   expect(on.querySelector('.chain__ongoing-mark svg')).not.toBeNull();
+});
+
+// Owner, 2026-12-10: "a toggle right there to enable or disable the generation of the nested tasks
+// in 1 command, default is on, when off = doesn't create the chain tasks".
+const chainSwitch = () =>
+  container.querySelector<HTMLInputElement>(
+    'input[role="switch"][aria-label="Tarefas encadeadas ligadas"]',
+  );
+
+test('the heading ends with the chain’s switch, on; turning it off sends one request', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(noRule);
+  vi.mocked(api.setChainEnabled).mockResolvedValue(undefined);
+  await show(specTask);
+
+  const heading = container.querySelector('.chain__top')!;
+  expect(heading.querySelector('input[role="switch"]')).toBe(chainSwitch());
+  expect(chainSwitch()!.checked).toBe(true);
+  await click(chainSwitch()!);
+
+  expect(api.setChainEnabled).toHaveBeenCalledTimes(1);
+  expect(api.setChainEnabled).toHaveBeenCalledWith(64228, false);
+});
+
+test('switched off, the steps are greyed out and out of reach, and a line says why', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([600, 90, null]));
+  await show({ ...specTask, chain: { ...specTask.chain, isEnabled: false } });
+
+  expect(chainSwitch()!.checked).toBe(false);
+  expect(container.querySelector('.chain')!.classList).toContain('chain--off');
+  const steps = container.querySelector('.chain__content')!;
+  expect(steps.hasAttribute('inert')).toBe(true);
+  expect(steps.contains(chainSwitch())).toBe(false);
+  expect(container.querySelector('.chain__off')!.textContent).toBe(
+    'Desligadas: entregar esta tarefa não oferece nem cria as seguintes.',
+  );
+});
+
+test('whoever may not edit the task sees the switch but may not turn it', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(noRule);
+  await show({ ...specTask, canEdit: false });
+
+  expect(chainSwitch()!.disabled).toBe(true);
+});
+
+test('a follow-up task has no switch: off on its main task, it says so', async () => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(noRule);
+  const followupTask = {
+    ...specTask,
+    number: 64300,
+    chain: {
+      main: { number: 64228, title: '123', stageName: 'Entregue', isDone: true, assignees: [] },
+      followups: specTask.chain.followups,
+      isEnabled: false,
+    },
+  } as TaskResponse;
+  await show(followupTask);
+
+  expect(chainSwitch()).toBeNull();
+  expect(container.querySelector('.chain__off')!.textContent).toBe(
+    'Desligadas na tarefa principal: entregar não oferece nem cria as seguintes.',
+  );
+});
+
+// Owner, 2026-12-10: a rule asks the person who moved the task into its column first; after
+// "Agora não" the task's Tarefas encadeadas keep a Criar until someone says it.
+test('a rule waiting for Criar says so, and Criar runs it', async () => {
+  const waiting = planningWith([600, 90, null]);
+  waiting.groups[0] = { ...waiting.groups[0]!, isAwaitingCreation: true };
+  vi.mocked(api.taskPlanning).mockResolvedValue(waiting);
+  vi.mocked(api.createRuleTasks).mockResolvedValue({
+    outcome: 'created',
+    createdTaskNumber: 64300,
+    skipReason: null,
+  });
+  await show(noChainTask);
+
+  expect(container.querySelector('.chain__waiting')!.textContent).toContain(
+    'A regra espera o Criar para fazer as tarefas em Sprint 161.',
+  );
+  await click(container.querySelector('button[aria-label="Criar as tarefas em Sprint 161"]')!);
+
+  expect(api.createRuleTasks).toHaveBeenCalledWith(64233, 'r1');
+});
+
+test('whoever may not edit the task reads that the rule waits, without Criar', async () => {
+  const waiting = planningWith([600, 90, null]);
+  waiting.groups[0] = { ...waiting.groups[0]!, isAwaitingCreation: true };
+  vi.mocked(api.taskPlanning).mockResolvedValue({ ...waiting, canEdit: false });
+  await show({ ...noChainTask, canEdit: false });
+
+  expect(container.querySelector('.chain__waiting')).not.toBeNull();
+  expect(container.querySelector('button[aria-label="Criar as tarefas em Sprint 161"]')).toBeNull();
 });

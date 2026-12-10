@@ -31,7 +31,7 @@ function task(number: number, changes: Partial<TaskResponse> = {}): TaskResponse
     description: null,
     assignees: [],
     createdFrom: null,
-    chain: { main: null, followups: [] },
+    chain: { main: null, followups: [], isEnabled: true },
     commentCount: 0,
     estimateMinutes: null,
     isOngoing: false,

@@ -210,6 +210,17 @@ marcar uma etapa como Contínua. Só as etapas ainda não criadas mudam; as cria
 | `set_by`, `set_at` | Quem mudou por último e quando, no fuso da empresa |
 | `task_id`, `automation_id`, `task_type_id`, `company_id` | Chaves para relacionamentos |
 
+#### Tarefas encadeadas ligadas ou desligadas (PostgreSQL `0017_task_chain_switch`)
+
+Pedido do dono, 2026-12-10: no fim da linha "Tarefas encadeadas" da tarefa principal há uma chave,
+ligada por padrão (`tasks.is_chain_enabled`). Desligada, entregar a tarefa (ou uma tarefa seguinte
+dela) não oferece nem cria a próxima etapa, uma nova entrega depois de reabrir não começa outra
+rodada, e uma regra "Criar em outro quadro" não cria nada a partir dela. Nada é apagado: as etapas
+ficam como estavam e voltam a valer quando a chave é ligada de novo. Só quem pode editar a tarefa
+muda a chave; cada mudança é o evento `task.chain_enabled_set` (`isEnabled`) no Registro.
+`report_tasks.is_chain_enabled` mostra "Sim" ou "Não". As horas previstas dessas etapas ainda
+contam em Capacidade enquanto a chave está desligada.
+
 #### Quadro escolhido na tarefa (PostgreSQL `0010_planned_targets`)
 
 A regra escolhe para onde vai a tarefa criada, mas uma tarefa pode mudar isso só para ela, no seu
@@ -538,6 +549,7 @@ ao apagar a tarefa, seu registro temporário é removido em cascata.
 | `type_standard_effort_hours` | O esforço padrão do tipo da tarefa, em horas (importado ou editado em Configurações → Tipos), ou vazio quando não foi gravado.         |
 | `estimate_hours`             | A estimativa da própria tarefa (o tempo máximo que ela deve levar), em horas, ou vazio quando não tem. Uma tarefa contínua nunca tem. |
 | `is_ongoing`                 | "Sim" se a tarefa é contínua ("ongoing" no Runrun.it): corre sem tempo máximo, então não tem estimativa.                              |
+| `is_chain_enabled`           | "Sim" quando as Tarefas encadeadas estão ligadas na tarefa (o padrão); "Não" quando alguém as desligou: entregar a tarefa principal não oferece nem cria as etapas seguintes, e uma regra "Criar em outro quadro" não cria nada a partir dela. As etapas ficam guardadas para quando forem ligadas de novo. Numa tarefa seguinte vale o que a principal diz. Desde `0017_task_chain_switch.sql`. |
 | `worked_hours`               | O tempo trabalhado na tarefa por todos, em horas (1.50 = 1h30): cronômetro e ajustes. Um cronômetro ligado conta até agora.           |
 | `reopen_count`               | Quantas vezes a tarefa foi reaberta (tirada da etapa de entrega). Conta a partir da migração 0035; reaberturas anteriores não entram. Os detalhes estão em `report_task_reopenings`. |
 | `chain_main_task_number`     | Para uma tarefa de uma cadeia (Revisão, Teste…), o número da tarefa principal; para a principal, o próprio número; vazio fora de cadeias. |
