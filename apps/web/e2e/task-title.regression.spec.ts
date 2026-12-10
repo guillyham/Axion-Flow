@@ -27,7 +27,7 @@ test('long task titles collapse to one line, expand on click and retain editing'
   expect(initial.height).toBeLessThanOrEqual(initial.lineHeight + 1);
   const toggle = heading.getByRole('button', { name: title, exact: true });
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(toggle).toHaveCSS('text-overflow', 'ellipsis');
+  await expect(heading.locator('.task-title__text')).toHaveCSS('text-overflow', 'ellipsis');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   expect((await titleLayout(heading)).height).toBeGreaterThan(initial.lineHeight * 2);

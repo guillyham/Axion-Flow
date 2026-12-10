@@ -1,7 +1,8 @@
 // The task screen (spec §25 "Task window"; mockup docs/design/2026-11-27-fluxo/task.dc.html):
 // one component for the task tab and the task window, so both always look and work the same.
-// Left: the title, `#n, criada por …` with "Salvo há …", and the parts (Descrição, Comentários,
-// Anexos, Registro). Right: the details column (urgency, stage, fields, assignees, chained tasks).
+// Left: the title, `#n, criada por …`, and the parts (Descrição, Comentários, Anexos, Registro),
+// whose tab row says "Salvo há …". Right: the details column (urgency, stage, fields, assignees,
+// chained tasks).
 import type { TaskResponse } from '@rr/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -14,7 +15,6 @@ import { boardPeopleQuery, boardQuery, keys, meQuery, taskQuery, usersQuery } fr
 import { useMarkShareOpened } from './useSharedTabs.js';
 import { assignablePeople } from './assignees.js';
 import { Avatar } from './Avatar.js';
-import { SaveState } from './SaveState.js';
 import { TaskDetails } from './TaskDetails.js';
 import { TaskParts } from './TaskParts.js';
 import { taskRights } from './taskRights.js';
@@ -110,6 +110,7 @@ function LoadedTaskScreen({
             task={task}
             me={me.data}
             mentionable={mentionable}
+            isSaving={actions.isSaving}
             onSaveDescription={(description, version, editLeaseId) =>
               actions.update({ description, editLeaseId }, version)
             }
@@ -134,8 +135,9 @@ function LoadedTaskScreen({
 }
 
 /**
- * The title, `#n, criada por …` with "Salvo há …", and what went wrong saving. It stays at the top
- * with the tab row while the open part scrolls (TaskParts, owner request 2026-12-09).
+ * The title, `#n, criada por …`, and what went wrong saving ("Salvo há …" is in the tab row). It
+ * stays at the top with the tab row while the open part scrolls (TaskParts, owner request
+ * 2026-12-09).
  */
 function TaskHeader({
   task,
@@ -160,21 +162,18 @@ function TaskHeader({
           onSave={(title, version) => actions.update({ title }, version)}
         />
       </div>
-      <div className="task-screen__meta">
-        <span>
-          {creatorName
-            ? t('taskScreen.createdBy', {
-                number: task.number,
-                name: creatorName,
-                date: createdOn,
-              })
-            : t('taskScreen.created', { number: task.number, date: createdOn })}
-          {task.createdFrom && (
-            <span> · {t('taskScreen.createdFrom', { number: task.createdFrom.number })}</span>
-          )}
-        </span>
-        <SaveState updatedAt={task.updatedAt} isSaving={actions.isSaving} />
-      </div>
+      <p className="task-screen__meta">
+        {creatorName
+          ? t('taskScreen.createdBy', {
+              number: task.number,
+              name: creatorName,
+              date: createdOn,
+            })
+          : t('taskScreen.created', { number: task.number, date: createdOn })}
+        {task.createdFrom && (
+          <span> · {t('taskScreen.createdFrom', { number: task.createdFrom.number })}</span>
+        )}
+      </p>
       {actions.problem && (
         <p className="error-text" role="alert">
           {actions.problem}
