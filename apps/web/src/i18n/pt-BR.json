@@ -37,6 +37,7 @@
     "timeOffRange": "{{startsOn}} até {{endsOn}}",
     "withTimeOff": "{{label}}; {{timeOff}}",
     "upcomingTimeOff": "Férias marcadas",
+    "awayLabel": "Capacidade de {{name}}, {{period}}: {{timeOff}}",
     "barFreeLabel": "Capacidade de {{name}}, {{period}}: {{allocated}} alocadas de {{total}}, {{free}} livres",
     "barOverLabel": "Capacidade de {{name}}, {{period}}: {{allocated}} alocadas de {{total}}, {{over}} acima da capacidade",
     "columnHint": "Horas do sprint em andamento, de hoje até o fim, ou, sem sprint, da semana atual (segunda a domingo), conforme a jornada de cada pessoa, menos folgas e feriados. Alocadas: no sprint, as horas trabalhadas no período e o que falta das tarefas abertas, uma vez mesmo com sprints em paralelo; na semana, a estimativa inteira de cada tarefa aberta atribuída à pessoa.",

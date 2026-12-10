@@ -1,8 +1,9 @@
-// Equipes › Capacidade with time off (owner, 2026-12-09): someone away the whole week reads
-// "0h / 0h · Férias dd/mm até dd/mm", with the time off's own dates; someone away for part of it
-// keeps the hours left, with the dates in place of the free hours; someone with no time off reads
-// as before. Time off that has not started yet is a "!" beside the hours, its dates in the hint
-// (owner, 2026-12-10). Screenshots in e2e/screenshots/team-capacity-time-off/.
+// Equipes › Capacidade with time off (owner, 2026-12-09): someone away the whole week reads only
+// "Férias dd/mm até dd/mm", with the time off's own dates and no hours (owner, 2026-12-10); someone
+// away for part of it keeps the hours left, with the dates in place of the free hours; someone with
+// no time off reads as before. Time off not started yet adds a "!" after the free hours, its dates
+// in the hint, but only in the month it starts in (owner, 2026-12-10). Screenshots in
+// e2e/screenshots/team-capacity-time-off/.
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
@@ -78,6 +79,12 @@ function hoursText(minutes: number): string {
   return `${Math.floor(minutes / 60)}h${rest ? String(rest).padStart(2, '0') : ''}`;
 }
 
+/** `YYYY-MM` of the month after today's, on this machine's clock, as the browser's. */
+function nextMonth(): string {
+  const [year, month] = new Intl.DateTimeFormat('en-CA').format(new Date()).split('-').map(Number);
+  return month === 12 ? `${year! + 1}-01` : `${year}-${String(month! + 1).padStart(2, '0')}`;
+}
+
 /** "2026-12-08" as the cell writes it, "08/12". */
 const dayAndMonth = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 
@@ -118,7 +125,7 @@ for (const theme of ['dark', 'light'] as const)
     const partlyDays = { startsOn: week.startsOn, endsOn: addDays(week.startsOn, 1) };
     await postJson(page, `/api/v1/users/${away.id}/time-off`, awayDays);
     await postJson(page, `/api/v1/users/${partly.id}/time-off`, partlyDays);
-    // A sprint running from this Monday for four weeks, with time off after this week: ahead of
+    // A sprint running from this Monday for six weeks, with time off early next month: ahead of
     // today, and inside the period the cell counts.
     const sprint = await postJson<{ id: string }>(page, '/api/v1/boards', {
       name: `Ferias adiante ${stamp}`,
@@ -126,13 +133,14 @@ for (const theme of ['dark', 'light'] as const)
       memberIds: [ahead.id],
       isSprint: true,
       sprintStartsOn: week.startsOn,
-      sprintEndsOn: addDays(week.endsOn, 21),
+      sprintEndsOn: addDays(week.endsOn, 40),
     });
     const participants = await page.request.put(`/api/v1/boards/${sprint.id}/sprint-participants`, {
       data: { userIds: [ahead.id] },
     });
     expect(participants.ok(), await participants.text()).toBe(true);
-    const aheadDays = { startsOn: addDays(week.endsOn, 3), endsOn: addDays(week.endsOn, 5) };
+    const month = nextMonth();
+    const aheadDays = { startsOn: `${month}-02`, endsOn: `${month}-04` };
     await postJson(page, `/api/v1/users/${ahead.id}/time-off`, aheadDays);
     const aheadText = `Férias ${dayAndMonth(aheadDays.startsOn)} até ${dayAndMonth(aheadDays.endsOn)}`;
 
@@ -143,10 +151,10 @@ for (const theme of ['dark', 'light'] as const)
       section.getByRole('row').filter({ hasText: person.name }).locator('.capacity-cell');
 
     await expect(cell(away).locator('.capacity-bar__text')).toHaveText(
-      `0h / 0h · Férias ${dayAndMonth(awayDays.startsOn)} até ${dayAndMonth(awayDays.endsOn)}`,
+      `Férias ${dayAndMonth(awayDays.startsOn)} até ${dayAndMonth(awayDays.endsOn)}`,
     );
     await expect(cell(away).locator('.capacity-bar__over')).toHaveCount(0);
-    // Tuesday and Wednesday off: three days of 8h30 left, unless a holiday falls in the week.
+    // Monday and Tuesday off: three days of 8h30 left, unless a holiday falls in the week.
     const { week: partlyWeek } = await getJson<{ week: { capacityMinutes: number } }>(
       page,
       `/api/v1/users/${partly.id}/capacity`,
@@ -162,13 +170,11 @@ for (const theme of ['dark', 'light'] as const)
       }),
     ).toBeVisible();
     await expect(cell(present).locator('.capacity-bar__text')).toHaveText('2h / 7h · 5h livres');
-    // Ahead of today: the hours and what is free, then a "!"; the dates in the bar's label and the
-    // "!"'s hint.
-    await expect(cell(ahead).locator('.capacity-bar__hours')).toHaveText(
-      /^\d+h(\d\d)? \/ \d+h(\d\d)? · \d+h(\d\d)? livres$/,
-    );
+    // Next month's time off: no "!" yet, the cell reads as without it; the bar's label names it.
+    const freeHours = /^\d+h(\d\d)? \/ \d+h(\d\d)? · \d+h(\d\d)? livres$/;
+    await expect(cell(ahead).locator('.capacity-bar__text')).toHaveText(freeHours);
     const marker = cell(ahead).getByRole('button', { name: 'Férias marcadas', exact: true });
-    await expect(marker).toBeVisible();
+    await expect(marker).toHaveCount(0);
     await expect(
       cell(ahead).getByRole('img', { name: new RegExp(`; ${aheadText}$`) }),
     ).toBeVisible();
@@ -182,6 +188,14 @@ for (const theme of ['dark', 'light'] as const)
     await expect.poll(() => lowContrast(page), { message: `time-off-${theme}` }).toEqual([]);
     await section.screenshot({ path: screenshot(`equipes-${theme}`) });
 
+    // On the first of that month the "!" comes after the free hours; its hint holds the dates.
+    await page.clock.setFixedTime(new Date(`${month}-01T12:00:00`));
+    await page.reload();
+    await expect(cell(ahead).locator('.capacity-bar__hours')).toHaveText(freeHours);
+    await expect(marker).toBeVisible();
+    await expect.poll(() => lowContrast(page), { message: `ahead-${theme}` }).toEqual([]);
+    // In view first: the screenshot would scroll the "!" out from under the pointer.
+    await section.scrollIntoViewIfNeeded();
     await marker.hover();
     await expect(page.getByRole('tooltip')).toHaveText(aheadText);
     await expect(marker).toHaveAccessibleDescription(aheadText);

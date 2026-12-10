@@ -1,15 +1,17 @@
 // The capacity bar itself (allocated against available, free or overload as the rest) and the
 // label of the period it covers, for the Equipes cell. With time off in the period, its dates take
-// the place of the free or overload hours (owner, 2026-12-09: "0h / 0h · Férias 08/12 até 19/12");
-// while none of it has started, the free or overload hours stay and a "!" after them holds the dates
-// in its hint (owner, 2026-12-10).
+// the place of the free or overload hours (owner, 2026-12-09), alone when it takes the whole period
+// ("Férias 08/12 até 19/12", not "0h / 0h · …", owner 2026-12-10);
+// before it starts, in the month it starts in, the free or overload hours stay and a "!" after them
+// holds the dates in its hint; before that month the text reads as without time off (owner,
+// 2026-12-10).
 import type { PersonCapacity } from '@rr/shared';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Hint } from '../components/HelpTip.js';
 import { AlertIcon } from '../components/icons.js';
 import { todayHere } from '../settings/workSchedule.js';
-import { timeOffHasStarted, type CapacityBarState } from './capacityBarParts.js';
+import { isAwayAllPeriod, timeOffDisplay, type CapacityBarState } from './capacityBarParts.js';
 import { capacityDate, capacityDayAndMonth, capacityHours } from './format.js';
 
 /** "Semana atual" or the sprint names, with the dates when there is one period. */
@@ -68,7 +70,7 @@ export function CapacityMeter({
 
 /**
  * "2h / 7h · 5h livres"; with time off that has begun, its dates in place of the free hours; with
- * time off still ahead, the free hours and a "!" holding the dates.
+ * time off starting later this month, the free hours and a "!" holding the dates.
  */
 function CapacityBarText({ state }: { state: BalanceState }) {
   const { t } = useTranslation();
@@ -79,7 +81,8 @@ function CapacityBarText({ state }: { state: BalanceState }) {
     over: capacityHours(state.overMinutes),
   };
   const balanceText = t(state.overMinutes > 0 ? 'capacity.barOver' : 'capacity.barFree', hours);
-  if (state.timeOff.length === 0) {
+  const display = timeOffDisplay(state.timeOff, todayHere());
+  if (display === 'none') {
     return (
       <span className="capacity-bar__text" aria-hidden="true">
         {balanceText}
@@ -87,7 +90,14 @@ function CapacityBarText({ state }: { state: BalanceState }) {
     );
   }
   const dates = timeOffText(state.timeOff, t);
-  if (timeOffHasStarted(state.timeOff, todayHere())) {
+  if (display === 'dates' && isAwayAllPeriod(state)) {
+    return (
+      <span className="capacity-bar__text" aria-hidden="true">
+        {dates}
+      </span>
+    );
+  }
+  if (display === 'dates') {
     return (
       // The dates go to a line of their own, whole, when they do not fit beside the hours.
       <span className="capacity-bar__text capacity-bar__text--time-off" aria-hidden="true">

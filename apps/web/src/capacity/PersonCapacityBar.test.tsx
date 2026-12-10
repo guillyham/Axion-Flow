@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 // Equipes › Capacidade with time off (owner, 2026-12-09): the cell names the férias in the period
-// it counts, "0h / 0h · Férias 08/12 até 19/12" when they take the whole period, and the hours left
+// it counts, only "Férias 08/12 até 19/12" when they take the whole period, and the hours left
 // with the dates when they take part of it. Without time off it reads as before. Time off that has
-// not started yet keeps the free hours, with a "!" after them whose hint holds the dates (owner,
-// 2026-12-10).
+// not started yet keeps the free hours, with a "!" after them whose hint holds the dates, in the
+// month it starts in; before that month the cell reads as without time off (owner, 2026-12-10).
 import type { PersonCapacity } from '@rr/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
@@ -61,7 +61,8 @@ test('without time off the cell shows the hours and what is free', () => {
   expect(show(week).text).toBe('10h / 42h30 · 32h30 livres');
 });
 
-test('time off for the whole week reads 0h / 0h with its dates', () => {
+// Owner, 2026-12-10: "we dont show 0h/0h there is no need".
+test('time off for the whole week reads only its dates, without 0h / 0h', () => {
   const cell = show({
     ...week,
     capacityMinutes: 0,
@@ -69,8 +70,10 @@ test('time off for the whole week reads 0h / 0h with its dates', () => {
     timeOff: [{ startsOn: '2026-12-08', endsOn: '2026-12-19' }],
   });
 
-  expect(cell.text).toBe('0h / 0h · Férias 08/12 até 19/12');
-  expect(cell.label).toContain('Férias 08/12 até 19/12');
+  expect(cell.text).toBe('Férias 08/12 até 19/12');
+  expect(cell.label).toBe(
+    'Capacidade de Ana Lima, Semana atual · 07/12/2026 — 13/12/2026: Férias 08/12 até 19/12',
+  );
 });
 
 test('time off for part of the week keeps the hours left, with its dates', () => {
@@ -155,4 +158,12 @@ test('an overload ahead of time off still says the hours above, with the "!"', (
     '45h / 42h30 · 2h30 acima',
   );
   expect(container.querySelector('.capacity-bar__time-off-hint')).not.toBeNull();
+});
+
+test('time off starting in a later month leaves no "!" yet, and the bar still names it', () => {
+  const cell = show({ ...week, timeOff: [{ startsOn: '2027-01-04', endsOn: '2027-01-15' }] });
+
+  expect(cell.text).toBe('10h / 42h30 · 32h30 livres');
+  expect(container.querySelector('.capacity-bar__time-off-hint')).toBeNull();
+  expect(cell.label).toContain('Férias 04/01 até 15/01');
 });
