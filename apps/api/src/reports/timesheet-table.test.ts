@@ -1,6 +1,7 @@
 // The timesheet's Equipe column names one team per line, as the Runrun.it export does (owner,
 // 2026-12-10: "we list the first team the person belongs to"). Synthetic data only.
 import { expect, it } from 'vitest';
+import { IMPORTED_TIMER_NOTE } from '@rr/shared';
 import type { TimeRecord } from './time-records.js';
 import { timesheetRows } from './timesheet-table.js';
 
@@ -40,4 +41,27 @@ it('names the filtered team when the report is filtered by one', () => {
 
 it('leaves Equipe empty for a person in no team', () => {
   expect(rowsFor(undefined, [])[0]![EQUIPE]).toBe('');
+});
+
+const AUTOMATICALLY = 14;
+
+function automaticallyFor(entry: Partial<TimeRecord>) {
+  return timesheetRows({
+    rows: [{ ...line, startedAt: null, note: null, ...entry } as TimeRecord],
+    filters: { from: '2026-11-23', to: '2026-11-23', tagIds: [] },
+    memberships,
+    taskTagRows: [],
+  })[0]![AUTOMATICALLY];
+}
+
+it('says whether Runrun.it counted imported time automatically', () => {
+  expect(
+    automaticallyFor({ source: 'imported', startedAt: new Date('2026-11-23T12:00:00Z') }),
+  ).toBe('Sim');
+  expect(automaticallyFor({ source: 'imported', note: IMPORTED_TIMER_NOTE })).toBe('Sim');
+  expect(automaticallyFor({ source: 'imported' })).toBe('Não');
+  expect(automaticallyFor({ source: 'timer', startedAt: new Date('2026-11-23T12:00:00Z') })).toBe(
+    'Sim',
+  );
+  expect(automaticallyFor({ source: 'manual' })).toBe('Não');
 });

@@ -16,6 +16,7 @@ export type { Config } from './config.js';
 export { AppError, appErrorCodes, appErrorStatus } from './errors.js';
 export type { AppErrorCode } from './errors.js';
 export { eventPayloads, eventTypes, isEventType } from './events.js';
+export { IMPORTED_TIMER_NOTE, isAutomaticImport } from './imported-time.js';
 export {
   ACTIVITY_LOG_ACTIONS,
   ACTIVITY_LOG_CHANGED_FIELDS,

@@ -106,6 +106,103 @@ import is done.
 After importing a long history, build the search index once with `pnpm search:reindex`
 ([history-search.md](history-search.md)).
 
+## Replacing imported time
+
+The first import only had each task's Runrun.it total per person, so it dated all of a task's time
+on the day the task closed (or started, or was created), and gave the time of people deactivated
+in Runrun.it to the task's first assignee. `time:reimport` replaces that imported time with the
+lines of Runrun.it's own "Timesheet por cliente": per person, task, day and stage, the seconds its
+timer counted and those typed by hand. It never touches time registered in Axion Flow (timer or
+typed), running timers, tasks, assignments or people.
+
+- **Source.** Runrun.it's day report (`GET /reports/time_worked`, grouped by person, task, day,
+  stage and team), one request per month. Grouped this way it gives exactly the lines of
+  Runrun.it's Timesheet export (checked against a real export: every line, to the second). Each
+  line comes in as one entry for its timer seconds (note "Runrun.it: tempo automático") and one
+  for its typed seconds, on the line's stage; lines that differ only by team are added up, since
+  entries have no team. Hours per person, task, day and stage therefore equal Runrun.it's, and so
+  do Horas por projeto and the Timesheet built from them. Clock times of timer periods are not
+  imported: Runrun.it's reports do not show them either.
+- **Scope.** Every task with Runrun.it time, or an imported entry, dated on or after `--from`
+  (default 2026-01-01) is replaced whole, its older days included; other tasks are left as they
+  are. Nothing after 2026-12-07 comes in: from 2026-12-08 Axion Flow is the record.
+- **People** match by their Runrun.it id (former people included). Nobody is created: the dry
+  run lists anyone it cannot match, and `--apply` refuses until each is mapped in a CSV
+  (`runrunit_id,username`) given with `--people=<file>`.
+- **History.** Each removal is a `time_entry.deleted` (with `source: imported` and all the entry
+  was) and each addition a `time_entry.added`. The task log says
+  imported time was replaced. The Timesheet's "Horas registradas automaticamente?" says Sim for
+  Runrun.it's timer time and Não for its typed time.
+
+### How to run it
+
+It runs on a local copy of production, never on the server. Production only receives the SQL
+it writes at the end. Every step can be repeated and continues where it stopped.
+
+1. Restore a fresh production backup into a local PostgreSQL database (not the dev database), and
+   point `DATABASE_URL` at it. Set `RR_RUNRUNIT_DIR` to a folder outside the repository (or the
+   ignored `.data/runrunit` of the checkout that ran the import): the saved answers are real data.
+   Put the Runrun.it keys in the environment for the fetch only.
+2. Ask Runrun.it, saving the answers in `RR_RUNRUNIT_DIR` (one request per month of history, one
+   at a time, stops at the first 429; run it again to continue, with `--pause=1500` or more
+   between requests if Runrun.it keeps answering 429):
+
+   ```powershell
+   pnpm --filter @rr/api time:reimport -- --fetch
+   ```
+
+3. Dry run: changes nothing, writes the report to a folder outside the repository (it names
+   people): `report.md`, hours per person and month now, after and in Runrun.it (`people.csv`,
+   `months.csv`), every line not written as Runrun.it has it (`findings.csv`), tasks left with no
+   imported time (`emptied-tasks.csv`) and time registered in Axion Flow on days up to
+   2026-12-07, which stays as it is (`native-before-cutoff.csv`).
+
+   ```powershell
+   pnpm --filter @rr/api time:reimport -- --dry-run --out=C:\time-reimport
+   ```
+
+4. Apply on the local copy (`--people=<csv>` if the dry run listed unmatched people), then check
+   against Runrun.it and, optionally, the owner's "Timesheet por cliente" exports:
+
+   ```powershell
+   pnpm --filter @rr/api time:reimport -- --apply --out=C:\time-reimport
+   ```
+
+   ```powershell
+   pnpm --filter @rr/api time:reimport -- --check --out=C:\time-reimport --reference=C:\exports\timesheet.xlsx
+   ```
+
+   Then compare Horas por projeto and Timesheet on the local copy with Runrun.it for the same
+   periods.
+
+5. Export the SQL for production: `changes.sql`, `undo.sql` and `summary.md`.
+
+   ```powershell
+   pnpm --filter @rr/api time:reimport -- --export --out=C:\time-reimport
+   ```
+
+6. On production, after deploying the release that has `time:reimport` (it reads the new events)
+   and taking a backup, apply it as the database owner with the app running: the app does not
+   go down for it. It is one transaction behind a guard: if production's imported entries are
+   not exactly the backup's (a task deleted since is allowed), it refuses and changes nothing.
+   Entries of tasks deleted since are skipped. Its history events are written as already
+   delivered, so the worker sends no notification or webhook; at commit the API's live feed
+   passes them on and open pages refresh the hours. Meanwhile only an edit to an imported entry
+   waits for it to end. Rehearsed on a restored copy with the API up (11 155 events, about 80 s):
+   requests stayed under 200 ms, without errors.
+
+   ```bash
+   docker compose exec -T --user postgres db psql --dbname=rr -v ON_ERROR_STOP=1 < changes.sql
+   ```
+
+   `undo.sql`, applied the same way, puts the old imported entries back and removes the new ones,
+   with history events of its own. Each file runs once (its events have fixed ids): to apply again
+   after `undo.sql`, export again from a fresh backup.
+
+   An `--apply` that stopped halfway must be run again until it ends before `--export`, which
+   refuses an unfinished run. If `--fetch` stopped, the dry run and `--apply` refuse until it
+   ends (a month's report is missing).
+
 ## The Runrun.it-compatible API
 
 The path `/api/v1.0` is reserved for a future layer that answers like Runrun.it's API, so

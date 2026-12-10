@@ -458,7 +458,10 @@ export function logSentence(entry: TaskLogEntryResponse, context: LogContext): L
       return adjustmentChanged(data);
     case 'time_entry.deleted': {
       const before = (data.before ?? {}) as Data;
-      return { key: 'adjustmentDeleted', values: { delta: signedMinutes(before.durationSeconds) } };
+      const delta = signedMinutes(before.durationSeconds);
+      // `pnpm time:reimport` replaces imported time with Runrun.it's work periods.
+      if (data.source === 'imported') return { key: 'importedTimeReplaced', values: { delta } };
+      return { key: 'adjustmentDeleted', values: { delta } };
     }
     default:
       return { key: 'other', values: { type: entry.type } };

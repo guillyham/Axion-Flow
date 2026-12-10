@@ -1,5 +1,7 @@
 // Column order and worksheet names follow the supplied Timesheet Por Cliente workbook.
+import { isAutomaticImport } from '@rr/shared';
 import type { ReportTimeData } from './time-data.js';
+import type { TimeRecord } from './time-records.js';
 
 export const timesheetColumns = [
   'Quadro',
@@ -50,6 +52,16 @@ function teamOf(userId: string, data: Pick<ReportTimeData, 'filters' | 'membersh
   return teamsOfPerson[0]?.name ?? '';
 }
 
+/**
+ * "Horas registradas automaticamente?": the timer's time is, time typed by hand is not, and
+ * imported time says which it was in Runrun.it (`isAutomaticImport`).
+ */
+function automaticallyRegistered(row: Pick<TimeRecord, 'source' | 'startedAt' | 'note'>): string {
+  if (row.source === 'timer') return 'Sim';
+  if (row.source === 'manual') return 'Não';
+  return isAutomaticImport(row) ? 'Sim' : 'Não';
+}
+
 /** The lines of `data.rows`, with their people's team and their tasks' tags from `data`. */
 export function timesheetRows(
   data: Pick<ReportTimeData, 'rows' | 'filters' | 'memberships' | 'taskTagRows'>,
@@ -69,7 +81,7 @@ export function timesheetRows(
     row.urgent ? 'Sim' : 'Não',
     new Date(`${row.workedOn}T00:00:00Z`),
     row.seconds / 3600,
-    row.source === 'timer' ? 'Sim' : row.source === 'manual' ? 'Não' : 'Não informado',
+    automaticallyRegistered(row),
     row.stage,
     data.taskTagRows
       .filter((tag) => tag.taskId === row.taskId)
