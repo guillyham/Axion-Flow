@@ -22,6 +22,13 @@ export const taskRoutes: RouteCase[] = [
     { invalid: async () => ({ url: '/tasks?limit=0' }) },
   ),
   route(
+    'GET /api/v1/tasks/cards',
+    [api('routes/task-cards.test.ts')],
+    async (w) => ({ url: `/tasks/cards?boardId=${w.board.id}` }),
+    outcomes('200 200 200 404 200 404'),
+    { invalid: async () => ({ url: '/tasks/cards?limit=0' }) },
+  ),
+  route(
     'GET /api/v1/tasks/count',
     [api('routes/person-tasks.regression.test.ts')],
     async (w) => ({ url: `/tasks/count?boardIds=${w.board.id}` }),

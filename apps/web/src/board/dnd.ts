@@ -3,7 +3,7 @@
 // letting go sends the move with the card's new neighbour as `after` or `before`
 // (`POST /tasks/:number/move`), because the server, not the browser, computes positions.
 import type { UniqueIdentifier } from '@dnd-kit/core';
-import type { MoveTaskBody, TaskResponse } from '@rr/shared';
+import type { MoveTaskBody, TaskCardResponse } from '@rr/shared';
 
 /** Where the dragged card is shown: in `stageId`, at `index` of that column's list. */
 export type Drop = { number: number; stageId: string; index: number };
@@ -39,7 +39,7 @@ export function stageOfColumnSortId(id: number | string): string | null {
 /** Which column and index a drop target stands for; a column means its end. */
 export function locate(
   target: DropTarget,
-  tasksByStage: ReadonlyMap<string, readonly TaskResponse[]>,
+  tasksByStage: ReadonlyMap<string, readonly TaskCardResponse[]>,
 ): { stageId: string; index: number } | null {
   if (typeof target === 'string') {
     const stageId = columnDropStage(target);
@@ -59,9 +59,9 @@ export function locate(
  * drag draws two columns again, not the board.
  */
 export function withDrop(
-  tasksByStage: ReadonlyMap<string, readonly TaskResponse[]>,
+  tasksByStage: ReadonlyMap<string, readonly TaskCardResponse[]>,
   drop: Drop | null,
-): ReadonlyMap<string, readonly TaskResponse[]> {
+): ReadonlyMap<string, readonly TaskCardResponse[]> {
   if (drop === null) return tasksByStage;
   const from = locate(drop.number, tasksByStage);
   if (from === null) return tasksByStage;

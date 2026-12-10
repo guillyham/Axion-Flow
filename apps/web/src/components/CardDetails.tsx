@@ -1,10 +1,10 @@
 // The parts of a card and a Backlog row past the basics (l-dark.html, blk-dark.html): the tag
 // chips with their "+N", the checklist and comment counts, the ⚠ alert badge, the lines under
 // the title ("Pausou sozinha: …", "Não pode sair daqui: …") and a row's "4h estimadas".
-// Tags and comments are real (TaskResponse.tags, .commentCount); the rest comes from
+// Tags and comments are real (TaskCardResponse.tags, .commentCount); the rest comes from
 // pending/board.ts, empty until it has a backend: ☑ 0/0, no alerts, no estimate. A count that is
 // zero is left out: "☑ 0/0" and "💬 0" only add noise to a card.
-import type { TaskResponse, TaskTagResponse } from '@rr/shared';
+import type { TaskCardResponse, TaskTagResponse } from '@rr/shared';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatShortHours } from '../time/durationText.js';
@@ -20,7 +20,7 @@ export function tagStyle(tag: Pick<TaskTagResponse, 'color'>): CSSProperties | u
   return tag.color ? ({ '--tag-color': tag.color } as CSSProperties) : undefined;
 }
 
-export function TagChips({ task }: { task: TaskResponse }) {
+export function TagChips({ task }: { task: TaskCardResponse }) {
   const { t } = useTranslation();
   const shown = task.tags.slice(0, MAX_TAGS);
   const hidden = task.tags.slice(MAX_TAGS);
@@ -53,7 +53,7 @@ export function TagChips({ task }: { task: TaskResponse }) {
 }
 
 /** ☑ 1/3 and 💬 4; each only when it is more than zero. */
-export function CardCounts({ task }: { task: TaskResponse }) {
+export function CardCounts({ task }: { task: TaskCardResponse }) {
   const { t } = useTranslation();
   const checklist = taskChecklist(task);
   const hasChecklist = checklist.total > 0;
@@ -84,7 +84,7 @@ export function CardCounts({ task }: { task: TaskResponse }) {
 }
 
 /** ⚠ N next to the date: the rules holding the task, listed in its name. */
-export function AlertBadge({ task }: { task: TaskResponse }) {
+export function AlertBadge({ task }: { task: TaskCardResponse }) {
   const { t } = useTranslation();
   const alerts = taskAlerts(task);
   if (alerts.length === 0) return null;
@@ -99,7 +99,7 @@ export function AlertBadge({ task }: { task: TaskResponse }) {
 }
 
 /** The lines under a card's chips: why its timer stopped, and what keeps it in its column. */
-export function CardNotes({ task }: { task: TaskResponse }) {
+export function CardNotes({ task }: { task: TaskCardResponse }) {
   const { t } = useTranslation();
   const pausedBecause = taskAutoPauseReason(task);
   const alerts = taskAlerts(task);
@@ -122,7 +122,7 @@ export function CardNotes({ task }: { task: TaskResponse }) {
 }
 
 /** A Backlog row's "4h estimadas" (nothing while the task has no estimate). */
-export function EstimateLine({ task }: { task: TaskResponse }) {
+export function EstimateLine({ task }: { task: TaskCardResponse }) {
   const { t } = useTranslation();
   const estimateSeconds = taskEstimateSeconds(task);
   if (estimateSeconds === null) return null;

@@ -4,12 +4,12 @@
 // - ▶ when the person may start it: on their own task "Dar play", on a task nobody has "Pegar
 //   para mim e iniciar": the same play, which assigns a task nobody has to the person who plays
 //   it (the API does both in one command, spec §19). Someone else's task has no ▶.
-import { canTrackTime, type TaskResponse } from '@rr/shared';
+import { canTrackTime, type TaskCardResponse } from '@rr/shared';
 import { useTranslation } from 'react-i18next';
 import { useTimerActions } from '../time/useTimer.js';
 import { PlayFilled, PlusSmall } from './icons.js';
 
-export function AssignButton({ task, onAssign }: { task: TaskResponse; onAssign: () => void }) {
+export function AssignButton({ task, onAssign }: { task: TaskCardResponse; onAssign: () => void }) {
   const { t } = useTranslation();
   if (task.assignees.length > 0) return null;
   return (
@@ -25,7 +25,7 @@ export function AssignButton({ task, onAssign }: { task: TaskResponse; onAssign:
   );
 }
 
-export function RowPlayButton({ task, meId }: { task: TaskResponse; meId: string }) {
+export function RowPlayButton({ task, meId }: { task: TaskCardResponse; meId: string }) {
   const { t } = useTranslation();
   const timer = useTimerActions();
 

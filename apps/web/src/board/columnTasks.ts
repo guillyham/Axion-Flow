@@ -12,14 +12,14 @@
 // at once (`useQueries`, useColumns.ts) and hand them all to the drag. A refetch (a live event)
 // reloads as many tasks as the column was showing, so the list does not shrink back to its first
 // page under the person's eyes, and a change to a task further down only changes the count.
-import type { TaskFilterParams, TaskListOrder, TaskResponse } from '@rr/shared';
+import type { TaskFilterParams, TaskListOrder, TaskCardResponse } from '@rr/shared';
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { api, COLUMN_FIRST_PAGE, COLUMN_NEXT_PAGE } from '../api.js';
 import { keys } from '../queries.js';
 
 export type ColumnTasks = {
   /** In the column's order. */
-  items: TaskResponse[];
+  items: TaskCardResponse[];
   /** Where the next page starts; null once everything is loaded. */
   nextCursor: string | null;
 };
@@ -34,7 +34,7 @@ export type ColumnKey = {
 
 /** Pages from the start until at least `atLeast` tasks are loaded (or the column ends). */
 export async function loadColumn(column: ColumnKey, atLeast: number): Promise<ColumnTasks> {
-  const items: TaskResponse[] = [];
+  const items: TaskCardResponse[] = [];
   let cursor: string | null = null;
   do {
     const limit = cursor === null ? COLUMN_FIRST_PAGE : COLUMN_NEXT_PAGE;

@@ -1,7 +1,7 @@
 // The small pieces of a card and a Backlog row (board.dc.html): the selection checkbox, the
 // keyboard drag handle, the title link, the assignees' avatars, "Abrir em janela", the urgent
 // flag button and the type chip. TaskCard.tsx puts them in place.
-import type { TaskResponse, TaskTypeResponse } from '@rr/shared';
+import type { TaskCardResponse, TaskTypeResponse } from '@rr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { CSSProperties } from 'react';
@@ -30,7 +30,7 @@ export function SelectBox({
   selected,
   onToggle,
 }: {
-  task: TaskResponse;
+  task: TaskCardResponse;
   selected: boolean;
   onToggle: () => void;
 }) {
@@ -64,7 +64,7 @@ export function DragHandle({ handle }: { handle: TaskHandle }) {
  * (task/taskNavigation.ts): a real link, so middle-click and copy-link work. Cut to the card's or
  * row's lines, it shows its whole text on hover (CutTitleHint.tsx); the heading around it clips.
  */
-export function TaskLink({ task }: { task: TaskResponse }) {
+export function TaskLink({ task }: { task: TaskCardResponse }) {
   const titleHint = useCutTitleHint<HTMLAnchorElement>(task.title, (link) => link.parentElement);
   return (
     <>
@@ -88,7 +88,7 @@ export function TaskLink({ task }: { task: TaskResponse }) {
  * The assignees as round avatars with their photo or initials, each in the person's colour, overlapping;
  * past three, "+N". The names are read out and shown on hover.
  */
-export function AssigneeAvatars({ task, size }: { task: TaskResponse; size: 'card' | 'row' }) {
+export function AssigneeAvatars({ task, size }: { task: TaskCardResponse; size: 'card' | 'row' }) {
   const { t } = useTranslation();
   const photoUrls = usePhotoUrls();
   if (task.assignees.length === 0) return null;
@@ -123,7 +123,7 @@ export function AssigneeAvatars({ task, size }: { task: TaskResponse; size: 'car
  * Opens the task window: the board stays, with `?task=<number>` added to its URL. A task open
  * already goes to its tab or mini window instead (task/openTaskPlaces.ts).
  */
-export function OpenInWindow({ task }: { task: TaskResponse }) {
+export function OpenInWindow({ task }: { task: TaskCardResponse }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const openOnce = useOpenInWindowOnce();
@@ -149,7 +149,7 @@ export function OpenInWindow({ task }: { task: TaskResponse }) {
 }
 
 /** The card's flag: shows whether the task is urgent and switches it (board.dc.html). */
-export function UrgentToggle({ task }: { task: TaskResponse }) {
+export function UrgentToggle({ task }: { task: TaskCardResponse }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const toggle = useMutation({

@@ -12,7 +12,9 @@ import { logIn, seed } from './support/session.js';
 const isTaskList = (request: Request) => {
   const path = new URL(request.url()).pathname;
   // Filter-option lookups contain metadata, never task pages; keep them out of the page budget.
-  return path === '/api/v1/tasks' || path === '/api/v1/tasks/count';
+  return (
+    path === '/api/v1/tasks' || path === '/api/v1/tasks/cards' || path === '/api/v1/tasks/count'
+  );
 };
 
 /** The task list requests the page makes from now on. */
@@ -73,6 +75,23 @@ test.describe('loading a board with 2,000 tasks', () => {
       page.getByRole('button', { name: `${stage}, ${count} tarefas, coluna recolhida: abrir` });
     await expect(collapsed('Entregue', BIG_BOARD.deliveredTasks)).toBeVisible();
     await expect(collapsed('Abortada', BIG_BOARD.abortedTasks)).toBeVisible();
+
+    // The columns ask for cards: what a card shows, never a task's description (owner request
+    // 2026-12-09: big boards opened too slowly).
+    const columnPages = requests.filter((request) => request.url().includes('/tasks/cards?'));
+    expect(columnPages.length).toBeGreaterThan(0);
+    const cards = (
+      await Promise.all(
+        columnPages.map(async (request) => {
+          const body = (await (await request.response())!.json()) as {
+            items: Record<string, unknown>[];
+          };
+          return body.items;
+        }),
+      )
+    ).flat();
+    expect(cards.length).toBeGreaterThan(0);
+    for (const card of cards) expect(card).not.toHaveProperty('description');
 
     // One page per loaded column (Backlog, Trabalhando, Pausada); nothing delivered. Counted once
     // each: when the live socket subscribes after the pages came, it reloads them, so no change

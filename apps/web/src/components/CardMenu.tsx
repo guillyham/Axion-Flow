@@ -4,7 +4,7 @@
 // by moving it. Abrir em janela opens over the task's board, so someone who sees the task only as
 // a follower does not get it; the rest needs no board. Each dialog it opens is its own component; a task made by Criar a partir desta
 // opens in its window over its board, so the person sees what was made.
-import type { TaskResponse, TaskWriteResponse } from '@rr/shared';
+import type { TaskCardResponse, TaskWriteResponse } from '@rr/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,7 +23,7 @@ export function CardMenu({
   canChangeTask = true,
   onDeleted,
 }: {
-  task: TaskResponse;
+  task: TaskCardResponse;
   /** False: Apagar is left out (someone who may not edit the task). */
   canChangeTask?: boolean;
   /** After Apagar; a card needs nothing (it leaves the board), the task screen leaves. */

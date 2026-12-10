@@ -138,6 +138,94 @@
   color: var(--color-text-muted);
 }
 
+/* ---------- Placeholders while the board loads (BoardSkeleton.tsx) ---------- */
+/* Grey bars inside the cards' own boxes: a placeholder card keeps a card's edge and shadow, so it
+   reads in light mode too. They pulse gently; with reduced motion they stay still. */
+.column__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.column--backlog .column__skeleton {
+  gap: 0;
+}
+
+.skeleton {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-text-muted) 22%, transparent);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton--line {
+  height: 10px;
+}
+
+.skeleton--short {
+  width: 30%;
+}
+
+.skeleton--medium {
+  width: 65%;
+}
+
+.skeleton--full {
+  width: 100%;
+}
+
+.skeleton--count {
+  display: inline-block;
+  width: 18px;
+  height: 10px;
+  vertical-align: middle;
+}
+
+.skeleton--title {
+  width: 45%;
+  height: 12px;
+}
+
+.skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+}
+
+.card--skeleton {
+  --stripe: var(--color-card-edge);
+}
+
+.card--skeleton .card__body {
+  padding: var(--space-6);
+}
+
+.row--skeleton {
+  --stripe: transparent;
+}
+
+.done-row--skeleton {
+  --stripe: var(--color-card-edge);
+  gap: var(--space-4);
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
 .column__cards {
   display: flex;
   flex-direction: column;
