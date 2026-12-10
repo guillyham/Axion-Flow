@@ -203,8 +203,9 @@
   padding: var(--space-7) var(--task-main-gap-end) var(--space-8) var(--task-main-gap-start);
 }
 
+/* Less the toolbar's padding strip (task.css), so its buttons stop right under the tabs. */
 .mini-window--stacked .task-description .rich-toolbar {
-  top: var(--task-top-height, 0);
+  top: calc(var(--task-top-height, 0px) - var(--space-7));
 }
 
 /* Invisible strips along the edges and squares at the corners that resize the window. */

@@ -651,12 +651,16 @@
   cursor: text;
 }
 
-/* While editing a long description the toolbar, with Concluir, stays at the top of the column. */
+/* While editing a long description the toolbar, with Concluir, stays at the top of the column.
+   A sticky box stops at the scrolling panel's padding, so `top: 0` left the panel's top padding
+   open above it and the text scrolled through that strip. The toolbar sticks that much higher and
+   covers the strip with its own padding; the margin keeps it where it was at rest. */
 .task-description .rich-toolbar {
   position: sticky;
-  top: 0;
+  top: calc(-1 * var(--space-7));
   z-index: 1;
-  padding: var(--space-2) 0;
+  margin-top: calc(-1 * var(--space-7));
+  padding: calc(var(--space-2) + var(--space-7)) 0 var(--space-2);
   background: var(--color-surface);
 }
 
@@ -1039,8 +1043,9 @@
     padding: var(--space-7) var(--task-main-gap-end) var(--space-8) var(--task-main-gap-start);
   }
 
+  /* Under the title and tabs; less its padding strip, so its buttons stop where they did. */
   .task-description .rich-toolbar {
-    top: var(--task-top-height, 0);
+    top: calc(var(--task-top-height, 0px) - var(--space-7));
   }
 
   .task-details {
