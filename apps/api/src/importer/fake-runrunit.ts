@@ -33,7 +33,62 @@ export type FakeOptions = {
   rateLimitAt?: number;
   /** Paths answered 404, as Runrun.it does for a task deleted or hidden since it was listed. */
   notFound?: string[];
+  /** GET /reports/time_worked's lines (filtered by the period asked) and its `others`. */
+  timeReport?: unknown[];
+  timeReportOthers?: unknown[];
+  /** GET /work_periods: timer periods, filtered by `task_id` or `user_id` (one is required). */
+  workPeriods?: unknown[];
+  /** GET /manual_work_periods: typed entries, filtered by `task_id`, paged by 2. */
+  typedEntries?: unknown[];
+  /**
+   * Without `from`/`before`, only typed entries on or after this day come back: Runrun.it's
+   * documentation says the default window is the last month.
+   */
+  typedEntriesWithoutDatesFrom?: string;
 };
+
+/** The fake's page size for typed entries: small, so tests see several pages. */
+const TYPED_PAGE_SIZE = 2;
+
+type Dated = { task_id?: number; user_id?: string; date?: string; date_to_apply?: string };
+
+function timeAnswer(path: string, url: URL, options: FakeOptions): unknown {
+  const query = url.searchParams;
+  if (path === '/reports/time_worked') {
+    const from = query.get('period_start') ?? '';
+    const to = query.get('period_end') ?? '';
+    const result = ((options.timeReport ?? []) as Dated[]).filter(
+      (row) => row.date! >= from && row.date! <= to,
+    );
+    return {
+      meta: { period_start: from, period_end: to, unit: 'day' },
+      result,
+      others: options.timeReportOthers ?? [],
+    };
+  }
+  if (path === '/work_periods') {
+    return ((options.workPeriods ?? []) as Dated[]).filter(
+      (period) =>
+        (!query.has('task_id') || String(period.task_id) === query.get('task_id')) &&
+        (!query.has('user_id') || period.user_id === query.get('user_id')),
+    );
+  }
+  const taskEntries = ((options.typedEntries ?? []) as Dated[]).filter(
+    (entry) => !query.has('task_id') || String(entry.task_id) === query.get('task_id'),
+  );
+  const from = query.get('from');
+  const before = query.get('before');
+  const window =
+    from !== null && before !== null
+      ? taskEntries.filter((entry) => entry.date_to_apply! >= from && entry.date_to_apply! < before)
+      : taskEntries.filter(
+          (entry) => entry.date_to_apply! >= (options.typedEntriesWithoutDatesFrom ?? ''),
+        );
+  const page = Number(query.get('page') ?? '1');
+  return window.slice((page - 1) * TYPED_PAGE_SIZE, page * TYPED_PAGE_SIZE);
+}
+
+const TIME_PATHS = ['/reports/time_worked', '/work_periods', '/manual_work_periods'];
 
 function listAnswer(resource: string, url: URL, options: FakeOptions): unknown[] {
   const all = (options.lists?.[resource] ??
@@ -70,6 +125,7 @@ function answerFor(url: URL, options: FakeOptions): unknown {
       options.descriptions?.[id] ?? fixtureOr(`task_${id}_description`, { id, description: null })
     );
   }
+  if (TIME_PATHS.includes(path)) return timeAnswer(path, url, options);
   throw new Error(`The fake Runrun.it has no answer for ${path}`);
 }
 
@@ -95,6 +151,14 @@ export function fakeRunrunitFetch(
     }
     if (options.rateLimitAt !== undefined && requests.length >= options.rateLimitAt) {
       return new Response('{"error":"Too many requests"}', { status: 429 });
+    }
+    // Checked against the real API (2026-12-10): GET /work_periods with no filter is refused.
+    if (
+      path === '/work_periods' &&
+      !url.searchParams.has('task_id') &&
+      !url.searchParams.has('user_id')
+    ) {
+      return new Response('', { status: 400 });
     }
     if (options.notFound?.includes(path)) {
       return new Response('{"error":"Not found"}', { status: 404 });
