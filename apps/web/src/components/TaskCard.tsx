@@ -1,14 +1,14 @@
 // The three task layouts of the Fluxo board (docs/design/2026-11-27-fluxo/board.dc.html): the
 // compact Backlog row, the column card and the small box of an open done column (done-open.html).
-// - Card (l-dark.html, blk-dark.html), dense and calm: `#n`, the due date chip, the ⚠ alert badge
-//   and, on an urgent task, the red flag, with the assignees at the right; Abrir em janela and
-//   the urgent switch only on hover or focus, next to ⋯ (CardMenu); the project on one line; the
-//   bold title (three lines at most); one row with the type chip, the tags, the non-zero counts
-//   and the time (CardTime.tsx); the "Pausou sozinha" and "Não pode sair daqui" lines; the bar of
-//   time worked against the estimate along the bottom edge. The left stripe has the type's
+// - Card (l-dark.html, blk-dark.html), dense and calm: `#n`, the due date chip, the ⚠ of a
+//   blocked task and, on an urgent task, the red flag, with the assignees at the right; Abrir em
+//   janela and the urgent switch only on hover or focus, next to ⋯ (CardMenu); the project on one
+//   line; the bold title (three lines at most); one row with the type chip, the tags, the non-zero
+//   counts and the time (CardTime.tsx); the "Pausou sozinha" line; the bar of time worked against
+//   the estimate along the bottom edge. The left stripe has the type's
 //   colour; an urgent card has a red border.
-// - Backlog row: the type stripe, `#n` and the title, the project, then the urgent mark, the type
-//   chip, the tags and "4h estimadas" on one line; the assignees, then ⊕ (assign) and ▶ (play);
+// - Backlog row: the type stripe, `#n` and the title, the project, then the urgent mark, the ⚠ of
+//   a blocked task, the type chip, the tags and "4h estimadas" on one line; the assignees, then ⊕ (assign) and ▶ (play);
 //   its window button and ⋯ show on hover or focus.
 // - Done row: a box with the type stripe; `#n`, "entregue 25/11" and the time spent on top, the
 //   title on one line under it; its window button and ⋯ show on hover or focus.
@@ -156,6 +156,7 @@ const BacklogRowContent = memo(function BacklogRowContent(props: ContentProps) {
         )}
         <div className="row__meta">
           {task.isUrgent && <UrgentMark size={11} />}
+          <AlertBadge task={task} />
           <CardLabels task={task} type={type} />
           <EstimateLine task={task} />
         </div>

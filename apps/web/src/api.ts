@@ -104,6 +104,7 @@ import type {
   BoardPeopleResponse,
   BoardListItemResponse,
   BoardResponse,
+  BoardBlockedTasksResponse,
   BoardTaskCountsResponse,
   BulkTaskBody,
   BulkTaskResponse,
@@ -793,8 +794,12 @@ export const api = {
     request<TaskMoveResponse>('POST', `/tasks/${number}/move`, body),
   taskReopenOptions: (number: number) =>
     request<TaskReopenOptions>('GET', `/tasks/${number}/reopen-options`),
-  boardBlockedCount: (boardId: string) =>
-    request<{ count: number }>('GET', `/boards/${encodeURIComponent(boardId)}/blocked-task-count`),
+  /** The board's blocked open tasks and the column rules each misses (board/blockedTasks.ts). */
+  boardBlockedTasks: (boardId: string) =>
+    request<BoardBlockedTasksResponse>(
+      'GET',
+      `/boards/${encodeURIComponent(boardId)}/blocked-tasks`,
+    ),
   /** One action on many tasks (spec §27); each task changes or is refused on its own. */
   bulkTasks: (body: BulkTaskBody) => request<BulkTaskResponse>('POST', '/tasks/bulk', body),
   /** Soft delete: the task leaves every list; its history stays. */

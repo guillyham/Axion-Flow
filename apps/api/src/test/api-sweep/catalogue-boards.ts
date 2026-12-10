@@ -63,6 +63,13 @@ export const boardRoutes: RouteCase[] = [
     { invalid: 'takes no input' },
   ),
   route(
+    'GET /api/v1/boards/:id/blocked-tasks',
+    [api('routes/board-blocked-tasks.test.ts')],
+    async (w) => ({ url: `/boards/${w.board.id}/blocked-tasks` }),
+    outcomes('200 200 200 404 200 404'),
+    { invalid: 'takes no input' },
+  ),
+  route(
     'GET /api/v1/boards/:id/charts',
     [api('routes/board-charts.test.ts')],
     async (w) => ({ url: `/boards/${w.board.id}/charts` }),

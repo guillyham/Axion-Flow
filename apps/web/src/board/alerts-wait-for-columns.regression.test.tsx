@@ -3,6 +3,7 @@
 // of the board, the slowest request the board sent (1.2 s on a 5,000-task sprint,
 // docs/reports/2026-12-09-board-load.md), and it went out together with the columns, on the same
 // small server. It now waits until the board's columns have come, so it never slows them down.
+// Since 2026-12-10 it is the list of blocked tasks (the cards' ⚠ read it too), with the same wait.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -17,7 +18,18 @@ vi.mock('../api.js', async (original) => {
     ...actual,
     api: {
       ...actual.api,
-      boardBlockedCount: vi.fn(async () => ({ count: 3 })),
+      boardBlockedTasks: vi.fn(async () => ({
+        tasks: ['task-1', 'task-2', 'task-3'].map((taskId) => ({ taskId, ruleIds: ['rule'] })),
+        rules: [
+          {
+            id: 'rule',
+            stageId: 'done',
+            stageName: 'Entregue',
+            requirement: { kind: 'attachment_extension', extensions: ['.sql'] },
+            taskTypes: null,
+          },
+        ],
+      })),
       boardTaskCounts: vi.fn(async () => ({ stages: [] })),
     },
   };
@@ -28,12 +40,12 @@ vi.mock('../api.js', async (original) => {
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
-  vi.mocked(api.boardBlockedCount).mockClear();
+  vi.mocked(api.boardBlockedTasks).mockClear();
 });
 
 const tick = () => act(async () => new Promise((settled) => setTimeout(settled, 10)));
 
-test('the blocked count is asked for only once the board’s columns have come', async () => {
+test('the blocked tasks are asked for only once the board’s columns have come', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   let answerColumn!: (data: { items: []; nextCursor: null }) => void;
   const columnKey = [...keys.boardColumns('board'), 'working', 'position', {}];
@@ -63,12 +75,12 @@ test('the blocked count is asked for only once the board’s columns have come',
   });
   await tick();
 
-  expect(api.boardBlockedCount).not.toHaveBeenCalled();
+  expect(api.boardBlockedTasks).not.toHaveBeenCalled();
 
   answerColumn({ items: [], nextCursor: null });
   await tick();
   await tick();
 
-  expect(api.boardBlockedCount).toHaveBeenCalledWith('board');
+  expect(api.boardBlockedTasks).toHaveBeenCalledWith('board');
   expect(blocked).toBe(3);
 });

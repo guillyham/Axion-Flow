@@ -501,7 +501,7 @@
   cursor: help;
 }
 
-/* The lines under the chips: "Pausou sozinha: …" and "🔒 Não pode sair daqui: …". */
+/* The line under the chips: "Pausou sozinha: …". */
 .card-note {
   margin: 0;
   font-size: var(--text-sm);
@@ -509,14 +509,6 @@
 
 .card-note--paused {
   color: var(--color-warning);
-}
-
-.card-note--blocked {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  font-weight: var(--weight-semibold);
-  color: var(--color-urgent);
 }
 
 /* ---------- A card's time, at the end of its chip row ---------- */
@@ -778,6 +770,13 @@
 .row__meta .tag-chip {
   height: 18px;
   line-height: 18px;
+  font-size: 11px;
+}
+
+/* A row's ⚠ is as tall as its chips, so a task that becomes blocked keeps its row's height. */
+.row__meta .alert-badge {
+  margin-left: 0;
+  height: 18px;
   font-size: 11px;
 }
 
