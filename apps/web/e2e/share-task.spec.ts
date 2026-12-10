@@ -1,4 +1,4 @@
-// Compartilhar (owner request 2026-12-09): Ana shares a task from its top row and Márcio, in his
+// Compartilhar tarefa (owner request 2026-12-09): Ana shares a task from its ⋯ menu and Márcio, in his
 // own browser, gets it at once as a tab that glows until he opens it, and a bell entry with her
 // note. Someone who cannot see the task becomes a follower, after Ana confirms. With reduced
 // motion the glow stays still.
@@ -29,10 +29,11 @@ async function startWithNothingUnread(page: Page) {
 const tabOf = (page: Page, number: number) =>
   page.locator('.task-tab', { has: page.locator(`a[href="/tasks/${number}"]`) });
 
-/** Opens Compartilhar on the task Ana is looking at. */
-async function openShare(page: Page) {
-  await page.getByRole('button', { name: 'Compartilhar', exact: true }).click();
-  return page.getByRole('dialog', { name: 'Compartilhar a tarefa' });
+/** Opens Compartilhar tarefa from the ⋯ menu of the task Ana is looking at. */
+async function openShare(page: Page, number: number) {
+  await page.getByRole('button', { name: `Ações da tarefa ${number}` }).click();
+  await page.getByRole('menuitem', { name: 'Compartilhar tarefa' }).click();
+  return page.getByRole('dialog', { name: `Compartilhar a tarefa #${number}` });
 }
 
 test('Ana shares a task with Márcio: it opens in his tabs live, glowing, with her note', async ({
@@ -50,7 +51,7 @@ test('Ana shares a task with Márcio: it opens in his tabs live, glowing, with h
     title: 'Conferir o contrato de manutenção',
   });
   await ana.goto(`/tasks/${task.number}`);
-  const panel = await openShare(ana);
+  const panel = await openShare(ana, task.number);
   await panel.getByRole('textbox', { name: 'Buscar pessoa' }).fill(seed.userB.name.split(' ')[0]!);
   await panel.getByRole('checkbox', { name: seed.userB.name }).check();
   await panel.getByRole('textbox', { name: 'Recado' }).fill('Dá uma olhada antes da reunião');
@@ -98,7 +99,7 @@ test('sharing with someone who cannot see the task asks first, then makes them a
   });
   await ana.goto(`/tasks/${task.number}`);
 
-  const panel = await openShare(ana);
+  const panel = await openShare(ana, task.number);
   const person = panel.getByRole('checkbox', { name: outsider.name });
   await expect(person).toHaveAccessibleName(`${outsider.name} Não vê esta tarefa`);
   await person.check();

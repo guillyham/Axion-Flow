@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-// Compartilhar in the task's top row (owner request 2026-12-09): the icon opens a panel with a
+// Compartilhar tarefa, in the task's ⋯ menu (owner request 2026-12-09): a dialog with a
 // searchable list of people and a note; "Compartilhar" sends the task. People who cannot see the
-// task are marked; choosing one asks first, in the panel, whether they may become followers.
+// task are marked; choosing one asks first, in the dialog, whether they may become followers.
 // Someone who sees the task only as a follower cannot make others follow it, so those people are
-// greyed out for them. Guests get no button. Requests are mocked; nothing reaches the network.
+// greyed out for them. Requests are mocked; nothing reaches the network.
 import type { SharePersonResponse } from '@rr/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
@@ -12,7 +12,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { api, type Me } from '../api.js';
 import '../i18n/index.js';
 import { keys } from '../queries.js';
-import { ShareTaskButton } from './ShareTaskButton.js';
+import { ShareTaskDialog } from './ShareTaskDialog.js';
 
 vi.mock('../api.js', () => ({
   api: { me: vi.fn(), sharePeople: vi.fn(), shareTask: vi.fn() },
@@ -38,8 +38,15 @@ let container: HTMLDivElement;
 let root: Root;
 let client: QueryClient;
 
+let onClose: ReturnType<typeof vi.fn<() => void>>;
+
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  // happy-dom's <dialog> has no showModal.
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
+    this.open = true;
+  };
+  onClose = vi.fn<() => void>();
   vi.mocked(api.sharePeople).mockResolvedValue([marcio, bia, otto]);
   vi.mocked(api.shareTask).mockResolvedValue({ sharedWith: [] });
   container = document.createElement('div');
@@ -61,21 +68,18 @@ async function settle() {
   });
 }
 
-async function show({ role = 'member', canOpenBoard = true } = {}) {
-  client.setQueryData<Partial<Me>>(keys.me, { id: '01JUSER000000000000000ANA0', role });
+async function show({ canOpenBoard = true } = {}) {
+  client.setQueryData<Partial<Me>>(keys.me, { id: '01JUSER000000000000000ANA0', role: 'member' });
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <ShareTaskButton taskNumber={64263} canOpenBoard={canOpenBoard} />
+        <ShareTaskDialog taskNumber={64263} canOpenBoard={canOpenBoard} onClose={onClose} />
       </QueryClientProvider>,
     );
   });
   await settle();
 }
 
-const shareButton = () =>
-  container.querySelector<HTMLButtonElement>('button[aria-label="Compartilhar"]');
-const panel = () => container.querySelector<HTMLElement>('[role="dialog"]');
 const personBox = (name: string) =>
   [...container.querySelectorAll<HTMLLabelElement>('label')]
     .find((label) => label.textContent?.includes(name))!
@@ -99,11 +103,19 @@ async function type(element: HTMLInputElement | HTMLTextAreaElement, value: stri
   });
 }
 
-async function openPanel(options?: { role?: string; canOpenBoard?: boolean }) {
+async function openPanel(options?: { canOpenBoard?: boolean }) {
   await show(options);
-  await click(shareButton()!);
-  await settle();
 }
+
+test('the dialog is named for the task, and Cancelar closes it', async () => {
+  await openPanel();
+
+  const dialog = container.querySelector('dialog')!;
+  const heading = dialog.querySelector(`#${CSS.escape(dialog.getAttribute('aria-labelledby')!)}`);
+  expect(heading?.textContent).toBe('Compartilhar a tarefa #64263');
+  await click(buttonNamed('Cancelar'));
+  expect(onClose).toHaveBeenCalled();
+});
 
 test('choosing two people and writing a note sends the task to them with it', async () => {
   await openPanel();
@@ -117,8 +129,12 @@ test('choosing two people and writing a note sends the task to them with it', as
     userIds: [marcio.id, bia.id],
     note: 'Dá uma olhada',
   });
-  expect(container.textContent).toContain('Compartilhada com Márcio Quadro e Bia Lima');
-  expect(panel()).toBeNull();
+  expect(container.querySelector('[role="status"]')?.textContent).toBe(
+    'Compartilhada com Márcio Quadro e Bia Lima',
+  );
+  expect(container.querySelector('textarea')).toBeNull();
+  await click(buttonNamed('Fechar'));
+  expect(onClose).toHaveBeenCalled();
 });
 
 test('the search narrows the people listed', async () => {
@@ -166,11 +182,6 @@ test('for someone who sees the task only as a follower, people who cannot see it
 
   expect(personBox('Otto Fora').disabled).toBe(true);
   expect(personBox('Márcio Quadro').disabled).toBe(false);
-});
-
-test('a guest gets no Compartilhar button', async () => {
-  await show({ role: 'guest' });
-  expect(shareButton()).toBeNull();
 });
 
 test('a note over 500 characters cannot be sent', async () => {

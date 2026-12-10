@@ -995,7 +995,6 @@
 
 /* URGENTE, copy link, open in window, the ⋯ menu. */
 .task-top-row {
-  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -1051,33 +1050,24 @@
   color: var(--color-text);
 }
 
-/* Compartilhar (ShareTaskButton): its panel opens under the top row, as wide as the row, so it
-   stays inside the details column (anchored to .task-top-row, not to the icon). */
+/* Compartilhar tarefa (⋯ menu): the share dialog's body (task/ShareTaskDialog.tsx). The people
+   list scrolls on its own, so the note and the buttons stay in view. */
 .task-share {
-  flex: none;
-}
-
-/* Two classes: .people-menu comes later in this file and would win its top, height and scroll. */
-.people-menu.task-share__panel {
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  max-height: none;
-  overflow: visible;
-  gap: var(--space-3);
+  gap: var(--space-5);
 }
 
 .task-share__people {
   flex: none;
-  max-height: 240px;
+  max-height: 260px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+  margin: calc(-1 * var(--space-3)) 0;
 }
 
 .task-share__person {
   height: auto;
-  min-height: 36px;
+  min-height: 40px;
   padding-block: var(--space-2);
 }
 
@@ -1117,43 +1107,13 @@
 
 .task-share__note textarea {
   resize: vertical;
-  min-height: 56px;
+  min-height: 64px;
 }
 
-.task-share__ask p {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-sm);
-}
-
-.task-share__actions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-/* On a narrow column the long "Compartilhar e adicionar como seguidor" wraps inside its button. */
-.task-share__actions .button {
-  height: auto;
-  min-height: var(--control-height);
-  padding-block: var(--space-2);
-  line-height: 1.3;
-}
-
-.task-share__done {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + 6px);
-  right: 0;
+.task-share__ask {
   margin: 0;
-  padding: var(--space-3) var(--space-4);
-  white-space: nowrap;
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   color: var(--color-text);
-  background: var(--color-popover);
-  border: 1px solid var(--color-popover-edge);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-2);
 }
 
 /* Stage stepper: back, current (opens the list), forward. */

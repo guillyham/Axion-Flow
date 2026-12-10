@@ -2,13 +2,11 @@
 // on the right "Copiar o link" and the task's ⋯ menu. "Abrir em janela" is only in that menu: the
 // user asked for the header's own window icon to go, since the menu already has it. On the task
 // tab only, "Mover para mini janela" sits beside "Copiar o link" (mini task windows design).
-// Compartilhar comes before "Copiar o link" (owner request 2026-12-09; ShareTaskButton.tsx).
 import type { BoardDetailResponse, TaskResponse } from '@rr/shared';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CardMenu } from '../components/CardMenu.js';
 import { Flag, LinkIcon, MiniWindowIcon } from '../components/icons.js';
-import { ShareTaskButton } from './ShareTaskButton.js';
 import { taskRights } from './taskRights.js';
 import { TimerPill } from './TimerPill.js';
 import type { TaskActions } from './useTaskActions.js';
@@ -63,7 +61,6 @@ export function TaskTopRow({
           <MiniWindowIcon />
         </button>
       )}
-      <ShareTaskButton taskNumber={task.number} canOpenBoard={task.canOpenBoard} />
       <CopyLinkButton taskNumber={task.number} />
       {/* Every item of the ⋯ menu goes through the board (its window, Clonar, Entregar, Apagar). */}
       {task.canOpenBoard && (

@@ -1373,6 +1373,7 @@
     "title": "Ações da tarefa",
     "clone": "Clonar",
     "createFrom": "Criar a partir desta",
+    "share": "Compartilhar tarefa",
     "deliver": "Entregar tarefa",
     "delete": "Apagar"
   },
@@ -2534,8 +2535,7 @@
     "none": "Sem tags"
   },
   "taskShare": {
-    "open": "Compartilhar",
-    "title": "Compartilhar a tarefa",
+    "title": "Compartilhar a tarefa #{{number}}",
     "search": "Buscar pessoa",
     "people": "Com quem compartilhar",
     "cannotSee": "Não vê esta tarefa",

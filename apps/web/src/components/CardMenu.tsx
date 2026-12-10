@@ -1,12 +1,16 @@
 // The task's actions menu (⋯), the same on a card and in the task screen (plan W2; spec §26):
-// Abrir em janela, Clonar, Criar a partir desta, Entregar tarefa, Apagar. Each dialog it opens is
+// Abrir em janela, Clonar, Criar a partir desta, Compartilhar tarefa, Entregar tarefa, Apagar.
+// Compartilhar tarefa (owner decision 2026-12-09) opens the share dialog; guests get no item. Each dialog it opens is
 // its own component; a task made by Clonar or Criar a partir desta opens in its window over its
 // board, so the person sees what was made.
 import type { StageResponse, TaskResponse, TaskWriteResponse } from '@rr/shared';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCan } from '../permissions/can.js';
+import { meQuery } from '../queries.js';
+import { ShareTaskDialog } from '../task/ShareTaskDialog.js';
 import { deliveryStage } from '../task/stages.js';
 import { useOpenInWindowOnce } from '../task/taskOpening.js';
 import { CloneDialog } from './CloneDialog.js';
@@ -15,7 +19,7 @@ import { More } from './icons.js';
 import { NewTaskDialog } from './NewTaskDialog.js';
 import { MenuItem, moveFocusWithArrows, useFixedMenu } from './PopoverMenu.js';
 
-type OpenDialog = 'clone' | 'createFrom' | 'delete' | null;
+type OpenDialog = 'clone' | 'createFrom' | 'share' | 'delete' | null;
 
 export function CardMenu({
   task,
@@ -42,6 +46,9 @@ export function CardMenu({
   // Clonar and Criar a partir desta make a task; Apagar deletes one (spec §23 switches).
   const mayCreateTasks = useCan('tasks.create');
   const mayDeleteTasks = useCan('tasks.delete');
+  // Guests see no other people, so there is nobody to offer them.
+  const me = useQuery(meQuery);
+  const mayShare = me.data !== undefined && me.data.role !== 'guest';
 
   const delivery = deliveryStage(stages);
   const isDelivered = stages.some(
@@ -102,6 +109,11 @@ export function CardMenu({
                 </MenuItem>
               </>
             )}
+            {mayShare && (
+              <MenuItem onSelect={() => choose(() => setDialog('share'))}>
+                {t('taskMenu.share')}
+              </MenuItem>
+            )}
             {canChangeTask && (
               <MenuItem
                 disabled={delivery === null || isDelivered}
@@ -126,6 +138,13 @@ export function CardMenu({
           prefillFrom={task.number}
           onClose={() => setDialog(null)}
           onCreated={showMade}
+        />
+      )}
+      {dialog === 'share' && (
+        <ShareTaskDialog
+          taskNumber={task.number}
+          canOpenBoard={task.canOpenBoard}
+          onClose={() => setDialog(null)}
         />
       )}
       {dialog === 'delete' && (

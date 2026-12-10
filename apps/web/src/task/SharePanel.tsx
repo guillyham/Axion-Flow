@@ -1,6 +1,6 @@
-// The panel Compartilhar opens under its icon: a searchable checklist of the company's active
+// The inside of the share dialog (ShareTaskDialog): a searchable checklist of the company's active
 // people (GET /tasks/:number/share-people), a note, and "Compartilhar". People who cannot see the
-// task say so; sending to any of them first asks, in the panel, whether they may become followers
+// task say so; sending to any of them first asks, in the dialog, whether they may become followers
 // (the server's rule, commands/task-shares.ts). Someone who sees the task only as a follower
 // cannot add followers, so for them those people are greyed out.
 import { foldedForSearch, TASK_SHARE_NOTE_MAX, type SharePersonResponse } from '@rr/shared';
@@ -15,11 +15,13 @@ export function SharePanel({
   taskNumber,
   canOpenBoard,
   onShared,
+  onCancel,
 }: {
   taskNumber: number;
   canOpenBoard: boolean;
   /** After the share: the receivers' names, as one phrase ("Ana e Bia"). */
   onShared: (names: string) => void;
+  onCancel: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const people = useQuery(sharePeopleQuery(taskNumber));
@@ -70,49 +72,62 @@ export function SharePanel({
   const shown = everyone.filter((person) => foldedForSearch(person.name).includes(folded));
 
   return (
-    <div className="people-menu task-share__panel" role="dialog" aria-label={t('taskShare.title')}>
-      <input
-        type="text"
-        className="input people-menu__search"
-        aria-label={t('taskShare.search')}
-        placeholder={t('picker.search')}
-        autoComplete="off"
-        spellCheck={false}
-        autoFocus
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
-      <div className="task-share__people" role="group" aria-label={t('taskShare.people')}>
-        {people.isSuccess && shown.length === 0 && <p className="notice">{t('picker.noMatch')}</p>}
-        {shown.map((person) => (
-          <SharePersonChoice
-            key={person.id}
-            person={person}
-            isChosen={chosenIds.includes(person.id)}
-            isLocked={!person.seesTask && !canOpenBoard}
-            onChange={(isChosen) => toggle(person.id, isChosen)}
-          />
-        ))}
-      </div>
-      <label className="task-share__note">
-        <span>{t('taskShare.note')}</span>
-        <textarea
+    <>
+      <div className="modal__body task-share">
+        <input
+          type="text"
           className="input"
-          rows={2}
-          placeholder={t('taskShare.notePlaceholder')}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
+          aria-label={t('taskShare.search')}
+          placeholder={t('picker.search')}
+          autoComplete="off"
+          spellCheck={false}
+          autoFocus
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
         />
-      </label>
-      {noteTooLong && (
-        <p className="error-text" role="alert">
-          {t('taskShare.noteTooLong', { max: TASK_SHARE_NOTE_MAX })}
-        </p>
-      )}
-      {isAsking ? (
-        <div className="task-share__ask" role="alert">
-          <p>{t('taskShare.askFollowers', { count: unseen.length, names: namesOf(unseen) })}</p>
-          <div className="task-share__actions">
+        <div className="task-share__people" role="group" aria-label={t('taskShare.people')}>
+          {people.isSuccess && shown.length === 0 && (
+            <p className="notice">{t('picker.noMatch')}</p>
+          )}
+          {shown.map((person) => (
+            <SharePersonChoice
+              key={person.id}
+              person={person}
+              isChosen={chosenIds.includes(person.id)}
+              isLocked={!person.seesTask && !canOpenBoard}
+              onChange={(isChosen) => toggle(person.id, isChosen)}
+            />
+          ))}
+        </div>
+        <label className="task-share__note">
+          <span>{t('taskShare.note')}</span>
+          <textarea
+            className="input"
+            rows={2}
+            placeholder={t('taskShare.notePlaceholder')}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </label>
+        {noteTooLong && (
+          <p className="error-text" role="alert">
+            {t('taskShare.noteTooLong', { max: TASK_SHARE_NOTE_MAX })}
+          </p>
+        )}
+        {isAsking && (
+          <p className="task-share__ask" role="alert">
+            {t('taskShare.askFollowers', { count: unseen.length, names: namesOf(unseen) })}
+          </p>
+        )}
+        {share.error && !needsFollowers(share.error) && (
+          <p className="error-text" role="alert">
+            {t('taskShare.failed', { message: share.error.message })}
+          </p>
+        )}
+      </div>
+      <div className="modal__footer">
+        {isAsking ? (
+          <>
             <button
               type="button"
               className="button button--ghost"
@@ -128,26 +143,24 @@ export function SharePanel({
             >
               {t('taskShare.confirmFollowers', { count: unseen.length })}
             </button>
-          </div>
-        </div>
-      ) : (
-        <div className="task-share__actions">
-          <button
-            type="button"
-            className="button"
-            disabled={chosen.length === 0 || noteTooLong || share.isPending}
-            onClick={send}
-          >
-            {share.isPending ? t('taskShare.sending') : t('taskShare.send')}
-          </button>
-        </div>
-      )}
-      {share.error && !needsFollowers(share.error) && (
-        <p className="error-text" role="alert">
-          {t('taskShare.failed', { message: share.error.message })}
-        </p>
-      )}
-    </div>
+          </>
+        ) : (
+          <>
+            <button type="button" className="button button--ghost" onClick={onCancel}>
+              {t('dialog.cancel')}
+            </button>
+            <button
+              type="button"
+              className="button"
+              disabled={chosen.length === 0 || noteTooLong || share.isPending}
+              onClick={send}
+            >
+              {share.isPending ? t('taskShare.sending') : t('taskShare.send')}
+            </button>
+          </>
+        )}
+      </div>
+    </>
   );
 }
 
