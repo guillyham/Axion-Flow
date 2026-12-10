@@ -2030,6 +2030,12 @@
     },
     "priority": "Prioridade {{position}}: arraste para mudar",
     "priorityRunning": "Em primeiro enquanto o play roda; ao pausar, volta ao seu lugar",
+    "priorityRunningStays": "O play pôs esta tarefa em primeiro; ao pausar, ela continua em primeiro",
+    "priorityOnPlay": {
+      "label": "Ao dar play",
+      "staysFirst": "Fica em primeiro",
+      "returnsToPlace": "Volta ao lugar"
+    },
     "priorityMove": "Mudar a prioridade da tarefa {{number}}",
     "openInTab": "Abrir em uma aba",
     "urgent": "URGENTE",
@@ -2058,6 +2064,7 @@
     "deliver": "Entregar a tarefa {{number}}",
     "deliverTitle": "Entregar",
     "listHint": "Arraste pelo número para mudar a prioridade. A tarefa com play fica em primeiro até ser pausada. Clique no título para abrir em uma aba; o play numa tarefa pausa a que estiver rodando.",
+    "listHintStays": "Arraste pelo número para mudar a prioridade. O play põe a tarefa em primeiro, e ela continua lá depois de pausada. Clique no título para abrir em uma aba; o play numa tarefa pausa a que estiver rodando.",
     "empty": "Nenhuma tarefa aqui.",
     "loading": "Carregando as tarefas…",
     "time": {
@@ -3341,6 +3348,13 @@
       "stayHere": "Abrir a aba e continuar aqui",
       "hint": "Ctrl+clique abre numa nova aba do navegador.",
       "help": "Um clique numa tarefa sempre a abre numa aba. Ctrl+clique ou o botão do meio abrem a tarefa numa nova aba do navegador."
+    },
+    "priorityOnPlay": {
+      "label": "Play em Por prioridade",
+      "staysFirst": "Fica em primeiro",
+      "returnsToPlace": "Volta ao lugar",
+      "hint": "Em Eu › Tarefas para mim, ordenado Por prioridade.",
+      "help": "Fica em primeiro: o play leva a tarefa para o 1º lugar da sua prioridade, e ela continua lá depois de pausada; as outras descem uma posição. Volta ao lugar: a tarefa fica em primeiro só enquanto o play roda e, ao pausar, volta ao lugar onde você a colocou."
     },
     "descriptionAutosave": {
       "label": "Salvar descrição automaticamente",

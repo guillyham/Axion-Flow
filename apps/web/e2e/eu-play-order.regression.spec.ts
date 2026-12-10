@@ -1,10 +1,15 @@
 // Regression (owner, 2026-12-09): Eu › Tarefas para mim › Por prioridade. Play on task 5 makes it
-// number 1 at once, and pause puts it back at 5; the saved order changes only by dragging. The
-// list used to wait for the server's answer and the running timer read after it, which on a busy
-// server took seconds, and a drag made while a play ran saved the running task as number 1. The
-// timer requests are held here until the test lets them through, as a slow server would.
+// number 1 at once. The list used to wait for the server's answer and the running timer read after
+// it, which on a busy server took seconds. The timer requests are held here until the test lets
+// them through, as a slow server would. What pause does is the person's choice (owner,
+// 2026-12-10, "Ao dar play" / Meu perfil):
+// - "Volta ao lugar": pause puts the task back at 5; the saved order changes only by dragging, and
+//   a drag made while a play runs keeps the running task in its own place;
+// - "Fica em primeiro" (the default): play saves the task as number 1, so it stays there.
 // The list also draws grey rows while its tasks are on their way, never "Nenhuma tarefa aqui.".
+
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+import { pickerField, pickIn } from './support/pickers.js';
 import { createPerson, getJson, logIn, postJson, postTask, seed } from './support/session.js';
 
 type Task = { number: number; title: string };
@@ -35,6 +40,16 @@ async function personWithFiveTasks(page: Page) {
   return { person, tasks };
 }
 
+/** The person's own "Ao dar play" choice, saved as Meu perfil saves it. */
+async function choosePriorityOnPlay(page: Page, priorityOnPlay: 'staysFirst' | 'returnsToPlace') {
+  const res = await page.request.patch('/api/v1/me/preferences', { data: { priorityOnPlay } });
+  expect(res.ok()).toBe(true);
+}
+
+async function savedOrder(page: Page): Promise<number[]> {
+  return (await getJson<{ taskNumbers: number[] }>(page, '/api/v1/me/task-priorities')).taskNumbers;
+}
+
 function myTasks(page: Page): Locator {
   return page.getByRole('list', { name: 'Tarefas para mim' });
 }
@@ -62,12 +77,13 @@ async function holdRequests(page: Page, pattern: string) {
 
 const titlesOf = (tasks: Task[], order: number[]) => order.map((index) => tasks[index - 1]!.title);
 
-test('play makes task 5 number 1 before the server answers, and pause puts it back at 5', async ({
+test('Volta ao lugar: play makes task 5 number 1 at once, and pause puts it back at 5', async ({
   page,
 }) => {
   const { person, tasks } = await personWithFiveTasks(page);
   const fifth = tasks[4]!;
   await logIn(page, person);
+  await choosePriorityOnPlay(page, 'returnsToPlace');
   await page.goto('/eu');
   await expect.poll(() => shownTitles(page)).toEqual(titlesOf(tasks, [1, 2, 3, 4, 5]));
 
@@ -100,10 +116,13 @@ test('play makes task 5 number 1 before the server answers, and pause puts it ba
   expect(stored.taskNumbers).toEqual([]);
 });
 
-test('a drag while a play runs keeps the running task in its own place', async ({ page }) => {
+test('Volta ao lugar: a drag while a play runs keeps the running task in its own place', async ({
+  page,
+}) => {
   const { person, tasks } = await personWithFiveTasks(page);
   const [first, second, third] = tasks as [Task, Task, Task];
   await logIn(page, person);
+  await choosePriorityOnPlay(page, 'returnsToPlace');
   await page.goto('/eu');
   await expect.poll(() => shownTitles(page)).toEqual(titlesOf(tasks, [1, 2, 3, 4, 5]));
   await myTasks(page)
@@ -140,19 +159,94 @@ test('a drag while a play runs keeps the running task in its own place', async (
   await expect.poll(() => shownTitles(page)).toEqual(titlesOf(tasks, [2, 1, 4, 5, 3]));
 });
 
+test('Fica em primeiro: play on task 5 makes it number 1, and after pause it stays 1', async ({
+  page,
+}) => {
+  const { person, tasks } = await personWithFiveTasks(page);
+  const fifth = tasks[4]!;
+  await logIn(page, person);
+  await page.goto('/eu');
+  await expect.poll(() => shownTitles(page)).toEqual(titlesOf(tasks, [1, 2, 3, 4, 5]));
+  // The default, shown beside Ordenar.
+  await expect(pickerField(page.locator('body'), 'Ao dar play')).toContainText('Fica em primeiro');
+
+  const start = await holdRequests(page, '**/timer/start');
+  await myTasks(page)
+    .getByRole('button', { name: `Dar play na tarefa ${fifth.number}` })
+    .click();
+  await expect.poll(() => shownTitles(page)).toEqual(titlesOf(tasks, [5, 1, 2, 3, 4]));
+  await expect(priorityHandle(page, fifth)).toHaveText('1');
+  const started = page.waitForResponse((response) => response.url().endsWith('/timer/start'));
+  start.release();
+  expect((await started).ok()).toBe(true);
+  // The play saved it first, as a drag would.
+  await expect.poll(() => savedOrder(page)).toEqual([fifth.number]);
+
+  await myTasks(page)
+    .getByRole('button', { name: `Pausar a tarefa ${fifth.number}` })
+    .click();
+  await expect(
+    myTasks(page).getByRole('button', { name: `Dar play na tarefa ${fifth.number}` }),
+  ).toBeVisible();
+  await expect.poll(() => shownTitles(page)).toEqual(titlesOf(tasks, [5, 1, 2, 3, 4]));
+  await expect(priorityHandle(page, fifth)).toHaveText('1');
+
+  // Still first after a reload: it is the saved order now.
+  await page.reload();
+  await expect.poll(() => shownTitles(page)).toEqual(titlesOf(tasks, [5, 1, 2, 3, 4]));
+});
+
+test('the choice beside Ordenar is saved for the person and changes what pause does', async ({
+  page,
+}) => {
+  const { person, tasks } = await personWithFiveTasks(page);
+  const fourth = tasks[3]!;
+  await logIn(page, person);
+  await page.goto('/eu');
+  await expect.poll(() => shownTitles(page)).toEqual(titlesOf(tasks, [1, 2, 3, 4, 5]));
+
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/v1/me/preferences') && response.request().method() === 'PATCH',
+  );
+  await pickIn(page.locator('body'), 'Ao dar play', 'Volta ao lugar');
+  expect((await saved).ok()).toBe(true);
+  const me = await getJson<{ preferences: { priorityOnPlay: string } }>(page, '/api/v1/auth/me');
+  expect(me.preferences.priorityOnPlay).toBe('returnsToPlace');
+
+  await page.reload();
+  await expect(pickerField(page.locator('body'), 'Ao dar play')).toContainText('Volta ao lugar');
+  await myTasks(page)
+    .getByRole('button', { name: `Dar play na tarefa ${fourth.number}` })
+    .click();
+  await expect.poll(() => shownTitles(page)).toEqual(titlesOf(tasks, [4, 1, 2, 3, 5]));
+  await myTasks(page)
+    .getByRole('button', { name: `Pausar a tarefa ${fourth.number}` })
+    .click();
+  await expect.poll(() => shownTitles(page)).toEqual(titlesOf(tasks, [1, 2, 3, 4, 5]));
+  expect(await savedOrder(page)).toEqual([]);
+});
+
 test('the list shows grey rows, not "Nenhuma tarefa aqui.", until its tasks come', async ({
   page,
 }) => {
   const { person, tasks } = await personWithFiveTasks(page);
   await logIn(page, person);
-  const cards = await holdRequests(page, '**/api/v1/tasks/cards?**');
+  const rows = await holdRequests(page, '**/api/v1/tasks/rows?**');
+  // Owner, 2026-12-09: the list asks for rows (only what a row shows), never whole tasks or cards.
+  const wideLists: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/v1/tasks' || path === '/api/v1/tasks/cards') wideLists.push(path);
+  });
   await page.goto('/eu');
 
   await expect(myTasks(page).locator('.eu-row--placeholder').first()).toBeVisible();
   await expect(myTasks(page)).toHaveAttribute('aria-busy', 'true');
   await expect(page.getByText('Nenhuma tarefa aqui.')).toHaveCount(0);
 
-  cards.release();
+  rows.release();
   await expect.poll(() => shownTitles(page)).toEqual(titlesOf(tasks, [1, 2, 3, 4, 5]));
   await expect(myTasks(page).locator('.eu-row--placeholder')).toHaveCount(0);
+  expect(wideLists).toEqual([]);
 });

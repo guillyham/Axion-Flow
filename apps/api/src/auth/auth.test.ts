@@ -147,6 +147,7 @@ describe('login', () => {
         clientListColumns: null,
         openTasksIn: 'goToTab',
         descriptionAutosaveMinutes: 5,
+        priorityOnPlay: 'staysFirst',
       },
     });
   });

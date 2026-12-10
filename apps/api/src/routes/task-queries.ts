@@ -286,6 +286,78 @@ export function taskCardPageQuery(db: Db, actor: Actor, page: TaskPageRequest) {
     .limit(page.limit + 1);
 }
 
+/**
+ * The columns of `tasks` an Eu list row needs (`taskListRowResponse`), and the column its order
+ * sorts by when it is not one of them (for the next page's cursor). Owner, 2026-12-09: a list
+ * selects only what it shows, never a description.
+ */
+function taskRowColumns(order: TaskListOrder) {
+  const shown = {
+    id: tasks.id,
+    number: tasks.number,
+    title: tasks.title,
+    boardId: tasks.boardId,
+    stageId: tasks.stageId,
+    projectId: tasks.projectId,
+    typeId: tasks.typeId,
+    enteredStageAt: tasks.enteredStageAt,
+    desiredDueAt: tasks.desiredDueAt,
+    isUrgent: tasks.isUrgent,
+    isClosed: tasks.isClosed,
+    estimateMinutes: tasks.estimateMinutes,
+    isOngoing: tasks.isOngoing,
+  };
+  if (order === 'newestCreated') return { ...shown, sortedAt: tasks.createdAt };
+  if (order === 'newestUpdated') return { ...shown, sortedAt: tasks.updatedAt };
+  if (order === 'position') return { ...shown, position: tasks.position };
+  return shown;
+}
+
+export type TaskListRow = {
+  id: string;
+  number: number;
+  title: string;
+  boardId: string;
+  stageId: string;
+  projectId: string | null;
+  typeId: string | null;
+  enteredStageAt: Date;
+  desiredDueAt: Date | null;
+  isUrgent: boolean;
+  isClosed: boolean;
+  estimateMinutes: number | null;
+  isOngoing: boolean;
+  /** The order's date when the row does not show it (newest created or changed). */
+  sortedAt?: Date;
+  /** The stage order's key, for a list in board order. */
+  position?: string;
+};
+
+/** `taskPageQuery` for Eu's lists (`GET /tasks/rows`): the same page, with only a row's columns. */
+export async function taskRowPageQuery(
+  db: Db,
+  actor: Actor,
+  page: TaskPageRequest,
+): Promise<TaskListRow[]> {
+  const { where, orderBy } = taskPageShape(db, actor, page);
+  return db
+    .select(taskRowColumns(page.order))
+    .from(tasks)
+    .where(where)
+    .orderBy(...orderBy)
+    .limit(page.limit + 1);
+}
+
+/** `taskPageSortKey` for a list row: the same cursor a card of the same task gives. */
+export function taskRowSortKey(row: TaskListRow, order: TaskListOrder): string | number {
+  if (order === 'number') return row.number;
+  if (order === 'due')
+    return row.desiredDueAt === null ? NO_DUE_DATE_KEY : row.desiredDueAt.getTime();
+  if (order === 'newestInStage') return row.enteredStageAt.getTime();
+  if (order === 'newestCreated' || order === 'newestUpdated') return row.sortedAt!.getTime();
+  return row.position!;
+}
+
 /** Which tasks a page holds and in what order, whichever columns are read. */
 function taskPageShape(db: Db, actor: Actor, page: TaskPageRequest) {
   const direction = page.direction ?? usualTaskListDirection(page.order);

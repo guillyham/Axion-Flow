@@ -4,7 +4,7 @@
 // Filters and ordering run in SQL: 30 tasks first, then 20 more on request. The view lives in the
 // address (euView.ts), so it is the same when the person comes back from a task.
 import { QuickFilters, type ScreenFilter } from '../components/QuickFilters.js';
-import type { BoardDetailResponse, TaskCardResponse } from '@rr/shared';
+import type { BoardDetailResponse, TaskListRowResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Search, SortLines } from '../components/icons.js';
@@ -27,6 +27,7 @@ import { useListRunningTaskNumber } from './timeData.js';
 import { boardsQuery, projectsQuery, taskTypesQuery } from '../queries.js';
 import { deliveryStage } from '../task/stages.js';
 import { ListPicker, plainGroups } from './ListPicker.js';
+import { PriorityOnPlayPicker, usePlayStaysFirst } from './PriorityOnPlayPicker.js';
 import {
   DEFAULT_SORT,
   deliveredDayOf,
@@ -116,6 +117,7 @@ export function TaskListView({
   const shown = sort === 'priority' ? sortTasks(tasks, sort, priorities, leadingTaskNumber) : tasks;
   const rows = useRows(shown, today, deliveredStageIds, timer, runningTaskNumber);
   const sortable = isOwnProfile && tab === 'mine' && sort === 'priority';
+  const playStaysFirst = usePlayStaysFirst();
 
   const screenFields: ScreenFilter[] = [
     {
@@ -175,6 +177,7 @@ export function TaskListView({
             isDisabled={!canTurnAround}
             onChange={changeDirection}
           />
+          {sortable && <PriorityOnPlayPicker />}
         </>
       ),
     },
@@ -207,6 +210,7 @@ export function TaskListView({
         ranked={isOwnProfile && tab === 'mine'}
         sortable={sortable}
         isLoading={page.isLoading}
+        playStaysFirst={playStaysFirst}
         onReorder={(dragged) => saveMyPriorities(dragged, leadingTaskNumber)}
       />
       {page.isError && (
@@ -230,7 +234,7 @@ export function TaskListView({
 
 /** Everything a row shows, put together from the real data and the pending module. */
 function useRows(
-  tasks: TaskCardResponse[],
+  tasks: TaskListRowResponse[],
   today: string,
   deliveredStageIds: ReadonlySet<string>,
   timer: ReturnType<typeof useTimerActions>,
@@ -267,6 +271,6 @@ function useRows(
   });
 }
 
-function stageOf(board: BoardDetailResponse | undefined, task: TaskCardResponse) {
+function stageOf(board: BoardDetailResponse | undefined, task: TaskListRowResponse) {
   return board?.stages.find((stage) => stage.id === task.stageId) ?? null;
 }

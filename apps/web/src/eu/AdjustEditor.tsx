@@ -3,7 +3,7 @@
 // Adicionar/Tirar. Teams and the task's board stages are real. The hours box is an HoursField
 // ("0830" shows "08:30"); Equipe and Etapa are searchable lists (ListPicker.tsx) fixed to the
 // screen, so the scrolling task list around them cannot cut them off.
-import type { StageResponse, TaskCardResponse } from '@rr/shared';
+import type { StageResponse, TaskListRowResponse } from '@rr/shared';
 import type { TFunction } from 'i18next';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
@@ -22,7 +22,7 @@ export function AdjustEditor({
   onCancel,
   onCommit,
 }: {
-  task: TaskCardResponse;
+  task: TaskListRowResponse;
   mode: 'add' | 'remove';
   onCancel: () => void;
   onCommit: (change: { minutes: number; teamId: string | null; stageId: string | null }) => void;

@@ -83,12 +83,9 @@ describe('sortTasks', () => {
     expect(sortTasks(tasks, 'due', []).map((t) => t.number)).toEqual([3, 1, 2]);
   });
 
-  it('most recent: newest created first', () => {
-    expect(sortTasks(tasks, 'recent', []).map((t) => t.number)).toEqual([3, 1, 2]);
-  });
-
-  it('latest news: last changed first', () => {
-    expect(sortTasks(tasks, 'news', []).map((t) => t.number)[0]).toBe(2);
+  it('most recent and latest news keep the server’s order (the rows carry no such dates)', () => {
+    expect(sortTasks(tasks, 'recent', []).map((t) => t.number)).toEqual([1, 2, 3]);
+    expect(sortTasks(tasks, 'news', []).map((t) => t.number)).toEqual([1, 2, 3]);
   });
 });
 

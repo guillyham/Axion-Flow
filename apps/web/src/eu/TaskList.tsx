@@ -25,7 +25,10 @@ import { TaskListPlaceholders } from './TaskListPlaceholders.js';
 import { TaskRow, type TaskRowProps } from './TaskRow.js';
 import { useRowMoves } from './useRowMoves.js';
 
-export type RowData = Omit<TaskRowProps, 'position' | 'ranked' | 'handle' | 'rowRef' | 'rowStyle'>;
+export type RowData = Omit<
+  TaskRowProps,
+  'position' | 'ranked' | 'handle' | 'rowRef' | 'rowStyle' | 'playStaysFirst'
+>;
 
 export function TaskList({
   label,
@@ -33,6 +36,7 @@ export function TaskList({
   ranked,
   sortable,
   isLoading = false,
+  playStaysFirst = false,
   onReorder,
 }: {
   label: string;
@@ -42,6 +46,8 @@ export function TaskList({
   sortable: boolean;
   /** Its first page is on its way: grey rows stand where the tasks will be. */
   isLoading?: boolean;
+  /** "Fica em primeiro" (`priorityOnPlay`): play puts a task first for good; the hint says so. */
+  playStaysFirst?: boolean;
   onReorder: (taskNumbers: number[]) => void;
 }) {
   const { t } = useTranslation();
@@ -88,7 +94,12 @@ export function TaskList({
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={numbers} strategy={verticalListSortingStrategy}>
             {rows.map((row, index) => (
-              <SortableRow key={row.task.number} row={row} position={index + 1} />
+              <SortableRow
+                key={row.task.number}
+                row={row}
+                position={index + 1}
+                playStaysFirst={playStaysFirst}
+              />
             ))}
           </SortableContext>
         </DndContext>
@@ -97,12 +108,20 @@ export function TaskList({
           <TaskRow key={row.task.number} {...row} position={index + 1} ranked={ranked} />
         ))
       )}
-      <p className="eu-list__hint">{t('eu.listHint')}</p>
+      <p className="eu-list__hint">{t(playStaysFirst ? 'eu.listHintStays' : 'eu.listHint')}</p>
     </div>
   );
 }
 
-function SortableRow({ row, position }: { row: RowData; position: number }) {
+function SortableRow({
+  row,
+  position,
+  playStaysFirst,
+}: {
+  row: RowData;
+  position: number;
+  playStaysFirst: boolean;
+}) {
   // The running task is first only while its play runs, so it is not dragged: its own place is
   // kept for when it is paused (owner, 2026-12-09; myPriorities.ts, orderAfterDrag).
   const sortable = useSortable({ id: row.task.number, disabled: row.isRunning });
@@ -111,6 +130,7 @@ function SortableRow({ row, position }: { row: RowData; position: number }) {
       {...row}
       position={position}
       ranked
+      playStaysFirst={playStaysFirst}
       rowRef={sortable.setNodeRef}
       rowStyle={{
         transform: CSS.Translate.toString(sortable.transform),

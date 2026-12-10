@@ -110,7 +110,7 @@ describe.each(['admin', 'member'] as const)('Eu as %s with an imported history',
   test('Tarefas para mim reads the open tasks, not every task the person ever had', async () => {
     const { user, open } = person();
     const filters = `assignedTo=${user.id}&stageKind=open&search=&order=due&limit=30`;
-    for (const route of ['/tasks', '/tasks/cards']) {
+    for (const route of ['/tasks', '/tasks/cards', '/tasks/rows']) {
       const read = await taskRowsReadBy(user, `${route}?${filters}`);
       expect(read, route).toBeLessThanOrEqual(open.assignedOpen + ROWS_BEYOND_OPEN);
     }
@@ -137,11 +137,11 @@ describe.each(['admin', 'member'] as const)('Eu as %s with an imported history',
     const { user, open } = person();
     const lists = [
       {
-        url: `/tasks/cards?createdBy=${user.id}&stageKind=open&order=newestCreated&limit=30`,
+        url: `/tasks/rows?createdBy=${user.id}&stageKind=open&order=newestCreated&limit=30`,
         open: open.createdOpen,
       },
       {
-        url: `/tasks/cards?followedBy=${user.id}&stageKind=open&order=newestUpdated&limit=30`,
+        url: `/tasks/rows?followedBy=${user.id}&stageKind=open&order=newestUpdated&limit=30`,
         open: open.followedOpen,
       },
     ];

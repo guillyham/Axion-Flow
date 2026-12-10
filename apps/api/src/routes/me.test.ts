@@ -115,6 +115,7 @@ describe('preferences', () => {
         clientListColumns: null,
         openTasksIn: 'goToTab',
         descriptionAutosaveMinutes: 5,
+        priorityOnPlay: 'staysFirst',
       },
       photoUrl: null,
       setupAccountExists: false,
@@ -138,6 +139,7 @@ describe('preferences', () => {
       clientListColumns: null,
       openTasksIn: 'goToTab',
       descriptionAutosaveMinutes: 5,
+      priorityOnPlay: 'staysFirst',
     });
     expect((await me(cookie)).preferences.theme).toBe('light');
 
@@ -184,6 +186,7 @@ describe('preferences', () => {
       clientListColumns: null,
       openTasksIn: 'goToTab',
       descriptionAutosaveMinutes: 5,
+      priorityOnPlay: 'staysFirst',
     });
     expect((await me(cookie)).preferences).toEqual(res.body);
 
@@ -402,6 +405,7 @@ describe('preferences', () => {
       clientListColumns: null,
       openTasksIn: 'goToTab',
       descriptionAutosaveMinutes: 5,
+      priorityOnPlay: 'staysFirst',
     };
     expect(normalisePreferences(null)).toEqual(defaults);
     expect(normalisePreferences('x')).toEqual(defaults);
@@ -448,6 +452,7 @@ describe('preferences', () => {
       clientListColumns: null,
       openTasksIn: 'goToTab',
       descriptionAutosaveMinutes: 5,
+      priorityOnPlay: 'staysFirst',
     });
     // Task numbers that never existed are dropped too.
     await call(cookie, 'PATCH', '/me/preferences', { taskTabs: [999_999, kept.task.number] });
