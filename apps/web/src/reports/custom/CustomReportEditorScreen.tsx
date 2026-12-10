@@ -5,6 +5,7 @@ import type { CustomReportViews } from '@rr/shared';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../../components/LoadingPlaceholder.js';
 import { api, ApiError } from '../../api.js';
 import { AppShell } from '../../components/AppShell.js';
 import { can } from '../../permissions/can.js';
@@ -90,7 +91,7 @@ export function CustomReportEditorScreen({ reportId }: { reportId?: string }) {
           </p>
         )}
         {isLoading ? (
-          !saved.isError && <p role="status">{t('app.loading')}</p>
+          !saved.isError && <LoadingPlaceholder rows={4} />
         ) : (
           <CustomReportEditor
             key={saved.data?.id ?? 'new'}

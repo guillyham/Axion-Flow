@@ -8,6 +8,7 @@ import type { BoardChartsResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { boardChartsQuery } from '../queries.js';
 import { Close } from './icons.js';
 import { SPRINT_CHARTS, type ChartUnit, type SprintChart } from './sprintCharts/chartRows.js';
@@ -102,8 +103,7 @@ function ChartCard({
 function ChartsContent({ boardId, unit }: { boardId: string; unit: ChartUnit | null }) {
   const { t } = useTranslation();
   const charts = useQuery(boardChartsQuery(boardId));
-  if (charts.isPending)
-    return <p className="sprint-charts__message">{t('sprintCharts.loading')}</p>;
+  if (charts.isPending) return <LoadingPlaceholder rows={4} />;
   if (charts.isError) return <p className="sprint-charts__message">{t('sprintCharts.failed')}</p>;
   if (charts.data.taskCount === 0) {
     return <p className="sprint-charts__message">{t('sprintCharts.empty')}</p>;

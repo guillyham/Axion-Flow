@@ -2446,7 +2446,6 @@
     "withoutStart_zero": "Todas as entregas têm início registrado.",
     "withoutStart_one": "{{count}} entrega sem início registrado ficou de fora.",
     "withoutStart_other": "{{count}} entregas sem início registrado ficaram de fora.",
-    "loading": "Carregando os gráficos…",
     "failed": "Não foi possível carregar os gráficos. Tente de novo.",
     "empty": "Este quadro ainda não teve tarefas. Os gráficos aparecem quando houver."
   },
@@ -3335,7 +3334,6 @@
       "regenerating": "Gerando…",
       "regenerated": "Novas credenciais geradas. As anteriores deixaram de funcionar."
     },
-    "loading": "Carregando seu perfil…",
     "name": "Nome",
     "email": "E-mail",
     "timeZone": "Fuso horário",
@@ -3412,7 +3410,6 @@
     "searchLabel": "Buscar projetos",
     "range": "{{first}}-{{last}} de {{total}} projetos",
     "rangeEmpty": "0 de 0 projetos",
-    "loading": "Carregando projetos…",
     "empty": "Nenhum projeto encontrado.",
     "column": {
       "name": "Nome",
@@ -3615,7 +3612,6 @@
     "searchLabel": "Buscar tarefas",
     "range": "{{first}}-{{last}} de {{total}} tarefas",
     "rangeEmpty": "0 de 0 tarefas",
-    "loading": "Carregando tarefas…",
     "empty": "Nenhuma tarefa encontrada.",
     "column": {
       "number": "ID",
@@ -3648,7 +3644,6 @@
     "searchLabel": "Buscar clientes",
     "range": "{{first}}-{{last}} de {{total}} clientes",
     "rangeEmpty": "0 de 0 clientes",
-    "loading": "Carregando clientes…",
     "empty": "Nenhum cliente encontrado.",
     "noCode": "Sem código",
     "column": {

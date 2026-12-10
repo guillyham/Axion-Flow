@@ -6,6 +6,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HoursReport, ReportFilters, ReportOptions, TimesheetReport } from '@rr/shared';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { api } from '../api.js';
 import { AppShell } from '../components/AppShell.js';
 import { can } from '../permissions/can.js';
@@ -181,7 +182,7 @@ export function ReportsScreen({ kind }: { kind?: ReportKind }) {
             {options.error.message}
           </p>
         ) : !options.data ? (
-          <p role="status">{t('app.loading')}</p>
+          <LoadingPlaceholder rows={4} />
         ) : (
           <ReportForm key={kind} kind={kind} options={options.data} />
         )}

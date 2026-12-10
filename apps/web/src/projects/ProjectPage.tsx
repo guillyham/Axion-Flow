@@ -8,6 +8,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useId, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder, PlaceholderText } from '../components/LoadingPlaceholder.js';
 import { ApiError } from '../api.js';
 import { AppShell } from '../components/AppShell.js';
 import { can } from '../permissions/can.js';
@@ -113,7 +114,7 @@ export function ProjectPage() {
             </ol>
           </nav>
           <h1 className="page-title project-page__title">
-            {detail?.name ?? t('app.loading')}
+            {detail?.name ?? <PlaceholderText width="wide" />}
             {detail?.isClosed && (
               <span className="project-page__closed">{t('projects.page.closed')}</span>
             )}
@@ -147,6 +148,8 @@ export function ProjectPage() {
           id={panelId(tab)}
           aria-labelledby={tabId(tab)}
         >
+          {/* The parts drawn from the project itself, in placeholders while it comes. */}
+          {!detail && tab !== 'tasks' && tab !== 'files' && <LoadingPlaceholder rows={5} />}
           {detail && tab === 'settings' && <ProjectSettings key={detail.id} project={detail} />}
           {detail && tab === 'description' && <ProjectDescription project={detail} me={me} />}
           {detail && tab === 'statistics' && <ProjectStatistics project={detail} />}

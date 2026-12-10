@@ -119,16 +119,16 @@ export function TaskTableList({
           />
         )}
       </div>
-      {list.isPending && <p className="notice">{t('taskTable.loading')}</p>}
       {list.isError && (
         <p className="error-text" role="alert">
           {t('app.error')}
         </p>
       )}
-      {page && (
+      {/* Its headings at once, over placeholder rows while the page comes. */}
+      {!list.isError && (
         <TaskTable
           selection={selection}
-          rows={page.items}
+          rows={page?.items}
           columns={columns}
           sort={{ sort: view.sort, direction: view.direction }}
           onSort={(sort) => show(sort)}

@@ -1,9 +1,11 @@
 // The table of Todos os projetos (and of a client's page): one row per project, the columns the
 // person chose (the eye; a default set until they choose), every one sortable, the name a link to the
-// project's page. A closed project's row is dimmed (it stays readable, and its link works).
+// project's page. A closed project's row is dimmed (it stays readable, and its link works). Until
+// the projects come, the headings show over placeholder rows (owner request 2026-12-10).
 import { projectSortKeys, type ProjectSortKey, type ProjectSummaryResponse } from '@rr/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { PlaceholderTableRows } from '../components/LoadingPlaceholder.js';
 import { ActivityCell } from '../lists/Bars.js';
 import { formatDay, formatMomentDay } from '../lists/listDates.js';
 import { SortableHeader, type SortState } from '../lists/SortableHeader.js';
@@ -20,7 +22,8 @@ export function ProjectsTable({
   sort,
   onSort,
 }: {
-  projects: readonly ProjectSummaryResponse[];
+  /** The page's projects; undefined while they come. */
+  projects: readonly ProjectSummaryResponse[] | undefined;
   /** The chosen columns besides the name. */
   shown: readonly ProjectSortKey[];
   sort: SortState<ProjectSortKey>;
@@ -30,7 +33,7 @@ export function ProjectsTable({
   const columns = PROJECT_COLUMNS.filter((column) => column === 'name' || shown.includes(column));
   return (
     <div className="list-table-scroll">
-      <table className="list-table projects-table">
+      <table className="list-table projects-table" aria-busy={projects === undefined}>
         <thead>
           <tr>
             {columns.map((column) => (
@@ -46,14 +49,15 @@ export function ProjectsTable({
           </tr>
         </thead>
         <tbody>
-          {projects.length === 0 && (
+          {projects === undefined && <PlaceholderTableRows columns={columns.length} />}
+          {projects?.length === 0 && (
             <tr>
               <td colSpan={columns.length} className="list-table__empty">
                 {t('projects.empty')}
               </td>
             </tr>
           )}
-          {projects.map((project) => (
+          {projects?.map((project) => (
             <tr
               key={project.id}
               className="list-table__row"

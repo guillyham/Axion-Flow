@@ -41,6 +41,12 @@
   box-shadow: var(--ring-raised), var(--shadow-1);
 }
 
+/* A placeholder card while the boards come (routes/boards.tsx): the card's own box and edge. */
+.board-card.placeholder-row {
+  border-top: 1px solid var(--color-raised-highlight);
+  padding: 0 var(--space-7);
+}
+
 .board-card:hover {
   background: var(--color-hover);
   box-shadow: var(--ring-raised-hover), var(--shadow-1-hover);

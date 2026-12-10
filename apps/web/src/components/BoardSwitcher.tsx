@@ -13,6 +13,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { boardsQuery } from '../queries.js';
 import { matchingBoards, stepHighlight } from './boardSwitcherList.js';
 import { Lock, People, Search, Star } from './icons.js';
@@ -207,7 +208,7 @@ export function BoardSwitcher({
           );
         })}
       </div>
-      {!loaded && <p className="board-switcher__empty">{t('app.loading')}</p>}
+      {!loaded && <LoadingPlaceholder rows={4} />}
       {loaded && results.length === 0 && (
         <p className="board-switcher__empty" aria-hidden="true">
           {t('board.noMatch')}

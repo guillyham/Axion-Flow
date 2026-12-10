@@ -16,6 +16,7 @@ import type { BoardDetailResponse, ChainRuleResponse, TaskTypeResponse } from '@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { TabList } from '../components/TabList.js';
 import { boardChainRulesQuery, taskTypesQuery } from '../queries.js';
 import { ChainRulesEditor } from './ChainRulesEditor.js';
@@ -44,7 +45,7 @@ export function AutomationsPanel({
       </p>
     );
   }
-  if (!rules.data || !types.data) return <p className="notice">{t('app.loading')}</p>;
+  if (!rules.data || !types.data) return <LoadingPlaceholder />;
   return (
     <AutomationTabs
       board={board}

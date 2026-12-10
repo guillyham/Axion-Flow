@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { api } from '../api.js';
 import { boardPeopleQuery, boardQuery, keys, usersQuery } from '../queries.js';
 import { canOnBoard } from '../permissions/can.js';
@@ -79,7 +80,7 @@ function Editor({
         onChange={(event) => setSearch(event.target.value)}
       />
       {loading ? (
-        <p>{t('app.loading')}</p>
+        <LoadingPlaceholder rows={4} />
       ) : failed ? (
         <p className="error-text" role="alert">
           {t('app.error')}

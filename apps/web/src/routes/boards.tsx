@@ -8,6 +8,7 @@ import type { BoardListItemResponse } from '@rr/shared';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingStatus, PlaceholderListRows } from '../components/LoadingPlaceholder.js';
 import { api } from '../api.js';
 import { BoardCard } from '../board-list/BoardCard.js';
 import { canCreateBoards } from '../board-list/boardListRules.js';
@@ -51,7 +52,15 @@ export function BoardsScreen() {
             </button>
           )}
         </div>
-        {boards.isPending && <p className="notice">{t('app.loading')}</p>}
+        {/* Placeholder cards where the boards will be, while they come. */}
+        {boards.isPending && (
+          <>
+            <LoadingStatus />
+            <ul className="board-list" aria-label={t('boards.title')} aria-busy="true">
+              <PlaceholderListRows rows={6} rowClassName="board-card" />
+            </ul>
+          </>
+        )}
         {(boards.isError || toggleLock.isError) && (
           <p className="error-text" role="alert">
             {toggleLock.isError

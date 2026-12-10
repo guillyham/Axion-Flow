@@ -1,10 +1,12 @@
 // The task table of Empresa › Tarefas and of a project's Tarefas tab: one row per task, the
 // columns each place asks for, sortable where the API sorts. The ID and the title open the task; a
-// delivered task's row is dimmed.
+// delivered task's row is dimmed. Until the tasks come, the headings show over placeholder rows
+// (owner request 2026-12-10).
 import type { TaskTableRow, TaskTableSortKey } from '@rr/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { tagStyle } from '../components/CardDetails.js';
+import { PlaceholderTableRows } from '../components/LoadingPlaceholder.js';
 import { ActivityCell, ProgressCell } from '../lists/Bars.js';
 import { SortableHeader, type SortState } from '../lists/SortableHeader.js';
 import { Avatar } from '../task/Avatar.js';
@@ -78,23 +80,28 @@ const SORT_OF: Partial<Record<TaskTableColumn, TaskTableSortKey>> = {
   client: 'client',
 };
 
+const NO_ROWS: readonly TaskTableRow[] = [];
+
 export function TaskTable({
-  rows,
+  rows: loadedRows,
   columns,
   sort,
   onSort,
   selection,
 }: {
-  rows: readonly TaskTableRow[];
+  /** The page's tasks; undefined while they come. */
+  rows: readonly TaskTableRow[] | undefined;
   columns: readonly TaskTableColumn[];
   sort: SortState<TaskTableSortKey>;
   onSort: (sort: SortState<TaskTableSortKey>) => void;
   selection?: TaskTableSelection | undefined;
 }) {
   const { t } = useTranslation();
+  const rows = loadedRows ?? NO_ROWS;
+  const columnCount = columns.length + (selection ? 1 : 0);
   return (
     <div className="list-table-scroll">
-      <table className="list-table task-table">
+      <table className="list-table task-table" aria-busy={loadedRows === undefined}>
         <thead>
           <tr>
             {selection && (
@@ -108,9 +115,10 @@ export function TaskTable({
           </tr>
         </thead>
         <tbody>
-          {rows.length === 0 && (
+          {loadedRows === undefined && <PlaceholderTableRows columns={columnCount} />}
+          {loadedRows?.length === 0 && (
             <tr>
-              <td colSpan={columns.length + (selection ? 1 : 0)} className="list-table__empty">
+              <td colSpan={columnCount} className="list-table__empty">
                 {t('taskTable.empty')}
               </td>
             </tr>

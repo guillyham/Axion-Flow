@@ -5,6 +5,7 @@
 // shared sidebar. Each entry has a round icon for its kind (logKinds.ts), one sentence
 // (logSentences.ts) and when ("hoje 11:05"). The Lista / Árvore switch shows the same history
 // as the chain's tree instead (TaskLogTree.tsx); the person's choice is kept (logView.ts).
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { QuickFilters, type ScreenFilter } from '../components/QuickFilters.js';
 import type { TaskLogEntryResponse, TaskResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -129,7 +130,7 @@ function LogList({ task, filter }: { task: TaskResponse; filter: LogFilter }) {
 
   return (
     <>
-      {log.isPending && <p className="notice">{t('app.loading')}</p>}
+      {log.isPending && <LoadingPlaceholder />}
       {log.isError && (
         <p className="error-text" role="alert">
           {t('app.error')}

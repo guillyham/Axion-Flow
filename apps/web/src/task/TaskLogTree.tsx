@@ -8,6 +8,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { ApiError, api } from '../api.js';
 import { formatDue } from '../components/TaskMeta.js';
 import { projectsQuery, taskChainHistoryQuery, taskTypesQuery, usersQuery } from '../queries.js';
@@ -39,7 +40,7 @@ export function TaskLogTree({ task, filter }: { task: TaskResponse; filter: LogF
   const { t } = useTranslation();
   const history = useQuery(taskChainHistoryQuery(task.number));
 
-  if (history.isPending) return <p className="notice">{t('app.loading')}</p>;
+  if (history.isPending) return <LoadingPlaceholder />;
   if (history.isError) {
     return (
       <p className="error-text" role="alert">

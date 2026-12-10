@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { boardCapacityQuery, userCapacityQuery } from '../queries.js';
 import { useModal } from '../components/useModal.js';
 import './capacity.css';
@@ -84,7 +85,7 @@ export function CapacityDialog({
       </div>
       <div className="modal__body">
         {query.isPending ? (
-          <p>{t('app.loading')}</p>
+          <LoadingPlaceholder />
         ) : query.isError ? (
           <p role="alert" className="error-text">
             {t('app.error')}

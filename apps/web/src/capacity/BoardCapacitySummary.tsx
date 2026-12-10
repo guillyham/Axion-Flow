@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { boardCapacityQuery, boardQuery } from '../queries.js';
 import { canOnBoard } from '../permissions/can.js';
 import { useOpenBoardSettings } from '../board-settings/BoardSettingsDialog.js';
@@ -57,7 +58,7 @@ export function BoardCapacitySummary({ boardId }: { boardId: string }) {
 function SprintAmounts({ boardId }: { boardId: string }) {
   const { t } = useTranslation();
   const capacity = useQuery(boardCapacityQuery(boardId));
-  if (capacity.isPending) return <p>{t('app.loading')}</p>;
+  if (capacity.isPending) return <LoadingPlaceholder rows={2} />;
   if (capacity.isError)
     return (
       <p className="error-text" role="alert">

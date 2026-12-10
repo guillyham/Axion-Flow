@@ -329,6 +329,8 @@
 }
 
 .task-screen__state {
+  flex: 1;
+  min-width: 0;
   margin: 0;
   padding: var(--space-9);
 }

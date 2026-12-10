@@ -102,15 +102,15 @@ export function ProjectsList({
           onChange={(columns) => update({ projectListColumns: columns }, { immediate: true })}
         />
       </div>
-      {list.isPending && <p className="notice">{t('projects.loading')}</p>}
       {list.isError && (
         <p className="error-text" role="alert">
           {t('app.error')}
         </p>
       )}
-      {page && (
+      {/* Its headings at once, over placeholder rows while the page comes. */}
+      {!list.isError && (
         <ProjectsTable
-          projects={page.items}
+          projects={page?.items}
           shown={shown}
           sort={{ sort: view.sort, direction: view.direction }}
           onSort={(sort) => show(sort)}
