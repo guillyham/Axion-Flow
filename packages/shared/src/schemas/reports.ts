@@ -35,7 +35,12 @@ export const reportExportBody = reportFilters.safeExtend({
   format: z.enum(['xlsx', 'pdf']),
   period: reportPeriod.optional(),
 });
+/** "Agrupar tarefas" of the timesheet: one line per task with its hours summed. */
+const groupTasks = z.boolean().default(false);
+export const timesheetExportBody = reportExportBody.safeExtend({ groupTasks });
 export type ReportFilters = z.infer<typeof reportFilters>;
+/** The timesheet's filters: the reports' own and "Agrupar tarefas". */
+export type TimesheetFilters = ReportFilters & { groupTasks: boolean };
 
 const choice = z.object({ id: z.string(), name: z.string() });
 export const reportOptionsResponse = z.object({
@@ -74,6 +79,7 @@ export const hoursReportResponse = z.object({
 export type HoursReport = z.infer<typeof hoursReportResponse>;
 
 export const timesheetQueryBody = reportFilters.safeExtend({
+  groupTasks,
   page: z.number().int().min(1).max(1_000_000).default(1),
   justificationPage: z.number().int().min(1).max(1_000_000).default(1),
 });

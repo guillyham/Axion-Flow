@@ -258,7 +258,8 @@ shows is `packages/shared/src/activity-log.ts`; spreadsheets read it as `report_
 ## Reports
 
 **Empresa › Relatórios** has time reports (**Timesheet Por Cliente**, **Horas por projeto**) with
-filters by client, project, tags, team, person and date range; see [reports.md](reports.md). For
+filters by client, project, tags, team, person and date range; see [reports.md](reports.md). The
+timesheet can list each task once with its hours summed (**Agrupar tarefas**, off by default). For
 anything else, people build their own spreadsheets from the `report_*` views; see
 [database.md](database.md).
 

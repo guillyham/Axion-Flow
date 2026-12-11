@@ -103,6 +103,11 @@ export function reportFilterLabels(filters: ReportFilters, options: ReportOption
   return labels;
 }
 
+/** The filter labels, saying when the timesheet lists each task once ("Agrupar tarefas"). */
+export function withGroupingLabel(labels: string[], groupTasks: boolean): string[] {
+  return groupTasks ? [...labels, 'Tarefas agrupadas'] : labels;
+}
+
 /** The period's name, as the report form shows it (apps/web pt-BR `reports.periods`). */
 const periodLabels: Record<ReportPeriod, string> = {
   today: 'Hoje',

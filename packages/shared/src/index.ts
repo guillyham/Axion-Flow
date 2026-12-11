@@ -955,6 +955,7 @@ export {
   reportExportBody,
   reportOptionsResponse,
   hoursReportResponse,
+  timesheetExportBody,
   timesheetQueryBody,
   timesheetReportResponse,
 } from './schemas/reports.js';
@@ -963,6 +964,7 @@ export type {
   ReportPeriod,
   ReportOptions,
   HoursReport,
+  TimesheetFilters,
   TimesheetReport,
 } from './schemas/reports.js';
 export * from './schemas/custom-report.js';

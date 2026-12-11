@@ -28,7 +28,7 @@ import { isFinishedInPeriod, isRunningUpTo, timeEntryScope } from './time-scope.
  * parameter per id, and PostgreSQL refuses a statement with more than 65,535: a long period of a
  * large company has time on more tasks than that.
  */
-function isAnyOf(column: AnyPgColumn, ids: string[]): SQL {
+export function isAnyOf(column: AnyPgColumn, ids: string[]): SQL {
   return sql`${column} = any(${sql.param(ids)}::char(26)[])`;
 }
 

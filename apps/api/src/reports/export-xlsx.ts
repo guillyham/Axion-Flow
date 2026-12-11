@@ -8,6 +8,7 @@ import {
   justificationRows,
   timesheetColumns,
   timesheetRows,
+  type TimesheetLines,
 } from './timesheet-table.js';
 import {
   addCover,
@@ -21,10 +22,10 @@ import {
 } from './xlsx-layout.js';
 
 /** What the workbook shows: the report's data, of the company only its name and time zone. */
-export type TimesheetWorkbookData = Pick<
-  ReportTimeData,
-  'filters' | 'now' | 'rows' | 'memberships' | 'taskTagRows' | 'justifications' | 'filterLabels'
-> & { company: Pick<ReportTimeData['company'], 'name' | 'timezone'> };
+export type TimesheetWorkbookData = TimesheetLines &
+  Pick<ReportTimeData, 'now' | 'justifications' | 'filterLabels'> & {
+    company: Pick<ReportTimeData['company'], 'name' | 'timezone'>;
+  };
 
 const timesheetFormats: Record<string, string> = {
   'ID da tarefa principal': WHOLE_NUMBER,

@@ -20,17 +20,20 @@ import { CreateCustomReportAction, CustomReportCards } from './custom/CustomRepo
 
 type ReportKind = 'timesheet' | 'hours';
 
-function ReportForm({ kind, options }: { kind: ReportKind; options: ReportOptions }) {
+/** The filter form of a built-in report and, once generated, its result in the form's place. */
+export function ReportForm({ kind, options }: { kind: ReportKind; options: ReportOptions }) {
   const { t } = useTranslation();
   const [filters, setFilters] = useState<ReportFilters>({
     ...periodDates('last7', options.today),
     tagIds: [],
   });
   const [period, setPeriod] = useState<ReportPeriod>('last7');
+  const [groupTasks, setGroupTasks] = useState(false);
   const [format, setFormat] = useState<ReportFormat>('screen');
   const [report, setReport] = useState<HoursReport | null>(null);
   const [timesheet, setTimesheet] = useState<TimesheetReport | null>(null);
   const [exported, setExported] = useState(false);
+  const timesheetFilters = { ...filters, groupTasks };
   const generate = useMutation({
     mutationFn: async ({
       page = 1,
@@ -47,17 +50,17 @@ function ReportForm({ kind, options }: { kind: ReportKind; options: ReportOption
         return;
       }
       if (format === 'screen') {
-        setTimesheet(await api.timesheetReport(filters, page, justificationPage));
+        setTimesheet(await api.timesheetReport(timesheetFilters, page, justificationPage));
         return;
       }
-      await downloadTimesheet(filters, format, period);
+      await downloadTimesheet(timesheetFilters, format, period);
       setExported(true);
     },
   });
   const exportFile = useMutation({
     mutationFn: async (value: 'xlsx' | 'pdf') => {
       setExported(false);
-      await downloadTimesheet(filters, value, period);
+      await downloadTimesheet(timesheetFilters, value, period);
       setExported(true);
     },
   });
@@ -92,6 +95,12 @@ function ReportForm({ kind, options }: { kind: ReportKind; options: ReportOption
             }}
             period={period}
             onPeriod={setPeriod}
+            groupTasks={groupTasks}
+            onGroupTasks={(value) => {
+              setGroupTasks(value);
+              setExported(false);
+              generate.reset();
+            }}
             timesheet={kind === 'timesheet'}
             format={format}
             onFormat={(value) => {
