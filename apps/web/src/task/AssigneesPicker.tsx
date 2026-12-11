@@ -117,7 +117,7 @@ export function AssigneesPicker({
                 onChange={(event) => toggle(person.id, event.target.checked)}
               />
               <Avatar personId={person.id} name={person.name} />
-              <span className="people-menu__person">
+              <span>
                 {person.name}
                 {isFixed(person.id) && (
                   <span className="people-menu__reason">{t('assignees.cannotUnassign')}</span>

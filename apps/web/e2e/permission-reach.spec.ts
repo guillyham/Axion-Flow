@@ -233,14 +233,24 @@ test('Atribuir at "só a si": only themselves to pick, and who is already there 
   await theirs.context().close();
 });
 
-/** Presses on `card`'s number, carries it to `column` in small steps and lets go. */
-async function dragTo(page: Page, card: Locator, column: Locator): Promise<void> {
+/** Presses on `card`'s number, carries it to a point in small steps and lets go. */
+async function dragToPoint(page: Page, card: Locator, to: { x: number; y: number }) {
   const from = (await card.getByText(/^#\d+$/).boundingBox())!;
-  const to = (await column.boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
-  await page.mouse.move(to.x + to.width / 2, to.y + 80, { steps: 20 });
+  await page.mouse.move(to.x, to.y, { steps: 20 });
   await page.mouse.up();
+}
+
+async function dragTo(page: Page, card: Locator, column: Locator): Promise<void> {
+  const to = (await column.boundingBox())!;
+  await dragToPoint(page, card, { x: to.x + to.width / 2, y: to.y + 80 });
+}
+
+/** Lets go of `card` over the middle of `other`, which makes way for it. */
+async function dragOver(page: Page, card: Locator, other: Locator): Promise<void> {
+  const to = (await other.boundingBox())!;
+  await dragToPoint(page, card, { x: to.x + to.width / 2, y: to.y + to.height / 2 });
 }
 
 test('Editar at "da equipe": a colleague’s card stays put until they share a team, and opens', async ({
@@ -288,12 +298,19 @@ test('Editar at "da equipe": a colleague’s card stays put until they share a t
   // Not theirs to edit: no press picks it up, the keyboard has no handle, and a click opens it.
   await expect(handleOf(own.number)).toHaveCount(1);
   await expect(handleOf(other.number)).toHaveCount(0);
+  // It stays a place to drop on: the person's own card is carried past it, within the column.
+  const titles = theirs.getByRole('region', { name: 'Backlog' }).getByRole('article');
+  const [first, second] = [/Da pessoa/, /Do colega/];
+  await expect(titles).toHaveText([first, second]);
+  await dragOver(theirs, cardOf(own.number), cardOf(other.number));
+  await expect(titles).toHaveText([second, first]);
+  await expect.poll(() => moves).toHaveLength(1);
   await dragTo(theirs, cardOf(other.number), column);
   await dragTo(theirs, cardOf(own.number), column);
   await expect(column.getByRole('article')).toHaveCount(1);
   await expect.poll(() => stageOf(own.number)).toBe(doing.id);
   expect(await stageOf(other.number)).toBe(other.stageId);
-  expect(moves).toHaveLength(1);
+  expect(moves).toHaveLength(2);
   await cardOf(other.number).getByText('Do colega').click();
   await expect(theirs).toHaveURL(new RegExp(`/tasks/${other.number}$`));
 

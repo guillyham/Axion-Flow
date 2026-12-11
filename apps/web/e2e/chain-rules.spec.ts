@@ -9,6 +9,7 @@
 // short name as it was, since a chain's titles start with that name on every board.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import { everyStep } from './support/cleanup.js';
 import { lowContrast } from './support/contrast.js';
 import { optionNamed, pickIn, pickerField } from './support/pickers.js';
 import { getJson, logIn, postJson, postTask, seed, typeId } from './support/session.js';
@@ -132,11 +133,15 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage();
   await logIn(page, seed.userA);
-  await setReviewShortName(page, reviewShortName);
-  await page.request.patch('/api/v1/me/preferences', {
-    data: { theme: 'dark', boardId: seed.boardId, taskTabs: [] },
-  });
-  await page.close();
+  const preferences = { theme: 'dark', boardId: seed.boardId, taskTabs: [] };
+  await everyStep([
+    () => setReviewShortName(page, reviewShortName),
+    async () => {
+      const patch = await page.request.patch('/api/v1/me/preferences', { data: preferences });
+      expect(patch.ok(), await patch.text()).toBe(true);
+    },
+    () => page.close(),
+  ]);
 });
 
 test('a board admin sets a chain rule in Automações', async ({ page }) => {

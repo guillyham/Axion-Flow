@@ -1899,8 +1899,9 @@ describe('time × whose hours', () => {
       }
     });
 
-    // Ver horas is for the hours of Eu › Jornada. Whoever sees a task, a board, its capacity, the
-    // Registro or a summary reads the hours there, a bot like a person (owner, 2026-12-10).
+    // Ver horas is for the hours of Eu › Jornada, the timesheet, the time reports and the hours the
+    // history answers (Perguntar) count. Whoever sees a task, a board, its capacity, the Registro
+    // or a summary reads the hours there, a bot like a person (owner, 2026-12-10).
     test('by decision, the hours on a task and on its board need no switch', async () => {
       const bot = await botWith('off');
       const onTask = await bot.read(`/tasks/${taskNumber}/time`);
