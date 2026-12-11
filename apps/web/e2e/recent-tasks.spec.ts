@@ -152,6 +152,64 @@ test('the clock lists what the person opened, newest first, and opens it as any 
   await page.context().close();
 });
 
+/** Records an opening the way the task screen does, without going through the screen. */
+async function recordOpened(page: Page, number: number): Promise<void> {
+  const res = await page.request.post(`/api/v1/tasks/${number}/opened`);
+  expect(res.status()).toBe(204);
+}
+
+/** Whether entry `index` is wholly inside the list's visible part, and whether it shows at all. */
+async function entryVisibility(page: Page, index: number) {
+  return panel(page)
+    .locator('.recent-tasks__list')
+    .evaluate((list, at) => {
+      const shown = list.getBoundingClientRect();
+      const entry = list.children[at]!.getBoundingClientRect();
+      return {
+        whole: entry.top >= shown.top - 1 && entry.bottom <= shown.bottom + 1,
+        partly: entry.top < shown.bottom - 1 && entry.bottom > shown.top + 1,
+      };
+    }, index);
+}
+
+// Owner, 2026-12-11: "we list 5 task for height then scroll". Titles of one and two lines alike.
+test('the list is five tasks high and the rest scroll, wide and on a phone', async ({
+  browser,
+}) => {
+  const { page } = await newPerson(browser, 'cinco');
+  const titles = [
+    'Primeira',
+    'Uma tarefa com um título bem longo, que ocupa duas linhas inteiras no painel das recentes',
+    'Terceira',
+    'Outra tarefa de título comprido, para que a lista misture entradas de uma e de duas linhas',
+    'Quinta',
+    'Sexta',
+    'Sétima',
+  ];
+  for (const title of titles) await recordOpened(page, await newTask(page, title));
+
+  for (const size of [
+    { width: 1500, height: 900 },
+    { width: 390, height: 812 },
+  ]) {
+    await page.setViewportSize(size);
+    await openPanel(page);
+    await expect(entries(page)).toHaveCount(7);
+    for (const index of [0, 1, 2, 3, 4]) {
+      expect((await entryVisibility(page, index)).whole, `entry ${index + 1}`).toBe(true);
+    }
+    expect((await entryVisibility(page, 5)).partly, 'the sixth starts below').toBe(false);
+
+    await entries(page).nth(4).focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(entries(page).nth(6)).toBeFocused();
+    expect((await entryVisibility(page, 6)).whole, 'the seventh scrolled into view').toBe(true);
+    await page.keyboard.press('Escape');
+  }
+  await page.context().close();
+});
+
 test('a reload that brings back mini windows does not reorder the list', async ({ browser }) => {
   const { page } = await newPerson(browser, 'recarga');
   await setPreferences(page, { openTasksIn: 'goToTab', taskTabs: [] });
