@@ -159,7 +159,7 @@ async function plansOf(url: string, workMem?: string): Promise<PlanNode[]> {
     if (workMem) await client.query(`SET work_mem = '${workMem}'`);
     const plans: PlanNode[] = [];
     for (const statement of statements) {
-      if (!/^\s*select/i.test(statement.text) || isLiveRelayPoll(statement.text)) continue;
+      if (!/^\s*(select|with)/i.test(statement.text) || isLiveRelayPoll(statement.text)) continue;
       const { rows } = await client.query<{ 'QUERY PLAN': [{ Plan: PlanNode }] }>(
         `EXPLAIN (ANALYZE, FORMAT JSON) ${statement.text}`,
         statement.values,
@@ -203,13 +203,13 @@ test('a history question reads the tasks that name its words, not every task the
   const read = await rowsLookedAtBy(url, ['tasks', 'task_search_chunks']);
   // One task names the words. Before: the member's 30,000 visible tasks, once per statement, and
   // the 30,000 comments, each tested for the words. Now the answer reads the few that match; only
-  // its count, which covers every matching task however many (topic-condition.ts), tests each
-  // visible task once against the words and a hash of the comment matches.
+  // its count, which covers every matching task however many (topic-condition.ts), compares the
+  // matches the text indexes hold with the visible tasks, once.
   expect(read.tasks).toBeLessThanOrEqual(OTHER_TASKS + 1_000);
   expect(read.task_search_chunks).toBeLessThanOrEqual(1_000);
 });
 
-test('"quantas horas?" tests each visible task for the words at most once per statement', async () => {
+test('"quantas horas?" reads the visible tasks at most once', async () => {
   const cookie = await loginAs(t.app, world.member);
   const first = await t.app.inject({
     method: 'GET',
@@ -219,12 +219,11 @@ test('"quantas horas?" tests each visible task for the words at most once per st
   const topic = first.json().topic.text as string;
   const url = `/ask?q=${encodeURIComponent('quantas horas?')}&topic=${encodeURIComponent(topic)}`;
   const read = await rowsLookedAtBy(url, ['tasks']);
-  // Two statements read the visible tasks: the exact count and the hours. Each tests every visible
-  // task for the words once, all the words in one text query and one comment pattern. (The hours
+  // One statement finds the tasks, for the exact count and the hours, from the text indexes. (The hours
   // also used to build the list of every visible time entry; at this size PostgreSQL plans that
   // the same way, so the lab measurement in the scale report, 5 s → 1 s at 80,000 tasks, is what
   // shows that change.)
-  expect(read.tasks).toBeLessThanOrEqual(2 * OTHER_TASKS + 1_000);
+  expect(read.tasks).toBeLessThanOrEqual(OTHER_TASKS + 1_000);
 });
 
 test('a word in thousands of comments is counted without rereading the matches for every task', async () => {

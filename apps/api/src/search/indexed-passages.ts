@@ -78,7 +78,8 @@ const NEWEST_TASKS = 500;
 /**
  * Visible tasks, newest number first, with a person's comment passage naming every word, among
  * the newest tasks only. Words many comments share fill the list from here without reading the
- * rest.
+ * rest. LATERAL with a LIMIT looks up each of those tasks' own passages; as an EXISTS,
+ * PostgreSQL read every passage of the company to compare them with 500 tasks.
  */
 async function newestNamingEveryWord(
   db: Db,
@@ -87,7 +88,7 @@ async function newestNamingEveryWord(
   limit: number,
 ): Promise<number[]> {
   const result = await db.execute<{ number: number }>(
-    sql`SELECT newest.number FROM (SELECT ${tasks.id} AS id,${tasks.number} AS number FROM ${tasks} WHERE ${and(eq(tasks.companyId, actor.companyId), visibleTasks(db, actor))} ORDER BY ${tasks.number} DESC LIMIT ${NEWEST_TASKS}) newest WHERE EXISTS (SELECT 1 FROM task_search_chunks c WHERE c.task_id=newest.id AND c.comment_id IS NOT NULL AND ${matchedWordCount(words)} = ${words.length}) ORDER BY newest.number DESC LIMIT ${limit}`,
+    sql`SELECT newest.number FROM (SELECT ${tasks.id} AS id,${tasks.number} AS number FROM ${tasks} WHERE ${and(eq(tasks.companyId, actor.companyId), visibleTasks(db, actor))} ORDER BY ${tasks.number} DESC LIMIT ${NEWEST_TASKS}) newest CROSS JOIN LATERAL (SELECT 1 FROM task_search_chunks c WHERE c.task_id=newest.id AND c.comment_id IS NOT NULL AND ${matchedWordCount(words)} = ${words.length} LIMIT 1) named ORDER BY newest.number DESC LIMIT ${limit}`,
   );
   return result.rows.map((row) => row.number);
 }
