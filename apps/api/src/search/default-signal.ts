@@ -3,17 +3,15 @@ import type { Db } from '@rr/db';
 import { createFullTextSignal } from './full-text-signal.js';
 import { createHybridSignal } from './hybrid-signal.js';
 import { createMeaningSource } from './meaning-signal.js';
-import { createLocalEmbedder } from './embedding.js';
+import type { Embedder } from './embedding.js';
 import { hasTaskVectors, searchDatabase } from './index-store.js';
 import type { TaskSearchSignal } from './task-search-signal.js';
+
+/** Search by words and meaning where the database holds vectors, else by words alone. */
 export async function createDefaultSignal(
   db: Db,
-): Promise<{ signal: TaskSearchSignal; close(): Promise<void> }> {
-  if (!(await hasTaskVectors(searchDatabase(db))))
-    return { signal: createFullTextSignal(db), close: async () => {} };
-  const embedder = createLocalEmbedder();
-  return {
-    signal: createHybridSignal(db, createMeaningSource(db, embedder)),
-    close: async () => embedder.close?.(),
-  };
+  embedder: Embedder,
+): Promise<{ signal: TaskSearchSignal }> {
+  if (!(await hasTaskVectors(searchDatabase(db)))) return { signal: createFullTextSignal(db) };
+  return { signal: createHybridSignal(db, createMeaningSource(db, embedder)) };
 }

@@ -68,6 +68,8 @@ export const appErrorCodes = [
   'import_source_refused',
   'import_prerequisites_missing',
   'zip_too_large',
+  'questions_busy',
+  'questions_unavailable',
 ] as const;
 
 export type AppErrorCode = (typeof appErrorCodes)[number];
@@ -225,6 +227,8 @@ export const appErrorStatus = {
   import_source_refused: 422,
   import_prerequisites_missing: 422,
   zip_too_large: 413,
+  questions_busy: 503,
+  questions_unavailable: 503,
 } as const satisfies Record<AppErrorCode, number>;
 
 const defaultMessages: Record<AppErrorCode, string> = {
@@ -298,6 +302,8 @@ const defaultMessages: Record<AppErrorCode, string> = {
   import_source_refused: 'The source refused the credentials check',
   import_prerequisites_missing: 'A chosen stage needs another that was not imported yet',
   zip_too_large: 'More files or bytes than one .zip holds: pick fewer files',
+  questions_busy: 'Too many questions now; try again shortly',
+  questions_unavailable: 'Questions cannot be answered now; everything else works',
 };
 
 /**
