@@ -4,7 +4,8 @@ PostgreSQL (17 ou mais recente) é o único servidor. O perfil Docker opcional `
 `pgvector/pgvector:pg17`; `with-mysql` continua como alias de compatibilidade, sem iniciar MySQL.
 A instalação normal usa PostgreSQL externo e um papel restrito às visões. Uma instalação nova cria
 o banco inteiro com `packages/db/migrations/0000_baseline.sql`: cada tabela já nasce com suas
-colunas, tipos, índices e restrições finais, junto com as 39 visões `report_*`. Bancos criados antes
+colunas, tipos, índices e restrições finais, junto com 39 visões `report_*`; as migrações seguintes
+levam o total a 47. Bancos criados antes
 de 2026-12-04 passaram pela cadeia antiga de migrações (`0001_baseline` … `0017_custom_reports`,
 guardada em `packages/db/migrations-retired-chain/`) e chegam exatamente ao mesmo esquema, com as
 colunas na mesma ordem; quem desenvolve encontra os detalhes em
@@ -477,7 +478,8 @@ do intervalo, como faz o relatório do sistema.
 > numa planilha compartilhada, e troque-a (rodando `pnpm report-reader` de novo) quando alguém que
 > a conhecia sai. Quem deve ver só uma parte usa os relatórios do aplicativo, que seguem a
 > visibilidade de cada pessoa. Os relatórios personalizados (SQL) usam esse mesmo usuário: a
-> permissão **Relatórios personalizados (SQL)** também dá a leitura da empresa inteira.
+> permissão **Relatórios SQL** também dá a leitura da empresa inteira, qualquer que seja o alcance de
+> Ver horas de outros.
 
 ## Conectar uma planilha
 
@@ -1156,8 +1158,7 @@ Uma permissão que alcança só parte das coisas traz o alcance depois da chave,
 alcança tudo o que a chave permite.
 
 As permissões usam a chave em inglês do catálogo; o nome que a tela mostra está nos textos da
-interface, `apps/web/src/i18n/pt-BR.json` (por exemplo `boards.edit_stages` é "Criar e editar
-etapas").
+interface, `apps/web/src/i18n/pt-BR.json` (por exemplo `boards.edit_stages` é "Etapas").
 
 ### `report_errors` — uma linha por erro diferente
 
@@ -1397,7 +1398,7 @@ ORDER BY horas_que_faltaram DESC;
 
 ### Criar o usuário das planilhas
 
-O comando cria ou atualiza um papel PostgreSQL com SELECT apenas nas visões `report_*` (39). Requer um
+O comando cria ou atualiza um papel PostgreSQL com SELECT apenas nas visões `report_*` (47). Requer um
 superusuário do PostgreSQL (normalmente `postgres`): só ele pode dar ao papel o limite de arquivos
 temporários (veja [Limites](#limites)). Não use a conta de execução do aplicativo. As senhas abaixo
 são exemplos, forneça valores reais pelo ambiente:
@@ -1459,7 +1460,7 @@ O que eles não seguram, porque o PostgreSQL não oferece como:
   sobre muitas linhas montam valores grandes na memória. O tempo limite e o tamanho máximo do
   resultado dos relatórios personalizados (64 MB) seguram a maioria dos casos, não todos.
 
-Por isso, dê a senha das planilhas e a permissão **Relatórios personalizados (SQL)** só a quem pode
+Por isso, dê a senha das planilhas e a permissão **Relatórios SQL** só a quem pode
 ver tudo (veja o aviso em [Como as visões funcionam](#como-as-visões-funcionam)): o que sobra é um
 risco de alguém de confiança travar o banco por engano, não de alguém de fora. No Linux, uma
 consulta que passa da memória livre faz o kernel matar um processo do PostgreSQL, e o PostgreSQL
@@ -1584,7 +1585,8 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   `report_permission_profiles`. Criada em `0019_permission_profiles.sql`. `has_reaches` diz se as
   permissões do perfil já têm alcance; é `false` só num perfil gravado antes dos alcances, até a
   API convertê-lo ao iniciar (criado em `0020_permission_reach.sql`; não aparece nas visões, pois é
-  controle interno da conversão).
+  controle interno da conversão). A conversão não toca o Administrador (P.O.) nem os perfis só de
+  leitura dos robôs: se foram gravados antes dos alcances, ficam `false` para sempre, sem efeito.
 - `permission_profile_grants`: uma linha por permissão ligada num perfil: `profile_id`,
   `permission_key` (a chave do catálogo, como `tasks.create`), `reach` (o alcance: `own`, `team`,
   `all` ou `administered`; vazio numa permissão sem alcances e numa gravada antes deles, que

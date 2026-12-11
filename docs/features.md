@@ -25,7 +25,8 @@ A board is a set of columns (stages). Each column has a time behaviour, chosen w
 it does not count time (a Backlog), counts time (Trabalhando, Revisão), pauses it, or marks the
 task as delivered; a delivered column can also be marked aborted ("Abortada": closed, but the work
 was dropped). Tasks move between any two columns by drag or from the card menu, and every move is
-recorded. Play on a task moves it to the board's first counting column and starts its timer.
+recorded. A card is dragged only by someone who may edit that task: for anyone else it is not
+picked up, and the other cards can still be dropped around it. Play on a task moves it to the board's first counting column and starts its timer.
 
 A board can be a **sprint**, with start and end dates. **Gráficos do sprint** draws burndown,
 burnup, scope churn, cumulative flow and cycle time, all computed from the permanent event
@@ -104,7 +105,9 @@ Running timers count only the seconds inside the person's work schedule: play be
 lunch and the time after the shift add no timer seconds, though the play itself is recorded.
 Time added by hand (a day, a duration and a note) counts in full on top of the timers, and each
 day can carry a written justification: one of the company's reasons (**Configurações › Motivos de
-justificativa**), "Outro" or just the details. Days are counted in the company's time zone.
+justificativa**, kept by whoever has that permission), "Outro" or just the details. A saved
+justification keeps the reason's text, so renaming or archiving a reason changes no past day. Days
+are counted in the company's time zone.
 
 Company settings include shared holidays, and each person's editor has individual holidays and
 time off. Both calendars reduce expected hours and stop timer counting on those dates; finished
@@ -196,6 +199,17 @@ board. Delivered and aborted tasks keep their recorded clocks, without play cont
 ## Permission profiles and administrators
 
 Each person has one permission profile (Configurações › Perfis), which decides what they may do.
+Some of its lines also say **how far** they reach: Editar tarefas and Excluir tarefas, "as
+próprias", "da equipe" or "todas"; Atribuir tarefas, "só a si", "sua equipe" or "todos"; Ver horas
+de outros, Editar pessoas and Desativar pessoas, "sua equipe" or "todas"; the board lines
+(Configurar quadros, Etapas, Membros do quadro, Regras do quadro, Excluir quadros), "os que
+administra" or "todos". "Da equipe" and "sua equipe" mean the people who share a team with the
+person, and the person themself; someone in no team reaches only themself. A task is "própria"
+when the person created it or is assigned to it. Being a board's admin gives nothing by itself: the
+profile's line at "os que administra" does, and a company may turn it off. Gestor and Membro start
+with the task lines at "todas" and "todos" and the board lines at "os que administra": what they
+could do before reaches. Nothing is narrowed until someone does it.
+
 A company administrator is a person on the built-in Administrador (P.O.) profile: moving someone
 to another profile takes away everything only administrators see and do, such as every board,
 E-mail, Importar, Erros and Log de atividades, on their very next request. The person's role (Administrador, Gestor, Membro,

@@ -14,9 +14,12 @@ to the last seven days. Presets cover today, yesterday, seven/thirty days, this/
 this/last month, and custom dates. Revisar filtros preserves the generated report's selections.
 Subgroup remains visibly disabled. The unavailable custom-field control is hidden, as requested.
 
-All endpoints require `reports.company`. Without `time.see_others`, only the requesting user's
-entries and justifications contribute. Central visibility checks apply to tasks, projects and
-people. Locked/archived boards remain available for historical reporting. Filters use SQL
+All endpoints require `reports.company` (Relatórios). Whose time they count depends on Ver horas
+de outros (`time.see_others`): without it, only the requesting user's own entries and
+justifications contribute; at "sua equipe", the user and the people who share a team with them;
+at "todas", every person the user sees. The people the filters offer follow the same reach. A bot
+has no team, so at "sua equipe" it reads only its own. Central visibility checks apply to tasks,
+projects and people. Locked/archived boards remain available for historical reporting. Filters use SQL
 before aggregation, including rows beyond the normal list screens' pagination.
 
 ## Timesheet Por Cliente
@@ -174,7 +177,7 @@ the oldest server an installation may run.
 
 ### Who can use it, and what they see
 
-Only profiles with the permission **Relatórios personalizados (SQL)** (`reports.custom`) reach any
+Only profiles with the permission **Relatórios SQL** (`reports.custom`) reach any
 of it; the built-in profiles leave it to Administrador (P.O.), which has every permission. For
 everyone else Criar novo and the custom cards do not show, and every route answers 404, as if the
 feature did not exist. The queries read the `report_*` views as the spreadsheet user, which **sees

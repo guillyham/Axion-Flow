@@ -404,6 +404,22 @@ Migrations run on every start, before the API, and only move forward: take a bac
 API and the worker must run the same revision (Compose builds and restarts both). To roll back,
 restore that backup and check out the previous version.
 
+**Updating to the release with permission reach** (migration `0020_permission_reach.sql`):
+
+- Take the backup first, as above. The migration locks the event history and the permission tables
+  while it rebuilds an index, a few seconds for each million events, and the app waits meanwhile:
+  update at a quiet time.
+- The first start of `api` after it converts the permission profiles, by itself: it logs
+  "permission profiles converted to reaches", with the number of profiles and, in two more lines,
+  how many gained or lost what the two accepted changes describe (profiles that only edited
+  others' tasks now edit their own too, and profiles that adjusted others' hours no longer do;
+  [permissions.md](permissions.md#the-conversion-of-old-profiles)). Each changed profile has an
+  event in Configurações › Log de atividades. A stop in the middle is safe: the next start
+  finishes it.
+- Run the spreadsheet-user command again ([section 6](#6-spreadsheets-optional); `pnpm report-reader`
+  on a development install). The spreadsheet user has no access to the new
+  `report_justification_reasons` view until you do.
+
 A release that changes the search model or index version makes the worker reindex every task by
 itself; stop old workers before replacing a model version ([history-search.md](history-search.md)).
 
