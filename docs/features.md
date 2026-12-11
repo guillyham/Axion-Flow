@@ -345,7 +345,8 @@ the **Editar configurações do quadro** switch), on a board they already see.
 The clock in the top bar, after the bell and the gear, opens **Tarefas recentes**: the last 30
 tasks the person opened, newest first, each once, as Runrun.it's "Atividades recentes" did. Each
 entry shows the task's number, its title as it is today, its board and stage, when it was opened,
-and its type's colour as a bar on the left; a delivered task is dimmed. A click opens the task as
+and its type's colour as a bar on the left; a delivered task is dimmed. The panel is five entries
+high and the rest scroll. A click opens the task as
 every task link does, so **Abrir tarefas em** applies and a task open already is not opened twice.
 ↑ and ↓ walk the entries and Esc closes the panel. **Limpar tudo** empties the list.
 

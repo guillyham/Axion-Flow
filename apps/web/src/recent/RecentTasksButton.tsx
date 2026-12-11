@@ -8,7 +8,15 @@
 import type { RecentTaskResponse } from '@rr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
 import { History } from '../components/icons.js';
@@ -18,6 +26,9 @@ import { useDismiss } from '../components/useDismiss.js';
 import { useScreenPlacement } from '../components/useScreenPlacement.js';
 import { keys } from '../queries.js';
 import { useWhenText } from '../task/useWhenText.js';
+
+/** How many entries show before the list scrolls (owner, 2026-12-11: "5 task for height"). */
+const ENTRIES_SHOWN = 5;
 
 export function RecentTasksButton() {
   const { t } = useTranslation();
@@ -157,6 +168,7 @@ function RecentTaskList({
   onChoose: () => void;
 }) {
   const list = useRef<HTMLUListElement>(null);
+  useHeightOfFirstEntries(list, ENTRIES_SHOWN);
   useEffect(() => {
     const active = document.activeElement;
     const stillHere =
@@ -182,6 +194,32 @@ function RecentTaskList({
       ))}
     </ul>
   );
+}
+
+/**
+ * Makes the list exactly as tall as its first `count` entries, so that many show whole and the
+ * rest scroll. Measured, not a fixed height: a title takes one or two lines, and more at phone
+ * width. Measured again whenever the list's width changes. The panel's own cap (70% of the
+ * window) still applies on short screens.
+ */
+function useHeightOfFirstEntries(list: RefObject<HTMLUListElement | null>, count: number) {
+  useLayoutEffect(() => {
+    const element = list.current;
+    if (element === null) return;
+    const fit = () => {
+      const last = element.children[count - 1];
+      if (element.children.length <= count || !(last instanceof HTMLElement)) {
+        element.style.maxHeight = '';
+        return;
+      }
+      const height = last.getBoundingClientRect().bottom - element.getBoundingClientRect().top;
+      element.style.maxHeight = `${Math.ceil(height)}px`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [list, count]);
 }
 
 function RecentTaskItem({ task, onChoose }: { task: RecentTaskResponse; onChoose: () => void }) {
