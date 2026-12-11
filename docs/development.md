@@ -77,6 +77,7 @@ set `RR_WRITE_REPORTS=true` to save a fresh report (the database-port benchmark 
 | Webhook deliveries                   | `apps/worker/src/webhooks.ts`                                                                                 |
 | Lag log                              | `apps/api/src/performance/`, `apps/web/src/performance/slowLoads.ts`                                          |
 | Search and history answers           | `apps/api/src/search/`, `apps/api/src/routes/ask.ts`                                                          |
+| Questions: the line, the program     | `apps/api/src/questions/` (`pnpm --filter @rr/api start:questions`; unset `RR_QUESTIONS_URL` in development)  |
 | MCP tools                            | `apps/mcp/`                                                                                                   |
 | Importer                             | `apps/api/src/importer/` (synthetic Runrun.it answers in `fixtures/`)                                         |
 | Schema and migrations                | `packages/db/src/schema/`, `packages/db/migrations/` (fresh installs start at `0000_baseline.sql`)            |

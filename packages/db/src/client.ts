@@ -5,13 +5,23 @@ import { Pool, types, type PoolClient } from 'pg';
 import * as schema from './schema/index.js';
 export type Db = NodePgDatabase<typeof schema> & { $client: Pool };
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
-export function createDb(url: string): Db {
+export type DbOptions = {
+  /** Default 8. */
+  maxConnections?: number;
+  /** How long a query waits for a connection; default 10 s. */
+  connectionTimeoutMs?: number;
+  /** PostgreSQL settings of every connection of this pool, such as `statement_timeout`. */
+  settings?: Record<string, string | number>;
+};
+
+export function createDb(url: string, options: DbOptions = {}): Db {
+  const settings = Object.entries({ timezone: 'UTC', ...options.settings });
   const pool = new Pool({
     connectionString: url,
-    max: 8,
+    max: options.maxConnections ?? 8,
     idleTimeoutMillis: 10000,
-    connectionTimeoutMillis: 10000,
-    options: '-c timezone=UTC',
+    connectionTimeoutMillis: options.connectionTimeoutMs ?? 10000,
+    options: settings.map(([name, value]) => `-c ${name}=${value}`).join(' '),
     types: {
       getTypeParser(oid: number, format?: 'text' | 'binary') {
         if (oid === 20 && format !== 'binary')

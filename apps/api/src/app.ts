@@ -6,7 +6,11 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler } from 'fastify-type-provider-zod';
 import { authPlugin } from './auth/plugin.js';
 import { askRoutes } from './routes/ask.js';
+import { createQuestionQueue } from './questions/question-limits.js';
+import { passOnQuestionRoutes } from './questions/pass-on-question.js';
+import { createRemoteEmbedder } from './questions/remote-embedder.js';
 import { createDefaultSignal } from './search/default-signal.js';
+import { createLocalEmbedder } from './search/embedding.js';
 import type { TaskSearchSignal } from './search/task-search-signal.js';
 import { mcpRoutes } from './routes/mcp.js';
 import { integrationRoutes } from './routes/integrations.js';
@@ -127,13 +131,15 @@ declare module 'fastify' {
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await assertServerSupported(deps.db);
 
-  const defaultSearch = deps.taskSearchSignal ? null : await createDefaultSignal(deps.db);
+  const { questionsUrl } = deps.config;
+  const embedder = questionsUrl ? createRemoteEmbedder(questionsUrl) : createLocalEmbedder();
   const routeDeps: RouteDeps = {
     db: deps.db,
     config: deps.config,
     now: deps.now ?? (() => new Date()),
     guards: deps.guards ?? new GuardRegistry(),
-    taskSearchSignal: deps.taskSearchSignal ?? defaultSearch!.signal,
+    taskSearchSignal:
+      deps.taskSearchSignal ?? (await createDefaultSignal(deps.db, embedder)).signal,
   };
 
   const app = Fastify({
@@ -152,7 +158,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
           },
   });
 
-  app.addHook('onClose', async () => defaultSearch?.close());
+  app.addHook('onClose', async () => embedder.close?.());
 
   const lagLog = startLagLog(app, deps);
 
@@ -241,7 +247,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(projectFilesZipRoutes, { ...routeDeps, files, prefix: API_PREFIX });
   await app.register(myProfileRoutes, { ...routeDeps, files, prefix: API_PREFIX });
   await app.register(notificationRoutes, { ...routeDeps, prefix: API_PREFIX });
-  await app.register(askRoutes, { ...routeDeps, prefix: API_PREFIX });
+  if (questionsUrl) {
+    await app.register(passOnQuestionRoutes, { questionsUrl, prefix: API_PREFIX });
+  } else {
+    const questionQueue = createQuestionQueue();
+    await app.register(askRoutes, { ...routeDeps, questionQueue, prefix: API_PREFIX });
+  }
   await app.register(searchRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(errorReportRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(slowLoadRoutes, { ...routeDeps, lagLog, prefix: API_PREFIX });

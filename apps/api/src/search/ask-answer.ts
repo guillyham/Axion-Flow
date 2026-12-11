@@ -275,8 +275,26 @@ async function totalsFor(
   answerTasks: SQL,
 ): Promise<AskResponse['totals']> {
   if (question.measure === 'tasks') return null;
+  return (await measuredTime(db, actor, question, answerTasks)).totals;
+}
+
+function measuredTime(db: Db, actor: Actor, question: ReadQuestion, answerTasks: SQL) {
   const peopleIds = question.filters.people.map((person) => person.id);
   return timeTotals(db, actor, answerTasks, { peopleIds, period: question.filters.period });
+}
+
+/** How many tasks match and, for questions about hours, the hours: one search for both. */
+async function countAndTotals(
+  db: Db,
+  actor: Actor,
+  question: ReadQuestion,
+  answerTasks: SQL,
+): Promise<{ matchCount: number; totals: AskResponse['totals'] }> {
+  if (question.measure === 'tasks') {
+    return { matchCount: await countTasks(db, answerTasks), totals: null };
+  }
+  const { foundCount, totals } = await measuredTime(db, actor, question, answerTasks);
+  return { matchCount: foundCount, totals };
 }
 
 /** Search hits first, then tasks only a person's comment talks about. */
@@ -371,10 +389,7 @@ async function answerQuestion(
   const topic =
     terms.taskNumber === null ? { words: terms.words } : { taskNumber: terms.taskNumber };
   const topicTasks = topicTasksCondition(db, actor, topic);
-  const exact = Promise.all([
-    countTasks(db, topicTasks),
-    totalsFor(db, actor, question, topicTasks),
-  ]);
+  const exact = countAndTotals(db, actor, question, topicTasks);
   // An answer that ends early never reads them; their failure must not go unhandled.
   exact.catch(() => undefined);
   const hits = terms.taskNumber === null ? await questionCandidates(signal, actor, terms) : [];
@@ -402,7 +417,7 @@ async function answerQuestion(
   // Quote only tasks that name the topic: a "similar" task's sentences would answer another question.
   const sources = answerSources(ordered.filter((candidate) => named.includes(candidate)));
   const isQuoted = !byNumber && page.offset === 0;
-  const [matchCount, totals] = await exact;
+  const { matchCount, totals } = await exact;
   return {
     ...empty,
     answerSentences: isQuoted ? await quotedAnswer(sources, question, forms, signal) : [],

@@ -82,13 +82,17 @@ export function scoreSentences(
 
 /** The best sentences: at most three, at most two from one task, no sentence twice. */
 export function chooseSentences(scored: ScoredSentence[]): AskAnswerSentence[] {
+  return bestSentences(scored).map(({ score: _score, order: _order, ...sentence }) => sentence);
+}
+
+function bestSentences(scored: ScoredSentence[]): ScoredSentence[] {
   // Highest score first; on a tie the better-ranked task, then the earlier sentence.
   const ordered = [...scored].sort(
     (first, second) => second.score - first.score || first.order - second.order,
   );
-  const chosen: AskAnswerSentence[] = [];
+  const chosen: ScoredSentence[] = [];
   const perTask = new Map<number, number>();
-  for (const { score: _score, order: _order, ...sentence } of ordered) {
+  for (const sentence of ordered) {
     if (chosen.length === MAX_SENTENCES) break;
     const used = perTask.get(sentence.taskNumber) ?? 0;
     if (used === MAX_PER_TASK) continue;
@@ -97,6 +101,17 @@ export function chooseSentences(scored: ScoredSentence[]): AskAnswerSentence[] {
     chosen.push(sentence);
   }
   return chosen;
+}
+
+/**
+ * The sentences that could be in the answer if each score rose by up to `lift`: the others stay
+ * below the ones chosen now even so.
+ */
+export function withinReach(scored: ScoredSentence[], lift: number): ScoredSentence[] {
+  const chosen = bestSentences(scored);
+  if (chosen.length < MAX_SENTENCES) return scored;
+  const lowestChosen = Math.min(...chosen.map((sentence) => sentence.score));
+  return scored.filter((sentence) => sentence.score + lift >= lowestChosen);
 }
 
 export function answerSentences(

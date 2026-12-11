@@ -35,3 +35,30 @@ test('without a model, or when it fails, the word scores stand', async () => {
   };
   expect(await withMeaningBonus(scored, failing)).toEqual(scored);
 });
+
+test('only sentences the lift could still bring into the answer reach the model', async () => {
+  const asked: string[] = [];
+  const closeness = async (sentences: string[]) => {
+    asked.push(...sentences);
+    return sentences.map((_, index) => index);
+  };
+  const sentence = (text: string, score: number, taskNumber: number) => ({
+    text,
+    highlights: [],
+    taskNumber,
+    commentAuthorName: null,
+    score,
+    order: taskNumber * 1000,
+  });
+  await withMeaningBonus(
+    [
+      sentence('a', 4, 1),
+      sentence('b', 4, 2),
+      sentence('c', 3, 3),
+      sentence('um ponto a menos: ainda pode subir', 2, 4),
+      sentence('dois pontos a menos: nunca entra', 1, 5),
+    ],
+    closeness,
+  );
+  expect(asked).toEqual(['a', 'b', 'c', 'um ponto a menos: ainda pode subir']);
+});

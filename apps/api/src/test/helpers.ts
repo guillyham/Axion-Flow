@@ -27,6 +27,8 @@ export const testConfig: Config = {
   runrunitDir: join(tmpdir(), 'rr-test-runrunit'),
   // No lag log unless a test gives it a folder (buildTestApp).
   lagLogDir: null,
+  // The test app answers questions itself unless a test starts the questions program.
+  questionsUrl: null,
   // A key for tests only (encrypts the SMTP password a test saves); never a real one.
   secretsKey: '0123456789abcdef'.repeat(4),
   previousSecretsKeys: [],
@@ -78,6 +80,8 @@ export async function buildTestApp(
     secretsKey?: string | null;
     /** RR_LAG_LOG_DIR; default none. */
     lagLogDir?: string;
+    /** RR_QUESTIONS_URL; default none. */
+    questionsUrl?: string;
     /** The reporting role's URL, so custom reports can run (REPORT_READER_DATABASE_URL). */
     reportReaderDatabaseUrl?: string;
     /** RR_SMTP_ALLOW_PRIVATE; the tests' default is true (their fake SMTP servers are local). */
@@ -97,6 +101,7 @@ export async function buildTestApp(
     filesDir,
     runrunitDir,
     lagLogDir: opts.lagLogDir ?? null,
+    questionsUrl: opts.questionsUrl ?? null,
     ...(opts.secretsKey === undefined ? {} : { secretsKey: opts.secretsKey }),
     ...(opts.reportReaderDatabaseUrl === undefined
       ? {}

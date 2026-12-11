@@ -155,7 +155,7 @@ test('a typed follow-up is sent with the earlier answer topic and says what it n
   await click('first');
   await click('deeper');
 
-  expect(api.ask).toHaveBeenLastCalledWith('e o cancelamento?', 'nfse', 0);
+  expect(api.ask).toHaveBeenLastCalledWith('e o cancelamento?', 'nfse', 0, expect.any(AbortSignal));
   expect(container.textContent).toContain(
     'ask.within.narrowed {"within":"nfse","added":"cancelamento"}',
   );
@@ -174,7 +174,12 @@ test('"Buscar em todo o histórico" asks the same question without the earlier t
 
   await click('ask.within.everywhere');
 
-  expect(api.ask).toHaveBeenLastCalledWith('e o cancelamento?', undefined, 0);
+  expect(api.ask).toHaveBeenLastCalledWith(
+    'e o cancelamento?',
+    undefined,
+    0,
+    expect.any(AbortSignal),
+  );
 });
 
 test('a follow-up nothing matches says where it looked and shows no guessed tasks', async () => {

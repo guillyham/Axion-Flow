@@ -21,22 +21,25 @@ function hoursOf(seconds: number): number {
   return Math.round((seconds / 3600) * 100) / 100;
 }
 
+/** The hours, and how many tasks they were looked for in: with time on them or not. */
 export async function timeTotals(
   db: Db,
   actor: Actor,
   /** The visible tasks to add up, as a condition over `tasks`. */
   answerTasks: SQL,
   scope: TimeScope,
-): Promise<TimeTotals> {
+): Promise<{ totals: TimeTotals; foundCount: number }> {
   const { period } = scope;
   const seesOthersTime = await actorCan(db, actor, 'time.see_others');
+  // Found once, for the sum and the count: finding them is most of the work. A time entry is
+  // visible when its task is (visibility.ts, visibleTimeEntryIds), and these tasks are.
+  const found = db.$with('found').as(
+    db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(and(eq(tasks.companyId, actor.companyId), visibleTasks(db, actor), answerTasks)),
+  );
   const counted = and(
-    eq(tasks.companyId, actor.companyId),
-    answerTasks,
-    // A time entry is visible when its task is (visibility.ts, visibleTimeEntryIds): checked on
-    // the joined task row. Building every visible entry's id first and hashing it made "quantas
-    // horas?" take 5 s at 80,000 tasks (the scale report, Perguntar).
-    visibleTasks(db, actor),
     scope.peopleIds.length ? inArray(timeEntries.userId, scope.peopleIds) : undefined,
     // The same condition as the time reports (reports/time-scope.ts, allowedEntries).
     seesOthersTime ? undefined : eq(timeEntries.userId, actor.userId ?? ''),
@@ -45,14 +48,16 @@ export async function timeTotals(
   const seconds = sql<number>`coalesce(sum(${timeEntries.durationSeconds}), 0)`.mapWith(Number);
   // One pass over the time: a row per person, and the grand total as the row of no person.
   const rows = await db
+    .with(found)
     .select({
       name: users.name,
       seconds,
-      taskCount: sql<number>`count(distinct ${tasks.id})`.mapWith(Number),
+      taskCount: sql<number>`count(distinct ${timeEntries.taskId})`.mapWith(Number),
       isTotal: sql<boolean>`grouping(${users.id}) = 1`,
+      foundCount: sql<number>`(select count(*) from ${found})`.mapWith(Number),
     })
     .from(timeEntries)
-    .innerJoin(tasks, eq(tasks.id, timeEntries.taskId))
+    .innerJoin(found, eq(found.id, timeEntries.taskId))
     .innerJoin(users, eq(users.id, timeEntries.userId))
     .where(counted)
     .groupBy(sql`grouping sets ((${users.id}, ${users.name}), ())`);
@@ -63,10 +68,11 @@ export async function timeTotals(
       (first, second) => second.seconds - first.seconds || first.name.localeCompare(second.name),
     )
     .slice(0, PEOPLE_MAX);
-  return {
+  const totals = {
     hours: hoursOf(total?.seconds ?? 0),
     taskCount: total?.taskCount ?? 0,
     people: people.map((person) => ({ name: person.name, hours: hoursOf(person.seconds) })),
     isOwnTimeOnly: !seesOthersTime,
   };
+  return { totals, foundCount: total?.foundCount ?? 0 };
 }

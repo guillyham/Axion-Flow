@@ -1,5 +1,5 @@
 # Production with the bundled PostgreSQL: the database runs in Compose next to migrate, api,
-# worker and web, all on one small server (2 CPUs, 4 GB RAM). NOT YET VERIFIED: written on a
+# questions, worker and web, all on one small server (2 CPUs, 6 GB RAM). NOT YET VERIFIED: written on a
 # machine without Docker; deploy it to a test server first (docs/self-hosting.md, "The bundled
 # PostgreSQL").
 #
@@ -8,19 +8,19 @@
 # so every `docker compose` command in the app folder uses both files.
 #
 # An override file rather than a profile of docker-compose.yml, because the bundled database
-# changes the other services too, whatever .env says: migrate, api and worker get URLs that point
+# changes the other services too, whatever .env says: migrate, api, questions and worker get URLs
 # at `db`, production mode and the trial switched off, wait for the runtime grants, and get
-# memory limits that fit everything in 4 GB. A profile can only add services.
+# memory limits that fit everything in 6 GB. A profile can only add services.
 #
 # .env holds RR_DB_ADMIN_PASSWORD, RR_DB_MIGRATOR_PASSWORD and RR_DB_APP_PASSWORD
 # (openssl rand -hex 32), besides what docker-compose.yml needs. The roles and grants are those of
 # docs/deployment.md, made by deploy/postgres/ on the first start.
 #
-# Memory, 4 GB in all: db 1.5 GB (1 GB of it shared_buffers), api 768 MB and worker 1 GB (each
-# holds the local search model; the worker also indexes with it, and at 768 MB an import's
-# indexing held up notifications for minutes, 2026-12-08), web 128 MB, and Caddy 96 MB when
-# install.sh adds it (docker-compose.caddy.yml): 3.5 GB, which leaves the kernel, Docker and SSH
-# about 500 MB.
+# Memory, 6 GB in all: db 1.5 GB (1 GB of it shared_buffers), api 768 MB, questions 1 GB (the
+# local search model), worker 1 GB (it indexes with its own copy of the model, and at 768 MB an
+# import's indexing held up notifications for minutes, 2026-12-08), web 128 MB, and Caddy 96 MB
+# when install.sh adds it (docker-compose.caddy.yml): 4.5 GB, which leaves the kernel, Docker, SSH
+# and the building of new versions about 1.5 GB.
 # A container that reaches its limit is restarted alone.
 # src/docker-compose.regression.test.ts (apps/api) checks these rules.
 
@@ -35,7 +35,7 @@ services:
     # The image of the local trial (pgvector 0.8.7 on PostgreSQL 17), pinned by digest. A new
     # PostgreSQL major version needs a dump and restore, never just a new image here.
     image: pgvector/pgvector:0.8.7-pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
-    # Sized for 4 GB shared with the app (docs/self-hosting.md, "Memory and connections").
+    # Sized for a small server shared with the app (docs/self-hosting.md, "Memory and connections").
     command:
       - postgres
       # Only deploy/postgres/pg_hba.conf: the Compose network, SCRAM passwords.
@@ -44,8 +44,8 @@ services:
       # published on the host.
       - --listen_addresses=*
       - --password_encryption=scram-sha-256
-      # api 8 + 4 for custom reports, worker 8, spreadsheets 10, backups and maintenance: about
-      # 35 at the busiest, so 50 leaves room without the memory 100 would reserve.
+      # api 8 + 4 for custom reports, questions 3, worker 8, spreadsheets 10, backups and
+      # maintenance: about 38 at the busiest, so 50 leaves room without the memory 100 would reserve.
       - --max_connections=50
       - --shared_buffers=1GB
       # The planner's guess of what is cached: shared_buffers plus the page cache this
@@ -159,6 +159,14 @@ services:
       db-grants:
         condition: service_completed_successfully
     mem_limit: 768m
+
+  questions:
+    environment:
+      DATABASE_URL: postgresql://rr:${RR_DB_APP_PASSWORD:?set RR_DB_APP_PASSWORD}@db:5432/rr
+      NODE_ENV: production
+    depends_on:
+      db-grants:
+        condition: service_completed_successfully
 
   worker:
     environment:
