@@ -380,12 +380,13 @@
   color: var(--adaptive-highlight-text) !important;
 }
 
-/* A list starts clearly in from the text around it: its numbers used to touch the left edge (a
-   person's report, 2026-12-11). Room for three digits. Lists inside it step in by less. */
+/* A list starts clearly in from the text around it, as in Runrun.it, which people compare with:
+   its numbers used to touch the left edge (a person's report, 2026-12-11, then "a little more").
+   Each list inside steps in about as far again. */
 .rich-text__content ul,
 .rich-text__content ol {
   margin: 0 0 var(--space-4);
-  padding-left: 38px;
+  padding-left: 46px;
 }
 
 /* The editor puts each list item's text in a paragraph. Items sit as close as the lines of a
@@ -402,7 +403,7 @@
 
 .rich-text__content li > :is(ul, ol) {
   margin: 0;
-  padding-left: 24px;
+  padding-left: 36px;
 }
 
 /* Each level of a nested list has its own marker, as in word processors: 1. / a. / i. for
