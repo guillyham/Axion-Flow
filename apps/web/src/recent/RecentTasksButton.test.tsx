@@ -125,6 +125,7 @@ test('Limpar tudo empties the list', async () => {
   await act(async () => button('Limpar tudo')!.click());
 
   expect(cleared).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(clock());
   await vi.waitFor(async () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));

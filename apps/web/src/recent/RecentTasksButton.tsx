@@ -54,7 +54,10 @@ export function RecentTasksButton() {
           ref={panel.list}
           style={panel.placement}
         >
-          <RecentTasksPanel onChoose={() => setOpen(false)} />
+          <RecentTasksPanel
+            onChoose={() => setOpen(false)}
+            onCleared={() => button.current?.focus()}
+          />
         </div>
       )}
     </div>
@@ -62,7 +65,14 @@ export function RecentTasksButton() {
 }
 
 /** The panel's content, mounted only while it is open: that is when the list is asked for. */
-function RecentTasksPanel({ onChoose }: { onChoose: () => void }) {
+function RecentTasksPanel({
+  onChoose,
+  onCleared,
+}: {
+  onChoose: () => void;
+  /** After Limpar tudo, whose button is then off: focus goes back to the clock. */
+  onCleared: () => void;
+}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   // Forgotten as soon as the panel closes (gcTime 0): the next opening asks again, so nothing old
@@ -75,7 +85,10 @@ function RecentTasksPanel({ onChoose }: { onChoose: () => void }) {
   });
   const clear = useMutation({
     mutationFn: api.clearRecentTasks,
-    onSuccess: () => queryClient.setQueryData<RecentTaskResponse[]>(keys.recentTasks, []),
+    onSuccess: () => {
+      queryClient.setQueryData<RecentTaskResponse[]>(keys.recentTasks, []);
+      onCleared();
+    },
   });
   const items = recent.data ?? [];
 
@@ -133,7 +146,8 @@ function RecentTasksBody({
 
 /**
  * The entries as links. The first takes the focus when the list shows, so the keyboard starts in
- * it; ↑/↓ walk the entries, wrapping at the ends, as the app's menus do.
+ * it, unless the person moved the focus elsewhere while it loaded; ↑/↓ walk the entries, wrapping
+ * at the ends, as the app's menus do.
  */
 function RecentTaskList({
   items,
@@ -144,7 +158,12 @@ function RecentTaskList({
 }) {
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
-    list.current?.querySelector<HTMLAnchorElement>('a')?.focus();
+    const active = document.activeElement;
+    const stillHere =
+      active === null ||
+      active === document.body ||
+      list.current?.closest('.recent-tasks')?.contains(active) === true;
+    if (stillHere) list.current?.querySelector<HTMLAnchorElement>('a')?.focus();
   }, []);
 
   const walk = (event: KeyboardEvent<HTMLUListElement>) => {
@@ -167,6 +186,7 @@ function RecentTaskList({
 
 function RecentTaskItem({ task, onChoose }: { task: RecentTaskResponse; onChoose: () => void }) {
   const { t } = useTranslation();
+  // "hoje às 10:12", as comments write their time: the same words for when it was opened.
   const when = useWhenText('comment');
   const classNames = ['recent-task'];
   if (task.isDelivered) classNames.push('recent-task--delivered');

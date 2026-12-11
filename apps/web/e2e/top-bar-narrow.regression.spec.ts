@@ -15,7 +15,7 @@ async function searchSitsBetweenTheSectionsAndTheButtons(page: Page) {
   const nav = page.getByRole('navigation', { name: 'Principal' });
   const lastSection = await box(nav.getByRole('link', { name: 'Eu' }));
   const search = await box(page.locator('.search-everything'));
-  // Nova tarefa, the bell, the gear, the theme and the account menu.
+  // Nova tarefa, the bell, the gear, Tarefas recentes and the account menu.
   const buttonsOnTheRight = await box(page.locator('.topbar__end'));
 
   expect(search.x).toBeGreaterThanOrEqual(lastSection.x + lastSection.width);

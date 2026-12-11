@@ -387,6 +387,7 @@ test('all tables are present and instants use millisecond timestamptz', async ()
     'project_viewer_teams',
     'project_viewers',
     'projects',
+    'recent_tasks',
     'required_attachment_extensions',
     'sessions',
     'sprint_participants',

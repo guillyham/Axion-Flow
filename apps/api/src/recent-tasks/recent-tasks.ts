@@ -11,7 +11,7 @@
 // task shows and ignores the answer, and a failure here is logged and swallowed.
 import { boards, boardStages, recentTasks, tasks, taskTypes, visibleTasks, type Db } from '@rr/db';
 import { RECENT_TASKS_KEPT, type Actor, type RecentTaskResponse } from '@rr/shared';
-import { and, desc, eq, notInArray, sql } from 'drizzle-orm';
+import { and, desc, eq, lt, sql } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
 
 /** The person behind the actor, or null for bots' tokens, service tokens and our own code. */
@@ -58,12 +58,16 @@ export async function recordTaskOpened(
           // Two openings that arrive out of order keep the later time.
           set: { openedAt: sql`greatest(${recentTasks.openedAt}, excluded.opened_at)` },
         });
+      // By time, not by "not among the newest ids": two openings at once each read the list as it
+      // was, and a task the other one just reopened would look old to an id list and be deleted.
+      // Compared by time, PostgreSQL rechecks a row the other one changed with its new opened_at,
+      // so a task just reopened is never trimmed. Equal times at the edge may keep one extra row.
       await tx
         .delete(recentTasks)
         .where(
           and(
             eq(recentTasks.userId, userId),
-            notInArray(recentTasks.taskId, newestTaskIds(tx, userId)),
+            lt(recentTasks.openedAt, sql`(${oldestKeptTime(tx, userId)})`),
           ),
         );
     });
@@ -72,14 +76,18 @@ export async function recordTaskOpened(
   }
 }
 
-/** The task ids of the person's newest `RECENT_TASKS_KEPT` rows, as a subquery. */
-function newestTaskIds(db: Pick<Db, 'select'>, userId: string) {
+/**
+ * When the person opened the oldest task their list keeps (the `RECENT_TASKS_KEPT`th newest), as a
+ * subquery; null while the list is shorter, so nothing is older.
+ */
+function oldestKeptTime(db: Pick<Db, 'select'>, userId: string) {
   return db
-    .select({ taskId: recentTasks.taskId })
+    .select({ openedAt: recentTasks.openedAt })
     .from(recentTasks)
     .where(eq(recentTasks.userId, userId))
     .orderBy(desc(recentTasks.openedAt))
-    .limit(RECENT_TASKS_KEPT);
+    .offset(RECENT_TASKS_KEPT - 1)
+    .limit(1);
 }
 
 /**
