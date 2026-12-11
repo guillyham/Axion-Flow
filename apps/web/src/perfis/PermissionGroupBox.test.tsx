@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 // One group of Perfis: a line per permission (its name, its switch and, only while it is on, how
-// far it reaches), and the group's note. What the editor may not give is there but disabled, with
+// far it reaches), the (?) that says what it allows, and the group's note. What the editor may not give is there but disabled, with
 // the reason.
-import type { PermissionHolder, PermissionKey } from '@rr/shared';
+import { REACHES, type PermissionHolder, type PermissionKey } from '@rr/shared';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, expect, it } from 'vitest';
-import '../i18n/index.js';
-import { PERMISSION_GROUPS } from './catalogue.js';
+import i18n from '../i18n/index.js';
+import { PERMISSION_GROUPS, permissionKeys, reachText } from './catalogue.js';
 import { PermissionGroupBox } from './PermissionGroupBox.js';
 import type { ProfileDraft } from './profileDraft.js';
 import type { PermissionProfile } from './profiles.js';
@@ -77,6 +77,24 @@ it('each line has its name and switch, in the menu’s order and words', () => {
     'Mover em quadros dos quais não participa',
     'Mover sem cumprir os requisitos',
   ]);
+});
+
+/** What the (?) of a line says, as its button's description. */
+const helpOf = (name: string) => {
+  const button = container.querySelector(`button[aria-label="Ajuda: ${name}"]`)!;
+  return document.getElementById(button.getAttribute('aria-describedby')!)!.textContent;
+};
+
+it.each(permissionKeys())('%s: its (?) says what it allows, and what each reach means', (key) => {
+  show(PERMISSION_GROUPS.find((group) => group.permissions.includes(key))!.key);
+  const help = helpOf(i18n.t(`perfis.permissions.${key}`));
+
+  expect(i18n.exists(`perfis.help.${key}`)).toBe(true);
+  expect(help).toContain(i18n.t(`perfis.help.${key}`));
+  // In the words of the reach's own menu, so the two can be read together.
+  const words = (REACHES[key] ?? []).map((reach) => reachText(i18n.t, key, reach).toLowerCase());
+  for (const word of words) expect(help.toLowerCase()).toContain(`“${word}”`);
+  expect(help.includes('“')).toBe(words.length > 0);
 });
 
 it('the reach shows only while the switch is on, and never on a line without one', () => {

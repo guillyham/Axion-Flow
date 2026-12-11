@@ -100,6 +100,11 @@ test('Administrador (P.O.) has every switch on and cannot be changed', async ({ 
   const editor = tab.getByRole('region', { name: 'Perfil Administrador (P.O.)' });
   await expect(editor.getByText('Fixo: tem todas as permissões')).toBeVisible();
   const switches = editor.getByRole('switch');
+  // Each line's (?) says what it allows, and what its reaches mean.
+  await editor.getByRole('button', { name: 'Ajuda: Excluir quadros' }).hover();
+  await expect(editor.getByRole('tooltip')).toHaveText(
+    /^Apagar um quadro\. Só funciona com o quadro vazio.*“Os que administra”: só os quadros que/s,
+  );
   // One per key of the catalogue.
   await expect(switches).toHaveCount(permissionKeyList.length);
   // How far each reaches shows too, at its widest, and cannot be changed either.

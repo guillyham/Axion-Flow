@@ -2319,6 +2319,59 @@
         "webhooks": "Webhooks"
       }
     },
+    "help": {
+      "boards": {
+        "create": "Criar quadros novos. Quem cria um quadro já começa como administrador dele.",
+        "edit_settings": "Mudar o nome e as datas do quadro, os participantes e a capacidade do sprint, e abrir o quadro para equipes.",
+        "edit_stages": "Criar, mudar, mover e apagar as colunas do quadro.",
+        "manage_members": "Colocar e tirar pessoas do quadro e escolher quem o administra.",
+        "manage_rules": "Criar e mudar as automações do quadro, o que cada coluna exige e as tarefas em cadeia, e copiar as regras de outro quadro.",
+        "archive": "Apagar um quadro. Só funciona com o quadro vazio: as tarefas precisam ser movidas ou apagadas antes."
+      },
+      "tasks": {
+        "create": "Criar tarefas novas, criar uma tarefa a partir de outra e criar a tarefa seguinte.",
+        "edit": "Mudar os campos, mover, entregar, anexar arquivos e comentar.",
+        "assign": "Colocar e tirar os alocados de uma tarefa. Numa tarefa que já existe, precisa também de Editar tarefas.",
+        "delete": "Apagar tarefas. As horas registradas nelas, de qualquer pessoa, são apagadas junto.",
+        "reopen": "Mover de volta uma tarefa já entregue. Só vale para quem está alocado nela; administradores não precisam estar.",
+        "move_outside_membership": "Mover tarefas num quadro que a pessoa só vê porque está aberto para uma equipe dela, sem estar entre as pessoas do quadro. Quem está no quadro move sempre.",
+        "move_without_requirements": "Mover uma tarefa mesmo sem o que a coluna exige, como um anexo. A pessoa confirma, e isso fica no histórico."
+      },
+      "time": {
+        "adjust_own": "Adicionar, mudar e remover as próprias horas, de hoje ou de qualquer dia passado.",
+        "see_others": "Ver as horas de outras pessoas em Relatórios, nos totais da busca e pela API. O tempo mostrado nas tarefas e nos quadros não depende desta permissão.",
+        "justify_days": "Justificar os próprios dias em Eu › Ajustar › Justificar o dia."
+      },
+      "people": {
+        "invite": "Adicionar pessoas novas como Membro ou Convidado. Para escolher outro perfil, precisa também de Vincular perfis.",
+        "edit": "Mudar o nome, o e-mail, as equipes, a jornada, as folgas e os feriados de outras pessoas.",
+        "deactivate": "Desativar e reativar outras pessoas. O último administrador não pode ser desativado.",
+        "bind_profiles": "Escolher o perfil de outras pessoas. O de Administrador, só um administrador pode dar.",
+        "manage_profiles": "Criar, mudar e apagar perfis. Ninguém liga o que o próprio perfil não tem, nem muda o próprio perfil."
+      },
+      "lists": {
+        "task_types": "Criar e mudar os tipos de tarefa da empresa.",
+        "tags": "Criar e mudar as tags da empresa. Para pôr uma tag que já existe numa tarefa, basta Editar tarefas.",
+        "teams": "Criar, mudar e apagar equipes, e escolher quem faz parte. Quem tem alguma permissão só para a própria equipe não coloca ninguém nas equipes de que participa.",
+        "clients_and_projects": "Criar e mudar clientes e projetos, e escolher quem vê cada projeto.",
+        "justification_reasons": "Criar, renomear, ordenar e arquivar os motivos que todos escolhem em Justificar o dia.",
+        "schedules_and_calendar": "Mudar os feriados da empresa e a jornada, as folgas e os feriados de qualquer pessoa."
+      },
+      "reports": {
+        "company": "Abrir Relatórios e exportar. Mostra as horas das pessoas que Ver horas de outros alcança.",
+        "custom": "Escrever consultas SQL sobre os dados da empresa inteira, mesmo os que a pessoa não vê no resto do sistema."
+      },
+      "integrations": {
+        "api_tokens": "Criar e remover bots, que leem os dados pela API. A credencial de cada um aparece uma única vez.",
+        "webhooks": "Criar e mudar webhooks, que avisam outros sistemas do que acontece aqui, e ver as entregas."
+      }
+    },
+    "reachHelp": {
+      "boards": "“Os que administra”: só os quadros que a pessoa administra. “Todos”: todos os quadros que ela vê.",
+      "tasks": "“As próprias”: as que a pessoa criou ou em que está alocada. “Da equipe”: também as que um colega de equipe criou ou em que está alocado. “Todas”: todas as que ela vê.",
+      "assign": "“Só a si”: só ela mesma. “Sua equipe”: também os colegas de equipe. “Todos”: qualquer pessoa do quadro.",
+      "people": "“Sua equipe”: só quem está em alguma equipe com a pessoa. “Todas”: qualquer pessoa."
+    },
     "reachOf": "Alcance de {{permission}}",
     "reach": {
       "boards": {

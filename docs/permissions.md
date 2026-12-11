@@ -193,6 +193,8 @@ Defaults, in a new company: **G** Gestor, **M** Membro, **C** Convidado (`DEFAUL
 such, as the conversion stores them. Administrador has every switch, always.
 
 The "Perfis" column is the line's name on the Perfis screen, in `apps/web/src/i18n/pt-BR.json`.
+The (?) beside the name says what the line allows and what its reaches mean (`perfis.help` and
+`perfis.reachHelp` in the same file): change it whenever what a switch allows changes here.
 The commands named are the ones that ask for the switch.
 
 Live events are filtered by visibility for every recipient (`relay.ts`), and a reach decides

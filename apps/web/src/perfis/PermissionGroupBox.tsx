@@ -1,13 +1,14 @@
 // One group of permissions in a profile: its name and "N de M", "Ligar todas" or "Desligar todas",
-// one line per permission and, in some groups, a note. A line is the permission's name, its switch
-// and, only while it is on, how far it reaches (menu approved by the owner, 2026-12-10); a changed
-// one is marked "alterado" until saved. What the editor may not give (editorCeiling.ts) shows
+// one line per permission and, in some groups, a note. A line is the permission's name, a (?) that
+// says what it allows (owner, 2026-12-11), its switch and, only while it is on, how far it reaches
+// (menu approved by the owner, 2026-12-10); a changed one is marked "alterado" until saved. What the editor may not give (editorCeiling.ts) shows
 // disabled, with the reason.
 import { REACHES, type PermissionHolder, type PermissionKey } from '@rr/shared';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { HelpTip } from '../components/HelpTip.js';
 import { SelectField } from '../components/SelectField.js';
-import { reachText, type PermissionGroup } from './catalogue.js';
+import { helpText, reachText, type PermissionGroup } from './catalogue.js';
 import { mayGiveReach, mayTurnOn } from './editorCeiling.js';
 import {
   isChanged,
@@ -94,6 +95,7 @@ function PermissionLine({
       <div className="perfis-line__text">
         <div className="perfis-line__label">
           {label}
+          <HelpTip field={label} text={helpText(t, permission)} />
           {changed && <span className="perfis-line__changed">{t('perfis.changed')}</span>}
         </div>
         {isBeyondEditor && (

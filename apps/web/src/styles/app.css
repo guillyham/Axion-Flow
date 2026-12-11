@@ -849,6 +849,8 @@ textarea.input {
 
 .help-tip__text {
   display: block;
+  /* A text of two parts keeps them on lines of their own. */
+  white-space: pre-line;
   max-width: 260px;
 }
 

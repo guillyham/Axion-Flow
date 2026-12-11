@@ -292,6 +292,9 @@
 }
 
 .perfis-line__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   font-size: 13.5px;
   color: var(--color-text-muted);
 }
@@ -300,8 +303,21 @@
   color: var(--color-text);
 }
 
+/* The (?) of a line: outlined like the one beside the title (.settings-help__button), because a
+   column of thirty filled ones drew the eye before the names did. */
+.perfis-line .help-tip__button {
+  border: 1px solid var(--color-input-edge);
+  background: transparent;
+  color: var(--color-text-muted);
+  line-height: 14px;
+}
+
+.perfis-line .help-tip[data-open] .help-tip__button {
+  border-color: var(--color-text-muted);
+  color: var(--color-text);
+}
+
 .perfis-line__changed {
-  margin-left: var(--space-3);
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
   color: var(--color-warning);
