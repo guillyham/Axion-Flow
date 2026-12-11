@@ -1,5 +1,5 @@
-// Regression (a person's report, 2026-12-11): the numbers of a list in a description touched the
-// left edge of the text. A first-level list starts clearly in from the paragraphs around it, in
+// Regression (a person's report, 2026-12-11, then "a little more", with Runrun.it's spacing as the
+// example): the numbers of a list in a description touched the left edge of the text. A first-level list starts clearly in from the paragraphs around it, in
 // reading and in editing alike, and a list inside it goes in further.
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator } from '@playwright/test';
@@ -31,9 +31,9 @@ test('a first-level list starts well in from the text, reading and editing', asy
     const numbered = await leftOf(description.getByText('Recuperar o valor'));
     const nested = await leftOf(description.getByText('Identificar o período'));
     const bullet = await leftOf(description.getByText('Um marcador'));
-    expect(numbered - paragraph).toBeGreaterThanOrEqual(36);
+    expect(numbered - paragraph).toBeGreaterThanOrEqual(44);
     expect(bullet).toBeCloseTo(numbered, 0);
-    expect(nested - numbered).toBeGreaterThanOrEqual(22);
+    expect(nested - numbered).toBeGreaterThanOrEqual(34);
   };
   await expectIndented();
   for (const theme of ['dark', 'light'] as const) {
