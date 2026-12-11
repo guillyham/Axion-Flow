@@ -59,6 +59,8 @@ test('a rule created, changed and deleted reaches the board’s existing tasks',
   ownTypeId = (await postJson<{ id: string }>(page, '/api/v1/task-types', { name: typeName })).id;
   const testing = await typeId(page, 'Testar funcionalidade');
   const board = await postJson<{ id: string }>(page, '/api/v1/boards', { name: `Quadro ${label}` });
+  const done = { name: 'Entregue', timeBehaviour: 'done' };
+  await postJson(page, `/api/v1/boards/${board.id}/stages`, done);
   const newTask = (title: string) =>
     postTask<Task>(page, { boardId: board.id, title, typeId: ownTypeId });
   const follower = await newTask('Segue o quadro');
@@ -83,10 +85,10 @@ test('a rule created, changed and deleted reaches the board’s existing tasks',
 
   // Changed: only the task that follows the rule gets the new step.
   rules = await openRules(page, board.id);
-  await rules.getByRole('button', { name: 'Adicionar tarefa seguinte' }).click();
-  await pickIn(rules, 'Tipo da tarefa seguinte 2', 'Testar funcionalidade');
-  await save(rules);
-  await expect(rules.getByRole('status')).toHaveText('Regra salva: 1 tarefa muda com ela');
+  await rule.getByRole('button', { name: 'Adicionar tarefa seguinte' }).click();
+  await pickIn(rule, 'Tipo da tarefa seguinte 2', 'Testar funcionalidade');
+  await save(rule);
+  await expect(rule.getByRole('status')).toHaveText('Regra salva: 1 tarefa muda com ela');
   for (const theme of ['dark', 'light'] as const) {
     await page.evaluate(
       (value) => document.documentElement.setAttribute('data-theme', value),
@@ -113,13 +115,16 @@ test('a rule created, changed and deleted reaches the board’s existing tasks',
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(stepNames(page)).toHaveCount(2);
+    await page.getByRole('tab', { name: 'Registro' }).click();
+    await log.getByRole('button', { name: 'Lista' }).click();
+    await expect(log).toContainText('salvou a regra');
     await page.screenshot({ path: screenshot(`task-${theme}`), fullPage: true });
   }
 
   // Deleted: its steps go away, the task's own stay.
   rules = await openRules(page, board.id);
-  await rules.getByRole('button', { name: 'Apagar', exact: true }).click();
-  await expect(rules.getByRole('status')).toHaveText(
+  await rule.getByRole('button', { name: 'Apagar', exact: true }).click();
+  await expect(draft.getByRole('status')).toHaveText(
     'Regra apagada: 1 tarefa fica sem as etapas dela',
   );
   const chainOf = async (task: Task) =>
