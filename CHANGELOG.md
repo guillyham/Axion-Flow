@@ -19,7 +19,8 @@
   worker starts after it; without Docker, start them in that order. **Once this version has
   started, going back means restoring the backup:** the previous version ignores reaches and no
   longer finds its task switches, so never run the two on the same database, side by side or one
-  after the other. If that happened, the next start logs an error naming the profiles it saved.
+  after the other. If that happened, the next start logs an error naming the profiles that hold old
+  switches again; check the others in Perfis too.
   What to check after updating, and how to mend it without going back:
   [self-hosting.md](docs/self-hosting.md#updating-to-the-release-with-permission-reach). Run
   `pnpm report-reader` (or its Docker form, [self-hosting.md](docs/self-hosting.md#6-spreadsheets-optional))

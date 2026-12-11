@@ -181,8 +181,10 @@ ignores reaches (a board line at "os que administra" reads as every board) and n
 task switches it knows. Going back is restoring the backup taken before the update, and the two
 versions never run side by side
 ([self-hosting.md](self-hosting.md#updating-to-the-release-with-permission-reach)). If an older API
-wrote to a converted database, the next start logs an error with the names of the profiles it saved
-and the old switches they hold (`maintenance/replaced-permission-keys.ts`).
+wrote to a converted database, the next start logs an error with the names of the profiles that hold
+old switches again (`maintenance/replaced-permission-keys.ts`). It cannot tell a profile the older
+API saved without any of them: that one lost its reaches (it reads as the widest) and the switches
+the older API did not know, so every profile needs a look in Perfis.
 
 ## Inventory
 
@@ -278,7 +280,7 @@ the last one (bots and the setup account do not count).
 every board and project the team opens, and puts their tasks, hours and account within reach of
 whoever in the team holds a switch at "da equipe". So an administrator may put anybody anywhere;
 nobody else puts themself in a team; anybody else needs to administer every board the team opens
-and see every project it opens. And whoever holds **any** switch at "da equipe" or "sua equipe"
+and, if it opens any project, to hold Clientes e projetos. And whoever holds **any** switch at "da equipe" or "sua equipe"
 puts nobody in a team they are in themself: 403 `team_widens_own_reach` (owner, 2026-12-10), since
 that would widen their own reach. The same rule applies to teams chosen in Usuários, when inviting
 or editing. Taking someone out of a team needs only Equipes, and so does renaming, archiving or

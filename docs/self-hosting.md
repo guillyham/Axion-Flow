@@ -443,7 +443,8 @@ The release whose migration is `0020_permission_reach.sql`. What changes for peo
    edited only others' tasks now edit their own too; profiles that adjusted others' hours no longer
    do). Each changed profile has an event in Configurações › Log de atividades, with what it held
    before and after. There is no error line "permission profiles saved by an older version…": that
-   one means an old API wrote to the database after the conversion.
+   one means an old API wrote to the database after the conversion. It names only the profiles that
+   hold old switches again, so if an old API did run, check every profile in Perfis.
 2. No profile is left to convert. This reads each profile, how many people are on it, whether it was
    converted, and its switches with their reaches; no line may say `NO`. On the bundled PostgreSQL,
    open `docker compose exec --user postgres db psql --dbname=rr` and paste it:
