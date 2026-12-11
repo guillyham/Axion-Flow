@@ -420,7 +420,7 @@ test('Excluir at "da equipe": nobody is added to one’s own team, in Equipes no
 }) => {
   await logIn(page, seed.userA);
   const person = await newMember(page, 'equipe-propria', 'Iara Equipe');
-  const colleague = await newMember(page, 'de-fora', 'Joel Fora');
+  await newMember(page, 'de-fora', 'Joel Fora');
   const profile = await postJson<Profile>(page, '/api/v1/permission-profiles', {
     name: `Cuida de equipes ${runId}`,
     grants: ['lists.teams', 'people.invite', 'people.edit', 'tasks.edit', 'tasks.delete'],
