@@ -14,11 +14,12 @@ import type {
   UserResponse,
 } from '@rr/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { api } from '../api.js';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { api, type Me } from '../api.js';
 import '../i18n/index.js';
+import { keys } from '../queries.js';
 import { NewTaskDialog } from './NewTaskDialog.js';
 
 vi.mock('../api.js', () => ({
@@ -41,6 +42,7 @@ vi.mock('../api.js', () => ({
     addTaskFollower: vi.fn(),
     uploadAttachment: vi.fn(),
     updateTask: vi.fn(),
+    task: vi.fn(),
   },
 }));
 
@@ -376,6 +378,104 @@ test('the form starts only with the people one may assign', async () => {
   const alocados = container.querySelector('.assignees-field')!;
   expect(alocados.textContent).toContain('Você');
   expect(alocados.textContent).not.toContain('Rafael');
+});
+
+// With Atribuir tarefas off the server refuses a new task that names anybody, and the form has no
+// way to take a person off: whoever it already had must leave it, and what it sends.
+describe('with Atribuir tarefas off', () => {
+  const meWith = (permissions: string[]) =>
+    ({
+      id: rafael.id,
+      name: rafael.name,
+      profile: { isAdministrator: false, permissions, reaches: {} },
+    }) as unknown as Me;
+
+  async function render(dialog: ReactNode) {
+    await act(async () => {
+      root.render(<QueryClientProvider client={client}>{dialog}</QueryClientProvider>);
+    });
+    await settle();
+  }
+
+  const createButton = () =>
+    [...container.querySelectorAll('button')].find((each) => each.textContent === 'Criar tarefa')!;
+  const bodySent = () => vi.mocked(api.createTask).mock.calls[0]![0];
+
+  test('a form opened with a person and no board creates the task without them', async () => {
+    vi.mocked(api.me).mockResolvedValue(meWith(['tasks.create']));
+    await render(
+      <NewTaskDialog
+        preset={{ boardId: null, assigneeIds: [ana.id] }}
+        onClose={() => {}}
+        onCreated={onCreated}
+      />,
+    );
+    await click(container.querySelector('.new-task__where button')!);
+    const sprint = [...document.querySelectorAll('[role="option"]')].find((option) =>
+      option.textContent?.includes('Sprint 161'),
+    )!;
+    await click(sprint);
+    await type_(byLabel<HTMLInputElement>('Título da tarefa'), 'Cadastro de descontos');
+    await chooseType('Reunião');
+    await chooseProject('Portal');
+
+    expect(container.querySelector('.assignees-field')!.textContent).not.toContain('Ana');
+    await click(createButton());
+    expect(bodySent()).toMatchObject({ boardId: SPRINT, assigneeIds: [] });
+  });
+
+  test('the switch going off while the form is open takes the people out, the steps’ too', async () => {
+    vi.mocked(api.me).mockResolvedValue(meWith(['tasks.create', 'tasks.assign']));
+    await open(undefined, [ana.id]);
+    await type_(byLabel<HTMLInputElement>('Título da tarefa'), 'Cadastro de descontos');
+    await chooseType('Implementação');
+    await chooseProject('Portal');
+    await click(byLabel('Seguir a automação'));
+    await click(byLabel('Quem faz Revisar o código: ninguém ainda'));
+    const anaOption = [...container.querySelectorAll('.flow-person__menu label')].find((label) =>
+      label.textContent?.endsWith(ana.name),
+    )!;
+    await click(anaOption.querySelector('input')!);
+    expect(container.querySelector('.flow')!.textContent).toContain('Ana');
+
+    // What a `permissions_changed` refresh writes (permissions/refresh.ts).
+    await act(async () => {
+      client.setQueryData(keys.me, meWith(['tasks.create']));
+    });
+    await settle();
+
+    expect(container.querySelector('.flow')!.textContent).not.toContain('Ana');
+    await click(createButton());
+    expect(bodySent()).toMatchObject({
+      title: 'Cadastro de descontos',
+      assigneeIds: [],
+      followupDetails: [
+        { typeId: review.id, maxDurationMinutes: 60 },
+        { typeId: testing.id, maxDurationMinutes: null },
+      ],
+    });
+    expect(JSON.stringify(bodySent())).not.toContain(ana.id);
+  });
+
+  test('"Criar a partir desta" starts without the people of the task it copies', async () => {
+    vi.mocked(api.me).mockResolvedValue(meWith(['tasks.create']));
+    // The server's answer for a board whose people cannot be read: nobody is known to be refused.
+    vi.mocked(api.boardPeople).mockRejectedValue(new Error('not_found'));
+    vi.mocked(api.task).mockResolvedValue({
+      number: 7,
+      boardId: SPRINT,
+      title: 'Cadastro de descontos',
+      typeId: web.id,
+      projectId: portal.id,
+      description: null,
+      assignees: [ana],
+    } as never);
+    await render(<NewTaskDialog prefillFrom={7} onClose={() => {}} onCreated={onCreated} />);
+
+    expect(container.querySelector('.assignees-field')!.textContent).not.toContain('Ana');
+    await click(createButton());
+    expect(bodySent()).toMatchObject({ createdFromNumber: 7, assigneeIds: [] });
+  });
 });
 
 // Opening Alocados reads the board's people; the form waits for them only before it shows.

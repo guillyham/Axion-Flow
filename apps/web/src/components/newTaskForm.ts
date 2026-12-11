@@ -168,6 +168,18 @@ export function nextForm(saved: NewTaskForm): NewTaskForm {
   };
 }
 
+/**
+ * The form with nobody on the task nor on its steps, for someone whose Atribuir tarefas is off: the
+ * server refuses a new task that names anybody, and the form gives them no way to take people off.
+ */
+export function withoutPeople(form: NewTaskForm): NewTaskForm {
+  const details = Object.entries(form.followupDetails).map(([typeId, detail]) => [
+    typeId,
+    { ...detail, plannedAssigneeId: null },
+  ]);
+  return { ...form, assigneeIds: [], followupDetails: Object.fromEntries(details) };
+}
+
 /** The `POST /tasks` body; `createdFromNumber` links it to the task it was made from. */
 export function createBody(
   form: NewTaskForm,

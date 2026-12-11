@@ -44,6 +44,7 @@ import {
   formFromTask,
   nextForm,
   withBoard,
+  withoutPeople,
   withStage,
   withType,
   type NewTaskForm,
@@ -139,7 +140,9 @@ function NewTaskFormDialog({
   const { t } = useTranslation();
   const modal = useModal(onClose);
   const titleInput = useRef<HTMLInputElement>(null);
-  const [form, setForm] = useState(start);
+  const [filled, setForm] = useState(start);
+  // Asked at every render: the switch may go off while the form is open.
+  const form = useAssignReach() === 'none' ? withoutPeople(filled) : filled;
   const flow = useBoardFlow(form.boardId);
   const followable = useQuery({ ...followablePeopleQuery, enabled: form.followerIds.length > 0 });
   const [files, setFiles] = useState<File[]>([]);
