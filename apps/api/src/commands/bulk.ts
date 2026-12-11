@@ -26,7 +26,8 @@ import { moveTask, projectIdFor, typeIdFor, updateTask, type TaskRow } from './t
 
 /**
  * Applies `action` to each task in `numbers`, in that order, and says what happened to each.
- * Throws, before changing anything, `forbidden` for an actor who may not write tasks, and what
+ * Throws, before changing anything, `forbidden` for an actor who may edit no task (to delete: who
+ * may delete none, as the single action asks), and what
  * `checkTarget` throws. An error that is not an `AppError` (a bug, the database gone) stops the
  * request there: the tasks already done stay done.
  */
@@ -38,9 +39,9 @@ export async function applyBulkAction(
   guards?: GuardRegistry,
 ): Promise<BulkTaskResponse> {
   // Each task is checked again by its own command, with the reach the actor has on it: the ones
-  // out of reach are refused one by one. This refuses at once someone who may write no task at all.
-  await assertCanSomewhere(db, ctx.actor, 'tasks.edit');
-  if (action.kind === 'delete') await assertCanSomewhere(db, ctx.actor, 'tasks.delete');
+  // out of reach are refused one by one. This refuses at once someone who may do it on no task.
+  const permission = action.kind === 'delete' ? 'tasks.delete' : 'tasks.edit';
+  await assertCanSomewhere(db, ctx.actor, permission);
   await checkTarget(db, ctx, action);
 
   const response: BulkTaskResponse = {

@@ -488,9 +488,17 @@ test('a board one does not see stays a 404 as the place to move to', async () =>
   expect(res.status).toBe(404);
 });
 
-test('organizing a column asks Editar tarefas, as moving its cards does', async () => {
+// The order and "Automático" are the whole board's, so a person who edits only some of its tasks
+// does not set them (review of 2026-12-11: at "as próprias", an empty column was enough to).
+test('organizing a column asks Editar tarefas at todas: it sets the order of everybody’s cards', async () => {
   const organize = () =>
     call(probeCookie, 'POST', `/stages/${workingId}/organize`, { order: ['urgent'] });
+  for (const reach of ['own', 'team'] as const) {
+    await grantProbe(['tasks.edit'], { 'tasks.edit': reach });
+    const narrow = await organize();
+    expect(narrow.status, JSON.stringify(narrow.body)).toBe(403);
+    expect(narrow.body.error.details).toEqual({ permission: 'tasks.edit', reach });
+  }
   await grantProbe(allBut('tasks.edit'));
   const refused = await organize();
   expect(refused.status, JSON.stringify(refused.body)).toBe(403);
@@ -586,6 +594,68 @@ describe('task reaches × whose task it is', () => {
       expect(res.status, JSON.stringify(res.body)).toBe(403);
       expect(res.body.error.details).toEqual({ permission });
     });
+  });
+
+  // Regression (review of 2026-12-11): the command asked Editar tarefas of the task before Excluir
+  // tarefas, so a wide Excluir stopped where a narrow Editar did, while the screen offered Excluir.
+  describe.each([
+    ['as próprias', { 'tasks.edit': 'own' }],
+    ['da equipe', { 'tasks.edit': 'team' }],
+  ] as const)('Excluir at todas with Editar at %s', (_words, reaches) => {
+    test('deletes someone else’s task, alone and in bulk, and is told so', async () => {
+      await grantProbe(permissionKeyList, reaches);
+      const alone = await taskOf('other');
+      const inBulk = await taskOf('other');
+
+      const told = await call(probeCookie, 'GET', `/tasks/${alone}`);
+      expect(told.body).toMatchObject({ canEdit: false, canDelete: true });
+
+      const deleted = await call(probeCookie, 'DELETE', `/tasks/${alone}`);
+      expect(deleted.status, JSON.stringify(deleted.body)).toBe(204);
+      const bulk = await call(probeCookie, 'POST', '/tasks/bulk', {
+        numbers: [inBulk],
+        action: { kind: 'delete' },
+      });
+      expect(bulk.body).toMatchObject({ changed: [inBulk], refused: [] });
+    });
+
+    test('still edits only within Editar', async () => {
+      await grantProbe(permissionKeyList, reaches);
+      const { method, path, payload } = requests['tasks.edit'](await taskOf('other'));
+
+      const res = await call(probeCookie, method, path, payload);
+
+      expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(res.body.error.details).toEqual({
+        permission: 'tasks.edit',
+        reach: reaches['tasks.edit'],
+      });
+    });
+  });
+
+  test('Excluir with Editar off: deletes, alone and in bulk, and edits nothing', async () => {
+    await grantProbe(allBut('tasks.edit'));
+    const alone = await taskOf('other');
+    const inBulk = await taskOf('other');
+
+    expect((await call(probeCookie, 'DELETE', `/tasks/${alone}`)).status).toBe(204);
+    const bulk = await call(probeCookie, 'POST', '/tasks/bulk', {
+      numbers: [inBulk],
+      action: { kind: 'delete' },
+    });
+
+    expect(bulk.status, JSON.stringify(bulk.body)).toBe(200);
+    expect(bulk.body.changed).toEqual([inBulk]);
+  });
+
+  test('bulk delete with Excluir off everywhere: refused before any task', async () => {
+    await grantProbe(allBut('tasks.delete'));
+    const res = await call(probeCookie, 'POST', '/tasks/bulk', {
+      numbers: [await taskOf('own')],
+      action: { kind: 'delete' },
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(403);
+    expect(res.body.error.details).toEqual({ permission: 'tasks.delete' });
   });
 
   test('the task screen is told what the reach allows: canEdit and canDelete', async () => {
@@ -999,6 +1069,19 @@ describe('tasks.assign × who is assigned', () => {
     });
 
     // The person was chosen by whoever planned the step, so the one creating its task chooses nobody.
+    // Regression (review of 2026-12-11): saving the chain without the step, then with it again, took
+    // off the person planned for it, which the picker above refuses.
+    test('removing a chain step planned for the person', async () => {
+      const { number, followupId } = await chainedTask();
+      await asAdmin('PUT', `/followups/${followupId}/planned-assignee`, { userId: idOf(whom) });
+
+      const res = await call(probeCookie, 'PUT', `/tasks/${number}/chain-steps`, { steps: [] });
+
+      expectReach(res, reach, allowed);
+      const { chain } = await asAdmin('GET', `/tasks/${number}`);
+      expect(chain?.followups ?? []).toHaveLength(allowed ? 0 : 1);
+    });
+
     test('creating a chain step’s task assigns the person planned, whatever the reach', async () => {
       const { followupId } = await chainedTask();
       await asAdmin('PUT', `/followups/${followupId}/planned-assignee`, { userId: idOf(whom) });
@@ -1035,6 +1118,21 @@ describe('tasks.assign × who is assigned', () => {
     expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
     const created = await asAdmin('GET', `/tasks/${res.body.number}`);
     expect(created.assignees.map((a: { id: string }) => a.id)).toEqual([teammate.id]);
+  });
+
+  test('switched off, the chain still changes while nobody planned is taken off', async () => {
+    const { number, followupId } = await chainedTask();
+    await asAdmin('PUT', `/followups/${followupId}/planned-assignee`, { userId: teammate.id });
+    await grantProbe(allBut('tasks.assign'));
+    const save = (steps: { typeId: string; isOngoing: boolean }[]) =>
+      call(probeCookie, 'PUT', `/tasks/${number}/chain-steps`, { steps });
+    const planned = { typeId: review, isOngoing: false };
+    const unplanned = { typeId: dev, isOngoing: false };
+
+    expect((await save([unplanned, planned])).status).toBe(204);
+    expect((await save([planned])).status).toBe(204);
+    const { chain } = await asAdmin('GET', `/tasks/${number}`);
+    expect(chain.followups[0].plannedAssignee.id).toBe(teammate.id);
   });
 
   test('switched off: 403 naming the permission alone', async () => {

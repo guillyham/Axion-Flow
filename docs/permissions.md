@@ -82,7 +82,8 @@ What each reach means (`apps/api/src/commands/reach.ts`):
   changing the person planned for a follow-up or a chain step. On an existing task the actor also
   needs Editar tarefas on that task. Not asked: Play on a task nobody has (it assigns the person
   who starts it), creating a step's task for the person already planned for it, and board rules
-  (they act as the rule, not as a person). A clone keeps only the people its maker may assign,
+  (they act as the rule, not as a person). Removing a chain step takes off the person planned for
+  it, so that does ask. A clone keeps only the people its maker may assign,
   on the task and on its steps.
 - **Service tokens, the importer, rules and the system** have no team and no tasks of their own:
   for them everything is someone else's, and their switches reach everything.
@@ -115,7 +116,9 @@ refused ones one by one, each with the same `details`.
 
   More is a 403 with `details.reason` `administrator_only`, `details.permission` naming the first
   switch that goes beyond, and `details.reach` (how far the person's own reaches) when they have
-  the switch but not that far. Administrador itself, and one's own profile, are for administrators
+  the switch but not that far. The same answer when a switch at "sua equipe" would go to somebody
+  in whose teams there are people the one giving it does not reach (the team rule, below). The
+  pickers cannot know that one: the server says it on saving. Administrador itself, and one's own profile, are for administrators
   whatever one holds: `administrator_only` alone.
 
   Perfis disables what the person may not give. The profile pickers (Usuários, a new person, a new
@@ -232,12 +235,20 @@ whoever gains or loses a board or a team, `board.deleted` to everyone, `webhook.
 | `boards.create`         | Criar quadros      | ✓                 |                   |     | Make a board                                                                              | `boards.create`                                                                                               | hides Novo quadro        |
 | `boards.edit_settings`  | Configurar quadros | os que administra | os que administra |     | Name, dates, sprint participants and capacity; open the board to teams and close it again | `boards.update`, `boards.addTeam`/`removeTeam`, `boards.setSprintParticipants`/`setSprintParticipantCapacity` | hides those sections     |
 | `boards.edit_stages`    | Etapas             | os que administra | os que administra |     | Add, change, remove and move columns                                                      | `boards.createStage`/`updateStage`/`removeStage`                                                              | hides column settings    |
-| `boards.manage_members` | Membros do quadro  | os que administra | os que administra |     | Add and remove board members and board admins                                             | `boards.addMember`/`removeMember`                                                                             | hides Acesso             |
+| `boards.manage_members` | Membros do quadro  | os que administra | os que administra |     | Add and remove board members. Making someone a board admin also needs being one there (the board admin rule below)                                             | `boards.addMember`/`removeMember`                                                                             | hides Acesso             |
 | `boards.manage_rules`   | Regras do quadro   | os que administra | os que administra |     | Board automations, column rules, chain rules, copying rules                               | `boardAutomations.*`, `boards.*ColumnRule`, `boards.setChainRules`, `boards.copyAutomations`                  | hides or makes read-only |
 | `boards.archive`        | Excluir quadros    |                   |                   |     | Delete an empty board                                                                     | `boards.delete`                                                                                               | hides Apagar             |
 
 The four lines at "os que administra" work on the boards the person administers. At "todos" they
 work on every board the person sees. Off, not even a board's admin has them.
+
+**The board admin rule** (`assertMayMakeBoardAdmin`, `boards.ts`): being a board's admin is what "os
+que administra" reaches, so Membros do quadro alone does not give it away. Who makes somebody an
+admin of a board (`isAdmin` in `POST /boards/:id/members`) already administers that board (an
+administrator administers them all), else 403 with `details.reason` `board_admin_only`: so nobody
+makes themself one. And they have there every switch the new admin has at "os que administra", else
+403 `administrator_only` naming it. Whoever creates a board is its first admin. Nothing changes the
+`isAdmin` of someone already on the board: they are taken off and put back, by the same rule.
 
 ### Tarefas
 
@@ -246,7 +257,7 @@ work on every board the person sees. Off, not even a board's admin has them.
 | `tasks.create`                    | Criar tarefas                            | ✓     | ✓     |     | New tasks, clones and follow-ups. A board rule that would create a task on another board asks it too (`mayCreateOn`)                                                                                                                    | `tasks.create`, `tasks.clone`, `followups.create` | hides Nova tarefa                 |
 | `tasks.edit`                      | Editar tarefas                           | todas | todas |     | Every write on a task within reach: fields, tags, assignees, move, deliver, files, chain steps and switch, bulk. Posting a comment asks it on the task, a followed task counting as own; editing one's own comment asks it at any reach | `assertCanWriteTask` (`task-write-access.ts`)     | the task's and card's `canEdit`   |
 | `tasks.assign`                    | Atribuir tarefas                         | todos | todos |     | Put people on a task, or take them off, wherever assignees are chosen, within reach. On an existing task it needs Editar tarefas on that task too                                                                                       | `assertMayAssign` (`tasks.ts`)                    | `assignable`, `canUnassign`       |
-| `tasks.delete`                    | Excluir tarefas                          | todas | todas |     | Delete a task within reach, alone or in bulk (up to 500; bulk also needs Editar tarefas at some reach; tasks out of reach are refused one by one)                                                                                       | `tasks.delete`, `POST /tasks/bulk`                | the task's and card's `canDelete` |
+| `tasks.delete`                    | Excluir tarefas                          | todas | todas |     | Delete a task within reach, alone or in bulk (up to 500; Editar tarefas is not asked; tasks out of reach are refused one by one)                                                                                       | `tasks.delete`, `POST /tasks/bulk`                | the task's and card's `canDelete` |
 | `tasks.reopen`                    | Reabrir entregues                        | ✓     | ✓     |     | Move a delivered task back; also needs being assigned to it (administrators need not)                                                                                                                                                   | `tasks.move`, `assertCanReopenTask`               | not checked: the 403 is shown     |
 | `tasks.move_without_requirements` | Mover sem cumprir os requisitos          |       |       |     | Move past a column rule, confirmed and recorded                                                                                                                                                                                         | `tasks.move` with `overrideColumnRules`           | offered from the refusal          |
 
@@ -261,7 +272,8 @@ Rules that are not switches:
 - **Access to a board is enough to act on it** (owner, 2026-12-11). Whoever sees a board moves its
   tasks, one of its people or not (a board open to one's team): what one may do there is decided by
   the switches above. "Mover em quadros dos quais não participa" used to ask for more and is gone.
-  **Organizar coluna** asks Editar tarefas, as dragging each card would.
+  **Organizar coluna** asks Editar tarefas at "todas": the order and the "Automático" it saves
+  are the whole board's, for everybody's cards.
 - **Seguidores** read and comment, nothing else (`follower_only`), unless given **pode editar**
   by the task's creator, a board admin or a company administrator who still sees the board.
 - **Compartilhar** and adding followers other than oneself are refused to guests (by role).
@@ -313,6 +325,25 @@ that would widen their own reach. The same rule applies to teams chosen in Usuá
 or editing. Taking someone out of a team needs only Equipes, and so does renaming, archiving or
 restoring one.
 
+A switch at "sua equipe" grows with its holder's teams, whoever makes them grow. So, for everyone
+but an administrator, **nobody brings a person within somebody's switch at "sua equipe" unless they
+reach that person with that switch themself** (`team-reach.ts`). It is asked in the three places
+where such a switch comes to reach somebody new:
+
+- **Somebody joins a team.** The one adding them reaches them with every switch at "sua equipe" of
+  the people in the team, and reaches the people in the team with every one of theirs. Otherwise
+  403 `team_widens_others_reach`, with `details.permission`.
+- **Somebody is given a profile** with such a switch: the one giving it reaches everybody in that
+  person's teams with it. Otherwise 403 `administrator_only`, as in the ceiling.
+- **Such a switch is turned on, or widened to the team, in a profile** people have: the same.
+
+Only what is new counts: people who share a team already, and a switch the person has that far
+already, widen nothing. Deactivated people count like the others. A Gestor, on the default profile,
+has Editar, Excluir and Atribuir tarefas and Ver horas de outros at "todas", so they still put
+anybody in the team of someone who has those at "sua equipe"; for someone with Editar or Desativar
+pessoas at "sua equipe", an administrator does it. A service token has no people or time switch, so
+it puts nobody in the team of someone who has one at "sua equipe".
+
 ### Relatórios e integrações
 
 | Switch                    | Perfis         | G   | M   | C   | Allows                                                                                                                                  | API                                     | Web               |
@@ -362,7 +393,8 @@ it.
   that answers 403 with the permission and the reach, and the coverage test fails if a switch or
   a reach has no row. Board lines are also tried as a board admin and not. The ceiling of Vincular
   perfis has its own block: each way of giving a profile, with a switch missing, a reach too
-  narrow, nothing beyond one's own, and as an administrator. It also covers
+  narrow, nothing beyond one's own, and as an administrator. Excluir tarefas at "todas" is tried
+  with Editar tarefas narrower and off. It also covers
   followers, "pode editar", project changes, whose time one reads, and what only an administrator
   may do with every switch on.
 - **404 never 403** for what the actor cannot see: visibility is asked before every switch; the
@@ -391,6 +423,10 @@ Each has a test that failed before the fix.
 | **Switches that did nothing.** Horários e calendário, Motivos de justificativa and company automation rules.                                                                                                                                                         | Horários e calendário owns the company's holidays and, with Editar pessoas, a person's calendar and schedule. Motivos de justificativa has its own list and tab. Company automation rules are gone: there was no feature behind them. |
 | **The web showed what the server refused:** Eu's Ajustar and Justificar to everyone, bulk actions without a task switch, the drag handle of a card one may not edit, the people one may not assign.                                                                  | Each follows the switch or the server's `canEdit`, `canDelete`, `canUnassign` and `assignable`.                                                                                                                                       |
 | **Vincular perfis had no ceiling.** Two people with it could each move the other to a profile with every switch but Administrador's own rules, and someone with Bots e tokens too could make a bot on a richer profile and take its credentials. | The ceiling of Gerenciar perfis, on every way of giving a profile (2026-12-11). Someone with only Vincular perfis no longer gives Gestor or Membro. |
+| **"Sua equipe" could be widened by the person it limits.** The team rule looked only at whether the one adding was in the team: a second account of one's own, or a willing colleague, could end up with the whole company in "sua equipe". | Nobody brings a person within somebody's switch at "sua equipe" beyond their own reach with it, by a team or by a profile (2026-12-11, the team rule above). |
+| **"Os que administra" could be turned into every board.** With Membros do quadro at "todos" a person added themself, or anybody, as a board's admin. | The board admin rule above (2026-12-11). |
+| **Excluir tarefas stopped where Editar tarefas did.** The command asked Editar of the task first, while the screens offered Excluir; bulk asked Editar too. | Deleting asks only Excluir tarefas, and that the person sees the task's board (2026-12-11). |
+| **Editar tarefas at "as próprias" set the whole board's order,** and saving a chain without a step took off the person planned for it without Atribuir tarefas. | Organizar coluna asks Editar at "todas"; removing a step asks Atribuir for its person (2026-12-11). |
 
 ### Still open: needs a decision, not a bug fix
 
@@ -398,6 +434,14 @@ Each has a test that failed before the fix.
   refusal): the comment box, to people whose Editar tarefas is off or does not reach the task;
   moving onto a board one is not a member of; reopening a task. The web does not look at those
   switches.
+- **Play makes a task nobody has one's own.** It assigns whoever starts the timer, which the owner
+  approved as outside Atribuir tarefas (2026-12-10). For someone with Editar or Excluir tarefas at
+  "as próprias" it also opens both on that task. Only where the task may stay in its column: the
+  move Play makes into the working column asks Editar first. Closing it means refusing Play on an
+  unassigned task one may not edit.
+- **Changing a task's type may take off a planned person.** A chain that is still the board's rule
+  for the old type is set again for the new one, without the people planned for its steps, and
+  Atribuir tarefas is not asked.
 - **`board.deleted` can be picked for a webhook but is never delivered.** The board is gone when
   the body is built, so the delivery is skipped as `not_visible`.
 - **Live catalogue events reach everyone.** `user.*`, `team.*` and `permission_profile.*` go to

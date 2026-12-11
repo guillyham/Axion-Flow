@@ -5,6 +5,7 @@ import {
   expandPermissions,
   firstGrantBeyond,
   hasTeamReach,
+  switchesAtTeam,
   canSomewhere,
   isWithinReach,
   reachOf,
@@ -102,6 +103,18 @@ test('Gestor and Membro edit, assign and delete at todas, said explicitly, as co
     expect(withReaches.filter((grant) => grant.reach === null)).toEqual([]);
   }
   expect(DEFAULT_GRANTS.manager).toContainEqual({ key: 'time.see_others', reach: 'all' });
+});
+
+test('switchesAtTeam: the switches that grow with the holder’s teams', () => {
+  const holder = holding(['tasks.delete', 'tasks.edit', 'people.edit', 'lists.teams'], {
+    'tasks.delete': 'team',
+    'tasks.edit': 'own',
+    'people.edit': 'team',
+    // Off: how far it would reach does not count.
+    'time.see_others': 'team',
+  });
+  expect(switchesAtTeam(holder)).toEqual(['tasks.delete', 'people.edit']);
+  expect(switchesAtTeam({ isAdministrator: true, permissions: [], reaches: {} })).toEqual([]);
 });
 
 test('hasTeamReach: whether any switch that is on reaches only the team', () => {

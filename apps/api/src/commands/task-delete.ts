@@ -39,7 +39,13 @@ import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand, type Emit } from './bus.js';
 import { assertCan } from './permissions.js';
-import { assertSeesBoardOfTask, lockVisibleTask, numberInput, type TaskRow } from './tasks.js';
+import {
+  assertSeesBoardOfTask,
+  lockTask,
+  numberInput,
+  visibleTaskByNumber,
+  type TaskRow,
+} from './tasks.js';
 
 type TaskSnapshot = NonNullable<EventPayload<'task.deleted'>['snapshot']>;
 
@@ -210,7 +216,7 @@ async function removeUnlinkedReferences(tx: Tx, task: TaskRow, followupIds: stri
 /**
  * Deletes a task for good (spec §28). Input: `{ number }`. For whoever sees the task's board and
  * has Excluir tarefas reaching it (its own task, its team's or any; else `forbidden`, with
- * `details.reach` when out of reach); a task the actor cannot see, or already deleted →
+ * `details.reach` when out of reach), whatever their Editar tarefas; a task the actor cannot see, or already deleted →
  * `not_found`. Emits one `task.link_cut` per link cut (see the top of this file), then
  * `task.deleted` with the snapshot and the file keys. Returns the task as it was.
  */
@@ -218,9 +224,11 @@ export const deleteTask = defineCommand({
   name: 'tasks.delete',
   input: z.strictObject({ number: numberInput }),
   async run(tx, ctx, input, io) {
-    const task = await lockVisibleTask(tx, ctx.actor, input.number);
-    // Deleting is not editing: a follower with "pode editar" still may not.
-    await assertSeesBoardOfTask(tx, ctx.actor, task.id);
+    const found = await visibleTaskByNumber(tx, ctx.actor, input.number);
+    // Deleting is not editing: a follower with "pode editar" still may not, and how far Editar
+    // tarefas reaches says nothing here.
+    await assertSeesBoardOfTask(tx, ctx.actor, found.id);
+    const task = await lockTask(tx, found.id);
     await assertCan(tx, ctx.actor, 'tasks.delete', { task });
     const snapshot = await snapshotOf(tx, task);
     const fileKeys = await fileKeysOf(tx, task.id);

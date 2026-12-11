@@ -8,6 +8,7 @@ import { formatFileSize } from '../task/fileSize.js';
 
 /** Reasons a `forbidden` names in `details.reason` that have a sentence of their own. */
 const KNOWN_REASONS = [
+  'board_admin_only',
   'follower_only',
   'not_task_owner',
   'reopen_requires_assignment',

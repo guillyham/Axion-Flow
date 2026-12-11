@@ -2,7 +2,8 @@
 // Usuários say why in pt-BR, in a sentence of its own, not as a generic failure: only an
 // Administrador adds themself to a team (`cannot_add_self_to_team`), and adding anybody needs
 // administering every board and project the team opens (`team_opens_unadministered_work`), and
-// nobody whose permissions reach their team adds people to it (`team_widens_own_reach`).
+// nobody whose permissions reach their team adds people to it (`team_widens_own_reach`), nor lets
+// somebody else's reach people they do not reach themself (`team_widens_others_reach`).
 import { describe, expect, it } from 'vitest';
 import i18n from '../i18n/index.js';
 import { ApiError } from '../api.js';
@@ -22,6 +23,14 @@ describe('a refused team join', () => {
 
     expect(saveErrorText(i18n.t, refusal)).toBe(
       'Você faz parte desta equipe, e o seu perfil tem permissões que valem só para a sua equipe. Por isso, só um Administrador pode colocar pessoas nela.',
+    );
+  });
+
+  it('says an Administrador adds whom somebody in the team would reach and one does not', () => {
+    const refusal = new ApiError(403, 'team_widens_others_reach', 'recusado');
+
+    expect(saveErrorText(i18n.t, refusal)).toBe(
+      'Alguém desta equipe, ou a própria pessoa, tem uma permissão que vale para toda a equipe e passaria a alcançar gente que você não alcança. Por isso, só um Administrador pode colocar esta pessoa nela.',
     );
   });
 

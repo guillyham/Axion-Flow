@@ -227,7 +227,8 @@ export const teamRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
   // (only an Administrador joins a team themself), `team_widens_own_reach` (the actor is in the team
   // and a switch of theirs reaches only their team) or `team_opens_unadministered_work` (the actor
   // is not board admin of every board the team opens, or it opens projects and they do not manage
-  // projects); 409 if already a member.
+  // projects), or `team_widens_others_reach` (a switch at "sua equipe", of the person or of someone
+  // in the team, would reach somebody the actor does not reach with it); 409 if already a member.
   app.post(
     '/teams/:id/members',
     {

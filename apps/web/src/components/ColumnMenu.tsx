@@ -12,7 +12,7 @@
 import { useTranslation } from 'react-i18next';
 import { BULK_ACTIONS, isBulkActionOffered, type BulkActionId } from '../board/bulkActions.js';
 import type { ColumnDeletion, SideDirection } from '../board/columnOrder.js';
-import { useMay } from '../permissions/can.js';
+import { useCanEverywhere, useMay } from '../permissions/can.js';
 import { More } from './icons.js';
 import { MenuItem, moveFocusWithArrows, useFixedMenu } from './PopoverMenu.js';
 
@@ -62,6 +62,7 @@ export function ColumnMenu({
 }) {
   // The server refuses these without the switch (spec §23); the menu says so up front.
   const may = useMay();
+  const mayOrganize = useCanEverywhere('tasks.edit');
   const bulkActions = BULK_ACTIONS.filter((action) => isBulkActionOffered(action, may));
   const { t } = useTranslation();
   const menu = useFixedMenu();
@@ -143,8 +144,8 @@ export function ColumnMenu({
               <MenuItem disabled={isEmpty} onSelect={() => menu.choose(onSelectAll)}>
                 {t('column.selectAll')}
               </MenuItem>
-              {/* Organizar moves the column's tasks, as dragging each would. */}
-              {may('tasks.edit') && (
+              {/* Organizar sets the order of everybody's cards, so it asks Editar tarefas at "todas". */}
+              {mayOrganize && (
                 <MenuItem disabled={isEmpty} onSelect={() => menu.choose(onOrganize)}>
                   {t('column.organize')}
                 </MenuItem>

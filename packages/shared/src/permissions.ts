@@ -294,12 +294,17 @@ export function reachOf(holder: PermissionHolder, key: PermissionKey): Permissio
   return holder.reaches[key] ?? widestReach(key);
 }
 
+/** The switches the holder has at "sua equipe": the ones that reach further as their teams grow. */
+export function switchesAtTeam(holder: PermissionHolder): PermissionKey[] {
+  return expandPermissions(holder).filter((key) => reachOf(holder, key) === 'team');
+}
+
 /**
  * Whether any switch the holder has reaches only their team. For such a holder a team is a limit on
  * what they may do, so adding people to one of their own teams would widen it (teams.ts).
  */
 export function hasTeamReach(holder: PermissionHolder): boolean {
-  return Object.values(reachesOfHolder(holder)).includes('team');
+  return switchesAtTeam(holder).length > 0;
 }
 
 /** Whether the switch is on at any reach, for "may they do this anywhere at all?". */

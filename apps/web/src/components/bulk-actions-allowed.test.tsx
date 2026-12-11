@@ -79,9 +79,19 @@ it('without Excluir or Atribuir tarefas the column offers neither, and keeps the
   expect(entries()).toContain('Alterar etapa e quadro');
 });
 
-it('without Editar tarefas the column changes nothing, deleting in bulk included', () => {
+it('without Editar tarefas the column offers only to delete, which asks Excluir tarefas alone', () => {
   showColumnMenu(['tasks.delete', 'tasks.assign']);
-  expect(entries()).toEqual(['Selecionar todas as tarefas da coluna']);
+  expect(entries()).toEqual(['Selecionar todas as tarefas da coluna', 'Apagar tarefas']);
+});
+
+it('Organizar coluna sets the order of everybody’s cards: only with Editar tarefas at todas', () => {
+  showColumnMenu(EVERY, { 'tasks.edit': 'team' });
+  expect(entries()).not.toContain('Organizar coluna');
+  act(() => root!.unmount());
+  container.remove();
+
+  showColumnMenu(EVERY, { 'tasks.edit': 'all' });
+  expect(entries()).toContain('Organizar coluna');
 });
 
 it('the selection bar follows the same switches', () => {
