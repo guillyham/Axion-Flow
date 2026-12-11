@@ -168,6 +168,14 @@ describe('what may be changed about one person', () => {
     expect(Object.values(rightsOnPerson(ana, 'caio', teams))).not.toContain(true);
   });
 
+  it('Vincular perfis is about other people: only an administrator changes their own profile', () => {
+    const binder = me(['people.bind_profiles']);
+    const administrator = me([], { role: 'admin', isAdministrator: true });
+    expect(rightsOnPerson(binder, 'bia', teams).mayBind).toBe(true);
+    expect(rightsOnPerson(binder, 'ana', teams).mayBind).toBe(false);
+    expect(rightsOnPerson(administrator, 'ana', teams).mayBind).toBe(true);
+  });
+
   it('Horários e calendário alone opens only the hours and days off, of anyone', () => {
     const rights = rightsOnPerson(me(['lists.schedules_and_calendar']), 'caio', teams);
     expect(rights).toMatchObject({ mayEdit: false, mayEditCalendar: true, mayDeactivate: false });

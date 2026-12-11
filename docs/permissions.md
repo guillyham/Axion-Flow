@@ -105,9 +105,27 @@ refused ones one by one, each with the same `details`.
   (Administrador: the widest). On `POST` every switch with reaches gets that reach as well. A
   `POST` with no `grants` starts with the four board lines at "os que administra", less any the
   person making it does not hold.
-- **The ceiling.** Someone who is not an administrator turns on only switches they hold, and gives
-  each no further than their own reach. More is `administrator_only` (403). Perfis disables what
-  the person may not give.
+- **The ceiling.** Someone who is not an administrator gives away only what they hold: the switches
+  they have, each no further than their own reach. It is one rule (`assertHoldsGrants`, which asks
+  `firstGrantBeyond` in `permissions.ts`) on both doors:
+  - **Gerenciar perfis:** the switches and reaches one turns on in a profile;
+  - **Vincular perfis:** every switch and reach of the profile one gives, by any way of giving it
+    (`assertMayBind`): Vincular pessoas in Perfis, the profile of a person in Usuários, the profile
+    chosen for a new person, and a new bot's.
+
+  More is a 403 with `details.reason` `administrator_only`, `details.permission` naming the first
+  switch that goes beyond, and `details.reach` (how far the person's own reaches) when they have
+  the switch but not that far. Administrador itself, and one's own profile, are for administrators
+  whatever one holds: `administrator_only` alone.
+
+  Perfis disables what the person may not give. The profile pickers (Usuários, a new person, a new
+  bot) show the profiles beyond one's own disabled, with the reason, and Perfis disables Vincular
+  pessoas on them, naming the switch (`perfis/bindCeiling.ts`).
+
+  Two things the ceiling leaves as they were. Convidar pessoas alone still makes a **Membro** or a
+  **Convidado** (a `role` with no `profileId`), whatever the person inviting holds: no profile was
+  chosen. And the installer's setup account gives any profile, since it exists to make the
+  company's first administrator.
 - **What each answer says about the person asking.** The server adds what the web cannot work
   out, because it does not know who is on whose team:
   - a task has `canEdit` and `canDelete` (also on a card);
@@ -262,15 +280,15 @@ Rules that are not switches:
 
 | Switch                   | Perfis            | G   | M   | C   | Allows                                                                                                                                               | API                                                                                   | Web                      |
 | ------------------------ | ----------------- | --- | --- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------ |
-| `people.invite`          | Convidar pessoas  |     |     |     | Create members and guests; another role also needs Vincular perfis. No reach: a new person cannot be put in the inviter's team without the team rule | `users.create`                                                                        | hides Adicionar          |
+| `people.invite`          | Convidar pessoas  |     |     |     | Create members and guests; another role also needs Vincular perfis, and stops at one's own switches. No reach: a new person cannot be put in the inviter's team without the team rule | `users.create`                                                                        | hides Adicionar          |
 | `people.edit`            | Editar pessoas    |     |     |     | Name, e-mail, teams, and, within reach, a person's work schedule, time off and personal holidays. Horários e calendário also gives the last three    | `users.update`, `users.setWorkSchedule`, `users.*TimeOff`, `holidays.*`               | disables fields          |
 | `people.deactivate`      | Desativar pessoas |     |     |     | Deactivate and reactivate anyone but oneself and the last administrator; delete the setup account                                                    | `users.update` `isActive`, `users.deleteSetupAccount`                                 | hides the toggle         |
-| `people.bind_profiles`   | Vincular perfis   |     |     |     | Move other people (and new bots) to any profile but Administrador                                                                                    | `permissionProfiles.bindPeople`, `users.update` `profileId`, `integrations.createBot` | hides the profile choice |
+| `people.bind_profiles`   | Vincular perfis   |     |     |     | Move other people (and new bots) to any profile within one's own switches and reaches (the ceiling), never Administrador                                                                                    | `permissionProfiles.bindPeople`, `users.update` `profileId`, `users.create`, `integrations.createBot` | hides the profile choice; disables the profiles beyond one's own |
 | `people.manage_profiles` | Gerenciar perfis  |     |     |     | Create, edit and delete profiles, turning on only switches the person holds, each no further than their own reach; never their own profile           | `permissionProfiles.create`/`update`/`delete`                                         | read-only editor         |
 
 Rules that are not switches: only an administrator creates an administrator, binds anyone to
-Administrador, binds themself to any profile, changes their own profile, sets someone else's
-password or ends their sessions. Nobody deactivates themself. **The company always keeps one
+Administrador or to a profile beyond their own switches (the ceiling), binds themself to any
+profile, changes their own profile, sets someone else's password or ends their sessions. Nobody deactivates themself. **The company always keeps one
 active, human Administrador**: deactivation, rebinding and deleting the setup account all stop at
 the last one (bots and the setup account do not count).
 
@@ -342,7 +360,9 @@ it.
   hidden), and with it the same request goes through. It also has a row for each reach of the 11
   switches that have reaches, with a request inside the reach that goes through and one outside it
   that answers 403 with the permission and the reach, and the coverage test fails if a switch or
-  a reach has no row. Board lines are also tried as a board admin and not. It also covers
+  a reach has no row. Board lines are also tried as a board admin and not. The ceiling of Vincular
+  perfis has its own block: each way of giving a profile, with a switch missing, a reach too
+  narrow, nothing beyond one's own, and as an administrator. It also covers
   followers, "pode editar", project changes, whose time one reads, and what only an administrator
   may do with every switch on.
 - **404 never 403** for what the actor cannot see: visibility is asked before every switch; the
@@ -370,6 +390,7 @@ Each has a test that failed before the fix.
 | **Switches reached too far, with no way to narrow them:** deleting, editing or assigning anyone's task, and reading anyone's hours.                                                                                                                                  | Reaches (see above): each of those lines says how far it goes, on the server first.                                                                                                                                                   |
 | **Switches that did nothing.** Horários e calendário, Motivos de justificativa and company automation rules.                                                                                                                                                         | Horários e calendário owns the company's holidays and, with Editar pessoas, a person's calendar and schedule. Motivos de justificativa has its own list and tab. Company automation rules are gone: there was no feature behind them. |
 | **The web showed what the server refused:** Eu's Ajustar and Justificar to everyone, bulk actions without a task switch, the drag handle of a card one may not edit, the people one may not assign.                                                                  | Each follows the switch or the server's `canEdit`, `canDelete`, `canUnassign` and `assignable`.                                                                                                                                       |
+| **Vincular perfis had no ceiling.** Two people with it could each move the other to a profile with every switch but Administrador's own rules, and someone with Bots e tokens too could make a bot on a richer profile and take its credentials. | The ceiling of Gerenciar perfis, on every way of giving a profile (2026-12-11). Someone with only Vincular perfis no longer gives Gestor or Membro. |
 
 ### Still open: needs a decision, not a bug fix
 
@@ -414,18 +435,9 @@ Ranked by risk: what a wrong or careless holder could do today, and how many peo
 default. Effort: **S** a day or less, **M** a few days, **L** a week or more. Each new switch
 ships with its default per built-in profile and a migration, so nobody gains or loses anything
 until the owner chooses. The numbers are kept as other notes may point to them; the ones that were
-built or settled (P4, P6, P7, P11, P12) are gone, and P3 and P5 keep what is still open.
+built or settled (P1, P4, P6, P7, P11, P12) are gone, and P3 and P5 keep what is still open.
 
 ### High
-
-**P1. Vincular perfis only up to one's own switches.** _Why:_ binding has no ceiling. Two people
-with Vincular perfis can each move the other to a custom profile with every switch, Administrador
-excepted, and someone with Bots e tokens and Vincular perfis can make a bot on a richer profile
-and take its credentials (it reads more; it cannot write). Gerenciar perfis already has this
-ceiling, switch and reach; binding is the same power by another door. _Limit:_ binding to a
-profile with a switch, or a reach, the actor lacks needs an administrator, for people and bots.
-_Cost:_ someone with only Vincular perfis could no longer give Gestor. _Build:_ S: the same check as
-`assertMayGrant` in `assertMayBind` and `createBot`, matrix rows.
 
 **P2. Only administrators change administrators.** _Why:_ anyone with Desativar pessoas (at a
 reach that includes them) can deactivate every administrator but the last, and anyone with

@@ -13,6 +13,7 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
 import { SelectField, type SelectChoice } from '../components/SelectField.js';
+import { newPersonBindLimitOf, profileChoice, type ProfileBinder } from '../perfis/bindCeiling.js';
 import { newPersonBody, type NewPersonForm } from './people.js';
 import { PEOPLE_REFRESH } from './PersonEditor.js';
 import { PersonEditorFrame } from './PersonEditorFrame.js';
@@ -32,6 +33,7 @@ const EMPTY_FORM: NewPersonForm = {
 export function NewPersonEditor({
   teams,
   profiles,
+  binder,
   mayEdit,
   mayEditCalendar,
   onBack,
@@ -39,6 +41,8 @@ export function NewPersonEditor({
   teams: readonly TeamResponse[];
   /** The profiles one may choose from: none without `people.bind_profiles`. */
   profiles: readonly PermissionProfileResponse[];
+  /** The person adding them: the profiles beyond their own show disabled. */
+  binder: ProfileBinder;
   /** Whether the new person's teams may be chosen. */
   mayEdit: boolean;
   /** Whether their Jornada may be set. */
@@ -59,7 +63,7 @@ export function NewPersonEditor({
   // Membro (padrão) leaves the profile to the server's default.
   const profileChoices: SelectChoice[] = [
     { value: '', label: t('settings.users.defaultProfile') },
-    ...profiles.map((profile) => ({ value: profile.id, label: profile.name })),
+    ...profiles.map((profile) => profileChoice(t, profile, newPersonBindLimitOf(binder, profile))),
   ];
 
   // The person once made, so a retry after a failed team or week save does not make them again.

@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../api.js';
 import { SelectField, type SelectChoice } from '../../components/SelectField.js';
 import { boardsQuery, keys, permissionProfilesQuery } from '../../queries.js';
+import { bindLimitOf, profileChoice, useProfileBinder } from '../../perfis/bindCeiling.js';
 import { useCan } from '../../permissions/can.js';
 import { TabState } from '../TabState.js';
 import { SecretNotice } from './SecretNotice.js';
@@ -17,17 +18,19 @@ export function BotSettings() {
   const { t } = useTranslation();
   const client = useQueryClient();
   const bots = useQuery(botQuery);
+  const binder = useProfileBinder();
   const mayChooseProfile = useCan('people.bind_profiles');
   const profiles = useQuery({ ...permissionProfilesQuery, enabled: mayChooseProfile });
   const [name, setName] = useState('');
   const [profileId, setProfileId] = useState('');
   const [created, setCreated] = useState<CreatedBotResponse | null>(null);
-  // Somente leitura first (no profile); a locked profile that is no role's cannot be a bot's.
+  // Somente leitura first (no profile); a locked profile that is no role's cannot be a bot's, and
+  // one beyond one's own shows disabled.
   const profileChoices: SelectChoice[] = [
     { value: '', label: t('integrations.readOnly') },
     ...(profiles.data ?? [])
       .filter((profile) => !(profile.isLocked && profile.builtInRole === null))
-      .map((profile) => ({ value: profile.id, label: profile.name })),
+      .map((profile) => profileChoice(t, profile, bindLimitOf(binder, profile))),
   ];
   const create = useMutation({
     mutationFn: () => api.createIntegrationBot({ name, ...(profileId ? { profileId } : {}) }),

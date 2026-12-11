@@ -4,6 +4,7 @@ import {
   AppError,
   cleanText,
   idInput,
+  INVITED_ROLES,
   nameInput,
   newId,
   normalisePreferences,
@@ -21,13 +22,6 @@ import { assertMayBind, newPersonProfile, type BindableProfile } from './permiss
 import { assertCan, isAdministrator } from './permissions.js';
 
 type Role = (typeof actorRoles)[number];
-
-/**
- * The roles "Convidar pessoas" gives on its own: each has a built-in profile with fewer switches
- * than Gerente's or Administrador's. Any other role is a choice of profile, so it also needs
- * "Vincular perfis".
- */
-const INVITED_ROLES: readonly Role[] = ['member', 'guest'];
 
 /**
  * Throws `validation` (400, on `role`) unless the role agrees with the profile, as `users.role`
@@ -61,8 +55,8 @@ export function userActor(user: { id: string; companyId: string; role: Role }): 
  * there is no email login (decided 2026-11-28). Both are trimmed and lower-cased. Without
  * `profileId` the person gets the built-in profile of their role. Choosing a profile, or any role
  * but member or guest, also needs `people.bind_profiles`; the role must agree with the profile
- * (`assertRoleFitsProfile`); and only an administrator creates an administrator (`assertMayBind`,
- * hardening 2026-12-07). Without a password the user exists but cannot log in.
+ * (`assertRoleFitsProfile`); and only an administrator creates an administrator, or chooses a
+ * profile with a switch or a reach beyond their own (`assertMayBind`, `administrator_only`). Without a password the user exists but cannot log in.
  * `isPasswordChangeRequired` makes the person choose their own password at their first login, as
  * after `users.resetPassword`: Adicionar usuário sets it, since the administrator who typed the
  * initial password knows it (owner decision 2026-12-07). The password is hashed while the input is parsed, before the transaction opens; only the hash goes
@@ -99,7 +93,7 @@ export const createUser = defineCommand({
     const { passwordHash, isPasswordChangeRequired, profileId: chosenProfileId, ...rest } = input;
     const profile = await newPersonProfile(tx, actor, rest.role, chosenProfileId);
     assertRoleFitsProfile(rest.role, profile);
-    await assertMayBind(tx, actor, profile, []);
+    if (choosesProfile) await assertMayBind(tx, actor, profile, []);
     const fields = { ...rest, profileId: profile.id };
     const user = { id: newId(), companyId: actor.companyId, ...fields };
     try {

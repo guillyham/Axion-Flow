@@ -2344,7 +2344,7 @@
         "invite": "Adicionar pessoas novas como Membro ou Convidado. Para escolher outro perfil, precisa também de Vincular perfis.",
         "edit": "Mudar o nome, o e-mail, as equipes, a jornada, as folgas e os feriados de outras pessoas.",
         "deactivate": "Desativar e reativar outras pessoas. O último administrador não pode ser desativado.",
-        "bind_profiles": "Escolher o perfil de outras pessoas. O de Administrador, só um administrador pode dar.",
+        "bind_profiles": "Escolher o perfil de outras pessoas e de bots, só entre os que não vão além do seu. Os outros e o de Administrador, só um administrador pode dar.",
         "manage_profiles": "Criar, mudar e apagar perfis. Ninguém liga o que o próprio perfil não tem, nem muda o próprio perfil."
       },
       "lists": {
@@ -2403,7 +2403,15 @@
       "current": "hoje: {{name}}",
       "confirm_zero": "Vincular",
       "confirm_one": "Vincular {{count}} pessoa",
-      "confirm_other": "Vincular {{count}} pessoas"
+      "confirm_other": "Vincular {{count}} pessoas",
+      "limit": {
+        "administrador": "só um administrador",
+        "beyond": "além do seu perfil"
+      },
+      "limitOfProfile": {
+        "administrador": "Só um administrador vincula pessoas a este perfil.",
+        "beyond": "Este perfil vai além do seu em \"{{permission}}\": só um administrador vincula pessoas a ele."
+      }
     },
     "errors": {
       "conflict": "Já existe um perfil com esse nome.",

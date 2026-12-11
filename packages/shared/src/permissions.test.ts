@@ -3,6 +3,7 @@ import {
   can,
   DEFAULT_GRANTS,
   expandPermissions,
+  firstGrantBeyond,
   hasTeamReach,
   canSomewhere,
   isWithinReach,
@@ -190,4 +191,39 @@ test("isWithinReach compares by the key's own order, for the Gerenciar perfis ce
   expect(isWithinReach('own', 'team', 'tasks.delete')).toBe(true);
   expect(isWithinReach('team', 'team', 'tasks.delete')).toBe(true);
   expect(isWithinReach('own', 'team', 'people.edit')).toBe(false);
+});
+
+describe('firstGrantBeyond, the ceiling of Gerenciar perfis and Vincular perfis', () => {
+  const holder = holding(['lists.tags', 'tasks.delete'], { 'tasks.delete': 'team' });
+
+  test('null when the holder has every switch, each at least that far', () => {
+    expect(firstGrantBeyond(holder, [])).toBeNull();
+    expect(
+      firstGrantBeyond(holder, [
+        { key: 'lists.tags', reach: null },
+        { key: 'tasks.delete', reach: 'own' },
+      ]),
+    ).toBeNull();
+  });
+
+  test('the switch the holder does not have', () => {
+    const missing = { key: 'lists.teams', reach: null } as const;
+    expect(firstGrantBeyond(holder, [{ key: 'lists.tags', reach: null }, missing])).toBe(missing);
+  });
+
+  test('the switch that reaches further than the holder’s', () => {
+    const wider = { key: 'tasks.delete', reach: 'all' } as const;
+    expect(firstGrantBeyond(holder, [wider])).toBe(wider);
+  });
+
+  test('a grant without its reach counts as the widest, as everywhere', () => {
+    const unstated = { key: 'tasks.delete', reach: null } as const;
+    expect(firstGrantBeyond(holder, [unstated])).toBe(unstated);
+  });
+
+  test('nothing is beyond Administrador', () => {
+    const everything = permissionKeyList.map((key) => ({ key, reach: widestReach(key) }));
+    const administrator = { isAdministrator: true, permissions: [], reaches: {} };
+    expect(firstGrantBeyond(administrator, everything)).toBeNull();
+  });
 });

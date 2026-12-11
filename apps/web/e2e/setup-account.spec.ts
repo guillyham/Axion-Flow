@@ -3,6 +3,7 @@
 // with Excluir, after which the "!" is gone. The e2e server seeds it in a company of its own
 // (support/api-server.ts), so no other spec ever sees its "!".
 import { test, expect, type Page } from '@playwright/test';
+import { pickerField, pickIn } from './support/pickers.js';
 import { createPerson } from './support/session.js';
 
 const ALERT = 'Usuário admin não foi deletado ainda!';
@@ -40,6 +41,14 @@ test('the setup account sees only Usuários, makes an administrator, then delete
     'A empresa precisa de pelo menos um Administrador ativo.',
   );
   await expect(page.getByRole('alert')).toBeInViewport();
+
+  // Adicionar usuário lets it choose Administrador, though its own switches are only people's: no
+  // profile is beyond the setup account.
+  await page.getByRole('button', { name: 'Usuários', exact: true }).click();
+  await page.getByRole('button', { name: 'Adicionar usuário' }).click();
+  const newPerson = page.getByRole('region', { name: 'Nova pessoa' });
+  await pickIn(newPerson, 'Perfil da nova pessoa', 'Administrador (P.O.)');
+  await expect(pickerField(newPerson, 'Perfil da nova pessoa')).toHaveText('Administrador (P.O.)');
 
   // The company's own administrator, as Adicionar usuário would make it.
   const profiles = (await (await page.request.get('/api/v1/permission-profiles')).json()) as {

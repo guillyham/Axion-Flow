@@ -11,8 +11,9 @@
   pessoas and the board lines say how far they reach (own, team, all, or the boards one
   administers). Whoever sees a board may move its tasks: the switch "Mover em quadros dos quais não
   participa" is gone. Motivos de justificativa and Horários e calendário now do something, and
-  adjusting other people's hours is for administrators only. **Upgrading from an earlier
-  build:** take a backup first. Migration `0020_permission_reach.sql` locks the event history
+  adjusting other people's hours is for administrators only. Vincular perfis gives only profiles
+  within the person's own switches and reaches; the others need an administrator. **Upgrading from an
+  earlier build:** take a backup first. Migration `0020_permission_reach.sql` locks the event history
   and the permission tables while it rebuilds an index, so the app pauses for a few seconds
   (longer with millions of events): run it at a quiet time. The API converts the old profiles
   when it starts; it logs which ones changed, and how many gained or lost what the two accepted

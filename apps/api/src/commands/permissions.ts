@@ -25,11 +25,13 @@ import {
   BOARD_ACTION_PERMISSIONS,
   can,
   canSomewhere,
+  firstGrantBeyond,
   mayReopenTask,
   reachOf,
   SERVICE_PERMISSIONS,
   type Actor,
   type BoardAction,
+  type Grant,
   type PermissionHolder,
   type PermissionKey,
   type PermissionReach,
@@ -277,6 +279,30 @@ export async function isSetupAccount(db: Queryable, actor: Actor): Promise<boole
 /** The 403 (`details.reason: 'administrator_only'`) for what only an administrator may do. */
 export function administratorOnly(message: string): AppError {
   return new AppError('forbidden', 403, { reason: 'administrator_only' }, message);
+}
+
+/**
+ * The ceiling on giving switches away, by editing a profile or by binding someone to one: throws
+ * `administrator_only` unless the actor holds every one of `grants` themself, each at least as far
+ * as it reaches there. The answer names the first they lack (`details.permission`), with how far
+ * theirs reaches (`details.reach`) when they have it but not that far.
+ */
+export async function assertHoldsGrants(
+  db: Queryable,
+  actor: Actor,
+  grants: readonly Grant[],
+  message: string,
+): Promise<void> {
+  const holder = await permissionsOf(db, actor);
+  const beyond = firstGrantBeyond(holder, grants);
+  if (beyond === null) return;
+  const reach = reachOf(holder, beyond.key);
+  const details = {
+    reason: 'administrator_only',
+    permission: beyond.key,
+    ...(reach === null ? {} : { reach }),
+  };
+  throw new AppError('forbidden', 403, details, message);
 }
 
 /**

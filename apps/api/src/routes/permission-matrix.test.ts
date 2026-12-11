@@ -1530,6 +1530,135 @@ describe('every switch × what only an administrator may do', () => {
   );
 });
 
+// The ceiling of Vincular perfis (docs/permissions.md, "The ceiling"): nobody but an administrator
+// gives a profile with a switch they lack, or with one that reaches further than theirs, by any of
+// the ways a profile is given. The same rule as Gerenciar perfis, from the same code.
+describe('Vincular perfis × a profile beyond one’s own', () => {
+  /** A profile with only Excluir tarefas, "da equipe". */
+  let givenProfileId: string;
+
+  beforeAll(async () => {
+    const profile = await asAdmin('POST', '/permission-profiles', {
+      name: unique('Exclui da equipe'),
+      grants: ['tasks.delete'],
+      reaches: { 'tasks.delete': 'team' },
+    });
+    givenProfileId = profile.id;
+  });
+
+  const newPersonAs = (fields: object) => ({
+    username: `vinculo-${newId().toLowerCase()}`,
+    name: 'Pessoa nova',
+    role: 'member',
+    password: 'senha-inicial-123',
+    ...fields,
+  });
+
+  const waysToBind: { name: string; action: () => Promise<Action> }[] = [
+    {
+      name: 'Perfis › Vincular pessoas',
+      action: async () => {
+        const person = await createTestUser(t.db, admin, { role: 'member' });
+        return {
+          method: 'PUT',
+          path: `/permission-profiles/${givenProfileId}/people`,
+          payload: { userIds: [person.id] },
+        };
+      },
+    },
+    {
+      name: 'Usuários › the profile of a person',
+      action: async () => {
+        const person = await createTestUser(t.db, admin, { role: 'member' });
+        return {
+          method: 'PATCH',
+          path: `/users/${person.id}`,
+          payload: { profileId: givenProfileId },
+        };
+      },
+    },
+    {
+      name: 'Usuários › a new person',
+      action: async () => ({
+        method: 'POST',
+        path: '/users',
+        payload: newPersonAs({ profileId: givenProfileId }),
+      }),
+    },
+    {
+      name: 'Integrações › a new bot',
+      action: async () => ({
+        method: 'POST',
+        path: '/integrations/bots',
+        payload: { name: unique('Robô'), profileId: givenProfileId },
+      }),
+    },
+  ];
+
+  describe.each(waysToBind)('$name', ({ action }) => {
+    const bindAs = async (cookie: string) => {
+      const { method, path, payload } = await action();
+      return call(cookie, method, path, payload);
+    };
+
+    test('a switch one does not have: 403 naming it', async () => {
+      await grantProbe(allBut('tasks.delete'));
+      const res = await bindAs(probeCookie);
+      expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(res.body.error.details).toEqual({
+        reason: 'administrator_only',
+        permission: 'tasks.delete',
+      });
+    });
+
+    test('a reach wider than one’s own: 403 naming the switch and one’s reach', async () => {
+      await grantProbe(permissionKeyList, { 'tasks.delete': 'own' });
+      const res = await bindAs(probeCookie);
+      expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(res.body.error.details).toEqual({
+        reason: 'administrator_only',
+        permission: 'tasks.delete',
+        reach: 'own',
+      });
+    });
+
+    test('nothing beyond one’s own: allowed', async () => {
+      await grantProbe(permissionKeyList, { 'tasks.delete': 'team' });
+      const res = await bindAs(probeCookie);
+      expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    });
+
+    test('an administrator: allowed', async () => {
+      const res = await bindAs(adminCookie);
+      expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    });
+  });
+
+  test('a new person by role: Gestor is a choice of profile, so the same 403', async () => {
+    await grantProbe(allBut('reports.company'));
+    const res = await call(probeCookie, 'POST', '/users', newPersonAs({ role: 'manager' }));
+    expect(res.status, JSON.stringify(res.body)).toBe(403);
+    expect(res.body.error.details).toEqual({
+      reason: 'administrator_only',
+      permission: 'reports.company',
+    });
+  });
+
+  test('a new Membro or Convidado is what Convidar pessoas gives alone: no ceiling', async () => {
+    await grantProbe(['people.invite', 'people.bind_profiles']);
+    for (const role of ['member', 'guest']) {
+      const res = await call(probeCookie, 'POST', '/users', newPersonAs({ role }));
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+    }
+  });
+
+  test('a bot with no profile chosen gets Somente leitura, which holds nothing: allowed', async () => {
+    await grantProbe(['integrations.api_tokens']);
+    const res = await call(probeCookie, 'POST', '/integrations/bots', { name: unique('Robô') });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+  });
+});
+
 // Seguidores › "pode editar" (visibility.ts canEditTask / canGrantTaskEdit): who may edit a task on
 // a board only its members see, and who may give a follower that right. Everyone here has a
 // member's switches (a board admin, a manager's); only their place around the task differs.
