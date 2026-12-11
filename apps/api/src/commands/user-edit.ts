@@ -34,6 +34,7 @@ import {
   deleteMembership,
   insertMembership,
   lockVisibleTeam,
+  type TeamRow,
 } from './teams.js';
 import { takenError } from './users.js';
 
@@ -153,20 +154,22 @@ async function assignProfile(
   await bindToProfile(tx, ctx, io, profile, [person]);
 }
 
+/** The teams the person joins and leaves, locked. */
+type TeamChanges = { joined: TeamRow[]; left: { team: TeamRow; isManager: boolean }[] };
+
 /**
- * Puts the person in exactly `teamIds`: the same `team.member_added` and `team.member_removed`
- * as Equipes writes, one per team that changed. A team the actor cannot see → `not_found`; joining a
- * team follows Equipes' rule (`assertMayPutInTeam`): 403 `cannot_add_self_to_team`,
- * `team_widens_own_reach`, `team_widens_others_reach` or `team_opens_unadministered_work`.
- * Teams are locked in id order, so two edits at once cannot wait on each other.
+ * What putting the person in exactly `teamIds` changes; nothing when they were not sent. A team the
+ * actor cannot see → `not_found`. Teams are locked in id order, so two edits at once cannot wait on
+ * each other.
  */
-async function setTeams(
+async function lockTeamChanges(
   tx: Tx,
-  ctx: CommandContext,
-  io: CommandIO,
+  actor: Actor,
   person: PersonRow,
-  teamIds: readonly string[],
-): Promise<void> {
+  teamIds: readonly string[] | undefined,
+): Promise<TeamChanges> {
+  const teamChanges: TeamChanges = { joined: [], left: [] };
+  if (teamIds === undefined) return teamChanges;
   const wanted = new Set(teamIds);
   const current = await tx
     .select({ teamId: teamMembers.teamId, isManager: teamMembers.isManager })
@@ -179,19 +182,74 @@ async function setTeams(
     const isWanted = wanted.has(teamId);
     const isMember = currentIds.has(teamId);
     if (isWanted === isMember) continue;
-    const team = await lockVisibleTeam(tx, ctx.actor, teamId);
+    const team = await lockVisibleTeam(tx, actor, teamId);
     if (isWanted) {
-      await assertMayPutInTeam(tx, ctx.actor, team.id, person.id);
-      await insertMembership(tx, ctx, io, team, {
-        teamId: team.id,
-        userId: person.id,
-        isManager: false,
-      });
+      teamChanges.joined.push(team);
       continue;
     }
     const membership = current.find((row) => row.teamId === teamId)!;
-    await deleteMembership(tx, io, team, { userId: person.id, isManager: membership.isManager });
+    teamChanges.left.push({ team, isManager: membership.isManager });
   }
+  return teamChanges;
+}
+
+/**
+ * Puts the person in these teams, with the same `team.member_added` Equipes writes and by its rule
+ * (`assertMayPutInTeam`): 403 `cannot_add_self_to_team`, `team_widens_own_reach`,
+ * `team_widens_others_reach` or `team_opens_unadministered_work`.
+ */
+async function joinTeams(
+  tx: Tx,
+  ctx: CommandContext,
+  io: CommandIO,
+  person: PersonRow,
+  joined: TeamChanges['joined'],
+): Promise<void> {
+  for (const team of joined) {
+    await assertMayPutInTeam(tx, ctx.actor, team.id, person.id);
+    await insertMembership(tx, ctx, io, team, {
+      teamId: team.id,
+      userId: person.id,
+      isManager: false,
+    });
+  }
+}
+
+/** Takes the person off these teams, with the same `team.member_removed` Equipes writes. */
+async function leaveTeams(
+  tx: Tx,
+  io: CommandIO,
+  person: PersonRow,
+  left: TeamChanges['left'],
+): Promise<void> {
+  for (const { team, isManager } of left) {
+    await deleteMembership(tx, io, team, { userId: person.id, isManager });
+  }
+}
+
+/**
+ * The person's profile and teams. A switch at "sua equipe" ties the two (team-reach.ts), so the
+ * order decides what each check sees. With a new profile, it is given once the old teams are left,
+ * so they do not count, and before the new ones are joined, which then count its switches and not
+ * the old profile's. With teams alone, the new ones are joined first: whoever shares the old team
+ * with the person is no new teammate. Each order is one the actor could follow in separate saves.
+ */
+async function writeProfileAndTeams(
+  tx: Tx,
+  ctx: CommandContext,
+  io: CommandIO,
+  person: PersonRow,
+  { profileId, teamIds }: Changes,
+): Promise<void> {
+  const { joined, left } = await lockTeamChanges(tx, ctx.actor, person, teamIds);
+  if (profileId === undefined) {
+    await joinTeams(tx, ctx, io, person, joined);
+    await leaveTeams(tx, io, person, left);
+    return;
+  }
+  await leaveTeams(tx, io, person, left);
+  await assignProfile(tx, ctx, io, person, profileId);
+  await joinTeams(tx, ctx, io, person, joined);
 }
 
 /**
@@ -220,10 +278,7 @@ export const updateUser = defineCommand({
     if (changes.isActive === false && person.isActive) {
       await revokeSessionsOf(tx, ctx.now, io, person.id);
     }
-    if (changes.profileId !== undefined) {
-      await assignProfile(tx, ctx, io, person, changes.profileId);
-    }
-    if (changes.teamIds !== undefined) await setTeams(tx, ctx, io, person, changes.teamIds);
+    await writeProfileAndTeams(tx, ctx, io, person, changes);
     return { id: person.id };
   },
 });

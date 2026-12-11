@@ -82,9 +82,9 @@ What each reach means (`apps/api/src/commands/reach.ts`):
   changing the person planned for a follow-up or a chain step. On an existing task the actor also
   needs Editar tarefas on that task. Not asked: Play on a task nobody has (it assigns the person
   who starts it), creating a step's task for the person already planned for it, and board rules
-  (they act as the rule, not as a person). Removing a chain step takes off the person planned for
-  it, so that does ask. A clone keeps only the people its maker may assign,
-  on the task and on its steps.
+  (they act as the rule, not as a person). Removing a chain step, the task's own or one a board
+  rule will create, takes off the person planned for it, so that does ask. A clone keeps only the
+  people its maker may assign, on the task and on its steps.
 - **Service tokens, the importer, rules and the system** have no team and no tasks of their own:
   for them everything is someone else's, and their switches reach everything.
 
@@ -338,8 +338,9 @@ where such a switch comes to reach somebody new:
 - **Such a switch is turned on, or widened to the team, in a profile** people have: the same.
 
 Only what is new counts: people who share a team already, and a switch the person has that far
-already, widen nothing. Deactivated people count like the others. A Gestor, on the default profile,
-has Editar, Excluir and Atribuir tarefas and Ver horas de outros at "todas", so they still put
+already, widen nothing. A save in Usuários that changes the profile and the teams together counts
+the teams the person ends up in, not those they leave. Deactivated people count like the others. A
+Gestor, on the default profile, has Editar, Excluir and Atribuir tarefas and Ver horas de outros at "todas", so they still put
 anybody in the team of someone who has those at "sua equipe"; for someone with Editar or Desativar
 pessoas at "sua equipe", an administrator does it. A service token has no people or time switch, so
 it puts nobody in the team of someone who has one at "sua equipe".
@@ -426,7 +427,7 @@ Each has a test that failed before the fix.
 | **"Sua equipe" could be widened by the person it limits.** The team rule looked only at whether the one adding was in the team: a second account of one's own, or a willing colleague, could end up with the whole company in "sua equipe". | Nobody brings a person within somebody's switch at "sua equipe" beyond their own reach with it, by a team or by a profile (2026-12-11, the team rule above). |
 | **"Os que administra" could be turned into every board.** With Membros do quadro at "todos" a person added themself, or anybody, as a board's admin. | The board admin rule above (2026-12-11). |
 | **Excluir tarefas stopped where Editar tarefas did.** The command asked Editar of the task first, while the screens offered Excluir; bulk asked Editar too. | Deleting asks only Excluir tarefas, and that the person sees the task's board (2026-12-11). |
-| **Editar tarefas at "as próprias" set the whole board's order,** and saving a chain without a step took off the person planned for it without Atribuir tarefas. | Organizar coluna asks Editar at "todas"; removing a step asks Atribuir for its person (2026-12-11). |
+| **Editar tarefas at "as próprias" set the whole board's order,** and saving a chain without a step took off the person planned for it without Atribuir tarefas. | Organizar coluna asks Editar at "todas"; removing a step, the task's own or a board rule's, asks Atribuir for its person (2026-12-11). |
 
 ### Still open: needs a decision, not a bug fix
 
@@ -441,7 +442,9 @@ Each has a test that failed before the fix.
   unassigned task one may not edit.
 - **Changing a task's type may take off a planned person.** A chain that is still the board's rule
   for the old type is set again for the new one, without the people planned for its steps, and
-  Atribuir tarefas is not asked.
+  Atribuir tarefas is not asked. Choosing another board in "Vai para" is the same for the steps a
+  board rule will create: those the new board's chain does not have are not created, nor their
+  people assigned.
 - **`board.deleted` can be picked for a webhook but is never delivered.** The board is gone when
   the body is built, so the delivery is skipped as `not_visible`.
 - **Live catalogue events reach everyone.** `user.*`, `team.*` and `permission_profile.*` go to

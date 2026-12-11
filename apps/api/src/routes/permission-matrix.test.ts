@@ -103,7 +103,7 @@ const unique = (prefix: string) => `${prefix} ${++sequence}`;
  * when given.
  */
 async function adminTask(
-  opts: { own?: boolean; stageId?: string; assigneeIds?: string[] } = {},
+  opts: { own?: boolean; stageId?: string; assigneeIds?: string[]; typeId?: string } = {},
 ): Promise<number> {
   const assigneeIds = opts.assigneeIds ?? (opts.own ? [probe.id] : []);
   const task = await asAdmin('POST', '/tasks', {
@@ -111,6 +111,7 @@ async function adminTask(
     projectId: taskProjectId,
     title: unique('Tarefa'),
     ...(assigneeIds.length > 0 ? { assigneeIds } : {}),
+    ...(opts.typeId ? { typeId: opts.typeId } : {}),
   });
   if (opts.stageId) await asAdmin('POST', `/tasks/${task.number}/move`, { stageId: opts.stageId });
   return task.number;
@@ -933,6 +934,9 @@ describe('tasks.assign × who is assigned', () => {
   let someoneElse: TestUser;
   let dev: string;
   let review: string;
+  /** A type whose tasks a board rule acts on: it will create a `dev`, then its step, a `review`. */
+  let ruled: string;
+  let automationId: string;
   const idOf = (whom: Whom) =>
     whom === 'self' ? probe.id : whom === 'teammate' ? teammate.id : someoneElse.id;
   const cases: [PermissionReach, Whom, boolean][] = [
@@ -959,6 +963,28 @@ describe('tasks.assign × who is assigned', () => {
     };
     dev = await typeRow('Desenvolvimento', false);
     review = await typeRow('Revisão', true);
+    ruled = await typeRow('Especificação', false);
+    const target = await asAdmin('POST', '/boards', {
+      name: 'Desenvolvimentos',
+      teamIds: [teamId],
+      memberIds: [someoneElse.id],
+    });
+    await asAdmin('PUT', `/boards/${target.id}/chain-rules`, {
+      rules: [{ triggerTypeId: dev, followups: [{ typeId: review }] }],
+    });
+    const trigger = await asAdmin('POST', `/boards/${boardId}/stages`, { name: 'Especificada' });
+    const rule = await asAdmin('POST', `/boards/${boardId}/automations`, {
+      name: 'Desenvolver em outro quadro',
+      isEnabled: true,
+      triggerStageId: trigger.id,
+      taskTypeId: ruled,
+      targetMode: 'fixed_board',
+      targetNameStem: null,
+      targetBoardId: target.id,
+      createdTypeId: dev,
+      missingEstimatePolicy: 'create_and_warn',
+    });
+    automationId = rule.id;
   });
 
   /** Both the allowed and the refused answer of a door, against `allowed`. */
@@ -982,6 +1008,22 @@ describe('tasks.assign × who is assigned', () => {
     });
     const full = await call(adminCookie, 'GET', `/tasks/${main.number}`);
     return { number: main.number, followupId: full.body.chain.followups[0].id };
+  }
+
+  /** A task the board rule acts on, the rule's `review` step planned for this person. */
+  async function taskWithRuleStepFor(personId: string): Promise<number> {
+    const number = await adminTask({ typeId: ruled });
+    await asAdmin('PUT', `/tasks/${number}/planned-assignees/${review}`, { userId: personId });
+    return number;
+  }
+
+  /** The steps after the rule's own task, each with the person planned for it. */
+  async function ruleStepsOf(number: number) {
+    const planning = await asAdmin('GET', `/tasks/${number}/planning`);
+    type Row = { typeId: string; plannedAssignee: { id: string } | null };
+    const groups = planning.groups as { automationId: string; rows: Row[] }[];
+    const [, ...steps] = groups.find((group) => group.automationId === automationId)!.rows;
+    return steps.map((step) => [step.typeId, step.plannedAssignee?.id ?? null]);
   }
 
   describe.each(cases)('at %s, assigning %s: allowed %s', (reach, whom, allowed) => {
@@ -1082,6 +1124,19 @@ describe('tasks.assign × who is assigned', () => {
       expect(chain?.followups ?? []).toHaveLength(allowed ? 0 : 1);
     });
 
+    // Regression (review of 2026-12-11): the rule creates no task for a step left out, so the person
+    // planned for it was never assigned, and saving the steps asked only Editar tarefas.
+    test('removing a step a board rule will create, planned for the person', async () => {
+      const number = await taskWithRuleStepFor(idOf(whom));
+
+      const res = await call(probeCookie, 'PUT', `/tasks/${number}/planned-steps/${automationId}`, {
+        typeIds: [],
+      });
+
+      expectReach(res, reach, allowed);
+      expect(await ruleStepsOf(number)).toEqual(allowed ? [] : [[review, idOf(whom)]]);
+    });
+
     test('creating a chain step’s task assigns the person planned, whatever the reach', async () => {
       const { followupId } = await chainedTask();
       await asAdmin('PUT', `/followups/${followupId}/planned-assignee`, { userId: idOf(whom) });
@@ -1106,6 +1161,21 @@ describe('tasks.assign × who is assigned', () => {
       expect(step).toBeDefined();
       expect(step!.plannedAssignee?.id).toBe(allowed ? idOf(whom) : undefined);
     });
+  });
+
+  test('without Atribuir, a step is added before one planned for somebody, who stays', async () => {
+    const number = await taskWithRuleStepFor(someoneElse.id);
+    await grantProbe(allBut('tasks.assign'));
+
+    const res = await call(probeCookie, 'PUT', `/tasks/${number}/planned-steps/${automationId}`, {
+      typeIds: [ruled, review],
+    });
+
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await ruleStepsOf(number)).toEqual([
+      [ruled, null],
+      [review, someoneElse.id],
+    ]);
   });
 
   test('switched off, creating a chain step’s task still assigns the person planned', async () => {
