@@ -26,7 +26,8 @@ it does not count time (a Backlog), counts time (Trabalhando, Revisão), pauses 
 task as delivered; a delivered column can also be marked aborted ("Abortada": closed, but the work
 was dropped). Tasks move between any two columns by drag or from the card menu, and every move is
 recorded. A card is dragged only by someone who may edit that task: for anyone else it is not
-picked up, and the other cards can still be dropped around it. Play on a task moves it to the board's first counting column and starts its timer.
+picked up, and the other cards can still be dropped around it. Play on a task moves it to the
+board's first counting column and starts its timer.
 
 A board can be a **sprint**, with start and end dates. **Gráficos do sprint** draws burndown,
 burnup, scope churn, cumulative flow and cycle time, all computed from the permanent event
@@ -298,6 +299,9 @@ boards and projects, and the switch alone is not enough:
   team opens and, if the team opens any project, may manage projects (the **Clientes e
   projetos** switch: projects have no admins of their own, and whoever manages them chooses who
   sees each one). Otherwise `403 team_opens_unadministered_work`.
+- Whoever has any permission at "da equipe" or "sua equipe" puts nobody in a team they are in
+  themself, since that would widen what they reach: `403 team_widens_own_reach`. An administrator
+  does it.
 
 The screen says why in each case; a team the person cannot see at all is a 404. Taking people
 off a team is not limited this way. Opening a board to a team stays with the board's admins (or

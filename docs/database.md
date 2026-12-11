@@ -5,10 +5,10 @@ PostgreSQL (17 ou mais recente) é o único servidor. O perfil Docker opcional `
 A instalação normal usa PostgreSQL externo e um papel restrito às visões. Uma instalação nova cria
 o banco inteiro com `packages/db/migrations/0000_baseline.sql`: cada tabela já nasce com suas
 colunas, tipos, índices e restrições finais, junto com 39 visões `report_*`; as migrações seguintes
-levam o total a 47. Bancos criados antes
-de 2026-12-04 passaram pela cadeia antiga de migrações (`0001_baseline` … `0017_custom_reports`,
-guardada em `packages/db/migrations-retired-chain/`) e chegam exatamente ao mesmo esquema, com as
-colunas na mesma ordem; quem desenvolve encontra os detalhes em
+levam o total a 47. Bancos criados antes de 2026-12-04 passaram pela cadeia antiga de migrações
+(`0001_baseline` … `0017_custom_reports`, guardada em `packages/db/migrations-retired-chain/`) e
+chegam exatamente ao mesmo esquema, com as colunas na mesma ordem; quem desenvolve encontra os
+detalhes em
 [development.md](development.md#migrations). Os números de migrações citados abaixo são
 referências históricas, à cadeia antiga do PostgreSQL ou ao arquivo MySQL, que não é executado.
 O banco MySQL antigo não é atualizado nem removido automaticamente: a instalação nova recebe a

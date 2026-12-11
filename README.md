@@ -202,8 +202,8 @@ without it, search works on words only.
    ```
 
    The three images are built one at a time: building them all at once can run a 4 GB server
-   out of memory. `migrate` updates the database and exits, then `api`, `worker` and `web` start
-   (nginx, on `127.0.0.1:8080` by default: `WEB_BIND_ADDRESS` and `WEB_PORT`). If something
+   out of memory. `migrate` updates the database and exits, then `api` starts, and `worker`
+   and `web` once it is healthy (nginx, on `127.0.0.1:8080` by default: `WEB_BIND_ADDRESS` and `WEB_PORT`). If something
    doesn't come up, `docker compose logs migrate` usually says why.
 
 4. **Create the company and its first admin.** It asks for the password:

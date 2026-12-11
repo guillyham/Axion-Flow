@@ -51,8 +51,8 @@ The same socket also carries three messages that are not events: `notification` 
 (`board-list/accessRefresh.ts`). A `notification` of kind `shared` (Compartilhar) also puts the task
 among the receiver's tabs at once, glowing (`task/useSharedTabs.ts`): the server already saved it
 there, so the web app only merges it into its `/auth/me` cache. On `permissions_changed` it reads
-the person's profile again, with each switch's reach, and refetches the profiles, the boards (their
-`allowedBoardActions`), the tasks (`canEdit`, `canDelete`) and the capacity answers.
+the person's profile again, with each switch's reach, and refetches the profiles, the teams, the boards
+(their `allowedBoardActions`), the tasks (`canEdit`, `canDelete`) and the capacity answers.
 
 The person's own changes reach their screens the same way: their mutations still invalidate what
 they know about at once, and the event that follows reloads everything else (play on Eu moving two
@@ -92,7 +92,7 @@ tasks between Trabalhando and Pausada, for example).
 | `board.*`                                                                                | `['boards']`, `['me','board-favourites']`, `['board', id]`, `['eu','tasks']`, `['teams','overview']`                                                                       |
 | `user.*`                                                                                 | `['users']`, `['people','followable']`, `['teams']`, `['permission-profiles']`, every `['board', id, 'people']`                                                            |
 | `permission_profile.*`                                                                   | `['permission-profiles']`, `['users']`                                                                                                                                      |
-| `team.*` | `['teams']` (Equipes too), `['users']`, `['boards']`, every `['board', id, 'people']`. People joining or leaving a team (`team.member_added`, `team.member_removed`) and a deleted team (`team.deleted`) also refetch every open task's summary and Planejamento and the boards' column pages, because who is of whose team changes what "da equipe" reaches (`canEdit`, `canDelete`, `canUnassign`, `assignable`); renaming a team adds nothing |
+| `team.*` | `['teams']` (Equipes too), `['users']`, `['boards']`, every `['board', id, 'people']`. People joining or leaving a team (`team.member_added`, `team.member_removed`) and a deleted team (`team.deleted`) also refetch every open task's summary and Planejamento and the boards' column pages, only for a reader whose own Editar, Excluir or Atribuir tarefas is at "da equipe", because who is of whose team changes what it reaches (`canEdit`, `canDelete`, `canUnassign`, `assignable`); renaming a team adds nothing |
 | `client.*`                                                                               | `['clients']`, `['projects']`, `['teams','overview']`                                                                                                                       |
 | `project.*`                                                                              | `['projects']`, `['boards']`, `['teams','overview']`                                                                                                                        |
 | `task_type.*`                                                                            | `['task-types']`, every `['board', id, 'chain-rules']`, `['board', id, 'column-rules']` and `['board', id, 'automations']`                                                  |

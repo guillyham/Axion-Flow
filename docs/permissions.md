@@ -33,14 +33,14 @@ The server asks, in this order:
 The role follows the profile: Administrador only on the Administrador profile, a built-in
 profile's own role, and on a profile the company made, the role the person had.
 
-| Actor                                       | What it may do                                                                                                                                                           |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A person                                    | Their profile's switches, each as far as its reach goes                                                                                                                  |
-| A person on **Administrador (P.O.)**        | Every switch at its widest reach, always, also ones added later; plus the administrator-only rules                                                                       |
-| The installer's **setup account** (`admin`) | Only Convidar, Editar, Desativar and Vincular (people), at their widest reach; reaches only the people routes; deleted once the company has its own administrator        |
-| A **bot**                                   | Reads with its profile and normal visibility; never writes (every non-GET method refused), never logs in with a password or browser session                              |
-| A **service token** with `write:all`        | The board, task and company-list switches at their widest reach; never people, time or integrations. A service token has no team. Only administrators create one         |
-| The importer, rules and the system          | Everything                                                                                                                                                               |
+| Actor                                       | What it may do                                                                                                                                                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A person                                    | Their profile's switches, each as far as its reach goes                                                                                                                                                                                    |
+| A person on **Administrador (P.O.)**        | Every switch at its widest reach, always, also ones added later; plus the administrator-only rules                                                                                                                                         |
+| The installer's **setup account** (`admin`) | Only Convidar, Editar, Desativar and Vincular (people), at their widest reach; reaches only the people routes, and no longer edits the company's holidays (Horários e calendário does); deleted once the company has its own administrator |
+| A **bot**                                   | Reads with its profile and normal visibility; never writes (every non-GET method refused), never logs in with a password or browser session                                                                                                |
+| A **service token** with `write:all`        | The board, task and company-list switches at their widest reach, except Horários e calendário; never people, time or integrations. A service token has no team. Only administrators create one                                             |
+| The importer, rules and the system          | Everything                                                                                                                                                                                                                                 |
 
 ### Reaches
 
@@ -48,13 +48,13 @@ A reach says how far a switch goes. It is chosen in Perfis, on the switch's own 
 only while the switch is on. These switches have one (`REACHES` in `permissions.ts`), narrowest
 first:
 
-| Switch                                                                                       | Reaches, in the words of Perfis             |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Configurar quadros, Etapas, Membros do quadro, Regras do quadro, Excluir quadros             | os que administra, todos                    |
-| Editar tarefas, Excluir tarefas                                                              | as próprias, da equipe, todas               |
-| Atribuir tarefas                                                                             | só a si, sua equipe, todos                  |
-| Ver horas de outros                                                                          | sua equipe, todas                           |
-| Editar pessoas, Desativar pessoas                                                            | sua equipe, todas                           |
+| Switch                                                                           | Reaches, in the words of Perfis |
+| -------------------------------------------------------------------------------- | ------------------------------- |
+| Configurar quadros, Etapas, Membros do quadro, Regras do quadro, Excluir quadros | os que administra, todos        |
+| Editar tarefas, Excluir tarefas                                                  | as próprias, da equipe, todas   |
+| Atribuir tarefas                                                                 | só a si, sua equipe, todos      |
+| Ver horas de outros                                                              | sua equipe, todas               |
+| Editar pessoas, Desativar pessoas                                                | sua equipe, todas               |
 
 The other 20 switches are on or off. Under the words are four stored values: `own`, `team`,
 `all` and `administered`.
@@ -78,25 +78,28 @@ What each reach means (`apps/api/src/commands/reach.ts`):
   (`GET /time-entries`), the timesheets and hours reports, and the totals the search answers
   with (see the decision under "Decisions").
 - **Atribuir tarefas** asks about the person put on, or taken off, a task, wherever a person
-  chooses assignees: a new task, editing assignees (alone or in bulk), cloning, the people planned
-  for follow-ups and chain steps. On an existing task the actor also needs Editar tarefas on that
-  task. Not asked: Play on a task nobody has (it assigns the person who starts it), and board
-  rules (they act as the rule, not as a person).
+  chooses assignees: a new task, editing assignees (alone or in bulk), cloning, choosing or
+  changing the person planned for a follow-up or a chain step. On an existing task the actor also
+  needs Editar tarefas on that task. Not asked: Play on a task nobody has (it assigns the person
+  who starts it), creating a step's task for the person already planned for it, and board rules
+  (they act as the rule, not as a person). A clone keeps only the people its maker may assign,
+  on the task and on its steps.
 - **Service tokens, the importer, rules and the system** have no team and no tasks of their own:
   for them everything is someone else's, and their switches reach everything.
 
 Where a switch is on but the target is out of reach, the answer is the 403 with `permission` and
 `reach` (the reach the person has). A bulk action first refuses someone who has the switch at no
 reach at all, with `permission` alone; then it checks each task with its own reach and lists the
-refused ones one by one.
+refused ones one by one, each with the same `details`.
 
 ### What the API says and takes
 
 - **Profiles.** A profile in `/permission-profiles` has `grants` (the switches that are on, in
   catalogue order) and `reaches` (for each switch that is on and has reaches, how far). A switch
-  stored without a reach is answered at its widest, so `reaches` always names one. `POST` and
-  `PATCH` take `grants` and `reaches`; a reach must be one the switch offers (400 otherwise).
-  `GET /auth/me` has the person's own profile with `permissions` and `reaches` the same way.
+  stored without a reach is answered at its widest, and one stored with a reach it does not offer
+  at its narrowest, so `reaches` always names one. `POST` and `PATCH` take `grants` and `reaches`;
+  a reach must be one the switch offers (400 otherwise). `GET /auth/me` has the person's own
+  profile with `permissions` and `reaches` the same way.
 - **A client that sends only `grants`** keeps working. On `PATCH`, a switch that is already on keeps
   the reach it has, and one newly turned on gets the reach of the person making the change
   (Administrador: the widest). On `POST` every switch with reaches gets that reach as well. A
@@ -114,19 +117,22 @@ refused ones one by one.
     each board of `GET /boards`). `canAdmin` is gone from `GET /boards`.
 
   For a **bot** these flags tell what its profile allows, not that it may write: a bot only reads.
+
 - **Time.** `GET /time-entries?userId=` of another person answers 403 with the reach when it
   stops short of them. The reports, the timesheets, the report people options and the search
-  totals keep to the people the reach allows.
+  totals keep to the people the reach allows; the totals of `GET /ask` say whose time they count
+  (`timeReach`).
 - **403 and 404.** A thing out of sight is a 404 before any switch is asked. A follower of a task
   who may only read it gets `follower_only` before any switch.
 
 ### Webhooks
 
-A webhook's body is built when it is sent, not when the event happened. For each attempt the
-worker asks the API for the task, board, project, client, comment or file as the webhook's bot
-(its stored credentials, `apps/api/src/webhooks/project-entity.ts`), so the body has what the bot's
-profile sees and tells at that moment, flags included. A bot that no longer sees the thing, or has
-lost its credentials, gets no delivery: it is skipped as `not_visible`
+A webhook's body is built when it is sent, not when the event happened
+(`apps/api/src/webhooks/project-entity.ts`). For each attempt the worker asks the API for the task,
+board, project or client as the webhook's bot, with its stored credentials, so the body has what
+the bot's profile sees and tells at that moment, flags included. A comment or a file is read from
+the database without an API call, after the same check that this bot sees it. A bot that no longer
+sees the thing, or has lost its credentials, gets no delivery: it is skipped as `not_visible`
 (`apps/worker/src/webhooks.ts`). Webhooks carry no time events (`time_entry.*` is not in
 `WEBHOOK_EVENT_TYPES`), so the reach of Ver horas de outros changes no webhook, only the bot's own
 reads over REST.
@@ -148,8 +154,9 @@ was there.
   admins always had them; the ones it had keep their reach, or "todos". Editar tarefas is "todas"
   for a profile that edited others' tasks and "as próprias" for one that only worked on its own.
   Atribuir tarefas is "todos" for a profile that could do either, or create tasks. Ver horas de
-  outros, Editar pessoas and Desativar pessoas become "todas". Horários e calendário stays only
-  where Editar pessoas was on, since it did nothing before. The old keys `tasks.work_on_own`,
+  outros, Editar pessoas and Desativar pessoas become "todas". Horários e calendário is on exactly
+  where Editar pessoas was, and Justificar dias exactly where Ajustar horas was: those were the
+  switches asked before, and the two did nothing. The old keys `tasks.work_on_own`,
   `tasks.edit_others`, `time.adjust_others` and `automations.company_rules` are dropped.
 - **Two accepted changes**, the only ones in what a profile allows (owner, 2026-12-10): a profile
   that edited only others' tasks may now edit its own too, and a profile that adjusted others'
@@ -159,23 +166,29 @@ was there.
   Log de atividades.
 
 **If it is interrupted.** `convertProfilesToReaches` runs in one transaction for each company
-(`executeCommand` in the loop at `convert-profiles-to-reaches.ts:241-247`, one `db.transaction`
-per call in `commands/bus.ts`). It picks the profiles with `has_reaches = false`
-(`convert-profiles-to-reaches.ts:214-226`) and sets the flag in the same transaction as the
-grants and the event (`:170-173`, `:178-181`). A stop in the middle of a company rolls the whole
-company back: no grants changed, no event, no flag. Companies already done keep their result. The
-next start calls it again at `server.ts:28` and converts what is still `false`, so a restart
-finishes the job. If the conversion throws, the API does not start (`server.ts:43-46`, the
-rethrow ends the process). Until it has run, a profile still holds its old rows, and code that
-reads them skips the keys it does not know (`grantsOfProfile`), so the old Membro would hold no
-Editar tarefas: start the API once before anything else reads the profiles.
+(`executeCommand`, called in the loop of `convertProfilesOfEveryCompany`, oldest company first). It
+picks the profiles with `has_reaches = false` and sets the flag in the same transaction as the
+grants and the event (`convertProfile`). A stop in the middle of a company rolls the whole company
+back: no grants changed, no event, no flag. Companies already done keep their result. The next
+start calls it again and converts what is still `false`, so a restart finishes the job. If the
+conversion throws, the API does not start (`server.ts` rethrows, which ends the process). Until it
+has run, a profile still holds its old rows, and code that reads them skips the keys it does not
+know (`grantsOfProfile`), so the old Membro would hold no Editar tarefas: start the API once before
+anything else reads the profiles. Docker Compose does (the worker waits until the API is healthy).
+
+**Going back.** Once this version has started, the previous one cannot run on the same database: it
+ignores reaches (a board line at "os que administra" reads as every board) and no longer finds the
+task switches it knows. Going back is restoring the backup taken before the update, and the two
+versions never run side by side
+([self-hosting.md](self-hosting.md#updating-to-the-release-with-permission-reach)). If an older API
+wrote to a converted database, the next start logs an error with the names of the profiles it saved
+and the old switches they hold (`maintenance/replaced-permission-keys.ts`).
 
 ## Inventory
 
 Defaults, in a new company: **G** Gestor, **M** Membro, **C** Convidado (`DEFAULT_GRANTS` in
-`permissions.ts`). A switch shown with a reach has it set there. A switch with reaches that shows
-"todas" or "todos" is stored without a reach, which reads as its widest. Administrador has every
-switch, always.
+`permissions.ts`). A switch shown with a reach has it set there. "Todas" and "todos" are stored as
+such, as the conversion stores them. Administrador has every switch, always.
 
 The "Perfis" column is the line's name on the Perfis screen, in `apps/web/src/i18n/pt-BR.json`.
 The commands named are the ones that ask for the switch.
@@ -188,32 +201,32 @@ whoever gains or loses a board or a team, `board.deleted` to everyone, `webhook.
 
 ### Quadros
 
-| Switch                  | Perfis             | G                | M                | C   | Allows                                                                                       | API                                                                                                          | Web                      |
-| ----------------------- | ------------------ | ---------------- | ---------------- | --- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------ |
-| `boards.create`         | Criar quadros      | ✓                |                  |     | Make a board                                                                                 | `boards.create`                                                                                              | hides Novo quadro        |
-| `boards.edit_settings`  | Configurar quadros | os que administra | os que administra |     | Name, dates, sprint participants and capacity; open the board to teams and close it again    | `boards.update`, `boards.addTeam`/`removeTeam`, `boards.setSprintParticipants`/`setSprintParticipantCapacity` | hides those sections     |
-| `boards.edit_stages`    | Etapas             | os que administra | os que administra |     | Add, change, remove and move columns                                                         | `boards.createStage`/`updateStage`/`removeStage`                                                             | hides column settings    |
-| `boards.manage_members` | Membros do quadro  | os que administra | os que administra |     | Add and remove board members and board admins                                                | `boards.addMember`/`removeMember`                                                                            | hides Acesso             |
-| `boards.manage_rules`   | Regras do quadro   | os que administra | os que administra |     | Board automations, column rules, chain rules, copying rules                                  | `boardAutomations.*`, `boards.*ColumnRule`, `boards.setChainRules`, `boards.copyAutomations`                 | hides or makes read-only |
-| `boards.archive`        | Excluir quadros    |                  |                  |     | Delete an empty board                                                                        | `boards.delete`                                                                                              | hides Apagar             |
+| Switch                  | Perfis             | G                 | M                 | C   | Allows                                                                                    | API                                                                                                           | Web                      |
+| ----------------------- | ------------------ | ----------------- | ----------------- | --- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `boards.create`         | Criar quadros      | ✓                 |                   |     | Make a board                                                                              | `boards.create`                                                                                               | hides Novo quadro        |
+| `boards.edit_settings`  | Configurar quadros | os que administra | os que administra |     | Name, dates, sprint participants and capacity; open the board to teams and close it again | `boards.update`, `boards.addTeam`/`removeTeam`, `boards.setSprintParticipants`/`setSprintParticipantCapacity` | hides those sections     |
+| `boards.edit_stages`    | Etapas             | os que administra | os que administra |     | Add, change, remove and move columns                                                      | `boards.createStage`/`updateStage`/`removeStage`                                                              | hides column settings    |
+| `boards.manage_members` | Membros do quadro  | os que administra | os que administra |     | Add and remove board members and board admins                                             | `boards.addMember`/`removeMember`                                                                             | hides Acesso             |
+| `boards.manage_rules`   | Regras do quadro   | os que administra | os que administra |     | Board automations, column rules, chain rules, copying rules                               | `boardAutomations.*`, `boards.*ColumnRule`, `boards.setChainRules`, `boards.copyAutomations`                  | hides or makes read-only |
+| `boards.archive`        | Excluir quadros    |                   |                   |     | Delete an empty board                                                                     | `boards.delete`                                                                                               | hides Apagar             |
 
 The four lines at "os que administra" work on the boards the person administers. At "todos" they
 work on every board the person sees. Off, not even a board's admin has them.
 
 ### Tarefas
 
-| Switch                            | Perfis                                   | G     | M     | C   | Allows                                                                                                                                                                                                                                                                                                                                                                                   | API                                                  | Web                                  |
-| --------------------------------- | ---------------------------------------- | ----- | ----- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------ |
-| `tasks.create`                    | Criar tarefas                            | ✓     | ✓     |     | New tasks, clones and follow-ups. A board rule that would create a task on another board asks it too (`mayCreateOn`)                                                                                                                                                                                                                                                                                                            | `tasks.create`, `tasks.clone`, `followups.create`    | hides Nova tarefa                    |
-| `tasks.edit`                      | Editar tarefas                           | todas | todas |     | Every write on a task within reach: fields, tags, assignees, move, deliver, files, chain steps and switch, bulk. Posting a comment asks it on the task, a followed task counting as own; editing one's own comment asks it at any reach                                                                                                                                                  | `assertCanWriteTask` (`task-write-access.ts`)        | the task's and card's `canEdit`      |
-| `tasks.assign`                    | Atribuir tarefas                         | todos | todos |     | Put people on a task, or take them off, wherever assignees are chosen, within reach. On an existing task it needs Editar tarefas on that task too                                                                                                                                                                                                                                        | `assertMayAssign` (`tasks.ts`)                       | `assignable`, `canUnassign`          |
-| `tasks.delete`                    | Excluir tarefas                          | todas | todas |     | Delete a task within reach, alone or in bulk (up to 500; bulk also needs Editar tarefas at some reach; tasks out of reach are refused one by one)                                                                                                                                                                                                                                         | `tasks.delete`, `POST /tasks/bulk`                   | the task's and card's `canDelete`    |
-| `tasks.reopen`                    | Reabrir entregues                        | ✓     | ✓     |     | Move a delivered task back; also needs being assigned to it (administrators need not)                                                                                                                                                                                                                                                                                                    | `tasks.move`, `assertCanReopenTask`                  | not checked: the 403 is shown        |
-| `tasks.move_outside_membership`   | Mover em quadros dos quais não participa | ✓     | ✓     |     | Move tasks on a board the person sees but is not a member of                                                                                                                                                                                                                                                                                                                             | `tasks.move`                                         | not checked: the 403 is shown        |
-| `tasks.move_without_requirements` | Mover sem cumprir os requisitos          |       |       |     | Move past a column rule, confirmed and recorded                                                                                                                                                                                                                                                                                                                                          | `tasks.move` with `overrideColumnRules`              | offered from the refusal             |
+| Switch                            | Perfis                                   | G     | M     | C   | Allows                                                                                                                                                                                                                                  | API                                               | Web                               |
+| --------------------------------- | ---------------------------------------- | ----- | ----- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | --------------------------------- |
+| `tasks.create`                    | Criar tarefas                            | ✓     | ✓     |     | New tasks, clones and follow-ups. A board rule that would create a task on another board asks it too (`mayCreateOn`)                                                                                                                    | `tasks.create`, `tasks.clone`, `followups.create` | hides Nova tarefa                 |
+| `tasks.edit`                      | Editar tarefas                           | todas | todas |     | Every write on a task within reach: fields, tags, assignees, move, deliver, files, chain steps and switch, bulk. Posting a comment asks it on the task, a followed task counting as own; editing one's own comment asks it at any reach | `assertCanWriteTask` (`task-write-access.ts`)     | the task's and card's `canEdit`   |
+| `tasks.assign`                    | Atribuir tarefas                         | todos | todos |     | Put people on a task, or take them off, wherever assignees are chosen, within reach. On an existing task it needs Editar tarefas on that task too                                                                                       | `assertMayAssign` (`tasks.ts`)                    | `assignable`, `canUnassign`       |
+| `tasks.delete`                    | Excluir tarefas                          | todas | todas |     | Delete a task within reach, alone or in bulk (up to 500; bulk also needs Editar tarefas at some reach; tasks out of reach are refused one by one)                                                                                       | `tasks.delete`, `POST /tasks/bulk`                | the task's and card's `canDelete` |
+| `tasks.reopen`                    | Reabrir entregues                        | ✓     | ✓     |     | Move a delivered task back; also needs being assigned to it (administrators need not)                                                                                                                                                   | `tasks.move`, `assertCanReopenTask`               | not checked: the 403 is shown     |
+| `tasks.move_outside_membership`   | Mover em quadros dos quais não participa | ✓     | ✓     |     | Move tasks on a board the person sees but is not a member of                                                                                                                                                                            | `tasks.move`                                      | not checked: the 403 is shown     |
+| `tasks.move_without_requirements` | Mover sem cumprir os requisitos          |       |       |     | Move past a column rule, confirmed and recorded                                                                                                                                                                                         | `tasks.move` with `overrideColumnRules`           | offered from the refusal          |
 
-Editar and Excluir tarefas, and Atribuir tarefas, are "todas" and "todos" (stored without a
-reach) for Gestor and Membro: nothing is narrowed until the company does it in Perfis.
+Editar and Excluir tarefas, and Atribuir tarefas, are "todas" and "todos" for Gestor and
+Membro: nothing is narrowed until the company does it in Perfis.
 
 Starting or pausing a timer asks for no switch of its own. The stage moves Play makes are
 ordinary moves and ask what any move asks; Play's assigning of a task nobody has asks no Atribuir.
@@ -221,28 +234,28 @@ ordinary moves and ask what any move asks; Play's assigning of a task nobody has
 Rules that are not switches:
 
 - **Seguidores** read and comment, nothing else (`follower_only`), unless given **pode editar**
-  by the task's creator, an assignee or a board admin who still sees the board.
+  by the task's creator, a board admin or a company administrator who still sees the board.
 - **Compartilhar** and adding followers other than oneself are refused to guests (by role).
 - Choosing a task number, deleting someone else's comment or file: administrators only.
 - A person deletes or edits their own comments and files at any time.
 
 ### Tempo
 
-| Switch             | Perfis              | G     | M   | C   | Allows                                                                                                                                                 | API                                                                | Web                                                |
-| ------------------ | ------------------- | ----- | --- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ | -------------------------------------------------- |
-| `time.adjust_own`  | Ajustar horas       | ✓     | ✓   |     | Add, change or remove hours on one's own day, any past day. Anyone else's hours are for administrators only (403 `administrator_only`), whatever the switches | `time.add`/`update`/`delete`                                       | Eu's Ajustar tabs; Salvar in the task's Ajustar   |
-| `time.justify_days`| Justificar dias     | ✓     | ✓   |     | Explain one's own day (Ajustar › Justificar o dia)                                                                                                     | `time.justifyDay`                                                  | Eu's Ajustar tabs                                  |
-| `time.see_others`  | Ver horas de outros | todas |     |     | Read another person's hours: the list, timesheets, reports and search totals. At "sua equipe" only the people of one's team (a bot has none)         | `GET /time-entries`, `/reports/*` people and totals, search totals | not checked                                        |
+| Switch              | Perfis              | G     | M   | C   | Allows                                                                                                                                                        | API                                                                | Web                                             |
+| ------------------- | ------------------- | ----- | --- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------- |
+| `time.adjust_own`   | Ajustar horas       | ✓     | ✓   |     | Add, change or remove hours on one's own day, any past day. Anyone else's hours are for administrators only (403 `administrator_only`), whatever the switches | `time.add`/`update`/`delete`                                       | Eu's Ajustar tabs; Salvar in the task's Ajustar |
+| `time.justify_days` | Justificar dias     | ✓     | ✓   |     | Explain one's own day (Ajustar › Justificar o dia)                                                                                                            | `time.justifyDay`                                                  | Eu's Ajustar tabs                               |
+| `time.see_others`   | Ver horas de outros | todas |     |     | Read another person's hours: the list, timesheets, reports and search totals. At "sua equipe" only the people of one's team (a bot has none)                  | `GET /time-entries`, `/reports/*` people and totals, search totals | not checked                                     |
 
 ### Pessoas
 
-| Switch                  | Perfis            | G   | M   | C   | Allows                                                                                                                | API                                                                                                  | Web                          |
-| ----------------------- | ----------------- | --- | --- | --- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `people.invite`         | Convidar pessoas  |     |     |     | Create members and guests; another role also needs Vincular perfis. No reach: a new person cannot be put in the inviter's team without the team rule | `users.create`                                                                                       | hides Adicionar              |
-| `people.edit`           | Editar pessoas    |     |     |     | Name, e-mail, teams, and, within reach, a person's work schedule, time off and personal holidays. Horários e calendário also gives the last three | `users.update`, `users.setWorkSchedule`, `users.*TimeOff`, `holidays.*`                              | disables fields              |
-| `people.deactivate`     | Desativar pessoas |     |     |     | Deactivate and reactivate anyone but oneself and the last administrator; delete the setup account                      | `users.update` `isActive`, `users.deleteSetupAccount`                                                | hides the toggle             |
-| `people.bind_profiles`  | Vincular perfis   |     |     |     | Move other people (and new bots) to any profile but Administrador                                                     | `permissionProfiles.bindPeople`, `users.update` `profileId`, `integrations.createBot`                | hides the profile choice     |
-| `people.manage_profiles`| Gerenciar perfis  |     |     |     | Create, edit and delete profiles, turning on only switches the person holds, each no further than their own reach; never their own profile | `permissionProfiles.create`/`update`/`delete`                                                        | read-only editor             |
+| Switch                   | Perfis            | G   | M   | C   | Allows                                                                                                                                               | API                                                                                   | Web                      |
+| ------------------------ | ----------------- | --- | --- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------ |
+| `people.invite`          | Convidar pessoas  |     |     |     | Create members and guests; another role also needs Vincular perfis. No reach: a new person cannot be put in the inviter's team without the team rule | `users.create`                                                                        | hides Adicionar          |
+| `people.edit`            | Editar pessoas    |     |     |     | Name, e-mail, teams, and, within reach, a person's work schedule, time off and personal holidays. Horários e calendário also gives the last three    | `users.update`, `users.setWorkSchedule`, `users.*TimeOff`, `holidays.*`               | disables fields          |
+| `people.deactivate`      | Desativar pessoas |     |     |     | Deactivate and reactivate anyone but oneself and the last administrator; delete the setup account                                                    | `users.update` `isActive`, `users.deleteSetupAccount`                                 | hides the toggle         |
+| `people.bind_profiles`   | Vincular perfis   |     |     |     | Move other people (and new bots) to any profile but Administrador                                                                                    | `permissionProfiles.bindPeople`, `users.update` `profileId`, `integrations.createBot` | hides the profile choice |
+| `people.manage_profiles` | Gerenciar perfis  |     |     |     | Create, edit and delete profiles, turning on only switches the person holds, each no further than their own reach; never their own profile           | `permissionProfiles.create`/`update`/`delete`                                         | read-only editor         |
 
 Rules that are not switches: only an administrator creates an administrator, binds anyone to
 Administrador, binds themself to any profile, changes their own profile, sets someone else's
@@ -252,40 +265,44 @@ the last one (bots and the setup account do not count).
 
 ### Cadastros
 
-| Switch                         | Perfis                    | G   | M   | C   | Allows                                                                                                                                         | API                                                                                | Web                           |
-| ------------------------------ | ------------------------- | --- | --- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------- |
-| `lists.task_types`             | Tipos de tarefa           |     |     |     | Create and edit task types                                                                                                                     | `taskTypes.*`                                                                      | tab                           |
-| `lists.tags`                   | Tags                      |     |     |     | Create and edit tags (setting tags on a task is a task write)                                                                                  | `tags.create`/`update`, `tasks.createTag`                                          | tab; TagPicker hides Criar    |
-| `lists.teams`                  | Equipes                   | ✓   |     |     | Create, edit, delete teams; team task types; add and remove members (adding has the team rule below)                                           | `teams.*`                                                                          | tab                           |
-| `lists.clients_and_projects`   | Clientes e projetos       | ✓   |     |     | Clients and projects, including who may see a project                                                                                          | `clients.*`, `projects.*`                                                          | tabs, project Configurações   |
-| `lists.justification_reasons`  | Motivos de justificativa  |     |     |     | Create, rename, archive, restore and order the reasons everyone picks from in Ajustar › Justificar o dia                                        | `justificationReasons.create`/`update`/`reorder`; `GET /justification-reasons?includeArchived=true` | tab                           |
-| `lists.schedules_and_calendar` | Horários e calendário     |     |     |     | The company's holidays. Also a person's work schedule, time off and personal holidays, as Editar pessoas reaching that person does            | `holidays.*`, `users.setWorkSchedule`, `users.*TimeOff`                            | the Feriados tab              |
+| Switch                         | Perfis                   | G   | M   | C   | Allows                                                                                                                             | API                                                                                                 | Web                         |
+| ------------------------------ | ------------------------ | --- | --- | --- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------- |
+| `lists.task_types`             | Tipos de tarefa          |     |     |     | Create and edit task types                                                                                                         | `taskTypes.*`                                                                                       | tab                         |
+| `lists.tags`                   | Tags                     |     |     |     | Create and edit tags (setting tags on a task is a task write)                                                                      | `tags.create`/`update`, `tasks.createTag`                                                           | tab; TagPicker hides Criar  |
+| `lists.teams`                  | Equipes                  | ✓   |     |     | Create, edit, delete teams; team task types; add and remove members (adding has the team rule below)                               | `teams.*`                                                                                           | tab                         |
+| `lists.clients_and_projects`   | Clientes e projetos      | ✓   |     |     | Clients and projects, including who may see a project                                                                              | `clients.*`, `projects.*`                                                                           | tabs, project Configurações |
+| `lists.justification_reasons`  | Motivos de justificativa |     |     |     | Create, rename, archive, restore and order the reasons everyone picks from in Ajustar › Justificar o dia                           | `justificationReasons.create`/`update`/`reorder`; `GET /justification-reasons?includeArchived=true` | tab                         |
+| `lists.schedules_and_calendar` | Horários e calendário    |     |     |     | The company's holidays. Also a person's work schedule, time off and personal holidays, as Editar pessoas reaching that person does | `holidays.*`, `users.setWorkSchedule`, `users.*TimeOff`                                             | the Feriados tab            |
 
 **The team rule** (`assertMayPutInTeam`, `teams.ts`): putting someone in a team opens to them
-every board and project the team opens. So an administrator may put anybody anywhere; nobody else
-puts themself in a team; anybody else needs to administer every board the team opens and see
-every project it opens. The same rule applies to teams chosen in Usuários. Taking someone out of
-a team needs only Equipes.
+every board and project the team opens, and puts their tasks, hours and account within reach of
+whoever in the team holds a switch at "da equipe". So an administrator may put anybody anywhere;
+nobody else puts themself in a team; anybody else needs to administer every board the team opens
+and see every project it opens. And whoever holds **any** switch at "da equipe" or "sua equipe"
+puts nobody in a team they are in themself: 403 `team_widens_own_reach` (owner, 2026-12-10), since
+that would widen their own reach. The same rule applies to teams chosen in Usuários, when inviting
+or editing. Taking someone out of a team needs only Equipes, and so does renaming, archiving or
+restoring one.
 
 ### Relatórios e integrações
 
-| Switch                     | Perfis        | G   | M   | C   | Allows                                                                                                             | API                                 | Web               |
-| -------------------------- | ------------- | --- | --- | --- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------- | ----------------- |
-| `reports.company`          | Relatórios    | ✓   |     |     | Relatórios: hours, timesheet, exports                                                                              | `/reports/*` (403)                  | forbidden message |
-| `reports.custom`           | Relatórios SQL |     |     |     | Write and run SQL over every `report_*` view: the whole company's data, out of anyone's visibility and any reach of Ver horas de outros | `/reports/custom*` (404 without)    | hidden            |
-| `integrations.api_tokens`  | Bots e tokens |     |     |     | Bots: create, list, remove; their credentials once                                                                 | `/integrations/bots*`               | hidden section    |
-| `integrations.webhooks`    | Webhooks      |     |     |     | Webhooks and their deliveries                                                                                      | `/integrations/webhooks*` (404 without) | hidden section |
+| Switch                    | Perfis         | G   | M   | C   | Allows                                                                                                                                  | API                                     | Web               |
+| ------------------------- | -------------- | --- | --- | --- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ----------------- |
+| `reports.company`         | Relatórios     | ✓   |     |     | Relatórios: hours, timesheet, exports                                                                                                   | `/reports/*` (403)                      | forbidden message |
+| `reports.custom`          | Relatórios SQL |     |     |     | Write and run SQL over every `report_*` view: the whole company's data, out of anyone's visibility and any reach of Ver horas de outros | `/reports/custom*` (404 without)        | hidden            |
+| `integrations.api_tokens` | Bots e tokens  |     |     |     | Bots: create, list, remove; their credentials once                                                                                      | `/integrations/bots*`                   | hidden section    |
+| `integrations.webhooks`   | Webhooks       |     |     |     | Webhooks and their deliveries                                                                                                           | `/integrations/webhooks*` (404 without) | hidden section    |
 
 ### Administrators only, with no switch
 
-| What                                                                | Where enforced                                                  | Answer to others        |
-| ------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------- |
-| Configurações › E-mail (SMTP)                                       | `canManageEmailSettings` (visibility) + `company.save_email_settings` | 404                |
-| Configurações › Erros                                               | `errorRegistryScope` (visibility) + `error_groups.update_status` | 404                    |
-| Configurações › Importar (Runrun.it)                                | `routes/imports.ts`                                             | 404                     |
-| Service tokens; every token and session of the company              | `auth/tokens.ts`, `auth/sessions.ts`                            | own only                |
-| Choosing a task number; deleting someone else's comment or file     | `tasks.ts`, `comments.ts`, `attachments.ts`                     | 403 `administrator_only` |
-| Adding, changing or removing another person's hours                 | `commands/time.ts` (`assertCanAdjust`)                          | 403 `administrator_only` |
+| What                                                            | Where enforced                                                        | Answer to others         |
+| --------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------ |
+| Configurações › E-mail (SMTP)                                   | `canManageEmailSettings` (visibility) + `company.save_email_settings` | 404                      |
+| Configurações › Erros                                           | `errorRegistryScope` (visibility) + `error_groups.update_status`      | 404                      |
+| Configurações › Importar (Runrun.it)                            | `routes/imports.ts`                                                   | 404                      |
+| Service tokens; every token and session of the company          | `auth/tokens.ts`, `auth/sessions.ts`                                  | own only                 |
+| Choosing a task number; deleting someone else's comment or file | `tasks.ts`, `comments.ts`, `attachments.ts`                           | 403 `administrator_only` |
+| Adding, changing or removing another person's hours             | `commands/time.ts` (`assertCanAdjust`)                                | 403 `administrator_only` |
 
 ### Company settings
 
@@ -333,15 +350,15 @@ it.
 
 Each has a test that failed before the fix.
 
-| Gap                                                                                                                                                                                                                                                                                                  | Fix                                                                                                                                         |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Justificar dias did nothing.** Saving a day's justification checked Ajustar horas, so switching Justificar dias off changed nothing.                                                                                                                                                                | The command checks `time.justify_days`. Built-in profiles grant both, so nobody on them notices.                                             |
-| **The setup account counted as the administrator who remains.** The company's only real Administrador could be deactivated or moved to another profile while the installer's `admin` existed, leaving only `admin` (with its installer password) to run the company.                                   | The last-administrator guard leaves out the setup account, as it leaves out bots.                                                            |
-| **A live clone named a source task out of sight.** `task.cloned` carries the number of the task it was cloned from; the Registro hid it from readers who do not see that task, the live message did not.                                                                                              | The relay sends the number only to who sees the source task, as it already did for a pause by a switch (`realtime/named-task.ts`).           |
-| **Time could be logged for a bot, or for someone out of sight.** Ajustar with another person's id took any user of the company.                                                                                                                                                                       | Bots are never found for time, and the person must be visible to the actor.                                                                  |
-| **Switches reached too far, with no way to narrow them:** deleting, editing or assigning anyone's task, and reading anyone's hours.                                                                                                                                                                   | Reaches (see above): each of those lines says how far it goes, on the server first.                                                          |
-| **Switches that did nothing.** Horários e calendário, Motivos de justificativa and company automation rules.                                                                                                                                                                                          | Horários e calendário owns the company's holidays and, with Editar pessoas, a person's calendar and schedule. Motivos de justificativa has its own list and tab. Company automation rules are gone: there was no feature behind them. |
-| **The web showed what the server refused:** Eu's Ajustar and Justificar to everyone, bulk actions without a task switch, the drag handle of a card one may not edit, the people one may not assign.                                                                                                    | Each follows the switch or the server's `canEdit`, `canDelete`, `canUnassign` and `assignable`.                                              |
+| Gap                                                                                                                                                                                                                                                                  | Fix                                                                                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Justificar dias did nothing.** Saving a day's justification checked Ajustar horas, so switching Justificar dias off changed nothing.                                                                                                                               | The command checks `time.justify_days`. Built-in profiles grant both, so nobody on them notices.                                                                                                                                      |
+| **The setup account counted as the administrator who remains.** The company's only real Administrador could be deactivated or moved to another profile while the installer's `admin` existed, leaving only `admin` (with its installer password) to run the company. | The last-administrator guard leaves out the setup account, as it leaves out bots.                                                                                                                                                     |
+| **A live clone named a source task out of sight.** `task.cloned` carries the number of the task it was cloned from; the Registro hid it from readers who do not see that task, the live message did not.                                                             | The relay sends the number only to who sees the source task, as it already did for a pause by a switch (`realtime/named-task.ts`).                                                                                                    |
+| **Time could be logged for a bot, or for someone out of sight.** Ajustar with another person's id took any user of the company.                                                                                                                                      | Bots are never found for time, and the person must be visible to the actor.                                                                                                                                                           |
+| **Switches reached too far, with no way to narrow them:** deleting, editing or assigning anyone's task, and reading anyone's hours.                                                                                                                                  | Reaches (see above): each of those lines says how far it goes, on the server first.                                                                                                                                                   |
+| **Switches that did nothing.** Horários e calendário, Motivos de justificativa and company automation rules.                                                                                                                                                         | Horários e calendário owns the company's holidays and, with Editar pessoas, a person's calendar and schedule. Motivos de justificativa has its own list and tab. Company automation rules are gone: there was no feature behind them. |
+| **The web showed what the server refused:** Eu's Ajustar and Justificar to everyone, bulk actions without a task switch, the drag handle of a card one may not edit, the people one may not assign.                                                                  | Each follows the switch or the server's `canEdit`, `canDelete`, `canUnassign` and `assignable`.                                                                                                                                       |
 
 ### Still open: needs a decision, not a bug fix
 
@@ -360,10 +377,13 @@ Each has a test that failed before the fix.
 ### Decisions
 
 - **2026-12-10, owner: hours need no switch beyond Ver horas de outros.** Hours on tasks (a task's
-  time and its people's totals), boards, capacity, the Registro and the summaries need no switch of
-  their own: whoever sees the task sees them. **Ver horas de outros** guards the hours list
-  (`GET /time-entries` of another person), timesheets, reports and the totals of search. A manual
-  entry's note is not private to its author.
+  time and its people's totals), boards, capacity, the Registro, with each entry's note, and the
+  summaries need no switch of their own: whoever sees the task sees them. **Ver horas de outros**
+  guards the hours list (`GET /time-entries` of another person), timesheets, reports and the totals
+  of search.
+- **2026-12-10, owner: only administrators add people to one's own team.** For whoever holds a
+  switch at "da equipe" or "sua equipe" (the team rule above). Profiles with no switch there keep
+  managing teams as before.
 - **2026-12-10, owner: no switch for bulk actions.** A bulk action follows the permission and the
   reach of the single action, one task at a time.
 - **2026-12-10, owner: others' hours are for administrators.** Ajustar horas is only for one's own

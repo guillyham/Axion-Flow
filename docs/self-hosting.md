@@ -30,6 +30,7 @@ To run PostgreSQL in Compose too, in production, see
 - [Sign-in and sessions](#sign-in-and-sessions)
 - [Backups](#backups)
 - [Updating](#updating)
+  - [Updating to the release with permission reach](#updating-to-the-release-with-permission-reach)
   - [Repairs after an update](#repairs-after-an-update)
 - [When it feels slow](#when-it-feels-slow)
 - [First-deployment checklist](#first-deployment-checklist)
@@ -206,8 +207,8 @@ Build the three images one at a time, as above: building them all at once (`up -
 run a 4 GB server out of memory, since bundling the web app and installing packages each take a
 large share of it. `migrate` builds `rr-api`, the image `api` runs.
 
-`migrate` runs first, brings the database up to date and exits; `api` and `worker` start only if
-it succeeded, and `web` once the API is healthy. When something does not start,
+`migrate` runs first, brings the database up to date and exits; `api` starts only if it succeeded,
+and `worker` and `web` once the API is healthy. When something does not start,
 `docker compose logs migrate` (or `api`) says why: a wrong password, an unsupported PostgreSQL
 major version, a non-UTF8 database, a missing variable. `curl http://localhost:8080/healthz`
 answers once nginx is up.
@@ -402,23 +403,7 @@ docker compose up -d
 
 Migrations run on every start, before the API, and only move forward: take a backup first. The
 API and the worker must run the same revision (Compose builds and restarts both). To roll back,
-restore that backup and check out the previous version.
-
-**Updating to the release with permission reach** (migration `0020_permission_reach.sql`):
-
-- Take the backup first, as above. The migration locks the event history and the permission tables
-  while it rebuilds an index, a few seconds for each million events, and the app waits meanwhile:
-  update at a quiet time.
-- The first start of `api` after it converts the permission profiles, by itself: it logs
-  "permission profiles converted to reaches", with the number of profiles and, in two more lines,
-  how many gained or lost what the two accepted changes describe (profiles that only edited
-  others' tasks now edit their own too, and profiles that adjusted others' hours no longer do;
-  [permissions.md](permissions.md#the-conversion-of-old-profiles)). Each changed profile has an
-  event in Configurações › Log de atividades. A stop in the middle is safe: the next start
-  finishes it.
-- Run the spreadsheet-user command again ([section 6](#6-spreadsheets-optional); `pnpm report-reader`
-  on a development install). The spreadsheet user has no access to the new
-  `report_justification_reasons` view until you do.
+restore that backup and check out the previous version; never the previous version alone.
 
 A release that changes the search model or index version makes the worker reindex every task by
 itself; stop old workers before replacing a model version ([history-search.md](history-search.md)).
@@ -428,6 +413,73 @@ only when `pnpm-lock.yaml` or a dependency in a `package.json` changes, not for 
 changes (`deploy/docker/dependency-manifests.mjs`). The cache still grows with every update. Check
 `docker system df` now and then, and trim it to its newest few gigabytes with
 `docker builder prune --keep-storage 5GB`. That keeps updates fast and frees the rest.
+
+### Updating to the release with permission reach
+
+The release whose migration is `0020_permission_reach.sql`. What changes for people:
+[permissions.md](permissions.md#the-conversion-of-old-profiles).
+
+- **Take the backup first**, as above, and keep it until the checks below pass: it is the only way
+  back to the previous version.
+- **Update at a quiet time.** The migration locks the event history and the permission tables
+  while it rebuilds an index, a few seconds for each million events, and the app waits meanwhile.
+- **The first start of `api` converts the permission profiles**, by itself, before it answers. The
+  worker starts after it: Compose waits until the API is healthy, about half a minute.
+- **Without Docker**, keep this order: stop the old API and the old worker, migrate, start the new
+  API, wait until `/api/v1/health` answers, start the new worker. A worker that runs before the
+  conversion refuses the automations of people whose profile still holds the old switches.
+- **Never run the old and the new API on the same database**, not even for a minute. The old one
+  ignores reaches, so a board line at "os que administra" reads as every board, and it does not
+  find the task switches it knows.
+- Run the spreadsheet-user command again ([section 6](#6-spreadsheets-optional);
+  `pnpm report-reader` on a development install). The spreadsheet user has no access to the new
+  `report_justification_reasons` view until you do.
+
+**What to check in the first minutes:**
+
+1. `docker compose logs api` has three lines, when there were profiles to convert: "permission
+   profiles converted to reaches", with the ids of the profiles that changed (`profileIds`), then
+   how many of them gained and how many lost what the two accepted changes describe (profiles that
+   edited only others' tasks now edit their own too; profiles that adjusted others' hours no longer
+   do). Each changed profile has an event in Configurações › Log de atividades, with what it held
+   before and after. There is no error line "permission profiles saved by an older version…": that
+   one means an old API wrote to the database after the conversion.
+2. No profile is left to convert. This reads each profile, how many people are on it, whether it was
+   converted, and its switches with their reaches; no line may say `NO`. On the bundled PostgreSQL,
+   open `docker compose exec --user postgres db psql --dbname=rr` and paste it:
+
+   ```sql
+   SELECT
+     listed.profile,
+     listed.people_count,
+     CASE
+       WHEN stored.built_in_role = 'admin' OR stored.is_read_only THEN 'not needed'
+       WHEN stored.has_reaches THEN 'yes'
+       ELSE 'NO'
+     END AS converted,
+     listed.permissions
+   FROM report_permission_profiles AS listed
+   JOIN permission_profiles AS stored ON stored.id = listed.profile_id
+   ORDER BY listed.company_name, listed.profile;
+   ```
+
+   A reach is in words after its switch, as `tasks.edit (todas)`. On Membro, unless your
+   company had changed it, expect `tasks.edit`, `tasks.delete` and `tasks.assign` at `(todas)` and the
+   four board lines, such as `boards.edit_stages`, at `(os que administra)`.
+3. `docker compose ps` shows `worker` up and healthy.
+4. Sign in as someone on **Membro**: a colleague's task opens and can be edited, Alocados offers
+   everyone on the board, Eu › Ajustar saves an hour of their own, and Configurações do quadro shows
+   its sections only on a board they administer.
+
+**When something is wrong, fix it forward.** Restoring the backup loses everything done since the
+update: tasks, comments, hours, files.
+
+| What is wrong                                                       | What to do                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A profile does too much or too little                               | Correct its switches and reaches in Configurações › Perfis, or as an administrator over the API (`PATCH /api/v1/permission-profiles/:id` with `grants` and `reaches`). It counts from the person's next request, with no restart             |
+| The conversion was cut off, or a line of the query says `NO`        | Start the API again (`docker compose restart api`): a company is converted whole or not at all, and the next start does what is left. If the API does not start, `docker compose logs api` says why; nothing of that company has changed     |
+| The log names profiles saved by an older version                    | Stop the old API. Then set those profiles' switches and reaches again in Perfis: the first change to one drops the old switches it held                                                                                                      |
+| The app itself cannot be used, and a newer version does not mend it | Only then the backup: stop everything, restore the database and the files from before the update, and check out the previous version. Checking out the previous version alone, on the converted database, gives people the wrong permissions |
 
 ### Repairs after an update
 
@@ -590,7 +642,7 @@ docker compose ps
 
 `db` starts and becomes healthy (the first time, `docker compose logs db` says
 `Axion Flow: roles rr_migrator and rr and database rr created.`), `migrate` and `db-grants` run
-and exit 0, then `api`, `worker` and `web` start. Then create the company and its first admin
+and exit 0, then `api` starts, and `worker` and `web` once it is healthy. Then create the company and its first admin
 exactly as in [section 4](#4-start-it):
 
 ```bash

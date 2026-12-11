@@ -3,8 +3,8 @@
 // writes those, so one ran against this database after this version converted it. Their people
 // are then missing what the old switch gave (nothing reads it any more), and the older version also
 // saved the profile without reaches, which reads as the widest. Nothing is repaired here: what
-// the profile should hold is the company's choice, and saving it in Perfis puts it right
-// (docs/self-hosting.md, going back to the previous version).
+// the profile should hold is the company's choice, and changing it in Perfis drops the old switches
+// (docs/self-hosting.md, "Updating to the release with permission reach").
 import { permissionProfileGrants, permissionProfiles, type Db } from '@rr/db';
 import { KEYS_REPLACED_BY_REACHES } from '@rr/shared';
 import { and, asc, eq, inArray } from 'drizzle-orm';
@@ -46,6 +46,6 @@ export async function reportReplacedKeys(
   if (profiles.length === 0) return;
   log.error(
     { profiles },
-    'permission profiles saved by an older version after their conversion to reaches: check them in Perfis and save each one',
+    'permission profiles saved by an older version after their conversion to reaches: set their switches and reaches again in Perfis',
   );
 }
