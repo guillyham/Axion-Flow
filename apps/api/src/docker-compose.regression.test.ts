@@ -159,6 +159,22 @@ describe('optional PostgreSQL', () => {
   });
 });
 
+// The API converts old permission profiles as it starts, before it answers /health
+// (maintenance/convert-profiles-to-reaches.ts). A worker that ran before that would refuse the
+// automations of people whose profile still held the old switches.
+describe('start order', () => {
+  test('the worker waits for the API to be healthy, which it is only after its conversions', () => {
+    expect(service('worker')).toMatch(
+      /\n {4}depends_on:\n(?: {6}.*\n)* {6}api:\n {8}condition: service_healthy\n/,
+    );
+    expect(dockerfiles.api).toMatch(/HEALTHCHECK [\s\S]*\/api\/v1\/health/);
+    const start = readFileSync(new URL('apps/api/src/server.ts', root), 'utf8');
+    const converts = start.indexOf('await convertProfilesOfEveryCompany(');
+    expect(converts).toBeGreaterThan(0);
+    expect(start.indexOf('await app.listen(')).toBeGreaterThan(converts);
+  });
+});
+
 describe('network exposure', () => {
   test('the plain-HTTP web port listens on loopback unless the operator says otherwise', () => {
     expect(service('web')).toContain("- '${WEB_BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-8080}:8080'");
@@ -401,6 +417,11 @@ describe('bundled PostgreSQL', () => {
         /db-grants:\n\s+condition: service_completed_successfully/,
       );
     expect(bundledService('migrate')).toMatch(/db:\n\s+condition: service_healthy/);
+  });
+
+  test('the worker waits for the API here too, and Caddy’s file starts neither', () => {
+    expect(bundledService('worker')).toMatch(/\n {6}api:\n {8}condition: service_healthy\n/);
+    expect(caddyKeys).not.toMatch(/\n {2}(api|worker):\n/);
   });
 
   test('the runtime role gets rows only, and on events only new rows and dispatched_at', () => {

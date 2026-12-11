@@ -170,9 +170,13 @@ services:
     volumes:
       - rr-files:/var/lib/rr/files
       - rr-models:/var/lib/rr/models
+    # The api first: it converts old permission profiles as it starts, and the worker's automations
+    # ask those profiles what they may do.
     depends_on:
       migrate:
         condition: service_completed_successfully
+      api:
+        condition: service_healthy
     restart: unless-stopped
     # The worker gives the event in flight up to 30 s.
     stop_grace_period: 40s

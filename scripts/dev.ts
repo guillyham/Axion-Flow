@@ -117,6 +117,18 @@ function startApp(name: string, app: string, script: string, env: NodeJS.Process
   return child;
 }
 
+/**
+ * Waits until the API answers /health. It converts old permission profiles as it starts, and the
+ * worker's automations ask those profiles what they may do, so the worker starts after it.
+ */
+async function waitHealthy(apiUrl: string, api: ChildProcess): Promise<void> {
+  while (!exited(api)) {
+    const answer = await fetch(`${apiUrl}/api/v1/health`).catch(() => null);
+    if (answer?.ok) return;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+}
+
 const exited = (child: ChildProcess) => child.exitCode !== null || child.signalCode !== null;
 
 function waitExit(child: ChildProcess, ms: number): Promise<boolean> {
@@ -197,10 +209,7 @@ async function runDev(): Promise<void> {
     }
 
     const apiUrl = `http://${env.HOST === '0.0.0.0' ? '127.0.0.1' : env.HOST}:${env.PORT}`;
-    for (const [name, app, script] of [
-      ['api', 'api', 'src/server.ts'],
-      ['worker', 'worker', 'src/main.ts'],
-    ] as const) {
+    const start = (name: string, app: string, script: string): ChildProcess => {
       const child = startApp(name, app, script, env);
       children.push(child);
       child.once('exit', (code) => {
@@ -209,7 +218,13 @@ async function runDev(): Promise<void> {
           void stopAll(1);
         }
       });
-    }
+      return child;
+    };
+    const api = start('api', 'api', 'src/server.ts');
+    // Not waited for here: the pages can open meanwhile.
+    void waitHealthy(apiUrl, api).then(() => {
+      if (!stopping && !exited(api)) start('worker', 'worker', 'src/main.ts');
+    });
 
     // Vite in this process; its config proxies `/api` to RR_API_URL.
     process.env.RR_API_URL = apiUrl;
