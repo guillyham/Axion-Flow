@@ -295,9 +295,20 @@ test('the header names the form, then board, column, type and project in four li
   expect(headerFields()).toEqual([
     { text: 'Sprint 161', hover: 'Sprint 161' },
     { text: 'Em andamento', hover: 'Em andamento' },
-    { text: 'Tipo', hover: null },
+    { text: 'Escolha o tipo', hover: null },
     { text: 'Escolha o projeto', hover: null },
   ]);
+});
+
+// The owner asked for the titles after seeing the fields without them (2026-12-11).
+test('each field of the header has its title written above it', async () => {
+  await open(DOING);
+
+  const titles = [...container.querySelectorAll('.new-task__field')].map(
+    (field) => field.firstElementChild!,
+  );
+  expect(titles.map((title) => title.textContent)).toEqual(['Quadro', 'Etapa', 'Tipo', 'Projeto']);
+  expect(titles.map((title) => title.className)).toEqual(Array(4).fill('new-task__field-title'));
 });
 
 test('"Criar a partir desta" says in the header which task it starts from', async () => {

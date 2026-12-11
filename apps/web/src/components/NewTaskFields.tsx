@@ -1,6 +1,6 @@
 // The four fields in the new-task form's header (NewTaskHeader.tsx): where the task goes
 // (Quadro, Etapa), then what it is (Tipo, Projeto). One family of controls: the same size, shape
-// and type, Tipo and Projeto told apart by their colour alone, and no words between them (owner,
+// and type, Tipo and Projeto told apart by their colour alone, each with its title above it (owner,
 // 2026-12-11: the sentence they used to read as broke into stacked pills and hanging words). A name
 // too long for its field ends in "…" and is read whole on hover. How they are arranged at each
 // width is in new-task.css (.new-task__fields).
@@ -54,7 +54,7 @@ export function NewTaskFields({
   );
 }
 
-/** A searchable picker in the header's look, named by its label, which is not shown. */
+/** A searchable picker in the header's look, with its title above it. */
 function HeaderPicker<Option extends PickerOption>({
   kind,
   ...picker
@@ -70,7 +70,7 @@ function HeaderPicker<Option extends PickerOption>({
   const labelId = useId();
   return (
     <>
-      <span id={labelId} className="visually-hidden">
+      <span id={labelId} className="new-task__field-title">
         {picker.label}
       </span>
       <SearchPicker
@@ -133,7 +133,7 @@ function StageField({
         label={t('newTask.stage')}
         sections={[{ heading: null, options: stages }]}
         chosenId={stageId ?? stages[0]?.id ?? null}
-        placeholder={t('newTask.stage')}
+        placeholder={t('newTask.stagePlaceholder')}
         onPick={onStageChange}
       />
     </div>
@@ -157,7 +157,7 @@ function TypeField({
         label={t('newTask.type')}
         sections={[{ heading: null, options: pickable(types, isHiddenType, typeId) }]}
         chosenId={typeId}
-        placeholder={t('newTask.type')}
+        placeholder={t('newTask.typePlaceholder')}
         onPick={onTypeChange}
         renderOption={(type) => <TypeOption type={type} />}
       />

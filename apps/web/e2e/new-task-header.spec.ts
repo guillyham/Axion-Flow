@@ -3,6 +3,7 @@
 // hanging. However long the names are, the four fields are the same size, stay in their rows and
 // columns, and leave no part of the header over another or outside the window: under the heading, all
 // four in one row (the arrangement the owner chose, 2026-12-11), and two by two on a phone (390).
+// Each has its title right above it.
 // Checked for Nova tarefa and for "Criar a partir desta", whose title also opens with the cursor at
 // its start. The spec makes its own board, type and projects, and puts them away after it.
 import { fileURLToPath } from 'node:url';
@@ -126,6 +127,9 @@ async function expectTidyHeader(form: Locator, rows: number): Promise<void> {
   const fields = await Promise.all(FIELDS.map((field) => box(pickerField(form, field))));
   const close = await box(header.getByRole('button', { name: 'Fechar' }));
   const [board, stage, type, project] = fields as [Box, Box, Box, Box];
+  const titles = await Promise.all(
+    FIELDS.map((field) => box(header.getByText(field, { exact: true }))),
+  );
 
   // The same size, and as many rows as this window has.
   expect(new Set(fields.map((field) => field.height)).size, 'field heights').toBe(1);
@@ -147,12 +151,17 @@ async function expectTidyHeader(form: Locator, rows: number): Promise<void> {
   // Nothing over another, nothing outside the header, nothing wider than the form.
   const heading = await box(header.getByRole('heading', { level: 2 }));
   expect(board.x, 'the fields start where the heading does').toBeCloseTo(heading.x, 0);
-  for (const field of fields) {
-    expect(field.y, 'the fields go under the heading').toBeGreaterThanOrEqual(
+  for (const [index, title] of titles.entries()) {
+    const field = fields[index]!;
+    expect(title.y, 'the titles go under the heading').toBeGreaterThanOrEqual(
       heading.y + heading.height,
     );
+    expect(title.x, `the title of ${FIELDS[index]} starts where the field does`).toBe(field.x);
+    const gap = field.y - (title.y + title.height);
+    expect(gap, `the title of ${FIELDS[index]} right above it`).toBeGreaterThanOrEqual(0);
+    expect(gap, `the title of ${FIELDS[index]} right above it`).toBeLessThanOrEqual(8);
   }
-  const parts = [heading, ...fields, close];
+  const parts = [heading, ...titles, ...fields, close];
   for (const [index, part] of parts.entries()) {
     for (const other of parts.slice(index + 1)) {
       expect(overlap(part, other), `${JSON.stringify(part)} over ${JSON.stringify(other)}`).toBe(
@@ -229,6 +238,7 @@ test('everyday names are read whole at the full width of the form, for a clone t
   page,
 }) => {
   await logIn(page, seed.userA);
+  await patch(page, 'me/preferences', { theme: 'dark' });
   for (const width of [1500, 1000]) {
     await page.setViewportSize({ width, height: 800 });
     const form = await openClone(page, everydayTask.number);

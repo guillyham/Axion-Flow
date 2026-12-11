@@ -56,6 +56,14 @@
   gap: var(--space-4);
 }
 
+.new-task__field-title {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  color: var(--color-text-muted);
+}
+
 .new-task-field {
   width: 100%;
   height: var(--control-height);
