@@ -48,7 +48,7 @@ async function chainRule(page: Page, boardId: string, trigger: string, followups
   expect(put.ok()).toBe(true);
 }
 
-/** The types made here, which the company keeps: hidden at the end, so no other spec's list has them. */
+/** The types made here. A type cannot be deleted, so the end hides them from the other specs. */
 const madeTypeIds: string[] = [];
 
 async function newType(page: Page, name: string): Promise<string> {

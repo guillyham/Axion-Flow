@@ -248,8 +248,9 @@ export async function assertMayAssign(tx: Tx, actor: Actor, userIds: string[]) {
 
 /**
  * Every door that chooses assignees asks this: the people are assignable on the board
- * (`assertAssignableOnBoard`, 422), then the actor may assign each of them (`assertMayAssign`, 403).
- * Starting a timer, which assigns only the person who starts it, asks the first alone (play.ts).
+ * (`assertAssignableOnBoard`, 422), then the actor may assign each of them (`assertMayAssign`,
+ * 403). Starting a timer, which assigns only the person who starts it, asks the first alone
+ * (play.ts).
  */
 export async function assertCanBeAssigned(
   tx: Tx,
@@ -667,25 +668,6 @@ async function assertChainable(tx: Tx, actor: Actor, typeIds: string[]) {
 }
 
 /**
- * Creates a task at the end of a stage. Input: `{ boardId, stageId?, title, projectId, typeId?,
- * desiredStartAt?, desiredDueAt?, isUrgent?, number?, description?, assigneeIds?,
- * createdFromNumber?, followups?, applyChainRule?, estimateMinutes?, isOngoing? }` (an estimate
- * or ongoing, not both); without `stageId`, the board's first column (its Backlog, while it has
- * one). With `applyChainRule` (the form's "Usar tarefas seguintes", off by default since 2026-11-29) the task's chain, in order, is what
- * the board's chain rule for its type gives (spec §22), and `followups` is not used; otherwise, or
- * when the type has no rule, it is `followups` (kept for the importer and the API). Nothing of the
- * chain is created now (see `followups.create`).
- * For whoever sees the board and has `tasks.create`; `number` only for the Administrador profile
- * and the importer. Guard point `task.create`: the guards get the whole new task (a `TaskRow`).
- *
- * Board, stage, project, type or `createdFromNumber` task not visible → `not_found`; a stage of
- * another board, or no project (`projectIdOfNewTask`) → `validation`; a number already in use → `conflict`; someone who may not be
- * assigned → `invalid_assignee`; without a rule, a `followups` type that does not chain →
- * `invalid_followup`.
- * Emits `task.created` (with the chain in `after.followups` when there is one, and
- * `appliedChainRule` saying whether the rule gave it), then one `task.assigned` per assignee.
- */
-/**
  * `tasks.create`, with `assertAssignees` as the check on who the new task goes to: the governed
  * `assertCanBeAssigned` for people, board-only for board automations (see `createTaskByRule`).
  */
@@ -784,6 +766,25 @@ async function runCreateTask(
   return task;
 }
 
+/**
+ * Creates a task at the end of a stage. Input: `{ boardId, stageId?, title, projectId, typeId?,
+ * desiredStartAt?, desiredDueAt?, isUrgent?, number?, description?, assigneeIds?,
+ * createdFromNumber?, followups?, applyChainRule?, estimateMinutes?, isOngoing? }` (an estimate or
+ * ongoing, not both); without `stageId`, the board's first column (its Backlog, while it has one).
+ * With `applyChainRule` (the form's "Usar tarefas seguintes", off by default since 2026-11-29) the
+ * task's chain, in order, is what the board's chain rule for its type gives (spec §22), and
+ * `followups` is not used; otherwise, or when the type has no rule, it is `followups` (kept for the
+ * importer and the API). Nothing of the chain is created now (see `followups.create`).
+ * For whoever sees the board and has `tasks.create`; `number` only for the Administrador profile
+ * and the importer. Guard point `task.create`: the guards get the whole new task (a `TaskRow`).
+ *
+ * Board, stage, project, type or `createdFromNumber` task not visible → `not_found`; a stage of
+ * another board, or no project (`projectIdOfNewTask`) → `validation`; a number already in use →
+ * `conflict`; someone who may not be assigned → `invalid_assignee`; without a rule, a `followups`
+ * type that does not chain → `invalid_followup`.
+ * Emits `task.created` (with the chain in `after.followups` when there is one, and
+ * `appliedChainRule` saying whether the rule gave it), then one `task.assigned` per assignee.
+ */
 export const createTask = defineCommand({
   name: 'tasks.create',
   input: createTaskInput,

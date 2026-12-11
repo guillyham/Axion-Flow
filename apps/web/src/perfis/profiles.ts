@@ -1,8 +1,8 @@
 // The data of Configurações › Perfis de permissão (spec §23), from `/api/v1/permission-profiles`:
-// the profiles, their switches and reaches, and the people bound to them. It replaces the pending module the
-// screen was built on, with the same names. Every write reads the profiles and the person's own
-// permissions again, since a change applies at once to everyone bound to the profile, the person
-// changing it too.
+// the profiles, their switches and reaches, and the people bound to them. It replaces the pending
+// module the screen was built on, with the same names. Every write reads the profiles and the
+// person's own permissions again, since a change applies at once to everyone bound to the profile,
+// the person changing it too.
 import { reachesByKey, type Grant, type PermissionProfileResponse } from '@rr/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';

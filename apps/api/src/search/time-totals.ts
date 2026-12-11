@@ -1,9 +1,9 @@
-// Hours logged on the tasks a history question found, in total and per person, for "quantas
-// horas…" and "quem mais trabalhou…". The tasks come as a condition over `tasks`, so the sum covers
-// every one of them, not only those the answer shows. Only time the actor may see counts
-// (visibility.ts, the same rule as the task time screens). Someone else's hours also need
-// `time.see_others` (spec §23), as in the time list and the time reports: without it the answer
-// counts only the actor's own time, at "sua equipe" the team's. A period here is the days the time was logged.
+// Hours logged on the tasks a history question found, in total and per person, for "quantas horas…"
+// and "quem mais trabalhou…". The tasks come as a condition over `tasks`, so the sum covers every
+// one of them, not only those the answer shows. Only time the actor may see counts (visibility.ts,
+// the same rule as the task time screens). Someone else's hours also need `time.see_others` (spec
+// §23), as in the time list and the time reports: without it the answer counts only the actor's own
+// time, at "sua equipe" the team's. A period here is the days the time was logged.
 import { tasks, timeEntries, users, visibleTasks, type Db } from '@rr/db';
 import type { Actor, AskResponse } from '@rr/shared';
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';

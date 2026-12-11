@@ -222,10 +222,14 @@ const projectFields = {
   viewerTeamIds: z.array(id).optional(),
 };
 
-/** What can change on a permission profile (spec §23); `grants` sorted, the switches that are on. */
-/** A switch of a profile: one of the catalogue, or one reaches replaced (older profiles hold it). */
+/**
+ * A switch of a profile: one of the catalogue, or one reaches replaced (older profiles hold it).
+ */
 const profileGrantKey = z.union([z.enum(permissionKeyList), z.enum(KEYS_REPLACED_BY_REACHES)]);
 
+/**
+ * What can change on a permission profile (spec §23). `grants`: the switches that are on, sorted.
+ */
 const profileEditableFields = {
   name,
   description: text(PROFILE_DESCRIPTION_MAX, 0),
@@ -857,7 +861,9 @@ export const eventPayloads = {
 
   /** A reason added to Configurações › Motivos de justificativa. Entity: the reason. */
   'justification_reason.created': created(justificationReasonFields),
-  /** Renamed, archived, restored (at the end of the list) or moved; a reorder emits one per move. */
+  /**
+   * Renamed, archived, restored (at the end of the list) or moved; a reorder emits one per move.
+   */
   'justification_reason.updated': updated(justificationReasonFields),
 
   /**

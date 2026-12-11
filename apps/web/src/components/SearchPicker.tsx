@@ -6,12 +6,11 @@
 // highlighted with a check before it. The field can look like a chip or a place in a header
 // (`fieldClassName`, `fieldIcon`) and still be the same combobox.
 //
-// Keyboard (ARIA 1.2 combobox with a listbox popup): the field opens with a click, Enter, Space
-// or ↓, or by typing on it, which starts the search with that letter. Focus then stays in the
-// search box; ↑/↓ move the highlight through the options (headings
-// are skipped), Enter picks, Esc closes and gives the focus back to the field. An option that cannot
-// be picked stays in the list, dimmed, with its reason (`disabledReason`). The search and the
-// sections live in pickerSections.ts.
+// Keyboard (ARIA 1.2 combobox with a listbox popup): the field opens with a click, Enter, Space or
+// ↓, or by typing on it, which starts the search with that letter. Focus then stays in the search
+// box; ↑/↓ move the highlight through the options (headings are skipped), Enter picks, Esc closes
+// and gives the focus back to the field. An option that cannot be picked stays in the list, dimmed,
+// with its reason (`disabledReason`). The search and the sections live in pickerSections.ts.
 //
 // The task screen's summary opens the same list from a small icon button instead of a field
 // (`iconButton`): the value is shown beside it, so the button only says what it changes.

@@ -1,7 +1,7 @@
 // The top bar's "!" while install.sh's `admin` / `admin` setup account exists (owner
 // decision, 2026-12-07; apps/api/src/initial-admin.ts). Anyone could log in with it, so it stays
 // in sight until it is deleted (Excluir); a click opens Configurações › Usuários, where that is done.
-// The API sends `setupAccountExists` only to people who can deactivate users.
+// `setupAccountExists` is true only for whoever may delete it: their Desativar pessoas reaches it.
 import { useTranslation } from 'react-i18next';
 import type { Me } from '../api.js';
 import { useOpenCompanySettings } from '../settings/CompanySettingsDialog.js';

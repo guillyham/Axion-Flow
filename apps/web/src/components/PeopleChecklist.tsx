@@ -1,6 +1,6 @@
 // The people one may assign on a board to tick, any number of them (plan Decision 1), kept in the
-// order they were ticked. The new-task form shows it under its Alocados field, narrowed by what is typed in
-// its search; bulk actions show it whole.
+// order they were ticked. The new-task form shows it under its Alocados field, narrowed by what is
+// typed in its search; bulk actions show it whole.
 import { useQuery } from '@tanstack/react-query';
 import { foldedForSearch } from '@rr/shared';
 import { useTranslation } from 'react-i18next';

@@ -285,7 +285,7 @@ test('Editar at "da equipe": a colleague’s card stays put until they share a t
     theirs.getByRole('button', { name: `Arrastar a tarefa ${number}` });
   const column = theirs.getByRole('region', { name: 'Fazendo' });
 
-  // Not theirs to edit: the press does not pick it up, the keyboard has no handle, a click opens it.
+  // Not theirs to edit: no press picks it up, the keyboard has no handle, and a click opens it.
   await expect(handleOf(own.number)).toHaveCount(1);
   await expect(handleOf(other.number)).toHaveCount(0);
   await dragTo(theirs, cardOf(other.number), column);

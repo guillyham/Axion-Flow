@@ -1,6 +1,6 @@
-// Whom the signed-in person may put on a task of a board (Atribuir tarefas at its reach): the server
-// marks them `assignable` in `GET /boards/:id/people`, and refuses anyone else. Every picker of
-// people for a task (Alocados, a step's person, the new-task form, the bulk actions) asks here.
+// Whom the signed-in person may put on a task of a board (Atribuir tarefas at its reach): the
+// server marks them `assignable` in `GET /boards/:id/people`, and refuses anyone else. Every picker
+// of people for a task (Alocados, a step's person, the new-task form, the bulk actions) asks here.
 // Nothing here says whether someone already there may be taken off: a teammate who was deactivated
 // or left the board is not offered and still may. That comes with them, as `canUnassign`.
 import type { BoardPeopleResponse } from '@rr/shared';

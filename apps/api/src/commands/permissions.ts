@@ -1,7 +1,8 @@
 // Who may do what (spec §23): the one place every command and route asks before it writes.
-// A person may do what their permission profile has switched on (`can` in `@rr/shared`); on a
-// board they administer, also that board's settings, stages, members and rules. The catalogue
-// and the command that checks each key: docs/superpowers/plans/2026-11-28-permission-profiles.md.
+// A person may do what their permission profile has switched on, as far as each switch reaches
+// (`can` in `@rr/shared`). Being a board's admin gives nothing by itself: it is what the reach "os
+// que administra" of a board switch asks. The catalogue and the command that checks each key:
+// docs/permissions.md.
 //
 // This is about doing. What an actor can see is decided in the visibility module of `@rr/db`
 // only, and is asked first, so a hidden row is a 404; something seen but not allowed is a 403
@@ -91,7 +92,7 @@ export async function permissionsOf(db: Queryable, actor: Actor): Promise<Permis
 
 /** Where an action happens, when that changes the answer. */
 export type ActionPlace = {
-  /** The board the action is on: its own admins have its board switches (spec §23). */
+  /** The board the action is on: a reach of "os que administra" asks if the actor is its admin. */
   boardId?: string;
   /** The task acted on: a reach of "as próprias" or "sua equipe" asks whose it is (reach.ts). */
   task?: TaskOwnership;

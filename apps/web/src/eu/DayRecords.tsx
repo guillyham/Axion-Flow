@@ -1,6 +1,6 @@
 // "Registros do dia" under the Tempo week (eu-time.html): the day picked, its total against the
-// goal (or "Férias" on a day of time off), "Ajustar este dia" ("Justificar este dia" for someone who
-// may only do that), and one line per counted period (span, task, source, duration).
+// goal (or "Férias" on a day of time off), "Ajustar este dia" ("Justificar este dia" for someone
+// who may only do that), and one line per counted period (span, task, source, duration).
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { DayChange } from './dayChanges.js';

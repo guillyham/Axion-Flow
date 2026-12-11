@@ -258,8 +258,8 @@ export async function commentCountsOf(db: Db, ids: string[]): Promise<Map<string
 
 /**
  * The responses for these tasks, in the same order, with their assignees (and which of them the
- * actor may take off) and the number of the task each was created from (`created_from_task_number`, which stays when that task is deleted),
- * their chains, their comment counts and their tags.
+ * actor may take off) and the number of the task each was created from (`created_from_task_number`,
+ * which stays when that task is deleted), their chains, their comment counts and their tags.
  */
 export async function taskResponses(
   db: Db,

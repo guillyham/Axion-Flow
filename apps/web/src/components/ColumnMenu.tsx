@@ -1,13 +1,14 @@
-// The column's options (⋯, spec §27): "Nova tarefa nesta coluna" (the prototype's header has no
-// +, so creating on a stage starts here), "Selecionar todas as tarefas da coluna", "Organizar
-// coluna" (OrganizeColumnDialog.tsx: put its tasks in a chosen order), then every bulk
-// action the person may take on some task (`isBulkActionOffered`), applied to all the column's cards.
-// Each action opens its dialog, which names the count before anything changes ("Vale para N
-// tarefas."). For people who may edit the board's stages (`ColumnEditing`), it also has "Editar
-// coluna" (EditColumnDialog.tsx: name and type; only the name for the Backlog), moves the column left or right (the keyboard's way to reorder; the
-// pointer drags the header; never the Backlog, which stays first) and, at the bottom, "Apagar
-// coluna": disabled with its reason while the column holds tasks or is the board's last done or
-// last open column (columnOrder.ts). An open done column shows only those column entries.
+// The column's options (⋯, spec §27): "Nova tarefa nesta coluna" (the prototype's header has no +,
+// so creating on a stage starts here), "Selecionar todas as tarefas da coluna", "Organizar coluna"
+// (OrganizeColumnDialog.tsx: put its tasks in a chosen order), then every bulk action the person
+// may take on some task (`isBulkActionOffered`), applied to all the column's cards. Each action
+// opens its dialog, which names the count before anything changes ("Vale para N tarefas."). For
+// people who may edit the board's stages (`ColumnEditing`), it also has "Editar coluna"
+// (EditColumnDialog.tsx: name and type; only the name for the Backlog), moves the column left or
+// right (the keyboard's way to reorder; the pointer drags the header; never the Backlog, which
+// stays first) and, at the bottom, "Apagar coluna": disabled with its reason while the column holds
+// tasks or is the board's last done or last open column (columnOrder.ts). An open done column shows
+// only those column entries.
 import { useTranslation } from 'react-i18next';
 import { BULK_ACTIONS, isBulkActionOffered, type BulkActionId } from '../board/bulkActions.js';
 import type { ColumnDeletion, SideDirection } from '../board/columnOrder.js';

@@ -7,10 +7,11 @@
 //
 // Name, username, email, teams and the time zone need `people.edit` reaching the person; Jornada,
 // the time off and the holidays that or `lists.schedules_and_calendar`; the profile needs
-// `people.bind_profiles` (settings/permissions.ts `rightsOnPerson`). One Salvar saves them all; Cancelar, "← Usuários" or Esc go back to the
-// list without saving. Under the form, administrators get Acesso (PersonAccessSection.tsx):
-// Redefinir senha and Encerrar sessões, which act at once. A cell of the Usuários table opens it at
-// its part (`openAt`, owner 2026-12-09): Perfil, Jornada or Férias e folgas.
+// `people.bind_profiles` (settings/permissions.ts `rightsOnPerson`). One Salvar saves them all;
+// Cancelar, "← Usuários" or Esc go back to the list without saving. Under the form, administrators
+// get Acesso (PersonAccessSection.tsx): Redefinir senha and Encerrar sessões, which act at once. A
+// cell of the Usuários table opens it at its part (`openAt`, owner 2026-12-09): Perfil, Jornada or
+// Férias e folgas.
 import type { PermissionProfileResponse, TeamResponse, UserResponse } from '@rr/shared';
 import { useQuery, type QueryFilters } from '@tanstack/react-query';
 import { useState } from 'react';

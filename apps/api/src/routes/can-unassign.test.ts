@@ -1,8 +1,8 @@
 // `canUnassign`: whether the reader may take off someone already there (a task's assignees, a chain
-// step's planned person, a Planejamento row's), as Atribuir tarefas at their reach decides when they
-// try (`assertMayAssign`). The people a board offers (`GET /boards/:id/people`) cannot say it: a
-// teammate who was deactivated, or who left the board, is not offered there and may still be taken
-// off. So each flag here is matched against what the server then does.
+// step's planned person, a Planejamento row's), as Atribuir tarefas at their reach decides when
+// they try (`assertMayAssign`). The people a board offers (`GET /boards/:id/people`) cannot say it:
+// a teammate who was deactivated, or who left the board, is not offered there and may still be
+// taken off. So each flag here is matched against what the server then does.
 import { taskTypes } from '@rr/db';
 import type { PermissionKey, PermissionReach } from '@rr/shared';
 import type { FastifyInstance } from 'fastify';

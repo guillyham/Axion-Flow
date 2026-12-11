@@ -18,7 +18,9 @@ export type RowPanel = {
   render: () => ReactNode;
 };
 
-/** How a row of a list people put in order is dragged to another place (dnd-kit's `useSortable`). */
+/**
+ * How a row of a list people put in order is dragged to another place (dnd-kit's `useSortable`).
+ */
 export type RowDrag = {
   rowRef: (row: HTMLElement | null) => void;
   /** Where the drag puts the row for now. */

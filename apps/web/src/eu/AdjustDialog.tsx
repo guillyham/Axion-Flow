@@ -1,7 +1,8 @@
 // "Ajustar registros" (eu-adj.html, eu-just.html; spec §24): one modal per day with two tabs,
-// Ajustar horas and Justificar o dia, each for whoever may do it (dayChanges.ts). The top shows the day's total against the goal, with the
-// unsaved changes added in blue. Hours are saved as manual time entries (eu/timeData.ts); the
-// justification is saved separately, without changing the day's hours.
+// Ajustar horas and Justificar o dia, each for whoever may do it (dayChanges.ts). The top shows the
+// day's total against the goal, with the unsaved changes added in blue. Hours are saved as manual
+// time entries (eu/timeData.ts); the justification is saved separately, without changing the day's
+// hours.
 import type { TFunction } from 'i18next';
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';

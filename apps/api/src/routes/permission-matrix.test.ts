@@ -1,7 +1,8 @@
 // The permission matrix (spec §23, CLAUDE.md "Suites to grow"): every switch of the catalogue that
 // guards an action, against that action through REST. A person whose profile has every switch but
 // that one gets 403 naming it; with the switch on, the same request goes through. Board switches
-// have their own block ("board lines"): at os que administra, todos, or off, as a board admin or not.
+// have their own block ("board lines"): at os que administra, todos, or off, as a board admin or
+// not.
 //
 // A switch over a whole screen that is hidden without it (Relatórios › Personalizados, Webhooks)
 // answers 404, not 403: what the person cannot see does not exist for them (spec §11).
@@ -1010,7 +1011,9 @@ describe('board lines × the boards one administers', () => {
   // Archiving makes its own empty board, so it has no board to be an admin of before the call.
   const onTheTeamBoard = lines.filter(({ permission }) => permission !== 'boards.archive');
 
-  /** The probe is the team board's admin, or not on it at all (the teammate keeps it administered). */
+  /**
+   * The probe is the team board's admin, or not on it at all (the teammate keeps it administered).
+   */
   const setProbeAdmin = async (isAdmin: boolean) => {
     const board = await asAdmin('GET', `/boards/${boardId}`);
     const memberIds: string[] = board.members.map((entry: { userId: string }) => entry.userId);
@@ -1774,7 +1777,7 @@ describe('time × whose hours', () => {
       );
     });
 
-    /** Every field a task has, sorted: a new one about its hours has to be added here, on purpose. */
+    /** Every field of a task, sorted: one about its hours would have to be added on purpose. */
     const TASK_FIELDS = [
       'assignees',
       'boardId',

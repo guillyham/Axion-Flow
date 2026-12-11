@@ -13,7 +13,9 @@ export type PermissionGroup = {
   /** Also the i18n key of the group's title (`perfis.group.<key>`). */
   key: 'quadros' | 'tarefas' | 'tempo' | 'pessoas' | 'cadastros' | 'integracoes';
   permissions: readonly PermissionKey[];
-  /** Whether the group ends with a note (`perfis.note.<key>`), such as whose hours Tempo is about. */
+  /**
+   * Whether the group ends with a note (`perfis.note.<key>`), such as whose hours Tempo is about.
+   */
   hasNote: boolean;
 };
 
@@ -99,6 +101,16 @@ export const BUILT_IN_PROFILES: Readonly<
   guest: { name: 'Convidado', description: 'Só acompanha: vê, mas não altera.' },
 };
 
+/** The board's settings, stages, members and rules, on the boards the person administers. */
+const onBoardsTheyAdminister: Grant[] = [
+  { key: 'boards.edit_settings', reach: 'administered' },
+  { key: 'boards.edit_stages', reach: 'administered' },
+  { key: 'boards.manage_members', reach: 'administered' },
+  { key: 'boards.manage_rules', reach: 'administered' },
+];
+
+const withoutReach = (keys: PermissionKey[]): Grant[] => keys.map((key) => ({ key, reach: null }));
+
 /**
  * What each built-in profile grants when it is created. They reproduce what each role could do
  * before profiles existed, so nobody gained or lost anything when they arrived (plan, "Nothing
@@ -109,15 +121,6 @@ export const BUILT_IN_PROFILES: Readonly<
  * have, and the company may now turn them off. Administrador is not listed: it has every key,
  * always.
  */
-const onBoardsTheyAdminister: Grant[] = [
-  { key: 'boards.edit_settings', reach: 'administered' },
-  { key: 'boards.edit_stages', reach: 'administered' },
-  { key: 'boards.manage_members', reach: 'administered' },
-  { key: 'boards.manage_rules', reach: 'administered' },
-];
-
-const withoutReach = (keys: PermissionKey[]): Grant[] => keys.map((key) => ({ key, reach: null }));
-
 export const DEFAULT_GRANTS: Readonly<Record<Exclude<BuiltInRole, 'admin'>, Grant[]>> = {
   manager: [
     ...withoutReach(['boards.create']),

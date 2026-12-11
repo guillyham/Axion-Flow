@@ -94,7 +94,9 @@ function tooManyLogins(reply: FastifyReply, retryAfterSeconds: number): AppError
   );
 }
 
-/** Whether the company still has the setup account and this person may delete it (setup-account.ts). */
+/**
+ * Whether the company still has the setup account and this person may delete it (setup-account.ts).
+ */
 async function mayDeleteSetupAccount(db: Db, actor: Actor): Promise<boolean> {
   const setupAccountId = await setupAccountIdOf(db, actor.companyId);
   if (setupAccountId === null) return false;

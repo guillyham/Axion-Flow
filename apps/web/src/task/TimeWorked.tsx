@@ -1,9 +1,9 @@
 // Tempo trabalhado in the details column (task.dc.html): the time worked in big type, "de 8h
 // estimadas", a bar against the estimate and "Restam 3h50" (past the estimate the bar turns red and
-// the line says "Excedeu 3h30"); the button on the right, for whoever may adjust their own hours and
-// opens the task's board, opens Ajustar tempo. The estimate is the task's own and can be changed
-// here (EstimateEditor). An ongoing task (Contínua) has no estimate: it shows a striped bar marked
-// "contínua" and nothing left to count.
+// the line says "Excedeu 3h30"); the button on the right, for whoever may adjust their own hours
+// and opens the task's board, opens Ajustar tempo. The estimate is the task's own and can be
+// changed here (EstimateEditor). An ongoing task (Contínua) has no estimate: it shows a striped bar
+// marked "contínua" and nothing left to count.
 //
 // The time worked is everyone's on the task, running timers included (spec §15). A task a board
 // rule created says whose Planejamento its estimate came from ("do Planejamento de" and the source

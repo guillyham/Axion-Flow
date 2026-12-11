@@ -98,7 +98,9 @@ export function rightsOnPerson(
   };
 }
 
-/** The same about someone being added, who is in no team yet: only the widest reach gets to them. */
+/**
+ * The same about someone being added, who is in no team yet: only the widest reach gets to them.
+ */
 export function rightsOnNewPerson(me: Me): Pick<PersonRights, 'mayEdit' | 'mayEditCalendar'> {
   const mayEdit = reachOf(me, 'people.edit') === 'all';
   return { mayEdit, mayEditCalendar: mayEdit || can(me, 'lists.schedules_and_calendar') };

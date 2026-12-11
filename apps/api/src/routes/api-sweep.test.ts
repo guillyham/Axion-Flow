@@ -162,7 +162,10 @@ const READ_ONLY = { code: 'forbidden', message: 'This identity has read-only API
 // Somente leitura; here its profile refuses nothing, so what stops it is being a bot: its error
 // says so, or that the route takes a browser session, which a bot never has.
 describe('a bot on Administrador', () => {
-  /** Every write route, and the reads for a browser session only. `/mcp` is no write: its POST carries read-only questions (mcp.test.ts). */
+  /**
+   * Every write route, and the reads for a browser session only. `/mcp` is no write: its POST
+   * carries read-only questions (mcp.test.ts).
+   */
   const refused = sweptRoutes.filter(
     (row) =>
       BROWSER_SESSION_ROUTES.includes(row.route) ||

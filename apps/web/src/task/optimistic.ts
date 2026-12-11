@@ -4,8 +4,8 @@
 import type { TaskResponse, UpdateTaskBody } from '@rr/shared';
 
 /**
- * `task` with `changes` applied. Assignees are looked up in `names`; unknown ones wait. Someone just
- * put on by the person can be taken off by them too.
+ * `task` with `changes` applied. Assignees are looked up in `names`; unknown ones wait. Someone
+ * just put on by the person can be taken off by them too.
  */
 export function withChanges(
   task: TaskResponse,

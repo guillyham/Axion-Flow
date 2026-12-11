@@ -1,5 +1,5 @@
-// What the person editing a profile may give in it: nothing they do not have themselves, nor further
-// than it reaches for them, unless they are an administrator. The server refuses the rest
+// What the person editing a profile may give in it: nothing they do not have themselves, nor
+// further than it reaches for them, unless they are an administrator. The server refuses the rest
 // (`assertMayGrant` in apps/api/src/commands/permission-profiles.ts); the screen disables it and
 // says why. What the profile already has can stay, or be turned back on before saving.
 import {

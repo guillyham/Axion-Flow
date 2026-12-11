@@ -13,8 +13,8 @@
 // - Done row: a box with the type stripe; `#n`, "entregue 25/11" and the time spent on top, the
 //   title on one line under it; its window button and ⋯ show on hover or focus.
 // All are dragged to move them (spec §27, `drag`), when the person may edit the task; the keyboard
-// moves them with the handle, the task screen's Entregar and stage stepper. A click anywhere on one, or Enter
-// while it has focus, opens the task as its title does, except on its own controls
+// moves them with the handle, the task screen's Entregar and stage stepper. A click anywhere on
+// one, or Enter while it has focus, opens the task as its title does, except on its own controls
 // (board/cardClick.ts). A checkbox, shown on hover, selects them for a bulk action.
 // "Personalizar cards" hides fields of the card and the Backlog row (number, date, project, type,
 // tags, counts, assignees, play) for this board and this person (board/cardFields.ts); the title
