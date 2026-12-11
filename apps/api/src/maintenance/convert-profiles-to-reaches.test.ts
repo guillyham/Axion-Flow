@@ -1,22 +1,27 @@
 // The 1:1 port of permission profiles to reaches (docs/permissions.md; the spec's "The 1:1 port"
 // table): each row of the table is a profile stored the old way, converted at start and compared
 // with the switches and reaches it must end with. Running it again changes nothing.
-import { events, permissionProfileGrants, permissionProfiles, type Db } from '@rr/db';
+import { events, permissionProfileGrants, permissionProfiles, users, type Db } from '@rr/db';
 import { createTestDb } from '@rr/db/testing';
 import { newId, permissionKeyList, type Grant, type StoredEvent } from '@rr/shared';
-import { and, asc, eq } from 'drizzle-orm';
-import { seedCompany } from '../test/helpers.js';
+import { and, asc, eq, sql } from 'drizzle-orm';
+import { executeCommand } from '../commands/bus.js';
+import { justifyDay } from '../commands/time-justifications.js';
+import { userActor } from '../commands/users.js';
+import { createTestUser, seedCompany, type TestUser } from '../test/helpers.js';
 import { convertProfilesOfEveryCompany } from './convert-profiles-to-reaches.js';
 
 let db: Db;
 let drop: () => Promise<void>;
 let companyId: string;
+let admin: TestUser;
 const now = new Date('2026-12-10T12:00:00Z');
 
 beforeAll(async () => {
   ({ db, drop } = await createTestDb());
   ({
     company: { id: companyId },
+    admin,
   } = await seedCompany(db));
 });
 
@@ -265,7 +270,42 @@ describe('each row of the port table', () => {
   });
 });
 
-test('a reach already stored is kept; a reach the key does not offer becomes its widest', async () => {
+// Before reaches, justifying a day asked Ajustar horas (`time.adjust_own`) and the switch Justificar
+// dias did nothing. The conversion turns it on for exactly those who could justify a day.
+describe('Justificar dias follows what Ajustar horas was', () => {
+  const combinations: { stored: string[]; couldJustify: boolean }[] = [
+    { stored: ['time.adjust_own', 'time.justify_days'], couldJustify: true },
+    { stored: ['time.adjust_own'], couldJustify: true },
+    { stored: ['time.justify_days'], couldJustify: false },
+    { stored: [], couldJustify: false },
+  ];
+
+  test.each(combinations)(
+    'stored $stored: justified a day before ($couldJustify) and does the same after',
+    async ({ stored, couldJustify }) => {
+      const profileId = await oldProfile(stored);
+      const person = await createTestUser(db, admin);
+      await db.update(users).set({ profileId }).where(eq(users.id, person.id));
+
+      await convertProfilesOfEveryCompany(db, now);
+
+      const day = { workedOn: '2026-12-09', reason: 'Consulta médica', details: '' };
+      const justifying = executeCommand(db, { actor: userActor(person), now }, justifyDay, day);
+      if (couldJustify) await expect(justifying).resolves.toMatchObject({ result: day });
+      else {
+        await expect(justifying).rejects.toMatchObject({
+          code: 'forbidden',
+          details: { permission: 'time.justify_days' },
+        });
+      }
+      const keys = (await storedGrants(profileId)).map((grant) => grant.key);
+      expect(keys.includes('time.justify_days')).toBe(couldJustify);
+      expect(keys.includes('time.adjust_own')).toBe(stored.includes('time.adjust_own'));
+    },
+  );
+});
+
+test('a reach already stored is kept; a reach the key does not offer becomes its narrowest', async () => {
   const profileId = await oldProfile(['tasks.delete', 'people.edit'], {
     'tasks.delete': 'team',
     'people.edit': 'own',
@@ -276,7 +316,7 @@ test('a reach already stored is kept; a reach the key does not offer becomes its
   expect(await storedGrants(profileId)).toEqual([
     ...ADMINISTERED_BOARD_LINES,
     { key: 'tasks.delete', reach: 'team' },
-    { key: 'people.edit', reach: 'all' },
+    { key: 'people.edit', reach: 'team' },
     { key: 'lists.schedules_and_calendar', reach: null },
   ]);
 });
@@ -292,8 +332,12 @@ test('the built-in profiles are converted too; Administrador and read-only ones 
     .update(permissionProfiles)
     .set({ isReadOnly: true })
     .where(eq(permissionProfiles.id, readOnlyId));
-  // As stored before reaches: the built-in profiles not yet converted.
+  // As stored before reaches: the built-in profiles not yet converted, no switch saying "todas".
   await db.update(permissionProfiles).set({ hasReaches: false });
+  await db
+    .update(permissionProfileGrants)
+    .set({ reach: null })
+    .where(eq(permissionProfileGrants.reach, 'all'));
 
   const { changedProfileIds: changed } = await convertProfilesOfEveryCompany(db, now);
 
@@ -416,4 +460,92 @@ test('a converted profile that later loses its board-admin lines is never given 
   await convertProfilesOfEveryCompany(db, now);
 
   expect(await storedGrants(profileId)).toEqual([{ key: 'lists.tags', reach: null }]);
+});
+
+// The API stops when the conversion fails, and runs it again at its next start: each company is its
+// own transaction, so the one that failed is left whole, as it was.
+describe('a failure in the second company', () => {
+  let ownDb: Db;
+  let dropOwnDb: () => Promise<void>;
+  let firstProfiles: string[];
+  let secondProfiles: string[];
+  const untouched = { hasReaches: false, isStoredOldWay: true, events: 0 };
+  const converted = { hasReaches: true, isStoredOldWay: false, events: 1 };
+
+  /** Two profiles of the company stored the way they were before reaches, in id order. */
+  async function twoOldProfiles(company: string): Promise<string[]> {
+    const ids = [newId(), newId()].sort();
+    for (const id of ids) {
+      await ownDb.insert(permissionProfiles).values({
+        id,
+        companyId: company,
+        name: `Perfil ${id}`,
+        description: '',
+        createdAt: now,
+        updatedAt: now,
+      });
+      await ownDb.insert(permissionProfileGrants).values({
+        profileId: id,
+        companyId: company,
+        permissionKey: 'tasks.edit_others',
+        createdAt: now,
+      });
+    }
+    return ids;
+  }
+
+  async function stateOf(profileId: string) {
+    const [profile] = await ownDb
+      .select({ hasReaches: permissionProfiles.hasReaches })
+      .from(permissionProfiles)
+      .where(eq(permissionProfiles.id, profileId));
+    const grants = await ownDb
+      .select({ key: permissionProfileGrants.permissionKey })
+      .from(permissionProfileGrants)
+      .where(eq(permissionProfileGrants.profileId, profileId));
+    const written = await ownDb.select().from(events).where(eq(events.entityId, profileId));
+    return {
+      hasReaches: profile!.hasReaches,
+      isStoredOldWay: grants.some((grant) => grant.key === 'tasks.edit_others'),
+      events: written.length,
+    };
+  }
+  const statesOf = (profileIds: string[]) => Promise.all(profileIds.map(stateOf));
+
+  beforeAll(async () => {
+    ({ db: ownDb, drop: dropOwnDb } = await createTestDb());
+    const first = await seedCompany(ownDb, { name: 'Primeira' });
+    const second = await seedCompany(ownDb, { name: 'Segunda' });
+    firstProfiles = await twoOldProfiles(first.company.id);
+    secondProfiles = await twoOldProfiles(second.company.id);
+  });
+
+  afterAll(async () => {
+    await dropOwnDb?.();
+  });
+
+  test('the first stays converted, the second is untouched, and the next run finishes it', async () => {
+    // The database refuses the second company's last profile, once its first one was written.
+    await ownDb.execute(sql`
+      CREATE FUNCTION refuse_profile() RETURNS trigger LANGUAGE plpgsql AS
+      $$ BEGIN RAISE EXCEPTION 'no space left'; END $$`);
+    await ownDb.execute(
+      sql.raw(`
+        CREATE TRIGGER refuse_profile BEFORE UPDATE ON permission_profiles
+        FOR EACH ROW WHEN (NEW.id = '${secondProfiles.at(-1)}')
+        EXECUTE FUNCTION refuse_profile()`),
+    );
+
+    await expect(convertProfilesOfEveryCompany(ownDb, now)).rejects.toThrow();
+
+    expect(await statesOf(firstProfiles)).toEqual([converted, converted]);
+    expect(await statesOf(secondProfiles)).toEqual([untouched, untouched]);
+
+    await ownDb.execute(sql`DROP TRIGGER refuse_profile ON permission_profiles`);
+    const { changedProfileIds } = await convertProfilesOfEveryCompany(ownDb, now);
+
+    expect(changedProfileIds).toEqual(secondProfiles);
+    expect(await statesOf(firstProfiles)).toEqual([converted, converted]);
+    expect(await statesOf(secondProfiles)).toEqual([converted, converted]);
+  });
 });

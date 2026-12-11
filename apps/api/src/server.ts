@@ -6,7 +6,8 @@
 // plus HOST, the address to listen on (default 0.0.0.0, every interface). The database must
 // already be migrated. On start it repairs any person whose role disagrees with their permission
 // profile (maintenance/align-roles.ts), then converts any permission profile stored before reaches
-// (maintenance/convert-profiles-to-reaches.ts). SIGTERM or SIGINT closes the app (open WebSockets
+// (maintenance/convert-profiles-to-reaches.ts) and logs an error for any that an older version saved
+// after that (maintenance/replaced-permission-keys.ts). SIGTERM or SIGINT closes the app (open WebSockets
 // included) and the pool; a second signal, or 15 s without finishing, exits at once.
 import { pathToFileURL } from 'node:url';
 import { createDb } from '@rr/db';
@@ -14,6 +15,7 @@ import { loadConfig } from '@rr/shared';
 import { buildApp } from './app.js';
 import { alignRolesOfEveryCompany } from './maintenance/align-roles.js';
 import { convertProfilesOfEveryCompany } from './maintenance/convert-profiles-to-reaches.js';
+import { reportReplacedKeys } from './maintenance/replaced-permission-keys.js';
 
 const SHUTDOWN_GRACE_MS = 15_000;
 
@@ -40,6 +42,7 @@ async function main(): Promise<void> {
         'of those, profiles that no longer adjust the hours of others',
       );
     }
+    await reportReplacedKeys(db, app.log);
   } catch (error) {
     await db.$client.end();
     throw error;

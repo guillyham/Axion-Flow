@@ -27,7 +27,6 @@ import {
   NEW_PROFILE_GRANTS,
   permissionKeyList,
   reachesByKey,
-  REACHES,
   widestReach,
   type Grant,
   type PermissionKey,
@@ -48,13 +47,11 @@ type StoredRows = ReadonlyMap<string, string | null>;
 const REPLACED_KEYS: readonly string[] = KEYS_REPLACED_BY_REACHES;
 
 /**
- * The reach a switch that was on keeps: the stored one when the key offers it, otherwise (no reach
- * stored, as before reaches) the widest, which is how far it reached.
+ * The reach a switch that was on keeps: the stored one, as every check reads it (`grantOfRow`), or
+ * the widest when none was stored (as before reaches), which is how far it reached.
  */
 function keptReach(key: PermissionKey, stored: StoredRows): PermissionReach | null {
-  const offered = REACHES[key];
-  if (offered === undefined) return null;
-  return offered.find((reach) => reach === stored.get(key)) ?? widestReach(key);
+  return grantOfRow({ key, reach: stored.get(key) ?? null })?.reach ?? widestReach(key);
 }
 
 /** Editar tarefas: todas from editing others' tasks, as próprias from working on one's own. */
@@ -88,6 +85,10 @@ function convertedGrant(key: PermissionKey, stored: StoredRows): Grant | null {
   // Editar pessoas also covered holidays and schedules; alone, this switch did nothing.
   if (key === 'lists.schedules_and_calendar') {
     return stored.has('people.edit') ? { key, reach: null } : null;
+  }
+  // Justifying a day asked Ajustar horas; alone, Justificar dias did nothing.
+  if (key === 'time.justify_days') {
+    return stored.has('time.adjust_own') ? { key, reach: null } : null;
   }
   // Board admins always had these on their boards, whatever their profile said.
   const boardAdminLine = NEW_PROFILE_GRANTS.find((grant) => grant.key === key);
@@ -231,12 +232,16 @@ export const convertProfilesToReaches = defineCommand({
   },
 });
 
-/** Runs `convertProfilesToReaches` for every company. Returns what it did in all of them. */
+/**
+ * Runs `convertProfilesToReaches` for every company, oldest first, each in its own transaction: one
+ * that fails keeps the companies before it converted, and the next start goes on from there.
+ * Returns what it did in all of them.
+ */
 export async function convertProfilesOfEveryCompany(
   db: Db,
   now = new Date(),
 ): Promise<ConversionResult> {
-  const everyCompany = await db.select({ id: companies.id }).from(companies);
+  const everyCompany = await db.select({ id: companies.id }).from(companies).orderBy(companies.id);
   const total = nothingConverted();
   for (const company of everyCompany) {
     const { result } = await executeCommand(
