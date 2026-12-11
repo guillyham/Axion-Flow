@@ -129,7 +129,13 @@ test('the clock lists what the person opened, newest first, and opens it as any 
   await page.keyboard.press('ArrowUp');
   await expect(entries(page).nth(2)).toBeFocused();
 
-  // A click goes where every task link goes: with "Ir para a aba", to the task.
+  // A click goes where every task link goes: with "Ir para a aba", to the task. The mini window
+  // goes first: it floats over every menu, the bell's included (mini-windows.css).
+  await page.keyboard.press('Escape');
+  await page
+    .getByRole('dialog', { name: `Tarefa #${inMini}`, exact: true })
+    .getByRole('button', { name: 'Fechar a janela' })
+    .click();
   await setPreferences(page, { openTasksIn: 'goToTab' });
   await page.reload();
   await openPanel(page);
@@ -186,6 +192,7 @@ test('the account menu holds the theme and the shortcuts, and a long name never 
   const menuBox = (await menu.boundingBox())!;
   expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(themeBox.x);
   expect(themeBox.x + themeBox.width).toBeLessThanOrEqual(menuBox.x + menuBox.width);
+  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   expect(await name.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
 
   // The theme changes with the menu open; ↑ from Meu perfil reaches the two buttons.

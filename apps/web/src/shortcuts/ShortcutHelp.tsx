@@ -1,10 +1,11 @@
-// One keyboard-help modal for the top bar, rich-text toolbars and the ? key.
+// One keyboard-help modal for the account menu, rich-text toolbars and the ? key.
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useId,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -27,7 +28,21 @@ const OpenHelp = createContext<() => void>(() => undefined);
 
 export function ShortcutHelpProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const show = useCallback(() => setOpen(true), []);
+  // Where focus was when the help opened, to go back there once it closes: the dialog leaves the
+  // page before it closes, so the browser does not do it, and from the account menu the "?" that
+  // opened it is gone with the menu (its beforeOpen leaves focus on the avatar).
+  const returnFocusTo = useRef<HTMLElement | null>(null);
+  const show = useCallback(() => {
+    returnFocusTo.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setOpen(true);
+  }, []);
+  // After the dialog is gone: while it is open, everything behind it is out of reach.
+  useEffect(() => {
+    if (open) return;
+    returnFocusTo.current?.focus();
+    returnFocusTo.current = null;
+  }, [open]);
   useEffect(() => {
     const keyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || !matchesAppShortcut(event, 'help')) return;

@@ -73,3 +73,36 @@ test('the account menu’s ? closes the menu first, then opens the help', () => 
     container.remove();
   }
 });
+
+test('closing the help puts focus back where it was, even when what opened it is gone', () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    act(() =>
+      root.render(
+        <ShortcutHelpProvider>
+          <button type="button">Avatar</button>
+          <ShortcutHelpButton
+            role="menuitem"
+            beforeOpen={() => container.querySelector<HTMLButtonElement>('button')!.focus()}
+          />
+        </ShortcutHelpProvider>,
+      ),
+    );
+    const avatar = container.querySelector<HTMLButtonElement>('button')!;
+
+    act(() => container.querySelector<HTMLButtonElement>('[role="menuitem"]')!.click());
+    // A browser moves focus into a modal dialog as it opens; happy-dom does not, so the test does.
+    const dialog = container.querySelector('dialog')!;
+    act(() => dialog.querySelector<HTMLButtonElement>('button')!.focus());
+    act(() => dialog.dispatchEvent(new Event('cancel', { bubbles: true, cancelable: true })));
+
+    expect(container.querySelector('dialog')).toBeNull();
+    expect(document.activeElement).toBe(avatar);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+  }
+});

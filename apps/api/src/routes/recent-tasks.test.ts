@@ -167,15 +167,16 @@ describe('recording the tasks a person opens', () => {
     expect(await eventCount()).toBe(before);
   });
 
-  test('a task number that does not exist or is hidden is not recorded, and the answer does not tell', async () => {
+  test('a task number that does not exist or is hidden is not recorded: 404 for both alike', async () => {
     const hiddenBoard = await made('/boards', { name: 'Quadro fechado' });
     const hidden = await newTask('Fechada', hiddenBoard);
 
     const missing = await call('ana', 'POST', '/tasks/999999/opened');
     const notSeen = await call('ana', 'POST', `/tasks/${hidden.number}/opened`);
 
-    expect(missing.status).toBe(204);
-    expect(notSeen.status).toBe(204);
+    expect(missing.status).toBe(404);
+    expect(notSeen.status).toBe(404);
+    expect(notSeen.body).toEqual(missing.body);
     expect(await recentNumbers('ana')).toEqual([]);
   });
 
@@ -224,11 +225,13 @@ describe('each person’s own list', () => {
     expect(await recentNumbers('bruno')).toEqual([task.number]);
   });
 
-  test('another company’s task with the same number never shows', async () => {
+  test('another company’s task is not recorded: 404, as for any task out of sight', async () => {
     const task = await newTask('Desta empresa');
-    await open('otherCompany', task.number);
 
-    expect(await recentNumbers('otherCompany')).not.toContain(task.number);
+    const res = await call('otherCompany', 'POST', `/tasks/${task.number}/opened`);
+
+    expect(res.status).toBe(404);
+    expect(await recentNumbers('otherCompany')).toEqual([]);
   });
 });
 

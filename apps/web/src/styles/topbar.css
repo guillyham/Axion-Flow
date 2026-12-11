@@ -606,11 +606,9 @@
 
 /* ---------- The account menu's name row ----------
    The theme button and "?" at its right end, centred on the name and username (owner,
-   2026-12-11). A long name is cut with "…" (shown whole on hover) and never pushes them out. */
-.account .menu {
-  max-width: 320px;
-}
-
+   2026-12-11). A long name is cut with "…" (shown whole on hover) and never pushes them out.
+   The cap is on the name, not the menu: the menu's placement sets its own max-width inline
+   (useScreenPlacement), and it measures the menu's natural width, which this cap keeps small. */
 .menu__header--with-tools {
   display: flex;
   align-items: center;
@@ -620,6 +618,7 @@
 .menu__who {
   flex: 1;
   min-width: 0;
+  max-width: 220px;
 }
 
 .menu__who .menu__name,

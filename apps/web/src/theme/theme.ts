@@ -22,16 +22,24 @@ export function applyTheme(name: ThemeName): void {
   writeStorage(THEME_STORAGE_KEY, name);
 }
 
-/** The signed-in person's theme, applied whenever it changes, and the button's action. */
-export function useTheme(): { theme: ThemeName; toggle(): void } {
+/**
+ * Applies the signed-in person's theme whenever it changes. Called by the app shell, which is
+ * always there: the theme button only exists while the account menu is open (since 2026-12-11).
+ */
+export function useSavedTheme(): void {
   const loaded = useQuery(meQuery).data !== undefined;
-  const { preferences, update } = usePreferences();
+  const { preferences } = usePreferences();
   const theme = preferences.theme;
 
   useEffect(() => {
     // Until `me` arrives the preferences are defaults: keep what theme-init.js set.
     if (loaded) applyTheme(theme);
   }, [loaded, theme]);
+}
 
+/** The signed-in person's theme and the button's action; useSavedTheme shows it. */
+export function useTheme(): { theme: ThemeName; toggle(): void } {
+  const { preferences, update } = usePreferences();
+  const theme = preferences.theme;
   return { theme, toggle: () => update({ theme: otherTheme(theme) }, { immediate: true }) };
 }

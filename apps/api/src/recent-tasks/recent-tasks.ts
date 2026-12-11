@@ -21,9 +21,15 @@ function personOf(actor: Actor): string | null {
 }
 
 /**
+ * What became of an opening: `'recorded'`; `'not_found'` for a task the person cannot see or a
+ * number that names no task (told apart by nothing); `'failed'` when the database refused, which is
+ * logged and otherwise ignored, so the opening never fails.
+ */
+export type RecordOutcome = 'recorded' | 'not_found' | 'failed';
+
+/**
  * Records that the person opened task `number` at `now`: it goes to the top of their list, and the
- * oldest beyond `RECENT_TASKS_KEPT` drop off. A task they cannot see, or a number that names no
- * task, records nothing, and nothing tells the two apart. Never throws: a failure is logged.
+ * oldest beyond `RECENT_TASKS_KEPT` drop off. Never throws.
  */
 export async function recordTaskOpened(
   db: Db,
@@ -31,11 +37,11 @@ export async function recordTaskOpened(
   number: number,
   now: Date,
   log: FastifyBaseLogger,
-): Promise<void> {
+): Promise<RecordOutcome> {
   const userId = personOf(actor);
-  if (userId === null) return;
+  if (userId === null) return 'not_found';
   try {
-    await db.transaction(async (tx) => {
+    return await db.transaction(async (tx) => {
       const opened = tx
         .select({
           userId: sql<string>`${userId}`.as('user_id'),
@@ -50,14 +56,16 @@ export async function recordTaskOpened(
             visibleTasks(tx, actor),
           ),
         );
-      await tx
+      const recorded = await tx
         .insert(recentTasks)
         .select(opened)
         .onConflictDoUpdate({
           target: [recentTasks.userId, recentTasks.taskId],
           // Two openings that arrive out of order keep the later time.
           set: { openedAt: sql`greatest(${recentTasks.openedAt}, excluded.opened_at)` },
-        });
+        })
+        .returning({ taskId: recentTasks.taskId });
+      if (recorded.length === 0) return 'not_found';
       // By time, not by "not among the newest ids": two openings at once each read the list as it
       // was, and a task the other one just reopened would look old to an id list and be deleted.
       // Compared by time, PostgreSQL rechecks a row the other one changed with its new opened_at,
@@ -70,9 +78,11 @@ export async function recordTaskOpened(
             lt(recentTasks.openedAt, sql`(${oldestKeptTime(tx, userId)})`),
           ),
         );
+      return 'recorded';
     });
   } catch (error) {
     log.warn({ err: error, taskNumber: number }, 'Could not record a recently opened task');
+    return 'failed';
   }
 }
 

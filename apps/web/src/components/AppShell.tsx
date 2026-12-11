@@ -24,7 +24,7 @@ import { RecentTasksButton } from '../recent/RecentTasksButton.js';
 import { MyProfileDialog } from '../profile/MyProfileDialog.js';
 import { useOpenCompanySettings } from '../settings/CompanySettingsDialog.js';
 import { canManageCompanySettings } from '../settings/permissions.js';
-import { useTheme } from '../theme/theme.js';
+import { useSavedTheme, useTheme } from '../theme/theme.js';
 import { BoardStripTools } from './BoardStripTools.js';
 import { Gear, Moon, Plus, Sun } from './icons.js';
 import { InitialAdminAlert } from './InitialAdminAlert.js';
@@ -218,6 +218,7 @@ function AccountMenu({ me }: { me: Me }) {
 export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const { t } = useTranslation();
   const { status: live } = useLiveConnection();
+  useSavedTheme();
   return (
     // data-live: the connection's state for tests (the bar shows it only once it is lost).
     <div className="shell" data-live={live}>
