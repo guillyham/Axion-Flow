@@ -20,7 +20,8 @@
 // and scrolling panel it opened in (owner report, 2026-12-03). Unlike those menus it always opens
 // below its field, never over it (owner rule 2026-12-08: near the bottom of the screen Projeto
 // opened upwards over the form): a field with too little room below is first scrolled up to the
-// middle of what scrolls around it, and the list is as tall as the room left, scrolling inside.
+// middle of what scrolls around it, which gets space at its end when the field is its last thing
+// (makeRoomBelow.ts), and the list is as tall as the room left, scrolling inside.
 import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFixedMenu } from './PopoverMenu.js';
