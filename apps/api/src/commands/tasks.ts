@@ -39,6 +39,7 @@ import {
   newId,
   positionBetween,
   PROJECT_REQUIRED_MESSAGE,
+  reachOf,
   TASK_NUMBER_MAX,
   updateTaskBody,
   type Actor,
@@ -68,7 +69,10 @@ import {
   assertCan,
   assertCanReopenTask,
   assertCanSomewhere,
+  assignableAmong,
   isAdministrator,
+  missingPermission,
+  permissionsOf,
 } from './permissions.js';
 import { stopTimersOnTask } from './timers.js';
 import { taskVersion } from './task-version.js';
@@ -237,13 +241,15 @@ export async function assertAssignableOnBoard(
 
 /**
  * Atribuir tarefas for each of `userIds`: the switch must be on, and each person within its reach
- * ("só a si", the actor's team, or everyone). The first beyond it → 403 `{ permission, reach }`.
+ * ("só a si", the actor's team, or everyone). Any beyond it → 403 `{ permission, reach }`.
  * Asked for whoever is put on a task and for whoever is taken off it.
  */
-export async function assertMayAssign(tx: Tx, actor: Actor, userIds: string[]) {
-  for (const personId of userIds) {
-    await assertCan(tx, actor, 'tasks.assign', { personId });
-  }
+export async function assertMayAssign(tx: Db | Tx, actor: Actor, userIds: string[]) {
+  if (userIds.length === 0) return;
+  const assignable = await assignableAmong(tx, actor, userIds);
+  if (userIds.every((personId) => assignable.has(personId))) return;
+  const reach = reachOf(await permissionsOf(tx, actor), 'tasks.assign');
+  throw missingPermission('tasks.assign', reach);
 }
 
 /**

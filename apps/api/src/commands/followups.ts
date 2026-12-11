@@ -24,7 +24,7 @@ import { assertBoardOpen, lockStateOf } from './board-lock.js';
 import { defineCommand } from './bus.js';
 import { followupTitle } from './chain.js';
 import { organizedEntryGap } from './organized-entry.js';
-import { actorCan, assertCan } from './permissions.js';
+import { assertCan } from './permissions.js';
 import {
   assertSeesBoardOfTask,
   assign,
@@ -208,9 +208,9 @@ export const createFollowup = defineCommand({
 
 /**
  * The step's planned person, when they may still be assigned on the board (the assignee pickers'
- * list) and the actor creating the task may assign them (Atribuir tarefas, whoever planned it);
- * a person who left the board or the company since, or beyond the actor's reach, is left out, so
- * creating never fails (the caller tells the new task's Registro).
+ * list); a person who left the board or the company since is left out, so creating never fails
+ * (the caller tells the new task's Registro). Atribuir tarefas is not asked: whoever planned the
+ * step chose the person and was asked then, as with a board rule's task (createTaskByRule).
  */
 async function stillAssignable(
   tx: Tx,
@@ -221,7 +221,5 @@ async function stillAssignable(
   if (plannedAssigneeId === null) return [];
   const seeing = await activePeopleWhoSeeBoard(tx, actor.companyId, boardId);
   const isOffered = seeing.some((id) => id.toUpperCase() === plannedAssigneeId.toUpperCase());
-  if (!isOffered) return [];
-  const mayAssign = await actorCan(tx, actor, 'tasks.assign', { personId: plannedAssigneeId });
-  return mayAssign ? [plannedAssigneeId] : [];
+  return isOffered ? [plannedAssigneeId] : [];
 }

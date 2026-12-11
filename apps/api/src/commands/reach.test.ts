@@ -1,15 +1,16 @@
 // Who a task or a person is to the actor (permission reach, "Equipe = people"): their own, their
 // team's (someone sharing at least one team with them), or someone else's. The reaches of Editar,
 // Atribuir and Excluir tarefas and of the people switches are decided on this answer.
-import { tasks, type Db } from '@rr/db';
+import { permissionProfileGrants, tasks, type Db } from '@rr/db';
 import { createTestDb } from '@rr/db/testing';
 import { eq } from 'drizzle-orm';
+import { countQueries } from '../test/count-queries.js';
 import { createTaskWorld, type TaskWorld } from '../test/task-fixtures.js';
 import { actorFor, createTestUser, type TestUser } from '../test/helpers.js';
 import { addBoardMember } from './boards.js';
 import { systemActor } from './companies.js';
 import { personRelation, taskRelation, taskRelations } from './reach.js';
-import { createTask } from './tasks.js';
+import { assertMayAssign, createTask } from './tasks.js';
 import { addTeamMember, createTeam } from './teams.js';
 
 let db: Db;
@@ -22,6 +23,8 @@ let teammate: TestUser;
 let stranger: TestUser;
 /** In no team at all. */
 let loner: TestUser;
+/** The team of `actor` and `teammate`. */
+let produtoId: string;
 
 beforeAll(async () => {
   ({ db, drop } = await createTestDb());
@@ -34,6 +37,7 @@ beforeAll(async () => {
     await world.run(addBoardMember, { boardId: world.boardId, userId: person.id });
   }
   const produto = await world.run(createTeam, { name: 'Produto' });
+  produtoId = produto.id;
   const vendas = await world.run(createTeam, { name: 'Vendas' });
   await world.run(addTeamMember, { teamId: produto.id, userId: actor.id });
   await world.run(addTeamMember, { teamId: produto.id, userId: teammate.id });
@@ -135,5 +139,45 @@ describe('personRelation', () => {
   test('for someone in no team, only they are of their team', async () => {
     expect(await personRelation(db, actorFor(loner), loner.id)).toBe('own');
     expect(await personRelation(db, actorFor(loner), actor.id)).toBe('other');
+  });
+});
+
+describe('assertMayAssign at sua equipe', () => {
+  beforeAll(async () => {
+    await db
+      .update(permissionProfileGrants)
+      .set({ reach: 'team' })
+      .where(eq(permissionProfileGrants.permissionKey, 'tasks.assign'));
+  });
+
+  test('asks the same queries for one person as for many', async () => {
+    const colleagues: TestUser[] = [];
+    for (let index = 0; index < 6; index++) {
+      const colleague = await createTestUser(db, world.admin, { name: `Colega ${index}` });
+      await world.run(addTeamMember, { teamId: produtoId, userId: colleague.id });
+      colleagues.push(colleague);
+    }
+    const costOf = (people: TestUser[]) =>
+      countQueries(db, () =>
+        assertMayAssign(
+          db,
+          actorFor(actor),
+          people.map((person) => person.id),
+        ),
+      );
+
+    const forOne = await costOf([teammate]);
+
+    expect(forOne).toBeGreaterThan(0);
+    expect(await costOf([teammate, ...colleagues])).toBe(forOne);
+  });
+
+  test('one person beyond the reach among many refuses them all, with the reach', async () => {
+    const people = [actor.id, teammate.id, stranger.id];
+
+    await expect(assertMayAssign(db, actorFor(actor), people)).rejects.toMatchObject({
+      status: 403,
+      details: { permission: 'tasks.assign', reach: 'team' },
+    });
   });
 });

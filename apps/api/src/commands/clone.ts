@@ -3,9 +3,10 @@
 // The person picks the title, the board and stage, and which parts come along: assignees, files,
 // description, follow-ups (unless the target board's chain rule for the type sets the chain, as
 // for any new task). The type and the project always do. Comments and the task log never
-// do (nor dates and urgency, which belong to the original's own schedule). The clone is linked to
-// its original only by its `task.cloned` event (the log's "clonada de #N"); `created_from_task_id`
-// stays for "Criar a partir desta".
+// do (nor dates and urgency, which belong to the original's own schedule). Assignees, and the
+// people the follow-ups are planned for, come only as far as Atribuir tarefas reaches. The clone
+// is linked to its original only by its `task.cloned` event (the log's "clonada de #N");
+// `created_from_task_id` stays for "Criar a partir desta".
 //
 // Locks, in the order of `tasks.create`: target board (shared) → target stage → the original task
 // (shared, so it is not deleted while being copied) → the company's number counter.
@@ -23,9 +24,9 @@ import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand, type Emit } from './bus.js';
 import { chainRuleFor } from './chain-rules.js';
-import { chainStepsOf, insertChainItems } from './chain.js';
+import { chainStepsOf, insertChainItems, type ChainStep } from './chain.js';
 import { organizedEntryGap } from './organized-entry.js';
-import { actorCan, assertCan } from './permissions.js';
+import { assertCan, assignableAmong } from './permissions.js';
 import { materializeDescriptionImages } from './description-images.js';
 import {
   assign,
@@ -64,14 +65,24 @@ async function assignableAssignees(
     .where(eq(taskAssignees.taskId, originalId))
     .orderBy(asc(taskAssignees.position));
   const seeing = new Set(await activePeopleWhoSeeBoard(tx, actor.companyId, boardId));
-  const assignable: string[] = [];
-  for (const row of rows) {
-    if (!seeing.has(row.userId)) continue;
-    if (await actorCan(tx, actor, 'tasks.assign', { personId: row.userId })) {
-      assignable.push(row.userId);
-    }
-  }
-  return assignable;
+  const offered = rows.map((row) => row.userId).filter((userId) => seeing.has(userId));
+  const assignable = await assignableAmong(tx, actor, offered);
+  return offered.filter((userId) => assignable.has(userId));
+}
+
+/**
+ * The original's chain as the clone gets it: a step keeps its planned person only when the actor
+ * may assign them (Atribuir tarefas). Creating the step's task later asks nobody
+ * (`stillAssignable` in followups.ts), so a copy never plants a person the actor may not choose.
+ */
+async function copiedChainSteps(tx: Tx, actor: Actor, originalId: string): Promise<ChainStep[]> {
+  const steps = await chainStepsOf(tx, originalId);
+  const plannedIds = steps.flatMap((step) => step.plannedAssigneeId ?? []);
+  const assignable = await assignableAmong(tx, actor, [...new Set(plannedIds)]);
+  return steps.map((step) => {
+    const keepsPerson = step.plannedAssigneeId != null && assignable.has(step.plannedAssigneeId);
+    return keepsPerson ? step : { ...step, plannedAssigneeId: null };
+  });
 }
 
 /**
@@ -155,7 +166,7 @@ export const cloneTask = defineCommand({
     const ruleChain = input.applyChainRule
       ? await chainRuleFor(tx, board.id, original.typeId)
       : null;
-    const copiedChain = input.copy.followups ? await chainStepsOf(tx, original.id) : [];
+    const copiedChain = input.copy.followups ? await copiedChainSteps(tx, actor, original.id) : [];
     const entering = { id: null, typeId: original.typeId, isUrgent: false };
     const { lower, upper } =
       (await organizedEntryGap(tx, stage.id, entering)) ??

@@ -107,5 +107,6 @@ test('a task event reaches who sees the task in a few queries, however many peop
   expect(heard.map((connection) => connection.actor.id).sort()).toEqual(
     onBoard.map((person) => person.id).sort(),
   );
+  expect(queries).toBeGreaterThan(0);
   expect(queries).toBeLessThan(5);
 });
