@@ -10,14 +10,16 @@ import type { StoredRule } from './chain-rules.js';
 /** The rules of a board by trigger type id; a deleted one has no steps. */
 export type ChainRulesOfBoard = Map<string, RuleForTask>;
 
-/** Reads them with the current rules locked shared, so they cannot be half-replaced meanwhile. */
+/**
+ * Reads them, the current rules first, so every limit of a rule read is in the history read after. A
+ * command that writes by them holds the rules first (`holdChainRules`).
+ */
 export async function chainRulesOfBoard(db: Db | Tx, boardId: string): Promise<ChainRulesOfBoard> {
   const current = await db
     .select()
     .from(boardChainRules)
     .where(eq(boardChainRules.boardId, boardId))
-    .orderBy(asc(boardChainRules.triggerTypeId), asc(boardChainRules.position))
-    .for('share');
+    .orderBy(asc(boardChainRules.triggerTypeId), asc(boardChainRules.position));
   const saves = await db
     .select({ payload: events.payload })
     .from(events)

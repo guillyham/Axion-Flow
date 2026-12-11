@@ -21,7 +21,7 @@ import { latestRoundOf, writePendingSteps } from './chain-pending-steps.js';
 import type { PendingStep } from './chain-rule-merge.js';
 import { chainRuleFor } from './chain-rules.js';
 import { chainItemOfEvent, type ChainItemRow } from './chain.js';
-import { assertMayAssign, lockVisibleTask, numberInput } from './tasks.js';
+import { assertMayAssign, lockVisibleTaskAndRules, numberInput } from './tasks.js';
 
 type WantedStep = { typeId: string; isOngoing: boolean };
 
@@ -40,7 +40,7 @@ export const setChainSteps = defineCommand({
   input: chainStepsBody.extend({ number: numberInput }),
   async run(tx, ctx, input, io): Promise<{ changed: boolean }> {
     const { actor } = ctx;
-    const main = await lockVisibleTask(tx, actor, input.number);
+    const main = await lockVisibleTaskAndRules(tx, actor, input.number);
     if (main.mainTaskId !== null) {
       throw new AppError('conflict', 409, undefined, "The chain is its main task's");
     }

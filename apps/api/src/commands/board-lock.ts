@@ -39,6 +39,15 @@ export async function lockStateOf(tx: Tx, boardId: string): Promise<BoardLockSta
 }
 
 /**
+ * Keeps the board's chain rules as they are until this transaction ends: a save locks the board for
+ * update (`boards.setChainRules`), so it comes wholly before or wholly after. For every command that
+ * acts on the rules it reads; take it before the task (lock order: board, then task).
+ */
+export async function holdChainRules(tx: Tx, boardId: string): Promise<void> {
+  await tx.select({ id: boards.id }).from(boards).where(eq(boards.id, boardId)).for('share');
+}
+
+/**
  * A team of the actor's company it can see, read with a shared lock so it cannot be locked
  * meanwhile (lock order: board, then team). Hidden or another company's → `not_found`.
  */

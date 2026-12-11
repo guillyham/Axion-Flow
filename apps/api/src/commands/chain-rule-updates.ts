@@ -9,6 +9,7 @@ import { idInput, newId, type Actor } from '@rr/shared';
 import { and, asc, desc, eq, exists, inArray, isNull, ne, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { holdChainRules } from './board-lock.js';
 import { defineCommand } from './bus.js';
 import { followChainRule, isOfEarlierDelivery, isPending } from './chain-rule-follow.js';
 import { chainRulesOfBoard } from './chain-rule-history.js';
@@ -38,12 +39,14 @@ export const updateTaskToChainRule = defineCommand({
   name: 'tasks.updateToChainRule',
   input: z.strictObject({ taskId: idInput }),
   async run(tx, ctx, input, io): Promise<{ changed: boolean }> {
-    const [main] = await tx
-      .select()
-      .from(tasks)
-      .where(and(eq(tasks.id, input.taskId), eq(tasks.companyId, ctx.actor.companyId)))
-      .for('update');
+    const isTask = and(eq(tasks.id, input.taskId), eq(tasks.companyId, ctx.actor.companyId));
+    const [seen] = await tx.select({ boardId: tasks.boardId }).from(tasks).where(isTask);
+    if (!seen) return { changed: false };
+    await holdChainRules(tx, seen.boardId);
+    const [main] = await tx.select().from(tasks).where(isTask).for('update');
     if (!main || main.typeId === null) return { changed: false };
+    // Moved meanwhile: the move made it follow its new board's rule.
+    if (main.boardId !== seen.boardId) return { changed: false };
     const rule = (await chainRulesOfBoard(tx, main.boardId)).get(main.typeId);
     if (!rule) return { changed: false };
     const changed = await followChainRule(tx, io.emit, main, rule, ctx.now, { isRuleUpdate: true });

@@ -10,6 +10,7 @@ import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { applyBoardAutomation } from '../commands/board-automation-apply.js';
 import { executeCommand } from '../commands/bus.js';
+import { updateTasksToSavedRules } from '../commands/chain-rule-update-pass.js';
 import { userActor } from '../commands/users.js';
 import {
   buildTestApp,
@@ -222,6 +223,41 @@ describe('the steps of one task', () => {
       ['Testar funcionalidade', null],
     ]);
   });
+
+  // Regression (review, 2026-12-11): the new task was taken for one that follows its board's rule, so
+  // the board's next rule for the type took these steps away.
+  test.each([
+    ['steps', () => [types.other, types.review]],
+    ['no steps', () => []],
+  ])(
+    '%s chosen on the task stay when its new board, without a rule, gets one later',
+    async (_, chosen) => {
+      const board = await ok('admin', 'POST', '/boards', {
+        name: 'Sem regra',
+        memberIds: [member.id],
+      });
+      const { ruleId, task } = await plannedTask('Quadro sem regra', {
+        targetMode: 'fixed_board',
+        targetNameStem: null,
+        targetBoardId: board.id,
+      });
+      const steps = `/tasks/${task.number}/planned-steps/${ruleId}`;
+      const setRules = (rules: object[]) =>
+        ok('admin', 'PUT', `/boards/${board.id}/chain-rules`, { rules });
+      const rules = [{ triggerTypeId: types.web, followups: [{ typeId: types.test }] }];
+      // Planned against the board's rule, which is gone when the task is created.
+      await setRules(rules);
+      await ok('member', 'PUT', steps, { typeIds: chosen() });
+      await setRules([]);
+      const run = await deliverAndRun(ruleId, task);
+
+      await setRules(rules);
+      await updateTasksToSavedRules({ db, now: t.clock.now, pauseMs: 0 });
+
+      const made = await createdTask(run.createdTaskId!);
+      expect(made.chain.followups.map((step: any) => step.typeId)).toEqual(chosen());
+    },
+  );
 
   test('each change goes to the Registro; the same steps again write nothing', async () => {
     const { ruleId, task } = await plannedTask('Registro');

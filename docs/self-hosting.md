@@ -420,8 +420,11 @@ changes (`deploy/docker/dependency-manifests.mjs`). The cache still grows with e
 The release whose migration is `0021_chain_rules_reach_existing_tasks.sql`. When the worker first
 starts after it, every board that has **Tarefas seguintes** rules applies them once to its open tasks
 ([features.md](features.md#when-a-boards-rule-changes)): tasks older than their rule, or created
-without it while it was optional, get its steps. Nothing is created or deleted, and each change is in
-the task's Registro. Look over the boards' rules before updating, and take the backup first.
+without it while it was optional, get its steps. No task is created or deleted. Steps not created yet
+can change: those the rule no longer has leave the task, unless someone gave them a person, a title or
+hours there, and the others take the rule's order and its limits, except a limit set on the task.
+Tasks whose steps were changed by hand keep theirs. Each change is in the task's Registro.
+Look over the boards' rules before updating, and take the backup first.
 
 ### Updating to the release with permission reach
 

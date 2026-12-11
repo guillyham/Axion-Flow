@@ -32,6 +32,11 @@ const step = { id: newId(), typeId: ids.type, maxDurationMinutes: null };
 /** Each task by its title, with the event that tells where its steps came from. */
 const histories: Record<string, { type: string; payload: object } | null> = {
   'sem histórico': null,
+  // From Runrun.it: the import brings no steps, so the board's rule gives them.
+  importada: {
+    type: 'task.imported',
+    payload: { before: null, after: { title: 'importada', typeId: ids.type } },
+  },
   'sem a automação': { type: 'task.created', payload: { appliedChainRule: false, after: {} } },
   'com a automação': {
     type: 'task.created',

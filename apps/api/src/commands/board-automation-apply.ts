@@ -41,6 +41,7 @@ import {
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { plannedRowsOf, targetForTask } from './board-automation-target.js';
+import { holdChainRules } from './board-lock.js';
 import { mayCreateOn, readBoardAutomation, type BoardAutomationRow } from './board-automations.js';
 import { defineCommand, type CommandContext, type Emit } from './bus.js';
 import { withoutUnopenableImages } from './description-images.js';
@@ -129,6 +130,8 @@ export async function evaluateBoardRule(
   if (!conditionsMatch(rule, task)) return { kind: 'conditions_unmet', task };
 
   const { target } = await targetForTask(tx, ctx.actor.companyId, rule, task.id, ctx.now);
+  // The steps shown here are the ones the new task gets: no save of the target's rules in between.
+  if (target !== null) await holdChainRules(tx, target.id);
   const steps = await plannedStepsOf(tx, task.id);
   const planned = await plannedRowsOf(tx, rule, task.id, target?.id ?? null);
   const rows = planned.rows.map((row) => {
@@ -266,12 +269,16 @@ async function createOnTarget(
       ...(evaluation.isChangedOnTask ? {} : { followupDetails: chain.map(stepDetails) }),
     });
     created.events.forEach(emit);
+    let task = created.result;
     if (evaluation.isChangedOnTask) {
-      const items = await insertChainItems(tx, created.result, chain.map(chainStep), ctx.now);
+      const items = await insertChainItems(tx, task, chain.map(chainStep), ctx.now);
+      // Steps of its own, so a rule its board gets or changes later leaves them alone.
+      task = { ...task, followsBoardChainRule: false };
+      await tx.update(tasks).set({ followsBoardChainRule: false }).where(eq(tasks.id, task.id));
       emit({
         type: 'task.chain_set',
         entityType: 'task',
-        entityId: created.result.id,
+        entityId: task.id,
         payload: { before: [], after: items.map(chainItemOfEvent) },
       });
     }
@@ -280,11 +287,11 @@ async function createOnTarget(
       emit({
         type: 'task.planned_assignee_skipped',
         entityType: 'task',
-        entityId: created.result.id,
+        entityId: task.id,
         payload: { taskTypeId: row.typeId, userId: row.plannedAssigneeId! },
       });
     }
-    return { task: created.result };
+    return { task };
   } catch (error) {
     return { reason: skipReasonOf(error) };
   }
