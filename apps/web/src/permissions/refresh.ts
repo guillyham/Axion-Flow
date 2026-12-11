@@ -11,9 +11,10 @@ import { keys } from '../queries.js';
 /**
  * Puts the person's fresh profile into the cached `/auth/me`, and reads again what shows the
  * switches: the profiles, the boards, opened or listed (their `allowedBoardActions`), the tasks
- * (`canEdit`, `canDelete`) and the teams (`addingPeopleWidensOwnReach`). Only what the profile decides is taken from the answer (the role, the
- * profile and the setup account's alert): the cached preferences may hold a change still waiting
- * to be saved (see `meQuery`), which a plain refetch would undo.
+ * (`canEdit`, `canDelete`) and the teams (`addingPeopleWidensOwnReach`). Only what the profile
+ * decides is taken from the answer (the role, the profile and the setup account's alert): the cached
+ * preferences may hold a change still waiting to be saved (see `meQuery`), which a plain refetch
+ * would undo.
  */
 export async function refreshOwnPermissions(queryClient: QueryClient): Promise<void> {
   const fresh = await api.me();

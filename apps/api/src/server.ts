@@ -7,8 +7,8 @@
 // already be migrated. On start it repairs any person whose role disagrees with their permission
 // profile (maintenance/align-roles.ts), then converts any permission profile stored before reaches
 // (maintenance/convert-profiles-to-reaches.ts) and logs an error for any that an older version saved
-// after that (maintenance/replaced-permission-keys.ts). SIGTERM or SIGINT closes the app (open WebSockets
-// included) and the pool; a second signal, or 15 s without finishing, exits at once.
+// after that (maintenance/replaced-permission-keys.ts). SIGTERM or SIGINT closes the app (open
+// WebSockets included) and the pool; a second signal, or 15 s without finishing, exits at once.
 import { pathToFileURL } from 'node:url';
 import { createDb } from '@rr/db';
 import { loadConfig } from '@rr/shared';
