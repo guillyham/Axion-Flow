@@ -1525,6 +1525,16 @@ não têm visão `report_*`, e o usuário das planilhas não as lê.
   uma tarefa entregue ou sem a pessoa alocada continua na ordem. As linhas somem junto com a
   tarefa ou com a pessoa. Criada em `0006_personal_task_priorities.sql`.
 
+- `recent_tasks`: as Tarefas recentes de cada pessoa, o relógio da barra do topo. Uma linha por
+  pessoa e tarefa que ela abriu: `user_id`, `task_id` e `opened_at` (UTC, a última vez que abriu).
+  Abrir de novo só muda `opened_at`; cada pessoa guarda no máximo as 30 mais recentes, e as mais
+  antigas saem a cada abertura. "Limpar tudo" apaga as linhas da pessoa. É anotação sobre uma
+  pessoa, não história da tarefa: não passa por comando e não grava evento (gravar um evento por
+  abertura encheria `events`, que é permanente, sem dizer nada da tarefa). **Privada**: só a
+  própria pessoa a lê, nem administradores; por isso não tem visão e o usuário das planilhas não
+  tem acesso a ela. As linhas somem junto com a tarefa ou com a pessoa. Criada em
+  `0022_recent_tasks.sql`.
+
 - `board_column_rules`, `required_attachment_extensions` e `board_column_rule_task_types`: as
   Regras de colunas, lidas por pessoas em `report_column_rules`. `board_column_rules` tem uma linha
   por regra (`board_id`, `stage_id`, `requirement` = `attachment_extension`,

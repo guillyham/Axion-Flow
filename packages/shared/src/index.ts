@@ -628,6 +628,12 @@ export {
 } from './schemas/search.js';
 export type { SearchResponse, SearchTaskResponse } from './schemas/search.js';
 export {
+  RECENT_TASKS_KEPT,
+  recentTaskResponse,
+  recentTasksResponse,
+} from './schemas/recent-tasks.js';
+export type { RecentTaskResponse, RecentTasksResponse } from './schemas/recent-tasks.js';
+export {
   BOARD_ACTION_PERMISSIONS,
   BUILT_IN_PROFILES,
   builtInRoles,

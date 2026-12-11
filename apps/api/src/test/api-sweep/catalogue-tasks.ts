@@ -346,6 +346,14 @@ export const taskRoutes: RouteCase[] = [
     { invalid: 'bad number' },
   ),
   route(
+    'POST /api/v1/tasks/:number/opened',
+    [api('routes/recent-tasks.test.ts')],
+    async (w) => ({ url: `/tasks/${await w.make.task()}/opened` }),
+    // Nobody learns whether the task exists or is theirs to see: the stranger gets 204 too.
+    outcomes('204 204 204 204 403 204'),
+    { invalid: 'bad number' },
+  ),
+  route(
     'GET /api/v1/people/followable',
     [api('routes/task-followers.test.ts')],
     async () => ({ url: '/people/followable' }),
