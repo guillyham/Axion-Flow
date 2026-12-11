@@ -13,6 +13,7 @@ import { taskTypes } from '@rr/db';
 import {
   newId,
   permissionKeyList,
+  REACHES,
   widestReach,
   type PermissionKey,
   type PermissionReach,
@@ -366,6 +367,17 @@ const rows: {
   },
 ];
 
+/**
+ * One row for each reach of each switch that has reaches (`REACHES`): a request inside the reach
+ * that is allowed, and, where a narrower reach leaves something out, one outside it that is
+ * refused with the permission and the reach. The widest reach has nothing outside.
+ */
+type ReachRow = {
+  permission: PermissionKey;
+  reach: PermissionReach;
+  inside: () => Promise<Action>;
+  outside?: () => Promise<Action>;
+};
 beforeAll(async () => {
   t = await buildTestApp();
   app = t.app;
@@ -402,6 +414,16 @@ test('every guarded switch has one row, and every row is a switch of the catalog
   const permissions = rows.map((row) => row.permission);
   expect(new Set(permissions).size).toBe(permissions.length);
   for (const permission of permissions) expect(permissionKeyList).toContain(permission);
+});
+
+test('every reach of every switch that has reaches has one row', () => {
+  const wanted = Object.entries(REACHES).flatMap(([permission, reaches]) =>
+    reaches.map((reach) => `${permission} at ${reach}`),
+  );
+  const found = reachRows.map((row) => `${row.permission} at ${row.reach}`);
+  expect(new Set(found).size).toBe(found.length);
+  expect(wanted.filter((reach) => !found.includes(reach))).toEqual([]);
+  expect(found.filter((reach) => !wanted.includes(reach))).toEqual([]);
 });
 
 test('team task types obey lists.teams independently of team creation', async () => {
@@ -1940,4 +1962,194 @@ describe('people × whose person', () => {
     await grantProbe(['people.edit', 'lists.schedules_and_calendar'], { 'people.edit': 'team' });
     expect((await putFor(outsider.id)).status).toBe(200);
   });
+});
+
+// Every reach of every switch that has reaches, one row each (`reachRows`, checked against
+// `REACHES` above). Each row is tried as the probe holds the switch at that reach and every other
+// switch at its widest: a request inside the reach goes through, one outside it is a 403 naming the
+// switch and the reach. The rows' people are made fresh and the rows run last, so the team they
+// join changes nothing for the tests before.
+
+/** A board the probe sees through the team, and administers or not. */
+async function teamBoardOf(probeIsAdmin: boolean): Promise<string> {
+  const board = await asAdmin('POST', '/boards', { name: unique('Quadro'), teamIds: [teamId] });
+  if (probeIsAdmin) {
+    await asAdmin('POST', `/boards/${board.id}/members`, { userId: probe.id, isAdmin: true });
+  }
+  return board.id;
+}
+
+/** A new active person the probe sees on the team board, in the probe's team or in none. */
+async function newPerson(inProbeTeam: boolean): Promise<TestUser> {
+  const person = await createTestUser(t.db, admin, { role: 'member', name: unique('Pessoa') });
+  await asAdmin('POST', `/boards/${boardId}/members`, { userId: person.id });
+  if (inProbeTeam) await asAdmin('POST', `/teams/${teamId}/members`, { userId: person.id });
+  return person;
+}
+
+/** The request each board line makes on a board. */
+const boardRequests: Record<string, (board: string) => Promise<Action>> = {
+  'boards.edit_settings': async (board) => {
+    const team = await asAdmin('POST', '/teams', { name: unique('Equipe') });
+    return { method: 'POST', path: `/boards/${board}/teams`, payload: { teamId: team.id } };
+  },
+  'boards.edit_stages': async (board) => ({
+    method: 'POST',
+    path: `/boards/${board}/stages`,
+    payload: { name: unique('Etapa') },
+  }),
+  'boards.manage_members': async (board) => ({
+    method: 'POST',
+    path: `/boards/${board}/members`,
+    payload: { userId: (await newPerson(false)).id },
+  }),
+  'boards.manage_rules': async (board) => ({
+    method: 'PUT',
+    path: `/boards/${board}/chain-rules`,
+    payload: { rules: [] },
+  }),
+  'boards.archive': async (board) => ({ method: 'DELETE', path: `/boards/${board}` }),
+};
+
+const boardRows: ReachRow[] = Object.keys(boardRequests).flatMap((permission) => [
+  {
+    permission: permission as PermissionKey,
+    reach: 'administered' as const,
+    inside: async () => boardRequests[permission]!(await teamBoardOf(true)),
+    outside: async () => boardRequests[permission]!(await teamBoardOf(false)),
+  },
+  {
+    permission: permission as PermissionKey,
+    reach: 'all' as const,
+    inside: async () => boardRequests[permission]!(await teamBoardOf(false)),
+  },
+]);
+
+/** What `tasks.edit` and `tasks.delete` do to a task, by whose it is (the reach's widest first). */
+const taskRequests: Record<'tasks.edit' | 'tasks.delete', (number: number) => Action> = {
+  'tasks.edit': (number) => ({
+    method: 'PATCH',
+    path: `/tasks/${number}`,
+    payload: { title: unique('Alcance') },
+  }),
+  'tasks.delete': (number) => ({ method: 'DELETE', path: `/tasks/${number}` }),
+};
+
+const taskRows: ReachRow[] = (['tasks.edit', 'tasks.delete'] as const).flatMap((permission) => [
+  {
+    permission,
+    reach: 'own' as const,
+    inside: async () => taskRequests[permission](await taskOf('own')),
+    outside: async () => taskRequests[permission](await taskOf('team')),
+  },
+  {
+    permission,
+    reach: 'team' as const,
+    inside: async () => taskRequests[permission](await taskOf('team')),
+    outside: async () => taskRequests[permission](await taskOf('other')),
+  },
+  {
+    permission,
+    reach: 'all' as const,
+    inside: async () => taskRequests[permission](await taskOf('other')),
+  },
+]);
+
+/** Putting a person on someone else's task: Atribuir asks about the person, not the task. */
+const assignTo = async (person: { id: string }): Promise<Action> => ({
+  method: 'PATCH',
+  path: `/tasks/${await adminTask()}`,
+  payload: { assigneeIds: [person.id] },
+});
+
+const assignRows: ReachRow[] = [
+  {
+    permission: 'tasks.assign',
+    reach: 'own',
+    inside: () => assignTo(probe),
+    outside: async () => assignTo(teammate),
+  },
+  {
+    permission: 'tasks.assign',
+    reach: 'team',
+    inside: () => assignTo(teammate),
+    outside: async () => assignTo(await newPerson(false)),
+  },
+  {
+    permission: 'tasks.assign',
+    reach: 'all',
+    inside: async () => assignTo(await newPerson(false)),
+  },
+];
+
+const seeHoursOf = (person: { id: string }): Action => ({
+  method: 'GET',
+  path: `/time-entries?userId=${person.id}&from=2026-11-01&to=2026-11-30`,
+});
+
+const personRequests: Record<'people.edit' | 'people.deactivate', (id: string) => Action> = {
+  'people.edit': (id) => ({
+    method: 'PATCH',
+    path: `/users/${id}`,
+    payload: { name: unique('Nome') },
+  }),
+  'people.deactivate': (id) => ({
+    method: 'PATCH',
+    path: `/users/${id}`,
+    payload: { isActive: false },
+  }),
+};
+
+const personRows: ReachRow[] = (['people.edit', 'people.deactivate'] as const).flatMap(
+  (permission) => [
+    {
+      permission,
+      reach: 'team' as const,
+      inside: async () => personRequests[permission]((await newPerson(true)).id),
+      outside: async () => personRequests[permission]((await newPerson(false)).id),
+    },
+    {
+      permission,
+      reach: 'all' as const,
+      inside: async () => personRequests[permission]((await newPerson(false)).id),
+    },
+  ],
+);
+
+const reachRows: ReachRow[] = [
+  ...boardRows,
+  ...taskRows,
+  ...assignRows,
+  {
+    permission: 'time.see_others',
+    reach: 'team',
+    inside: async () => seeHoursOf(await newPerson(true)),
+    outside: async () => seeHoursOf(await newPerson(false)),
+  },
+  {
+    permission: 'time.see_others',
+    reach: 'all',
+    inside: async () => seeHoursOf(await newPerson(false)),
+  },
+  ...personRows,
+];
+
+describe.each(reachRows)('$permission at $reach', ({ permission, reach, inside, outside }) => {
+  test('inside the reach: allowed', async () => {
+    await grantProbe(permissionKeyList, { [permission]: reach });
+    const { method, path, payload } = await inside();
+    const res = await call(probeCookie, method, path, payload);
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+  });
+
+  test.skipIf(outside === undefined)(
+    'outside the reach: 403 naming the switch and the reach',
+    async () => {
+      await grantProbe(permissionKeyList, { [permission]: reach });
+      const { method, path, payload } = await outside!();
+      const res = await call(probeCookie, method, path, payload);
+      expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(res.body.error.details).toEqual({ permission, reach });
+    },
+  );
 });
