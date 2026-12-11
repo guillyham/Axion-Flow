@@ -1,12 +1,12 @@
 // Board chain rules (spec §22, changed 2026-11-28): "when a task of type X is created on this
-// board, its chain is Y then Z". Setting a board's rules, reading them, and applying them to a
-// task: on create (`tasks.create`, `tasks.clone`) when asked with `applyChainRule`, and when the
-// type of a task whose chain came from a rule changes while none of its follow-ups exists yet
-// (`tasks.update`, also behind the bulk "Alterar tipo").
+// board, its chain is Y then Z". Setting a board's rules, reading them, and the chain one gives a
+// new task (`tasks.create`, `tasks.clone`).
 //
-// Opt-in since 2026-11-29 (user decision): a rule never attaches by itself. The form's "Usar
-// tarefas seguintes" is off by default; the importer and the Runrun.it-compatible layer never
-// send `applyChainRule`, so they get only the chain they send.
+// Every task the rule fits follows it (owner, 2026-12-11: "same behavior" as Criar em outro
+// quadro; it was opt-in per task from 2026-11-29 until then): the tasks on the board when a rule is
+// saved, changed or deleted (chain-rule-updates.ts), and one whose type or board changes
+// (chain-rule-follow.ts). A task keeps steps of its own when they were changed on it, sent with it,
+// or "Seguir a automação" was turned off in Nova tarefa.
 //
 // A rule is a §7 board rule with a single action ("set the follow-up chain"), kept in its own
 // table until the general rule builder exists; then these rows become rules of that builder.
@@ -14,14 +14,7 @@
 // Locks: `boards.setChainRules` locks the board for update. Creating a task holds its board
 // shared, so a rule is never half-replaced under a new task. Rule rows are read with a locking
 // read so a transaction sees the rules last committed, not its older snapshot.
-import {
-  boardChainRules,
-  canSeeTaskTypes,
-  taskFollowups,
-  taskTypes,
-  type Db,
-  type Tx,
-} from '@rr/db';
+import { boardChainRules, canSeeTaskTypes, taskTypes, type Db, type Tx } from '@rr/db';
 import {
   AppError,
   idInput,
@@ -34,7 +27,8 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { lockBoardFor } from './boards.js';
 import { defineCommand, type Emit } from './bus.js';
-import { insertChainItems, type ChainItemRow, type ChainStep } from './chain.js';
+import { requestChainRuleUpdate } from './chain-rule-updates.js';
+import type { ChainStep } from './chain.js';
 
 /** A board's rule as the events name it: the trigger type and its steps. */
 export type StoredRule = { triggerTypeId: string; followups: ChainStep[] };
@@ -137,9 +131,7 @@ function normalisedRules(rules: ChainRuleInput[], idOf: Map<string, string>): St
  * `board.chain_rules_set` with every rule before and after; the rules the board already has emit
  * nothing.
  *
- * Tasks already created keep their chain: a rule is applied when a task is created with
- * `applyChainRule`, or when the type of a task whose chain is a rule's changes while none of its
- * follow-ups exists.
+ * The board's existing tasks are brought in line afterwards, by the worker (chain-rule-updates.ts).
  */
 export const setChainRules = defineCommand({
   name: 'boards.setChainRules',
@@ -156,13 +148,14 @@ export const setChainRules = defineCommand({
     );
     const before = await storedRules(tx, board.id);
     const after = normalisedRules(input.rules, idOf);
-    await replaceChainRules(tx, io.emit, board, { before, after }, ctx.now);
+    await replaceChainRules(tx, io.emit, board, { before, after }, ctx);
   },
 });
 
 /**
  * Writes `after` as the board's chain rules in place of `before` (what `storedRules` read, with
- * the board locked) and emits `board.chain_rules_set`; nothing when they are the same. `after`
+ * the board locked), emits `board.chain_rules_set` and asks for the board's tasks to be brought in
+ * line with them; nothing when they are the same. `after`
  * must be sorted by trigger type id, as `storedRules` reads them back. Also used by the copy of a
  * board's automations (automation-copy.ts).
  */
@@ -171,7 +164,7 @@ export async function replaceChainRules(
   emit: Emit,
   board: { id: string; companyId: string },
   rules: { before: StoredRule[]; after: StoredRule[] },
-  now: Date,
+  { actor, now }: { actor: Actor; now: Date },
 ): Promise<void> {
   const { before, after } = rules;
   if (JSON.stringify(before) === JSON.stringify(after)) return;
@@ -195,6 +188,7 @@ export async function replaceChainRules(
     entityId: board.id,
     payload: { before, after },
   });
+  await requestChainRuleUpdate(tx, board, actor, now);
 }
 
 /**
@@ -229,67 +223,4 @@ export async function readChainRules(db: Db | Tx, boardId: string): Promise<Chai
     triggerTypeName: first.triggerTypeName,
     followups: steps,
   }));
-}
-
-/** A chain item as `task.chain_set` names it. */
-const asEventItem = ({ id, typeId, maxDurationMinutes, plannedTitle }: ChainItemRow) => ({
-  id,
-  typeId,
-  maxDurationMinutes,
-  ...(plannedTitle === null ? {} : { title: plannedTitle }),
-});
-
-/** Whether the chain's items already are these steps, in this order. */
-function hasSteps(items: ChainItemRow[], steps: ChainStep[]): boolean {
-  if (items.length !== steps.length) return false;
-  return items.every(
-    (item, index) =>
-      item.typeId === steps[index]!.typeId &&
-      item.maxDurationMinutes === steps[index]!.maxDurationMinutes &&
-      item.plannedTitle === (steps[index]!.plannedTitle ?? null),
-  );
-}
-
-/**
- * After a main task's type changed from `fromTypeId` to `toTypeId`: when its chain came from the
- * board's rule for the old type, sets it again from the rule for the new type (no rule: no
- * chain), while none of its follow-ups exists yet. Call with the task row locked. Emits
- * `task.chain_set` when the chain changes.
- *
- * "Came from the rule" is read as: the chain is still exactly the old type's rule. Rules are
- * opt-in (2026-11-29), so a task created without one, a chain sent with `POST /tasks` (the
- * importer, the API) or a chain changed since is never replaced. Read from the chain itself, not
- * a stored flag: a chain that a rule gave and nobody changed is the rule's, whoever asked for it.
- */
-export async function reapplyChainRule(
-  tx: Tx,
-  emit: Emit,
-  task: { id: string; companyId: string; boardId: string },
-  types: { fromTypeId: string | null; toTypeId: string | null },
-  now: Date,
-): Promise<void> {
-  const fromRule = await chainRuleFor(tx, task.boardId, types.fromTypeId);
-  if (fromRule === null) return;
-
-  // Locked, so `followups.create` (which locks the item first) either created its task before
-  // this read, and the chain is kept, or waits and then finds its item gone.
-  const current = await tx
-    .select()
-    .from(taskFollowups)
-    .where(eq(taskFollowups.taskId, task.id))
-    .orderBy(asc(taskFollowups.position))
-    .for('update');
-  if (current.some((item) => item.createdTaskId !== null)) return;
-  if (!hasSteps(current, fromRule)) return;
-  const wanted = (await chainRuleFor(tx, task.boardId, types.toTypeId)) ?? [];
-  if (hasSteps(current, wanted)) return;
-
-  await tx.delete(taskFollowups).where(eq(taskFollowups.taskId, task.id));
-  const replaced = await insertChainItems(tx, task, wanted, now);
-  emit({
-    type: 'task.chain_set',
-    entityType: 'task',
-    entityId: task.id,
-    payload: { before: current.map(asEventItem), after: replaced.map(asEventItem) },
-  });
 }

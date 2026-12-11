@@ -494,6 +494,7 @@ describe('copying a board’s automations', () => {
       columnRulesCopied: 2,
       skippedColumnRules: [],
       skippedChainRules: [],
+      tasksToUpdate: 0,
     });
     const chain = await call('admin', 'GET', `/boards/${created.id}/chain-rules`);
     expect(chain.body.items.map((rule: any) => rule.triggerTypeName)).toEqual([
@@ -557,6 +558,7 @@ describe('copying a board’s automations', () => {
         },
       ],
       skippedChainRules: [],
+      tasksToUpdate: 0,
     });
     const rules = await call('admin', 'GET', `/boards/${target.id}/column-rules`);
     // The column keeps its own name; names are trimmed when a column is made.

@@ -10,6 +10,11 @@
 - Meu perfil › Preferências › **Fechar janelas ao clicar fora**: each person may have a click on the
   dimmed area around a window close it, as × or Esc does. Off by default; typed text that is not
   saved is never lost to it ([features.md](docs/features.md#closing-windows-with-a-click-outside)).
+- Tarefas seguintes rules reach the tasks that exist already: saving, deleting or copying one updates
+  the board's open tasks, and "Seguir a automação" starts on in Nova tarefa. Over the API,
+  `applyChainRule` left out now means the rule applies; send `false` to refuse it. **Upgrading:** the
+  first start applies each board's current rules to its open tasks
+  ([self-hosting.md](docs/self-hosting.md#updating-to-the-release-where-chain-rules-reach-existing-tasks)).
 - Permission reach: Editar, Excluir and Atribuir tarefas, Ver horas de outros, Editar and Desativar
   pessoas and the board lines say how far they reach (own, team, all, or the boards one
   administers). Whoever sees a board may move its tasks: the switch "Mover em quadros dos quais não

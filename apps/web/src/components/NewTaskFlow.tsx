@@ -1,7 +1,7 @@
 // The new-task form's right column, Fluxo (docs/design/new-task/new-task.html, approved by the
 // owner 2026-12-04): the form is built around the board's automations, and this task is the first
 // step of the flow its type follows. Before a type, "Qual o trabalho?" (NewTaskTypeChooser). After:
-// the switch that makes the task follow the board's chain rule (opt-in per task, owner 2026-11-29),
+// the switch that makes the task follow the board's chain rule (on by default, owner 2026-12-11),
 // where the rule comes from (in the (?) beside Fluxo, owner 2026-12-04), the steps (NewTaskSteps)
 // and the hours Capacidade will count (NewTaskHours). Board admins open Automações over the form,
 // from the link at the column's foot, which keeps everything typed.

@@ -30,7 +30,7 @@ test('the type select in Automações is wide enough to read', async ({ page }) 
   await page.getByRole('button', { name: 'Configurações do quadro' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Configurações do quadro' });
-  await expectReadable(dialog.getByRole('combobox', { name: 'Tipo da tarefa criada' }));
+  await expectReadable(dialog.getByRole('combobox', { name: /^Tipo da tarefa(?! seguinte)/ }));
 });
 
 test('the new-task form’s pickers are wide enough to read', async ({ page }) => {

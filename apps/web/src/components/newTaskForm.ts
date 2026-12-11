@@ -6,7 +6,7 @@
 // without, saying so by the project chip, so `canSave` does not wait for it.
 //
 // The board's rule for the task's type gives the chain (§22, since 2026-11-28), and only when
-// "Seguir a automação" is on (opt-in per task, off by default since 2026-11-29; `applyChainRule`).
+// "Seguir a automação" is on, as it starts (owner, 2026-12-11; `applyChainRule`).
 // Each step of the chain may carry its person and hours. Files, tags and followers are not in the
 // body: they are sent once the task exists (useSaveNewTask).
 import type { CreateTaskBody, TaskResponse, TaskTypeResponse } from '@rr/shared';
@@ -37,8 +37,8 @@ export type NewTaskForm = {
   /** Contínua: no time limit, so the estimate is cleared and not sent. */
   isOngoing: boolean;
   /**
-   * "Seguir a automação": the new task gets the chain of the board's rule for its type. Off by
-   * default; kept when the type changes, while the chain shown follows the type.
+   * "Seguir a automação": the new task gets the chain of the board's rule for its type and
+   * follows it. On by default; kept when the type changes, while the chain shown follows the type.
    */
   usesChainRule: boolean;
   /** What was changed on each step of the chain (title, hours, person), by the step's type. */
@@ -71,7 +71,7 @@ export function emptyForm(preset: NewTaskPreset): NewTaskForm {
     desiredDueAt: null,
     estimateText: '',
     isOngoing: false,
-    usesChainRule: false,
+    usesChainRule: true,
     followupDetails: {},
     tagIds: [],
     followerIds: [],
@@ -80,8 +80,8 @@ export function emptyForm(preset: NewTaskPreset): NewTaskForm {
 
 /**
  * "Criar a partir desta" (§26): title, people, board, type, project and description from the
- * task; the new task goes to that board's Backlog. Its chain comes from the board's rule, when
- * "Seguir a automação" is turned on.
+ * task; the new task goes to that board's Backlog. Its chain comes from the board's rule,
+ * unless "Seguir a automação" is turned off.
  */
 export function formFromTask(task: TaskResponse): NewTaskForm {
   return {

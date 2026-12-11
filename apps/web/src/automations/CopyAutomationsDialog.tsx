@@ -182,6 +182,11 @@ function CopyReport({
             columns: report.columnRulesCopied,
           })}
         </p>
+        {report.tasksToUpdate > 0 && (
+          <p className="modal__text">
+            {t('automations.copy.tasksChanged', { count: report.tasksToUpdate })}
+          </p>
+        )}
         {report.skippedColumnRules.length > 0 && (
           <>
             <p className="modal__text">{t('automations.copy.skippedColumns')}</p>

@@ -1,6 +1,6 @@
 // Delivery 1, task A8 (spec §22, changed 2026-11-28): a task's follow-up chain comes from the
-// board's chain rules per task type, applied on create and on a type change while none of its
-// follow-ups exists yet; a type's short name is the tag of its follow-ups' titles; a move into an
+// board's chain rules per task type, applied on create and on a type change (and, since 2026-12-11,
+// to the tasks that exist when a rule is saved: chain-rule-updates.test.ts); a type's short name is the tag of its follow-ups' titles; a move into an
 // aborted done stage never offers the next follow-up.
 import { events, taskTypes, type Db } from '@rr/db';
 import { type StoredEvent } from '@rr/shared';
@@ -217,7 +217,7 @@ describe('GET and PUT /boards/:id/chain-rules', () => {
         },
       ],
     };
-    expect(saved).toEqual(expected);
+    expect(saved).toEqual({ ...expected, tasksToUpdate: 0 });
     expect((await call('guest', 'GET', `/boards/${board.id}/chain-rules`)).body).toEqual(expected);
   });
 
@@ -337,8 +337,20 @@ describe('the rule on create', () => {
     );
   });
 
-  test('without applyChainRule (the default), the rule attaches nothing', async () => {
-    const task = await newTask({ title: 'Sem tarefas seguintes', typeId: types.web });
+  test('without applyChainRule, the rule applies as well', async () => {
+    const task = await newTask({ title: 'Pela API', typeId: types.web });
+
+    expect(chainOf(task)).toEqual(webChain());
+    const [created] = await eventsOfType(task.id, 'task.created');
+    expect((created!.payload as any).appliedChainRule).toBe(true);
+  });
+
+  test('applyChainRule false ("Seguir a automação" off) attaches nothing', async () => {
+    const task = await newTask({
+      title: 'Sem tarefas seguintes',
+      typeId: types.web,
+      applyChainRule: false,
+    });
     expect(chainOf(task)).toEqual([]);
 
     const [created] = await eventsOfType(task.id, 'task.created');
@@ -385,7 +397,7 @@ describe('the rule on create', () => {
     expect(chainOf(task)).toEqual([{ typeId: types.semSigla, maxDurationMinutes: 15 }]);
   });
 
-  test('a clone onto the board gets the rule’s chain only with applyChainRule', async () => {
+  test('a clone onto the board gets the rule’s chain, unless applyChainRule is false', async () => {
     const original = await newTask({ title: 'Original', typeId: types.web }, otherBoard.id);
     const clone = async (body: object) => {
       const res = await call('member', 'POST', `/tasks/${original.number}/clone`, {
@@ -397,12 +409,12 @@ describe('the rule on create', () => {
       return getTask(res.body.number);
     };
 
-    const plain = await clone({});
+    const plain = await clone({ applyChainRule: false });
     expect(chainOf(plain)).toEqual([]);
     const [plainCreated] = await eventsOfType(plain.id, 'task.created');
     expect((plainCreated!.payload as any).appliedChainRule).toBe(false);
 
-    const withRule = await clone({ applyChainRule: true });
+    const withRule = await clone({});
     expect(chainOf(withRule)).toEqual(webChain());
     const [ruleCreated] = await eventsOfType(withRule.id, 'task.created');
     expect((ruleCreated!.payload as any).appliedChainRule).toBe(true);
@@ -446,14 +458,17 @@ describe('the rule on a type change', () => {
     expect(chainOf(await changeType(task.number, types.semRegra))).toEqual([]);
   });
 
-  test('a task created without the rule gets no chain when it changes to a trigger type', async () => {
+  test('a task of a type without a rule gets the chain when it changes to a trigger type', async () => {
     const task = await newTask({ title: 'Vira web', typeId: types.semRegra });
-    expect(chainOf(await changeType(task.number, types.web))).toEqual([]);
-    expect(await eventsOfType(task.id, 'task.chain_set')).toEqual([]);
+    expect(chainOf(await changeType(task.number, types.web))).toEqual(webChain());
   });
 
   test('a trigger-type task created without the rule stays without a chain on another trigger type', async () => {
-    const task = await newTask({ title: 'Web sem cadeia', typeId: types.web });
+    const task = await newTask({
+      title: 'Web sem cadeia',
+      typeId: types.web,
+      applyChainRule: false,
+    });
     expect(chainOf(await changeType(task.number, types.mobile))).toEqual([]);
     expect(await eventsOfType(task.id, 'task.chain_set')).toEqual([]);
   });
@@ -468,7 +483,7 @@ describe('the rule on a type change', () => {
     expect(chainOf(changed)).toEqual([{ typeId: types.semSigla, maxDurationMinutes: 15 }]);
   });
 
-  test('once a follow-up is created, a type change leaves the chain as it is', async () => {
+  test('a follow-up created stays on a type change; the steps after it are the new rule’s', async () => {
     const task = await ruleTask({
       title: 'Já encadeada',
       typeId: types.web,
@@ -485,8 +500,12 @@ describe('the rule on a type change', () => {
     });
     expect(reopened.status, JSON.stringify(reopened.body)).toBe(200);
 
-    expect(chainOf(await changeType(task.number, types.mobile))).toEqual(webChain());
-    expect(await eventsOfType(task.id, 'task.chain_set')).toEqual([]);
+    const changed = await changeType(task.number, types.mobile);
+    expect(chainOf(changed)).toEqual([
+      { typeId: types.revisao, maxDurationMinutes: 60 },
+      { typeId: types.semSigla, maxDurationMinutes: null },
+    ]);
+    expect(changed.chain.followups[0].task.number).toBe(created.body.number);
   });
 
   test('between two types without a rule, the chain sent on create stays', async () => {
@@ -512,7 +531,11 @@ describe('the rule on a type change', () => {
 
   test('the bulk "Alterar tipo" follows the same rule', async () => {
     const fromRule = await ruleTask({ title: 'Em massa, da regra', typeId: types.web });
-    const plain = await newTask({ title: 'Em massa, sem regra', typeId: types.web });
+    const plain = await newTask({
+      title: 'Em massa, sem regra',
+      typeId: types.web,
+      applyChainRule: false,
+    });
     const res = await call('member', 'POST', '/tasks/bulk', {
       numbers: [fromRule.number, plain.number],
       action: { kind: 'setType', typeId: types.mobile },

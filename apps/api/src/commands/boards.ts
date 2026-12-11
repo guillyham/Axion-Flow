@@ -308,7 +308,7 @@ async function copyAutomationsOnCreate(
   await assertCanSee('board', tx, actor, source);
   const orderSavedBy = actor.kind === 'user' ? actor.userId : null;
   const copy = { source, target: board, mode: 'replace' as const, withColumns: true, orderSavedBy };
-  return copyAutomations(tx, emit, copy, now);
+  return copyAutomations(tx, emit, copy, { actor, now });
 }
 
 /**

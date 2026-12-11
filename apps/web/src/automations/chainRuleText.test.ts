@@ -42,14 +42,14 @@ describe('a chain rule on its card', () => {
 describe('a chain rule in Em resumo', () => {
   it('says when it starts and what follows, in order', () => {
     expect(chainSummary(t, rule, types)).toEqual({
-      when: 'é criada neste quadro uma tarefa do tipo Implementação Web',
+      when: 'uma tarefa deste quadro é do tipo Implementação Web',
       then: 'ela recebe as tarefas seguintes Revisar o código (até 2h) e Testar funcionalidade, nesta ordem',
     });
   });
 
   it('holds a place for the type until one is picked', () => {
     expect(chainSummary(t, { key: 'n', triggerTypeId: '', steps: [] }, types)).toEqual({
-      when: 'é criada neste quadro uma tarefa do tipo …',
+      when: 'uma tarefa deste quadro é do tipo …',
       then: 'ela recebe as tarefas seguintes …, nesta ordem',
     });
   });

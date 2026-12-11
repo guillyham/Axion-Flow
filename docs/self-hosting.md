@@ -415,6 +415,14 @@ changes (`deploy/docker/dependency-manifests.mjs`). The cache still grows with e
 `docker system df` now and then, and trim it to its newest few gigabytes with
 `docker builder prune --keep-storage 5GB`. That keeps updates fast and frees the rest.
 
+### Updating to the release where chain rules reach existing tasks
+
+The release whose migration is `0021_chain_rules_reach_existing_tasks.sql`. When the worker first
+starts after it, every board that has **Tarefas seguintes** rules applies them once to its open tasks
+([features.md](features.md#when-a-boards-rule-changes)): tasks older than their rule, or created
+without it while it was optional, get its steps. Nothing is created or deleted, and each change is in
+the task's Registro. Look over the boards' rules before updating, and take the backup first.
+
 ### Updating to the release with permission reach
 
 The release whose migration is `0020_permission_reach.sql`. What changes for people:

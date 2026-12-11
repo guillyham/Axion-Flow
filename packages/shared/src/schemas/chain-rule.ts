@@ -59,3 +59,12 @@ export type ChainRuleResponse = z.infer<typeof chainRuleResponse>;
 /** The board's rules, by trigger type name. */
 export const chainRuleListResponse = z.object({ items: z.array(chainRuleResponse) });
 export type ChainRuleListResponse = z.infer<typeof chainRuleListResponse>;
+
+/**
+ * `PUT /boards/:id/chain-rules`: the rules as saved, and how many of the board's tasks they change
+ * (owner, 2026-12-11): the worker brings those in line right after.
+ */
+export const savedChainRulesResponse = chainRuleListResponse.extend({
+  tasksToUpdate: z.number().int().nonnegative(),
+});
+export type SavedChainRulesResponse = z.infer<typeof savedChainRulesResponse>;

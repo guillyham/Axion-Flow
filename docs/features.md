@@ -61,13 +61,34 @@ tab of theirs that glows until they look at it, and their bell says who shared i
 cannot see the task becomes a follower, after the sender confirms.
 
 A task can carry an ordered list of **follow-up tasks**, for example implementação → revisão →
-teste. A board's automation rule per task type defines the chain; the person creating the task
-turns it on with **Usar tarefas seguintes**. When a task is delivered and its chain has a next
+teste. A board's rule per task type defines the chain (**Configurações do quadro › Automações ›
+Tarefas seguintes**), and every task of that type there follows it; **Seguir a automação** in Nova
+tarefa starts on and can be turned off for one task. When a task is delivered and its chain has a next
 step, the person who delivered it is asked "Criar a próxima tarefa?"; nothing is created without
 that choice. The next task's title is `[TAG] <main task number> - <main task title>`. Delivering
 the main task again after it was reopened starts a new round of the same steps. A next task created
 by hand before the delivery (**Criar** in Tarefas encadeadas) is not asked for again. On a
 follow-up, a comment can be copied to the main task with its attachments.
+
+#### When a board's rule changes
+
+Creating, changing, deleting or copying a Tarefas seguintes rule also reaches the tasks the board
+already has (owner decision, 2026-12-11), as Criar em outro quadro does. Salvar says how many change
+("Regra salva: 12 tarefas mudam com ela"); the worker then updates them one by one, in the
+background.
+
+- **Which tasks:** the open ones of that type on that board, and the delivered ones whose latest
+  round still has an open follow-up. Other finished tasks stay as they are. A reopened task follows
+  the rule as it is then, and its earlier rounds do not change.
+- **What changes:** only steps whose task does not exist yet. A created one is never deleted or
+  created twice, and nothing is created without someone choosing it.
+- **What stays:** a task whose steps were changed in its Tarefas encadeadas keeps its own list (the
+  rule's list again makes it follow the rule again), and so does one created with **Seguir a
+  automação** off. On the others, a step keeps the person, title, hours and Contínua set on the task,
+  even one the rule no longer has. A task with Tarefas encadeadas switched off stays off.
+- **A task that changes type** follows the rule of its new type. One moved to another board follows
+  that board's rule when it has one for the type; otherwise its steps go with it.
+- The task's Registro names who saved the rule and lists its steps now.
 
 ### Projeto obrigatório
 

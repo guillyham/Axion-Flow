@@ -353,6 +353,7 @@ test('all tables are present and instants use millisecond timestamptz', async ()
     'attachments',
     'board_automation_runs',
     'board_automations',
+    'board_chain_rule_updates',
     'board_chain_rules',
     'board_column_rule_task_types',
     'board_column_rules',

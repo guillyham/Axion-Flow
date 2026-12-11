@@ -185,14 +185,15 @@ test('Tarefas seguintes lists one card per type and opens the first rule in the 
   expect(card.textContent).toContain('Revisar o código (até 2h) → Testar funcionalidade');
   expect(editor().getAttribute('aria-label')).toBe('Regra de Implementação Web');
   expect(summary()).toBe(
-    'Quando é criada neste quadro uma tarefa do tipo Implementação Web, então ela recebe as tarefas seguintes Revisar o código (até 2h) e Testar funcionalidade, nesta ordem.',
+    'Quando uma tarefa deste quadro é do tipo Implementação Web, então ela recebe as tarefas seguintes Revisar o código (até 2h) e Testar funcionalidade, nesta ordem.',
   );
 });
 
 test('saving a chain rule sends the board’s other rules unchanged', async () => {
-  vi.mocked(api.putChainRules).mockImplementation(async (_board, body) =>
-    body.rules.map((rule) => (rule.triggerTypeId === 't-web' ? webRule : bugRule)),
-  );
+  vi.mocked(api.putChainRules).mockImplementation(async (_board, body) => ({
+    items: body.rules.map((rule) => (rule.triggerTypeId === 't-web' ? webRule : bugRule)),
+    tasksToUpdate: 12,
+  }));
   const unsaved: boolean[] = [];
   await show(
     <ChainRulesEditor
@@ -220,11 +221,11 @@ test('saving a chain rule sends the board’s other rules unchanged', async () =
       { triggerTypeId: 't-bug', followups: [{ typeId: 't-test', maxDurationMinutes: 60 }] },
     ],
   });
-  expect(status()).toBe('Regra salva');
+  expect(status()).toBe('Regra salva: 12 tarefas mudam com ela');
 });
 
 test('Apagar sends the list without the open rule and opens the next one', async () => {
-  vi.mocked(api.putChainRules).mockResolvedValue([bugRule]);
+  vi.mocked(api.putChainRules).mockResolvedValue({ items: [bugRule], tasksToUpdate: 1 });
   await show(
     <ChainRulesEditor
       boardId={BOARD}
@@ -239,6 +240,7 @@ test('Apagar sends the list without the open rule and opens the next one', async
   expect(api.putChainRules).toHaveBeenCalledWith(BOARD, {
     rules: [{ triggerTypeId: 't-bug', followups: [{ typeId: 't-test', maxDurationMinutes: 60 }] }],
   });
+  expect(status()).toBe('Regra apagada: 1 tarefa fica sem as etapas dela');
 });
 
 test('opening another rule with unsaved changes asks first, and Descartar goes on', async () => {

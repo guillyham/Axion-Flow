@@ -118,6 +118,7 @@ import type {
   BulkTaskResponse,
   AutomationCopyReport,
   ChainRuleListResponse,
+  SavedChainRulesResponse,
   ColumnRuleBody,
   ColumnRuleListResponse,
   CopyAutomationsBody,
@@ -1178,15 +1179,13 @@ export const api = {
         `/boards/${encodeURIComponent(boardId)}/chain-rules`,
       )
     ).items,
-  /** Replaces every chain rule of the board (Regras do quadro). */
-  putChainRules: async (boardId: string, body: PutChainRulesBody) =>
-    (
-      await request<ChainRuleListResponse>(
-        'PUT',
-        `/boards/${encodeURIComponent(boardId)}/chain-rules`,
-        body,
-      )
-    ).items,
+  /** Replaces every chain rule of the board (Regras do quadro); says how many tasks it changes. */
+  putChainRules: (boardId: string, body: PutChainRulesBody) =>
+    request<SavedChainRulesResponse>(
+      'PUT',
+      `/boards/${encodeURIComponent(boardId)}/chain-rules`,
+      body,
+    ),
 
   /** Regras de colunas of the board, in column order (everyone who sees the board). */
   columnRules: async (boardId: string) =>

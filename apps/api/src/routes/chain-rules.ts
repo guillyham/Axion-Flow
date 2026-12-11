@@ -1,11 +1,17 @@
 // `GET` and `PUT /boards/:id/chain-rules`: a board's chain rules per task type (spec §22, A8),
 // for the Automações screen and the new-task form (which shows the chain a rule will give).
 import { assertCanSee } from '@rr/db';
-import { chainRuleListResponse, idParams, putChainRulesBody } from '@rr/shared';
+import {
+  chainRuleListResponse,
+  idParams,
+  putChainRulesBody,
+  savedChainRulesResponse,
+} from '@rr/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { RouteDeps } from '../app.js';
 import { requireActor } from '../auth/plugin.js';
 import { executeCommand } from '../commands/bus.js';
+import { tasksOffTheirChainRule } from '../commands/chain-rule-updates.js';
 import { readChainRules, setChainRules } from '../commands/chain-rules.js';
 import { errorResponse } from '../http/errors.js';
 
@@ -33,8 +39,8 @@ export const chainRuleRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { d
   );
 
   // `boards.manage_rules` at a reach that covers the board (403 for the others who see it).
-  // Replaces every rule of the board and answers them as GET does. 404 for a hidden board or a type
-  // that is not the company's.
+  // Replaces every rule of the board and answers them as GET does, with how many of the board's
+  // tasks the worker now brings in line. 404 for a hidden board or a type that is not the company's.
   app.put(
     '/boards/:id/chain-rules',
     {
@@ -42,7 +48,7 @@ export const chainRuleRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { d
         params: idParams,
         body: putChainRulesBody,
         response: {
-          200: chainRuleListResponse,
+          200: savedChainRulesResponse,
           400: errorResponse,
           401: errorResponse,
           403: errorResponse,
@@ -56,7 +62,9 @@ export const chainRuleRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { d
         ...request.body,
         boardId: request.params.id,
       });
-      return { items: await readChainRules(db, request.params.id) };
+      const items = await readChainRules(db, request.params.id);
+      const tasksToUpdate = (await tasksOffTheirChainRule(db, request.params.id)).length;
+      return { items, tasksToUpdate };
     },
   );
 };

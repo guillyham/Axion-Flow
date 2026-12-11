@@ -9,15 +9,19 @@
 // Contínua step's task is created as Contínua, with no estimate, so the step has no maximum
 // duration. Any type of the company may be added, as a board's chain rule may name any type
 // (chain-rules.ts), not only those the new-task form offers.
-import { taskFollowups, taskTypes, type Tx } from '@rr/db';
-import { AppError, chainStepsBody, MAX_TASK_FOLLOWUPS, newId } from '@rr/shared';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+//
+// A task whose steps were changed here keeps its own: the board's rule no longer changes them
+// (owner, 2026-12-11), as with the steps changed for a "Criar em outro quadro" rule. The rule's own
+// steps again give the task back to it (chain-rule-follow.ts).
+import { tasks, taskTypes, type Tx } from '@rr/db';
+import { AppError, chainStepsBody, MAX_TASK_FOLLOWUPS } from '@rr/shared';
+import { and, eq, inArray } from 'drizzle-orm';
 import { defineCommand } from './bus.js';
+import { latestRoundOf, writePendingSteps } from './chain-pending-steps.js';
+import type { PendingStep } from './chain-rule-merge.js';
+import { chainRuleFor } from './chain-rules.js';
 import { chainItemOfEvent, type ChainItemRow } from './chain.js';
 import { assertMayAssign, lockVisibleTask, numberInput } from './tasks.js';
-
-/** Positions are moved out of the way here first, so no two steps ever share one meanwhile. */
-const PARKED_POSITION_OFFSET = 1000;
 
 type WantedStep = { typeId: string; isOngoing: boolean };
 
@@ -57,10 +61,16 @@ export const setChainSteps = defineCommand({
     await assertMayAssign(tx, actor, peoplePlannedIn(stepsLeftOut(pending, input.steps)));
 
     const firstPosition = Math.max(-1, ...created.map((item) => item.position)) + 1;
-    const after = await writePendingSteps(tx, main, round.number, pending, input.steps, {
+    const wanted = withLimitsKept(input.steps, pending);
+    const after = await writePendingSteps(tx, main, round.number, pending, wanted, {
       firstPosition,
       now: ctx.now,
     });
+    // Only making a step Contínua is not changing which steps there are.
+    const followsBoardChainRule = isSameTypes(pending, input.steps)
+      ? main.followsBoardChainRule
+      : await isStepsOfRule(tx, main, [...created, ...after]);
+    await tx.update(tasks).set({ followsBoardChainRule }).where(eq(tasks.id, main.id));
     io.emit({
       type: 'task.chain_set',
       entityType: 'task',
@@ -93,25 +103,19 @@ async function assertTypesOfCompany(tx: Tx, companyId: string, steps: WantedStep
   if (found.length !== steps.length) throw new AppError('invalid_followup', 422);
 }
 
-/** The main task's latest round and its items in order, locked as creating a follow-up locks them. */
-async function latestRoundOf(tx: Tx, mainId: string) {
-  const items = await tx
-    .select()
-    .from(taskFollowups)
-    .where(eq(taskFollowups.taskId, mainId))
-    .orderBy(desc(taskFollowups.round), asc(taskFollowups.position))
-    .for('update');
-  const number = items[0]?.round ?? 1;
-  return { number, items: items.filter((item) => item.round === number) };
+/** Whether the pending steps already are of these types, in this order. */
+function isSameTypes(pending: ChainItemRow[], wanted: WantedStep[]): boolean {
+  if (pending.length !== wanted.length) return false;
+  return pending.every(
+    (item, index) => item.typeId.toUpperCase() === wanted[index]!.typeId.toUpperCase(),
+  );
 }
 
 /** Whether the pending steps already are these, in this order, Contínua alike. */
 function isSameSteps(pending: ChainItemRow[], wanted: WantedStep[]): boolean {
-  if (pending.length !== wanted.length) return false;
-  return pending.every(
-    (item, index) =>
-      item.typeId.toUpperCase() === wanted[index]!.typeId.toUpperCase() &&
-      item.isOngoing === wanted[index]!.isOngoing,
+  return (
+    isSameTypes(pending, wanted) &&
+    pending.every((item, index) => item.isOngoing === wanted[index]!.isOngoing)
   );
 }
 
@@ -126,58 +130,30 @@ function peoplePlannedIn(steps: ChainItemRow[]): string[] {
   return steps.flatMap((step) => step.plannedAssigneeId ?? []);
 }
 
-/**
- * Replaces the pending steps with the wanted ones: removed steps are deleted, kept ones move to
- * their new place (keeping their plan), new ones are added. Returns the new pending items, in
- * order.
- */
-async function writePendingSteps(
-  tx: Tx,
-  main: { id: string; companyId: string },
-  round: number,
-  pending: ChainItemRow[],
-  wanted: WantedStep[],
-  options: { firstPosition: number; now: Date },
-): Promise<ChainItemRow[]> {
-  const pendingByType = new Map(pending.map((item) => [item.typeId.toUpperCase(), item]));
-  const removedIds = new Set(stepsLeftOut(pending, wanted).map((item) => item.id));
-  if (removedIds.size > 0) {
-    await tx.delete(taskFollowups).where(inArray(taskFollowups.id, [...removedIds]));
-  }
-  for (const item of pending.filter((each) => !removedIds.has(each.id))) {
-    await tx
-      .update(taskFollowups)
-      .set({ position: item.position + PARKED_POSITION_OFFSET })
-      .where(eq(taskFollowups.id, item.id));
-  }
+/** The steps sent, each kept one with its limit; a Contínua step has none. */
+function withLimitsKept(wanted: WantedStep[], pending: ChainItemRow[]): PendingStep[] {
+  const limitOf = new Map(
+    pending.map((item) => [item.typeId.toUpperCase(), item.maxDurationMinutes]),
+  );
+  return wanted.map((step) => ({
+    ...step,
+    maxDurationMinutes: step.isOngoing ? null : (limitOf.get(step.typeId.toUpperCase()) ?? null),
+  }));
+}
 
-  const result: ChainItemRow[] = [];
-  for (const [index, step] of wanted.entries()) {
-    const position = options.firstPosition + index;
-    const kept = pendingByType.get(step.typeId.toUpperCase());
-    const maxDurationMinutes = step.isOngoing ? null : (kept?.maxDurationMinutes ?? null);
-    if (kept) {
-      const changes = { position, isOngoing: step.isOngoing, maxDurationMinutes };
-      await tx.update(taskFollowups).set(changes).where(eq(taskFollowups.id, kept.id));
-      result.push({ ...kept, ...changes });
-      continue;
-    }
-    const added: ChainItemRow = {
-      id: newId(),
-      companyId: main.companyId,
-      taskId: main.id,
-      round,
-      position,
-      typeId: step.typeId,
-      maxDurationMinutes,
-      plannedTitle: null,
-      plannedAssigneeId: null,
-      isOngoing: step.isOngoing,
-      createdTaskId: null,
-      createdAt: options.now,
-    };
-    await tx.insert(taskFollowups).values(added);
-    result.push(added);
-  }
-  return result;
+/** Whether the round has the steps the board's rule gives the task's type, in its order. */
+async function isStepsOfRule(
+  tx: Tx,
+  main: { boardId: string; typeId: string | null },
+  round: ChainItemRow[],
+): Promise<boolean> {
+  const rule = (await chainRuleFor(tx, main.boardId, main.typeId)) ?? [];
+  const created = new Set(
+    round.filter((item) => item.createdTaskId !== null).map((item) => item.typeId.toUpperCase()),
+  );
+  const stillToCome = (typeIds: string[]) =>
+    typeIds.map((typeId) => typeId.toUpperCase()).filter((typeId) => !created.has(typeId));
+  const ofTask = stillToCome(round.map((item) => item.typeId));
+  const ofRule = stillToCome(rule.map((step) => step.typeId));
+  return ofTask.join() === ofRule.join();
 }

@@ -1022,7 +1022,7 @@ describe('tasks', () => {
     expect(history).toHaveLength(1);
     expect(history[0]!.type).toBe('task.created');
     expect(history[0]!.payload).toEqual({
-      // No chain asked for: rules are opt-in (spec §22, 2026-11-29).
+      // No type, so no board rule gave it a chain.
       appliedChainRule: false,
       after: {
         number: first.number,

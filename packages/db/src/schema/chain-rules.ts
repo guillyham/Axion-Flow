@@ -6,7 +6,7 @@ import { sql } from 'drizzle-orm';
 import { check, integer as int, pgTable, unique } from 'drizzle-orm/pg-core';
 import { boards } from './boards.js';
 import { at, id, ulid } from './columns.js';
-import { companyId } from './org.js';
+import { companyId, users } from './org.js';
 import { taskTypes } from './tasks.js';
 
 export const boardChainRules = pgTable(
@@ -40,3 +40,21 @@ export const boardChainRules = pgTable(
     check('board_chain_rules_max_duration_check', sql`${t.maxDurationMinutes} > 0`),
   ],
 );
+
+/**
+ * Boards whose chain rules were saved and whose existing tasks are still to be brought in line
+ * (owner, 2026-12-11): one row per board, written with the rules and removed by the worker when it
+ * is done (apps/worker/src/chain-rule-updates.ts). Work waiting to be done, like the outbox, not
+ * history: the history is `board.chain_rules_set` and each task's `task.chain_set`.
+ */
+export const boardChainRuleUpdates = pgTable('board_chain_rule_updates', {
+  boardId: ulid('board_id')
+    .primaryKey()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  companyId: companyId(),
+  /** New with every save: a save during the worker's pass leaves the board waiting again. */
+  requestId: ulid('request_id').notNull(),
+  /** Who saved the rules; the tasks' Registro names them. Null: not a person (a service). */
+  requestedBy: ulid('requested_by').references(() => users.id),
+  requestedAt: at('requested_at').notNull(),
+});
