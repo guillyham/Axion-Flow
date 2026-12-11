@@ -304,8 +304,14 @@ test('the title and the tabs stay put while the description scrolls: tab, window
   // Halfway down the long text, whose toolbar sticks while its text is on screen.
   await mini.locator('.task-screen').evaluate((column) => column.scrollTo({ top: 1200 }));
   const topBlock = await mini.locator('.task-screen__top').boundingBox();
-  const toolbar = await mini.locator('.task-description .rich-toolbar').boundingBox();
-  expect(toolbar!.y).toBeGreaterThanOrEqual(topBlock!.y + topBlock!.height - 1);
+  // Its buttons do: the toolbar's own box starts a little higher, with a strip of padding that goes
+  // under the tabs so no text scrolls through the gap (mini-windows.css).
+  const firstButton = await mini
+    .locator('.task-description .rich-toolbar')
+    .getByRole('button')
+    .first()
+    .boundingBox();
+  expect(firstButton!.y).toBeGreaterThanOrEqual(topBlock!.y + topBlock!.height - 1);
   await expect(mini.getByRole('button', { name: 'Concluir' })).toBeInViewport();
   await mini.getByRole('button', { name: 'Concluir' }).click();
 });

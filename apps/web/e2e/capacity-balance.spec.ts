@@ -170,7 +170,7 @@ for (const theme of ['dark', 'light'] as const)
       `/api/v1/boards/${planning.id}/stages`,
       { name: 'Pronto para revisão' },
     );
-    await postJson(page, `/api/v1/boards/${planning.id}/automations`, {
+    const rule = await postJson<{ id: string }>(page, `/api/v1/boards/${planning.id}/automations`, {
       name: 'Revisar no sprint',
       isEnabled: true,
       triggerStageId: readyForReview.id,
@@ -299,12 +299,14 @@ for (const theme of ['dark', 'light'] as const)
     await dialog.screenshot({ path: screenshot(`dialog-mobile-${theme}`) });
 
     // Once the rule creates the Revisão on the sprint, its 2 h are a task nobody has: they move
-    // from planned to unassigned and count once.
+    // from planned to unassigned and count once. The rule waits for the person who moved the story
+    // to say Criar (owner, 2026-12-10).
     await ok(
       page.request.post(`/api/v1/tasks/${story.number}/move`, {
         data: { stageId: readyForReview.id },
       }),
     );
+    await postJson(page, `/api/v1/tasks/${story.number}/rule-tasks/${rule.id}`, {});
     await expect
       .poll(async () => {
         const response = await page.request.get(`/api/v1/boards/${board.id}/capacity`);

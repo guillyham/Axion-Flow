@@ -121,8 +121,10 @@ test('configured 8h30 targets drive red/green bars, empty days and weekly totals
   await expect(page.locator('.eu-week__totals')).toContainText('de 42h20');
   await postJson(page, `/api/v1/users/${ana.id}/time-off`, { startsOn: over, endsOn: over });
   await expect(page.locator('.eu-week__totals')).toContainText('de 33h50');
-  await expect(dayColumn(page, over)).toHaveAttribute('data-status', 'off');
-  await expect(dayColumn(page, over)).toContainText('folga');
+  // Time off asks for nothing and says why: "Férias", not the "folga" of a day without a shift.
+  await expect(dayColumn(page, over)).toHaveAttribute('data-status', 'timeOff');
+  await expect(dayColumn(page, over)).toContainText('Férias');
+  await expect(dayColumn(page, over)).not.toContainText('folga');
   // A company holiday this week takes a day from everyone's capacity, so it goes away again even
   // when this test fails: left behind, it cut team-capacity-bar's 7 h week to 6 h (2026-12-04).
   const companyHoliday = await postJson<{ id: string }>(page, '/api/v1/holidays', {

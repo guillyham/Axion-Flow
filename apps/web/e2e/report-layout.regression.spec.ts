@@ -1,6 +1,6 @@
 // Report empty states and action placement requested in the supplied layout screenshots.
 import { expect, test } from '@playwright/test';
-import { logIn, postJson, seed } from './support/session.js';
+import { logIn, PERSON_PASSWORD, postJson, seed } from './support/session.js';
 
 test('report links center their text and both filter forms center their actions', async ({
   page,
@@ -46,6 +46,14 @@ test('empty timesheets omit zero ranges and report filter summaries stay inside 
   await postJson(page, '/api/v1/clients', {
     name: 'Cliente sem horas para layout',
   });
+  // Justificativas do dia are a person's, whatever the client: a report of everybody would list the
+  // days other specs justified (justification-reasons.spec.ts), so this one is of a person with none.
+  await postJson(page, '/api/v1/users', {
+    username: 'sem-horas-para-layout',
+    name: 'Pessoa sem horas para layout',
+    role: 'member',
+    password: PERSON_PASSWORD,
+  });
   for (const [path, action] of [
     ['/relatorios/planilhas', 'Consultar'],
     ['/relatorios/horas-por-projeto', 'Gerar'],
@@ -53,6 +61,8 @@ test('empty timesheets omit zero ranges and report filter summaries stay inside 
     await page.goto(path!);
     await page.getByRole('combobox', { name: /^Cliente / }).click();
     await page.getByRole('option', { name: 'Cliente sem horas para layout', exact: true }).click();
+    await page.getByRole('combobox', { name: /^Usuário / }).click();
+    await page.getByRole('option', { name: 'Pessoa sem horas para layout', exact: true }).click();
     await page.getByRole('button', { name: action!, exact: true }).click();
     const result = page.locator('.reports__result');
     await expect(result.locator('.reports__applied')).toContainText(
