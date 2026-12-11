@@ -1,7 +1,7 @@
 // The board's tools at the right of the tab strip, shown while the board tab is open
 // (blk-dark.html): the ⚠ alerts, "Gráficos do sprint", "Personalizar
-// cards" and, for whoever administers the board, the settings button (Configurações do quadro,
-// opening on Automações as the gear always did).
+// cards" and, for whoever may use some tab of its settings (`boardSettingsTabs`), the settings
+// button (Configurações do quadro, opening on Automações as the gear always did).
 import { useQuery } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import { useRef, useState } from 'react';

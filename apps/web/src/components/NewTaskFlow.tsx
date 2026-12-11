@@ -157,7 +157,7 @@ function ruleExplanation(
   return `${rule} ${t('newTask.flow.askAdmin')}`;
 }
 
-/** "Ver em Automações", for board admins: opens Automações over the form. */
+/** "Ver em Automações", for whoever has Regras do quadro: opens Automações over the form. */
 function OpenAutomations({ boardId }: { boardId: string }) {
   const { t } = useTranslation();
   const openSettings = useOpenBoardSettings();

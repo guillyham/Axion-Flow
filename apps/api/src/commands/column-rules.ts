@@ -1,8 +1,8 @@
 // Board column rules ("Regras de colunas", user request 2026-11-29): what a task needs before it
 // may enter a column, such as "an attachment .sql" to enter Entregue.
 //
-// - Rules are added, changed and removed one at a time by the board's admins (the same switch as
-//   the chain rules, `boards.manage_rules`), each with its `board.column_rule_*` event.
+// - Rules are added, changed and removed one at a time by whoever has `boards.manage_rules` on the
+//   board (the same switch as the chain rules), each with its `board.column_rule_*` event.
 // - `checkColumnRules` is asked by `tasks.move`, the one command every way into a column goes
 //   through (a drop, Entregar, play, the stage stepper, a move to another board, the bulk actions,
 //   the API). A task that does not meet every rule of the column that applies to its type is
@@ -220,9 +220,10 @@ async function ruleFromInput(
 
 /**
  * Adds a column rule to a board. Input: `{ boardId, stageId, requirement, taskTypeIds }` (see
- * `columnRuleBody`). Needs `boards.manage_rules` or being a board admin: a board the actor cannot
- * see → `not_found`, otherwise → `forbidden`; a column of another board → `validation`; a type
- * not of the company → `not_found`. Emits `board.column_rule_created`. Returns the rule's id.
+ * `columnRuleBody`). Needs `boards.manage_rules` at a reach that covers the board: a board the
+ * actor cannot see → `not_found`, otherwise → `forbidden`; a column of another board →
+ * `validation`; a type not of the company → `not_found`. Emits `board.column_rule_created`. Returns
+ * the rule's id.
  */
 export const createColumnRule = defineCommand({
   name: 'boards.createColumnRule',

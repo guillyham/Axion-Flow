@@ -7,7 +7,7 @@
 // `board.teams_set` would let two admins who tick different teams at the same moment undo each
 // other's tick, since each would send the list it saw; one team per change cannot.
 //
-// Who: `boards.edit_settings`, or one of the board's admins (spec §23, `lockBoardFor`), as for
+// Who: `boards.edit_settings` at a reach that covers the board (spec §23, `lockBoardFor`), as for
 // locking it. A board or a team the actor cannot see is a 404.
 import { boardTeams, type Db, type Tx } from '@rr/db';
 import { AppError, idInput } from '@rr/shared';

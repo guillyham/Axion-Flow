@@ -15,8 +15,9 @@ export const boardTeamRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { d
     requireActor(request);
   });
 
-  // `boards.edit_settings` or a board admin: open the board to one more team. 404 for a board or
-  // a team the actor cannot see; 409 if the board is already open to it; 422 `team_locked`.
+  // `boards.edit_settings` at a reach that covers the board: open the board to one more team. 404
+  // for a board or a team the actor cannot see; 409 if the board is already open to it; 422
+  // `team_locked`.
   app.post(
     '/boards/:id/teams',
     {
@@ -44,8 +45,8 @@ export const boardTeamRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { d
     },
   );
 
-  // `boards.edit_settings` or a board admin: close the board to a team. 404 for a board the actor
-  // cannot see, or a team it is not open to.
+  // `boards.edit_settings` at a reach that covers the board: close the board to a team. 404 for a
+  // board the actor cannot see, or a team it is not open to.
   app.delete(
     '/boards/:id/teams/:teamId',
     {

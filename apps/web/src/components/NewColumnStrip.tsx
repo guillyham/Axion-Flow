@@ -1,7 +1,7 @@
 // "+ Nova coluna" at the end of the board (l-dark.html): a dashed strip with the words written
 // downwards. Clicking it turns it into a small form for the column's name and its type (what it
 // does to time, or that it delivers: columnKinds.ts, counting by default); Criar adds the stage
-// through `POST /boards/:id/stages` (board admins; anyone else gets the server's refusal).
+// through `POST /boards/:id/stages` (Etapas; anyone else gets the server's refusal).
 // An open column goes before the first done column, so delivered work stays at the board's end;
 // a done one, or any on a board without done columns, goes to the end.
 import type { StageResponse } from '@rr/shared';

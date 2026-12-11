@@ -1,11 +1,13 @@
-// What a board's admins do from the ⋯ menu of its card on Quadros: lock or unlock it, rename it and
+// What the ⋯ menu of a board's card on Quadros does: lock or unlock it, rename it and
 // set its sprint dates (Configurações › Geral; the sprint charts cover those days), take people
 // off it (Configurações › Acesso; its teams are in board-teams.ts), and delete it while it holds no tasks (Apagar).
 //
 // Who (spec §23, `lockBoardFor`): locking, the name and the sprint dates need `boards.edit_settings`,
-// taking people off `boards.manage_members` (both also for the board's own admins), deleting
-// `boards.archive` (profile only: removing a board is more than administering it). A board the
-// actor cannot see is a 404, one it sees but may not change a 403 naming the permission.
+// taking people off `boards.manage_members`, deleting `boards.archive`, each at a reach that covers
+// the board: "os que administra" only where the actor is one of its admins, "todos" on any board
+// they see. Being the board's admin gives none of them by itself. A board the actor cannot see is
+// a 404, one it sees but may not change a 403 naming the permission (and the reach, when the line
+// is on but stops short of this board).
 //
 // Deleting (spec §28): a board is history people report on, so only an empty one goes. Its
 // columns, members, teams, favourites and chain rules belong to it and go with it (`ON DELETE CASCADE`);

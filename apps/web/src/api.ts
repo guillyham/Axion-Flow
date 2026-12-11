@@ -649,10 +649,10 @@ export const api = {
   boards: () => all<BoardListItemResponse>('/boards'),
   /** "Novo quadro" on Quadros (admins and managers): the creator becomes its admin. */
   createBoard: (body: CreateBoardBody) => request<CreatedBoardResponse>('POST', '/boards', body),
-  /** Locks or unlocks a board (board admins). */
+  /** Locks or unlocks a board (Configurar quadros). */
   updateBoard: (id: string, body: UpdateBoardBody) =>
     request<BoardResponse>('PATCH', `/boards/${encodeURIComponent(id)}`, body),
-  /** Deletes a board with no tasks (board admins); 409 while it holds any. */
+  /** Deletes a board with no tasks (Excluir quadros); 409 while it holds any. */
   deleteBoard: (id: string) => request<void>('DELETE', `/boards/${encodeURIComponent(id)}`),
   addBoardMember: (boardId: string, userId: string) =>
     request<unknown>('POST', `/boards/${encodeURIComponent(boardId)}/members`, { userId }),
@@ -703,16 +703,16 @@ export const api = {
   board: (id: string) => request<BoardDetailResponse>('GET', `/boards/${encodeURIComponent(id)}`),
   filterStages: () =>
     request<{ id: string; boardId: string; name: string; boardName: string }[]>('GET', '/stages'),
-  /** A new column on the board (board admins); with neither `after` nor `before`, at the end. */
+  /** A new column on the board (Etapas); with neither `after` nor `before`, at the end. */
   createStage: (boardId: string, body: CreateStageBody) =>
     request<StageResponse>('POST', `/boards/${encodeURIComponent(boardId)}/stages`, body),
-  /** Renames or moves a column (board admins); `after` / `before` give its new neighbour. */
+  /** Renames or moves a column (Etapas); `after` / `before` give its new neighbour. */
   updateStage: (stageId: string, body: UpdateStageBody) =>
     request<StageResponse>('PATCH', `/stages/${encodeURIComponent(stageId)}`, body),
   /** Organizar coluna: puts the column's tasks in this order (`urgent` and task type ids). */
   organizeStage: (stageId: string, body: OrganizeStageBody) =>
     request<OrganizeStageResponse>('POST', `/stages/${encodeURIComponent(stageId)}/organize`, body),
-  /** Removes an empty column (board admins); 409 while any task is still in it. */
+  /** Removes an empty column (Etapas); 409 while any task is still in it. */
   deleteStage: (stageId: string) =>
     request<void>('DELETE', `/stages/${encodeURIComponent(stageId)}`),
   /**
@@ -1168,7 +1168,7 @@ export const api = {
         `/boards/${encodeURIComponent(boardId)}/chain-rules`,
       )
     ).items,
-  /** Replaces every chain rule of the board; board admins only. */
+  /** Replaces every chain rule of the board (Regras do quadro). */
   putChainRules: async (boardId: string, body: PutChainRulesBody) =>
     (
       await request<ChainRuleListResponse>(
@@ -1186,7 +1186,7 @@ export const api = {
         `/boards/${encodeURIComponent(boardId)}/column-rules`,
       )
     ).items,
-  /** Adds a column rule (board admins); answers every rule of the board. */
+  /** Adds a column rule (Regras do quadro); answers every rule of the board. */
   createColumnRule: async (boardId: string, body: ColumnRuleBody) =>
     (
       await request<ColumnRuleListResponse>(

@@ -132,9 +132,10 @@ function normalisedRules(rules: ChainRuleInput[], idOf: Map<string, string>): St
 
 /**
  * Replaces every chain rule of a board. Input: `{ boardId, rules }` (see `putChainRulesBody`).
- * Needs `boards.manage_rules` or being a board admin: a board the actor cannot see → `not_found`, otherwise →
- * `forbidden`; a type that is not the company's → `not_found`. Emits `board.chain_rules_set`
- * with every rule before and after; the rules the board already has emit nothing.
+ * Needs `boards.manage_rules` at a reach that covers the board: a board the actor cannot see →
+ * `not_found`, otherwise → `forbidden`; a type that is not the company's → `not_found`. Emits
+ * `board.chain_rules_set` with every rule before and after; the rules the board already has emit
+ * nothing.
  *
  * Tasks already created keep their chain: a rule is applied when a task is created with
  * `applyChainRule`, or when the type of a task whose chain is a rule's changes while none of its

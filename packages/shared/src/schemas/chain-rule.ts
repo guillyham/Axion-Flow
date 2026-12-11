@@ -1,6 +1,7 @@
 // Board chain rules (spec §22, changed 2026-11-28): per task type, the follow-up chain a new task
-// of that type gets on the board. Read with `GET /boards/:id/chain-rules`, replaced as a whole
-// with `PUT` by the board's admins (the Automações screen edits the list and saves it).
+// of that type gets on the board. Read with `GET /boards/:id/chain-rules`, replaced as a whole with
+// `PUT` by whoever has Regras do quadro on the board (the Automações screen edits the list and
+// saves it).
 import { z } from 'zod';
 import { idInput } from './common.js';
 import { taskFollowupsInput } from './task.js';

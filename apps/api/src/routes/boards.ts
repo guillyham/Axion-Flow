@@ -372,9 +372,10 @@ export const boardRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, n
     },
   );
 
-  // `boards.edit_settings` or a board admin: rename, lock or unlock the board, or set its sprint
-  // dates (Quadros › ⋯, Configurações › Geral). 404 for a board the actor cannot see; 403 without
-  // the permission; 400 for an empty name or a sprint that ends before it starts. Its teams: routes/board-teams.ts.
+  // `boards.edit_settings` at a reach that covers the board: rename, lock or unlock the board, or
+  // set its sprint dates (Quadros › ⋯, Configurações › Geral). 404 for a board the actor cannot
+  // see; 403 without the permission; 400 for an empty name or a sprint that ends before it starts.
+  // Its teams: routes/board-teams.ts.
   app.patch(
     '/boards/:id',
     {
@@ -422,8 +423,8 @@ export const boardRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, n
     },
   );
 
-  // `boards.manage_members` or a board admin: Acesso. 404 for somebody not on the board; 409 for
-  // its last admin.
+  // `boards.manage_members` at a reach that covers the board: Acesso. 404 for somebody not on the
+  // board; 409 for its last admin.
   app.delete(
     '/boards/:id/members/:userId',
     {
@@ -448,8 +449,9 @@ export const boardRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, n
     },
   );
 
-  // `boards.manage_members` or a board admin. 404 for a board or a user the actor cannot see; 403 for somebody on the board
-  // who is not its admin; 409 if the user is already on it.
+  // `boards.manage_members` at a reach that covers the board. 404 for a board or a user the actor
+  // cannot see; 403 for somebody whose line does not reach this board; 409 if the user is already
+  // on it.
   app.post(
     '/boards/:id/members',
     {
@@ -476,8 +478,9 @@ export const boardRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, n
     },
   );
 
-  // `boards.edit_stages` or a board admin. The stage goes after `after`, before `before`, or to the end; 422
-  // `stage_fixed` for a place before the Backlog; 404 for a neighbour that is not on the board.
+  // `boards.edit_stages` at a reach that covers the board. The stage goes after `after`, before
+  // `before`, or to the end; 422 `stage_fixed` for a place before the Backlog; 404 for a neighbour
+  // that is not on the board.
   app.post(
     '/boards/:id/stages',
     {
@@ -505,9 +508,10 @@ export const boardRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, n
     },
   );
 
-  // `boards.edit_stages` or a board admin. Changes only what is sent; `after` / `before` move the stage. 422
-  // `stage_fixed` for a move of the Backlog or a new type for it (a new name is fine), a move in front
-  // of it, and for a change that would leave the board without an open or a done stage.
+  // `boards.edit_stages` at a reach that covers the board. Changes only what is sent; `after` /
+  // `before` move the stage. 422 `stage_fixed` for a move of the Backlog or a new type for it (a
+  // new name is fine), a move in front of it, and for a change that would leave the board without
+  // an open or a done stage.
   app.patch(
     '/stages/:id',
     {
@@ -535,8 +539,8 @@ export const boardRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, n
     },
   );
 
-  // `boards.edit_stages` or a board admin; the Backlog too. 422 `stage_fixed` for the board's last
-  // open or last done stage; 409 while the stage still has tasks.
+  // `boards.edit_stages` at a reach that covers the board; the Backlog too. 422 `stage_fixed` for
+  // the board's last open or last done stage; 409 while the stage still has tasks.
   app.delete(
     '/stages/:id',
     {

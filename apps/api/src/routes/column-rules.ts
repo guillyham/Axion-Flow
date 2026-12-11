@@ -53,9 +53,9 @@ export const columnRuleRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { 
     },
   );
 
-  // `boards.manage_rules` or a board admin (403 for the others who see it). Answers every rule of
-  // the board, as GET does. 404 for a hidden board or a type that is not the company's; 400 for a
-  // column of another board.
+  // `boards.manage_rules` at a reach that covers the board (403 for the others who see it). Answers
+  // every rule of the board, as GET does. 404 for a hidden board or a type that is not the
+  // company's; 400 for a column of another board.
   app.post(
     '/boards/:id/column-rules',
     {

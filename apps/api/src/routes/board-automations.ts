@@ -270,8 +270,8 @@ export const boardAutomationRoutes: FastifyPluginAsyncZod<RouteDeps> = async (ap
     },
   );
 
-  // The board's admins and `boards.manage_rules`. 422 `no_target_board` / `target_not_allowed`
-  // when the saver may not create where the rule points today.
+  // `boards.manage_rules` at a reach that covers the board. 422 `no_target_board` /
+  // `target_not_allowed` when the saver may not create where the rule points today.
   app.post(
     '/boards/:id/automations',
     {

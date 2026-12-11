@@ -72,7 +72,8 @@ function assertAbortedIsDone(stage: { timeBehaviour: string; isAborted: boolean 
 
 /**
  * The board, locked, for an actor who may take the board action `permission` on it: their
- * profile has it, or they are one of the board's admins (spec §23). A board the actor cannot see
+ * profile has it at a reach that covers the board ("os que administra" asks whether they are one
+ * of its admins; being one gives nothing by itself, spec §23). A board the actor cannot see
  * (or that does not exist) → `not_found`; one it sees but may not change → `forbidden`.
  */
 export async function lockBoardFor(
@@ -370,8 +371,9 @@ export function stageCreated(stage: StageRow) {
 }
 
 /**
- * Puts a user on a board. Input: `{ boardId, userId, isAdmin? = false }`. Needs `boards.manage_members` or being a board admin.
- * A user the actor cannot see → `not_found`; somebody already on the board → `conflict`.
+ * Puts a user on a board. Input: `{ boardId, userId, isAdmin? = false }`. Needs
+ * `boards.manage_members` at a reach that covers the board. A user the actor cannot see →
+ * `not_found`; somebody already on the board → `conflict`.
  */
 export const addBoardMember = defineCommand({
   name: 'boards.addMember',
@@ -432,10 +434,11 @@ function placeForNewStage(
 }
 
 /**
- * Adds a stage to a board. Input: `{ boardId, name, timeBehaviour? = 'not_counting',
- * isAborted? = false, after?, before? }`; see `gapFor` for where it goes. Always after the
- * Backlog, while the board has one. Needs `boards.edit_stages` or being a board admin. An aborted stage that is not `done` →
- * `validation`; a locked board → `board_locked`, a board of a locked team → `team_locked`.
+ * Adds a stage to a board. Input: `{ boardId, name, timeBehaviour? = 'not_counting', isAborted? =
+ * false, after?, before? }`; see `gapFor` for where it goes. Always after the Backlog, while the
+ * board has one. Needs `boards.edit_stages` at a reach that covers the board. An aborted stage that
+ * is not `done` → `validation`; a locked board → `board_locked`, a board of a locked team →
+ * `team_locked`.
  */
 export const createStage = defineCommand({
   name: 'boards.createStage',
@@ -541,15 +544,14 @@ function assertBacklogOnlyRenamed(stage: StageRow, changes: z.output<typeof upda
 
 /**
  * Changes a stage. Input: `{ id, changes: { name?, timeBehaviour?, isAborted?, after?, before? }
- * }`; `after` and `before` move it (see `gapFor`). Needs `boards.edit_stages` or being a board
- * admin. The Backlog can only be renamed (`assertBacklogOnlyRenamed`); nothing moves in front of
- * it, nor across the done stages at the end (`assertKeepsDoneLast`); the last done stage stays
- * done (`assertKeepsADoneStage`) and the last open one open (`assertKeepsAnOpenStage`) →
- * `stage_fixed` (422). A stage turned done, or no longer done, with no
- * place given moves to where the done stages start. A stage that would
- * be aborted without being `done` → `validation`. Fields that already have the
- * value sent, and a move to where the stage already is, are not changes: when nothing is left,
- * nothing is written or emitted.
+ * }`; `after` and `before` move it (see `gapFor`). Needs `boards.edit_stages` at a reach that
+ * covers the board. The Backlog can only be renamed (`assertBacklogOnlyRenamed`); nothing moves in
+ * front of it, nor across the done stages at the end (`assertKeepsDoneLast`); the last done stage
+ * stays done (`assertKeepsADoneStage`) and the last open one open (`assertKeepsAnOpenStage`) →
+ * `stage_fixed` (422). A stage turned done, or no longer done, with no place given moves to where
+ * the done stages start. A stage that would be aborted without being `done` → `validation`. Fields
+ * that already have the value sent, and a move to where the stage already is, are not changes: when
+ * nothing is left, nothing is written or emitted.
  */
 export const updateStage = defineCommand({
   name: 'boards.updateStage',
@@ -619,9 +621,9 @@ export const updateStage = defineCommand({
 
 /**
  * Removes a stage, the Backlog included (owner, 2026-12-03). Input: `{ id }`. Needs
- * `boards.edit_stages` or being a board admin. A board's last done stage (delivering needs one)
- * and its last open stage (new tasks land in one) → `stage_fixed` (422); a stage that still holds
- * tasks → `conflict` (move them out first).
+ * `boards.edit_stages` at a reach that covers the board. A board's last done stage (delivering
+ * needs one) and its last open stage (new tasks land in one) → `stage_fixed` (422); a stage that
+ * still holds tasks → `conflict` (move them out first).
  */
 export const removeStage = defineCommand({
   name: 'boards.removeStage',

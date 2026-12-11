@@ -4,8 +4,9 @@
 // task's type must be met; the move commands check them on the server (apps/api/src/commands/
 // column-rules.ts). Requirements cover attachment extensions and literal description text.
 //
-// Read with `GET /boards/:id/column-rules`, one rule created, changed or deleted at a time by the
-// board's admins (the Automações modal lists them with edit and delete icons).
+// Read with `GET /boards/:id/column-rules`, one rule created, changed or deleted at a time by
+// whoever has Regras do quadro on the board (the Automações modal lists them with edit and delete
+// icons).
 import { z } from 'zod';
 import { boardDetailResponse } from './board.js';
 import { idInput } from './common.js';

@@ -1,8 +1,9 @@
 // Board automations "Criar em outro quadro" (docs/design/automations/cross-board-chain.md): adding,
 // changing and removing a board's rules. The rule runs in the worker (`boardAutomations.apply`).
 //
-// Who may: the board's admins and whoever has `boards.manage_rules`, the same switch as the chain
-// and column rules. Saving makes the saver the person the rule acts as (cross-board-chain.md, "Who
+// Who may: whoever has `boards.manage_rules` at a reach that covers the board, the same switch as
+// the chain and column rules (being the board's admin counts only through "os que administra").
+// Saving makes the saver the person the rule acts as (cross-board-chain.md, "Who
 // the rule acts as"), so the saver must be able to create tasks on the target board: for a fixed
 // board that board, for "sprint atual" the board it points to today. It is checked again at every
 // run, since a sprint changes and so do people's permissions.
