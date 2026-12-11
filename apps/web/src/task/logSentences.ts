@@ -184,7 +184,7 @@ function copied(data: Data, context: LogContext): LogSentence {
 
 /**
  * A new task, made from another or not, and whether the board's chain rule gave it its follow-ups
- * (opt-in since 2026-11-29, so the log says when it was used).
+ * ("Seguir a automação" can be turned off, so the log says when it was used).
  */
 function created(data: Data, context: LogContext): LogSentence {
   const boardRule = data.boardAutomation as { name?: unknown; boardName?: unknown } | undefined;
@@ -314,6 +314,13 @@ function chainChanged(
   return { key: 'chainSet', values: { steps: names(after) } };
 }
 
+/** The board's chain rule was saved or deleted, and reached this task (owner, 2026-12-11). */
+function chainFollowedRule(after: ChainStepOfLog[], context: LogContext): LogSentence {
+  if (after.length === 0) return { key: 'chainFollowedRuleEmpty' };
+  const steps = after.map((step) => context.typeName(step.typeId)).join(', ');
+  return { key: 'chainFollowedRule', values: { steps } };
+}
+
 /**
  * The person planning picked for a task still to be created: one a board rule will create from
  * this task (`task.planned_assignee_set`, `plannedAssignee…`), or a step of this task's chain
@@ -382,6 +389,7 @@ export function logSentence(entry: TaskLogEntryResponse, context: LogContext): L
     case 'task.planned_steps_set':
       return chainChanged(stepsOfTypeIds(data.before), stepsOfTypeIds(data.after), context);
     case 'task.chain_set':
+      if (data.isRuleUpdate === true) return chainFollowedRule(stepsOfItems(data.after), context);
       return chainChanged(stepsOfItems(data.before), stepsOfItems(data.after), context);
     case 'task.chain_enabled_set':
       return { key: data.isEnabled === true ? 'chainEnabled' : 'chainDisabled' };

@@ -1,7 +1,8 @@
 // Automações › Tarefas seguintes (spec §22): the board's chain rules, one per trigger task type, in
 // the look of Eu › Automações (owner request 2026-12-03): the rules as cards on the left, the
 // editor of the open one on the right. One rule is edited at a time; Salvar sends the board's whole
-// list with `PUT` (it replaces every rule), the others as they are saved. The modal hears whether
+// list with `PUT` (it replaces every rule), the others as they are saved. The board's tasks follow
+// the saved rule (owner, 2026-12-11), and the footer says how many change. The modal hears whether
 // anything is left unsaved (`onUnsavedChange`), so closing it can ask before throwing it away.
 import type { ChainRuleResponse, PutChainRulesBody, TaskTypeResponse } from '@rr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -60,7 +61,7 @@ export function ChainRulesEditor({
 
   const save = useMutation({
     mutationFn: (body: PutChainRulesBody) => api.putChainRules(boardId, body),
-    onSuccess: (rules) => queryClient.setQueryData(keys.boardChainRules(boardId), rules),
+    onSuccess: ({ items }) => queryClient.setQueryData(keys.boardChainRules(boardId), items),
   });
 
   const originalTriggerId = editor.selection.kind === 'rule' ? editor.selection.id : null;
@@ -74,6 +75,12 @@ export function ChainRulesEditor({
     save.reset();
   };
 
+  /** "Regra salva: 12 tarefas mudam com ela", or only "Regra salva" when none does. */
+  const textAfter = (action: 'saved' | 'deleted', tasksToUpdate: number) =>
+    tasksToUpdate === 0
+      ? t(`automations.rules.${action}`)
+      : t(`automations.rules.${action}ChangingTasks`, { count: tasksToUpdate });
+
   const submit = () => {
     const rule = editor.draft;
     const result = putBody(savedRulesWith(saved, originalTriggerId, rule));
@@ -82,10 +89,10 @@ export function ChainRulesEditor({
       return;
     }
     save.mutate(result.body, {
-      onSuccess: (rules) => {
-        const savedRule = rules.find((each) => each.triggerTypeId === rule.triggerTypeId);
+      onSuccess: (answer) => {
+        const savedRule = answer.items.find((each) => each.triggerTypeId === rule.triggerTypeId);
         if (savedRule) editor.saved(savedRule.triggerTypeId, draftsFromRules([savedRule])[0]!);
-        setSavedText(t('automations.rules.saved'));
+        setSavedText(textAfter('saved', answer.tasksToUpdate));
       },
     });
   };
@@ -95,9 +102,10 @@ export function ChainRulesEditor({
     const result = putBody(savedRulesWithout(saved, originalTriggerId));
     if (!result.ok) return;
     save.mutate(result.body, {
-      onSuccess: (rules) => {
+      onSuccess: (answer) => {
         resetMessages();
-        editor.deleted(rules.map((rule) => rule.triggerTypeId));
+        editor.deleted(answer.items.map((rule) => rule.triggerTypeId));
+        setSavedText(textAfter('deleted', answer.tasksToUpdate));
       },
     });
   };

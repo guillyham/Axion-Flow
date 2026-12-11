@@ -3,7 +3,7 @@ export { userApiCredentials } from './user-api-credentials.js';
 export { taskDescriptionEdits } from './description-edits.js';
 export { boardFavourites, boardMembers, boards, boardStages, boardTeams } from './boards.js';
 export { boardOrganizeOrder } from './organize-order.js';
-export { boardChainRules } from './chain-rules.js';
+export { boardChainRules, boardChainRuleUpdates } from './chain-rules.js';
 export {
   boardColumnRules,
   boardColumnRuleTaskTypes,

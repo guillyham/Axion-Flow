@@ -222,7 +222,6 @@ test('both states, dark and light, beside the mockup', async ({ page }) => {
     await chooseType(form, 'Implementação');
     await expect(form.getByRole('textbox', { name: 'Estimativa' })).toHaveValue('8:00');
     await pickIn(form, 'Projeto', 'V7.1 build 2');
-    await form.getByRole('switch', { name: 'Seguir a automação' }).click();
     await form.getByRole('button', { name: 'Quem faz Revisar o código: ninguém ainda' }).click();
     await form.getByRole('radio', { name: new RegExp(`${marcio.name}$`) }).click();
     await expect(
@@ -249,7 +248,6 @@ test('the chain’s steps go with the task, each with its person and hours', asy
   const form = await openForm(page);
   await form.getByRole('textbox', { name: 'Título da tarefa' }).fill('Fluxo com passos');
   await chooseType(form, 'Implementação');
-  await form.getByRole('switch', { name: 'Seguir a automação' }).click();
   await form.getByRole('button', { name: 'Quem faz Revisar o código: ninguém ainda' }).click();
   await form.getByRole('radio', { name: new RegExp(`${marcio.name}$`) }).click();
   await expect(
@@ -283,10 +281,9 @@ test('without the automation the task is created alone; another board’s rule o
   const form = await openForm(page);
   await form.getByRole('textbox', { name: 'Título da tarefa' }).fill('Sem seguir o fluxo');
   await chooseType(form, 'Implementação');
-  await expect(form.getByRole('switch', { name: 'Seguir a automação' })).toHaveAttribute(
-    'aria-checked',
-    'false',
-  );
+  const followRule = form.getByRole('switch', { name: 'Seguir a automação' });
+  await followRule.click();
+  await expect(followRule).toHaveAttribute('aria-checked', 'false');
   await expect(form.getByText('Desligado: os 2 passos seguintes não serão criados.')).toBeVisible();
 
   // A type a "Criar em outro quadro" rule acts on lists what it creates, without a switch to use.
@@ -529,7 +526,6 @@ test('the Fluxo people lists open whole over the form, not cut by the column (re
   await logIn(page, seed.userA);
   const form = await openForm(page);
   await chooseType(form, 'Implementação');
-  await form.getByRole('switch', { name: 'Seguir a automação' }).click();
 
   // Where the steps come from is in the (?) beside Fluxo, not a paragraph (owner, 2026-12-04).
   await expect(form.getByText('Cada passo é oferecido quando o anterior é entregue.')).toBeHidden();

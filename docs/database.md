@@ -222,6 +222,23 @@ muda a chave; cada mudança é o evento `task.chain_enabled_set` (`isEnabled`) n
 `report_tasks.is_chain_enabled` mostra "Sim" ou "Não". As horas previstas dessas etapas ainda
 contam em Capacidade enquanto a chave está desligada.
 
+#### Regras de tarefas seguintes nas tarefas que já existem (PostgreSQL `0021_chain_rules_reach_existing_tasks`)
+
+Pedido do dono, 2026-12-11: salvar, apagar ou copiar uma regra de Tarefas seguintes muda também as
+tarefas que o quadro já tem, e não só as novas.
+
+- `tasks.follows_board_chain_rule` diz se a cadeia da tarefa segue a regra do quadro para o tipo
+  dela (o padrão). Fica falso quando alguém muda as etapas na própria tarefa, quando ela nasce com
+  etapas próprias ou quando é criada com "Seguir a automação" desligado; volta a verdadeiro quando as
+  etapas ficam iguais às da regra. A migração preencheu as tarefas antigas pelo histórico.
+- `board_chain_rule_updates` é a fila do worker, sem visão: uma linha por quadro cujas regras foram
+  salvas e cujas tarefas ainda não foram acertadas (`board_id`, `company_id`, `request_id`, que muda
+  a cada gravação, `requested_by` e `requested_at` em UTC). A linha some quando o worker termina o
+  quadro. A migração pôs ali todo quadro que já tinha regras.
+- Cada tarefa mudada ganha o evento `task.chain_set` com `isRuleUpdate`, em nome de quem salvou a
+  regra. Só mudam etapas ainda não criadas, e o que foi escolhido na tarefa (pessoa, título, horas,
+  Contínua) fica.
+
 #### Quadro escolhido na tarefa (PostgreSQL `0010_planned_targets`)
 
 A regra escolhe para onde vai a tarefa criada, mas uma tarefa pode mudar isso só para ela, no seu

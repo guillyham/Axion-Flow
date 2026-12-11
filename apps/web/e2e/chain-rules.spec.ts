@@ -1,8 +1,8 @@
 // Board chain rules (plan delivery 1, Task W7; spec §22, changed 2026-11-28): a board admin sets,
 // in Configurações do quadro › Automações (a modal over the current screen), that a new Implementação Web task gets Revisar o código
 // then Testar funcionalidade; the new-task form's Fluxo column shows that chain as steps for the
-// chosen type and uses it only when "Seguir a automação" is on (opt-in, off by default since
-// 2026-11-29); delivering offers "[REVISÃO] …"; delivering to an aborted stage offers nothing.
+// chosen type and uses it unless "Seguir a automação" is turned off (on by default since
+// 2026-12-11); delivering offers "[REVISÃO] …"; delivering to an aborted stage offers nothing.
 //
 // The spec works on a board of its own, so the other specs' board keeps no rule and no extra
 // stage. It leaves the person's last board set back to the seeded one, and the type it gives a
@@ -158,7 +158,7 @@ test('a board admin sets a chain rule in Automações', async ({ page }) => {
   await expect(list).toContainText('Nenhuma regra ainda');
 
   const rule = rules.getByRole('form', { name: 'Nova regra de tarefas seguintes' });
-  await pickIn(rule, 'Tipo da tarefa criada', 'Implementação Web');
+  await pickIn(rule, 'Tipo da tarefa', 'Implementação Web');
   // The step's type is a searchable list: typing narrows it (the company has many types).
   await rule.getByRole('combobox', { name: 'Tipo da tarefa seguinte 1' }).click();
   await rule.getByRole('combobox', { name: /^Digite para procurar/ }).fill('revisar');
@@ -220,7 +220,7 @@ test('a board admin sets a chain rule in Automações', async ({ page }) => {
   await setTheme(page, 'dark');
 });
 
-test('the new-task form’s Fluxo uses the rule’s chain once “Seguir a automação” is on', async ({
+test('the new-task form’s Fluxo uses the rule’s chain unless “Seguir a automação” is off', async ({
   page,
 }) => {
   await logIn(page, seed.userA);
@@ -236,9 +236,11 @@ test('the new-task form’s Fluxo uses the rule’s chain once “Seguir a autom
   await form.getByRole('textbox', { name: 'Título da tarefa' }).fill(title);
   await pickIn(form, 'Tipo', 'Implementação Web');
   await form.getByRole('textbox', { name: 'Estimativa', exact: true }).fill('10:00');
-  // The type has a rule, but it is off until turned on: only this task's step.
+  // The type has a rule, and the task follows it unless the switch is turned off.
   const followRule = flow.getByRole('switch', { name: 'Seguir a automação' });
   await expect(followRule).toBeEnabled();
+  await expect(followRule).toHaveAttribute('aria-checked', 'true');
+  await followRule.click();
   await expect(followRule).toHaveAttribute('aria-checked', 'false');
   await expect(flow).toContainText('Desligado: os 2 passos seguintes não serão criados.');
   const steps = flow.getByRole('list', { name: 'Passos' }).getByRole('listitem');
@@ -304,7 +306,9 @@ test('the new-task form’s Fluxo uses the rule’s chain once “Seguir a autom
   expect(capacity.estimatedMinutes).toBe(870);
 });
 
-test('by default the new-task form creates the task without the rule’s chain', async ({ page }) => {
+test('with “Seguir a automação” off the task is created without the rule’s chain', async ({
+  page,
+}) => {
   await logIn(page, seed.userA);
   await setRuleThroughApi(page);
   await page.goto(`/boards/${board.id}`);
@@ -312,10 +316,9 @@ test('by default the new-task form creates the task without the rule’s chain',
   const title = 'Ajustar rodapé do contrato';
   await form.getByRole('textbox', { name: 'Título da tarefa' }).fill(title);
   await pickIn(form, 'Tipo', 'Implementação Web');
-  await expect(form.getByRole('switch', { name: 'Seguir a automação' })).toHaveAttribute(
-    'aria-checked',
-    'false',
-  );
+  const followRule = form.getByRole('switch', { name: 'Seguir a automação' });
+  await followRule.click();
+  await expect(followRule).toHaveAttribute('aria-checked', 'false');
   await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   await expect(form).toHaveCount(0);
@@ -334,13 +337,12 @@ test('delivering offers [REVISÃO] …; delivering that follow-up to Abortada of
 }) => {
   await logIn(page, seed.userA);
   await setRuleThroughApi(page);
-  // Created through the form with "Seguir a automação" on, so the rule's chain is applied.
+  // Created through the form, where "Seguir a automação" starts on, so the rule's chain is applied.
   await page.goto(`/boards/${board.id}`);
   const form = await openNewTaskForm(page);
   const title = 'Checkout com cupom';
   await form.getByRole('textbox', { name: 'Título da tarefa' }).fill(title);
   await pickIn(form, 'Tipo', 'Implementação Web');
-  await form.getByRole('switch', { name: 'Seguir a automação' }).click();
   await pickIn(form, 'Projeto', seed.project.name);
   await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
   await expect(form).toHaveCount(0);

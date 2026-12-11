@@ -951,8 +951,8 @@ export const eventPayloads = {
     },
     {
       /**
-       * Whether the board's chain rule gave the chain (spec §22, opt-in since 2026-11-29): true
-       * when `applyChainRule` was sent and the type has a rule. Only `tasks.create` and
+       * Whether the board's chain rule gave the chain (spec §22): true when the type has
+       * a rule and `applyChainRule` did not refuse it. Only `tasks.create` and
        * `tasks.clone` say it; older rows, follow-ups and imported tasks have none.
        */
       appliedChainRule: z.boolean().optional(),
@@ -1074,8 +1074,9 @@ export const eventPayloads = {
     rules: z.array(z.strictObject({ ruleId: id, requirement: columnRuleRequirement })).min(1),
   }),
   /**
-   * A board chain rule set the task's chain again after its type changed, while none of its
-   * follow-ups existed yet (spec §22, A8): the whole chain before and after. Also when someone
+   * The board's chain rule changed the steps still to be created of the round being worked: the
+   * rule was saved (`isRuleUpdate`), or the task's type or board changed (spec §22; owner,
+   * 2026-12-11). The round's steps before and after. Also when someone
    * changed the steps still to be created on the task (with `round`), and when a board rule's
    * task got the steps planned on its source task.
    */
@@ -1084,9 +1085,11 @@ export const eventPayloads = {
     after: z.array(chainItem),
     /**
      * The round changed, when steps were removed, added, moved or made Contínua on the task
-     * (owner, 2026-12-10); absent when the whole chain was set (a type change, a board rule).
+     * (owner, 2026-12-10); absent when the board's rule or a board automation set them.
      */
     round: z.number().int().min(1).optional(),
+    /** The board's rule was saved, by the event's actor, and reached this task (2026-12-11). */
+    isRuleUpdate: z.literal(true).optional(),
   }),
   /**
    * A main task delivered again after a reopen, once its latest round's first follow-up existed,

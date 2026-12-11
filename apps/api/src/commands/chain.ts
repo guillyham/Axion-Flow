@@ -4,7 +4,7 @@
 //
 // Rounds: a main task's chain items belong to a round, 1 being the chain it got. A main task
 // delivered again (after a reopen) once its latest round's first follow-up exists starts a new
-// round with the same steps (`startRoundIfDue`); within a round the chain stays sequential, and an
+// round with the same steps, or the board's rule's as it is now (`startRoundIfDue`); within a round the chain stays sequential, and an
 // older round's items stay offered from its own follow-ups' deliveries. A follow-up created by hand
 // before the delivery serves that delivery: it starts no round.
 import { boardStages, events, taskFollowups, tasks, taskTypes, type Db, type Tx } from '@rr/db';
@@ -150,8 +150,8 @@ export function followupTitle(
  * created by hand since the reopen. Leaving an aborted stage is no such reopen: dropped work was
  * not delivered.
  */
-async function servedEarlierDelivery(
-  tx: Tx,
+export async function servedEarlierDelivery(
+  tx: Db | Tx,
   taskId: string,
   followupTaskId: string,
 ): Promise<boolean> {
@@ -182,7 +182,8 @@ async function servedEarlierDelivery(
 /**
  * On the delivery of a main task: starts a new round of its chain when its latest round's first
  * follow-up came from an earlier delivery (the task was reopened since). The new round has the same
- * steps, every item still to be created; nothing else changes. Emits `task.chain_round_started`.
+ * steps, as the board's rule has them now when the task follows it (`stepsUnderRuleNow`,
+ * chain-rule-follow.ts), every item still to be created; nothing else changes. Emits `task.chain_round_started`.
  * Does nothing for a follow-up task, a task without a chain or with its chain switched off
  * (chain-switch.ts), while the latest round's first step is still to be created (that one is
  * offered again instead), or when that step was created by hand before this delivery (owner,
@@ -193,6 +194,7 @@ export async function startRoundIfDue(
   emit: Emit,
   task: { id: string; companyId: string; mainTaskId: string | null; isChainEnabled: boolean },
   now: Date,
+  stepsUnderRuleNow: (steps: ChainStep[]) => Promise<ChainStep[]>,
 ): Promise<void> {
   if (task.mainTaskId !== null || !task.isChainEnabled) return;
   // Locked, like `followups.create` locks its item: two deliveries at once start one round.
@@ -206,7 +208,7 @@ export async function startRoundIfDue(
   if (!latestFirst || latestFirst.createdTaskId === null) return;
   if (!(await servedEarlierDelivery(tx, task.id, latestFirst.createdTaskId))) return;
 
-  const steps = items
+  const previousSteps = items
     .filter((item) => item.round === latestFirst.round)
     .map((item) => ({
       typeId: item.typeId,
@@ -214,6 +216,9 @@ export async function startRoundIfDue(
       plannedTitle: item.plannedTitle,
       isOngoing: item.isOngoing,
     }));
+  const steps = await stepsUnderRuleNow(previousSteps);
+  // The rule was deleted since: there is no next step to offer.
+  if (steps.length === 0) return;
   const round = latestFirst.round + 1;
   const added = await insertChainItems(tx, task, steps, now, round);
   emit({

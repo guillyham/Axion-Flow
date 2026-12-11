@@ -417,6 +417,7 @@ export type {
 export {
   chainRuleInput,
   chainRuleListResponse,
+  savedChainRulesResponse,
   chainRuleResponse,
   MAX_BOARD_CHAIN_RULES,
   putChainRulesBody,
@@ -424,6 +425,7 @@ export {
 export type {
   ChainRuleInput,
   ChainRuleListResponse,
+  SavedChainRulesResponse,
   ChainRuleResponse,
   PutChainRulesBody,
 } from './schemas/chain-rule.js';

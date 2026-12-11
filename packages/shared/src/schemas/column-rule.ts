@@ -150,6 +150,8 @@ export const automationCopyReport = z.object({
     }),
   ),
   skippedChainRules: z.array(z.object({ triggerTypeName: z.string() })),
+  /** How many of the board's tasks the copied chain rules change, right after (chain-rule.ts). */
+  tasksToUpdate: z.number().int().nonnegative(),
 });
 export type AutomationCopyReport = z.infer<typeof automationCopyReport>;
 

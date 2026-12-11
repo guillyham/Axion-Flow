@@ -163,6 +163,7 @@ export const createFollowup = defineCommand({
       isOngoing: item.isOngoing,
       // A follow-up's chain is its main task's, switched there (chain-switch.ts).
       isChainEnabled: true,
+      followsBoardChainRule: true,
       createdAt: ctx.now,
       updatedAt: ctx.now,
     };

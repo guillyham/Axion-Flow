@@ -196,6 +196,18 @@ describe('logSentence', () => {
     });
   });
 
+  it('says whose save of the board’s rule changed the task’s chain', () => {
+    const followed = (after: object[]) =>
+      logSentence(entry('task.chain_set', { before: [], after, isRuleUpdate: true }), context);
+    const item = (id: string, typeId: string) => ({ id, typeId, maxDurationMinutes: null });
+
+    expect(followed([item('a', 't2'), item('b', 't1')])).toEqual({
+      key: 'chainFollowedRule',
+      values: { steps: 'Revisão, Teste' },
+    });
+    expect(followed([])).toEqual({ key: 'chainFollowedRuleEmpty' });
+  });
+
   it('says who turned the task’s Tarefas encadeadas off, and on again', () => {
     const off = entry('task.chain_enabled_set', { isEnabled: false });
     const on = entry('task.chain_enabled_set', { isEnabled: true });

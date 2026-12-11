@@ -12,6 +12,7 @@ import { createWebhookProjector } from '@rr/api/src/webhooks/project-entity.js';
 import { assertServerSupported, createDb } from '@rr/db';
 import { loadConfig } from '@rr/shared';
 import { parseBacklogHours } from './backlog-hours.js';
+import { runChainRuleUpdates } from './chain-rule-updates.js';
 import { createHandlers } from './handlers.js';
 import { jsonLogger, runDispatcher } from './outbox.js';
 import { runSearchIndex } from './search-index.js';
@@ -58,6 +59,7 @@ async function main(): Promise<void> {
         handlers: createHandlers({ logger, db, files: new FileStore(config.filesDir) }),
         signal: stop.signal,
       }),
+      runChainRuleUpdates({ db, signal: stop.signal, logger }),
       runWebhookDeliveries({
         db,
         config,

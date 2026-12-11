@@ -302,14 +302,11 @@ test('picking a type fills this task’s hours from its standard effort', async 
   expect(byLabel<HTMLInputElement>('Estimativa').value).toBe('8:00');
 });
 
-test('the chain is opt-in: with the automation on, each step comes with its person and hours', async () => {
+test('the task follows the automation, each step with its person and hours, until it is turned off', async () => {
   await open();
   await chooseType('Implementação');
   const followsRule = byLabel('Seguir a automação');
-  expect(followsRule.getAttribute('aria-checked')).toBe('false');
-  expect(steps()).toHaveLength(1);
-
-  await click(followsRule);
+  expect(followsRule.getAttribute('aria-checked')).toBe('true');
 
   expect(steps()).toEqual([
     { number: '1', name: 'Esta tarefa', when: 'nasce agora' },
@@ -318,12 +315,15 @@ test('the chain is opt-in: with the automation on, each step comes with its pers
   ]);
   expect(byLabel<HTMLInputElement>('Horas de Revisar o código').value).toBe('1:00');
   expect(byLabel('Quem faz Revisar o código: ninguém ainda')).not.toBeNull();
+
+  await click(followsRule);
+
+  expect(steps()).toHaveLength(1);
 });
 
 test('the summary shows what Capacidade counts: now, the steps before they exist, test apart', async () => {
   await open();
   await chooseType('Implementação');
-  await click(byLabel('Seguir a automação'));
   await type_(byLabel<HTMLInputElement>('Horas de Testar funcionalidade'), '2:00');
 
   expect(container.querySelector('.flow-total')!.textContent).toBe(
@@ -334,7 +334,6 @@ test('the summary shows what Capacidade counts: now, the steps before they exist
 test('a step without an estimate is named in a warning', async () => {
   await open();
   await chooseType('Implementação');
-  await click(byLabel('Seguir a automação'));
 
   expect(container.querySelector('.flow-total__warning')!.textContent).toBe(
     'Falta a estimativa do passo 3.',
@@ -430,7 +429,6 @@ describe('with Atribuir tarefas off', () => {
     await type_(byLabel<HTMLInputElement>('Título da tarefa'), 'Cadastro de descontos');
     await chooseType('Implementação');
     await chooseProject('Portal');
-    await click(byLabel('Seguir a automação'));
     await click(byLabel('Quem faz Revisar o código: ninguém ainda'));
     const anaOption = [...container.querySelectorAll('.flow-person__menu label')].find((label) =>
       label.textContent?.endsWith(ana.name),
@@ -515,7 +513,6 @@ test('Ctrl+Enter creates the task with each step’s person and hours, then adds
   const title = byLabel<HTMLInputElement>('Título da tarefa');
   await type_(title, 'Cadastro de descontos');
   await chooseType('Implementação');
-  await click(byLabel('Seguir a automação'));
   await click(byLabel('Quem faz Revisar o código: ninguém ainda'));
   const anaOption = [...container.querySelectorAll('.flow-person__menu label')].find((label) =>
     label.textContent?.endsWith(ana.name),

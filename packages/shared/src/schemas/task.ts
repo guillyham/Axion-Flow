@@ -409,9 +409,9 @@ export const taskListQuery = pageQuery.extend({
  * `assigneeIds`: active people of the company who see the board, else 422 `invalid_assignee`.
  * `createdFromNumber`: the task this one is made from ("Criar a partir desta"); 404 if not visible.
  * `followups`: its chain (see `taskFollowupsInput`). `estimateMinutes` or `isOngoing`, not both.
- * `applyChainRule`: give the task the chain of the board's rule for its type (spec §22). Off
- * unless sent: since 2026-11-29 a rule is opt-in per task ("Usar tarefas seguintes" in the form),
- * so the importer and the API get only the `followups` they send.
+ * `applyChainRule`: whether the task gets the chain of the board's rule for its type and follows it
+ * (spec §22). Left out, it does unless `followups` are sent (owner, 2026-12-11: every task that fits
+ * a rule follows it, as with Criar em outro quadro); `false` is "Seguir a automação" turned off.
  */
 export const createTaskInput = z
   .strictObject({
@@ -445,7 +445,7 @@ export const createTaskInput = z
       )
       .max(MAX_TASK_FOLLOWUPS)
       .optional(),
-    applyChainRule: z.boolean().default(false),
+    applyChainRule: z.boolean().optional(),
     estimateMinutes: taskEstimateMinutesInput.nullable().default(null),
     isOngoing: z.boolean().default(false),
   })
@@ -540,8 +540,11 @@ export const cloneTaskBody = z.strictObject({
   title: taskTitleInput.optional(),
   boardId: idInput,
   stageId: idInput,
-  /** The target board's rule for the type gives the chain, as `applyChainRule` on create. */
-  applyChainRule: z.boolean().default(false),
+  /**
+   * Whether the target board's rule for the type gives the chain, as `applyChainRule` on create.
+   * Left out, it does unless the original's chain is copied (`copy.followups`).
+   */
+  applyChainRule: z.boolean().optional(),
   copy: z
     .strictObject({
       /** The assignees who can be assigned on the target board; the others are left out. */

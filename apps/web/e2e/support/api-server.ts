@@ -22,6 +22,7 @@ import { seedCompany, testConfig, type TestUser } from '@rr/api/src/test/helpers
 import { setUpReportReader, taskTypes } from '@rr/db';
 import { makeTempDir, removeTempDir } from '@rr/db/temp-dirs';
 import { createTestDb, startLocalPostgres } from '@rr/db/testing';
+import { runChainRuleUpdates } from '@rr/worker/src/chain-rule-updates.js';
 import { runSearchIndex } from '@rr/worker/src/search-index.js';
 import { createHandlers } from '@rr/worker/src/handlers.js';
 import { runDispatcher, type DispatcherLogger } from '@rr/worker/src/outbox.js';
@@ -44,6 +45,12 @@ function startWorker(
 ): () => Promise<void> {
   const stop = new AbortController();
   const indexing = runSearchIndex({ db, signal: stop.signal, logger: workerLogger });
+  const followingRules = runChainRuleUpdates({
+    db,
+    signal: stop.signal,
+    logger: workerLogger,
+    pollMs: 100,
+  });
   const running = runDispatcher({
     db,
     // The same folder as the app's, so deleted files are removed.
@@ -54,7 +61,7 @@ function startWorker(
   });
   return async () => {
     stop.abort();
-    await Promise.all([running, indexing]);
+    await Promise.all([running, indexing, followingRules]);
   };
 }
 

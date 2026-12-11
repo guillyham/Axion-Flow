@@ -136,9 +136,9 @@ async function copyAttachments(tx: Tx, emit: Emit, original: TaskRow, clone: Tas
  * create tasks (`tasks.create`, else `forbidden`). Guard point `task.create`, like any new task: the guards get
  * the whole new task (a `TaskRow`).
  *
- * With `applyChainRule`, the clone's chain is what the target board's chain rule for its type
- * gives, as for any new task (spec §22); otherwise, or without a rule, the original's chain when
- * `copy.followups` asks for it. `task.created` says in `appliedChainRule` which it was.
+ * The clone's chain is what the target board's chain rule for its type gives, as for any new task
+ * (spec §22); without a rule, or when `copy.followups` is asked for without `applyChainRule: true`,
+ * it is the original's, if asked for. `task.created` says in `appliedChainRule` which it was.
  *
  * Original, board or stage not visible → `not_found`; a stage of another board → `validation`.
  * Emits `task.created` (with the copied chain in `after.followups` when there is one), then
@@ -163,9 +163,10 @@ export const cloneTask = defineCommand({
     const assigneeIds = input.copy.assignees
       ? await assignableAssignees(tx, actor, original.id, board.id)
       : [];
-    const ruleChain = input.applyChainRule
-      ? await chainRuleFor(tx, board.id, original.typeId)
-      : null;
+    const boardRule = await chainRuleFor(tx, board.id, original.typeId);
+    const wantsRule = input.applyChainRule ?? !input.copy.followups;
+    const ruleChain = wantsRule ? boardRule : null;
+    const refusedRule = !wantsRule && boardRule !== null;
     const copiedChain = input.copy.followups ? await copiedChainSteps(tx, actor, original.id) : [];
     const entering = { id: null, typeId: original.typeId, isUrgent: false };
     const { lower, upper } =
@@ -200,6 +201,7 @@ export const cloneTask = defineCommand({
       isOngoing: false,
       // Tarefas encadeadas start on (chain-switch.ts); the switch is not copied.
       isChainEnabled: true,
+      followsBoardChainRule: ruleChain !== null || (!refusedRule && copiedChain.length === 0),
       createdAt: ctx.now,
       updatedAt: ctx.now,
     };

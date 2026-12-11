@@ -1,10 +1,11 @@
-// What a board rule created, changed or deleted does, by itself, for the tasks that exist already
-// (owner, 2026-12-11: "old ones never get updated"). Only Tarefas seguintes are written onto a task
-// when it is created, and only when its creator asked for them, so a saved rule leaves every
-// existing chain as it was. Regras de colunas and Criar em outro quadro are read when the task
-// moves, so a change reaches every task by itself.
+// What a board rule created, changed or deleted does for the tasks that exist already (owner,
+// 2026-12-11: "old ones never get updated", "same behavior"). Regras de colunas and Criar em outro
+// quadro are read when the task moves, so a change reaches every task by itself. Tarefas seguintes
+// are written on each task, so the worker writes them again after a save: the cases of those are in
+// chain-rule-updates.test.ts, and the first test here is that the three agree.
 import type { BoardAutomationBody } from '@rr/shared';
 import type { FastifyInstance } from 'fastify';
+import { updateTasksToSavedRules } from '../commands/chain-rule-update-pass.js';
 import {
   buildTestApp,
   loginAs,
@@ -47,7 +48,7 @@ async function ok(who: Who, method: Parameters<typeof call>[1], path: string, pa
 }
 
 /** The sprint's Tarefas seguintes for Implementação Web: these types, in order. */
-const setWebRule = (typeIds: string[], maxDurationMinutes: number | null = null) =>
+const setWebRule = (typeIds: string[]) =>
   ok('admin', 'PUT', `/boards/${sprint.boardId}/chain-rules`, {
     rules:
       typeIds.length === 0
@@ -55,18 +56,17 @@ const setWebRule = (typeIds: string[], maxDurationMinutes: number | null = null)
         : [
             {
               triggerTypeId: types.web,
-              followups: typeIds.map((typeId) => ({ typeId, maxDurationMinutes })),
+              followups: typeIds.map((typeId) => ({ typeId })),
             },
           ],
   });
 
-const webTask = (title: string, applyChainRule: boolean) =>
+const webTask = (title: string) =>
   ok('member', 'POST', '/tasks', {
     boardId: sprint.boardId,
     projectId,
     title,
     typeId: types.web,
-    applyChainRule,
   });
 
 const specTask = (title: string) =>
@@ -127,35 +127,19 @@ afterAll(async () => {
 });
 
 describe('Tarefas seguintes', () => {
-  afterEach(() => setWebRule([]));
+  test('a rule created, changed and deleted reaches a task that existed before it', async () => {
+    const task = await webTask('Antes da regra');
+    const steps = async (typeIds: string[]) => {
+      await setWebRule(typeIds);
+      await updateTasksToSavedRules({ db: t.db, now: t.clock.now, pauseMs: 0 });
+      return chainTypes(task.number);
+    };
 
-  test('a rule created later gives a chain to no existing task', async () => {
-    const task = await webTask('Antes da regra', false);
+    const created = await steps([types.review]);
+    const changed = await steps([types.test, types.review]);
+    const deleted = await steps([]);
 
-    await setWebRule([types.review]);
-
-    expect(await chainTypes(task.number)).toEqual([]);
-  });
-
-  test('a task created with the rule keeps its steps and limits when the rule changes', async () => {
-    await setWebRule([types.review], 60);
-    const task = await webTask('Com a regra antiga', true);
-
-    await setWebRule([types.review, types.test], 30);
-
-    const { chain } = await ok('member', 'GET', `/tasks/${task.number}`);
-    expect(chain.followups.map((step: any) => [step.typeId, step.maxDurationMinutes])).toEqual([
-      [types.review, 60],
-    ]);
-  });
-
-  test('a task created with the rule keeps its steps when the rule is deleted', async () => {
-    await setWebRule([types.review]);
-    const task = await webTask('Regra apagada depois', true);
-
-    await setWebRule([]);
-
-    expect(await chainTypes(task.number)).toEqual([types.review]);
+    expect([created, changed, deleted]).toEqual([[types.review], [types.test, types.review], []]);
   });
 });
 

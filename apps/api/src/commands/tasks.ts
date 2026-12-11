@@ -50,7 +50,13 @@ import { z } from 'zod';
 import { assertBoardOpen, lockStateOf } from './board-lock.js';
 import { defineCommand, type CommandContext, type CommandIO, type Emit } from './bus.js';
 import { checkColumnRules, emitBypassed } from './column-rules.js';
-import { chainRuleFor, reapplyChainRule } from './chain-rules.js';
+import {
+  followRuleOfNewBoard,
+  followRuleOfNewType,
+  followRuleOfReopened,
+  roundStepsUnderRule,
+} from './chain-rule-follow.js';
+import { chainRuleFor } from './chain-rules.js';
 import {
   insertChainItems,
   withFollowupDetails,
@@ -684,7 +690,11 @@ async function runCreateTask(
   await assertAssignees(tx, actor, board.id, input.assigneeIds);
   // A chain step's person is checked the same way now, and again when its task is created.
   await assertAssignees(tx, actor, board.id, plannedAssigneesOf(input.followupDetails));
-  const ruleChain = input.applyChainRule ? await chainRuleFor(tx, board.id, typeId) : null;
+  const boardRule = await chainRuleFor(tx, board.id, typeId);
+  // The board's rule for the type, unless the task came with steps of its own or without any.
+  const wantsRule = input.applyChainRule ?? input.followups.length === 0;
+  const ruleChain = wantsRule ? boardRule : null;
+  const refusedRule = !wantsRule && boardRule !== null;
   if (ruleChain === null) {
     await assertChainable(
       tx,
@@ -724,6 +734,7 @@ async function runCreateTask(
     isOngoing: input.isOngoing,
     // Tarefas encadeadas start on (owner, 2026-12-10; chain-switch.ts).
     isChainEnabled: true,
+    followsBoardChainRule: ruleChain !== null || (!refusedRule && input.followups.length === 0),
     createdAt: ctx.now,
     updatedAt: ctx.now,
   };
@@ -760,10 +771,11 @@ async function runCreateTask(
  * desiredStartAt?, desiredDueAt?, isUrgent?, number?, description?, assigneeIds?,
  * createdFromNumber?, followups?, applyChainRule?, estimateMinutes?, isOngoing? }` (an estimate or
  * ongoing, not both); without `stageId`, the board's first column (its Backlog, while it has one).
- * With `applyChainRule` (the form's "Usar tarefas seguintes", off by default since 2026-11-29) the
- * task's chain, in order, is what the board's chain rule for its type gives (spec §22), and
- * `followups` is not used; otherwise, or when the type has no rule, it is `followups` (kept for the
- * importer and the API). Nothing of the chain is created now (see `followups.create`).
+ * The task's chain, in order, is what the board's chain rule for its type gives (spec §22), and it
+ * follows the rule from then on (chain-rule-follow.ts). Without a rule, or when `followups` are sent
+ * without `applyChainRule: true`, the chain is `followups`. `applyChainRule: false` (the form's
+ * "Seguir a automação" turned off) leaves the rule out for good. Nothing of the chain is created now
+ * (see `followups.create`).
  * For whoever sees the board and has `tasks.create`; `number` only for the Administrador profile
  * and the importer. Guard point `task.create`: the guards get the whole new task (a `TaskRow`).
  *
@@ -840,9 +852,9 @@ async function assertContentOpen(tx: Tx, task: TaskRow, changes: Record<string, 
  * stay keep their place; new ones go after them, in the order sent. Only the people being added
  * are checked (`invalid_assignee`), so someone who left the board stays on until taken off.
  *
- * A new type on a main task whose chain came from the board's rule sets it again from the rule
- * for the new type, while none of its follow-ups exists yet (`reapplyChainRule`, spec §22),
- * emitting `task.chain_set` after `task.updated`. A follow-up task's type change touches no chain.
+ * A new type on a main task that follows the board's chain rule gives it the steps of the rule for
+ * the new type in place of those still to be created (`followRuleOfNewType`, spec §22), emitting
+ * `task.chain_set` after `task.updated`. A follow-up task's type change touches no chain.
  */
 export const updateTask = defineCommand({
   name: 'tasks.update',
@@ -922,8 +934,8 @@ export const updateTask = defineCommand({
       });
     }
     if (after.typeId !== undefined && row.mainTaskId === null) {
-      const types = { fromTypeId: row.typeId, toTypeId: after.typeId };
-      await reapplyChainRule(tx, io.emit, row, types, ctx.now);
+      const main = { ...row, typeId: after.typeId };
+      await followRuleOfNewType(tx, io.emit, main, row.typeId, ctx.now);
     }
     const removedIds = removed.map((a) => a.userId);
     await unassign(tx, io.emit, row, removedIds, ctx.now);
@@ -962,7 +974,7 @@ function emitReopened(
  * stage. Input: `{ number, stageId, after?, before?, boardId? }` (`after` / `before` are task
  * numbers; see `gapInStage`). With `boardId` (the bulk "Alterar etapa e quadro", spec §27) the
  * stage is one of that board, which may be another board the actor sees: the task goes there with
- * its assignees, project and chain as they are. Guard point `task.move`: the guards get a
+ * its assignees and project as they are, and follows that board's chain rule for its type, if any. Guard point `task.move`: the guards get a
  * `TaskMoveSubject`. Emits `task.moved` `{ fromStageId, toStageId, fromPosition, toPosition }`,
  * plus `{ fromBoardId, toBoardId }` when the board changes; a move to where the task already is
  * writes and emits nothing. A move that reopens a finished task (out of a `done` stage into one
@@ -1109,11 +1121,21 @@ export const moveTask = defineCommand({
     if (stopsTimers && subject.fromStageId !== subject.toStageId) {
       await stopTimersOnTask(tx, io.emit, task, ctx.now, 'stage');
     }
+    const movedTask = { ...task, ...moved };
+    if (subject.fromBoardId !== subject.toBoardId) {
+      await followRuleOfNewBoard(tx, io.emit, movedTask, subject.fromBoardId, ctx.now);
+    } else if (isReopen) {
+      await followRuleOfReopened(tx, io.emit, movedTask, ctx.now);
+    }
     const isDelivery = offersNextFollowup(from, stage);
     // Delivered again after a reopen: a new round of the chain may be due (spec §22).
-    if (isDelivery) await startRoundIfDue(tx, io.emit, task, ctx.now);
+    if (isDelivery) {
+      await startRoundIfDue(tx, io.emit, task, ctx.now, (steps) =>
+        roundStepsUnderRule(tx, movedTask, steps),
+      );
+    }
     return {
-      task: { ...task, ...moved, updatedAt: ctx.now },
+      task: { ...movedTask, updatedAt: ctx.now },
       nextFollowup: isDelivery ? await nextFollowupAfter(tx, task) : none,
       // Entering a column may fire its board rules, which ask the mover first (2026-12-10).
       hasEnteredStage: subject.fromStageId !== subject.toStageId,

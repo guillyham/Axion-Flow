@@ -7,6 +7,11 @@
 - Reports, attachment exports, API documentation and resumable Runrun.it import.
 - Sprint capacity, team specialities and assignment suggestions.
 - Initial public-source preparation, MIT license and community contribution guidance.
+- Tarefas seguintes rules reach the tasks that exist already: saving, deleting or copying one updates
+  the board's open tasks, and "Seguir a automação" starts on in Nova tarefa. Over the API,
+  `applyChainRule` left out now means the rule applies; send `false` to refuse it. **Upgrading:** the
+  first start applies each board's current rules to its open tasks
+  ([self-hosting.md](docs/self-hosting.md#updating-to-the-release-where-chain-rules-reach-existing-tasks)).
 - Permission reach: Editar, Excluir and Atribuir tarefas, Ver horas de outros, Editar and Desativar
   pessoas and the board lines say how far they reach (own, team, all, or the boards one
   administers). Whoever sees a board may move its tasks: the switch "Mover em quadros dos quais não

@@ -20,6 +20,7 @@ import {
   idInput,
   newId,
   positionBetween,
+  type Actor,
   type AutomationCopyMode,
   type AutomationCopyReport,
 } from '@rr/shared';
@@ -27,6 +28,7 @@ import { asc, eq } from 'drizzle-orm';
 import { lockBoardFor, stageCreated, type StageRow } from './boards.js';
 import { defineCommand, type Emit } from './bus.js';
 import { readOrganizeOrder, saveOrganizeOrder } from './organize-order.js';
+import { tasksOffTheirChainRule } from './chain-rule-updates.js';
 import { readChainRules, replaceChainRules, storedRules, type StoredRule } from './chain-rules.js';
 import {
   addColumnRule,
@@ -125,19 +127,19 @@ async function copyChainRules(
   source: string,
   target: TargetBoard,
   mode: AutomationCopyMode,
-  now: Date,
+  saved: { actor: Actor; now: Date },
 ): Promise<Pick<AutomationCopyReport, 'chainRulesCopied' | 'skippedChainRules'>> {
   const before = await storedRules(tx, target.id);
   const fromSource = await sourceChainRules(tx, source);
   if (mode === 'replace') {
-    await replaceChainRules(tx, emit, target, { before, after: fromSource }, now);
+    await replaceChainRules(tx, emit, target, { before, after: fromSource }, saved);
     return { chainRulesCopied: fromSource.length, skippedChainRules: [] };
   }
 
   const ruled = new Set(before.map((rule) => rule.triggerTypeId));
   const added = fromSource.filter((rule) => !ruled.has(rule.triggerTypeId));
   const after = [...before, ...added].sort((a, b) => (a.triggerTypeId < b.triggerTypeId ? -1 : 1));
-  await replaceChainRules(tx, emit, target, { before, after }, now);
+  await replaceChainRules(tx, emit, target, { before, after }, saved);
   const names = await readChainRules(tx, source);
   const skippedChainRules = names
     .filter((rule) => ruled.has(rule.triggerTypeId))
@@ -210,9 +212,10 @@ export async function copyAutomations(
     withColumns: boolean;
     orderSavedBy?: string | null;
   },
-  now: Date,
+  saved: { actor: Actor; now: Date },
 ): Promise<AutomationCopyReport> {
   const { source, target, mode } = copy;
+  const { now } = saved;
   if (copy.withColumns) {
     await copyColumns(tx, emit, source, target, now);
     if (copy.orderSavedBy) {
@@ -221,9 +224,10 @@ export async function copyAutomations(
       await saveOrganizeOrder(tx, emit, { ...save, setBy: copy.orderSavedBy });
     }
   }
-  const chain = await copyChainRules(tx, emit, source, target, mode, now);
+  const chain = await copyChainRules(tx, emit, source, target, mode, saved);
   const columns = await copyColumnRules(tx, emit, source, target, mode, now);
-  return { ...chain, ...columns };
+  const tasksToUpdate = (await tasksOffTheirChainRule(tx, target.id)).length;
+  return { ...chain, ...columns, tasksToUpdate };
 }
 
 /**
@@ -249,7 +253,7 @@ export const copyBoardAutomations = defineCommand({
       tx,
       io.emit,
       { source: input.fromBoardId, target, mode: input.mode, withColumns: false },
-      ctx.now,
+      ctx,
     );
   },
 });

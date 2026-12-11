@@ -1,5 +1,5 @@
 // Regression (owner report, 2026-12-03): in Configurações do quadro › Automações, the type list of a
-// chain rule (then "Nova regra para o tipo", now "Tipo da tarefa criada") opened inside the modal
+// chain rule (then "Nova regra para o tipo", now "Tipo da tarefa") opened inside the modal
 // and was cut off at its edge, so only its first options showed. A searchable list opens over the
 // modal, whole, wherever its field is.
 import { expect, test } from '@playwright/test';
@@ -14,8 +14,8 @@ test('a searchable list in a modal shows whole, over the modal edge', async ({ p
   const rules = dialog.getByRole('tabpanel', { name: 'Tarefas seguintes' });
   await rules.getByRole('button', { name: 'Nova regra de tarefas seguintes' }).click();
 
-  await pickerField(rules, 'Tipo da tarefa criada').click();
-  const list = rules.getByRole('listbox', { name: 'Tipo da tarefa criada' });
+  await pickerField(rules, 'Tipo da tarefa').click();
+  const list = rules.getByRole('listbox', { name: 'Tipo da tarefa' });
   await expect(list).toBeVisible();
 
   // The list's bottom edge is on top of everything there: nothing clips or covers it.

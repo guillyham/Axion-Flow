@@ -1,6 +1,6 @@
 // The editor of one chain rule on the board's Automações › Tarefas seguintes, in the look of the
-// Eu › Automações builder (owner request 2026-12-03; spec §22): 1 Quando (the type whose creation
-// starts it), 2 Então (its follow-ups in order), "Em resumo", and the footer with Apagar,
+// Eu › Automações builder (owner request 2026-12-03; spec §22): 1 Quando (the type of the
+// tasks it is for), 2 Então (its follow-ups in order), "Em resumo", and the footer with Apagar,
 // "Alterações não salvas", Descartar and Salvar. Saving sends the board's whole list
 // (`savedRulesWith`), the others as they are saved.
 import type { TaskTypeResponse } from '@rr/shared';
@@ -36,7 +36,7 @@ export function ChainRuleForm({
   isDirty: boolean;
   isPending: boolean;
   invalidStepKey: string | null;
-  /** "Regra salva" after a save, until the next change. */
+  /** "Regra salva: 12 tarefas mudam com ela" after a save or a delete, until the next change. */
   savedText: string;
   error: string | null;
   onChange: (rule: RuleDraft) => void;

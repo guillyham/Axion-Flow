@@ -130,6 +130,13 @@ export const tasks = pgTable(
      * follows its main task's switch.
      */
     isChainEnabled: boolean('is_chain_enabled').notNull().default(true),
+    /**
+     * Whether this main task's chain follows its board's Tarefas seguintes rule for its type, so a
+     * rule saved later reaches it (owner, 2026-12-11: "same behavior" as Criar em outro quadro).
+     * False once the steps were changed on the task, came with it instead of from the rule, or its
+     * creator turned "Seguir a automação" off: the task then keeps its own (chain-rule-follow.ts).
+     */
+    followsBoardChainRule: boolean('follows_board_chain_rule').notNull().default(true),
     ...timestamps(),
   },
   (t) => [

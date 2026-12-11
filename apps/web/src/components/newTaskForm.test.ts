@@ -82,7 +82,7 @@ describe('emptyForm', () => {
       desiredDueAt: null,
       estimateText: '',
       isOngoing: false,
-      usesChainRule: false,
+      usesChainRule: true,
       followupDetails: {},
       tagIds: [],
       followerIds: [],
@@ -114,7 +114,7 @@ describe('formFromTask', () => {
       desiredDueAt: null,
       estimateText: '',
       isOngoing: false,
-      usesChainRule: false,
+      usesChainRule: true,
       followupDetails: {},
       tagIds: [],
       followerIds: [],
@@ -208,7 +208,7 @@ describe('createBody', () => {
     assigneeIds: ['user-ana'],
   };
 
-  it('sends no follow-ups, and does not ask for the board’s rule by default (spec §22)', () => {
+  it('sends no follow-ups, and asks for the board’s rule by default (spec §22)', () => {
     expect(createBody(filled, 7)).toEqual({
       boardId: 'board-1',
       title: 'Nova',
@@ -221,14 +221,14 @@ describe('createBody', () => {
       desiredDueAt: null,
       estimateMinutes: null,
       isOngoing: false,
-      applyChainRule: false,
+      applyChainRule: true,
       createdFromNumber: 7,
     });
   });
 
-  it('asks for the board’s rule when "Seguir a automação" is on', () => {
-    expect(createBody({ ...filled, usesChainRule: true }, undefined)).toMatchObject({
-      applyChainRule: true,
+  it('refuses the board’s rule when "Seguir a automação" is off', () => {
+    expect(createBody({ ...filled, usesChainRule: false }, undefined)).toMatchObject({
+      applyChainRule: false,
     });
   });
 

@@ -355,7 +355,6 @@ test('without Atribuir, the new task’s people are text, with nothing that open
   await theirs.getByRole('banner').getByRole('button', { name: 'Nova tarefa' }).click();
   const form = theirs.getByRole('dialog', { name: 'Nova tarefa' });
   await pickIn(form, 'Tipo', 'Implementação Web');
-  await form.getByRole('switch', { name: 'Seguir a automação' }).click();
   const steps = form.getByRole('list', { name: 'Passos' });
   await expect(steps.getByText('Ninguém ainda')).toHaveCount(2);
   await expect(steps.getByRole('button', { name: /^(Alocados|Quem faz)/ })).toHaveCount(0);
