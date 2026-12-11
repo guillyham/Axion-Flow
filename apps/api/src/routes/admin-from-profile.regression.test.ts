@@ -10,8 +10,10 @@
 // - Binding anyone to Administrador, or binding oneself to any profile, needs an administrator.
 // - Giving a profile a switch the actor does not hold, or changing the actor's own profile, needs
 //   an administrator.
+// - Giving someone, or a bot, a profile with a switch or a reach the actor does not hold needs an
+//   administrator too (permission-matrix.test.ts has every way of giving one).
 import { events, users, type Db } from '@rr/db';
-import type { PermissionKey, StoredEvent } from '@rr/shared';
+import { permissionKeyList, type PermissionKey, type StoredEvent } from '@rr/shared';
 import { asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { alignRolesOfEveryCompany } from '../maintenance/align-roles.js';
@@ -284,6 +286,25 @@ describe('Vincular perfis (people.bind_profiles)', () => {
       userIds: [other.id],
     });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
+  });
+
+  // Regression (docs/permissions.md P1, 2026-12-11): binding had no ceiling, so two people with
+  // Vincular perfis could each move the other to a profile with every switch.
+  test('two people with it cannot raise each other to a profile beyond their own', async () => {
+    const richest = await customProfile([...permissionKeyList]);
+    const first = await personWith(['people.bind_profiles']);
+    const second = await personWith(['people.bind_profiles']);
+
+    const fromProfiles = await call(first.cookie, 'PUT', `/permission-profiles/${richest}/people`, {
+      userIds: [second.person.id],
+    });
+    const fromUsers = await call(second.cookie, 'PATCH', `/users/${first.person.id}`, {
+      profileId: richest,
+    });
+
+    expect([fromProfiles.status, fromUsers.status]).toEqual([403, 403]);
+    expect((await storedPerson(second.person.id)).profileId).toBe(second.profileId);
+    expect((await storedPerson(first.person.id)).profileId).toBe(first.profileId);
   });
 
   test('a bot is bound to Administrador only by an administrator', async () => {

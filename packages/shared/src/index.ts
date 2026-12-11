@@ -648,6 +648,9 @@ export {
   SERVICE_PERMISSIONS,
   SETUP_ACCOUNT_PERMISSIONS,
   widestReach,
+  firstGrantBeyond,
+  holdsGrant,
+  INVITED_ROLES,
 } from './permissions.js';
 export type {
   BoardAction,

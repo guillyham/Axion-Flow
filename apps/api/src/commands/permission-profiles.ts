@@ -7,8 +7,9 @@
 // `people.manage_profiles`, and who may bind them `people.bind_profiles` (403). Those switches can
 // be delegated, so they never lead to Administrador (hardening 2026-12-07): only a company
 // administrator binds anyone to Administrador, binds themself to any profile, changes their own
-// profile, turns on a switch they do not hold themself, or gives one a wider reach than their own
-// (403, `reason: 'administrator_only'`).
+// profile, turns on a switch they do not hold themself, gives one a wider reach than their own, or
+// binds anyone (a bot too) to a profile that holds such a switch or reach (403, `reason:
+// 'administrator_only'`; the last three name the switch, `assertHoldsGrants`).
 import {
   assertCanSee,
   builtInProfileId,
@@ -23,10 +24,9 @@ import {
 import {
   AppError,
   bindProfilePeopleBody,
-  canSomewhere,
   createPermissionProfileBody,
+  holdsGrant,
   idInput,
-  isWithinReach,
   newId,
   NEW_PROFILE_GRANTS,
   permissionKeyList,
@@ -46,7 +46,13 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { revokeSessionsOf } from '../auth/session-revocation.js';
 import { defineCommand, type CommandContext, type CommandIO } from './bus.js';
-import { assertAdministrator, assertCan, isSetupAccount, permissionsOf } from './permissions.js';
+import {
+  assertAdministrator,
+  assertCan,
+  assertHoldsGrants,
+  isSetupAccount,
+  permissionsOf,
+} from './permissions.js';
 
 export type ProfileRow = typeof permissionProfiles.$inferSelect;
 
@@ -107,7 +113,7 @@ export function grantFields(grants: readonly Grant[]): {
     : { grants: keysOf(grants), reaches };
 }
 
-const isAdministratorProfile = (profile: ProfileRow) => profile.builtInRole === 'admin';
+const isAdministratorProfile = (profile: BindableProfile) => profile.builtInRole === 'admin';
 
 function locked(message: string): AppError {
   return new AppError('profile_locked', 422, undefined, message);
@@ -134,7 +140,7 @@ async function lockVisibleProfile(tx: Tx, actor: Actor, profileId: string): Prom
  * The switches a profile has on, in catalogue order, each with how far it reaches: a switch
  * stored without a reach is at its widest, and Administrador has every switch at its widest.
  */
-async function grantsOf(tx: Tx, profile: ProfileRow): Promise<Grant[]> {
+async function grantsOf(tx: Tx, profile: BindableProfile): Promise<Grant[]> {
   if (isAdministratorProfile(profile)) {
     return permissionKeyList.map((key) => ({ key, reach: widestReach(key) }));
   }
@@ -206,48 +212,49 @@ export async function profileForNewPerson(
 }
 
 /**
- * Throws `administrator_only` unless the actor may put `userIds` on `profile`: binding anyone to
- * Administrador, or oneself to any profile, is for an administrator only. Otherwise a delegated
- * "Vincular perfis" would reach Administrador, or a profile with more switches than one's own.
- * Asked whenever oneself is among the people sent, as the switches are, so the answer never
- * depends on the data.
+ * Throws `administrator_only` unless the actor may put `userIds` (none for someone, or a bot, about
+ * to be created) on `profile`. Binding anyone to Administrador, oneself to any profile, or anyone
+ * to a profile with a switch or a reach the actor does not hold (`assertHoldsGrants`) is for an
+ * administrator only. Otherwise a delegated "Vincular perfis" would reach Administrador, or two
+ * people with it would raise each other. Every way of giving a chosen profile asks this. Asked
+ * whenever oneself is among the people sent, and for people already on the profile, so the answer
+ * never depends on the data.
  */
 export async function assertMayBind(
   tx: Tx,
   actor: Actor,
-  profile: Pick<ProfileRow, 'builtInRole'>,
+  profile: BindableProfile,
   userIds: readonly string[],
 ): Promise<void> {
-  // The installer's admin exists to make the company's own administrator (initial-admin.ts).
-  if (profile.builtInRole === 'admin' && !(await isSetupAccount(tx, actor))) {
+  // The installer's admin exists to make the company's own administrator (initial-admin.ts), so
+  // no profile is beyond it, though it holds only the people switches itself.
+  const mayGiveAnyProfile = await isSetupAccount(tx, actor);
+  if (isAdministratorProfile(profile) && !mayGiveAnyProfile) {
     await assertAdministrator(tx, actor, 'Only an administrator binds people to Administrador');
   }
   const selfId = actor.kind === 'user' ? actor.userId?.toUpperCase() : undefined;
   if (selfId !== undefined && userIds.some((id) => id.toUpperCase() === selfId)) {
     await assertAdministrator(tx, actor, 'Only an administrator changes their own profile');
   }
-}
-
-/** Whether `holder` holds the switch of `grant` themself, at least as far as it reaches. */
-function mayGrant(holder: PermissionHolder, grant: Grant): boolean {
-  if (!canSomewhere(holder, grant.key)) return false;
-  if (grant.reach === null) return true;
-  const ownReach = reachOf(holder, grant.key);
-  return ownReach !== null && isWithinReach(grant.reach, ownReach, grant.key);
+  if (mayGiveAnyProfile) return;
+  await assertHoldsGrants(
+    tx,
+    actor,
+    await grantsOf(tx, profile),
+    'Only an administrator gives a profile with a switch, or a reach, beyond their own',
+  );
 }
 
 /**
  * Throws `administrator_only` unless the actor holds every switch in `grants` themself, each at
- * least as far as it reaches there: turning on a switch one does not have, or a reach wider than
- * one's own, is for an administrator only, or "Gerenciar perfis" alone would hand out every other
- * switch at every reach.
+ * least as far as it reaches there (`assertHoldsGrants`), or "Gerenciar perfis" alone would hand
+ * out every other switch at every reach.
  */
-async function assertMayGrant(tx: Tx, actor: Actor, grants: readonly Grant[]) {
-  const holder = await permissionsOf(tx, actor);
-  if (grants.every((grant) => mayGrant(holder, grant))) return;
-  await assertAdministrator(
+async function assertMayGrant(tx: Tx, actor: Actor, grants: readonly Grant[]): Promise<void> {
+  await assertHoldsGrants(
     tx,
     actor,
+    grants,
     'Only an administrator turns on a switch, or a reach, wider than their own',
   );
 }
@@ -283,7 +290,7 @@ async function startingGrants(
   }
   const holder = await permissionsOf(tx, actor);
   if (input.grants === undefined) {
-    return NEW_PROFILE_GRANTS.filter((grant) => mayGrant(holder, grant));
+    return NEW_PROFILE_GRANTS.filter((grant) => holdsGrant(holder, grant));
   }
   return grantsWithReaches(input.grants, input.reaches ?? {}, actorsOwnReach(holder));
 }
@@ -569,8 +576,8 @@ export async function bindToProfile(
  * Binds people to a profile ("Vincular pessoas"): each leaves the profile they had, since a person
  * has exactly one. Input: `{ profileId, userIds }`. A profile or person the actor cannot see →
  * `not_found`; moving the company's last active Administrador away → `last_administrator`;
- * Administrador, or oneself among the people, without being an administrator →
- * `administrator_only` (403). Emits one `user.profile_assigned` per person who changed (see
+ * Administrador, a profile beyond the actor's own switches or reaches, or oneself among the people,
+ * without being an administrator → `administrator_only` (403, `assertMayBind`). Emits one `user.profile_assigned` per person who changed (see
  * `bindToProfile`).
  */
 export const bindProfilePeople = defineCommand({

@@ -3,16 +3,17 @@
 // groups of permissions, and the bar that saves or discards the changes. With no profile yet the
 // switches still show, off and disabled, so the screen keeps its layout. Without "Gerenciar
 // perfis" the switches only read, and so does one's own profile for anyone but an administrator;
-// without "Vincular perfis" nobody can be bound here.
-import type { PermissionHolder } from '@rr/shared';
+// without "Vincular perfis" nobody can be bound here, nor, but by an administrator, to a profile that
+// goes beyond one's own (bindCeiling.ts): the header then says why.
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { initials } from '../components/AppShell.js';
 import { Lock } from '../components/icons.js';
 import { useCan } from '../permissions/can.js';
 import { meQuery } from '../queries.js';
 import { avatarColour } from '../task/people.js';
+import { bindLimitOf, useProfileBinder } from './bindCeiling.js';
 import { BindPeopleDialog } from './BindPeopleDialog.js';
 import { PERMISSION_GROUPS } from './catalogue.js';
 import { PermissionGroupBox } from './PermissionGroupBox.js';
@@ -22,9 +23,6 @@ import { useProfileWrites, type PermissionProfile } from './profiles.js';
 
 /** How many faces the header shows before the count. */
 const FACES = 5;
-
-/** Until `/auth/me` arrives nothing may be given. */
-const NOBODY: PermissionHolder = { isAdministrator: false, permissions: [], reaches: {} };
 
 export function ProfileEditor({
   profile,
@@ -40,14 +38,17 @@ export function ProfileEditor({
   const mayBind = useCan('people.bind_profiles');
   const [draft, setDraft] = useState<ProfileDraft>({});
   const [isBinding, setIsBinding] = useState(false);
-  const editor = useQuery(meQuery).data?.profile;
+  const editor = useProfileBinder();
+  const ownProfileId = useQuery(meQuery).data?.profile.id;
+  const bindLimitId = useId();
   const changes = profile === null ? 0 : changedKeys(profile, draft).length;
   const name = profile?.name ?? t('perfis.noneSelected');
   const people = profile?.people ?? [];
-  const isOwnProfile = editor !== undefined && editor.id === profile?.id;
+  const isOwnProfile = ownProfileId !== undefined && ownProfileId === profile?.id;
   const isLocked = profile === null || profile.isLocked;
   // Only an administrator changes their own profile, and theirs is the fixed one.
   const isReadOnly = isLocked || !mayManage || isOwnProfile;
+  const bindLimit = profile !== null && mayBind ? bindLimitOf(editor, profile) : null;
 
   const save = useMutation({
     mutationFn: async (saved: PermissionProfile) => {
@@ -75,6 +76,15 @@ export function ProfileEditor({
               {mayManage ? t('perfis.ownProfile') : t('perfis.readOnly')}
             </div>
           )}
+          {bindLimit && (
+            <div className="perfis-editor__read-only" id={bindLimitId}>
+              {bindLimit.kind === 'administrador'
+                ? t('perfis.bind.limitOfProfile.administrador')
+                : t('perfis.bind.limitOfProfile.beyond', {
+                    permission: t(`perfis.permissions.${bindLimit.permission}`),
+                  })}
+            </div>
+          )}
         </div>
         {/* Faces, "N pessoas" and Vincular pessoas on one line (user request 2026-11-29). */}
         <div className="perfis-editor__people">
@@ -99,7 +109,8 @@ export function ProfileEditor({
             type="button"
             className="button button--outline perfis-editor__bind"
             aria-haspopup="dialog"
-            disabled={profile === null || !mayBind}
+            aria-describedby={bindLimit ? bindLimitId : undefined}
+            disabled={profile === null || !mayBind || bindLimit !== null}
             onClick={() => setIsBinding(true)}
           >
             {t('perfis.bindPeople')}
@@ -113,7 +124,7 @@ export function ProfileEditor({
             group={group}
             profile={profile}
             draft={draft}
-            editor={editor ?? NOBODY}
+            editor={editor}
             isReadOnly={isReadOnly}
             onChange={setDraft}
           />

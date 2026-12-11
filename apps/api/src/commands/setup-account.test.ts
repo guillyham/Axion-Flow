@@ -123,6 +123,16 @@ describe('the setup account', () => {
     });
   });
 
+  test('gives any profile, though it holds only the people switches itself', async () => {
+    const created = await call(setupCookie, 'POST', '/users', {
+      username: 'gestora',
+      password: 'a senha da gestora',
+      name: 'Gestora',
+      role: 'manager',
+    });
+    expect(created.statusCode, created.body).toBe(201);
+  });
+
   // Regression (permissions review, 2026-12-10): the setup account is Administrador on paper only,
   // so it never counts as the administrator who remains.
   test('cannot leave itself as the only administrator: the company’s own one stays', async () => {

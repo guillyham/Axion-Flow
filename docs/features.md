@@ -221,8 +221,10 @@ The people switches can be given to anyone, and none of them leads to Administra
 
 - **Convidar pessoas** alone invites members and guests; another role needs **Vincular perfis**
   too, and only an administrator creates an administrator.
-- **Vincular perfis** binds other people to any profile but Administrador. Binding anyone to
-  Administrador, or oneself to any profile, is for administrators.
+- **Vincular perfis** binds other people, and new bots, to the profiles that hold nothing beyond the
+  person's own: no switch they lack, none that reaches further than theirs. The pickers show the
+  other profiles disabled, with the reason. Binding anyone to one of those or to Administrador, or
+  oneself to any profile, is for administrators.
 - **Gerenciar perfis** turns on only switches the person holds, and never changes their own
   profile. Anything more is for administrators.
 

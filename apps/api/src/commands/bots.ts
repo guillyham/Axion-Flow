@@ -94,7 +94,7 @@ export function createBot(secretsKey: string | null) {
           )[0]
         : await defaultReadOnlyProfile(tx, ctx.actor, ctx.now, io.emit);
       if (!profile) throw new AppError('not_found', 404);
-      // A bot on Administrador acts as one, and its creator gets its credentials.
+      // A bot reads all its profile allows, and its creator gets its credentials.
       await assertMayBind(tx, ctx.actor, profile, []);
       const id = newId();
       const fields = {

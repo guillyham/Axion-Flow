@@ -177,6 +177,13 @@ export const SETUP_ACCOUNT_PERMISSIONS: readonly PermissionKey[] = [
 ];
 
 /**
+ * The roles "Convidar pessoas" gives on its own, each with its built-in profile, whatever the
+ * person inviting holds. Any other role is a choice of profile, so it also needs "Vincular perfis"
+ * and stops at that person's own switches.
+ */
+export const INVITED_ROLES: readonly BuiltInRole[] = ['member', 'guest'];
+
+/**
  * The board switches the board's own screens and Quadros' cards ask about
  * (`allowedBoardActions`): its settings, stages, members and rules, and deleting it. Whether
  * someone has them on a board comes from their profile only (`can`, at "os que administra" or
@@ -307,7 +314,7 @@ export function canSomewhere(holder: PermissionHolder, key: PermissionKey): bool
   return holder.isAdministrator || holder.permissions.includes(key);
 }
 
-/** Whether `reach` is no wider than `ceiling` for `key` (the Gerenciar perfis ceiling). */
+/** Whether `reach` is no wider than `ceiling` for `key` (`firstGrantBeyond` asks it). */
 export function isWithinReach(
   reach: PermissionReach,
   ceiling: PermissionReach,
@@ -317,6 +324,25 @@ export function isWithinReach(
   const reachIndex = offered.indexOf(reach);
   const ceilingIndex = offered.indexOf(ceiling);
   return reachIndex !== -1 && ceilingIndex !== -1 && reachIndex <= ceilingIndex;
+}
+
+/** Whether the holder has the switch of `grant` themself, at least as far as it reaches. */
+export function holdsGrant(holder: PermissionHolder, grant: Grant): boolean {
+  if (!canSomewhere(holder, grant.key)) return false;
+  const ownReach = reachOf(holder, grant.key);
+  // Stored without a reach, a switch reaches its widest; with neither, it has no reaches at all.
+  const givenReach = grant.reach ?? widestReach(grant.key);
+  if (ownReach === null || givenReach === null) return true;
+  return isWithinReach(givenReach, ownReach, grant.key);
+}
+
+/**
+ * The ceiling of Gerenciar perfis and Vincular perfis (docs/permissions.md): the first of `grants`
+ * the holder does not have themself that far, or null when they may give them all. Administrador
+ * has everything at its widest, so nothing is beyond it.
+ */
+export function firstGrantBeyond(holder: PermissionHolder, grants: readonly Grant[]): Grant | null {
+  return grants.find((grant) => !holdsGrant(holder, grant)) ?? null;
 }
 
 /** Whether the holder may take the action `key`, on `target` when given. */

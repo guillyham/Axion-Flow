@@ -132,7 +132,8 @@ async function writeFields(
 
 /**
  * Binds the person to one of the company's profiles, as Vincular pessoas does, by the same rules:
- * Administrador, or the actor's own profile, only by an administrator (`assertMayBind`).
+ * Administrador, one beyond the actor's own switches, or the actor's own profile, only by an
+ * administrator (`assertMayBind`).
  */
 async function assignProfile(
   tx: Tx,

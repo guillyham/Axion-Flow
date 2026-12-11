@@ -7,7 +7,8 @@
 //
 // Name, username, email, teams and the time zone need `people.edit` reaching the person; Jornada,
 // the time off and the holidays that or `lists.schedules_and_calendar`; the profile needs
-// `people.bind_profiles` (settings/permissions.ts `rightsOnPerson`). One Salvar saves them all;
+// `people.bind_profiles` (settings/permissions.ts `rightsOnPerson`), and those beyond one's own show
+// disabled (perfis/bindCeiling.ts). One Salvar saves them all;
 // Cancelar, "← Usuários" or Esc go back to the list without saving. Under the form, administrators
 // get Acesso (PersonAccessSection.tsx): Redefinir senha and Encerrar sessões, which act at once. A
 // cell of the Usuários table opens it at its part (`openAt`, owner 2026-12-09): Perfil, Jornada or
@@ -17,7 +18,8 @@ import { useQuery, type QueryFilters } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
-import { SelectField, type SelectChoice } from '../components/SelectField.js';
+import { SelectField } from '../components/SelectField.js';
+import { bindLimitOf, profileChoice, type ProfileBinder } from '../perfis/bindCeiling.js';
 import { ProfileFields } from '../profile/ProfileFields.js';
 import { profileFieldChanges, profileFieldsDraftOf } from '../profile/profileForm.js';
 import { keys, myProfileQuery } from '../queries.js';
@@ -45,6 +47,7 @@ export function PersonEditor({
   person,
   teams,
   profiles,
+  binder,
   mayEdit,
   mayEditCalendar,
   mayBind,
@@ -58,6 +61,8 @@ export function PersonEditor({
   person: UserResponse;
   teams: readonly TeamResponse[];
   profiles: readonly PermissionProfileResponse[];
+  /** The person editing: the profiles they may give are those within their own. */
+  binder: ProfileBinder;
   mayEdit: boolean;
   /** Jornada, Férias e folgas and personal holidays. */
   mayEditCalendar: boolean;
@@ -111,10 +116,14 @@ export function PersonEditor({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const remove = useListSave(() => api.deleteSetupAccount(person.id), PEOPLE_REFRESH);
   const set = (fields: Partial<PersonDraft>) => setDraft({ ...draft, ...fields });
-  const profileChoices: SelectChoice[] = profiles.map((profile) => ({
-    value: profile.id,
-    label: profile.name,
-  }));
+  // The profile the person has now can always be chosen back: it changes nothing.
+  const profileChoices = profiles.map((profile) =>
+    profileChoice(
+      t,
+      profile,
+      profile.id === person.profileId ? null : bindLimitOf(binder, profile),
+    ),
+  );
   const canSave =
     (hasPersonChanges || week.changedDays !== null) &&
     !week.hasProblems &&

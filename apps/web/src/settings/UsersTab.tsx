@@ -16,6 +16,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SelectField, type SelectChoice } from '../components/SelectField.js';
+import { useProfileBinder } from '../perfis/bindCeiling.js';
 import { useCan } from '../permissions/can.js';
 import { meQuery, permissionProfilesQuery, teamsQuery, usersQuery } from '../queries.js';
 import { PlusSmall } from '../components/icons.js';
@@ -60,6 +61,7 @@ export function UsersTab() {
   // Only for those who manage or bind profiles (404 for everybody else): then no profile names.
   const profilesQuery = useQuery(permissionProfilesQuery);
   const profiles = profilesQuery.data ?? NO_PROFILES;
+  const binder = useProfileBinder();
   const mayInvite = useCan('people.invite');
   const mayBind = useCan('people.bind_profiles');
   const maySeeProfiles = useCan('people.manage_profiles') || mayBind;
@@ -148,6 +150,7 @@ export function UsersTab() {
           openAt={view.kind === 'person' ? view.openAt : undefined}
           teams={teams.data}
           profiles={profiles}
+          binder={binder}
           mayEdit={openRights.mayEdit}
           mayEditCalendar={openRights.mayEditCalendar}
           mayBind={openRights.mayBind}
@@ -172,6 +175,7 @@ export function UsersTab() {
         <NewPersonEditor
           teams={teams.data}
           profiles={mayBind ? profiles : []}
+          binder={binder}
           mayEdit={newRights.mayEdit}
           mayEditCalendar={newRights.mayEditCalendar}
           onBack={backToList}

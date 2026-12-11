@@ -80,6 +80,7 @@ export type PersonRights = {
    * calendário (apps/api/src/commands/calendar-access.ts).
    */
   mayEditCalendar: boolean;
+  /** Their profile: Vincular perfis, and one's own only for an administrator. */
   mayBind: boolean;
   mayDeactivate: boolean;
 };
@@ -93,7 +94,7 @@ export function rightsOnPerson(
   return {
     mayEdit,
     mayEditCalendar: mayEdit || can(me, 'lists.schedules_and_calendar'),
-    mayBind: can(me, 'people.bind_profiles'),
+    mayBind: can(me, 'people.bind_profiles') && (me.profile.isAdministrator || personId !== me.id),
     mayDeactivate: canOnPerson(me, 'people.deactivate', personId, teams),
   };
 }

@@ -27,6 +27,7 @@ beforeEach(async () => {
         <NewPersonEditor
           teams={[]}
           profiles={[]}
+          binder={{ isAdministrator: true, isSetupAccount: false, permissions: [], reaches: {} }}
           mayEdit={false}
           mayEditCalendar={false}
           onBack={() => {}}

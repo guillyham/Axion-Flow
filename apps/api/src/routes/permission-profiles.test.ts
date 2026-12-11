@@ -436,7 +436,11 @@ describe('editing', () => {
       reaches: { 'tasks.delete': 'all' },
     });
     expect(wider.status).toBe(403);
-    expect(wider.body.error.details).toEqual({ reason: 'administrator_only' });
+    expect(wider.body.error.details).toEqual({
+      reason: 'administrator_only',
+      permission: 'tasks.delete',
+      reach: 'team',
+    });
 
     const asWide = await patchAs(cookie, target.id, {
       grants: ['lists.tags', 'tasks.delete'],

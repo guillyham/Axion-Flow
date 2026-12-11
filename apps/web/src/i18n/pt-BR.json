@@ -2352,7 +2352,15 @@
       "current": "hoje: {{name}}",
       "confirm_zero": "Vincular",
       "confirm_one": "Vincular {{count}} pessoa",
-      "confirm_other": "Vincular {{count}} pessoas"
+      "confirm_other": "Vincular {{count}} pessoas",
+      "limit": {
+        "administrador": "só um administrador",
+        "beyond": "além do seu perfil"
+      },
+      "limitOfProfile": {
+        "administrador": "Só um administrador vincula pessoas a este perfil.",
+        "beyond": "Este perfil vai além do seu em \"{{permission}}\": só um administrador vincula pessoas a ele."
+      }
     },
     "errors": {
       "conflict": "Já existe um perfil com esse nome.",
