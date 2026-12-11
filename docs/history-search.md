@@ -124,7 +124,7 @@ Embeddings run on the server CPU through Transformers.js, using the pinned q8
 `Xenova/multilingual-e5-small` model (MIT, 384 dimensions), with E5's query/passage prefixes.
 Model files download from Hugging Face once; task and question text never go to an inference API.
 `RR_MODELS_DIR` selects the cache (`pnpm dev` uses the repository's `.data/models`; Compose shares
-the `rr-models` volume between API and worker). The cache is about **129 MiB**.
+the `rr-models` volume between `questions`, `api` and `worker`). The cache is about **129 MiB**.
 `RR_MODELS_OFFLINE=true` forbids further downloads once cached. No model is loaded in the browser.
 The runtime's unused Sharp image import is replaced by the fail-closed MIT adapter in
 `vendor/text-only-sharp`; image pipelines are intentionally unsupported.

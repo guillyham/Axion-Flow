@@ -74,7 +74,7 @@ const dockerfiles = {
   web: readFileSync(new URL('apps/web/Dockerfile', root), 'utf8'),
 };
 
-const APP_SERVICES = ['migrate', 'api', 'worker', 'web'] as const;
+const APP_SERVICES = ['migrate', 'api', 'questions', 'worker', 'web'] as const;
 const EVERY_SERVICE = ['postgres', ...APP_SERVICES] as const;
 const DIGEST = /@sha256:[0-9a-f]{64}$/;
 
@@ -126,6 +126,12 @@ describe('environment and secrets', () => {
     expect(worker).toContain('RR_SECRETS_KEY');
     expect(worker).not.toContain('REPORT_READER_DATABASE_URL');
 
+    // Questions only read: nothing to encrypt, no files, no custom reports.
+    const questions = environmentOf('questions');
+    expect(questions).toContain('DATABASE_URL');
+    for (const secret of ['RR_SECRETS_KEY', 'REPORT_READER_DATABASE_URL', 'RR_FILES_DIR'])
+      expect(questions, `questions: ${secret}`).not.toContain(secret);
+
     // The migrator applies the schema: no session, encryption or reporting secrets.
     const migrate = environmentOf('migrate');
     expect(migrate).toContain('DATABASE_URL');
@@ -141,7 +147,7 @@ describe('environment and secrets', () => {
     expect(migrator).toContain('src/migrate-deployment.ts');
     expect(migrator).toContain('RR_TRIAL_BOOTSTRAP: ${RR_TRIAL_BOOTSTRAP:-false}');
     expect(migrator).toContain('RR_TRIAL_ADMIN_PASSWORD: ${RR_TRIAL_ADMIN_PASSWORD:-}');
-    for (const name of ['postgres', 'api', 'worker', 'web'])
+    for (const name of ['postgres', 'api', 'questions', 'worker', 'web'])
       expect(environmentOf(name), name).not.toContain('RR_TRIAL_ADMIN_PASSWORD');
   });
 });
@@ -163,7 +169,7 @@ describe('network exposure', () => {
   test('the plain-HTTP web port listens on loopback unless the operator says otherwise', () => {
     expect(service('web')).toContain("- '${WEB_BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-8080}:8080'");
     expect(composeKeys).not.toMatch(/WEB_BIND_ADDRESS:-0\.0\.0\.0/);
-    for (const name of ['postgres', 'migrate', 'api', 'worker'])
+    for (const name of ['postgres', 'migrate', 'api', 'questions', 'worker'])
       expect(service(name), name).not.toMatch(/\n {4}ports:/);
   });
 });
@@ -176,9 +182,20 @@ describe('container hardening', () => {
     expect(block).toMatch(/\n {4}pids_limit: \d+\n/);
   });
 
-  test('the app containers leave PostgreSQL and the system room on a 4 GB VM', () => {
-    const running = memoryLimitOf('api') + memoryLimitOf('worker') + memoryLimitOf('web');
-    expect(running).toBeLessThanOrEqual(2.5 * 1024);
+  test('the app containers leave PostgreSQL and the system room on a 6 GB VM', () => {
+    const running = ['api', 'questions', 'worker', 'web'].map(memoryLimitOf);
+    expect(running.reduce((sum, limit) => sum + limit, 0)).toBeLessThanOrEqual(3.5 * 1024);
+  });
+
+  // Owner, 2026-12-11: "a user asking questions CANNOT impact the other users experience".
+  test('questions run in a container of their own, last in line for the processors', () => {
+    expect(service('api')).toMatch(/\n\s+RR_QUESTIONS_URL: http:\/\/questions:3000\n/);
+    const questions = service('questions');
+    expect(questions).toContain('src/questions/server.ts');
+    expect(questions).toMatch(/image: rr-api\n\s+pull_policy: never\n/);
+    expect(Number(/\n {4}cpu_shares: (\d+)\n/.exec(questions)?.[1])).toBeLessThan(1024);
+    // The app starts and goes on without it.
+    expect(service('api')).not.toMatch(/depends_on:[\s\S]*questions:/);
   });
 
   test.each(EVERY_SERVICE)('%s rotates its logs', (name) => {
@@ -359,11 +376,11 @@ describe('bundled PostgreSQL', () => {
     expect(bundledEnvironment('migrate')).toContain(
       'DATABASE_URL: postgresql://rr_migrator:${RR_DB_MIGRATOR_PASSWORD:?',
     );
-    for (const name of ['api', 'worker'])
+    for (const name of ['api', 'questions', 'worker'])
       expect(bundledEnvironment(name), name).toContain(
         'DATABASE_URL: postgresql://rr:${RR_DB_APP_PASSWORD:?',
       );
-    for (const name of ['migrate', 'api', 'worker'])
+    for (const name of ['migrate', 'api', 'questions', 'worker'])
       expect(bundledEnvironment(name), name).toMatch(
         /DATABASE_URL: postgresql:\/\/[^\n@]+@db:5432\/rr\n/,
       );
@@ -373,7 +390,7 @@ describe('bundled PostgreSQL', () => {
     const migrate = bundledEnvironment('migrate');
     expect(migrate).toContain("RR_TRIAL_BOOTSTRAP: 'false'");
     expect(migrate).toContain("RR_TRIAL_ADMIN_PASSWORD: ''");
-    for (const name of ['migrate', 'api', 'worker'])
+    for (const name of ['migrate', 'api', 'questions', 'worker'])
       expect(bundledEnvironment(name), name).toContain('NODE_ENV: production');
     expect(bundled).not.toContain('trial-admin');
     // The database's own scripts make roles, never a person or a company.
@@ -396,7 +413,7 @@ describe('bundled PostgreSQL', () => {
     expect(grants).toContain('--single-transaction');
     expect(grants).toContain('PGUSER: rr_migrator');
     expect(grants).toMatch(/migrate:\n\s+condition: service_completed_successfully/);
-    for (const name of ['api', 'worker'])
+    for (const name of ['api', 'questions', 'worker'])
       expect(bundledService(name), name).toMatch(
         /db-grants:\n\s+condition: service_completed_successfully/,
       );
@@ -441,7 +458,7 @@ describe('bundled PostgreSQL', () => {
     );
   });
 
-  test('PostgreSQL is tuned for 4 GB shared with the app', () => {
+  test('PostgreSQL is tuned for a small server shared with the app', () => {
     expect(serverSetting('shared_buffers')).toBe('1GB');
     const workMem = Number(/^(\d+)MB$/.exec(serverSetting('work_mem'))![1]);
     expect(workMem).toBeGreaterThanOrEqual(8);
@@ -451,16 +468,16 @@ describe('bundled PostgreSQL', () => {
     expect(runningMemoryLimit('db')).toBeGreaterThanOrEqual(1024 + 512);
   });
 
-  test('memory limits keep the database, api, worker and nginx from starving each other', () => {
+  test('memory limits keep the database, api, questions, worker and nginx from starving each other', () => {
     for (const name of ['db', 'db-grants']) {
       const block = bundledService(name);
       expect(block, name).toMatch(/\n {4}mem_limit: \d+[mg]\n/);
       expect(block, name).toMatch(/\n {4}cpus: '?\d+(\.\d+)?'?\n/);
       expect(block, name).toMatch(/\n {4}pids_limit: \d+\n/);
     }
-    const running = ['db', 'api', 'worker', 'web', 'caddy'].map(runningMemoryLimit);
-    // At least 512 MB of the 4 GB stay with the kernel, Docker, the HTTPS proxy and SSH.
-    expect(running.reduce((sum, limit) => sum + limit, 0)).toBeLessThanOrEqual(4096 - 512);
+    const running = ['db', 'api', 'questions', 'worker', 'web', 'caddy'].map(runningMemoryLimit);
+    // At least 1.5 GB of the 6 GB stay with the kernel, Docker, SSH and the building of versions.
+    expect(running.reduce((sum, limit) => sum + limit, 0)).toBeLessThanOrEqual(6144 - 1536);
   });
 
   test('the worker keeps the memory docker-compose.yml gives it for indexing with the search model', () => {

@@ -115,7 +115,7 @@ go on without a backup unless `--skip-backup` says so. Restoring is by hand, on 
 
 ## 1. What you need
 
-- A Linux server (Ubuntu 24.04 LTS or similar) with 2 CPUs, 4 GB RAM, and disk for the database
+- A Linux server (Ubuntu 24.04 LTS or similar) with 2 CPUs, 6 GB RAM (4 GB is the least), and disk for the database
   plus attachments (up to 25 MB each).
 - Docker Engine with the compose plugin (`docker compose version`), and `git`.
 - A domain name pointing at the server, for HTTPS; ports 80 and 443 open.
@@ -212,9 +212,10 @@ it succeeded, and `web` once the API is healthy. When something does not start,
 major version, a non-UTF8 database, a missing variable. `curl http://localhost:8080/healthz`
 answers once nginx is up.
 
-The containers are sized for 2 CPUs and 4 GB with PostgreSQL on the same machine: `api` and
-`worker` may use 1 GB each, `web` 256 MB, which leaves PostgreSQL and the system the rest. On a
-bigger server, raise `mem_limit` and `cpus` in `docker-compose.yml`. A container that reaches its
+The containers are sized for 2 CPUs and 6 GB with PostgreSQL on the same machine: `api`,
+`questions` and `worker` may use 1 GB each, `web` 256 MB, which leaves PostgreSQL and the system
+the rest. With 4 GB everything starts, but a busy moment can run the server short. On a bigger
+server, raise `mem_limit` and `cpus` in `docker-compose.yml`. A container that reaches its
 limit is restarted, and `docker compose ps` shows it. The app containers run read-only, without
 Linux capabilities, and each gets only the secrets it uses; their logs are rotated at 5 × 10 MB.
 The base images are pinned by digest, so `docker compose up --build` always builds from the same
@@ -465,9 +466,28 @@ for the same path and time means the network, not the server.
 
 Lines hold paths and user ids, never searches, bodies or the values of a query.
 
+## Questions run apart
+
+Perguntar reads the whole history and runs the search model, so it has a container of its own,
+`questions`: however many people ask, boards, tasks and saves keep the API's time and its database
+connections.
+
+- The API checks the login and passes the question on (`RR_QUESTIONS_URL`); `questions` checks the
+  login again and answers. It also turns the search box's words into the vector that finds tasks by
+  meaning. Nothing else calls it, and it publishes no port.
+- One question runs at a time, on one database connection, and people take turns. The others wait,
+  at most 30 of them, 3 of one person's and 30 s each; past that the person reads "Muitas perguntas
+  agora". A single search is stopped after 10 s. Closing the assistant takes a waiting question out
+  of the line.
+- The container may use one processor and is last in line for them when the server is busy.
+- With `questions` stopped, everything else works: the assistant says it is not answering, and
+  searches go by words alone. `docker compose logs questions` says why.
+
+Without `RR_QUESTIONS_URL` (development), the API answers questions itself, also one at a time.
+
 ## First-deployment checklist
 
-- [ ] `docker compose ps`: `migrate` exited 0; `api`, `worker` and `web` are up and healthy.
+- [ ] `docker compose ps`: `migrate` exited 0; `api`, `questions`, `worker` and `web` are up and healthy.
 - [ ] Log in over HTTPS; the session survives a reload.
 - [ ] `curl -sI https://tasks.example.com` shows `Strict-Transport-Security` and
       `Content-Security-Policy`, and no nginx version in `Server`.
@@ -515,7 +535,7 @@ What it does differently:
   SSH tunnel, which SSH encrypts. If the database ever moves to another machine, use the external
   install with TLS instead.
 - **Memory limits for every container**, so the database, the api, the worker and nginx cannot
-  starve each other on 4 GB ([below](#memory-and-connections)).
+  starve each other on a small server ([below](#memory-and-connections)).
 
 ### `.env` for the bundled PostgreSQL
 
@@ -587,18 +607,19 @@ HTTPS in front is [section 5](#5-https-in-front), unchanged, or Caddy in Compose
 
 ### Memory and connections
 
-The limits, for 2 CPUs and 4 GB with everything on the server:
+The limits, for 2 CPUs and 6 GB with everything on the server:
 
 | Container           | Memory  | Why                                                                                                   |
 | ------------------- | ------- | ----------------------------------------------------------------------------------------------------- |
 | `db`                | 1.5 GB  | 1 GB of shared buffers, plus up to 50 connections, maintenance and autovacuum memory                  |
-| `api`               | 768 MB  | Node and the local search model (about 130 MB of weights) for search questions                        |
+| `api`               | 768 MB  | Node; exports and imports take the most                                                               |
+| `questions`         | 1 GB    | Node and the local search model (about 130 MB of weights), for Perguntar and the search box           |
 | `worker`            | 1 GB    | the same model, indexing tasks: at 768 MB an import's indexing held up notifications for minutes      |
 | `web`               | 128 MB  | nginx serving the built files: tens of MB in use                                                      |
 | `caddy`             | 96 MB   | HTTPS in front, when `install.sh` adds it: tens of MB in use                                          |
 | `migrate`           | 512 MB  | runs only before the app starts                                                                       |
 | `db-grants`         | 64 MB   | `psql`, for a second, before the app starts                                                           |
-| **left for Linux**  | ~500 MB | 4 GB minus the first five: the kernel, Docker, SSH, the nightly backup                                  |
+| **left for Linux**  | ~1.5 GB | 6 GB minus the first six: the kernel, Docker, SSH, the nightly backup, building new versions          |
 
 PostgreSQL's settings, on the `db` command line in `docker-compose.bundled-postgres.yml`:
 
@@ -610,8 +631,8 @@ PostgreSQL's settings, on the `db` command line in `docker-compose.bundled-postg
   would use.
 - `work_mem=12MB`: memory per sort or hash, so one query may use a few of these; 12 MB keeps
   many connections inside the limit. The spreadsheet reader gets 16 MB through its own role.
-- `max_connections=50`: the api uses up to 8 connections plus 4 for custom reports, the worker
-  8, spreadsheets 10 (the reader's own limit), backups and maintenance a few: about 35 at the
+- `max_connections=50`: the api uses up to 8 connections plus 4 for custom reports, questions 3, the worker
+  8, spreadsheets 10 (the reader's own limit), backups and maintenance a few: about 38 at the
   busiest. Each allowed connection costs memory, so not the default 100.
 - `maintenance_work_mem=128MB` and `autovacuum_work_mem=64MB`: index builds and vacuum, without
   letting each autovacuum worker take 128 MB.
