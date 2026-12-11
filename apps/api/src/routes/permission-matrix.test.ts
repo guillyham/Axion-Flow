@@ -7,8 +7,8 @@
 // A switch over a whole screen that is hidden without it (Relatórios › Personalizados, Webhooks)
 // answers 404, not 403: what the person cannot see does not exist for them (spec §11).
 //
-// Switches with no action of their own yet have no row (docs/permissions.md lists them); a row
-// joins here with the feature.
+// Every switch of the catalogue has one row, and every reach of every switch that has reaches has
+// one too (the last block): a new switch or reach fails the coverage tests until its row joins.
 import { taskTypes } from '@rr/db';
 import {
   newId,
@@ -216,6 +216,15 @@ const rows: {
     action: async () => ({ method: 'DELETE', path: `/tasks/${await adminTask()}` }),
   },
   {
+    // Atribuir: whoever is put on someone else's task (the reaches are tried further down).
+    permission: 'tasks.assign',
+    action: async () => ({
+      method: 'PATCH',
+      path: `/tasks/${await adminTask()}`,
+      payload: { assigneeIds: [teammate.id] },
+    }),
+  },
+  {
     permission: 'tasks.reopen',
     action: async () => ({
       method: 'POST',
@@ -365,6 +374,18 @@ const rows: {
       payload: { name: unique('Cliente') },
     }),
   },
+  {
+    // A holiday of the whole company: this switch alone, not Editar pessoas.
+    permission: 'lists.schedules_and_calendar',
+    action: async () => ({
+      method: 'POST',
+      path: '/holidays',
+      payload: {
+        name: unique('Feriado'),
+        holidayOn: new Date(Date.UTC(2040, 0, 1 + sequence)).toISOString().slice(0, 10),
+      },
+    }),
+  },
 ];
 
 /**
@@ -414,6 +435,7 @@ test('every guarded switch has one row, and every row is a switch of the catalog
   const permissions = rows.map((row) => row.permission);
   expect(new Set(permissions).size).toBe(permissions.length);
   for (const permission of permissions) expect(permissionKeyList).toContain(permission);
+  expect(permissionKeyList.filter((permission) => !permissions.includes(permission))).toEqual([]);
 });
 
 test('every reach of every switch that has reaches has one row', () => {
