@@ -1,11 +1,12 @@
 // The top bar's sections on the left, as the Fluxo prototype draws them (board.dc.html, l-dark.html):
 // Quadros, Empresa ▾ (a menu of the company-wide sections), Equipes and Eu. The section of the
-// current screen reads as current. Empresa only lists sections with a working screen;
+// current screen reads as current. Empresa only lists sections whose screen the person may open;
 // Configurações is accessed through the separate top-bar gear.
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EMPRESA_SECTIONS, empresaSectionPath, type EmpresaSection } from '../pending/top-bar.js';
+import { empresaSectionPath, empresaSectionsFor, type EmpresaSection } from '../pending/top-bar.js';
+import { useMay } from '../permissions/can.js';
 import { ChevronDown } from './icons.js';
 import { moveFocusWithArrows } from './PopoverMenu.js';
 import { useDismiss } from './useDismiss.js';
@@ -68,6 +69,7 @@ function EmpresaItem({ section, onChosen }: { section: EmpresaSection; onChosen:
 
 function EmpresaMenu({ isCurrent }: { isCurrent: boolean }) {
   const { t } = useTranslation();
+  const sections = empresaSectionsFor(useMay());
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   // Fixed to the screen and over the top bar's second row, where a narrow window wraps the search.
@@ -114,7 +116,7 @@ function EmpresaMenu({ isCurrent }: { isCurrent: boolean }) {
           aria-label={t('nav.empresa.label')}
           onKeyDown={moveFocusWithArrows}
         >
-          {EMPRESA_SECTIONS.map((section) => (
+          {sections.map((section) => (
             <EmpresaItem key={section} section={section} onChosen={() => setOpen(false)} />
           ))}
         </div>

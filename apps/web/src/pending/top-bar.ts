@@ -6,6 +6,8 @@
 // Until then every function answers what an empty company has: timers stopped. Nothing here is
 // sample data, and nothing is written to the database.
 
+import type { PermissionKey } from '@rr/shared';
+
 /* ---------- The Empresa menu ---------- */
 
 /** The company-wide sections under Empresa; API documentation stays last. */
@@ -29,4 +31,20 @@ export function empresaSectionPath(section: EmpresaSection): string | null {
   if (section === 'reports') return '/relatorios';
   if (section === 'apiWiki') return '/empresa/api';
   return null;
+}
+
+/** The permissions that open a section, any one of them. A section not here opens for everyone. */
+const SECTION_PERMISSIONS: Partial<Record<EmpresaSection, readonly PermissionKey[]>> = {
+  reports: ['reports.company', 'reports.custom'],
+};
+
+/**
+ * The sections this person finds under Empresa, in order: those with a screen they may open. One
+ * that would only answer that their profile does not allow it is not offered (owner, 2026-12-11).
+ */
+export function empresaSectionsFor(may: (permission: PermissionKey) => boolean): EmpresaSection[] {
+  return EMPRESA_SECTIONS.filter(
+    (section) =>
+      empresaSectionPath(section) !== null && (SECTION_PERMISSIONS[section]?.some(may) ?? true),
+  );
 }

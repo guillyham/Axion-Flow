@@ -19,7 +19,9 @@ async function openBoard(page: Page): Promise<void> {
   await expect(page.getByRole('region', { name: 'Backlog' })).toBeVisible();
 }
 
-const EMPRESA_SECTIONS = ['Projetos', 'Tarefas', 'Clientes', 'Relatórios', 'API'];
+// A Membro's: without Relatórios or Relatórios SQL in the profile, Relatórios is not offered
+// (owner, 2026-12-11; an administrator's list is in empresa-coming-soon.regression.spec.ts).
+const EMPRESA_SECTIONS = ['Projetos', 'Tarefas', 'Clientes', 'API'];
 
 test('Empresa opens its sections from the keyboard, and Esc gives focus back', async ({
   browser,
