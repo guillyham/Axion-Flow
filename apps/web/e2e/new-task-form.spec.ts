@@ -304,7 +304,7 @@ test('without the automation the task is created alone; another board’s rule o
   expect((await taskTitled(page, 'Sem seguir o fluxo')).chain.followups).toEqual([]);
 });
 
-test('Criar tarefa without a project is refused, with the reason beside the project chip', async ({
+test('Criar tarefa without a project is refused, with the reason under the project field', async ({
   page,
 }) => {
   await logIn(page, seed.userA);
@@ -312,9 +312,10 @@ test('Criar tarefa without a project is refused, with the reason beside the proj
   const title = form.getByRole('textbox', { name: 'Título da tarefa' });
   await title.fill('Ainda sem projeto');
   await chooseType(form, 'Revisar o código');
-  const chip = pickerField(form, 'Projeto');
-  await expect(chip).toHaveText('Escolha o projeto');
-  await expect(chip).toHaveAttribute('data-empty', 'true');
+  const field = pickerField(form, 'Projeto');
+  await expect(field).toHaveText('Escolha o projeto');
+  await expect(field).toHaveAttribute('data-empty', 'true');
+  await expect(field).toHaveCSS('border-top-style', 'dashed');
 
   await form.getByRole('button', { name: 'Criar tarefa' }).click();
   await title.press('Control+Enter');
@@ -322,9 +323,15 @@ test('Criar tarefa without a project is refused, with the reason beside the proj
   const reason = form.getByRole('alert').filter({ hasText: 'Escolha o projeto da tarefa' });
   await expect(reason).toHaveText('Escolha o projeto da tarefa para criá-la.');
   await expect(form).toBeVisible();
-  const box = (await chip.boundingBox())!;
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  // Right under the field and no wider, and the other fields stay where they were.
+  const box = (await field.boundingBox())!;
   const reasonBox = (await reason.boundingBox())!;
-  expect(Math.abs(reasonBox.y + reasonBox.height / 2 - (box.y + box.height / 2))).toBeLessThan(4);
+  expect(reasonBox.x).toBeCloseTo(box.x, 0);
+  expect(reasonBox.width).toBeCloseTo(box.width, 0);
+  expect(reasonBox.y).toBeGreaterThanOrEqual(box.y + box.height);
+  expect(reasonBox.y - (box.y + box.height)).toBeLessThan(8);
+  expect((await pickerField(form, 'Tipo').boundingBox())!.y).toBeCloseTo(box.y, 0);
   await page.screenshot({ path: screenshot('project-required') });
 
   await pickIn(form, 'Projeto', seed.project.name);
@@ -587,8 +594,9 @@ test('step 1 names its dates and keeps Contínua beside the hours', async ({ pag
   ).toBeLessThan(6);
 });
 
-// The owner's sketch (2026-12-04): Tipo "no projeto" Projeto read on the header's line, after
-// "Nova tarefa em quadro / etapa"; the line under the title keeps Tag and Seguidor.
+// The owner's sketch (2026-12-04): Tipo and Projeto on the header's line, after the board and
+// column; the line under the title keeps Tag and Seguidor. new-task-header.spec.ts checks how the
+// line holds at each width.
 test('the type and the project sit on the header line, after the board and column', async ({
   page,
 }) => {
@@ -598,7 +606,6 @@ test('the type and the project sit on the header line, after the board and colum
   const header = form.locator('.new-task__head');
   await expect(header.getByRole('combobox', { name: /^Tipo/ })).toBeVisible();
   await expect(header.getByRole('combobox', { name: /^Projeto/ })).toBeVisible();
-  await expect(header.getByText('no projeto')).toBeVisible();
   const board = (await header.getByRole('combobox', { name: /^Quadro/ }).boundingBox())!;
   const type = (await header.getByRole('combobox', { name: /^Tipo/ }).boundingBox())!;
   expect(type.x).toBeGreaterThan(board.x + board.width);
@@ -608,7 +615,7 @@ test('the type and the project sit on the header line, after the board and colum
   ).toBeVisible();
 });
 
-test('the project chip is orange and Tag opens its list beside the chip', async ({ page }) => {
+test('the project field is orange and Tag opens its list beside the chip', async ({ page }) => {
   await logIn(page, seed.userA);
   const form = await openForm(page);
 

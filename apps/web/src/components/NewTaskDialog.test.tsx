@@ -249,22 +249,87 @@ async function chooseType(name: string) {
 }
 
 async function chooseProject(name: string) {
-  await click(container.querySelector('.new-task-chip--project')!);
+  await click(container.querySelector('.new-task-field--project')!);
   const option = [...document.querySelectorAll('[role="option"]')].find(
     (each) => each.textContent === name,
   )!;
   await click(option);
 }
 
-const projectMessage = () => container.querySelector('.new-task-chips__missing')?.textContent;
+const projectMessage = () => container.querySelector('.new-task__missing')?.textContent;
 
-test('the header says where the task goes: the board and its column, as two pickers', async () => {
+/** The header's four fields in order, as they read, each with its full name for the pointer. */
+const headerFields = () =>
+  [...container.querySelectorAll('.new-task__fields [role="combobox"]')].map((field) => ({
+    text: field.textContent,
+    hover: field.querySelector('.search-picker__value')!.getAttribute('title'),
+  }));
+
+/** "Criar a partir desta": the form filled from task #7, titled "Cadastro de descontos". */
+async function openFromTask() {
+  vi.mocked(api.task).mockResolvedValue({
+    number: 7,
+    boardId: SPRINT,
+    title: 'Cadastro de descontos',
+    typeId: web.id,
+    projectId: portal.id,
+    description: null,
+    assignees: [],
+  } as never);
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <NewTaskDialog prefillFrom={7} onClose={() => {}} onCreated={onCreated} />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+}
+
+test('the header names the form, then board, column, type and project in four like fields', async () => {
   await open(DOING);
 
-  expect(container.querySelector('.new-task__where')!.textContent).toBe(
-    'Nova tarefa emSprint 161/Em andamento',
-  );
+  expect(container.querySelector('.new-task__heading')!.textContent).toBe('Nova tarefa');
   expect(container.querySelector('dialog')!.getAttribute('aria-label')).toBe('Nova tarefa');
+  // The names are read whole on hover when the field is too short for them; a placeholder is not.
+  expect(headerFields()).toEqual([
+    { text: 'Sprint 161', hover: 'Sprint 161' },
+    { text: 'Em andamento', hover: 'Em andamento' },
+    { text: 'Tipo', hover: null },
+    { text: 'Escolha o projeto', hover: null },
+  ]);
+});
+
+test('"Criar a partir desta" says in the header which task it starts from', async () => {
+  await openFromTask();
+
+  expect(container.querySelector('.new-task__heading')!.textContent).toBe(
+    'Nova tarefa a partir da #7',
+  );
+  expect(headerFields().map((field) => field.text)).toEqual([
+    'Sprint 161',
+    'Backlog',
+    'Implementação Web',
+    'Portal',
+  ]);
+});
+
+// The owner cloned a task and the cursor waited at the end of its long title (2026-12-11).
+test('a title that comes filled in gets the cursor at its start, with nothing selected (regression)', async () => {
+  await openFromTask();
+
+  const title = byLabel<HTMLInputElement>('Título da tarefa');
+  expect(title.value).toBe('Cadastro de descontos');
+  expect(document.activeElement).toBe(title);
+  expect([title.selectionStart, title.selectionEnd]).toEqual([0, 0]);
+});
+
+test('a new task opens with the cursor in its empty title', async () => {
+  await open();
+
+  const title = byLabel<HTMLInputElement>('Título da tarefa');
+  expect(title.value).toBe('');
+  expect(document.activeElement).toBe(title);
 });
 
 test('before a type, Fluxo asks for the work and lists each type with the path it follows', async () => {
@@ -410,7 +475,7 @@ describe('with Atribuir tarefas off', () => {
         onCreated={onCreated}
       />,
     );
-    await click(container.querySelector('.new-task__where button')!);
+    await click(container.querySelector('.new-task__fields button')!);
     const sprint = [...document.querySelectorAll('[role="option"]')].find((option) =>
       option.textContent?.includes('Sprint 161'),
     )!;
@@ -549,21 +614,21 @@ test('Ctrl+Enter creates the task with each step’s person and hours, then adds
   expect(onCreated).toHaveBeenCalled();
 });
 
-test('the project chip has no "no project" choice and no × to clear it', async () => {
+test('the project field has no "no project" choice and no × to clear it', async () => {
   await open();
-  const chip = container.querySelector('.new-task-chip--project')!;
-  expect(chip.hasAttribute('data-empty')).toBe(true);
-  expect(chip.textContent).toBe('Escolha o projeto');
+  const field = container.querySelector('.new-task-field--project')!;
+  expect(field.hasAttribute('data-empty')).toBe(true);
+  expect(field.textContent).toBe('Escolha o projeto');
 
   await chooseProject('Portal');
 
-  expect(chip.textContent).toBe('Portal');
+  expect(field.textContent).toBe('Portal');
   expect(container.querySelector('[aria-label="Limpar o projeto"]')).toBeNull();
   const options = [...document.querySelectorAll('[role="option"]')].map((each) => each.textContent);
   expect(options).not.toContain('Sem projeto');
 });
 
-test('Criar tarefa and Ctrl+Enter refuse a task without a project, and say so by its chip', async () => {
+test('Criar tarefa and Ctrl+Enter refuse a task without a project, and say so under its field', async () => {
   await open();
   const title = byLabel<HTMLInputElement>('Título da tarefa');
   await type_(title, 'Cadastro de descontos');

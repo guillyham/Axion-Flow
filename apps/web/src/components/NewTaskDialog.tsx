@@ -1,6 +1,6 @@
 // "Nova tarefa": the new-task form, built around the board's automations (docs/design/new-task/
 // new-task.html, approved by the owner 2026-12-04; spec §22 and §26). The header says where the
-// task goes (NewTaskHeader); the left column, what it is (NewTaskWrite); the right column, Fluxo,
+// task goes, its type and its project (NewTaskHeader); the left column, what it is (NewTaskWrite); the right column, Fluxo,
 // the flow its type follows, with this task as step 1 (NewTaskFlow); the footer creates it
 // (NewTaskFooter). Picking the Tipo picks the flow and fills this task's hours from the type's
 // standard effort (`withType`).
@@ -50,7 +50,6 @@ import {
   type NewTaskForm,
   type NewTaskPreset,
 } from './newTaskForm.js';
-import { NewTaskKind } from './NewTaskChips.js';
 import { NewTaskHeader } from './NewTaskHeader.js';
 import { NewTaskWrite } from './NewTaskWrite.js';
 import { chainOfType } from './ruleChain.js';
@@ -153,13 +152,21 @@ function NewTaskFormDialog({
   // "Tarefa #12 criada." after Criar e começar outra, or what failed after the task was created.
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  // Creating was refused for want of a project; the chip says so until one is picked.
+  // Creating was refused for want of a project; the project field says so until one is picked.
   const [isMissingProject, setIsMissingProject] = useState(false);
   const saving = useSaveNewTask();
   const showNotice = useShowNotice();
 
   // The title first. Opening the modal focuses its first control, so this runs after showModal.
-  useEffect(() => titleInput.current?.focus(), []);
+  // A title that comes filled in ("Criar a partir desta") is read and changed from its start: a
+  // browser puts the cursor at its end, out of sight of how a long one begins (owner, 2026-12-11).
+  useEffect(() => {
+    const title = titleInput.current;
+    if (!title) return;
+    title.focus();
+    title.setSelectionRange(0, 0);
+    title.scrollLeft = 0;
+  }, []);
 
   const change = (changes: Partial<NewTaskForm>) =>
     setForm((current) => ({ ...current, ...changes }));
@@ -268,21 +275,15 @@ function NewTaskFormDialog({
     >
       <form className="modal__form" onSubmit={submit} onKeyDown={onKeyDown} onPaste={onPaste}>
         <NewTaskHeader
-          boardId={form.boardId}
-          stageId={form.stageId}
           createdFromNumber={createdFrom}
+          onClose={onClose}
+          form={form}
+          types={types}
           onBoardChange={changeBoard}
           onStageChange={(stageId) => setForm((current) => withStage(current, stageId))}
-          onClose={onClose}
-          kind={
-            <NewTaskKind
-              form={form}
-              types={types}
-              onChange={change}
-              onTypeChange={changeType}
-              isMissingProject={isMissingProject}
-            />
-          }
+          onTypeChange={changeType}
+          onProjectChange={(projectId) => change({ projectId })}
+          isMissingProject={isMissingProject}
         />
         <div className="new-task__body">
           <NewTaskWrite

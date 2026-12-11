@@ -3,7 +3,7 @@
 // for "Criar a partir desta"), when it can be saved, and the `POST /tasks` body it sends. Kept
 // apart from the dialog so the rules can be tested alone. Every task belongs to a project (owner
 // decision 2026-12-04, docs/features.md "Projeto obrigatório"): the dialog refuses to create one
-// without, saying so by the project chip, so `canSave` does not wait for it.
+// without, saying so under the project field, so `canSave` does not wait for it.
 //
 // The board's rule for the task's type gives the chain (§22, since 2026-11-28), and only when
 // "Seguir a automação" is on (opt-in per task, off by default since 2026-11-29; `applyChainRule`).
