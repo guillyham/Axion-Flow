@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { pickerField, pickIn } from './support/pickers.js';
 import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
+import { switchTheme } from './support/account-menu.js';
 
 test('Timesheet exports and Horas por projeto retain filters and show matching totals', async ({
   page,
@@ -97,7 +98,7 @@ test('Timesheet exports and Horas por projeto retain filters and show matching t
     await expect(page.getByRole('status').filter({ hasText: 'Relatório gerado' })).toBeVisible();
   }
   await page.screenshot({ path: 'e2e/screenshots/report-timesheet.png', fullPage: true });
-  await page.getByRole('button', { name: 'Mudar para o tema claro' }).click();
+  await switchTheme(page, 'light');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: 'Gerar', exact: true })).toBeEnabled();
   expect(

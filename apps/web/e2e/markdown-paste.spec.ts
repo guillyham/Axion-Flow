@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator } from '@playwright/test';
 import { pickIn } from './support/pickers.js';
 import { getJson, logIn, seed } from './support/session.js';
+import { openShortcutHelpFromMenu } from './support/account-menu.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/markdown-paste/${name}.png`, import.meta.url));
@@ -104,11 +105,7 @@ test('the help shows working description syntax, that equals signs do not make h
   page,
 }) => {
   await logIn(page, seed.userA);
-  await page
-    .getByRole('banner')
-    .getByRole('button', { name: 'Abrir atalhos de teclado', exact: true })
-    .click();
-  const help = page.getByRole('dialog', { name: 'Atalhos de teclado', exact: true });
+  const help = await openShortcutHelpFromMenu(page);
   const formatting = help.getByRole('region', { name: 'Formatação na descrição', exact: true });
   await expect(formatting.locator('code')).toHaveText([
     '# Título',

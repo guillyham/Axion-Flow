@@ -4,9 +4,11 @@
 // right; under it the tab strip (board tab and task tabs) with the board's tools. Parts with no
 // backend yet read their data from pending/top-bar.ts. The live connection shows only when lost.
 // The gear beside the bell opens the company's Configurações, for people whose profile has one of
-// its tabs' switches. The account menu opens Meu perfil and Reportar problema for everyone
-// (apps/web/src/profile/, apps/web/src/errors/); Configurações left it for the gear (user request
-// 2026-11-29).
+// its tabs' switches. The clock after it opens Tarefas recentes (recent/RecentTasksButton.tsx).
+// The account menu opens Meu perfil and Reportar problema for everyone (apps/web/src/profile/,
+// apps/web/src/errors/); Configurações left it for the gear (user request 2026-11-29). The theme
+// button and "?" (keyboard shortcuts) sit at the end of the menu's name row, where the owner moved
+// them from the bar to make room for the clock (2026-12-11).
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -18,13 +20,15 @@ import { ReportProblemDialog } from '../errors/ReportProblemDialog.js';
 import { useLiveConnection } from '../live/LiveConnection.js';
 import type { LiveStatus } from '../live/socket.js';
 import { NotificationsBell } from '../notifications/NotificationsBell.js';
+import { RecentTasksButton } from '../recent/RecentTasksButton.js';
 import { MyProfileDialog } from '../profile/MyProfileDialog.js';
 import { useOpenCompanySettings } from '../settings/CompanySettingsDialog.js';
 import { canManageCompanySettings } from '../settings/permissions.js';
-import { useTheme } from '../theme/theme.js';
+import { useSavedTheme, useTheme } from '../theme/theme.js';
 import { BoardStripTools } from './BoardStripTools.js';
 import { Gear, Moon, Plus, Sun } from './icons.js';
 import { InitialAdminAlert } from './InitialAdminAlert.js';
+import { moveFocusWithArrows } from './PopoverMenu.js';
 import { NewTaskLauncher } from './NewTaskLauncher.js';
 import { PersonPhoto } from './PersonPhoto.js';
 import { SearchEverything } from './SearchEverything.js';
@@ -55,13 +59,20 @@ export function LiveIndicator({ status }: { status: LiveStatus }) {
   );
 }
 
-export function ThemeButton() {
+export function ThemeButton({ role }: { role?: 'menuitem' } = {}) {
   const { t } = useTranslation();
   const { theme, toggle } = useTheme();
   // The label says what a click does, so it changes with the theme (no aria-pressed).
   const label = t(theme === 'light' ? 'theme.toDark' : 'theme.toLight');
   return (
-    <button type="button" className="icon-button" aria-label={label} title={label} onClick={toggle}>
+    <button
+      type="button"
+      role={role}
+      className="icon-button"
+      aria-label={label}
+      title={label}
+      onClick={toggle}
+    >
       {theme === 'light' ? <Moon /> : <Sun />}
     </button>
   );
@@ -150,10 +161,29 @@ function AccountMenu({ me }: { me: Me }) {
           aria-label={t('nav.account')}
           ref={menu.list}
           style={menu.placement}
+          onKeyDown={moveFocusWithArrows}
         >
-          <div className="menu__header">
-            <div className="menu__name">{me.name}</div>
-            <div className="menu__sub">{me.username}</div>
+          <div className="menu__header menu__header--with-tools">
+            <div className="menu__who">
+              <div className="menu__name" title={me.name}>
+                {me.name}
+              </div>
+              <div className="menu__sub" title={me.username}>
+                {me.username}
+              </div>
+            </div>
+            {/* The theme changes with the menu still open, so the person sees it change; "?"
+                closes the menu and opens its window, with focus on the avatar to come back to. */}
+            <div className="menu__tools">
+              <ThemeButton role="menuitem" />
+              <ShortcutHelpButton
+                role="menuitem"
+                beforeOpen={() => {
+                  setOpen(false);
+                  avatar.current?.focus();
+                }}
+              />
+            </div>
           </div>
           <button
             type="button"
@@ -188,6 +218,7 @@ function AccountMenu({ me }: { me: Me }) {
 export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const { t } = useTranslation();
   const { status: live } = useLiveConnection();
+  useSavedTheme();
   return (
     // data-live: the connection's state for tests (the bar shows it only once it is lost).
     <div className="shell" data-live={live}>
@@ -205,8 +236,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
             </NewTaskLauncher>
             <NotificationsBell />
             <CompanySettingsButton me={me} />
-            <ThemeButton />
-            <ShortcutHelpButton />
+            <RecentTasksButton />
             <AccountMenu me={me} />
           </div>
         </div>

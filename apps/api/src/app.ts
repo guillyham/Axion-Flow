@@ -33,6 +33,7 @@ import { boardChartRoutes } from './routes/board-charts.js';
 import { boardTeamRoutes } from './routes/board-teams.js';
 import { taskFollowerRoutes } from './routes/task-followers.js';
 import { taskShareRoutes } from './routes/task-shares.js';
+import { recentTaskRoutes } from './routes/recent-tasks.js';
 import { chainRuleRoutes } from './routes/chain-rules.js';
 import { boardAutomationRoutes } from './routes/board-automations.js';
 import { columnRuleRoutes } from './routes/column-rules.js';
@@ -226,6 +227,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(boardChartRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(taskFollowerRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(taskShareRoutes, { ...routeDeps, prefix: API_PREFIX });
+  await app.register(recentTaskRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(chainRuleRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(columnRuleRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(boardAutomationRoutes, { ...routeDeps, prefix: API_PREFIX });

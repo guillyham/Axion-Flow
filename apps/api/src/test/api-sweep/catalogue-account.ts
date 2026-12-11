@@ -174,6 +174,20 @@ export const accountRoutes: RouteCase[] = [
     outcomes('200 200 200 200 403 200'),
   ),
   route(
+    'GET /api/v1/me/recent-tasks',
+    [api('routes/recent-tasks.test.ts')],
+    async () => ({ url: '/me/recent-tasks' }),
+    outcomes('200 200 200 200 200 200'),
+    { invalid: 'takes no input' },
+  ),
+  route(
+    'DELETE /api/v1/me/recent-tasks',
+    [api('routes/recent-tasks.test.ts')],
+    async () => ({ url: '/me/recent-tasks' }),
+    outcomes('204 204 204 204 403 204'),
+    { invalid: 'takes no input' },
+  ),
+  route(
     'GET /api/v1/me/automations',
     [api('routes/personal-automations.regression.test.ts')],
     async () => ({ url: '/me/automations' }),

@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { defaultWorkSchedule, localDate, weekdays, type WorkDay } from '@rr/shared';
 import { dayLabel, weekDates } from '../src/eu/week.js';
 import { logIn, people, postJson, postTask, seed } from './support/session.js';
+import { switchTheme } from './support/account-menu.js';
 
 const weekdayOf = (date: string) => weekdays[(new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7];
 const dayColumn = (page: Page, date: string) =>
@@ -75,16 +76,8 @@ test('configured 8h30 targets drive red/green bars, empty days and weekly totals
   expect(
     (await dayColumn(page, empty).locator('.eu-day__fill').boundingBox())!.height,
   ).toBeGreaterThan(0);
-  for (const theme of ['dark', 'light']) {
-    const switchName = theme === 'dark' ? 'Mudar para o tema escuro' : 'Mudar para o tema claro';
-    const switchTheme = page.getByRole('button', { name: switchName, exact: true });
-    if (await switchTheme.count()) await switchTheme.click();
-    await expect(
-      page.getByRole('button', {
-        name: theme === 'dark' ? 'Mudar para o tema claro' : 'Mudar para o tema escuro',
-        exact: true,
-      }),
-    ).toBeVisible();
+  for (const theme of ['dark', 'light'] as const) {
+    await switchTheme(page, theme);
     const red = await palette(page, '--color-danger-text');
     const green = await palette(page, '--color-live');
     for (const date of [under, over, empty])

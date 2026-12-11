@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { filterReference } from './support/api-wiki.js';
 import { logIn, seed, getJson } from './support/session.js';
 import type { OpenApiDocument } from '../src/api-wiki/openApi.js';
+import { switchTheme } from './support/account-menu.js';
 
 test('collection download preserves every operation, upload fields and empty auth variables', async ({
   page,
@@ -90,9 +91,7 @@ test('endpoint cURL examples are copyable and distinguish JSON, uploads and sess
   );
   await task.evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
   await page.screenshot({ path: 'e2e/screenshots/api-wiki-endpoint-light.png' });
-  const toDark = page.getByRole('button', { name: /tema escuro/i });
-  if (await toDark.isVisible()) await toDark.click();
-  await expect(page.getByRole('button', { name: /tema claro/i })).toBeVisible();
+  await switchTheme(page, 'dark');
   await page.screenshot({ path: 'e2e/screenshots/api-wiki-endpoint-dark.png' });
   await task.locator('summary').first().click();
   await search.fill('/attachments');

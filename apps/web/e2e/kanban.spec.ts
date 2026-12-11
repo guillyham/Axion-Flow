@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
 import type { E2eSeed } from './support/api-server.js';
 import { pickIn, pickerField } from './support/pickers.js';
+import { switchTheme } from './support/account-menu.js';
 
 const seed = JSON.parse(process.env.RR_E2E_SEED ?? 'null') as E2eSeed;
 const screenshot = (name: string) =>
@@ -349,10 +350,10 @@ test('selecting three cards shows the bar; Adicionar alocados assigns all three'
   await expectAaContrast(page, 'selection bar (dark)');
   await page.screenshot({ path: screenshot('selection-bar') });
   // The theme button keeps the selection (a reload would not).
-  await page.getByRole('button', { name: 'Mudar para o tema claro' }).click();
+  await switchTheme(page, 'light');
   await expectAaContrast(page, 'selection bar (light)');
   await page.screenshot({ path: screenshot('selection-bar-light') });
-  await page.getByRole('button', { name: 'Mudar para o tema escuro' }).click();
+  await switchTheme(page, 'dark');
 
   await bar.getByRole('button', { name: 'Alocados' }).click();
   await page.getByRole('menuitem', { name: 'Adicionar alocados' }).click();
@@ -467,10 +468,10 @@ async function checkBothThemes(page: Page, name: string): Promise<void> {
   await page.mouse.move(0, 0);
   await expectAaContrast(page, `${name} (dark)`);
   await page.screenshot({ path: screenshot(`${name}-dark`) });
-  await page.getByRole('button', { name: 'Mudar para o tema claro' }).click();
+  await switchTheme(page, 'light');
   await expectAaContrast(page, `${name} (light)`);
   await page.screenshot({ path: screenshot(`${name}-light`) });
-  await page.getByRole('button', { name: 'Mudar para o tema escuro' }).click();
+  await switchTheme(page, 'dark');
 }
 
 test('Entregue starts collapsed with its count; opening and collapsing it is remembered', async ({
@@ -569,8 +570,8 @@ test('the board with typed, urgent and assigned cards reaches AA in both themes'
 
   await expectAaContrast(page, 'board (dark)');
   await page.screenshot({ path: screenshot('board-dark') });
-  await page.getByRole('button', { name: 'Mudar para o tema claro' }).click();
+  await switchTheme(page, 'light');
   await expectAaContrast(page, 'board (light)');
   await page.screenshot({ path: screenshot('board-light') });
-  await page.getByRole('button', { name: 'Mudar para o tema escuro' }).click();
+  await switchTheme(page, 'dark');
 });

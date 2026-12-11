@@ -14,6 +14,7 @@ import { NotFound } from '../errors/NotFound.js';
 import { closeTaskTab, usePreferences } from '../preferences.js';
 import { boardPeopleQuery, boardQuery, keys, meQuery, taskQuery, usersQuery } from '../queries.js';
 import { useMarkShareOpened } from './useSharedTabs.js';
+import { useRecordTaskOpened } from '../recent/useRecordTaskOpened.js';
 import { assignablePeople } from './assignees.js';
 import { Avatar } from './Avatar.js';
 import { TaskDetails } from './TaskDetails.js';
@@ -31,8 +32,14 @@ export function TaskScreen({
   number,
   onDeleted,
   onMoveToMini,
+  recordsOpening = true,
 }: {
   number: number;
+  /**
+   * Whether showing the task puts it at the top of Tarefas recentes. Mini windows say no: their
+   * provider records when the person opens one, not when a reload brings them back.
+   */
+  recordsOpening?: boolean;
   /** The task tab's "Mover para mini janela" (absent in the windows and on narrow screens). */
   onMoveToMini?: () => void;
   /** After Apagar. Default: the task's tab closes and its board shows; a mini window just closes. */
@@ -43,6 +50,8 @@ export function TaskScreen({
   const me = useQuery(meQuery);
   // Read here, in its tab or in a window: a share of it stops glowing (Compartilhar).
   useMarkShareOpened(task.isSuccess ? number : null);
+  // Once it shows, never before: a task that fails to load was not opened.
+  useRecordTaskOpened(task.isSuccess && recordsOpening ? number : null);
 
   if (task.isPending) {
     // The task's title and parts, in placeholders while it comes.

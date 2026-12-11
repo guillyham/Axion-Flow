@@ -43,6 +43,7 @@ export { teamTaskTypes } from './team-task-types.js';
 export { sprintParticipants } from './sprint-participants.js';
 export { personalTaskPriorities } from './task-priorities.js';
 export { taskShares } from './task-shares.js';
+export { recentTasks } from './recent-tasks.js';
 export {
   personalAutomations,
   personalAutomationActions,
