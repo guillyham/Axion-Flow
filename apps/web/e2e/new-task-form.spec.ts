@@ -270,7 +270,7 @@ test('the chain’s steps go with the task, each with its person and hours', asy
     expect.objectContaining({
       typeName: 'Revisar o código',
       maxDurationMinutes: 60,
-      plannedAssignee: { id: marcio.id, name: marcio.name },
+      plannedAssignee: { id: marcio.id, name: marcio.name, canUnassign: true },
     }),
     expect.objectContaining({ typeName: 'Testar funcionalidade', maxDurationMinutes: 150 }),
   ]);
