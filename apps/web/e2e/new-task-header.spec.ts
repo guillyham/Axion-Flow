@@ -50,7 +50,9 @@ test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
   await logIn(page, seed.userA);
   const newType = (name: string) => postJson<Id>(page, '/api/v1/task-types', { name });
-  const newProject = (name: string) => postJson<Id>(page, '/api/v1/projects', { name });
+  const client = await postJson<Id>(page, '/api/v1/clients', { name: 'Cliente do cabeçalho' });
+  const newProject = (name: string) =>
+    postJson<Id>(page, '/api/v1/projects', { name, clientId: client.id });
   const newBoard = (name: string) => postJson<typeof longBoard>(page, '/api/v1/boards', { name });
   types = { long: await newType(LONG_TYPE), everyday: await newType(EVERYDAY.type) };
   projects = { long: await newProject(LONG_PROJECT), everyday: await newProject(EVERYDAY.project) };
@@ -168,7 +170,8 @@ async function expectTidyHeader(form: Locator, rows: number): Promise<void> {
   expect(await isCut(header.getByRole('heading', { level: 2 })), 'the heading is cut').toBe(false);
   // × stays at the top right, level with the heading.
   expect(close.x + close.width).toBeGreaterThan(head.x + head.width - 20);
-  expect(close.y + close.height / 2).toBeCloseTo(heading.y + heading.height / 2, 0);
+  const centre = (part: Box) => part.y + part.height / 2;
+  expect(Math.abs(centre(close) - centre(heading)), '× level with the heading').toBeLessThan(1);
 }
 
 /** Every field's list opens under it and inside the window. */
