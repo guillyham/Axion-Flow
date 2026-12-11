@@ -748,7 +748,8 @@ test('delivering the task the rule created asks to create its next step', async 
   await screen.getByRole('button', { name: 'Entregar', exact: true }).click();
 
   const prompt = page.getByRole('alertdialog', { name: /^Criar a próxima tarefa: / });
-  await expect(prompt).toContainText('[REVISAR O CÓDIGO]');
+  // Not the tag before it: chain-rules.spec.ts gives the same type a short name.
+  await expect(prompt).toContainText(`] ${createdNumber} - Tela de login com lembrete`);
 });
 
 // Owner, 2026-12-10: "the prompt has to show up to the user that moves the task to the stage that
