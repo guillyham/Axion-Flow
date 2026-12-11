@@ -11,7 +11,8 @@
     "time:reimport": "tsx src/importer/time-reimport/time-reimport-cli.ts",
     "db:clean-text": "tsx src/maintenance/clean-stored-text-cli.ts",
     "db:fill-rule-descriptions": "tsx src/maintenance/fill-rule-descriptions-cli.ts",
-    "start": "tsx src/server.ts"
+    "start": "tsx src/server.ts",
+    "start:questions": "tsx src/questions/server.ts"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.5",

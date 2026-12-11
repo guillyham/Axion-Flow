@@ -268,7 +268,12 @@ function isErrorBody(
 }
 
 /** `keepalive`: the browser finishes the request even when the page goes away meanwhile. */
-type RequestOptions = { keepalive?: boolean; download?: boolean };
+type RequestOptions = {
+  keepalive?: boolean;
+  download?: boolean;
+  /** Aborts the request when its answer is no longer wanted. */
+  signal?: AbortSignal | undefined;
+};
 
 /**
  * The name a download is saved under: the exact UTF-8 one (`filename*`, RFC 6266) when the answer
@@ -304,8 +309,11 @@ async function request<T>(
       headers: isJson ? { 'content-type': 'application/json' } : {},
       ...(body === undefined ? {} : { body: isJson ? JSON.stringify(body) : (body as FormData) }),
       ...(options.keepalive ? { keepalive: true } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
     });
   } catch (error) {
+    // Cancelled by the screen itself: not a failure to report.
+    if (options.signal?.aborted) throw error;
     const message = error instanceof Error ? error.message : String(error);
     throw failure(0, 'network', message, undefined, call);
   }
@@ -690,10 +698,11 @@ export const api = {
     request<SearchResponse>('GET', `/search?${new URLSearchParams({ q: query })}`),
   /** A history question; `topic` is the previous answer's topic, so follow-ups keep it. */
   /** `offset`: the previous page's `nextOffset`, for the answer's next tasks ("Ver mais"). */
-  ask: (query: string, topic?: string, offset = 0) => {
+  /** `signal`: the panel was closed, so the question leaves the line (questions run in turns). */
+  ask: (query: string, topic?: string, offset = 0, signal?: AbortSignal) => {
     const params = new URLSearchParams({ q: query, ...(topic ? { topic } : {}) });
     if (offset > 0) params.set('offset', String(offset));
-    return request<AskResponse>('GET', `/ask?${params}`);
+    return request<AskResponse>('GET', `/ask?${params}`, undefined, { signal });
   },
   taskLogPage: (number: number, cursor?: string) =>
     request<Page<TaskLogEntryResponse>>(

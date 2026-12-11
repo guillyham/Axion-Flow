@@ -136,6 +136,10 @@ export function filteredTasksCondition(
   const peopleIds = idsOf(filters.people);
   const clientIds = idsOf(filters.clients);
   const { period, status } = filters;
+  const isNarrowed = [filters.boards, filters.projects, clientIds, peopleIds].some(
+    (chosen) => chosen.length > 0,
+  );
+  const lookup = isNarrowed ? 'each' : 'index';
   const clientProjects = db
     .select({ id: projects.id })
     .from(projects)
@@ -154,7 +158,7 @@ export function filteredTasksCondition(
     peopleIds.length ? doneByPeople(db, actor, peopleIds) : undefined,
     status ? statusCondition(db, status, context.now) : undefined,
     period ? inPeriod(period) : undefined,
-    ...topicLayers.map(namesTopic),
+    ...topicLayers.map((words) => namesTopic(words, lookup)),
   )!;
 }
 
@@ -169,7 +173,7 @@ export function topicTasksCondition(
   topic: { words: string[] } | { taskNumber: number },
 ): SQL {
   const matches =
-    'taskNumber' in topic ? eq(tasks.number, topic.taskNumber) : namesTopic(topic.words);
+    'taskNumber' in topic ? eq(tasks.number, topic.taskNumber) : namesTopic(topic.words, 'index');
   return and(visibleTasks(db, actor), matches ?? sql`false`)!;
 }
 

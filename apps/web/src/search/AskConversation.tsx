@@ -7,7 +7,7 @@
 // its answer says so, and offers the same question about the whole history.
 import { askResponse, type AskResponse } from '@rr/shared';
 import { useInfiniteQuery, type InfiniteData } from '@tanstack/react-query';
-import { Component, useEffect, type ReactNode } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
@@ -63,8 +63,9 @@ async function askHistory(
   question: string,
   previousTopic: string | undefined,
   offset: number,
+  signal: AbortSignal,
 ): Promise<AskResponse> {
-  const parsed = askResponse.safeParse(await api.ask(question, previousTopic, offset));
+  const parsed = askResponse.safeParse(await api.ask(question, previousTopic, offset, signal));
   if (!parsed.success) throw new UnreadableAnswer('The answer has an unexpected shape');
   return parsed.data;
 }
@@ -136,6 +137,36 @@ function Answer({ response }: { response: AskResponse }) {
   );
 }
 
+/** Questions run in turns on the server: past this, the wait is worth explaining. */
+const LONG_WAIT_MS = 4_000;
+
+function WaitingForAnswer() {
+  const { t } = useTranslation();
+  const [isLong, setIsLong] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setIsLong(true), LONG_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <>
+      <LoadingPlaceholder rows={3} />
+      {isLong && (
+        <p role="status" className="ask-history__summary">
+          {t('ask.stillWaiting')}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Why there is no answer: too many questions, the assistant alone is down, or anything else. */
+function failureText(error: unknown): string {
+  const code = (error as { code?: unknown }).code;
+  if (code === 'questions_busy') return 'ask.busy';
+  if (code === 'questions_unavailable') return 'ask.unavailable';
+  return 'ask.error';
+}
+
 function Question({
   turn,
   isLatest,
@@ -153,7 +184,9 @@ function Question({
   const result = useInfiniteQuery({
     queryKey: ['ask', turn.text, turn.previousTopic ?? ''],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => askHistory(turn.text, turn.previousTopic, pageParam),
+    // Closing the panel cancels a question still waiting, so it leaves the line (RR_QUESTIONS_URL).
+    queryFn: ({ pageParam, signal }) =>
+      askHistory(turn.text, turn.previousTopic, pageParam, signal),
     getNextPageParam: (page) => page.nextOffset ?? undefined,
     staleTime: 30_000,
     retry: false,
@@ -166,11 +199,11 @@ function Question({
   return (
     <div className="ask-history__turn">
       <p className="ask-history__question">{turn.text}</p>
-      {result.isPending && <LoadingPlaceholder rows={3} />}
+      {result.isPending && <WaitingForAnswer />}
       {result.error instanceof UnreadableAnswer && <p role="status">{t('ask.unsupported')}</p>}
       {result.isError && !(result.error instanceof UnreadableAnswer) && (
         <p role="alert">
-          {t('ask.error')}{' '}
+          {t(failureText(result.error))}{' '}
           <button type="button" onClick={() => void result.refetch()}>
             {t('app.retry')}
           </button>

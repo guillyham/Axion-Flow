@@ -72,25 +72,23 @@ export async function bestIndexedPassages(
   );
 }
 
+/** The newest tasks whose comments are read before every comment's. */
+const NEWEST_TASKS = 500;
+
 /**
- * Visible tasks, newest number first, with a person's comment passage naming at least `atLeast`
- * of the words; `excluded` are left out. Written as EXISTS under ORDER BY number LIMIT so
- * PostgreSQL may walk the newest tasks and stop at `limit` when many comments match, or start
- * from the trigram index when few do.
+ * Visible tasks, newest number first, with a person's comment passage naming every word, among
+ * the newest tasks only. Words many comments share fill the list from here without reading the
+ * rest. LATERAL with a LIMIT looks up each of those tasks' own passages; as an EXISTS,
+ * PostgreSQL read every passage of the company to compare them with 500 tasks.
  */
-async function tasksWithCommentsNaming(
+async function newestNamingEveryWord(
   db: Db,
   actor: Actor,
   words: string[],
-  atLeast: number,
-  excluded: number[],
   limit: number,
 ): Promise<number[]> {
-  const notExcluded = excluded.length
-    ? sql`NOT (${tasks.number} = any(${sql.param(excluded)}::int[]))`
-    : undefined;
   const result = await db.execute<{ number: number }>(
-    sql`SELECT ${tasks.number} AS number FROM ${tasks} WHERE ${and(eq(tasks.companyId, actor.companyId), visibleTasks(db, actor), notExcluded)} AND EXISTS (SELECT 1 FROM task_search_chunks c WHERE c.task_id=${tasks.id} AND c.comment_id IS NOT NULL AND ${containsAnyWord(words)} AND ${matchedWordCount(words)} >= ${atLeast}) ORDER BY ${tasks.number} DESC LIMIT ${limit}`,
+    sql`SELECT newest.number FROM (SELECT ${tasks.id} AS id,${tasks.number} AS number FROM ${tasks} WHERE ${and(eq(tasks.companyId, actor.companyId), visibleTasks(db, actor))} ORDER BY ${tasks.number} DESC LIMIT ${NEWEST_TASKS}) newest CROSS JOIN LATERAL (SELECT 1 FROM task_search_chunks c WHERE c.task_id=newest.id AND c.comment_id IS NOT NULL AND ${matchedWordCount(words)} = ${words.length} LIMIT 1) named ORDER BY newest.number DESC LIMIT ${limit}`,
   );
   return result.rows.map((row) => row.number);
 }
@@ -100,9 +98,11 @@ async function tasksWithCommentsNaming(
  * the most words first, the newest number first among equals. The task search signal reads
  * titles and descriptions; this adds the tasks only a comment talks about.
  *
- * Read tier by tier (every word, then one fewer, …) until `limit` tasks are found, instead of
- * scoring every matching comment of the company and sorting them: at 800,000 tasks that one
- * statement took seconds (docs/reports/2026-12-03-scale-simulation.md, H).
+ * Either the newest tasks already fill the list with passages naming every word, or the
+ * passages that name any word are read once, from the trigram index, and ranked. Walking the
+ * tasks newest first until the list was full read every task, once per number of words, when few
+ * comments named them all: 0.6 s of the 1.5 s a two-word question took at 58,554 tasks
+ * (2026-12-11).
  */
 export async function tasksWithMatchingComments(
   db: Db,
@@ -110,10 +110,11 @@ export async function tasksWithMatchingComments(
   words: string[],
   limit = 40,
 ): Promise<number[]> {
-  const found: number[] = [];
-  for (let atLeast = words.length; atLeast >= 1 && found.length < limit; atLeast--) {
-    const remaining = limit - found.length;
-    found.push(...(await tasksWithCommentsNaming(db, actor, words, atLeast, found, remaining)));
-  }
-  return found;
+  if (!words.length) return [];
+  const newest = await newestNamingEveryWord(db, actor, words, limit);
+  if (newest.length === limit) return newest;
+  const result = await db.execute<{ number: number }>(
+    sql`SELECT ${tasks.number} AS number FROM ${tasks} JOIN (SELECT c.task_id,max(${matchedWordCount(words)}) AS named FROM task_search_chunks c WHERE c.comment_id IS NOT NULL AND ${containsAnyWord(words)} GROUP BY c.task_id) best ON best.task_id=${tasks.id} WHERE ${and(eq(tasks.companyId, actor.companyId), visibleTasks(db, actor))} ORDER BY best.named DESC,${tasks.number} DESC LIMIT ${limit}`,
+  );
+  return result.rows.map((row) => row.number);
 }

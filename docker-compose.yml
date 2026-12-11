@@ -1,4 +1,4 @@
-# Production: migrate, api, worker, web. NOT YET VERIFIED: written on a machine without Docker;
+# Production: migrate, api, questions, worker, web. NOT YET VERIFIED: written on a machine without Docker;
 # build and run it at deployment (see README, "Self-host on a server").
 #
 # External PostgreSQL is the default; --profile with-postgres enables the optional trial server.
@@ -13,8 +13,8 @@
 #
 #   docker compose up -d --build
 #
-# Sized for a 2-core, 4 GB server that also runs PostgreSQL: the limits of api, worker and web add
-# up to about 2.3 GB, which leaves PostgreSQL and the system the rest. Every container drops all
+# Sized for a 2-core, 6 GB server that also runs PostgreSQL: the limits of api, questions, worker
+# and web add up to about 3.3 GB, which leaves PostgreSQL and the system the rest. Every container drops all
 # Linux capabilities, cannot gain privileges, and keeps its logs to 50 MB; the app containers run
 # read-only and write only to /tmp (in memory) and their volumes.
 # src/docker-compose.regression.test.ts (apps/api) checks these rules.
@@ -131,6 +131,10 @@ services:
       RR_RUNRUNIT_DIR: /var/lib/rr/runrunit
       # One line for each slow moment, kept for 14 days (docs/self-hosting.md, When it feels slow).
       RR_LAG_LOG_DIR: /var/lib/rr/lag-log
+      # Perguntar and the search model run in a program of their own, so a question never takes
+      # this one's time or database connections from the people working. With it down, only
+      # questions fail, and searches go by words alone.
+      RR_QUESTIONS_URL: http://questions:3000
     volumes:
       - rr-files:/var/lib/rr/files
       - rr-models:/var/lib/rr/models
@@ -150,10 +154,44 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=64m
-    # Holds the local search model (about 130 MB of weights) for query embeddings.
     mem_limit: 1g
     cpus: '1.5'
     pids_limit: 256
+
+  # Answers Perguntar, one question at a time, and holds the search model (docs/self-hosting.md,
+  # "Questions run apart"). Only the api calls it: nothing is published.
+  questions:
+    image: rr-api
+    pull_policy: never
+    command: ['node', '--import', 'tsx', 'src/questions/server.ts']
+    environment:
+      <<: *database
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL, the address people open the app at}
+      RR_MODELS_DIR: /var/lib/rr/models
+      RR_MODELS_OFFLINE: ${RR_MODELS_OFFLINE:-false}
+      HOST: 0.0.0.0
+      PORT: '3000'
+    volumes:
+      - rr-models:/var/lib/rr/models
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *logging
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    mem_limit: 1g
+    cpus: '1.0'
+    # A quarter of the others' share (1024): when the processors are busy, questions wait first.
+    cpu_shares: 256
+    pids_limit: 128
 
   worker:
     build:
@@ -190,7 +228,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=64m
-    # Indexes tasks for search with the same local model as the api.
+    # Indexes tasks for search with a copy of the same local model as questions.
     mem_limit: 1g
     cpus: '1.0'
     pids_limit: 256

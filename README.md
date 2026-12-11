@@ -149,7 +149,7 @@ localhost. It is for trying things out, not for production;
 
 ## Install it on a server
 
-One command, on a Linux server with Docker Engine and its compose plugin (2 CPUs, 4 GB RAM and
+One command, on a Linux server with Docker Engine and its compose plugin (2 CPUs, 6 GB RAM and
 10 GB free disk are enough):
 
 ```bash
@@ -180,7 +180,7 @@ says what it does, step by step.
 This is the short version of installing by hand. [`docs/self-hosting.md`](docs/self-hosting.md)
 has every step in full, the HTTPS proxy settings and a checklist for the first deployment.
 
-You need a Linux server with Docker Engine and the compose plugin (2 CPUs and 4 GB RAM are enough
+You need a Linux server with Docker Engine and the compose plugin (2 CPUs and 6 GB RAM are enough
 to start), a domain name for HTTPS, and PostgreSQL 17 or newer with UTF8, ICU, `unaccent` and
 `pg_trgm`. We test on 17 and 18; older releases are refused at start. pgvector is optional:
 without it, search works on words only.
@@ -259,7 +259,7 @@ restore into a scratch database and run the integrity check on it
 ### Step by step, with the bundled PostgreSQL
 
 What `install.sh` does, by hand: PostgreSQL in Compose too, for one server without a database of its own (2
-CPUs and 4 GB RAM): `docker-compose.bundled-postgres.yml` adds PostgreSQL 17 with pgvector,
+CPUs and 6 GB RAM): `docker-compose.bundled-postgres.yml` adds PostgreSQL 17 with pgvector,
 creates the `rr_migrator` and `rr` roles with the grants of
 [`docs/deployment.md`](docs/deployment.md) on the first start, never publishes the database on a
 host port, and sets memory limits for every container.
@@ -289,34 +289,35 @@ restore and upgrades.
 `docker-compose.yml`, and everything else reads only the process environment.
 [`.env.example`](.env.example) has comments for each one.
 
-| Variable                     | Needed                                        | Meaning                                                                                                                                                                              |
-| ---------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`               | yes (not for `pnpm dev`)                      | `postgresql://user:password@host:port/database`, PostgreSQL 17+; URL-encode `@ : / #` in passwords                                                                                   |
-| `MIGRATOR_DATABASE_URL`      | compose, recommended                          | the schema-changing user for `migrate`; `DATABASE_URL` when unset                                                                                                                    |
-| `PUBLIC_URL`                 | yes (not for `pnpm dev`)                      | the address people open the app at; https in production                                                                                                                              |
-| `RR_SECRETS_KEY`             | for e-mail, bots/API credentials and webhooks | 64 hex characters (`openssl rand -hex 32`); encrypts the secrets those features store. Can be set later. Keep it apart from the backups                                              |
-| `RR_SECRETS_KEY_PREVIOUS`    | no                                            | after a key change: the old key(s), comma-separated, so values they encrypted still open; new ones use `RR_SECRETS_KEY` ([deployment](docs/deployment.md))                           |
-| `COMPANY_TIMEZONE`           | no                                            | IANA zone for schedules and reports (default `America/Sao_Paulo`)                                                                                                                    |
-| `NODE_ENV`                   | no                                            | `production` makes cookies HTTPS-only (compose sets it); an https `PUBLIC_URL` does too, whatever this says                                                                          |
-| `PORT`, `HOST`               | no                                            | where the API listens (default `3000`, `0.0.0.0`)                                                                                                                                    |
-| `TRUST_PROXY`                | no                                            | proxies whose `X-Forwarded-For` the API believes (default `loopback,uniquelocal`, the bundled nginx); `none` trusts no proxy ([self-hosting](docs/self-hosting.md#5-https-in-front)) |
-| `WEB_PORT`                   | no                                            | compose: the host port of the web container (default `8080`)                                                                                                                         |
-| `WEB_BIND_ADDRESS`           | no                                            | compose: the address that port listens on (default `127.0.0.1`); `0.0.0.0` only for a proxy on another machine                                                                       |
-| `RR_FILES_DIR`               | no                                            | uploaded files (default `.data/files`; compose uses the `rr-files` volume)                                                                                                           |
-| `RR_MODELS_DIR`              | no                                            | the local search model's cache (default `.data/models`; compose uses the `rr-models` volume)                                                                                         |
-| `RR_MODELS_OFFLINE`          | no                                            | `true` forbids model downloads once the cache is filled                                                                                                                              |
-| `RR_WEBHOOKS_ALLOW_PRIVATE`  | no                                            | worker only: `true` allows webhooks to private or local addresses. Leave `false` in production                                                                                       |
-| `RR_SEARCH_BACKLOG_HOURS`    | no                                            | worker only: when the search backlog is indexed, as `00:10-07:00` in the company's time zone, every day (edits any time). Default `always`; compose `00:10-07:00`                    |
-| `RR_SMTP_ALLOW_PRIVATE`      | no                                            | API: `true` lets the SMTP gateway of Configurações › E-mail be on a private or local address (a relay on your network); default `false`                                              |
-| `RR_UPLOADS_PER_HOUR`        | no                                            | files one person may upload in an hour (default `60`); past that, uploads answer 429 until the next hour                                                                             |
-| `RR_UPLOADS_COMPANY_MAX_MB`  | no                                            | the most the company's attachments may take, in MB (default `20480`, 20 GB); `0` for no limit. Past it, uploads answer 413                                                           |
-| `RUNRUNIT_APP_KEY`           | for `pnpm import:runrunit`                    | an admin's Runrun.it App-Key, for the command-line importer and `time:reimport --fetch` only: Configurações › Importar asks for it in its form and never saves it                    |
-| `RUNRUNIT_USER_TOKEN`        | for `pnpm import:runrunit`                    | that admin's User-Token, likewise for the command line only                                                                                                                          |
-| `RR_RUNRUNIT_DIR`            | no                                            | the Runrun.it import's cache and progress, shared by Configurações › Importar and `pnpm import:runrunit` (default `.data/runrunit`; compose uses the `rr-runrunit` volume)           |
-| `RR_LAG_LOG_DIR`             | no                                            | API: where it writes the lag log, a line for each slow moment (unset: off; compose uses the `rr-lag-log` volume). See [When it feels slow](docs/self-hosting.md#when-it-feels-slow)  |
-| `REPORT_READER_PASSWORD`     | for `report-reader`                           | the spreadsheet user's password (12+ characters); `REPORT_READER_USER` its name; network access is in pg_hba.conf                                                                    |
-| `REPORT_READER_DATABASE_URL` | for custom reports                            | the spreadsheet user's URL; Relatórios › Personalizados runs people's SQL as it ([`docs/reports.md`](docs/reports.md))                                                               |
-| `RR_BUILD`                   | no                                            | the web build's name, recorded with browser error reports (a Docker build arg)                                                                                                       |
+| Variable                     | Needed                                        | Meaning                                                                                                                                                                                              |
+| ---------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`               | yes (not for `pnpm dev`)                      | `postgresql://user:password@host:port/database`, PostgreSQL 17+; URL-encode `@ : / #` in passwords                                                                                                   |
+| `MIGRATOR_DATABASE_URL`      | compose, recommended                          | the schema-changing user for `migrate`; `DATABASE_URL` when unset                                                                                                                                    |
+| `PUBLIC_URL`                 | yes (not for `pnpm dev`)                      | the address people open the app at; https in production                                                                                                                                              |
+| `RR_SECRETS_KEY`             | for e-mail, bots/API credentials and webhooks | 64 hex characters (`openssl rand -hex 32`); encrypts the secrets those features store. Can be set later. Keep it apart from the backups                                                              |
+| `RR_SECRETS_KEY_PREVIOUS`    | no                                            | after a key change: the old key(s), comma-separated, so values they encrypted still open; new ones use `RR_SECRETS_KEY` ([deployment](docs/deployment.md))                                           |
+| `COMPANY_TIMEZONE`           | no                                            | IANA zone for schedules and reports (default `America/Sao_Paulo`)                                                                                                                                    |
+| `NODE_ENV`                   | no                                            | `production` makes cookies HTTPS-only (compose sets it); an https `PUBLIC_URL` does too, whatever this says                                                                                          |
+| `PORT`, `HOST`               | no                                            | where the API listens (default `3000`, `0.0.0.0`)                                                                                                                                                    |
+| `TRUST_PROXY`                | no                                            | proxies whose `X-Forwarded-For` the API believes (default `loopback,uniquelocal`, the bundled nginx); `none` trusts no proxy ([self-hosting](docs/self-hosting.md#5-https-in-front))                 |
+| `WEB_PORT`                   | no                                            | compose: the host port of the web container (default `8080`)                                                                                                                                         |
+| `WEB_BIND_ADDRESS`           | no                                            | compose: the address that port listens on (default `127.0.0.1`); `0.0.0.0` only for a proxy on another machine                                                                                       |
+| `RR_FILES_DIR`               | no                                            | uploaded files (default `.data/files`; compose uses the `rr-files` volume)                                                                                                                           |
+| `RR_MODELS_DIR`              | no                                            | the local search model's cache (default `.data/models`; compose uses the `rr-models` volume)                                                                                                         |
+| `RR_MODELS_OFFLINE`          | no                                            | `true` forbids model downloads once the cache is filled                                                                                                                                              |
+| `RR_WEBHOOKS_ALLOW_PRIVATE`  | no                                            | worker only: `true` allows webhooks to private or local addresses. Leave `false` in production                                                                                                       |
+| `RR_SEARCH_BACKLOG_HOURS`    | no                                            | worker only: when the search backlog is indexed, as `00:10-07:00` in the company's time zone, every day (edits any time). Default `always`; compose `00:10-07:00`                                    |
+| `RR_SMTP_ALLOW_PRIVATE`      | no                                            | API: `true` lets the SMTP gateway of Configurações › E-mail be on a private or local address (a relay on your network); default `false`                                                              |
+| `RR_UPLOADS_PER_HOUR`        | no                                            | files one person may upload in an hour (default `60`); past that, uploads answer 429 until the next hour                                                                                             |
+| `RR_UPLOADS_COMPANY_MAX_MB`  | no                                            | the most the company's attachments may take, in MB (default `20480`, 20 GB); `0` for no limit. Past it, uploads answer 413                                                                           |
+| `RUNRUNIT_APP_KEY`           | for `pnpm import:runrunit`                    | an admin's Runrun.it App-Key, for the command-line importer and `time:reimport --fetch` only: Configurações › Importar asks for it in its form and never saves it                                    |
+| `RUNRUNIT_USER_TOKEN`        | for `pnpm import:runrunit`                    | that admin's User-Token, likewise for the command line only                                                                                                                                          |
+| `RR_RUNRUNIT_DIR`            | no                                            | the Runrun.it import's cache and progress, shared by Configurações › Importar and `pnpm import:runrunit` (default `.data/runrunit`; compose uses the `rr-runrunit` volume)                           |
+| `RR_LAG_LOG_DIR`             | no                                            | API: where it writes the lag log, a line for each slow moment (unset: off; compose uses the `rr-lag-log` volume). See [When it feels slow](docs/self-hosting.md#when-it-feels-slow)                  |
+| `RR_QUESTIONS_URL`           | no                                            | API: the questions program that answers Perguntar and holds the search model (unset: the API does both itself; compose sets it). See [Questions run apart](docs/self-hosting.md#questions-run-apart) |
+| `REPORT_READER_PASSWORD`     | for `report-reader`                           | the spreadsheet user's password (12+ characters); `REPORT_READER_USER` its name; network access is in pg_hba.conf                                                                                    |
+| `REPORT_READER_DATABASE_URL` | for custom reports                            | the spreadsheet user's URL; Relatórios › Personalizados runs people's SQL as it ([`docs/reports.md`](docs/reports.md))                                                                               |
+| `RR_BUILD`                   | no                                            | the web build's name, recorded with browser error reports (a Docker build arg)                                                                                                                       |
 
 The [bundled PostgreSQL](#step-by-step-with-the-bundled-postgresql) adds
 `COMPOSE_FILE` (both compose files), `RR_DB_ADMIN_PASSWORD`, `RR_DB_MIGRATOR_PASSWORD` and

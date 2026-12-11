@@ -11,6 +11,8 @@
 // So a call takes passages while their count × the longest of them stays within a word budget:
 // four full passages, or up to sixteen short comments.
 
+import type { Embedder } from './embedding.js';
+
 /** At most this many passages × the longest passage's words in one call. */
 export const MAX_PADDED_WORDS = 1024;
 /** At most this many passages in one call, however short. */
@@ -45,4 +47,32 @@ export function embeddingBatches<T>(items: T[], textOf: (item: T) => string): T[
   }
   if (current.length > 0) batches.push(current);
   return batches;
+}
+
+/**
+ * The passages' vectors, read `perCall` at a time, shortest first, with a pause between calls for
+ * whatever else waits for this process, such as the search box's words. Small calls of similar
+ * lengths pad less: 12 sentences took 72 ms two at a time and 92 ms in one call (2026-12-11).
+ */
+export async function embedInSmallCalls(
+  embedder: Embedder,
+  passages: string[],
+  perCall: number,
+): Promise<number[][]> {
+  const byLength = passages
+    .map((text, index) => ({ text, index }))
+    .sort((first, second) => first.text.length - second.text.length);
+  const vectors: number[][] = [];
+  for (let from = 0; from < byLength.length; from += perCall) {
+    if (from > 0) await new Promise((resume) => setImmediate(resume));
+    const call = byLength.slice(from, from + perCall);
+    const answers = await embedder.embed(
+      call.map((passage) => passage.text),
+      'passage',
+    );
+    call.forEach((passage, position) => {
+      vectors[passage.index] = answers[position]!;
+    });
+  }
+  return vectors;
 }
