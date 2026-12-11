@@ -1,6 +1,6 @@
 // The same 18 columns as Excel, on landscape A2 pages with repeated headers and wrapped rows.
 import PDFDocument from 'pdfkit';
-import type { ReportTimeData } from './time-data.js';
+import type { TimesheetWorkbookData } from './export-xlsx.js';
 import {
   displayDate,
   justificationColumns,
@@ -17,7 +17,7 @@ const cellText = (value: ReportCell) =>
       ? value.toLocaleString('pt-BR', { maximumFractionDigits: 6 })
       : String(value ?? '');
 
-export async function exportTimesheetPdf(data: ReportTimeData): Promise<Buffer> {
+export async function exportTimesheetPdf(data: TimesheetWorkbookData): Promise<Buffer> {
   const document = new PDFDocument({
     size: 'A2',
     layout: 'landscape',

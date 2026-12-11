@@ -97,3 +97,13 @@ test('the timesheet reads the lines of its page, not every entry', async () => {
   // Before: the 600 entries. Now the page's 50 ids and their 50 lines.
   expect(rows).toBeLessThanOrEqual(100);
 });
+
+test('the timesheet grouped by task reads one row per task, not every entry', async () => {
+  let report: { totalRows: number; totalSeconds: number } | undefined;
+  const rows = await timeRowsReturnedBy(t.db, async () => {
+    report = await post('/reports/timesheet', { ...NOVEMBER, groupTasks: true });
+  });
+  expect(report).toMatchObject({ totalRows: 2, totalSeconds: ENTRIES * 60 });
+  // The page's two task ids and their two lines.
+  expect(rows).toBeLessThanOrEqual(4);
+});
