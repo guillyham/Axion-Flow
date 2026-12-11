@@ -1,7 +1,7 @@
 // The new-task form's header: what the form is ("Nova tarefa", and for "Criar a partir desta" the
 // task it starts from), the fields that say where the task goes and what it is (NewTaskFields),
-// then ×. One line when the form has its full width; in a narrower window the fields go under the
-// heading, side by side, and on a phone two by two (new-task.css), with × always at the top right.
+// then ×. The fields go under the heading in one row of equal widths (owner, 2026-12-11), and on a
+// phone two by two (new-task.css), with × always at the top right.
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Close } from './icons.js';

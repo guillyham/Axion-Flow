@@ -13,17 +13,14 @@
   background: var(--color-panel);
 }
 
-/* ---------- Header: the heading, Quadro / Etapa, Tipo and Projeto, then × ---------- */
-/* One line at the form's full width. A narrower window puts the fields under the heading, side by
-   side in equal widths, and a phone two by two (the media queries below), so a line never breaks
-   wherever its names happen to end. Everything lines up with the first line's controls: the reason
-   a project is missing may hang under its field. */
+/* ---------- Header: the heading and ×, then Quadro, Etapa, Tipo and Projeto ---------- */
+/* The fields go under the heading in one row of equal widths (owner, 2026-12-11), and on a phone
+   two by two (the media query below), so a row never breaks wherever its names happen to end. */
 .new-task__head {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: var(--space-7);
-  padding: var(--space-5) var(--space-6) var(--space-5) 22px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-5) var(--space-6) var(--space-6) 22px;
   border-bottom: 1px solid var(--color-divider);
 }
 
@@ -45,27 +42,18 @@
   color: var(--color-text-muted);
 }
 
-/* Each field as wide as its name; when they do not all fit, the longest names give way first. */
+/* Beside the heading, though it comes after the fields for the keyboard. */
+.new-task__close {
+  grid-row: 1;
+  grid-column: 2;
+}
+
 .new-task__fields {
-  min-width: 0;
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(0, max-content) max-content repeat(3, minmax(0, max-content));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: start;
-  column-gap: var(--space-3);
-}
-
-.new-task__field {
-  min-width: 0;
-}
-
-/* What the task is, a step away from where it goes. */
-.new-task__field--type {
-  margin-left: var(--space-5);
-}
-
-.new-task__separator {
-  line-height: var(--control-height);
-  color: var(--color-text-muted);
+  gap: var(--space-4);
 }
 
 .new-task-field {
@@ -131,9 +119,8 @@
   border-style: dashed;
 }
 
-/* Why Criar tarefa refused: no project yet. Under the field and as wide, whatever it says. */
+/* Why Criar tarefa refused: no project yet. Under the field and as wide. */
 .new-task__missing {
-  contain: inline-size;
   display: block;
   margin-top: var(--space-2);
   font-size: var(--text-sm);
@@ -860,33 +847,6 @@
   font-weight: var(--weight-semibold);
 }
 
-/* A window narrower than the form's full width: the fields take a line of their own. */
-@media (max-width: 960px) {
-  .new-task__head {
-    grid-template-columns: minmax(0, 1fr) auto;
-    row-gap: var(--space-3);
-  }
-
-  .new-task__close {
-    grid-row: 1;
-    grid-column: 2;
-  }
-
-  .new-task__fields {
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    column-gap: var(--space-4);
-  }
-
-  .new-task__field--type {
-    margin-left: 0;
-  }
-
-  .new-task__separator {
-    display: none;
-  }
-}
-
 /* A narrow window: where the task goes over what it is, two by two; Fluxo goes under what the task is, and the footer wraps. */
 @media (max-width: 760px) {
   .new-task__head {
@@ -895,7 +855,6 @@
 
   .new-task__fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: var(--space-4);
   }
 
   .new-task__body {

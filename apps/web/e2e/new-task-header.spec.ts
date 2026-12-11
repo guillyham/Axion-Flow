@@ -1,8 +1,8 @@
 // The new-task form's header line (owner report, 2026-12-11): Quadro / Etapa, Tipo and Projeto used
 // to wrap wherever their names ended, as stacked pills of different shapes with "no projeto" left
 // hanging. However long the names are, the four fields are the same size, stay in their rows and
-// columns, and leave no part of the header over another or outside the window: on one line at the
-// form's full width (windows 1500 and 1000 px wide), under the heading two by two on a phone (390).
+// columns, and leave no part of the header over another or outside the window: under the heading, all
+// four in one row (the arrangement the owner chose, 2026-12-11), and two by two on a phone (390).
 // Checked for Nova tarefa and for "Criar a partir desta", whose title also opens with the cursor at
 // its start. The spec makes its own board, type and projects, and puts them away after it.
 import { fileURLToPath } from 'node:url';
@@ -125,18 +125,18 @@ async function expectTidyHeader(form: Locator, rows: number): Promise<void> {
   const close = await box(header.getByRole('button', { name: 'Fechar' }));
   const [board, stage, type, project] = fields as [Box, Box, Box, Box];
 
-  // The same height, and as many rows as this window has.
+  // The same size, and as many rows as this window has.
   expect(new Set(fields.map((field) => field.height)).size, 'field heights').toBe(1);
+  expect(new Set(fields.map((field) => Math.round(field.width))).size, 'field widths').toBe(1);
   expect(new Set(fields.map((field) => Math.round(field.y))).size, 'rows of fields').toBe(rows);
   expect(stage.y, 'Quadro and Etapa on one row').toBeCloseTo(board.y, 0);
   expect(project.y, 'Tipo and Projeto on one row').toBeCloseTo(type.y, 0);
   if (rows === 1) {
-    // Read as one line: each field right after the one before it, with no hole in between.
-    for (const [index, field] of fields.slice(1).entries()) {
+    const gaps = fields.slice(1).map((field, index) => {
       const before = fields[index]!;
-      const gap = field.x - (before.x + before.width);
-      expect(gap, `the gap before ${FIELDS[index + 1]}`).toBeLessThanOrEqual(24);
-    }
+      return Math.round(field.x - (before.x + before.width));
+    });
+    expect(new Set(gaps).size, `the gaps between the fields: ${gaps.join(', ')}`).toBe(1);
   } else {
     expect([type.x, type.width], 'Tipo under Quadro').toEqual([board.x, board.width]);
     expect([project.x, project.width], 'Projeto under Etapa').toEqual([stage.x, stage.width]);
@@ -144,6 +144,12 @@ async function expectTidyHeader(form: Locator, rows: number): Promise<void> {
 
   // Nothing over another, nothing outside the header, nothing wider than the form.
   const heading = await box(header.getByRole('heading', { level: 2 }));
+  expect(board.x, 'the fields start where the heading does').toBeCloseTo(heading.x, 0);
+  for (const field of fields) {
+    expect(field.y, 'the fields go under the heading').toBeGreaterThanOrEqual(
+      heading.y + heading.height,
+    );
+  }
   const parts = [heading, ...fields, close];
   for (const [index, part] of parts.entries()) {
     for (const other of parts.slice(index + 1)) {
@@ -216,7 +222,9 @@ for (const theme of ['dark', 'light'] as const) {
   });
 }
 
-test('everyday names are read whole on the one line, for a clone too', async ({ page }) => {
+test('everyday names are read whole at the full width of the form, for a clone too', async ({
+  page,
+}) => {
   await logIn(page, seed.userA);
   for (const width of [1500, 1000]) {
     await page.setViewportSize({ width, height: 800 });

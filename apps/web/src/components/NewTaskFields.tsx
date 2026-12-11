@@ -1,5 +1,5 @@
-// The four fields on the new-task form's header line (NewTaskHeader.tsx): where the task goes
-// (Quadro / Etapa), then what it is (Tipo, Projeto). One family of controls: the same height, shape
+// The four fields in the new-task form's header (NewTaskHeader.tsx): where the task goes
+// (Quadro, Etapa), then what it is (Tipo, Projeto). One family of controls: the same size, shape
 // and type, Tipo and Projeto told apart by their colour alone, and no words between them (owner,
 // 2026-12-11: the sentence they used to read as broke into stacked pills and hanging words). A name
 // too long for its field ends in "…" and is read whole on hover. How they are arranged at each
@@ -43,9 +43,6 @@ export function NewTaskFields({
   return (
     <div className="new-task__fields">
       <BoardField boardId={form.boardId} onBoardChange={onBoardChange} />
-      <span className="new-task__separator" aria-hidden="true">
-        /
-      </span>
       <StageField boardId={form.boardId} stageId={form.stageId} onStageChange={onStageChange} />
       <TypeField typeId={form.typeId} types={types} onTypeChange={onTypeChange} />
       <ProjectField
@@ -154,7 +151,7 @@ function TypeField({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="new-task__field new-task__field--type">
+    <div className="new-task__field">
       <HeaderPicker
         kind="type"
         label={t('newTask.type')}
