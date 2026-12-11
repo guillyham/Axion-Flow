@@ -15,13 +15,12 @@ import {
   type CSSProperties,
   type RefObject,
 } from 'react';
+import { makeRoomBelow } from './makeRoomBelow.js';
 import {
   BUTTON_GAP,
   naturalSize,
   placeList,
   placeListBelow,
-  roomBelow,
-  ROOM_WANTED_BELOW,
   windowArea,
   type Alignment,
   type ScreenBox,
@@ -107,13 +106,11 @@ export function useScreenPlacement<ListElement extends HTMLElement = HTMLDivElem
   const areaRef = useRef(area);
   areaRef.current = area;
 
-  // A list that only opens below needs room there: a button too near the bottom of its area is
-  // first scrolled to the middle of what scrolls around it (owner rule 2026-12-08). Before the
-  // placement below, which then measures the button where it ended up.
+  // A list that only opens below needs room there (makeRoomBelow.ts). Before the placement below,
+  // which then measures the button where it ended up.
   useLayoutEffect(() => {
     if (!isOpen || !belowOnly || !button.current) return;
-    const room = roomBelow(button.current.getBoundingClientRect(), areaRef.current(), gap);
-    if (room < ROOM_WANTED_BELOW) button.current.scrollIntoView({ block: 'center' });
+    return makeRoomBelow(button.current, () => areaRef.current(), gap);
   }, [isOpen, belowOnly, button, gap]);
 
   useEffect(() => {
