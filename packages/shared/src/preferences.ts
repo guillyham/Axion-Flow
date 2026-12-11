@@ -6,8 +6,9 @@
 // on `users` (`NULL` = defaults). Also the columns each Empresa list shows (the eye, "Escolher
 // colunas"), whether a click on a task goes to its tab or stays on the screen ("Ao abrir uma
 // tarefa", Meu perfil), how often the description editor saves by itself ("Salvar descrição
-// automaticamente", Meu perfil), and what a middle-button click on a task tab does ("Botão do meio
-// numa aba", Meu perfil).
+// automaticamente", Meu perfil), what a middle-button click on a task tab does ("Botão do meio
+// numa aba", Meu perfil), and whether a click outside a modal closes it ("Fechar janelas ao
+// clicar fora", Meu perfil).
 // Changed through `PATCH /api/v1/me/preferences`, read in `GET /auth/me`.
 import { z } from 'zod';
 import { hasAnyField, idInput, NO_FIELDS_MESSAGE } from './schemas/common.js';
@@ -159,6 +160,11 @@ export const userPreferencesSchema = z.object({
   priorityOnPlay: z.enum(PRIORITY_ON_PLAY_CHOICES).default('staysFirst'),
   /** "Botão do meio numa aba": a middle-button click on a task tab closes it, or opens it. */
   tabMiddleClick: z.enum(TAB_MIDDLE_CLICK_CHOICES).default('closeTab'),
+  /**
+   * "Fechar janelas ao clicar fora" (owner request 2026-12-11): a click on the dimmed area around
+   * a modal closes it, as its × or Esc does. Off until the person turns it on.
+   */
+  closeModalsOnOutsideClick: z.boolean().default(false),
 });
 
 export type UserPreferences = z.output<typeof userPreferencesSchema>;
@@ -179,6 +185,7 @@ export const updatePreferencesBody = z
     descriptionAutosaveMinutes: descriptionAutosaveMinutes.optional(),
     priorityOnPlay: z.enum(PRIORITY_ON_PLAY_CHOICES).optional(),
     tabMiddleClick: z.enum(TAB_MIDDLE_CLICK_CHOICES).optional(),
+    closeModalsOnOutsideClick: z.boolean().optional(),
   })
   .refine(hasAnyField, { error: NO_FIELDS_MESSAGE });
 
@@ -214,6 +221,7 @@ export function normalisePreferences(raw: unknown): UserPreferences {
     descriptionAutosaveMinutes: field('descriptionAutosaveMinutes'),
     priorityOnPlay: field('priorityOnPlay'),
     tabMiddleClick: field('tabMiddleClick'),
+    closeModalsOnOutsideClick: field('closeModalsOnOutsideClick'),
   };
 }
 

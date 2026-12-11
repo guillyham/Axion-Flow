@@ -5,6 +5,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { HexColorInput, HexColorPicker } from 'react-colorful';
 import { useTranslation } from 'react-i18next';
 import { parseCssColor } from '../richText/highlightContrast.js';
+import { useOpenPopup } from './openPopups.js';
 
 function PickerPanel({
   value,
@@ -95,6 +96,7 @@ export function ColorPicker({
   const button = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  useOpenPopup(open, popup);
   useLayoutEffect(() => {
     if (!open) return;
     let active = true;

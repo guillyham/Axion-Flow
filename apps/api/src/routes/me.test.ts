@@ -130,6 +130,7 @@ describe('preferences', () => {
         descriptionAutosaveMinutes: 5,
         priorityOnPlay: 'staysFirst',
         tabMiddleClick: 'closeTab',
+        closeModalsOnOutsideClick: false,
       },
       photoUrl: null,
       setupAccountExists: false,
@@ -155,6 +156,7 @@ describe('preferences', () => {
       descriptionAutosaveMinutes: 5,
       priorityOnPlay: 'staysFirst',
       tabMiddleClick: 'closeTab',
+      closeModalsOnOutsideClick: false,
     });
     expect((await me(cookie)).preferences.theme).toBe('light');
 
@@ -203,6 +205,7 @@ describe('preferences', () => {
       descriptionAutosaveMinutes: 5,
       priorityOnPlay: 'staysFirst',
       tabMiddleClick: 'closeTab',
+      closeModalsOnOutsideClick: false,
     });
     expect((await me(cookie)).preferences).toEqual(res.body);
 
@@ -285,6 +288,32 @@ describe('preferences', () => {
       after: { tabMiddleClick: 'openInBrowserTab' },
     });
     const refused = await call(cookie, 'PATCH', '/me/preferences', { tabMiddleClick: 'nothing' });
+    expect(refused.status).toBe(400);
+  });
+
+  // Owner request 2026-12-11: a click outside a modal closes it, off until the person turns it on.
+  test('saves whether a click outside closes a modal, for that person alone', async () => {
+    const { user, cookie } = await newManager();
+    const colleague = await newManager();
+    expect((await me(cookie)).preferences.closeModalsOnOutsideClick).toBe(false);
+
+    const res = await call(cookie, 'PATCH', '/me/preferences', { closeModalsOnOutsideClick: true });
+
+    expect(res.status).toBe(200);
+    expect(res.body.closeModalsOnOutsideClick).toBe(true);
+    expect((await me(cookie)).preferences.closeModalsOnOutsideClick).toBe(true);
+    expect((await me(colleague.cookie)).preferences.closeModalsOnOutsideClick).toBe(false);
+    const [row] = await db
+      .select()
+      .from(events)
+      .where(and(eq(events.entityId, user.id), eq(events.type, 'user.preferences_updated')));
+    expect(row?.payload).toEqual({
+      before: { closeModalsOnOutsideClick: false },
+      after: { closeModalsOnOutsideClick: true },
+    });
+    const refused = await call(cookie, 'PATCH', '/me/preferences', {
+      closeModalsOnOutsideClick: 'sim',
+    });
     expect(refused.status).toBe(400);
   });
 
@@ -448,6 +477,7 @@ describe('preferences', () => {
       descriptionAutosaveMinutes: 5,
       priorityOnPlay: 'staysFirst',
       tabMiddleClick: 'closeTab',
+      closeModalsOnOutsideClick: false,
     };
     expect(normalisePreferences(null)).toEqual(defaults);
     expect(normalisePreferences('x')).toEqual(defaults);
@@ -496,6 +526,7 @@ describe('preferences', () => {
       descriptionAutosaveMinutes: 5,
       priorityOnPlay: 'staysFirst',
       tabMiddleClick: 'closeTab',
+      closeModalsOnOutsideClick: false,
     });
     // Task numbers that never existed are dropped too.
     await call(cookie, 'PATCH', '/me/preferences', { taskTabs: [999_999, kept.task.number] });

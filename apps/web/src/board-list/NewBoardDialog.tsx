@@ -108,7 +108,8 @@ export function NewBoardDialog({ myId, onClose }: { myId: string; onClose: () =>
       aria-labelledby={headingId}
       onCancel={modal.onCancel}
     >
-      <form className="modal__form" onSubmit={submit}>
+      {/* Past the first step its name box is gone, but what was typed is still to be saved. */}
+      <form className="modal__form" data-unsaved={step !== 'board' || undefined} onSubmit={submit}>
         <div className="modal__header board-dialog__header">
           <h2 className="modal__title" id={headingId}>
             {t('boardList.new.heading')}

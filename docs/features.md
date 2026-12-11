@@ -17,6 +17,7 @@ Portuguese (pt-BR) today, so screen and button names are given as they appear.
 - [Attachments and upload limits](#attachments-and-upload-limits)
 - [Teams and who may join them](#teams-and-who-may-join-them)
 - [Live updates](#live-updates)
+- [Closing windows with a click outside](#closing-windows-with-a-click-outside)
 - [Importing from another system](#importing-from-another-system)
 
 ## Boards, columns and sprints
@@ -317,6 +318,29 @@ Every screen shows current data without a reload, whoever made the change: the A
 to open browsers over a WebSocket (`/api/v1/live`), and every reload still applies the same
 visibility rules. How it works, and which events refresh which screens:
 [live-updates.md](live-updates.md).
+
+## Closing windows with a click outside
+
+**Meu perfil › Preferências › Fechar janelas ao clicar fora** is each person's own choice, off until
+they turn it on, and follows them to any browser. With it on, a click on the dimmed area around a
+window (a modal) does what its × or Esc does; a question such as "Criar a próxima tarefa?" takes
+it as Esc, never as a yes.
+
+- The click must start and end on the dimmed area: selecting text and letting go outside, a right
+  click, or a click on a list or calendar drawn outside the window closes nothing.
+- With a list open, the first click closes only the list. With windows stacked, each click closes
+  the top one.
+- A window holding typed text that is not saved stays open (Configurações do quadro asks, as its ×
+  does), and so do a new task or Meu perfil with anything changed, and a comment with files
+  attached. In the other windows a choice alone, such as a date or an item of a list, does not
+  hold the window open.
+- The expanded description editor collapses, as Recolher does. Mini windows and the history
+  assistant dim nothing and do not change. The panel **Personalizar cards** closes on a click
+  outside for everybody, as it always did.
+
+For developers: every modal opens through `useModal` (`apps/web/src/components/useModal.ts`),
+which does all of this. A form whose text fields do not tell whether something is unsaved says it
+with `data-unsaved` (`unsavedText.ts`).
 
 ## Importing from another system
 

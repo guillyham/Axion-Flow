@@ -101,7 +101,8 @@ function PreviewCard({ fields }: { fields: CardFields }) {
 
 export function CardFieldsPanel({ boardId, onClose }: { boardId: string; onClose: () => void }) {
   const { t } = useTranslation();
-  const modal = useModal(onClose);
+  // A click on the dimmed screen beside the panel closes it unsaved, whatever the person chose.
+  const modal = useModal(onClose, { alwaysClosesOnOutsideClick: true });
   const headingId = useId();
   const saved = useCardFields(boardId);
   const [draft, setDraft] = useState<CardFields>(saved.fields);
@@ -117,10 +118,6 @@ export function CardFieldsPanel({ boardId, onClose }: { boardId: string; onClose
       className="side-panel card-fields"
       aria-labelledby={headingId}
       onCancel={modal.onCancel}
-      // A click on the backdrop (the dialog element itself, outside the panel) closes it unsaved.
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
     >
       <div className="side-panel__inner">
         <div className="side-panel__header">

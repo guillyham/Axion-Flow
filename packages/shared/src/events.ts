@@ -593,7 +593,8 @@ export const eventPayloads = {
    * and Todos os clientes, null for the list's own, whether a click on a task goes to its tab, and
    * how often the description saves by itself, null for only on Concluir, and what play does to
    * the person's own order on Eu, Fica em primeiro or Volta ao lugar, and what a middle-button
-   * click on a task tab does, Fecha a aba or Abre numa nova aba do navegador). Entity: the user.
+   * click on a task tab does, Fecha a aba or Abre numa nova aba do navegador, and whether a click
+   * outside a modal closes it). Entity: the user.
    */
   'user.preferences_updated': updated({
     theme: z.enum(THEME_NAMES),
@@ -612,6 +613,7 @@ export const eventPayloads = {
     descriptionAutosaveMinutes: z.literal(DESCRIPTION_AUTOSAVE_MINUTES).nullable(),
     priorityOnPlay: z.enum(PRIORITY_ON_PLAY_CHOICES),
     tabMiddleClick: z.enum(TAB_MIDDLE_CLICK_CHOICES),
+    closeModalsOnOutsideClick: z.boolean(),
   }),
   /** A board starred in the board switcher (★), listed first there. Entity: the user. */
   'user.board_favourited': created({ boardId: id }),

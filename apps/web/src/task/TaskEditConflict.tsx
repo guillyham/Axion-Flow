@@ -86,7 +86,8 @@ export function TaskEditConflict({
     );
   };
   return (
-    <section className="task-edit-conflict" role="alert">
+    // The person's own version, refused by the server, lives only here until they choose.
+    <section className="task-edit-conflict" role="alert" data-unsaved>
       <h2>{t('taskScreen.conflict.title')}</h2>
       <p>{t('taskScreen.conflict.explanation')}</p>
       <p className="task-edit-conflict__legend">

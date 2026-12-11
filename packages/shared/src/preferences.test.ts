@@ -2,7 +2,8 @@
 // the person chooses whether to go to that tab or stay where they are while the tab arrives.
 // "Salvar descrição automaticamente" (user request 2026-12-03): how often the description editor
 // saves by itself. "Botão do meio numa aba" (owner request 2026-12-10): what a middle-button click
-// on a task tab does.
+// on a task tab does. "Fechar janelas ao clicar fora" (owner request 2026-12-11): whether a click
+// outside a modal closes it.
 import { expect, test } from 'vitest';
 import {
   DESCRIPTION_AUTOSAVE_MINUTES,
@@ -75,4 +76,21 @@ test('PATCH /me/preferences takes one of the middle-click choices only', () => {
     true,
   );
   expect(updatePreferencesBody.safeParse({ tabMiddleClick: 'nothing' }).success).toBe(false);
+});
+
+test('a click outside a modal does nothing until the person turns closing on', () => {
+  expect(normalisePreferences(undefined).closeModalsOnOutsideClick).toBe(false);
+  expect(normalisePreferences({ theme: 'light' }).closeModalsOnOutsideClick).toBe(false);
+  expect(normalisePreferences({ closeModalsOnOutsideClick: true }).closeModalsOnOutsideClick).toBe(
+    true,
+  );
+  expect(normalisePreferences({ closeModalsOnOutsideClick: 'sim' }).closeModalsOnOutsideClick).toBe(
+    false,
+  );
+});
+
+test('PATCH /me/preferences takes closing on an outside click as on or off only', () => {
+  expect(updatePreferencesBody.safeParse({ closeModalsOnOutsideClick: true }).success).toBe(true);
+  expect(updatePreferencesBody.safeParse({ closeModalsOnOutsideClick: false }).success).toBe(true);
+  expect(updatePreferencesBody.safeParse({ closeModalsOnOutsideClick: 'sim' }).success).toBe(false);
 });

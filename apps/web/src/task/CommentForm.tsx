@@ -66,6 +66,7 @@ export function CommentForm({ task, people }: Props) {
   return (
     <form
       className="comment-form"
+      data-unsaved={hasContent || uploads.isSending}
       onPasteCapture={(event) => pasteClipboardImages(event, uploads.add)}
       onSubmit={(event) => {
         event.preventDefault();

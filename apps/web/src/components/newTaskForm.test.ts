@@ -5,6 +5,7 @@ import {
   createBody,
   emptyForm,
   formFromTask,
+  isDraft,
   nextForm,
   withBoard,
   withStage,
@@ -196,6 +197,27 @@ describe('nextForm', () => {
       usesChainRule: true,
     };
     expect(nextForm(saved).usesChainRule).toBe(true);
+  });
+});
+
+// A draft is what a stray click outside the form must not throw away (components/unsavedText.ts).
+describe('isDraft', () => {
+  const start = emptyForm({ boardId: 'board-1' });
+
+  it('is false while the form is as it opened, also when it opened filled from a task', () => {
+    expect(isDraft(start, start)).toBe(false);
+    const copied = formFromTask(task());
+    expect(isDraft({ ...copied }, copied)).toBe(false);
+  });
+
+  it('is true once anything of the task was filled in, typed or chosen', () => {
+    expect(isDraft({ ...start, title: 'Nova' }, start)).toBe(true);
+    expect(isDraft({ ...start, assigneeIds: ['user-ana'] }, start)).toBe(true);
+    expect(isDraft({ ...start, followupDetails: { test: { title: 'Testar' } } }, start)).toBe(true);
+  });
+
+  it('does not count the board and column alone, which the form may pick itself', () => {
+    expect(isDraft(withBoard(start, 'board-2'), start)).toBe(false);
   });
 });
 

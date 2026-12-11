@@ -81,7 +81,7 @@ function BoardSettingsDialog({
     if (unsaved.general || unsaved.automations) setIsAskingToDiscard(true);
     else onClose();
   };
-  const modal = useModal(requestClose);
+  const modal = useModal(requestClose, { asksAboutUnsaved: true });
 
   return (
     <dialog

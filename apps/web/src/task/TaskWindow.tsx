@@ -8,10 +8,10 @@
 // "Mover para mini janela" turns it into a small floating window that leaves the board usable
 // (task-windows/, design docs/superpowers/specs/2026-12-03-mini-task-windows-design.md).
 import { Link } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { parseTaskNumber } from '../routes/task.js';
 import { Close, MiniWindowIcon, TabIcon } from '../components/icons.js';
+import { useModal } from '../components/useModal.js';
 import { useMiniWindows } from '../task-windows/miniWindowsContext.js';
 import { TaskScreen } from './TaskScreen.js';
 import { scrollPositions } from '../components/pageScroll.js';
@@ -45,37 +45,25 @@ export function TaskWindow({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const dialog = useRef<HTMLDialogElement>(null);
+  // The board behind it is inert and focus stays inside; closing puts focus back where it was (the
+  // card's button). The window leaves by its `onClose`, which takes it off the URL.
+  const modal = useModal(onClose);
   const miniWindows = useMiniWindows();
 
   // The dialog closes first, so focus is back on what opened it (the card's button) before the
   // mini window takes it: that is where focus returns when the mini window closes.
   const moveToMiniWindow = () => {
-    dialog.current?.close();
+    modal.ref.current?.close();
     miniWindows.openMiniWindow(number);
     onClose();
   };
 
-  // A modal <dialog>: the board behind it is inert and focus stays inside. Closing it on the way
-  // out puts focus back where it was (the card's button).
-  useEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
-  }, []);
-
   return (
     <dialog
-      ref={dialog}
+      ref={modal.ref}
       className="task-window"
       aria-label={t('task.number', { number })}
-      onCancel={(event) => {
-        // Esc: React decides, by leaving the URL. A dialog opened inside the window (Ajustar
-        // tempo, Clonar…) sends its own cancel up the React tree too: that one is not ours.
-        if (event.target !== event.currentTarget) return;
-        event.preventDefault();
-        onClose();
-      }}
+      onCancel={modal.onCancel}
     >
       <div className="task-window__bar">
         <span>{viewName}</span>

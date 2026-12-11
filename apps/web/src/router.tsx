@@ -41,6 +41,7 @@ import { FollowupPromptProvider } from './components/FollowupPrompt.js';
 import { ColumnRulePromptProvider } from './components/ColumnRulePrompt.js';
 import { ReopenPromptProvider } from './components/ReopenPrompt.js';
 import { NoticeProvider } from './components/Notice.js';
+import { ClosesOnOutsideClickProvider } from './components/closesOnOutsideClick.js';
 import { ErrorScreen } from './errors/ErrorScreen.js';
 import { EuScreen } from './eu/EuScreen.js';
 import { euSearchFrom } from './eu/euView.js';
@@ -114,31 +115,34 @@ const passwordChangeRoute = createRoute({
 // connection keeps every screen current (live/LiveConnection.tsx). The history assistant's
 // conversation lives here too, so it stays while the person changes screens, and so do the mini
 // task windows (task-windows/MiniWindowsProvider.tsx) and the guard every navigation to a task
-// passes (task/TaskNavigationGuard.tsx).
+// passes (task/TaskNavigationGuard.tsx). Around them all, the person's "Fechar janelas ao clicar
+// fora" reaches every modal.
 function SignedInProviders({ children }: { children: ReactNode }) {
   return (
-    <ShortcutHelpProvider>
-      <LiveConnectionProvider>
-        <NoticeProvider>
-          <FollowupPromptProvider>
-            <ReopenPromptProvider>
-              <ColumnRulePromptProvider>
-                <CompanySettingsProvider>
-                  <BoardSettingsProvider>
-                    <AssistantProvider>
-                      <MiniWindowsProvider>
-                        <TaskNavigationGuard />
-                        {children}
-                      </MiniWindowsProvider>
-                    </AssistantProvider>
-                  </BoardSettingsProvider>
-                </CompanySettingsProvider>
-              </ColumnRulePromptProvider>
-            </ReopenPromptProvider>
-          </FollowupPromptProvider>
-        </NoticeProvider>
-      </LiveConnectionProvider>
-    </ShortcutHelpProvider>
+    <ClosesOnOutsideClickProvider>
+      <ShortcutHelpProvider>
+        <LiveConnectionProvider>
+          <NoticeProvider>
+            <FollowupPromptProvider>
+              <ReopenPromptProvider>
+                <ColumnRulePromptProvider>
+                  <CompanySettingsProvider>
+                    <BoardSettingsProvider>
+                      <AssistantProvider>
+                        <MiniWindowsProvider>
+                          <TaskNavigationGuard />
+                          {children}
+                        </MiniWindowsProvider>
+                      </AssistantProvider>
+                    </BoardSettingsProvider>
+                  </CompanySettingsProvider>
+                </ColumnRulePromptProvider>
+              </ReopenPromptProvider>
+            </FollowupPromptProvider>
+          </NoticeProvider>
+        </LiveConnectionProvider>
+      </ShortcutHelpProvider>
+    </ClosesOnOutsideClickProvider>
   );
 }
 

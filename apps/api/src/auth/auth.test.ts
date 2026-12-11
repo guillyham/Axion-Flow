@@ -151,6 +151,7 @@ describe('login', () => {
         descriptionAutosaveMinutes: 5,
         priorityOnPlay: 'staysFirst',
         tabMiddleClick: 'closeTab',
+        closeModalsOnOutsideClick: false,
       },
     });
   });
