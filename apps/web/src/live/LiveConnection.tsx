@@ -41,9 +41,9 @@ export function LiveConnectionProvider({ children }: { children: ReactNode }) {
         refresher.subscribed();
         return;
       }
-      const myUserId = queryClient.getQueryData(meQuery.queryKey)?.id ?? null;
-      refresher.refresh(queriesToRefresh(event), {
-        alreadyApplied: ownWrites.appliedFor(event, myUserId),
+      const me = queryClient.getQueryData(meQuery.queryKey);
+      refresher.refresh(queriesToRefresh(event, me?.profile), {
+        alreadyApplied: ownWrites.appliedFor(event, me?.id ?? null),
       });
     },
     [queryClient, refresher],

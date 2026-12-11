@@ -1,4 +1,5 @@
 import { QueryClient, type QueryFilters, type QueryKey } from '@tanstack/react-query';
+import type { PermissionHolder } from '@rr/shared';
 import { describe, expect, it } from 'vitest';
 import { euKeys } from '../eu/queries.js';
 import { keys } from '../queries.js';
@@ -133,12 +134,12 @@ const SCREEN_QUERIES: Record<string, QueryKey> = {
 const PROJECT_PAGES = ['Todos os projetos', 'project page', 'project tasks'];
 
 /** The names of the screen queries the event's filters reach, as TanStack Query matches them. */
-function refreshedBy(live: LiveEvent): string[] {
+function refreshedBy(live: LiveEvent, reader?: PermissionHolder): string[] {
   const queryClient = new QueryClient();
   for (const queryKey of Object.values(SCREEN_QUERIES)) queryClient.setQueryData(queryKey, 1);
   const cache = queryClient.getQueryCache();
   const reached = new Set<string>();
-  for (const filter of queriesToRefresh(live) as QueryFilters[]) {
+  for (const filter of queriesToRefresh(live, reader) as QueryFilters[]) {
     for (const query of cache.findAll(filter)) {
       const name = Object.entries(SCREEN_QUERIES).find(
         ([, queryKey]) => query.queryHash === JSON.stringify(queryKey),
@@ -329,6 +330,34 @@ describe('queries a live event refreshes', () => {
       );
     },
   );
+
+  describe('a change of who shares a team, by how far the reader reaches', () => {
+    const reader = (reaches: PermissionHolder['reaches']): PermissionHolder => ({
+      isAdministrator: false,
+      permissions: ['tasks.edit', 'tasks.assign', 'tasks.delete', 'time.see_others'],
+      reaches: { 'tasks.edit': 'all', 'tasks.assign': 'own', 'tasks.delete': 'all', ...reaches },
+    });
+    const added = event('team.member_added', 'team');
+
+    it.each(['tasks.edit', 'tasks.assign', 'tasks.delete'] as const)(
+      '%s at da equipe: the tasks on screen are read again',
+      (key) => {
+        expect(refreshedBy(added, reader({ [key]: 'team' }))).toContain('task screen');
+      },
+    );
+
+    it('none of the three at da equipe: no task is, whatever another switch reaches', () => {
+      const ofAnyTeamChange = refreshedBy(event('team.updated', 'team'));
+      expect(refreshedBy(added, reader({ 'time.see_others': 'team' }))).toEqual(ofAnyTeamChange);
+      const administrator = { isAdministrator: true, permissions: [], reaches: {} };
+      expect(refreshedBy(added, administrator)).toEqual(ofAnyTeamChange);
+    });
+
+    it('a switch that is off counts for nothing', () => {
+      const off = { ...reader({ 'tasks.edit': 'team' }), permissions: ['tasks.delete'] as const };
+      expect(refreshedBy(added, off)).not.toContain('task screen');
+    });
+  });
 
   it('catalogue changes reach the settings modals and the screens that show their names', () => {
     expect(refreshedBy(event('team.updated', 'team'))).toEqual(

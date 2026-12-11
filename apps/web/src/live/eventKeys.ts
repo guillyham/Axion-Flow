@@ -10,6 +10,7 @@
 // so a key named for nothing costs a request in every open browser (the 2026-12-03 scale
 // simulation found the server's cores saturate first). The rest are marked stale and reload when
 // they next appear.
+import { reachOf, type PermissionHolder, type PermissionKey } from '@rr/shared';
 import type { QueryFilters, QueryKey } from '@tanstack/react-query';
 import { euKeys } from '../eu/queries.js';
 import { keys } from '../queries.js';
@@ -262,7 +263,18 @@ function boardChanged(event: LiveEvent): QueryFilters[] {
   ];
 }
 
-/** Events that change who is of whose team, so what "da equipe" reaches for every reader. */
+/**
+ * The switches over tasks whose "da equipe" follows who shares a team with the reader. Their
+ * answers come with every task and card, so only readers holding one there read those again.
+ */
+const TASK_SWITCHES: readonly PermissionKey[] = ['tasks.edit', 'tasks.delete', 'tasks.assign'];
+
+/** A reader not known yet (undefined) may hold one. */
+function reachesTeamTasks(reader: PermissionHolder | undefined): boolean {
+  return reader === undefined || TASK_SWITCHES.some((key) => reachOf(reader, key) === 'team');
+}
+
+/** Events that change who is of whose team, so what "da equipe" reaches. */
 const TEAMMATES_EVENTS = new Set(['team.member_added', 'team.member_removed', 'team.deleted']);
 
 /**
@@ -325,8 +337,11 @@ const CATALOGUE: Record<string, () => QueryFilters[]> = {
   tag: () => [byKey(keys.tags), partsOfTask(undefined, ['summary']), partOfEveryBoard('tasks')],
 };
 
-/** The queries `event` makes stale. Empty for an event no screen shows. */
-function baseQueriesToRefresh(event: LiveEvent): QueryFilters[] {
+/** The queries `event` makes stale for `reader`. Empty for an event no screen shows. */
+function baseQueriesToRefresh(
+  event: LiveEvent,
+  reader: PermissionHolder | undefined,
+): QueryFilters[] {
   const { type, entityType } = event;
   if (type === 'user.automation_set') return [byKey(keys.personalAutomations)];
   // A run changes the counts under each card of Eu › Automações.
@@ -378,15 +393,19 @@ function baseQueriesToRefresh(event: LiveEvent): QueryFilters[] {
   if (type === 'task.share_opened') return [];
   if (entityType === 'task') return taskChanged(event);
   const catalogue = CATALOGUE[entityType];
-  if (TEAMMATES_EVENTS.has(type)) {
+  if (TEAMMATES_EVENTS.has(type) && reachesTeamTasks(reader)) {
     return [...CATALOGUE.team!(), byKey(['task-filter-options']), ...TEAM_RIGHTS];
   }
   return catalogue ? [...catalogue(), byKey(['task-filter-options'])] : [];
 }
 
-/** Balances and suggestions depend on the same sources, including access and team specialities. */
-export function queriesToRefresh(event: LiveEvent): QueryFilters[] {
-  const queries = baseQueriesToRefresh(event);
+/**
+ * What `event` makes stale on the screens of `reader`, the signed-in person's profile (undefined
+ * while it is not known). Balances and suggestions depend on the same sources, including access and
+ * team specialities.
+ */
+export function queriesToRefresh(event: LiveEvent, reader?: PermissionHolder): QueryFilters[] {
+  const queries = baseQueriesToRefresh(event, reader);
   if (
     [
       'user.board_favourited',
