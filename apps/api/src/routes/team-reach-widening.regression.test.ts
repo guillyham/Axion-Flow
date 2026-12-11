@@ -291,6 +291,59 @@ describe('a colleague with Equipes, and no switch at sua equipe', () => {
   });
 });
 
+// One save in Usuários may change the profile and the teams together. What counts is the teams the
+// person ends up with; each save below is two steps anybody could take one after the other.
+describe('one save in Usuários that changes a person’s profile and teams', () => {
+  const save = (userId: string, changes: { profileId?: string; teamIds: string[] }) =>
+    call(leadCookie, 'PATCH', `/users/${userId}`, changes);
+
+  test('gives sua equipe to somebody who leaves the team the actor does not reach', async () => {
+    const { person: account } = await personWith([]);
+    const left = await teamOf(account, outsider);
+
+    const saved = await save(account.id, { profileId: leadProfileId, teamIds: [] });
+
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(saved.body.profileId).toBe(leadProfileId);
+    expect(await memberIdsOf(left)).toEqual([outsider.id]);
+  });
+
+  test('does not give it to somebody who joins such a team, and changes nothing', async () => {
+    const { person: account } = await personWith([]);
+    const joined = await teamOf(outsider);
+    const before = await asAdmin('GET', `/users/${account.id}`);
+
+    const refused = await save(account.id, { profileId: leadProfileId, teamIds: [joined] });
+
+    expectWidening(refused, 'tasks.delete');
+    expect(await memberIdsOf(joined)).toEqual([outsider.id]);
+    expect((await asAdmin('GET', `/users/${account.id}`)).profileId).toBe(before.profileId);
+  });
+
+  test('puts in such a team somebody who loses sua equipe', async () => {
+    const { person } = await personWith(['tasks.delete'], { 'tasks.delete': 'team' });
+    const joined = await teamOf(outsider);
+
+    const saved = await save(person.id, { profileId: await createProfile([]), teamIds: [joined] });
+
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(await memberIdsOf(joined)).toEqual(expect.arrayContaining([outsider.id, person.id]));
+  });
+
+  // It went by the age of the teams: leaving the older one first made its people new again.
+  test('moves somebody at sua equipe to another team of the same people', async () => {
+    const { person } = await personWith(['tasks.delete'], { 'tasks.delete': 'team' });
+    const older = await teamOf(person, outsider);
+    const newer = await teamOf(outsider);
+
+    const saved = await save(person.id, { teamIds: [newer] });
+
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(await memberIdsOf(older)).toEqual([outsider.id]);
+    expect(await memberIdsOf(newer)).toEqual(expect.arrayContaining([outsider.id, person.id]));
+  });
+});
+
 describe('a Gestor, on the profile every company starts with', () => {
   let managerCookie: string;
   const [equipes] = doorsIn;

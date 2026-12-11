@@ -862,6 +862,26 @@ test.each([
   expect(container.querySelector('[role="menu"] .menu__hint')?.textContent).toBe(hint);
 });
 
+// The same for a step a rule will create: left out, its person is never assigned
+// (commands/planned-steps.ts).
+test.each([
+  { canUnassign: false, hint: 'Você não pode tirar a pessoa prevista' },
+  { canUnassign: true, hint: undefined },
+])(
+  'Remover etapa of a rule’s step × taking its person off: allowed $canUnassign',
+  async ({ canUnassign, hint }) => {
+    const planning = planningWith([600, 90, 30]);
+    planning.groups[0]!.rows[1]!.plannedAssignee = { ...rafael, canUnassign };
+    vi.mocked(api.taskPlanning).mockResolvedValue(planning);
+    await show(noChainTask);
+
+    const items = await menuItems('Revisar o código');
+
+    expect(items.at(-1)).toEqual({ name: 'Remover etapa', disabled: !canUnassign });
+    expect(container.querySelector('[role="menu"] .menu__hint')?.textContent).toBe(hint);
+  },
+);
+
 test('Remover etapa leaves the step out of what the rule creates for this task', async () => {
   vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([600, 90, null]));
   vi.mocked(api.setPlannedSteps).mockResolvedValue(planningWith([600, 90, null]));

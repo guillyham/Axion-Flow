@@ -84,14 +84,15 @@ it('without Editar tarefas the column offers only to delete, which asks Excluir 
   expect(entries()).toEqual(['Selecionar todas as tarefas da coluna', 'Apagar tarefas']);
 });
 
-it('Organizar coluna sets the order of everybody’s cards: only with Editar tarefas at todas', () => {
-  showColumnMenu(EVERY, { 'tasks.edit': 'team' });
-  expect(entries()).not.toContain('Organizar coluna');
-  act(() => root!.unmount());
-  container.remove();
+// Organizar coluna sets the order of everybody's cards, so it needs Editar tarefas at "todas".
+it.each<{ reach: PermissionReach; isOffered: boolean }>([
+  { reach: 'own', isOffered: false },
+  { reach: 'team', isOffered: false },
+  { reach: 'all', isOffered: true },
+])('Organizar coluna with Editar tarefas at $reach: offered $isOffered', (organizer) => {
+  showColumnMenu(EVERY, { 'tasks.edit': organizer.reach });
 
-  showColumnMenu(EVERY, { 'tasks.edit': 'all' });
-  expect(entries()).toContain('Organizar coluna');
+  expect(entries().includes('Organizar coluna')).toBe(organizer.isOffered);
 });
 
 it('the selection bar follows the same switches', () => {

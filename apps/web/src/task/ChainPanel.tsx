@@ -231,6 +231,7 @@ function ruleStepMenu(
       isOngoing={row.isOngoing}
       {...stepMoves(steps, row.typeId)}
       canRemove={row.role === 'followup' && !isInOwnChain}
+      mustKeepPerson={row.plannedAssignee?.canUnassign === false}
       disabled={rule.isSaving}
       onEdit={(edit) => rule.edit(group, row.typeId, edit)}
     />
