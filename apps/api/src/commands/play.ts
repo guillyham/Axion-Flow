@@ -22,7 +22,7 @@
 // as any move into it does (point 3).
 import { boardStages, taskAssignees, tasks, timeEntries, type Tx } from '@rr/db';
 import { AppError } from '@rr/shared';
-import { and, asc, eq, exists, gte, isNotNull, ne } from 'drizzle-orm';
+import { and, asc, eq, exists, gte, inArray, isNotNull, ne } from 'drizzle-orm';
 import type { CommandContext, CommandIO } from './bus.js';
 import { unmetColumnRules } from './column-rules.js';
 import {
@@ -96,15 +96,37 @@ async function othersCountOn(tx: Tx, taskId: string, userId: string): Promise<bo
   return other !== undefined;
 }
 
+/** The tasks now in a counting stage of any board: few, however many tasks there are in all. */
+async function taskIdsInCountingStages(tx: Tx): Promise<string[]> {
+  const stages = await tx
+    .select({ id: boardStages.id })
+    .from(boardStages)
+    .where(eq(boardStages.timeBehaviour, 'counting'));
+  const stageIds = stages.map((stage) => stage.id);
+  const rows = await tx
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(inArray(tasks.stageId, stageIds));
+  return rows.map((row) => row.id);
+}
+
 /**
  * The person's own tasks they paused and left in a counting stage: their timer ran on it since it
  * entered that stage. A task dragged there afterwards was put there on purpose, so it is not one.
+ *
+ * Asked in steps, the counting stages first. As one query PostgreSQL started from every task the
+ * person was ever assigned to: 0.4 s on each play for somebody with 25,000 (2026-12-11).
  */
 async function tasksPausedInCountingStage(
   tx: Tx,
   userId: string,
   playedTaskId: string,
 ): Promise<TaskRow[]> {
+  const countingIds = await taskIdsInCountingStages(tx);
+  const assignedToThem = tx
+    .select({ id: taskAssignees.taskId })
+    .from(taskAssignees)
+    .where(and(eq(taskAssignees.taskId, tasks.id), eq(taskAssignees.userId, userId)));
   const timedSinceItEntered = tx
     .select({ id: timeEntries.id })
     .from(timeEntries)
@@ -116,22 +138,21 @@ async function tasksPausedInCountingStage(
         gte(timeEntries.endedAt, tasks.enteredStageAt),
       ),
     );
-  const rows = await tx
-    .select({ task: tasks })
-    .from(taskAssignees)
-    .innerJoin(tasks, eq(tasks.id, taskAssignees.taskId))
-    .innerJoin(boardStages, eq(boardStages.id, tasks.stageId))
-    .where(
-      and(
-        eq(taskAssignees.userId, userId),
-        eq(boardStages.timeBehaviour, 'counting'),
-        ne(tasks.id, playedTaskId),
-        exists(timedSinceItEntered),
-      ),
-    )
-    // One order for everybody, so two plays at once lock their tasks the same way round.
-    .orderBy(asc(tasks.boardId), asc(tasks.id));
-  return rows.map((row) => row.task);
+  return (
+    tx
+      .select()
+      .from(tasks)
+      .where(
+        and(
+          inArray(tasks.id, countingIds),
+          ne(tasks.id, playedTaskId),
+          exists(assignedToThem),
+          exists(timedSinceItEntered),
+        ),
+      )
+      // One order for everybody, so two plays at once lock their tasks the same way round.
+      .orderBy(asc(tasks.boardId), asc(tasks.id))
+  );
 }
 
 /** Whether the actor may move the task at all; a refusal here only skips the pause move. */
