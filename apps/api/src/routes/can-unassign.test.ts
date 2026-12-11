@@ -201,13 +201,8 @@ describe.each(settings)('Atribuir tarefas at $reach', ({ reach, allowed }) => {
 
 test('the flags cost the same queries however many people are there', async () => {
   await setAssign('team');
-  // The lowest of some tries: the live relay may add its own queries to one, never take any away.
-  const queriesFor = async (key: string, path = '') => {
-    const counts: number[] = [];
-    for (let attempt = 0; attempt < 5; attempt++)
-      counts.push(await countQueries(t.db, () => asProbe(`/tasks/${tasksOf.get(key)}${path}`)));
-    return Math.min(...counts);
-  };
+  const queriesFor = (key: string, path = '') =>
+    countQueries(t.db, () => asProbe(`/tasks/${tasksOf.get(key)}${path}`));
 
   expect(await queriesFor('many')).toBe(await queriesFor('few'));
   expect(await queriesFor('many', '/planning')).toBe(await queriesFor('few', '/planning'));
