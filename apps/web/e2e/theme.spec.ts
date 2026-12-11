@@ -5,6 +5,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
 import type { E2eSeed } from './support/api-server.js';
+import { openAccountMenu, switchTheme } from './support/account-menu.js';
 
 const seed = JSON.parse(process.env.RR_E2E_SEED ?? 'null') as E2eSeed;
 const screenshot = (name: string) =>
@@ -131,9 +132,10 @@ test('board and task screens reach AA in both themes; light is saved, survives a
   await expectAaContrast(page, 'board (dark)');
   await expectAaContrastInMenus(page, 'dark');
 
-  await page.getByRole('button', { name: 'Mudar para o tema claro' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.getByRole('button', { name: 'Mudar para o tema escuro' })).toBeVisible();
+  await switchTheme(page, 'light');
+  const menu = await openAccountMenu(page);
+  await expect(menu.getByRole('menuitem', { name: 'Mudar para o tema escuro' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await expectAaContrast(page, 'board (light)');
   await expectAaContrastInMenus(page, 'light');
   await page.screenshot({ path: screenshot('board-light') });
@@ -170,7 +172,9 @@ test('board and task screens reach AA in both themes; light is saved, survives a
   const otherPage = await other.newPage();
   await logIn(otherPage);
   await expect(otherPage.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(otherPage.getByRole('button', { name: 'Mudar para o tema escuro' })).toBeVisible();
+  const otherMenu = await openAccountMenu(otherPage);
+  await expect(otherMenu.getByRole('menuitem', { name: 'Mudar para o tema escuro' })).toBeVisible();
+  await otherPage.keyboard.press('Escape');
   await expectAaContrast(otherPage, 'board list (light)');
   await other.close();
 });

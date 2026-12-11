@@ -48,22 +48,33 @@ export function ShortcutHelpProvider({ children }: { children: ReactNode }) {
 export function ShortcutHelpButton({
   className = 'icon-button',
   preserveSelection = false,
+  role,
+  beforeOpen,
 }: {
   className?: string;
   preserveSelection?: boolean;
+  /** `menuitem` inside a menu (the account menu's name row). */
+  role?: 'menuitem';
+  /** Runs before the help opens: the account menu closes itself first. */
+  beforeOpen?: () => void;
 }) {
   const { t } = useTranslation();
   const show = useContext(OpenHelp);
   return (
     <button
       type="button"
+      role={role}
       className={className}
       aria-label={t('shortcuts.open')}
       title={t('shortcuts.open')}
+      aria-haspopup="dialog"
       onMouseDown={(event) => {
         if (preserveSelection) event.preventDefault();
       }}
-      onClick={show}
+      onClick={() => {
+        beforeOpen?.();
+        show();
+      }}
     >
       ?
     </button>

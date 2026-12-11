@@ -71,7 +71,9 @@ export function MiniTaskWindow(props: MiniTaskWindowProps) {
   latestOnClose.current = props.onClose;
   const closeAfterDelete = useCallback(() => latestOnClose.current(), []);
   const taskScreen = useMemo(
-    () => <TaskScreen number={miniWindow.number} onDeleted={closeAfterDelete} />,
+    () => (
+      <TaskScreen number={miniWindow.number} onDeleted={closeAfterDelete} recordsOpening={false} />
+    ),
     [miniWindow.number, closeAfterDelete],
   );
 

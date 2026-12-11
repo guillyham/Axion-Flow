@@ -359,6 +359,15 @@ export const Bell = () => (
   </Icon>
 );
 
+// Tarefas recentes in the top bar: a clock whose hand-drawn rim turns back, as "history".
+export const History = () => (
+  <Icon size={17} viewBox="0 0 24 24">
+    <path d="M3.5 12a8.5 8.5 0 1 0 2.5-6" />
+    <path d="M3 3.5V8h4.5" />
+    <path d="M12 7.5V12l3 2" />
+  </Icon>
+);
+
 export const Gear = () => (
   <Icon size={16} viewBox="0 0 24 24">
     <circle cx="12" cy="12" r="3" />

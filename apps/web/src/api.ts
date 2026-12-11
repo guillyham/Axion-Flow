@@ -145,6 +145,7 @@ import type {
   PermissionProfileListResponse,
   PermissionProfileResponse,
   ProjectResponse,
+  RecentTasksResponse,
   SearchResponse,
   AskResponse,
   StageResponse,
@@ -1154,6 +1155,10 @@ export const api = {
     request<ShareTaskResponse>('POST', `/tasks/${number}/shares`, body),
   /** The person opened (or closed) the tab of a task shared with them: it stops glowing. */
   markShareOpened: (number: number) => request<void>('POST', `/tasks/${number}/shares/opened`),
+  // Tarefas recentes: the person's own list, newest first; an opening; "Limpar tudo".
+  recentTasks: async () => (await request<RecentTasksResponse>('GET', '/me/recent-tasks')).items,
+  recordTaskOpened: (number: number) => request<void>('POST', `/tasks/${number}/opened`),
+  clearRecentTasks: () => request<void>('DELETE', '/me/recent-tasks'),
   /** The company's active people, by name (a guest gets only themselves). */
   followablePeople: async () =>
     (await request<{ items: FollowablePerson[] }>('GET', '/people/followable')).items,

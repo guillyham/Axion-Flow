@@ -122,6 +122,7 @@ export const keys = {
     ['error-groups', 'list', sort, status] as const,
   errorGroup: (id: string) => ['error-groups', id] as const,
   notifications: ['notifications'] as const,
+  recentTasks: ['recent-tasks'] as const,
   /** Under the task; time events, and changes to who may track time on it, reload it. */
   taskTime: (number: number) => ['task', number, 'time'] as const,
   taskDailyTime: (number: number) => ['task', number, 'daily', 'time'] as const,

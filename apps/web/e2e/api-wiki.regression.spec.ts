@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { filterReference } from './support/api-wiki.js';
 import { pickerField } from './support/pickers.js';
 import { logIn, seed } from './support/session.js';
+import { switchTheme } from './support/account-menu.js';
 
 async function openWiki(page: Page) {
   await logIn(page, seed.userB);
@@ -139,10 +140,9 @@ test('wiki follows both themes and fits a narrow viewport', async ({ page }) => 
   });
   expect(preferences.ok()).toBe(true);
   await page.reload();
-  await expect(page.getByRole('button', { name: /tema escuro/i })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.screenshot({ path: 'e2e/screenshots/api-wiki-light.png' });
-  await page.getByRole('button', { name: /tema escuro/i }).click();
-  await expect(page.getByRole('button', { name: /tema claro/i })).toBeVisible();
+  await switchTheme(page, 'dark');
   await page.screenshot({ path: 'e2e/screenshots/api-wiki-dark.png' });
   await page.setViewportSize({ width: 600, height: 900 });
   await page

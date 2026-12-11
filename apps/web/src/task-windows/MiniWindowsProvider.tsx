@@ -14,6 +14,7 @@ import { activeTab } from '../components/TabStrip.js';
 import { openTaskTab, usePreferences } from '../preferences.js';
 import { keys, meQuery } from '../queries.js';
 import { waitingTabs } from '../task/sharedTabs.js';
+import { recordTaskOpened } from '../recent/useRecordTaskOpened.js';
 import { focusBack } from './focusBack.js';
 import { MiniTaskWindow } from './MiniTaskWindow.js';
 import { MiniWindowsContext } from './miniWindowsContext.js';
@@ -82,7 +83,10 @@ export function MiniWindowsProvider({ children }: { children: ReactNode }) {
     if (active && active !== document.body) focusBefore.current.set(number, active);
   };
 
+  // Opening a window, or bringing it forward by opening its task again, is an opening for Tarefas
+  // recentes; the windows a reload brings back are not (their task screens record nothing).
   const open = useCallback((number: number) => {
+    recordTaskOpened(number);
     rememberFocus(number);
     setWindows((current) => openMiniWindow(current, number, currentViewport()));
     setFocusNumber(number);

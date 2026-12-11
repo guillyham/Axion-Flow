@@ -16,6 +16,7 @@ Portuguese (pt-BR) today, so screen and button names are given as they appear.
 - [Reports](#reports)
 - [Attachments and upload limits](#attachments-and-upload-limits)
 - [Teams and who may join them](#teams-and-who-may-join-them)
+- [Tarefas recentes](#tarefas-recentes)
 - [Live updates](#live-updates)
 - [Closing windows with a click outside](#closing-windows-with-a-click-outside)
 - [Importing from another system](#importing-from-another-system)
@@ -338,6 +339,34 @@ boards and projects, and the switch alone is not enough:
 The screen says why in each case; a team the person cannot see at all is a 404. Taking people
 off a team is not limited this way. Opening a board to a team stays with the board's admins (or
 the **Editar configurações do quadro** switch), on a board they already see.
+
+## Tarefas recentes
+
+The clock in the top bar, after the bell and the gear, opens **Tarefas recentes**: the last 30
+tasks the person opened, newest first, each once, as Runrun.it's "Atividades recentes" did. Each
+entry shows the task's number, its title as it is today, its board and stage, when it was opened,
+and its type's colour as a bar on the left; a delivered task is dimmed. A click opens the task as
+every task link does, so **Abrir tarefas em** applies and a task open already is not opened twice.
+↑ and ↓ walk the entries and Esc closes the panel. **Limpar tudo** empties the list.
+
+- What counts as opening: the task's page or tab once it is on screen, the task window over a
+  view, and a mini window when the person opens it. Hovering, the search's results, a tab added by
+  "Continuar aqui" that was not looked at, a browser tab opened in the background (until it is
+  looked at) and the mini windows a reload brings back do not count. Opening a task again moves it
+  back to the top.
+- Each person's own, kept on the server so it follows them to any computer. Nobody else reads it,
+  administrators included; it has no report view.
+- A task the person can no longer see, or that was deleted, leaves the list without its title
+  ever being sent; it comes back if access does.
+- The list is read only when the panel opens, fresh each time.
+- Recording never slows down or fails the opening of a task, writes no history (`events`) row and
+  sends no live update: it is bookkeeping about one person, like the error registry
+  (`apps/api/src/recent-tasks/recent-tasks.ts` says why). Table: `recent_tasks`
+  ([database.md](database.md)).
+
+The theme button and **?** (keyboard shortcuts) are at the right end of the account menu's first
+row, beside the person's name. The theme changes with the menu still open; **?** closes the menu
+and opens the shortcuts, which the ? key still opens from anywhere.
 
 ## Live updates
 

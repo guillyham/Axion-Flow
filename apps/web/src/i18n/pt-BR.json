@@ -691,6 +691,13 @@
     "reportProblem": "Reportar problema",
     "myProfile": "Meu perfil"
   },
+  "recentTasks": {
+    "title": "Tarefas recentes",
+    "clearAll": "Limpar tudo",
+    "empty": "As tarefas que você abrir aparecem aqui.",
+    "context": "{{board}} · {{stage}}",
+    "delivered": "Entregue"
+  },
   "theme": {
     "toLight": "Mudar para o tema claro",
     "toDark": "Mudar para o tema escuro"

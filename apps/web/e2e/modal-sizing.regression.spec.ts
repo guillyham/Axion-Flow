@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { logIn, postJson, postTask, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
 import { setTheme } from './support/prototype-task.js';
+import { openShortcutHelpFromMenu } from './support/account-menu.js';
 
 type Theme = 'dark' | 'light';
 type Board = { id: string; name: string; stages: { id: string; name: string }[] };
@@ -285,10 +286,7 @@ const MODALS: { name: string; open: (page: Page) => Promise<void>; fitsContent?:
     name: 'shortcuts',
     open: async (page) => {
       await page.goto('/boards');
-      await page
-        .getByRole('banner')
-        .getByRole('button', { name: 'Abrir atalhos de teclado', exact: true })
-        .click();
+      await openShortcutHelpFromMenu(page);
     },
   },
 ];
