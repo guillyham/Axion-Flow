@@ -43,7 +43,7 @@ import { z } from 'zod';
 import { defineCommand } from './bus.js';
 import { assertAdministrator, assertCan } from './permissions.js';
 import { putFirstInMyPriorities } from './task-priorities.js';
-import { assignIfNobodyIs, movePausedTask, moveToWorkingStage, pausedStageFor } from './play.js';
+import { assignIfNobodyIs, movePausedTask, moveToWorkingStage, tasksToPause } from './play.js';
 import { assertSeesBoardOfTask, numberInput, visibleTaskByNumber, type TaskRow } from './tasks.js';
 import { companyTimeZone, stopTimer, type TimeEntryRow } from './timers.js';
 import { assertPastOrToday } from './time-days.js';
@@ -125,10 +125,11 @@ async function runningEntryNow(tx: Tx, userId: string): Promise<TimeEntryRow | u
 /**
  * Play (spec §15, §19). Input `{ number }`. Moves the task to its board's working stage when it is
  * not counting, assigns the person when nobody is, and moves the person's previously counting
- * task to its paused stage (play.ts); then starts the actor's timer on the task; a timer still running on another task stops at the same
- * moment (`reason: 'switched'`, naming this task). Play on the task
- * already counting changes nothing. Emits `task.moved` per move, `task.assigned`,
- * `time_entry.stopped` (when one ran), then `time_entry.started`; returns `stopped`, the entry play stopped, if any.
+ * task, and any they paused in a counting stage, to its paused stage (play.ts); then starts the
+ * actor's timer on the task; a timer still running on another task stops at the same moment
+ * (`reason: 'switched'`, naming this task). Play on the task already counting changes nothing.
+ * Emits `task.moved` per move, `task.assigned`, `time_entry.stopped` (when one ran), then
+ * `time_entry.started`; returns `stopped`, the entry play stopped, if any.
  * Hidden task → `not_found`; assigned only to others → `cannot_track_time`; delivered →
  * `already_delivered`; not a person → `forbidden`; a working column whose rules the task does not
  * meet → `column_requirements_unmet` (nothing starts), unless `overrideColumnRules` (see
@@ -149,8 +150,8 @@ export const startTimer = defineCommand({
 
     await moveToWorkingStage(tx, ctx, io, played, overrideColumnRules === true);
     await assignIfNobodyIs(tx, ctx, io, played, userId);
-    const previous = before ? await taskById(tx, before.taskId) : undefined;
-    const pausedStageId = previous ? await pausedStageFor(tx, ctx, previous, userId) : null;
+    const counting = before ? await taskById(tx, before.taskId) : undefined;
+    const leaving = await tasksToPause(tx, ctx, userId, played, counting);
 
     const task = await lockedTaskForTime(tx, ctx.actor, number);
     await lockPerson(tx, task.companyId, userId);
@@ -172,10 +173,8 @@ export const startTimer = defineCommand({
       );
       stopped = pieces[0]!;
     }
-    // Only the task the timer really ran on (another play may have paused it meanwhile).
-    if (previous && pausedStageId !== null && running?.taskId === previous.id) {
-      await movePausedTask(tx, ctx, io, previous, pausedStageId);
-    }
+    // Their stages and rows are locked since `tasksToPause`: each still is where it was read.
+    for (const left of leaving) await movePausedTask(tx, ctx, io, left.task, left.pausedStageId);
 
     const entry: TimeEntryRow = {
       id: newId(),

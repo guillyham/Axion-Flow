@@ -123,7 +123,10 @@ someone picks one, and reports show their project empty.
 ## Time tracking, schedules and holidays
 
 People press play on a task; a person has only one task counting at a time, and starting another
-pauses the first in the same instant (the database enforces it, so two tabs cannot break it).
+pauses the first in the same instant (the database enforces it, so two tabs cannot break it) and
+moves it to its board's paused column. Pausing alone leaves the task in its column; the next play on
+another task moves it to the paused column then, unless a colleague's timer runs on it or someone
+dragged it back on purpose.
 Running timers count only the seconds inside the person's work schedule: play before the shift,
 lunch and the time after the shift add no timer seconds, though the play itself is recorded.
 Time added by hand (a day, a duration and a note) counts in full on top of the timers, and each

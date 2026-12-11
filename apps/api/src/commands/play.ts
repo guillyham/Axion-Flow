@@ -6,9 +6,12 @@
 //    A board with no counting stage keeps the task where it is: the timer still starts. A working
 //    stage whose column rules the task does not meet refuses the play, as any move into it.
 // 2. The person's task that was counting stops (`switched`, naming the task played instead) and
-//    moves to its board's paused stage, its first `paused` stage. It stays where it is when it is not in a counting stage, when its board has no
-//    paused stage, when someone else's timer still runs on it (the move would stop theirs too),
-//    when the person may not move tasks there, or when it does not meet the paused column's rules.
+//    moves to its board's paused stage, its first `paused` stage. So does a task the person paused
+//    earlier and left in its counting stage: a pause alone moves nothing, the next play does
+//    (owner, 2026-12-11), so one task at a time says what they are working on. It stays where it is
+//    when it is not in a counting stage, when its board has no paused stage, when someone else's
+//    timer still runs on it (the move would stop theirs too), when the person may not move tasks
+//    there, or when it does not meet the paused column's rules.
 //
 // 3. Play on a task nobody is assigned to assigns the person (`task.assigned`): their time counts
 //    on it, so it is theirs. Play on a task assigned only to others is refused before this
@@ -17,9 +20,9 @@
 // Both moves go through `tasks.move` itself, so they are ordinary moves: the same permissions,
 // guard rules, locks (stage, then task) and `task.moved` events; the paused stage stops the timer
 // as any move into it does (point 3).
-import { boardStages, tasks, timeEntries, type Tx } from '@rr/db';
+import { boardStages, taskAssignees, tasks, timeEntries, type Tx } from '@rr/db';
 import { AppError } from '@rr/shared';
-import { and, asc, eq, isNull, ne } from 'drizzle-orm';
+import { and, asc, eq, exists, gte, inArray, isNotNull, ne } from 'drizzle-orm';
 import type { CommandContext, CommandIO } from './bus.js';
 import { unmetColumnRules } from './column-rules.js';
 import {
@@ -74,7 +77,10 @@ export async function moveToWorkingStage(
   await moveTask.run(tx, ctx, move, io);
 }
 
-/** Whether anyone but `userId` has a timer running on the task. */
+/**
+ * Whether anyone but `userId` has a timer running on the task. Asked of `running_user_id`: hours
+ * typed by hand or imported have no end either, and nobody is working on those.
+ */
 async function othersCountOn(tx: Tx, taskId: string, userId: string): Promise<boolean> {
   const [other] = await tx
     .select({ id: timeEntries.id })
@@ -82,12 +88,71 @@ async function othersCountOn(tx: Tx, taskId: string, userId: string): Promise<bo
     .where(
       and(
         eq(timeEntries.taskId, taskId),
-        isNull(timeEntries.endedAt),
+        isNotNull(timeEntries.runningUserId),
         ne(timeEntries.userId, userId),
       ),
     )
     .limit(1);
   return other !== undefined;
+}
+
+/** The tasks now in a counting stage of any board: few, however many tasks there are in all. */
+async function taskIdsInCountingStages(tx: Tx): Promise<string[]> {
+  const stages = await tx
+    .select({ id: boardStages.id })
+    .from(boardStages)
+    .where(eq(boardStages.timeBehaviour, 'counting'));
+  const stageIds = stages.map((stage) => stage.id);
+  const rows = await tx
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(inArray(tasks.stageId, stageIds));
+  return rows.map((row) => row.id);
+}
+
+/**
+ * The person's own tasks they paused and left in a counting stage: their timer ran on it since it
+ * entered that stage. A task dragged there afterwards was put there on purpose, so it is not one.
+ *
+ * Asked in steps, the counting stages first. As one query PostgreSQL started from every task the
+ * person was ever assigned to: 0.4 s on each play for somebody with 25,000 (2026-12-11).
+ */
+async function tasksPausedInCountingStage(
+  tx: Tx,
+  userId: string,
+  playedTaskId: string,
+): Promise<TaskRow[]> {
+  const countingIds = await taskIdsInCountingStages(tx);
+  const assignedToThem = tx
+    .select({ id: taskAssignees.taskId })
+    .from(taskAssignees)
+    .where(and(eq(taskAssignees.taskId, tasks.id), eq(taskAssignees.userId, userId)));
+  const timedSinceItEntered = tx
+    .select({ id: timeEntries.id })
+    .from(timeEntries)
+    .where(
+      and(
+        eq(timeEntries.taskId, tasks.id),
+        eq(timeEntries.userId, userId),
+        eq(timeEntries.source, 'timer'),
+        gte(timeEntries.endedAt, tasks.enteredStageAt),
+      ),
+    );
+  return (
+    tx
+      .select()
+      .from(tasks)
+      .where(
+        and(
+          inArray(tasks.id, countingIds),
+          ne(tasks.id, playedTaskId),
+          exists(assignedToThem),
+          exists(timedSinceItEntered),
+        ),
+      )
+      // One order for everybody, so two plays at once lock their tasks the same way round.
+      .orderBy(asc(tasks.boardId), asc(tasks.id))
+  );
 }
 
 /** Whether the actor may move the task at all; a refusal here only skips the pause move. */
@@ -104,12 +169,12 @@ async function mayMove(tx: Tx, ctx: CommandContext, task: TaskRow): Promise<bool
 }
 
 /**
- * Point 2, first half: whether the task the person was counting on goes to its board's paused
+ * Point 2, first half: whether a task the person was working on goes to its board's paused
  * stage, and which. When it does, that stage and the task are locked here (stage, then task, as
  * `tasks.move` takes them), so `time.start` can stop the timer itself, naming the task played
  * instead, before `movePausedTask` makes the move. Null: the task stays where it is.
  */
-export async function pausedStageFor(
+async function pausedStageFor(
   tx: Tx,
   ctx: CommandContext,
   task: TaskRow,
@@ -127,10 +192,39 @@ export async function pausedStageFor(
     .from(boardStages)
     .where(eq(boardStages.id, pausedStageId))
     .for('update');
-  await tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, task.id)).for('update');
+  const [locked] = await tx
+    .select({ stageId: tasks.stageId })
+    .from(tasks)
+    .where(eq(tasks.id, task.id))
+    .for('update');
+  // Deleted or moved by someone between the read and the lock: where it is now is their choice.
+  if (locked?.stageId !== task.stageId) return null;
   // Asked under the task's lock: nobody can start a timer on it meanwhile.
   if (await othersCountOn(tx, task.id, userId)) return null;
   return pausedStageId;
+}
+
+/**
+ * Point 2 for every task the person leaves by playing `played`: the one counting now, then those
+ * they had paused, each with the paused stage it goes to. Stages and tasks are locked from here on.
+ */
+export async function tasksToPause(
+  tx: Tx,
+  ctx: CommandContext,
+  userId: string,
+  played: TaskRow,
+  counting: TaskRow | undefined,
+): Promise<{ task: TaskRow; pausedStageId: string }[]> {
+  const pausedEarlier = await tasksPausedInCountingStage(tx, userId, played.id);
+  const left = pausedEarlier.filter((task) => task.id !== counting?.id);
+  if (counting) left.unshift(counting);
+
+  const moving: { task: TaskRow; pausedStageId: string }[] = [];
+  for (const task of left) {
+    const pausedStageId = await pausedStageFor(tx, ctx, task, userId);
+    if (pausedStageId !== null) moving.push({ task, pausedStageId });
+  }
+  return moving;
 }
 
 /** Point 2, second half: the move itself, an ordinary `tasks.move`. */
