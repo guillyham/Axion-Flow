@@ -90,6 +90,8 @@ export const askResponse = z.object({
       people: z.array(z.object({ name: z.string(), hours: z.number() })),
       /** True when the asker lacks `time.see_others`: the figures are their own time only. */
       isOwnTimeOnly: z.boolean(),
+      /** Whose time the figures count, by the asker's Ver horas: their own, their team's, all. */
+      timeReach: z.enum(['own', 'team', 'all']),
     })
     .nullable(),
   /** `recent` when the question asked for recent work: newest first. */

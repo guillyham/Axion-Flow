@@ -17,10 +17,13 @@ const SHORT_REASONS: ReadonlySet<string> = new Set([
 
 export function BulkReport({ result, onClose }: { result: BulkTaskResponse; onClose: () => void }) {
   const { t } = useTranslation();
-  const reason = (refusal: BulkTaskResponse['refused'][number]) =>
-    SHORT_REASONS.has(refusal.code)
-      ? t(`bulk.refusedCode.${refusal.code}`)
-      : apiErrorText(refusal.code, undefined);
+  const reason = (refusal: BulkTaskResponse['refused'][number]) => {
+    // The switch is on, but not as far as this task, or as the people chosen for it.
+    if (refusal.details?.permission === 'tasks.assign') return t('bulk.beyondReach.people');
+    if (refusal.details) return t('bulk.beyondReach.task');
+    if (SHORT_REASONS.has(refusal.code)) return t(`bulk.refusedCode.${refusal.code}`);
+    return apiErrorText(refusal.code, undefined);
+  };
 
   return (
     <div className="bulk-report" role="status">

@@ -29,6 +29,7 @@ test('hours limited to the asker say they are only their own', () => {
     taskCount: 2,
     people: [{ name: 'Márcio Membro', hours: 1.5 }],
     isOwnTimeOnly: true,
+    timeReach: 'own',
   });
 
   expect(text).toContain('Total: 1,5 h em 2 tarefas.');
@@ -36,10 +37,30 @@ test('hours limited to the asker say they are only their own', () => {
 });
 
 test("no own hours on the tasks still says the figures are only the asker's", () => {
-  const text = renderTotals({ hours: 0, taskCount: 0, people: [], isOwnTimeOnly: true });
+  const text = renderTotals({
+    hours: 0,
+    taskCount: 0,
+    people: [],
+    isOwnTimeOnly: true,
+    timeReach: 'own',
+  });
 
   expect(text).toContain('Nenhuma hora visível registrada nessas tarefas.');
   expect(text).toContain(ownTimeNote);
+});
+
+test("hours limited to the asker's team say they are the team's, not a total", () => {
+  const text = renderTotals({
+    hours: 4,
+    taskCount: 1,
+    people: [{ name: 'Ana Admin', hours: 4 }],
+    isOwnTimeOnly: false,
+    timeReach: 'team',
+  });
+
+  expect(text).toContain(
+    'Somente as horas da sua equipe: o seu perfil não mostra as horas de outras pessoas.',
+  );
 });
 
 test("everyone's hours carry no such note", () => {
@@ -51,8 +72,9 @@ test("everyone's hours carry no such note", () => {
       { name: 'Márcio Membro', hours: 1 },
     ],
     isOwnTimeOnly: false,
+    timeReach: 'all',
   });
 
   expect(text).toContain('Ana Admin');
-  expect(text).not.toContain(ownTimeNote);
+  expect(text).not.toContain('Somente as');
 });

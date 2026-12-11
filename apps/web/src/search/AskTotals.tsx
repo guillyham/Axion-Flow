@@ -1,7 +1,7 @@
 // The numbers for "quantas horas…" and "quem mais trabalhou…": hours logged on the tasks found, in
 // total and per person, most hours first. They come from the time entries the reader may see, so
 // the figures match the task time screens. Without `time.see_others` they are the reader's own time
-// only, and a note says so, so they are not read as everyone's.
+// only, and at da equipe their team's; a note says so, so they are not read as everyone's.
 import type { AskResponse } from '@rr/shared';
 import { useTranslation } from 'react-i18next';
 
@@ -11,14 +11,14 @@ export function AskTotals({ response }: { response: AskResponse }) {
   const { t } = useTranslation();
   const { totals } = response;
   if (!totals) return null;
-  const ownTimeNote = totals.isOwnTimeOnly && (
-    <p className="ask-totals__note">{t('ask.totals.ownTimeOnly')}</p>
+  const reachNote = totals.timeReach !== 'all' && (
+    <p className="ask-totals__note">{t(`ask.totals.only.${totals.timeReach}`)}</p>
   );
   if (totals.hours === 0)
     return (
       <div className="ask-totals">
         <p>{t('ask.totals.noTime')}</p>
-        {ownTimeNote}
+        {reachNote}
       </div>
     );
   const total = t('ask.totals.total', {
@@ -28,7 +28,7 @@ export function AskTotals({ response }: { response: AskResponse }) {
   return (
     <div className="ask-totals">
       <p className="ask-totals__total">{total}</p>
-      {ownTimeNote}
+      {reachNote}
       {totals.people.length > 0 && (
         <ol className="ask-totals__people" aria-label={t('ask.totals.byPerson')}>
           {totals.people.map((person) => (

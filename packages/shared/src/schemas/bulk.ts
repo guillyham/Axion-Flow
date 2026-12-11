@@ -2,6 +2,7 @@
 // send in one request, and what the server answers. The server applies the action task by task,
 // each as its own command, so one task's refusal never stops the others.
 import { z } from 'zod';
+import { permissionKeyList, reachList } from '../permissions.js';
 import { hasAnyField, idInput, isoDateTime, NO_FIELDS_MESSAGE } from './common.js';
 import {
   nextFollowupResponse,
@@ -61,17 +62,31 @@ export const bulkTaskBody = z.strictObject({
 });
 export type BulkTaskBody = z.input<typeof bulkTaskBody>;
 
+/** A permission's 403 whose switch is on, but not as far as the task: `missingPermission`'s details. */
+export const beyondReachDetails = z.object({
+  permission: z.enum(permissionKeyList),
+  reach: z.enum(reachList),
+});
+
 /**
  * What a bulk action answers, each list in the order the numbers were sent:
  * - `changed`: the tasks the action was applied to (a task that already was as asked counts);
  * - `refused`: the others, with the error code and message the single action would have
- *   answered. A task the actor cannot see is `not_found`, exactly like a number no task has;
+ *   answered. A task the actor cannot see is `not_found`, exactly like a number no task has. One
+ *   beyond how far their permission reaches says which permission and its reach (`details`);
  * - `nextFollowups`: for each task the action delivered whose chain has a follow-up next still to
  *   be created, that follow-up. Nothing is created: the client asks once, listing them (§22).
  */
 export const bulkTaskResponse = z.object({
   changed: z.array(z.number().int()),
-  refused: z.array(z.object({ number: z.number().int(), code: z.string(), message: z.string() })),
+  refused: z.array(
+    z.object({
+      number: z.number().int(),
+      code: z.string(),
+      message: z.string(),
+      details: beyondReachDetails.optional(),
+    }),
+  ),
   nextFollowups: z.array(z.object({ number: z.number().int(), followup: nextFollowupResponse })),
   /** What the board rules would create from the tasks this moved, asking first. */
   ruleOffers: z.array(ruleTasksOfferResponse),

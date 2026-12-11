@@ -9,6 +9,7 @@
 import { boardStages, assertCanSee, type Db } from '@rr/db';
 import {
   AppError,
+  beyondReachDetails,
   type BulkTaskAction,
   type BulkTaskResponse,
   type NextFollowupResponse,
@@ -58,10 +59,17 @@ export async function applyBulkAction(
         response.ruleOffers.push(...(await ruleOffersFor(db, entered, ctx.now)));
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
-      response.refused.push({ number, code: error.code, message: error.message });
+      const { code, message } = error;
+      response.refused.push({ number, code, message, ...beyondReach(error) });
     }
   }
   return response;
+}
+
+/** The `details` of a refusal because the task is beyond the actor's reach; nothing for any other. */
+function beyondReach(error: AppError): Pick<BulkTaskResponse['refused'][number], 'details'> {
+  const details = beyondReachDetails.safeParse(error.details);
+  return details.success ? { details: details.data } : {};
 }
 
 /**

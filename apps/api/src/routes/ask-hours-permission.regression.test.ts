@@ -82,7 +82,13 @@ test("a person without time.see_others does not get another person's hours from 
   const body = await ask('quantas horas a ana trabalhou em novembro de 2026?', memberCookie);
 
   expect(JSON.stringify(body.totals)).not.toContain('Ana Admin');
-  expect(body.totals).toEqual({ hours: 0, taskCount: 0, people: [], isOwnTimeOnly: true });
+  expect(body.totals).toEqual({
+    hours: 0,
+    taskCount: 0,
+    people: [],
+    isOwnTimeOnly: true,
+    timeReach: 'own',
+  });
 });
 
 test('without time.see_others, hours and "quem mais trabalhou" count only the asker\'s own time', async () => {
@@ -97,6 +103,7 @@ test('without time.see_others, hours and "quem mais trabalhou" count only the as
     taskCount: 1,
     people: [{ name: 'Márcio Membro', hours: 1 }],
     isOwnTimeOnly: true,
+    timeReach: 'own',
   };
   expect(hours.totals).toEqual(ownTime);
   expect(ranking.totals).toEqual(ownTime);
@@ -114,6 +121,7 @@ test("a person with time.see_others still gets everyone's hours from /ask", asyn
     taskCount: 1,
     people: [{ name: 'Ana Admin', hours: 3 }],
     isOwnTimeOnly: false,
+    timeReach: 'all',
   });
   expect(ranking.totals).toEqual({
     hours: 4,
@@ -123,5 +131,6 @@ test("a person with time.see_others still gets everyone's hours from /ask", asyn
       { name: 'Márcio Membro', hours: 1 },
     ],
     isOwnTimeOnly: false,
+    timeReach: 'all',
   });
 });

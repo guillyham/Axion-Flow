@@ -586,7 +586,9 @@ describe('task reaches × whose task it is', () => {
     });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.changed).toEqual([own]);
-    expect(res.body.refused).toMatchObject([{ number: other, code: 'forbidden' }]);
+    expect(res.body.refused).toMatchObject([
+      { number: other, code: 'forbidden', details: { permission: 'tasks.delete', reach: 'own' } },
+    ]);
   });
 
   test('bulk edit at own: the own task changes, the other one is refused', async () => {
@@ -599,7 +601,9 @@ describe('task reaches × whose task it is', () => {
     });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.changed).toEqual([own]);
-    expect(res.body.refused).toMatchObject([{ number: other, code: 'forbidden' }]);
+    expect(res.body.refused).toMatchObject([
+      { number: other, code: 'forbidden', details: { permission: 'tasks.edit', reach: 'own' } },
+    ]);
   });
 
   test('bulk with Editar tarefas off everywhere: refused before any task', async () => {
@@ -904,7 +908,9 @@ describe('tasks.assign × who is assigned', () => {
       });
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       expect(res.body.changed).toEqual(allowed ? [inBulk] : []);
-      if (!allowed) expect(res.body.refused).toMatchObject([{ number: inBulk, code: 'forbidden' }]);
+      const beyond = { number: inBulk, code: 'forbidden' };
+      const details = { permission: 'tasks.assign', reach };
+      expect(res.body.refused).toMatchObject(allowed ? [] : [{ ...beyond, details }]);
     });
 
     test('taking an assignee off, and clearing them all in bulk', async () => {
@@ -1733,12 +1739,13 @@ describe('time × whose hours', () => {
     const teamNames = atTeam.people.map((person: { name: string }) => person.name);
     expect(teamNames).toEqual(expect.arrayContaining(['Sonda', 'Colega']));
     expect(teamNames).not.toContain('Fora da equipe');
-    expect(atTeam.isOwnTimeOnly).toBe(false);
+    // The figures are not everyone's, and the answer says whose they are.
+    expect(atTeam).toMatchObject({ isOwnTimeOnly: false, timeReach: 'team' });
 
     await grantProbe(permissionKeyList);
-    expect((await ask()).people.map((person: { name: string }) => person.name)).toContain(
-      'Fora da equipe',
-    );
+    const atAll = await ask();
+    expect(atAll.people.map((person: { name: string }) => person.name)).toContain('Fora da equipe');
+    expect(atAll.timeReach).toBe('all');
   });
 
   test('changing an entry: 404 when the task is seen but not the person, administrator_only when both are', async () => {

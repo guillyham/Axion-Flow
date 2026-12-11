@@ -1741,6 +1741,10 @@
     "refused_zero": "{{count}} recusadas",
     "refused_one": "{{count}} recusada",
     "refused_other": "{{count}} recusadas",
+    "beyondReach": {
+      "task": "está fora do alcance do seu perfil",
+      "people": "envolve pessoas fora do alcance do seu perfil"
+    },
     "refusedCode": {
       "not_found": "não encontrada",
       "already_delivered": "já estava entregue",
@@ -4173,7 +4177,10 @@
       "hours": "{{hours}} h",
       "byPerson": "Horas por pessoa",
       "noTime": "Nenhuma hora visível registrada nessas tarefas.",
-      "ownTimeOnly": "Somente as suas horas: o seu perfil não mostra as horas de outras pessoas."
+      "only": {
+        "own": "Somente as suas horas: o seu perfil não mostra as horas de outras pessoas.",
+        "team": "Somente as horas da sua equipe: o seu perfil não mostra as horas de outras pessoas."
+      }
     }
   },
   "assistant": {

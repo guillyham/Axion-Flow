@@ -68,5 +68,6 @@ export async function timeTotals(
     taskCount: total?.taskCount ?? 0,
     people: people.map((person) => ({ name: person.name, hours: hoursOf(person.seconds) })),
     isOwnTimeOnly: seen === 'own',
+    timeReach: seen,
   };
 }

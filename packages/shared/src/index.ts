@@ -292,7 +292,13 @@ export {
   myTaskPrioritiesResponse,
 } from './schemas/task-priorities.js';
 export type { MyTaskPrioritiesBody, MyTaskPrioritiesResponse } from './schemas/task-priorities.js';
-export { bulkTaskAction, bulkTaskBody, bulkTaskResponse, MAX_BULK_TASKS } from './schemas/bulk.js';
+export {
+  beyondReachDetails,
+  bulkTaskAction,
+  bulkTaskBody,
+  bulkTaskResponse,
+  MAX_BULK_TASKS,
+} from './schemas/bulk.js';
 export type { BulkTaskAction, BulkTaskBody, BulkTaskResponse } from './schemas/bulk.js';
 export {
   chainFollowupResponse,
