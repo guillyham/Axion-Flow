@@ -111,6 +111,34 @@ test('a question has one database connection, which gives up on a search that ta
   expect(rows).toEqual([{ statement_timeout: '10s' }]);
 });
 
+// Owner, 2026-12-11: "a user asking questions CANNOT impact the other users experience".
+test('while a question is stuck on a slow search, boards and saves answer as always', async () => {
+  const order: string[] = [];
+  const slowSearch = questionDb.$client.query('select pg_sleep(1.5)');
+  const questionsAsked = [1, 2, 3].map(() => ask(passingOn).then(() => order.push('answer')));
+
+  const boards = await passingOn.app.inject({
+    method: 'GET',
+    url: '/api/v1/boards',
+    headers: { cookie },
+  });
+  const save = await passingOn.app.inject({
+    method: 'POST',
+    url: '/api/v1/boards',
+    headers: { cookie },
+    payload: { name: 'Criado durante as perguntas' },
+  });
+  order.push('board and save');
+
+  expect([boards.statusCode, save.statusCode]).toEqual([200, 201]);
+  await Promise.all([slowSearch, ...questionsAsked]);
+  expect(order).toEqual(['board and save', 'answer', 'answer', 'answer']);
+});
+
+test('a question can never change anything, nor hold what a save needs', async () => {
+  await expect(questionDb.$client.query('delete from sessions')).rejects.toThrow(/read-only/);
+});
+
 test('the search box gets the meaning of its words from the questions program', async () => {
   const [expected] = await fakeEmbedder().embed(['boleto do convênio'], 'query');
   const remote = createRemoteEmbedder(questionsUrl);

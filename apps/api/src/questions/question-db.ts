@@ -14,6 +14,8 @@ export function createQuestionDb(url: string): Db {
     connectionTimeoutMs: TURN_LIMIT_MS,
     settings: {
       statement_timeout: SEARCH_LIMIT_MS,
+      // Questions only read: they can never hold a lock a save waits for.
+      default_transaction_read_only: 'on',
       // No helper processes: they would take the CPU other people's screens need.
       max_parallel_workers_per_gather: 0,
     },
