@@ -634,6 +634,7 @@ export {
   DEFAULT_GRANTS,
   expandPermissions,
   hasTeamReach,
+  switchesAtTeam,
   isPermissionKey,
   isWithinReach,
   KEYS_REPLACED_BY_REACHES,

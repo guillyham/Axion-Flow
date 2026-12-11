@@ -34,6 +34,7 @@ import { defineCommand, type CommandContext, type CommandIO } from './bus.js';
 import { changedFields } from './changes.js';
 import { assertCan, permissionsOf } from './permissions.js';
 import { projectsChosenForTeam } from './project-viewers.js';
+import { assertJoinWidensWithinOwnReach } from './team-reach.js';
 
 export type TeamRow = typeof teams.$inferSelect;
 
@@ -82,7 +83,9 @@ export async function teamsWideningOwnReach(
  * - nobody else puts a person in a team they are in themself, while a switch of theirs reaches only
  *   their team (owner decision, 2026-12-10) → `team_widens_own_reach`;
  * - anybody else needs to administer every board and project the team opens
- *   (`administersEverythingTeamOpens`) → otherwise `team_opens_unadministered_work`.
+ *   (`administersEverythingTeamOpens`) → otherwise `team_opens_unadministered_work`;
+ * - and may not bring anybody within somebody else's switch at "sua equipe" whom they do not reach
+ *   with that switch themself (`assertJoinWidensWithinOwnReach`) → `team_widens_others_reach`.
  * The team is visible to the actor here, so these are 403s that say why, not 404s.
  */
 export async function assertMayPutInTeam(
@@ -99,8 +102,10 @@ export async function assertMayPutInTeam(
   if ((await teamsWideningOwnReach(tx, actor, holder, [teamId])).has(teamId)) {
     throw new AppError('team_widens_own_reach', 403);
   }
-  if (await administersEverythingTeamOpens(tx, actor, teamId)) return;
-  throw new AppError('team_opens_unadministered_work', 403);
+  if (!(await administersEverythingTeamOpens(tx, actor, teamId))) {
+    throw new AppError('team_opens_unadministered_work', 403);
+  }
+  await assertJoinWidensWithinOwnReach(tx, actor, holder, teamId, userId);
 }
 
 /** Creates a team, with nobody in it, in the actor's company. Input: `{ name }`. */

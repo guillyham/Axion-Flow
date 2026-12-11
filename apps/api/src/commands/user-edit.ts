@@ -157,7 +157,7 @@ async function assignProfile(
  * Puts the person in exactly `teamIds`: the same `team.member_added` and `team.member_removed`
  * as Equipes writes, one per team that changed. A team the actor cannot see → `not_found`; joining a
  * team follows Equipes' rule (`assertMayPutInTeam`): 403 `cannot_add_self_to_team`,
- * `team_widens_own_reach` or `team_opens_unadministered_work`.
+ * `team_widens_own_reach`, `team_widens_others_reach` or `team_opens_unadministered_work`.
  * Teams are locked in id order, so two edits at once cannot wait on each other.
  */
 async function setTeams(

@@ -53,6 +53,7 @@ import {
   isSetupAccount,
   permissionsOf,
 } from './permissions.js';
+import { assertGrantsWidenWithinOwnReach } from './team-reach.js';
 
 export type ProfileRow = typeof permissionProfiles.$inferSelect;
 
@@ -216,8 +217,9 @@ export async function profileForNewPerson(
  * to be created) on `profile`. Binding anyone to Administrador, oneself to any profile, or anyone
  * to a profile with a switch or a reach the actor does not hold (`assertHoldsGrants`) is for an
  * administrator only. Otherwise a delegated "Vincular perfis" would reach Administrador, or two
- * people with it would raise each other. Every way of giving a chosen profile asks this. Asked
- * whenever oneself is among the people sent, and for people already on the profile, so the answer
+ * people with it would raise each other. And a switch at "sua equipe" goes only to people whose
+ * teams the actor reaches with it (`assertGrantsWidenWithinOwnReach`). Every way of giving a chosen
+ * profile asks this. Asked whenever oneself is among the people sent, and for people already on the profile, so the answer
  * never depends on the data.
  */
 export async function assertMayBind(
@@ -237,12 +239,14 @@ export async function assertMayBind(
     await assertAdministrator(tx, actor, 'Only an administrator changes their own profile');
   }
   if (mayGiveAnyProfile) return;
+  const grants = await grantsOf(tx, profile);
   await assertHoldsGrants(
     tx,
     actor,
-    await grantsOf(tx, profile),
+    grants,
     'Only an administrator gives a profile with a switch, or a reach, beyond their own',
   );
+  await assertGrantsWidenWithinOwnReach(tx, actor, grants, userIds);
 }
 
 /**
@@ -272,6 +276,15 @@ async function assertNotOwnProfile(tx: Tx, actor: Actor, profile: ProfileRow): P
   if (self && self.profileId.toUpperCase() === profile.id.toUpperCase()) {
     await assertAdministrator(tx, actor, 'Only an administrator changes their own profile');
   }
+}
+
+/** The ids of everyone bound to `profile`. */
+async function peopleOnProfile(tx: Tx, profile: ProfileRow): Promise<string[]> {
+  const people = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.profileId, profile.id), eq(users.companyId, profile.companyId)));
+  return people.map((person) => person.id);
 }
 
 /**
@@ -375,8 +388,8 @@ const sameReaches = (a: Reaches, b: Reaches) =>
  * is on; `reaches`: how far those with a reach go, see `editedGrants`). Input: `{ id, changes }`.
  * It applies at once to everyone bound to it. The Administrador profile → `profile_locked`;
  * another profile's name → `conflict`; the actor's own profile, or a switch turned on or a reach
- * set that the actor does not hold that far, without being an administrator →
- * `administrator_only` (403). Emits `permission_profile.updated` with only what changed
+ * set that the actor does not hold that far, or that would reach people of a bound person's team
+ * beyond the actor's own reach, without being an administrator → `administrator_only` (403). Emits `permission_profile.updated` with only what changed
  * (`grants` and `reaches` each whole on both sides).
  */
 export const updatePermissionProfile = defineCommand({
@@ -422,6 +435,12 @@ export const updatePermissionProfile = defineCommand({
       after.reaches = nextReaches;
     }
     await assertMayGrant(tx, actor, changedGrants);
+    await assertGrantsWidenWithinOwnReach(
+      tx,
+      actor,
+      changedGrants,
+      await peopleOnProfile(tx, profile),
+    );
     if (Object.keys(after).length === 0) return profile;
 
     const fields = {

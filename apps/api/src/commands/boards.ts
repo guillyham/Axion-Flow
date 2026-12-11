@@ -10,7 +10,9 @@ import {
   boards,
   boardStages,
   boardTeams,
+  canAdminBoard,
   canSeeBoard,
+  permissionsOfUser,
   tasks,
   users,
   type Tx,
@@ -24,6 +26,7 @@ import {
   idInput,
   newId,
   positionBetween,
+  reachOf,
   updateStageBody,
   type Actor,
 } from '@rr/shared';
@@ -34,9 +37,9 @@ import { assertBoardOpen, assertTeamOpen, lockStateOf, lockVisibleTeam } from '.
 import { defineCommand, type Emit } from './bus.js';
 import { changedFields } from './changes.js';
 import { deleteRulesOfStage } from './column-rules.js';
-import { assertCan } from './permissions.js';
+import { assertCan, assertHoldsGrants } from './permissions.js';
 import { assertSprintDates } from './sprint-dates.js';
-import type { AutomationCopyReport, PermissionKey } from '@rr/shared';
+import type { AutomationCopyReport, Grant, PermissionKey } from '@rr/shared';
 
 export type BoardRow = typeof boards.$inferSelect;
 export type StageRow = typeof boardStages.$inferSelect;
@@ -371,9 +374,42 @@ export function stageCreated(stage: StageRow) {
 }
 
 /**
+ * Who may make `userId` an admin of the board. A board's admin has there every switch their profile
+ * has at "os que administra", so Membros do quadro at "todos" alone would let anybody turn that
+ * reach into every board, for themself or for somebody else. So:
+ * - the actor administers the board already (an Administrador administers them all), else 403
+ *   `board_admin_only`: nobody makes themself an admin, since whoever is one is on the board;
+ * - and has, on this board, every switch the person gets there, else `administrator_only`.
+ */
+async function assertMayMakeBoardAdmin(
+  tx: Tx,
+  actor: Actor,
+  boardId: string,
+  userId: string,
+): Promise<void> {
+  if (!(await canAdminBoard(tx, actor, boardId))) {
+    const message = 'Only an admin of the board makes somebody its admin';
+    throw new AppError('forbidden', 403, { reason: 'board_admin_only' }, message);
+  }
+  const person = await permissionsOfUser(tx, actor.companyId, userId);
+  if (person === null) return;
+  const gained: Grant[] = person.permissions
+    .filter((key) => reachOf(person, key) === 'administered')
+    .map((key) => ({ key, reach: 'administered' }));
+  await assertHoldsGrants(
+    tx,
+    actor,
+    gained,
+    'Only an administrator makes a board admin of someone who would do there what they cannot',
+  );
+}
+
+/**
  * Puts a user on a board. Input: `{ boardId, userId, isAdmin? = false }`. Needs
- * `boards.manage_members` at a reach that covers the board. A user the actor cannot see →
- * `not_found`; somebody already on the board → `conflict`.
+ * `boards.manage_members` at a reach that covers the board, and `isAdmin` what
+ * `assertMayMakeBoardAdmin` asks. A user the actor cannot see → `not_found`; somebody already on
+ * the board → `conflict`. Nothing changes the `isAdmin` of somebody already there: they are taken
+ * off and put back.
  */
 export const addBoardMember = defineCommand({
   name: 'boards.addMember',
@@ -397,6 +433,7 @@ export const addBoardMember = defineCommand({
     if (existing) {
       throw new AppError('conflict', 409, undefined, 'This user is already on the board');
     }
+    if (input.isAdmin) await assertMayMakeBoardAdmin(tx, actor, board.id, user.id);
 
     const member = { boardId: board.id, userId: user.id, isAdmin: input.isAdmin };
     await tx

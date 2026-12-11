@@ -20,9 +20,10 @@ export function useListSave<TInput, TResult>(
 
 /**
  * The refusals of Usuários and Equipes people can understand and act on, each with its own
- * sentence. The last three are who may put whom in a team: only an Administrador joins a team
- * themself, adding anybody needs administering every board and project the team opens, and nobody
- * whose permissions reach only their team adds people to it.
+ * sentence. The last four are who may put whom in a team: only an Administrador joins a team
+ * themself, adding anybody needs administering every board and project the team opens, nobody whose
+ * permissions reach only their team adds people to it, and nobody lets someone else's reach people
+ * they do not reach themself.
  */
 const PEOPLE_REFUSALS = [
   'last_administrator',
@@ -32,6 +33,7 @@ const PEOPLE_REFUSALS = [
   'cannot_add_self_to_team',
   'team_opens_unadministered_work',
   'team_widens_own_reach',
+  'team_widens_others_reach',
 ] as const;
 
 /** What to tell the person when a save failed. */

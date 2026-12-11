@@ -843,6 +843,25 @@ test('each step a rule creates has a ⋯ menu; its own task only Contínua', asy
   ]);
 });
 
+// Removing a step takes off the person planned for it, so it follows the same `canUnassign` as the
+// step's person picker; the server refuses it anyway (commands/chain-steps.ts).
+test.each([
+  { canUnassign: false, hint: 'Você não pode tirar a pessoa prevista' },
+  { canUnassign: true, hint: undefined },
+])('Remover etapa × taking its person off: allowed $canUnassign', async ({ canUnassign, hint }) => {
+  vi.mocked(api.taskPlanning).mockResolvedValue(noRule);
+  const followups = specTask.chain!.followups.map((followup) => ({
+    ...followup,
+    plannedAssignee: { ...rafael, canUnassign },
+  }));
+  await show({ ...specTask, chain: { ...specTask.chain!, followups } });
+
+  const items = await menuItems('Implementação Web');
+
+  expect(items.at(-1)).toEqual({ name: 'Remover etapa', disabled: !canUnassign });
+  expect(container.querySelector('[role="menu"] .menu__hint')?.textContent).toBe(hint);
+});
+
 test('Remover etapa leaves the step out of what the rule creates for this task', async () => {
   vi.mocked(api.taskPlanning).mockResolvedValue(planningWith([600, 90, null]));
   vi.mocked(api.setPlannedSteps).mockResolvedValue(planningWith([600, 90, null]));

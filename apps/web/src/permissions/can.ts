@@ -64,6 +64,15 @@ export function useCan(permission: PermissionKey): boolean {
   return useMay()(permission);
 }
 
+/**
+ * Whether the signed-in person may do it whatever it is done to: a switch without reaches, or one
+ * at "todas". For what touches everybody's at once. False while `/auth/me` is still loading.
+ */
+export function useCanEverywhere(permission: PermissionKey): boolean {
+  const me = useQuery(meQuery).data;
+  return me !== undefined && canAt(me.profile, permission);
+}
+
 /** `useCan` for a screen that asks about several permissions. */
 export function useMay(): (permission: PermissionKey) => boolean {
   const me = useQuery(meQuery).data;

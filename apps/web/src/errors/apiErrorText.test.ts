@@ -57,6 +57,12 @@ describe('apiErrorText', () => {
     );
   });
 
+  it('says who makes somebody a board’s admin', () => {
+    expect(apiErrorText('forbidden', { reason: 'board_admin_only' })).toBe(
+      'Só quem administra o quadro pode tornar alguém administrador dele.',
+    );
+  });
+
   it('says a missing switch of the profile', () => {
     expect(apiErrorText('forbidden', { permission: 'tasks.delete' })).toBe(
       'O seu perfil de permissão não permite isso.',

@@ -450,8 +450,9 @@ export const boardRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, n
   );
 
   // `boards.manage_members` at a reach that covers the board. 404 for a board or a user the actor
-  // cannot see; 403 for somebody whose line does not reach this board; 409 if the user is already
-  // on it.
+  // cannot see; 403 for somebody whose line does not reach this board, and, with `isAdmin`, for
+  // whoever does not administer it (`board_admin_only`) or would give there more than they have;
+  // 409 if the user is already on it.
   app.post(
     '/boards/:id/members',
     {

@@ -597,6 +597,7 @@
   },
   "apiError": {
     "reason": {
+      "board_admin_only": "Só quem administra o quadro pode tornar alguém administrador dele.",
       "follower_only": "Quem segue a tarefa pode lê-la e comentar. Para editar, peça a quem a criou.",
       "not_task_owner": "Só quem criou a tarefa e os administradores do quadro ou da empresa podem mudar quem pode editar.",
       "reopen_requires_assignment": "Somente pessoas alocadas na tarefa ou administradores podem reabri-la.",
@@ -636,6 +637,7 @@
       "cannot_add_self_to_team": "Só um Administrador pode colocar a si mesmo em uma equipe.",
       "team_opens_unadministered_work": "Para colocar pessoas nesta equipe, é preciso ser administrador de todos os quadros dela e poder gerenciar projetos, ou ser Administrador.",
       "team_widens_own_reach": "Você faz parte desta equipe, e o seu perfil tem permissões que valem só para a sua equipe. Por isso, só um Administrador pode colocar pessoas nela.",
+      "team_widens_others_reach": "Alguém desta equipe, ou a própria pessoa, tem uma permissão que vale para toda a equipe e passaria a alcançar gente que você não alcança. Por isso, só um Administrador pode colocar esta pessoa nela.",
       "cannot_track_time": "Só quem está alocado na tarefa pode registrar tempo nela.",
       "time_below_zero": "Isso deixaria o tempo do dia na tarefa abaixo de zero.",
       "not_manual_entry": "Só o tempo adicionado à mão pode ser mudado; use Ajustar tempo.",
@@ -1237,6 +1239,7 @@
     "moveUp": "Mover para cima",
     "moveDown": "Mover para baixo",
     "remove": "Remover etapa",
+    "removeKeepsPerson": "Você não pode tirar a pessoa prevista",
     "addStep": "Adicionar etapa",
     "addFirstStep": "Adicionar tarefa encadeada",
     "addStepLabel": "Adicionar uma etapa às tarefas encadeadas",
@@ -2325,13 +2328,13 @@
         "create": "Criar quadros novos. Quem cria um quadro já começa como administrador dele.",
         "edit_settings": "Mudar o nome e as datas do quadro, os participantes e a capacidade do sprint, e abrir o quadro para equipes.",
         "edit_stages": "Criar, mudar, mover e apagar as colunas do quadro.",
-        "manage_members": "Colocar e tirar pessoas do quadro e escolher quem o administra.",
+        "manage_members": "Colocar e tirar pessoas do quadro. Só quem já administra o quadro torna outra pessoa administradora dele.",
         "manage_rules": "Criar e mudar as automações do quadro, o que cada coluna exige e as tarefas em cadeia, e copiar as regras de outro quadro.",
         "archive": "Apagar um quadro. Só funciona com o quadro vazio: as tarefas precisam ser movidas ou apagadas antes."
       },
       "tasks": {
         "create": "Criar tarefas novas, criar uma tarefa a partir de outra e criar a tarefa seguinte.",
-        "edit": "Mudar os campos, mover, entregar, anexar arquivos e comentar.",
+        "edit": "Mudar os campos, mover, entregar, anexar arquivos e comentar. Organizar coluna vale para as tarefas de todos, então precisa de \"todas\".",
         "assign": "Colocar e tirar os alocados de uma tarefa. Numa tarefa que já existe, precisa também de Editar tarefas.",
         "delete": "Apagar tarefas. As horas registradas nelas, de qualquer pessoa, são apagadas junto.",
         "reopen": "Mover de volta uma tarefa já entregue. Só vale para quem está alocado nela; administradores não precisam estar.",
@@ -2352,7 +2355,7 @@
       "lists": {
         "task_types": "Criar e mudar os tipos de tarefa da empresa.",
         "tags": "Criar e mudar as tags da empresa. Para pôr uma tag que já existe numa tarefa, basta Editar tarefas.",
-        "teams": "Criar, mudar e apagar equipes, e escolher quem faz parte. Quem tem alguma permissão só para a própria equipe não coloca ninguém nas equipes de que participa.",
+        "teams": "Criar, mudar e apagar equipes, e escolher quem faz parte. Quem tem alguma permissão só para a própria equipe não coloca ninguém nas equipes de que participa, e ninguém faz outra pessoa alcançar quem não alcança.",
         "clients_and_projects": "Criar e mudar clientes e projetos, e escolher quem vê cada projeto.",
         "justification_reasons": "Criar, renomear, ordenar e arquivar os motivos que todos escolhem em Justificar o dia.",
         "schedules_and_calendar": "Mudar os feriados da empresa e a jornada, as folgas e os feriados de qualquer pessoa."
@@ -2987,7 +2990,8 @@
         "cannot_deactivate_self": "Você não pode desativar a sua própria conta.",
         "cannot_add_self_to_team": "Só um Administrador pode colocar a si mesmo em uma equipe.",
         "team_opens_unadministered_work": "Para colocar pessoas nesta equipe, é preciso ser administrador de todos os quadros dela e poder gerenciar projetos, ou ser Administrador.",
-        "team_widens_own_reach": "Você faz parte desta equipe, e o seu perfil tem permissões que valem só para a sua equipe. Por isso, só um Administrador pode colocar pessoas nela."
+        "team_widens_own_reach": "Você faz parte desta equipe, e o seu perfil tem permissões que valem só para a sua equipe. Por isso, só um Administrador pode colocar pessoas nela.",
+        "team_widens_others_reach": "Alguém desta equipe, ou a própria pessoa, tem uma permissão que vale para toda a equipe e passaria a alcançar gente que você não alcança. Por isso, só um Administrador pode colocar esta pessoa nela."
       },
       "schedule": {
         "title": "Jornada",

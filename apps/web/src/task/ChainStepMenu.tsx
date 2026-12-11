@@ -16,6 +16,7 @@ export function ChainStepMenu({
   canMoveUp,
   canMoveDown,
   canRemove,
+  mustKeepPerson = false,
   disabled,
   onEdit,
 }: {
@@ -25,6 +26,8 @@ export function ChainStepMenu({
   canMoveDown: boolean;
   /** False for the task a rule creates first: only Contínua is offered. */
   canRemove: boolean;
+  /** The step is planned for somebody the viewer may not take off: it moves, and stays. */
+  mustKeepPerson?: boolean;
   /** While a change is being saved. */
   disabled: boolean;
   onEdit: (edit: StepEdit) => void;
@@ -89,8 +92,15 @@ export function ChainStepMenu({
                 {t('chain.moveDown')}
               </MenuItem>
               <div className="menu__separator" role="separator" />
-              <MenuItem danger onSelect={() => menu.choose(() => onEdit({ kind: 'remove' }))}>
+              <MenuItem
+                danger
+                disabled={mustKeepPerson}
+                onSelect={() => menu.choose(() => onEdit({ kind: 'remove' }))}
+              >
                 {t('chain.remove')}
+                {mustKeepPerson && (
+                  <span className="menu__hint">{t('chain.removeKeepsPerson')}</span>
+                )}
               </MenuItem>
             </>
           )}

@@ -207,6 +207,7 @@ function ownStepMenu(own: OwnStepEditing, followup: ChainFollowupResponse) {
       isOngoing={followup.isOngoing}
       {...stepMoves(own.steps, followup.typeId)}
       canRemove
+      mustKeepPerson={followup.plannedAssignee?.canUnassign === false}
       disabled={own.isSaving}
       onEdit={(edit) => own.edit(followup.typeId, edit)}
     />

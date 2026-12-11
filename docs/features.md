@@ -305,6 +305,9 @@ boards and projects, and the switch alone is not enough:
 - Whoever has any permission at "da equipe" or "sua equipe" puts nobody in a team they are in
   themself, since that would widen what they reach: `403 team_widens_own_reach`. An administrator
   does it.
+- Nobody else lets somebody in the team act, through a permission at "da equipe" or "sua equipe", on
+  people they may not act on themself: `403 team_widens_others_reach`. The details are in
+  [permissions.md](permissions.md#cadastros) (the team rule).
 
 The screen says why in each case; a team the person cannot see at all is a 404. Taking people
 off a team is not limited this way. Opening a board to a team stays with the board's admins (or

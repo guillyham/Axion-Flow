@@ -14,7 +14,7 @@ import { AppError, chainStepsBody, MAX_TASK_FOLLOWUPS, newId } from '@rr/shared'
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { defineCommand } from './bus.js';
 import { chainItemOfEvent, type ChainItemRow } from './chain.js';
-import { lockVisibleTask, numberInput } from './tasks.js';
+import { assertMayAssign, lockVisibleTask, numberInput } from './tasks.js';
 
 /** Positions are moved out of the way here first, so no two steps ever share one meanwhile. */
 const PARKED_POSITION_OFFSET = 1000;
@@ -27,7 +27,8 @@ type WantedStep = { typeId: string; isOngoing: boolean };
  * its Estimativa); a hidden task → `not_found`, a follower or guest → `forbidden`. A follow-up
  * task → `conflict` (409): the chain is its main task's. A type of another company, or one the
  * round already created → `invalid_followup` (422); more steps than a chain may have →
- * `validation` (400). Emits `task.chain_set` with the round's items before and after; nothing when
+ * `validation` (400); removing a step planned for somebody beyond Atribuir tarefas' reach →
+ * `forbidden` (403). Emits `task.chain_set` with the round's items before and after; nothing when
  * they are the same.
  */
 export const setChainSteps = defineCommand({
@@ -52,6 +53,8 @@ export const setChainSteps = defineCommand({
       throw new AppError('validation', 400, undefined, 'Too many steps in one chain');
     }
     if (isSameSteps(pending, input.steps)) return { changed: false };
+    // Removing a step takes off the person planned for it, as clearing their name would (Atribuir).
+    await assertMayAssign(tx, actor, peoplePlannedIn(stepsLeftOut(pending, input.steps)));
 
     const firstPosition = Math.max(-1, ...created.map((item) => item.position)) + 1;
     const after = await writePendingSteps(tx, main, round.number, pending, input.steps, {
@@ -112,6 +115,17 @@ function isSameSteps(pending: ChainItemRow[], wanted: WantedStep[]): boolean {
   );
 }
 
+/** The pending steps that are not among the wanted ones: saving removes them. */
+function stepsLeftOut(pending: ChainItemRow[], wanted: WantedStep[]): ChainItemRow[] {
+  const wantedTypes = new Set(wanted.map((step) => step.typeId.toUpperCase()));
+  return pending.filter((item) => !wantedTypes.has(item.typeId.toUpperCase()));
+}
+
+/** The people planned for these steps. */
+function peoplePlannedIn(steps: ChainItemRow[]): string[] {
+  return steps.flatMap((step) => step.plannedAssigneeId ?? []);
+}
+
 /**
  * Replaces the pending steps with the wanted ones: removed steps are deleted, kept ones move to
  * their new place (keeping their plan), new ones are added. Returns the new pending items, in
@@ -126,14 +140,11 @@ async function writePendingSteps(
   options: { firstPosition: number; now: Date },
 ): Promise<ChainItemRow[]> {
   const pendingByType = new Map(pending.map((item) => [item.typeId.toUpperCase(), item]));
-  const keptIds = new Set(
-    wanted.flatMap((step) => pendingByType.get(step.typeId.toUpperCase())?.id ?? []),
-  );
-  const removedIds = pending.filter((item) => !keptIds.has(item.id)).map((item) => item.id);
-  if (removedIds.length > 0) {
-    await tx.delete(taskFollowups).where(inArray(taskFollowups.id, removedIds));
+  const removedIds = new Set(stepsLeftOut(pending, wanted).map((item) => item.id));
+  if (removedIds.size > 0) {
+    await tx.delete(taskFollowups).where(inArray(taskFollowups.id, [...removedIds]));
   }
-  for (const item of pending.filter((each) => keptIds.has(each.id))) {
+  for (const item of pending.filter((each) => !removedIds.has(each.id))) {
     await tx
       .update(taskFollowups)
       .set({ position: item.position + PARKED_POSITION_OFFSET })

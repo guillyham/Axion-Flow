@@ -130,7 +130,7 @@ export const userRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
   // profile (`people.bind_profiles`), deactivate or reactivate (`people.deactivate`). Somebody
   // the actor cannot see → 404; nobody deactivates themself, and an active Administrador stays
   // (422); joining a team as in POST /teams/:id/members → 403 `cannot_add_self_to_team`,
-  // `team_widens_own_reach` or `team_opens_unadministered_work`.
+  // `team_widens_own_reach`, `team_widens_others_reach` or `team_opens_unadministered_work`.
   // People are never deleted; only install.sh's `admin` is, with DELETE below.
   app.patch(
     '/users/:id',

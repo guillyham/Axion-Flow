@@ -176,16 +176,23 @@ export async function assertCanEditOwnComments(db: Db | Tx, actor: Actor): Promi
 }
 
 /**
- * How every command that changes one existing task starts: the task the actor can see, locked
+ * How every command that edits one existing task starts (deleting asks its own switch instead,
+ * task-delete.ts): the task the actor can see, locked
  * for update, for an actor who may write it (`assertCanWriteTask`). Not visible, or deleted
  * meanwhile → `not_found`; not allowed → `forbidden`.
  */
 export async function lockVisibleTask(tx: Tx, actor: Actor, number: number): Promise<TaskRow> {
   const found = await visibleTaskByNumber(tx, actor, number);
   await assertCanWriteTask(tx, actor, found);
+  return lockTask(tx, found.id);
+}
 
-  const [row] = await tx.select().from(tasks).where(eq(tasks.id, found.id)).for('update');
-  // Deleted between the visibility check and the lock: gone all the same.
+/**
+ * The row of a task the actor was already found to see, locked for update. Deleted between that
+ * check and the lock → `not_found`: gone all the same.
+ */
+export async function lockTask(tx: Tx, taskId: string): Promise<TaskRow> {
+  const [row] = await tx.select().from(tasks).where(eq(tasks.id, taskId)).for('update');
   if (!row) throw new AppError('not_found', 404);
   return row;
 }

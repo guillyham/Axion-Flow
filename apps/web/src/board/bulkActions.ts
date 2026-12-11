@@ -45,24 +45,27 @@ export const ASSIGNEE_ACTIONS: readonly BulkActionId[] = [
 ];
 export const DATE_ACTIONS: readonly BulkActionId[] = ['setStartDate', 'setDueDate', 'setBothDates'];
 
-const ALSO_NEEDS: Partial<Record<BulkActionId, PermissionKey>> = {
-  addAssignees: 'tasks.assign',
-  removeAssignees: 'tasks.assign',
-  clearAssignees: 'tasks.assign',
-  delete: 'tasks.delete',
+const TO_EDIT: readonly PermissionKey[] = ['tasks.edit'];
+const TO_ASSIGN: readonly PermissionKey[] = ['tasks.edit', 'tasks.assign'];
+
+/** The permissions of the actions that need other than Editar tarefas alone. */
+const NEEDS: Partial<Record<BulkActionId, readonly PermissionKey[]>> = {
+  addAssignees: TO_ASSIGN,
+  removeAssignees: TO_ASSIGN,
+  clearAssignees: TO_ASSIGN,
+  delete: ['tasks.delete'],
 };
 
 /**
- * Whether to offer the action: every one changes tasks, so it needs Editar tarefas, some another
- * permission too. `may` says whether the person has one at any reach; on which of the tasks it
+ * Whether to offer the action: every one changes tasks, so it needs Editar tarefas, but deleting
+ * them, which is Excluir tarefas alone; those about people need Atribuir tarefas too. `may` says whether the person has one at any reach; on which of the tasks it
  * reaches, the server decides one by one and the dialog's answer says (apps/api commands/bulk.ts).
  */
 export function isBulkActionOffered(
   action: BulkActionId,
   may: (permission: PermissionKey) => boolean,
 ): boolean {
-  const also = ALSO_NEEDS[action];
-  return may('tasks.edit') && (also === undefined || may(also));
+  return (NEEDS[action] ?? TO_EDIT).every(may);
 }
 
 /** Which date fields each "Datas" action shows. */
