@@ -47,7 +47,7 @@ import {
 } from '@rr/shared';
 import { and, asc, desc, eq, gt, inArray, lt, max, ne } from 'drizzle-orm';
 import { z } from 'zod';
-import { assertBoardOpen, lockStateOf } from './board-lock.js';
+import { assertBoardOpen, holdChainRules, lockStateOf } from './board-lock.js';
 import { defineCommand, type CommandContext, type CommandIO, type Emit } from './bus.js';
 import { checkColumnRules, emitBypassed } from './column-rules.js';
 import {
@@ -191,6 +191,25 @@ export async function lockVisibleTask(tx: Tx, actor: Actor, number: number): Pro
   const found = await visibleTaskByNumber(tx, actor, number);
   await assertCanWriteTask(tx, actor, found);
   return lockTask(tx, found.id);
+}
+
+/**
+ * `lockVisibleTask`, with its board's chain rules held first (`holdChainRules`), for a command that
+ * makes the task follow them or compares it with them. Moved to another board meanwhile →
+ * `conflict` (409), as `tasks.move` answers.
+ */
+export async function lockVisibleTaskAndRules(
+  tx: Tx,
+  actor: Actor,
+  number: number,
+): Promise<TaskRow> {
+  const found = await visibleTaskByNumber(tx, actor, number);
+  await assertCanWriteTask(tx, actor, found);
+  await holdChainRules(tx, found.boardId);
+  const task = await lockTask(tx, found.id);
+  if (task.boardId !== found.boardId)
+    throw new AppError('conflict', 409, undefined, 'The task changed boards during this change');
+  return task;
 }
 
 /**
@@ -868,7 +887,8 @@ export const updateTask = defineCommand({
   input: z.strictObject({ number: numberInput, changes: updateTaskBody }),
   async run(tx, ctx, input, io) {
     const { actor } = ctx;
-    const row = await lockVisibleTask(tx, actor, input.number);
+    const lock = input.changes.typeId === undefined ? lockVisibleTask : lockVisibleTaskAndRules;
+    const row = await lock(tx, actor, input.number);
 
     const { projectId, typeId, desiredStartAt, desiredDueAt, title, isUrgent, description } =
       input.changes;

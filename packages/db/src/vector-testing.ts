@@ -42,16 +42,22 @@ function forPglite(sql: string): string[] {
     .filter((statement) => !statement.includes('REVOKE CREATE ON SCHEMA public'));
 }
 
+/**
+ * In one transaction, as the migrator runs them: a migration may use a temporary table that goes at
+ * its commit (0021_chain_rules_reach_existing_tasks).
+ */
 async function applyMigration(pg: PGlite, tag: string): Promise<void> {
   const sql = await readFile(new URL(`${tag}.sql`, MIGRATIONS), 'utf8');
-  for (const [index, statement] of forPglite(sql).entries()) {
-    try {
-      await pg.exec(statement);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : 'failed';
-      throw new Error(`Vector fixture ${tag} statement ${index}: ${reason}`);
+  await pg.transaction(async (tx) => {
+    for (const [index, statement] of forPglite(sql).entries()) {
+      try {
+        await tx.exec(statement);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : 'failed';
+        throw new Error(`Vector fixture ${tag} statement ${index}: ${reason}`);
+      }
     }
-  }
+  });
 }
 
 export async function createVectorTestDb() {

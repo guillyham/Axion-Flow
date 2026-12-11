@@ -18,7 +18,8 @@
 //
 // Lock order (spec §28). Every command takes its locks in this order, skipping what it does not
 // need, so two commands never wait for each other in a circle:
-//   1. board              (boards.*, chain rules: update; task creation: share)
+//   1. board              (boards.*, chain rules: update; task creation, and a task that follows
+//                         its board's chain rule: share)
 //   2. stage              (the stage a task goes into, or the stage being changed)
 //   3. task               (the task the command is about), then its main task (shared), then
 //                         other tasks it changes (a delete cutting links)

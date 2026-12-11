@@ -11,9 +11,11 @@
 // A rule is a §7 board rule with a single action ("set the follow-up chain"), kept in its own
 // table until the general rule builder exists; then these rows become rules of that builder.
 //
-// Locks: `boards.setChainRules` locks the board for update. Creating a task holds its board
-// shared, so a rule is never half-replaced under a new task. Rule rows are read with a locking
-// read so a transaction sees the rules last committed, not its older snapshot.
+// Locks: `boards.setChainRules` locks the board for update, and every command that acts on a rule
+// holds the board shared first (`holdChainRules`, `lockTargetStage`). Rule rows are read without a
+// lock, in one statement, which sees one whole version of them. A locking read would not: a save
+// deletes the rows and writes others, so a read that waited for it finds the old ones gone, misses
+// the new ones, and takes the rule for a deleted one (2026-12-11).
 import { boardChainRules, canSeeTaskTypes, taskTypes, type Db, type Tx } from '@rr/db';
 import {
   AppError,
@@ -35,7 +37,8 @@ export type StoredRule = { triggerTypeId: string; followups: ChainStep[] };
 
 /**
  * The chain the board's rule gives a new task of `typeId`, in order; null when the board has no
- * rule for that type (or the task has no type).
+ * rule for that type (or the task has no type). A command that writes by it holds the rules first
+ * (see Locks above).
  */
 export async function chainRuleFor(
   tx: Tx,
@@ -50,8 +53,7 @@ export async function chainRuleFor(
     })
     .from(boardChainRules)
     .where(and(eq(boardChainRules.boardId, boardId), eq(boardChainRules.triggerTypeId, typeId)))
-    .orderBy(asc(boardChainRules.position))
-    .for('share');
+    .orderBy(asc(boardChainRules.position));
   return steps.length === 0 ? null : steps;
 }
 
