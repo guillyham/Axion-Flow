@@ -6,7 +6,7 @@ import { basename, join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
 import { vector } from '@electric-sql/pglite/vector';
-import { binariesInFolder, startLocalPostgres } from './postgres-server.js';
+import { binariesInFolder, freePort, startLocalPostgres } from './postgres-server.js';
 import { tempDirForThisTest } from './temp-dirs-vitest.js';
 vi.mock('node:child_process', async (original) => {
   const actual = await original<typeof import('node:child_process')>();
@@ -75,6 +75,27 @@ test('PGlite loads pgvector and HNSW, but is not used to simulate concurrent ses
   }
 });
 
+// Regression: the dev app's PostgreSQL was started detached, which on Windows means without any
+// console, so each of its processes opened a black window; closing one made the server restart them
+// all, and the windows came back.
+test('the dev PostgreSQL has a hidden console its processes share, so none opens a window', async () => {
+  vi.mocked(spawn).mockClear();
+  const dataDir = join(await tempDirForThisTest('pg-dev-data'), 'postgres');
+  const dev = await startLocalPostgres({ dataDir, port: await freePort() });
+  try {
+    const server = vi
+      .mocked(spawn)
+      .mock.calls.find((call) => /^postgres/.test(basename(String(call[0]))));
+    expect(server?.[2]).toMatchObject({
+      windowsHide: true,
+      // Elsewhere it still leaves the terminal's process group, so Ctrl+C does not reach it.
+      detached: process.platform !== 'win32',
+    });
+  } finally {
+    await dev.stop();
+  }
+}, 60_000);
+
 test('a chosen PostgreSQL folder without its binaries is refused with the missing path', async () => {
   const emptyFolder = await tempDirForThisTest('pg-bin');
 
@@ -85,7 +106,7 @@ test('a data folder from another PostgreSQL release is refused and left untouche
   const dataDir = await tempDirForThisTest('pg-old-data');
   await writeFile(join(dataDir, 'PG_VERSION'), '16\n');
 
-  await expect(startLocalPostgres({ dataDir })).rejects.toThrow(
+  await expect(startLocalPostgres({ dataDir, port: await freePort() })).rejects.toThrow(
     'cannot open a PostgreSQL 16 data directory',
   );
   expect(await readFile(join(dataDir, 'PG_VERSION'), 'utf8')).toBe('16\n');
