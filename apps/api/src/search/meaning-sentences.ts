@@ -2,10 +2,12 @@
 // already runs (no text leaves the server, and nothing is generated). The lift is at most one
 // point, as much as one more question word, so the words still decide first; without a model,
 // or when it fails, the word scores stand.
-import type { ScoredSentence } from './answer-sentences.js';
+import { withinReach, type ScoredSentence } from './answer-sentences.js';
 
 /** Only the best-scoring sentences are embedded: each one costs model time on the CPU. */
 const MEANING_CANDIDATES = 12;
+/** The most the meaning adds to a sentence's score. */
+const MEANING_LIFT = 1;
 
 export type SentenceCloseness = (sentences: string[]) => Promise<number[]>;
 
@@ -14,7 +16,9 @@ export async function withMeaningBonus(
   closeness: SentenceCloseness | undefined,
 ): Promise<ScoredSentence[]> {
   if (!closeness || scored.length < 2) return scored;
-  const best = [...scored].sort((first, second) => second.score - first.score);
+  const best = [...withinReach(scored, MEANING_LIFT)].sort(
+    (first, second) => second.score - first.score,
+  );
   const candidates = best.slice(0, MEANING_CANDIDATES);
   let values: number[];
   try {
@@ -28,7 +32,10 @@ export async function withMeaningBonus(
   const range = Math.max(...values) - lowest;
   if (range <= 0) return scored;
   const bonus = new Map(
-    candidates.map((sentence, index) => [sentence, (values[index]! - lowest) / range]),
+    candidates.map((sentence, index) => [
+      sentence,
+      MEANING_LIFT * ((values[index]! - lowest) / range),
+    ]),
   );
   return scored.map((sentence) => ({
     ...sentence,

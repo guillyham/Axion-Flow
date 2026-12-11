@@ -1,6 +1,11 @@
 // HNSW retrieves a bounded candidate window; hybrid search performs the final visibility read.
 import type { Db } from '@rr/db';
 import { checkEmbedding, indexVersion, type Embedder } from './embedding.js';
+import { embedInSmallCalls } from './embedding-batches.js';
+
+/** Sentences compared with the question in one call to the model (embedding-batches.ts). */
+const SENTENCES_PER_CALL = 2;
+
 export type MeaningCandidate = { taskId: string; content: string; distance: number };
 export interface MeaningSource {
   candidates(companyId: string, query: string): Promise<MeaningCandidate[]>;
@@ -25,7 +30,7 @@ export function createMeaningSource(db: Db, embedder: Embedder): MeaningSource {
       if (!passages.length) return [];
       const [question, rows] = await Promise.all([
         queryVector(query),
-        embedder.embed(passages, 'passage'),
+        embedInSmallCalls(embedder, passages, SENTENCES_PER_CALL),
       ]);
       // The model's vectors are unit length, so the dot product is the cosine similarity.
       return rows.map((row) => {

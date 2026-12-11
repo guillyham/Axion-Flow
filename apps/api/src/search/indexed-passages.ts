@@ -73,7 +73,7 @@ export async function bestIndexedPassages(
 }
 
 /** The newest tasks whose comments are read before every comment's. */
-const NEWEST_TASKS = 2_000;
+const NEWEST_TASKS = 500;
 
 /**
  * Visible tasks, newest number first, with a person's comment passage naming every word, among
