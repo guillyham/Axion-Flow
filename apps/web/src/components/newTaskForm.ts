@@ -117,6 +117,15 @@ export function canSave(form: NewTaskForm): boolean {
   return estimateChanges(form.estimateText, form.isOngoing) !== null;
 }
 
+/**
+ * Whether anything was filled in since the form opened as `start`, so leaving it would lose work.
+ * The board and the column do not count: they say where the form goes, and it may pick them itself.
+ */
+export function isDraft(form: NewTaskForm, start: NewTaskForm): boolean {
+  const samePlace = { ...form, boardId: start.boardId, stageId: start.stageId };
+  return JSON.stringify(samePlace) !== JSON.stringify(start);
+}
+
 /** Another board: the task goes to its Backlog, since the column belonged to the old board. */
 export function withBoard(form: NewTaskForm, boardId: string | null): NewTaskForm {
   if (boardId === form.boardId) return form;

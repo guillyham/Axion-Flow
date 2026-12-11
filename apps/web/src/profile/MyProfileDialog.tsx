@@ -3,8 +3,9 @@
 // docs/design/my-profile-redesign-mocks.html) its sections sit in a list on the left, like
 // Configurações, and the chosen one beside it:
 // - Perfil: the photo beside Nome, E-mail and Língua (IdentityFields.tsx);
-// - Preferências: Fuso horário, "Ao abrir uma tarefa", "Play em Por prioridade" and "Salvar
-//   descrição automaticamente", personal preferences sent to `PATCH /me/preferences` with the rest;
+// - Preferências: Fuso horário, "Ao abrir uma tarefa", "Botão do meio numa aba", "Fechar janelas
+//   ao clicar fora", "Play em Por prioridade" and "Salvar descrição automaticamente", personal
+//   preferences sent to `PATCH /me/preferences` with the rest;
 // - Senha: Redefinir senha with its own button (PasswordSection.tsx);
 // - API: the credentials, masked until asked for (ApiCredentialsSection.tsx).
 // The modal keeps one size whichever section shows, so switching never resizes it; the header and
@@ -31,6 +32,7 @@ import { PasswordSection } from './PasswordSection.js';
 import type { PhotoChoice } from './PhotoField.js';
 import { ProfileFields } from './ProfileFields.js';
 import { TaskOpeningField } from './TaskOpeningField.js';
+import { OutsideClickField } from './OutsideClickField.js';
 import { PriorityOnPlayField } from './PriorityOnPlayField.js';
 import { TabMiddleClickField } from './TabMiddleClickField.js';
 import { profileChanges, profileDraftOf, type ProfileDraft } from './profileForm.js';
@@ -114,6 +116,9 @@ function ProfileForm({ saved, onDone }: { saved: MyProfileResponse; onDone: () =
   const [openTasksIn, setOpenTasksIn] = useState(preferences.preferences.openTasksIn);
   const [priorityOnPlay, setPriorityOnPlay] = useState(preferences.preferences.priorityOnPlay);
   const [tabMiddleClick, setTabMiddleClick] = useState(preferences.preferences.tabMiddleClick);
+  const [closeModalsOnOutsideClick, setCloseModalsOnOutsideClick] = useState(
+    preferences.preferences.closeModalsOnOutsideClick,
+  );
   const [descriptionAutosaveMinutes, setDescriptionAutosaveMinutes] = useState(
     preferences.preferences.descriptionAutosaveMinutes,
   );
@@ -128,6 +133,9 @@ function ProfileForm({ saved, onDone }: { saved: MyProfileResponse; onDone: () =
     ...(openTasksIn === preferences.preferences.openTasksIn ? {} : { openTasksIn }),
     ...(priorityOnPlay === preferences.preferences.priorityOnPlay ? {} : { priorityOnPlay }),
     ...(tabMiddleClick === preferences.preferences.tabMiddleClick ? {} : { tabMiddleClick }),
+    ...(closeModalsOnOutsideClick === preferences.preferences.closeModalsOnOutsideClick
+      ? {}
+      : { closeModalsOnOutsideClick }),
     ...(descriptionAutosaveMinutes === preferences.preferences.descriptionAutosaveMinutes
       ? {}
       : { descriptionAutosaveMinutes }),
@@ -152,6 +160,8 @@ function ProfileForm({ saved, onDone }: { saved: MyProfileResponse; onDone: () =
   return (
     <form
       className="modal__form profile"
+      // Only when true: the Senha section's boxes are told apart by what was typed in them.
+      data-unsaved={hasProfileChanges || hasPreferenceChanges || undefined}
       onSubmit={(event) => {
         event.preventDefault();
         if (!canSave) return;
@@ -190,6 +200,10 @@ function ProfileForm({ saved, onDone }: { saved: MyProfileResponse; onDone: () =
               <ProfileFields draft={draft} companyTimeZone={saved.companyTimeZone} onChange={set} />
               <TaskOpeningField value={openTasksIn} onChange={setOpenTasksIn} />
               <TabMiddleClickField value={tabMiddleClick} onChange={setTabMiddleClick} />
+              <OutsideClickField
+                value={closeModalsOnOutsideClick}
+                onChange={setCloseModalsOnOutsideClick}
+              />
               <PriorityOnPlayField value={priorityOnPlay} onChange={setPriorityOnPlay} />
               <DescriptionAutosaveField
                 value={descriptionAutosaveMinutes}

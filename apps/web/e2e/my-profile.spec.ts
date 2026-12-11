@@ -212,7 +212,7 @@ test('every section of Meu perfil passes AA contrast in dark and light, at one s
     }
     // Switching sections never resizes the modal.
     expect([...sizes]).toHaveLength(1);
-    await dialog.getByRole('button', { name: 'Fechar' }).click();
+    await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
 
     await page.getByRole('button', { name: 'Menu da sua conta' }).click();
     await expect.poll(() => lowContrast(page), { message: `account menu (${theme})` }).toEqual([]);
@@ -236,7 +236,7 @@ test.describe('in a short, narrow window', () => {
         await openSection(dialog, name);
         await expect(dialog.getByRole('heading', { name: 'Meu perfil' })).toBeInViewport();
         await expect(dialog.getByRole('button', { name: 'Salvar', exact: true })).toBeInViewport();
-        await expect(dialog.getByRole('button', { name: 'Fechar' })).toBeInViewport();
+        await expect(dialog.getByRole('button', { name: 'Fechar', exact: true })).toBeInViewport();
         await page.screenshot({ path: screenshot(`narrow-${file}-${theme}`) });
       }
       // The window is too short for Perfil: its panel scrolls, the dialog itself does not.
@@ -249,7 +249,7 @@ test.describe('in a short, narrow window', () => {
       const box = (await dialog.boundingBox())!;
       expect(box.y + box.height).toBeLessThanOrEqual(420);
       expect(box.x + box.width).toBeLessThanOrEqual(480);
-      await dialog.getByRole('button', { name: 'Fechar' }).click();
+      await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
     }
     await page.request.patch('/api/v1/me/preferences', { data: { theme: 'dark' } });
   });

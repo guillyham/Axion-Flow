@@ -65,7 +65,12 @@ function EmailSettingsForm({ saved }: { saved: EmailSettingsResponse }) {
 
   return (
     <>
-      <form className="settings-email__form" onSubmit={onSubmit} noValidate>
+      <form
+        className="settings-email__form"
+        data-unsaved={hasChanges}
+        onSubmit={onSubmit}
+        noValidate
+      >
         <Toggle checked={draft.isEnabled} onChange={(isEnabled) => set({ isEnabled })}>
           {t('settings.email.enabled')}
         </Toggle>
@@ -271,7 +276,8 @@ function TestSend({ canSend }: { canSend: boolean }) {
   };
 
   return (
-    <form className="settings-email__test" onSubmit={onSubmit} noValidate>
+    // The address is only where to send the test: it is never saved.
+    <form className="settings-email__test" data-unsaved={false} onSubmit={onSubmit} noValidate>
       <h4 className="settings-email__legend">{t('settings.email.testTitle')}</h4>
       <div className="settings-email__test-row">
         <label className="stacked-field settings-email__field settings-email__field--wide">

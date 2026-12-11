@@ -58,6 +58,7 @@ export function PlannedHours({ taskNumber, row }: { taskNumber: number; row: Pla
         className="input planning__hours"
         aria-label={t('planning.hoursOf', { type: row.typeName })}
         aria-invalid={isInvalid || undefined}
+        data-unsaved={parsed === 'invalid' || save.isError}
         title={isInvalid ? t('planning.invalid') : undefined}
         data-missing={row.estimateMinutes === null && text === null ? '' : undefined}
         placeholder={t('planning.placeholder')}

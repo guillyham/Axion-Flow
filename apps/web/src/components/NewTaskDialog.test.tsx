@@ -497,6 +497,17 @@ test('reading the board’s people keeps the form as it was filled', async () =>
   expect(container.querySelector('.assignees-field__popover')!.textContent).toContain('Ana Souza');
 });
 
+// A click outside must not throw a filled form away, whichever of its steps is showing.
+test('the form says it is unsaved once something is filled in', async () => {
+  await open(DOING);
+  const form = container.querySelector('form')!;
+  expect(form.getAttribute('data-unsaved')).toBe('false');
+
+  await chooseType('Reunião');
+
+  expect(form.getAttribute('data-unsaved')).toBe('true');
+});
+
 test('Criar tarefa waits for a title and a type', async () => {
   await open();
   const create = [...container.querySelectorAll('button')].find(

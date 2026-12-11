@@ -7,6 +7,9 @@
 - Reports, attachment exports, API documentation and resumable Runrun.it import.
 - Sprint capacity, team specialities and assignment suggestions.
 - Initial public-source preparation, MIT license and community contribution guidance.
+- Meu perfil › Preferências › **Fechar janelas ao clicar fora**: each person may have a click on the
+  dimmed area around a window close it, as × or Esc does. Off by default; typed text that is not
+  saved is never lost to it ([features.md](docs/features.md#closing-windows-with-a-click-outside)).
 - Permission reach: Editar, Excluir and Atribuir tarefas, Ver horas de outros, Editar and Desativar
   pessoas and the board lines say how far they reach (own, team, all, or the boards one
   administers). Whoever sees a board may move its tasks: the switch "Mover em quadros dos quais não

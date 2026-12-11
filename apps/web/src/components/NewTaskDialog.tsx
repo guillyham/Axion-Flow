@@ -42,6 +42,7 @@ import {
   createBody,
   emptyForm,
   formFromTask,
+  isDraft,
   nextForm,
   withBoard,
   withoutPeople,
@@ -141,6 +142,8 @@ function NewTaskFormDialog({
   const modal = useModal(onClose);
   const titleInput = useRef<HTMLInputElement>(null);
   const [filled, setForm] = useState(start);
+  // What the fields held before anything was filled in: `start`, then each next task's own start.
+  const [untouched, setUntouched] = useState(start);
   // Asked at every render: the switch may go off while the form is open.
   const form = useAssignReach() === 'none' ? withoutPeople(filled) : filled;
   const flow = useBoardFlow(form.boardId);
@@ -176,7 +179,9 @@ function NewTaskFormDialog({
 
   /** Clears the form for the next task, on the same board and type, and says what was saved. */
   const startNext = ({ task, problems }: SavedTask) => {
-    setForm(nextForm(form));
+    const next = nextForm(form);
+    setForm(next);
+    setUntouched(next);
     setFiles([]);
     inlineImages.clear();
     setCreatedFrom(undefined);
@@ -266,7 +271,13 @@ function NewTaskFormDialog({
       aria-label={heading}
       onCancel={modal.onCancel}
     >
-      <form className="modal__form" onSubmit={submit} onKeyDown={onKeyDown} onPaste={onPaste}>
+      <form
+        className="modal__form"
+        data-unsaved={isDraft(filled, untouched) || files.length > 0}
+        onSubmit={submit}
+        onKeyDown={onKeyDown}
+        onPaste={onPaste}
+      >
         <NewTaskHeader
           boardId={form.boardId}
           stageId={form.stageId}

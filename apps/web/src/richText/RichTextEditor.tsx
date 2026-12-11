@@ -8,7 +8,8 @@
 // Runrun.it's does (owner request, 2026-12-10), with the screen's heading above it and its footer
 // below. Only the frame around the editor changes, so it is never made again: the text, cursor,
 // undo history and anything waiting to be saved carry on. Recolher, Esc or leaving the editing
-// bring it back, and the cursor stays in the text both ways.
+// bring it back, and the cursor stays in the text both ways. With the person's "Fechar janelas ao
+// clicar fora" on, so does a click on the dimmed margin around it.
 // While writing, Código / Visual switches between this editor and its text as Markdown in a plain
 // text box (markdownSource.ts); every editor opens in Visual (editorMode.ts). The editor stays the one
 // source of the content: each change in Código is read into it, so saving, autosave and the
@@ -16,8 +17,10 @@
 // It writes HTML; the API sanitizes it on save. Shown content goes through the editor's own
 // schema, so markup it does not know (a script, say) is never put on the page.
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ClosesOnOutsideClick } from '../components/closesOnOutsideClick.js';
+import { listenForOutsideClicks } from '../components/outsideClick.js';
 import { richTextExtensions } from './extensions.js';
 import { useSourceView } from './useSourceView.js';
 import { RichTextToolbar } from './RichTextToolbar.js';
@@ -183,6 +186,16 @@ export function RichTextEditor({
     else editor?.commands.focus(null, { scrollIntoView: false });
   };
 
+  const layer = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const closesOnOutsideClick = useContext(ClosesOnOutsideClick);
+  const collapse = useRef(() => setExpanded(false));
+  collapse.current = () => setExpanded(false);
+  useEffect(() => {
+    if (!isExpanded || !closesOnOutsideClick) return;
+    return listenForOutsideClicks(layer.current!, frame.current!, () => collapse.current());
+  }, [isExpanded, closesOnOutsideClick]);
+
   // Esc collapses the panel first, before it ends the editing or closes a dialog around it.
   const onKeyDown = (event: KeyboardEvent) => {
     if (!isExpanded || event.key !== 'Escape') return;
@@ -193,6 +206,7 @@ export function RichTextEditor({
 
   return (
     <div
+      ref={layer}
       className={`rich-text ${className ?? ''}`}
       data-expanded={isExpanded || undefined}
       role={isExpanded ? 'dialog' : undefined}
@@ -201,7 +215,7 @@ export function RichTextEditor({
       onKeyDown={onKeyDown}
     >
       {/* The panel's frame; while collapsed it adds no box of its own (rich-text.css). */}
-      <div className="rich-text__frame">
+      <div className="rich-text__frame" ref={frame}>
         {isExpanded && expandedTitle && (
           <h2 className="rich-text__expanded-heading">{expandedTitle}</h2>
         )}

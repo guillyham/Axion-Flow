@@ -3439,6 +3439,10 @@
       "openInBrowserTab": "Abre numa nova aba do navegador",
       "help": "Fecha a aba: o clique com o botão do meio (a rodinha) numa aba de tarefa fecha essa aba, como o X dela. Abre numa nova aba do navegador: o clique abre a tarefa numa nova aba do navegador e a aba continua aqui."
     },
+    "outsideClick": {
+      "label": "Fechar janelas ao clicar fora",
+      "help": "Ligado: um clique na área escurecida em volta de uma janela fecha essa janela, como o X ou a tecla Esc. Com texto digitado e ainda não salvo, o clique não fecha a janela, ou ela pergunta antes."
+    },
     "priorityOnPlay": {
       "label": "Play em Por prioridade",
       "staysFirst": "Fica em primeiro",

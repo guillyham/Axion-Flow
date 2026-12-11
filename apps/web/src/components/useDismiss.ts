@@ -1,5 +1,6 @@
 // Closing a popup (a menu, the bell's panel) the usual way: a click outside it or Esc anywhere.
 import { useEffect, useRef } from 'react';
+import { useOpenPopup } from './openPopups.js';
 
 /**
  * While `open`, a click outside the returned element or Esc closes it (`byKey` says it was Esc,
@@ -8,6 +9,7 @@ import { useEffect, useRef } from 'react';
  */
 export function useDismiss(open: boolean, close: (byKey: boolean) => void) {
   const root = useRef<HTMLDivElement>(null);
+  useOpenPopup(open, root);
   useEffect(() => {
     if (!open) return;
     const onDown = (event: MouseEvent) => {

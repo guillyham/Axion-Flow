@@ -102,6 +102,7 @@ const me: Me = {
     descriptionAutosaveMinutes: 5,
     priorityOnPlay: 'staysFirst',
     tabMiddleClick: 'closeTab',
+    closeModalsOnOutsideClick: false,
   },
 };
 
@@ -151,6 +152,7 @@ describe('createPreferencesSaver', () => {
       descriptionAutosaveMinutes: 5,
       priorityOnPlay: 'staysFirst',
       tabMiddleClick: 'closeTab',
+      closeModalsOnOutsideClick: false,
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -206,6 +208,7 @@ describe('createPreferencesSaver', () => {
       descriptionAutosaveMinutes: 5,
       priorityOnPlay: 'staysFirst',
       tabMiddleClick: 'closeTab',
+      closeModalsOnOutsideClick: false,
     };
     fetchMock.mockImplementation(async (url: string) =>
       url.endsWith('/me/preferences')

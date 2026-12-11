@@ -488,6 +488,14 @@ test('user.preferences_updated carries how often the description saves by itself
   expect(eventPayloads['user.preferences_updated'].parse(payload)).toEqual(payload);
 });
 
+test('user.preferences_updated carries whether a click outside closes a modal', () => {
+  const payload = {
+    before: { closeModalsOnOutsideClick: false },
+    after: { closeModalsOnOutsideClick: true },
+  };
+  expect(eventPayloads['user.preferences_updated'].parse(payload)).toEqual(payload);
+});
+
 test('comment events say which task, and a copy names the other side', () => {
   const [taskId, mainId, authorId, commentId, copyId] = [
     newId(),

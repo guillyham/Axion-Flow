@@ -100,11 +100,12 @@ test('each preference has a one-line hint, with the longer explanation behind it
   const helpTexts = [...visiblePanel().querySelectorAll('[role="tooltip"]')].map(
     (tip) => tip.textContent,
   );
-  expect(helpTexts).toHaveLength(4);
+  expect(helpTexts).toHaveLength(5);
   expect(helpTexts[0]).toContain('Um clique numa tarefa sempre a abre numa aba.');
   expect(helpTexts[1]).toContain('Fecha a aba: o clique com o botão do meio (a rodinha)');
-  expect(helpTexts[2]).toContain('Fica em primeiro: o play leva a tarefa para o 1º lugar');
-  expect(helpTexts[3]).toContain('conta a partir da primeira alteração ainda não salva');
+  expect(helpTexts[2]).toContain('Ligado: um clique na área escurecida');
+  expect(helpTexts[3]).toContain('Fica em primeiro: o play leva a tarefa para o 1º lugar');
+  expect(helpTexts[4]).toContain('conta a partir da primeira alteração ainda não salva');
 });
 
 // Owner request 2026-12-10: the middle button on a task tab closes it, or does what it did before.
@@ -134,6 +135,30 @@ test('"Botão do meio numa aba" starts on Fecha a aba, and Salvar saves the othe
 
   await vi.waitFor(() => expect(saved).toHaveBeenCalled());
   expect(saved.mock.calls[0]![0]).toEqual({ tabMiddleClick: 'openInBrowserTab' });
+});
+
+// Owner request 2026-12-11: a click outside a modal closes it, for who turns that on.
+test('"Fechar janelas ao clicar fora" starts off, and Salvar turns it on', async () => {
+  const saved = vi.spyOn(api, 'updatePreferences').mockImplementation(async (changes) => ({
+    ...(await import('@rr/shared')).normalisePreferences(undefined),
+    ...changes,
+  }));
+  vi.spyOn(api, 'updateMyProfile').mockResolvedValue(profile);
+  act(() => tabNamed('Preferências').click());
+  const toggle = [...visiblePanel().querySelectorAll<HTMLInputElement>('[role="switch"]')].find(
+    (input) => input.closest('label')?.textContent === 'Fechar janelas ao clicar fora',
+  )!;
+  expect(toggle.checked).toBe(false);
+  expect(container.querySelector('form')!.getAttribute('data-unsaved')).toBeNull();
+
+  act(() => toggle.click());
+  expect(container.querySelector('form')!.getAttribute('data-unsaved')).toBe('true');
+  await act(async () => {
+    container.querySelector('form')!.requestSubmit();
+  });
+
+  await vi.waitFor(() => expect(saved).toHaveBeenCalled());
+  expect(saved.mock.calls[0]![0]).toEqual({ closeModalsOnOutsideClick: true });
 });
 
 // Owner request 2026-12-10: what play does in Eu › Por prioridade is the person's own setting.
