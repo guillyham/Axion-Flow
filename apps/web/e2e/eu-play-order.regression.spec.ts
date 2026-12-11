@@ -62,6 +62,16 @@ function priorityHandle(page: Page, task: Task): Locator {
   return myTasks(page).getByRole('button', { name: `Mudar a prioridade da tarefa ${task.number}` });
 }
 
+/**
+ * Waits until the rows stopped sliding to their new places (useRowMoves). A handle measured on the
+ * way is somewhere else when the mouse gets there: the press misses it and no drag starts.
+ */
+async function rowsAtRest(page: Page) {
+  await myTasks(page).evaluate((list) =>
+    Promise.all(list.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
+}
+
 /** Holds every request to `pattern` until `release()`: a server that has not answered yet. */
 async function holdRequests(page: Page, pattern: string) {
   let release: () => void = () => {};
@@ -139,6 +149,7 @@ test('Volta ao lugar: a drag while a play runs keeps the running task in its own
       response.url().endsWith('/api/v1/me/task-priorities') &&
       response.request().method() === 'PUT',
   );
+  await rowsAtRest(page);
   const from = (await priorityHandle(page, second).boundingBox())!;
   const to = (await priorityHandle(page, first).boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
