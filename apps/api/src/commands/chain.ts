@@ -5,10 +5,11 @@
 // Rounds: a main task's chain items belong to a round, 1 being the chain it got. A main task
 // delivered again (after a reopen) once its latest round's first follow-up exists starts a new
 // round with the same steps (`startRoundIfDue`); within a round the chain stays sequential, and an
-// older round's items stay offered from its own follow-ups' deliveries.
-import { taskFollowups, tasks, taskTypes, type Db, type Tx } from '@rr/db';
+// older round's items stay offered from its own follow-ups' deliveries. A follow-up created by hand
+// before the delivery serves that delivery: it starts no round.
+import { boardStages, events, taskFollowups, tasks, taskTypes, type Db, type Tx } from '@rr/db';
 import { AppError, followupBaseTitle, newId, type NextFollowupResponse } from '@rr/shared';
-import { and, asc, desc, eq, gt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import type { Emit } from './bus.js';
 
 const TITLE_MAX = 500;
@@ -144,12 +145,48 @@ export function followupTitle(
 }
 
 /**
+ * Whether `followupTaskId` was there when the task was last reopened after a delivery, so that it
+ * belongs to that earlier delivery. False for a task never delivered before, and for a follow-up
+ * created by hand since the reopen. Leaving an aborted stage is no such reopen: dropped work was
+ * not delivered.
+ */
+async function servedEarlierDelivery(
+  tx: Tx,
+  taskId: string,
+  followupTaskId: string,
+): Promise<boolean> {
+  const [lastReopen] = await tx
+    .select({ seq: events.seq })
+    .from(events)
+    .leftJoin(boardStages, eq(boardStages.id, sql`${events.payload} ->> 'fromStageId'`))
+    .where(
+      and(
+        eq(events.entityId, taskId),
+        eq(events.type, 'task.reopened'),
+        // No stage: it was removed from the board since.
+        sql`${boardStages.isAborted} is not true`,
+      ),
+    )
+    .orderBy(desc(events.seq))
+    .limit(1);
+  if (!lastReopen) return false;
+  // The order of the history, not the clock: both can happen in the same millisecond.
+  const [olderThanReopen] = await tx
+    .select({ id: events.id })
+    .from(events)
+    .where(and(eq(events.entityId, followupTaskId), lt(events.seq, lastReopen.seq)))
+    .limit(1);
+  return olderThanReopen !== undefined;
+}
+
+/**
  * On the delivery of a main task: starts a new round of its chain when its latest round's first
- * follow-up already exists (it was delivered before, then reopened). The new round has the same
+ * follow-up came from an earlier delivery (the task was reopened since). The new round has the same
  * steps, every item still to be created; nothing else changes. Emits `task.chain_round_started`.
  * Does nothing for a follow-up task, a task without a chain or with its chain switched off
- * (chain-switch.ts), or while the latest round's first step is still to be created (that one is
- * offered again instead).
+ * (chain-switch.ts), while the latest round's first step is still to be created (that one is
+ * offered again instead), or when that step was created by hand before this delivery (owner,
+ * 2026-12-11).
  */
 export async function startRoundIfDue(
   tx: Tx,
@@ -167,6 +204,7 @@ export async function startRoundIfDue(
     .for('update');
   const latestFirst = items[0];
   if (!latestFirst || latestFirst.createdTaskId === null) return;
+  if (!(await servedEarlierDelivery(tx, task.id, latestFirst.createdTaskId))) return;
 
   const steps = items
     .filter((item) => item.round === latestFirst.round)
