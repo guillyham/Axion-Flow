@@ -5,8 +5,7 @@
 // Keys are stored as they are written here (`permission_profile_grants.permission_key`), so they
 // read as English words, never codes. A new key ships with its default for each built-in profile
 // (`DEFAULT_GRANTS`) and a migration that grants it to the existing built-in profiles.
-// The plan with every key and the command that checks it:
-// docs/superpowers/plans/2026-11-28-permission-profiles.md.
+// Every key, what it lets someone do and the command that checks it: docs/permissions.md.
 
 /** One group of permissions on the Perfis screen, in screen order (owner, 2026-12-10). */
 export type PermissionGroup = {
@@ -110,31 +109,29 @@ const onBoardsTheyAdminister: Grant[] = [
 ];
 
 const withoutReach = (keys: PermissionKey[]): Grant[] => keys.map((key) => ({ key, reach: null }));
+const onEverything = (keys: PermissionKey[]): Grant[] => keys.map((key) => ({ key, reach: 'all' }));
 
 /**
  * What each built-in profile grants when it is created. They reproduce what each role could do
  * before profiles existed, so nobody gained or lost anything when they arrived (plan, "Nothing
  * changes"). Switches whose feature does not exist yet get the default the team would expect.
- * A switch without a reach is stored without one, which reads as its widest: Editar, Excluir and
- * Atribuir tarefas reach every task and person (todas). The board's settings, stages, members and
- * rules start at "os que administra": a board admin has them on their boards, as they always
- * have, and the company may now turn them off. Administrador is not listed: it has every key,
- * always.
+ * Editar, Excluir, Atribuir tarefas and Ver horas reach every task and person (todas), said
+ * explicitly, so a new company's profiles are stored as a converted one's are. The board's
+ * settings, stages, members and rules start at "os que administra": a board admin has them on their
+ * boards, as they always have, and the company may now turn them off. Administrador is not
+ * listed: it has every key, always.
  */
 export const DEFAULT_GRANTS: Readonly<Record<Exclude<BuiltInRole, 'admin'>, Grant[]>> = {
   manager: [
     ...withoutReach(['boards.create']),
     ...onBoardsTheyAdminister,
+    ...onEverything(['tasks.edit', 'tasks.delete', 'tasks.assign', 'time.see_others']),
     ...withoutReach([
       'tasks.create',
-      'tasks.edit',
-      'tasks.delete',
-      'tasks.assign',
       'tasks.reopen',
       'tasks.move_outside_membership',
       'time.adjust_own',
       'time.justify_days',
-      'time.see_others',
       'lists.teams',
       'lists.clients_and_projects',
       'reports.company',
@@ -142,11 +139,9 @@ export const DEFAULT_GRANTS: Readonly<Record<Exclude<BuiltInRole, 'admin'>, Gran
   ],
   member: [
     ...onBoardsTheyAdminister,
+    ...onEverything(['tasks.edit', 'tasks.delete', 'tasks.assign']),
     ...withoutReach([
       'tasks.create',
-      'tasks.edit',
-      'tasks.delete',
-      'tasks.assign',
       'tasks.reopen',
       'tasks.move_outside_membership',
       'time.adjust_own',
@@ -159,10 +154,13 @@ export const DEFAULT_GRANTS: Readonly<Record<Exclude<BuiltInRole, 'admin'>, Gran
 /**
  * What a service token with `write:all` may do: the board, task and company-list switches, as
  * `canManageOrg` and `canWriteTasks` let it before profiles. Never people, time or integrations:
- * those stay with people.
+ * those stay with people, and so does the calendar (Horários e calendário), which asked Editar
+ * pessoas before it had a switch of its own.
  */
 export const SERVICE_PERMISSIONS: readonly PermissionKey[] = permissionKeyList.filter(
-  (key) => key.startsWith('boards.') || key.startsWith('tasks.') || key.startsWith('lists.'),
+  (key) =>
+    (key.startsWith('boards.') || key.startsWith('tasks.') || key.startsWith('lists.')) &&
+    key !== 'lists.schedules_and_calendar',
 );
 
 /**
@@ -294,6 +292,14 @@ export function reachOf(holder: PermissionHolder, key: PermissionKey): Permissio
   if (!holder.isAdministrator && !holder.permissions.includes(key)) return null;
   // Profiles stored before reaches existed carry none: those count as the widest.
   return holder.reaches[key] ?? widestReach(key);
+}
+
+/**
+ * Whether any switch the holder has reaches only their team. For such a holder a team is a limit on
+ * what they may do, so adding people to one of their own teams would widen it (teams.ts).
+ */
+export function hasTeamReach(holder: PermissionHolder): boolean {
+  return Object.values(reachesOfHolder(holder)).includes('team');
 }
 
 /** Whether the switch is on at any reach, for "may they do this anywhere at all?". */

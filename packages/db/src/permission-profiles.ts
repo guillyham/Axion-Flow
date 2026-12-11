@@ -12,7 +12,6 @@ import {
   newId,
   REACHES,
   reachesByKey,
-  reachList,
   SETUP_ACCOUNT_PERMISSIONS,
   type BuiltInRole,
   type Grant,
@@ -37,8 +36,7 @@ export function defaultGrantsOf(role: BuiltInRole): readonly Grant[] {
 /**
  * Writes the four built-in profiles of a new company, with their default grants, and returns
  * their ids. For a company that has none yet. They are written as already holding reaches
- * (`has_reaches`), so the start-up conversion never rewrites them; a grant without a reach is at
- * its widest.
+ * (`has_reaches`), so the start-up conversion never rewrites them.
  */
 export async function insertBuiltInProfiles(
   db: Queryable,
@@ -93,8 +91,8 @@ export async function builtInProfileId(
 
 /**
  * The switches that are on in a profile, each with its stored reach (null when none was stored).
- * Keys no longer in the catalogue are left out, and so is a reach its key does not offer: a bad
- * row must never widen or shift a check, so the switch then behaves as if no reach was stored.
+ * Keys no longer in the catalogue are left out, and a reach its key does not offer reads as the
+ * key's narrowest: a bad row must never widen a check.
  */
 export async function grantsOfProfile(db: Queryable, profileId: string): Promise<Grant[]> {
   const rows = await db
@@ -111,19 +109,23 @@ export async function grantsOfProfile(db: Queryable, profileId: string): Promise
 
 /**
  * One stored grant row read as `grantsOfProfile` reads it: null for a key no longer in the
- * catalogue, and no reach for one the key does not offer. For callers that read many profiles'
- * rows at once.
+ * catalogue, and the key's narrowest reach for one it does not offer. For callers that read many
+ * profiles' rows at once.
  */
 export function grantOfRow(row: { key: string; reach: string | null }): Grant | null {
   if (!isPermissionKey(row.key)) return null;
   return { key: row.key, reach: offeredReach(row.key, row.reach) };
 }
 
-/** The stored reach when the key offers it; otherwise null. */
+/**
+ * The stored reach, or the key's narrowest when the key does not offer that one. Null when none is
+ * stored, which counts as the widest (`reachOf`: rows stored before reaches), and for a key
+ * without reaches.
+ */
 function offeredReach(key: PermissionKey, stored: string | null): PermissionReach | null {
-  const reach = reachList.find((candidate) => candidate === stored);
-  if (!reach || !REACHES[key]?.includes(reach)) return null;
-  return reach;
+  const offered = REACHES[key];
+  if (offered === undefined || stored === null) return null;
+  return offered.find((reach) => reach === stored) ?? offered[0] ?? null;
 }
 
 /**

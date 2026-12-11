@@ -627,6 +627,7 @@ export {
   canSomewhere,
   DEFAULT_GRANTS,
   expandPermissions,
+  hasTeamReach,
   isPermissionKey,
   isWithinReach,
   KEYS_REPLACED_BY_REACHES,

@@ -944,15 +944,43 @@ describe('tasks.assign × who is assigned', () => {
       expectReach(res, reach, allowed);
     });
 
-    test('creating a chain step’s task leaves out a planned person beyond the reach', async () => {
+    // The person was chosen by whoever planned the step, so the one creating its task chooses nobody.
+    test('creating a chain step’s task assigns the person planned, whatever the reach', async () => {
       const { followupId } = await chainedTask();
       await asAdmin('PUT', `/followups/${followupId}/planned-assignee`, { userId: idOf(whom) });
       const res = await call(probeCookie, 'POST', `/followups/${followupId}/create`);
       expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
       const created = await call(adminCookie, 'GET', `/tasks/${res.body.number}`);
       const assigned = (created.body.assignees as { id: string }[]).map((a) => a.id);
-      expect(assigned).toEqual(allowed ? [idOf(whom)] : []);
+      expect(assigned).toEqual([idOf(whom)]);
     });
+
+    test('a clone’s chain keeps the planned person only within the reach', async () => {
+      const { number, followupId } = await chainedTask();
+      await asAdmin('PUT', `/followups/${followupId}/planned-assignee`, { userId: idOf(whom) });
+      const res = await call(probeCookie, 'POST', `/tasks/${number}/clone`, {
+        boardId,
+        stageId: backlogId,
+        copy: { followups: true },
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      const clone = await asAdmin('GET', `/tasks/${res.body.number}`);
+      const [step] = clone.chain.followups as { plannedAssignee?: { id: string } }[];
+      expect(step).toBeDefined();
+      expect(step!.plannedAssignee?.id).toBe(allowed ? idOf(whom) : undefined);
+    });
+  });
+
+  test('switched off, creating a chain step’s task still assigns the person planned', async () => {
+    const { followupId } = await chainedTask();
+    await asAdmin('PUT', `/followups/${followupId}/planned-assignee`, { userId: teammate.id });
+    await grantProbe(allBut('tasks.assign'));
+
+    const res = await call(probeCookie, 'POST', `/followups/${followupId}/create`);
+
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    const created = await asAdmin('GET', `/tasks/${res.body.number}`);
+    expect(created.assignees.map((a: { id: string }) => a.id)).toEqual([teammate.id]);
   });
 
   test('switched off: 403 naming the permission alone', async () => {
@@ -1983,6 +2011,84 @@ describe('people × whose person', () => {
 
     await grantProbe(['people.edit', 'lists.schedules_and_calendar'], { 'people.edit': 'team' });
     expect((await putFor(outsider.id)).status).toBe(200);
+  });
+});
+
+// A service token with `write:all` keeps the lists it always had, never the calendar: holidays asked
+// Editar pessoas before Horários e calendário existed, which no token has.
+describe('a service token × the calendar and the lists', () => {
+  let token: string;
+  const asToken = async (
+    method: 'POST' | 'PATCH' | 'DELETE',
+    path: string,
+    payload?: object,
+  ): Promise<Reply> => {
+    const res = await app.inject({
+      method,
+      url: `/api/v1${path}`,
+      headers: { authorization: `Bearer ${token}` },
+      ...(payload === undefined ? {} : { payload }),
+    });
+    return { status: res.statusCode, body: res.body === '' ? null : res.json() };
+  };
+  const companyHoliday = () =>
+    asAdmin('POST', '/holidays', { name: unique('Feriado'), holidayOn: '2032-05-03' });
+
+  beforeAll(async () => {
+    const created = await asAdmin('POST', '/api-tokens', {
+      kind: 'service',
+      name: 'Integração',
+      scopes: ['read:all', 'write:all'],
+    });
+    token = created.token;
+  });
+
+  const requests: { change: string; request: () => Promise<Reply>; missing: PermissionKey }[] = [
+    {
+      change: 'adding a company holiday',
+      request: () => asToken('POST', '/holidays', { name: 'Feriado', holidayOn: '2032-05-04' }),
+      missing: 'lists.schedules_and_calendar',
+    },
+    {
+      change: 'importing company holidays',
+      request: () =>
+        asToken('POST', '/holidays/import', {
+          items: [{ name: 'Feriado', holidayOn: '2032-05-05' }],
+        }),
+      missing: 'lists.schedules_and_calendar',
+    },
+    {
+      change: 'changing a company holiday',
+      request: async () =>
+        asToken('PATCH', `/holidays/${(await companyHoliday()).id}`, { name: 'Outro' }),
+      missing: 'lists.schedules_and_calendar',
+    },
+    {
+      change: 'removing a company holiday',
+      request: async () => asToken('DELETE', `/holidays/${(await companyHoliday()).id}`),
+      missing: 'lists.schedules_and_calendar',
+    },
+    {
+      change: 'adding a person’s holiday',
+      request: () =>
+        asToken('POST', '/holidays', {
+          name: 'Folga',
+          holidayOn: '2032-05-06',
+          userId: teammate.id,
+        }),
+      missing: 'people.edit',
+    },
+  ];
+
+  test.each(requests)('$change: 403', async ({ request, missing }) => {
+    const refused = await request();
+    expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+    expect(refused.body.error.details).toEqual({ permission: missing });
+  });
+
+  test('Motivos de justificativa stays with it, like the other lists', async () => {
+    const created = await asToken('POST', '/justification-reasons', { name: unique('Motivo') });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
   });
 });
 

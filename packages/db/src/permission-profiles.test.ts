@@ -62,11 +62,19 @@ test('grantsOfProfile returns each stored key with its reach, and leaves out unk
   expect(grants).toContainEqual({ key: 'tasks.create', reach: null });
 });
 
-test('grantsOfProfile drops a reach its key does not offer, keeping the switch on', async () => {
+test('a reach its key does not offer reads as the key’s narrowest, never its widest', async () => {
   await db.execute(sql`DELETE FROM permission_profile_grants WHERE profile_id = ${profileId}`);
   await storeGrant('boards.archive', 'own');
+  await storeGrant('people.edit', 'own');
+  // A switch that is simply on or off has no reach to narrow to.
+  await storeGrant('tasks.create', 'team');
 
-  expect(await grantsOfProfile(db, profileId)).toEqual([{ key: 'boards.archive', reach: null }]);
+  const grants = await grantsOfProfile(db, profileId);
+
+  expect(grants).toHaveLength(3);
+  expect(grants).toContainEqual({ key: 'boards.archive', reach: 'administered' });
+  expect(grants).toContainEqual({ key: 'people.edit', reach: 'team' });
+  expect(grants).toContainEqual({ key: 'tasks.create', reach: null });
 });
 
 test('the database refuses a reach that is not one of the four', async () => {
@@ -90,7 +98,7 @@ test('report_permission_profiles shows the reach in words after the key', async 
   );
 });
 
-test('built-in profiles store a reach only for the board lines at os que administra', async () => {
+test('built-in profiles store the reach of every switch that has one, as converted ones do', async () => {
   const otherCompany = newId();
   await db
     .insert(companies)
@@ -106,6 +114,10 @@ test('built-in profiles store a reach only for the board lines at os que adminis
     { permission_key: 'boards.edit_stages', reach: 'administered' },
     { permission_key: 'boards.manage_members', reach: 'administered' },
     { permission_key: 'boards.manage_rules', reach: 'administered' },
+    { permission_key: 'tasks.assign', reach: 'all' },
+    { permission_key: 'tasks.delete', reach: 'all' },
+    { permission_key: 'tasks.edit', reach: 'all' },
+    { permission_key: 'time.see_others', reach: 'all' },
   ]);
 });
 

@@ -3,6 +3,7 @@ import {
   can,
   DEFAULT_GRANTS,
   expandPermissions,
+  hasTeamReach,
   canSomewhere,
   isWithinReach,
   reachOf,
@@ -67,6 +68,9 @@ test('service tokens never get people, time or integration switches', () => {
   expect(SERVICE_PERMISSIONS).toContain('tasks.create');
   expect(SERVICE_PERMISSIONS.some((key) => key.startsWith('people.'))).toBe(false);
   expect(SERVICE_PERMISSIONS.some((key) => key.startsWith('time.'))).toBe(false);
+  // The calendar asked Editar pessoas before it had a switch, which tokens never had.
+  expect(SERVICE_PERMISSIONS).not.toContain('lists.schedules_and_calendar');
+  expect(SERVICE_PERMISSIONS).toContain('lists.justification_reasons');
 });
 
 test('the guest profile grants nothing; members cannot manage the company lists', () => {
@@ -89,12 +93,25 @@ test('Editar tarefas replaces working on one’s own tasks and editing others’
   expect(permissionKeyList).not.toContain('tasks.edit_others');
 });
 
-test('Gestor and Membro edit and delete every task they see (no reach stored: the widest)', () => {
+test('Gestor and Membro edit, assign and delete at todas, said explicitly, as converted profiles do', () => {
   for (const grants of [DEFAULT_GRANTS.manager, DEFAULT_GRANTS.member]) {
-    const holder = holding(grants.map((grant) => grant.key));
-    expect(reachOf(holder, 'tasks.edit')).toBe('all');
-    expect(reachOf(holder, 'tasks.delete')).toBe('all');
+    for (const key of ['tasks.edit', 'tasks.assign', 'tasks.delete'])
+      expect(grants).toContainEqual({ key, reach: 'all' });
+    const withReaches = grants.filter((grant) => REACHES[grant.key] !== undefined);
+    expect(withReaches.filter((grant) => grant.reach === null)).toEqual([]);
   }
+  expect(DEFAULT_GRANTS.manager).toContainEqual({ key: 'time.see_others', reach: 'all' });
+});
+
+test('hasTeamReach: whether any switch that is on reaches only the team', () => {
+  expect(hasTeamReach(holding(['tasks.delete', 'tasks.edit'], { 'tasks.delete': 'team' }))).toBe(
+    true,
+  );
+  expect(hasTeamReach(holding(['tasks.delete', 'tasks.edit'], { 'tasks.delete': 'own' }))).toBe(
+    false,
+  );
+  expect(hasTeamReach(holding(['tasks.edit']))).toBe(false);
+  expect(hasTeamReach({ isAdministrator: true, permissions: [], reaches: {} })).toBe(false);
 });
 
 test('reaches are listed narrowest first, and the four words are known', () => {
