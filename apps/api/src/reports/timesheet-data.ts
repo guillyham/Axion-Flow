@@ -4,10 +4,12 @@
 // (docs/reports/2026-12-03-scale-simulation.md, section D).
 //
 // A running timer is one entry but one line per day it ran in the period, so pages are counted in
-// lines: each entry weighs one line, a running timer as many as its pieces.
+// lines: each entry weighs one line, a running timer as many as its pieces. With "Agrupar tarefas"
+// a line is a task instead (task-groups.ts), over the same entries.
 import { clients, projects, tasks, timeEntries, users, type Db } from '@rr/db';
 import type { Actor, ReportFilters } from '@rr/shared';
 import { and, asc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { readTaskGroupPage, readTaskGroups } from './task-groups.js';
 import {
   readFilterLabels,
   readJustifications,
@@ -27,12 +29,8 @@ import {
   timeEntryScope,
   type EntryScope,
 } from './time-scope.js';
-
-export const PAGE_SIZE = 50;
-
-/** The requested page, or the last one when it is past the end (as readPageEntries does in SQL). */
-export const boundedPage = (page: number, count: number) =>
-  Math.min(page, Math.max(1, Math.ceil(count / PAGE_SIZE)));
+import { firstLineOfPage, PAGE_SIZE } from './timesheet-pages.js';
+import { peopleOf, type TimesheetLine } from './timesheet-table.js';
 
 /** Each running timer of the scope with its lines in the period (none when it ran outside it). */
 async function readRunningTimerLines(
@@ -90,10 +88,7 @@ async function readPageEntries(
     .leftJoin(clients, eq(clients.id, projects.clientId))
     .where(entries)
     .as('ordered');
-  const lastPageFirstLine = sql`(ceil(${ordered.totalLines}::numeric / ${PAGE_SIZE}) - 1)
-    * ${PAGE_SIZE}`;
-  const requestedFirstLine = (requestedPage - 1) * PAGE_SIZE;
-  const firstLine = sql<string>`least(${requestedFirstLine}, greatest(0, ${lastPageFirstLine}))`;
+  const firstLine = firstLineOfPage(requestedPage, ordered.totalLines);
   const rows = await db
     .select({
       id: ordered.id,
@@ -137,13 +132,8 @@ async function readLines(
   return records.flatMap((record) => timerLines.get(record.id) ?? [record]);
 }
 
-export async function reportTimesheetData(
-  db: Db,
-  actor: Actor,
-  filters: ReportFilters,
-  now: Date,
-  requestedPage: number,
-) {
+/** What every timesheet starts from: the entries of the period and what does not depend on lines. */
+async function readPeriod(db: Db, actor: Actor, filters: ReportFilters, now: Date) {
   const { company, seeOthers } = await readReportAccess(db, actor);
   const scope = timeEntryScope(db, actor, filters, seeOthers);
   const [timerLines, filterLabels, justifications] = await Promise.all([
@@ -158,29 +148,66 @@ export async function reportTimesheetData(
       ? or(isFinishedInPeriod(filters), inArray(timeEntries.id, [...timersWithLines.keys()]))!
       : isFinishedInPeriod(filters),
   );
+  return { company, filterLabels, justifications, entries, timersWithLines };
+}
+
+/** One page of the entries' lines, with the totals of them all. */
+async function readEntryPage(
+  db: Db,
+  actor: Actor,
+  entries: SQL,
+  timersWithLines: Map<string, TimeRecord[]>,
+  requestedPage: number,
+) {
   const page = await readPageEntries(db, entries, timersWithLines, requestedPage);
   const pageLines = await readLines(db, actor, page.ids, timersWithLines);
-  const rows = pageLines.slice(page.skippedLines, page.skippedLines + PAGE_SIZE);
   const timerSeconds = [...timersWithLines.values()]
     .flat()
     .reduce((total, line) => total + line.seconds, 0);
-  const teamsAndTags = await readTeamsAndTags(
-    db,
-    actor,
-    [...new Set(rows.map((row) => row.userId))],
-    [...new Set(rows.map((row) => row.taskId))],
-  );
   return {
-    company,
-    filters,
-    now,
-    filterLabels,
+    rows: pageLines.slice(page.skippedLines, page.skippedLines + PAGE_SIZE),
+    page: page.page,
     totalRows: page.totalLines,
     totalSeconds: page.totalSavedSeconds + timerSeconds,
-    page: page.page,
-    rows,
-    ...teamsAndTags,
-    justifications,
+  };
+}
+
+function readTeamsAndTagsOfLines(db: Db, actor: Actor, lines: TimesheetLine[]) {
+  const userIds = lines.flatMap((line) => peopleOf(line).map((person) => person.id));
+  const taskIds = lines.map((line) => line.taskId);
+  return readTeamsAndTags(db, actor, [...new Set(userIds)], [...new Set(taskIds)]);
+}
+
+/** One page of the timesheet: of its time entries, or of its tasks with `groupTasks`. */
+export async function reportTimesheetData(
+  db: Db,
+  actor: Actor,
+  filters: ReportFilters,
+  now: Date,
+  requestedPage: number,
+  groupTasks: boolean,
+) {
+  const { entries, timersWithLines, ...period } = await readPeriod(db, actor, filters, now);
+  const readPage = groupTasks ? readTaskGroupPage : readEntryPage;
+  const page = await readPage(db, actor, entries, timersWithLines, requestedPage);
+  return {
+    ...period,
+    ...page,
+    ...(await readTeamsAndTagsOfLines(db, actor, page.rows)),
+    filters,
+    now,
   };
 }
 export type TimesheetData = Awaited<ReturnType<typeof reportTimesheetData>>;
+
+/** Every task of the period with its hours summed: what the exports list with "Agrupar tarefas". */
+export async function reportTaskGroupsData(
+  db: Db,
+  actor: Actor,
+  filters: ReportFilters,
+  now: Date,
+) {
+  const { entries, timersWithLines, ...period } = await readPeriod(db, actor, filters, now);
+  const rows = await readTaskGroups(db, actor, entries, timersWithLines);
+  return { ...period, rows, ...(await readTeamsAndTagsOfLines(db, actor, rows)), filters, now };
+}

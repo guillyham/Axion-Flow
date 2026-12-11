@@ -141,6 +141,23 @@
   margin-top: 30px;
   padding-top: 30px;
 }
+/* The timesheet's row also has Agrupar tarefas, beside Até; its fields keep their width. */
+.reports__period--groupable {
+  grid-template-columns: repeat(3, minmax(0, 304px)) minmax(max-content, 1fr);
+  max-width: none;
+}
+/* As tall as the fields and level with them, below the line of their labels. */
+.reports__group-tasks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: end;
+  min-height: 40px;
+  font-weight: var(--weight-semibold);
+}
+.reports__group-tasks .toggle {
+  font-size: var(--text-sm);
+}
 .reports__actions {
   justify-content: center;
   margin-top: 30px;
@@ -274,6 +291,9 @@
   .reports__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .reports__period--groupable {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 @media (max-width: 600px) {
   .reports {
@@ -285,6 +305,7 @@
   }
   .reports__grid,
   .reports__period,
+  .reports__period--groupable,
   .reports__catalogue {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -352,6 +352,8 @@
     "removeTag": "Remover tag {{name}}",
     "tagsHint": "As tarefas devem conter todas as tags selecionadas.",
     "unavailable": "Disponível quando este cadastro for implementado.",
+    "groupTasks": "Agrupar tarefas",
+    "groupTasksHelp": "Lista cada tarefa uma só vez, com a soma das horas do período. Usuário, Equipe e Etapa listam todos os que a tarefa teve no período, e Data vai do primeiro ao último dia trabalhado.",
     "customFields": "Incluir campos customizados",
     "format": "Formato",
     "excel": "Excel (.xlsx)",

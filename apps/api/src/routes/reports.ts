@@ -4,6 +4,7 @@ import {
   reportExportBody,
   reportFilters,
   reportOptionsResponse,
+  timesheetExportBody,
   timesheetQueryBody,
   timesheetReportResponse,
 } from '@rr/shared';
@@ -19,10 +20,10 @@ import { exportHoursXlsx } from '../reports/export-hours-xlsx.js';
 import { exportTimesheetPdf } from '../reports/export-pdf.js';
 import { exportTimesheetXlsx } from '../reports/export-xlsx.js';
 import { hoursReport } from '../reports/hours-report.js';
-import { reportOptions, withPeriodLabel } from '../reports/options.js';
+import { reportOptions, withGroupingLabel, withPeriodLabel } from '../reports/options.js';
 import { reportHoursData } from '../reports/hours-data.js';
 import { reportTimeData } from '../reports/time-data.js';
-import { reportTimesheetData } from '../reports/timesheet-data.js';
+import { reportTaskGroupsData, reportTimesheetData } from '../reports/timesheet-data.js';
 import { timesheetReport } from '../reports/timesheet-report.js';
 
 const errors = { 400: errorResponse, 401: errorResponse, 403: errorResponse, 404: errorResponse };
@@ -46,24 +47,28 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, 
     '/reports/timesheet',
     { schema: { body: timesheetQueryBody, response: { 200: timesheetReportResponse, ...errors } } },
     async (request, reply) => {
-      const { page, justificationPage, ...filters } = request.body;
-      const data = await reportTimesheetData(db, requireActor(request), filters, now(), page);
+      const { page, justificationPage, groupTasks, ...filters } = request.body;
+      const actor = requireActor(request);
+      const data = await reportTimesheetData(db, actor, filters, now(), page, groupTasks);
+      const filterLabels = withGroupingLabel(data.filterLabels, groupTasks);
       reply.header('cache-control', 'private, no-store');
-      return timesheetReport(data, justificationPage);
+      return timesheetReport({ ...data, filterLabels }, justificationPage);
     },
   );
   app.post(
     '/reports/timesheet/export',
     {
       schema: {
-        body: reportExportBody,
+        body: timesheetExportBody,
         response: { 200: z.any().describe('PDF or XLSX file bytes'), ...errors },
       },
     },
     async (request, reply) => {
-      const { format, period, ...filters } = request.body;
-      const timeData = await reportTimeData(db, requireActor(request), filters, now());
-      const data = { ...timeData, filterLabels: withPeriodLabel(timeData.filterLabels, period) };
+      const { format, period, groupTasks, ...filters } = request.body;
+      const readData = groupTasks ? reportTaskGroupsData : reportTimeData;
+      const timeData = await readData(db, requireActor(request), filters, now());
+      const filterLabels = withGroupingLabel(timeData.filterLabels, groupTasks);
+      const data = { ...timeData, filterLabels: withPeriodLabel(filterLabels, period) };
       const bytes =
         format === 'pdf' ? await exportTimesheetPdf(data) : await exportTimesheetXlsx(data);
       return sendDownload(

@@ -1,6 +1,6 @@
 // Report downloads (Timesheet and Horas por projeto), from the filter form or the on-screen
 // consultation.
-import type { ReportFilters, ReportPeriod } from '@rr/shared';
+import type { ReportFilters, ReportPeriod, TimesheetFilters } from '@rr/shared';
 import { api } from '../api.js';
 
 /** Hands a file the API returned to the browser, which saves it under the server's name. */
@@ -17,7 +17,7 @@ export function saveDownload(download: { blob: Blob; filename: string }) {
 
 /** `period` is the form's choice, named on the export's cover. */
 export async function downloadTimesheet(
-  filters: ReportFilters,
+  filters: TimesheetFilters,
   format: 'xlsx' | 'pdf',
   period: ReportPeriod,
 ) {

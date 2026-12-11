@@ -36,6 +36,7 @@ visibility, authorization and column mapping. There is no new migration or depen
 `boardId`, `teamId`, `userId`, `tagIds` (array), `format: "xlsx" | "pdf"`, and optional `period`
 (the form's choice: `today`, `yesterday`, `last7`, `last30`, `thisWeek`, `lastWeek`, `thisMonth`,
 `lastMonth`, `custom`), whose name the cover lists after the filters, as the reference does.
+Both endpoints also take `groupTasks` (default `false`): see [Agrupar tarefas](#agrupar-tarefas).
 It returns a private attachment download. Excel means modern `.xlsx`, matching the reference.
 
 The reference is `timesheet-por-cliente-2026-12-01-09h-49m-27s.xlsx` provided by the user.
@@ -74,6 +75,30 @@ blank row so Excel opens it without repairs), with the reference's cell formats:
 ExcelJS 4.4.0 and PDFKit 0.21.0 are MIT licensed; exact versions are pinned. ExcelJS is a mature
 release (registry last modified 2024-12-20); PDFKit's registry update was 2026-11-20.
 Upstream: <https://github.com/exceljs/exceljs>, <https://github.com/foliojs/pdfkit>.
+
+### Agrupar tarefas
+
+The switch right of Até, off by default, lists each task once with its hours summed over the
+period, instead of one line per time entry (owner, 2026-12-11). It applies to the screen, Excel and
+PDF; Revisar filtros keeps it and Limpar filtros turns it off. Filtro aplicado then says "Tarefas
+agrupadas". Total de horas is the same either way: PostgreSQL groups exactly the entries the
+ungrouped report lists (`apps/api/src/reports/task-groups.ts`), after visibility and filters, and
+pages count tasks. Lines are ordered by client, project and task number.
+
+The columns that can differ between the entries of a task never show one entry's value as the
+whole task's:
+
+| Column | Grouped line |
+| --- | --- |
+| Usuário | everyone with time on the task in the period, in alphabetical order |
+| Equipe | the team of each of those people (the same rule as above), each named once |
+| Data | the day, as a date, when all the time is on one day; otherwise text from the first to the last day worked (`23/11/2026 a 27/11/2026`) |
+| Total de horas | the sum, negative corrections and running timers included |
+| Horas registradas automaticamente? | `Sim` when all the time was, `Não` when none was, otherwise `Parcialmente` |
+| Etapa | every recorded stage, in alphabetical order; entries without one add nothing |
+
+Every other column belongs to the task, so it is the same on all its entries. Justificativa does
+not change: justifications are per person and day, not per task.
 
 ## Horas por projeto
 

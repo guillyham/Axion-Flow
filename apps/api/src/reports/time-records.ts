@@ -31,28 +31,35 @@ export const timesheetOrder = [
   asc(timeEntries.id),
 ];
 
+/** The task's main task, joined only when the actor may see it. */
+export const mainTask = alias(tasks, 'report_main_task');
+
+/** What a timesheet line shows of its task, the same for every entry of it. */
+export const taskColumns = {
+  taskId: tasks.id,
+  board: boards.name,
+  clientId: clients.id,
+  client: clients.name,
+  clientCode: clients.code,
+  projectId: projects.id,
+  project: projects.name,
+  type: taskTypes.name,
+  mainTaskNumber: mainTask.number,
+  mainTaskTitle: mainTask.title,
+  taskNumber: tasks.number,
+  taskTitle: tasks.title,
+  urgent: tasks.isUrgent,
+};
+
 /** The entries matching `condition` (see time-scope.ts), in timesheet order. */
 export function readTimeRecords(db: Db, actor: Actor, condition: SQL) {
-  const mainTask = alias(tasks, 'report_main_task');
   return db
     .select({
+      ...taskColumns,
       id: timeEntries.id,
-      taskId: tasks.id,
-      board: boards.name,
-      clientId: clients.id,
-      client: clients.name,
-      clientCode: clients.code,
-      projectId: projects.id,
-      project: projects.name,
-      type: taskTypes.name,
       userId: users.id,
       user: users.name,
       avatar: users.avatarFileKey,
-      mainTaskNumber: mainTask.number,
-      mainTaskTitle: mainTask.title,
-      taskNumber: tasks.number,
-      taskTitle: tasks.title,
-      urgent: tasks.isUrgent,
       workedOn: timeEntries.workedOn,
       seconds: timeEntries.durationSeconds,
       source: timeEntries.source,

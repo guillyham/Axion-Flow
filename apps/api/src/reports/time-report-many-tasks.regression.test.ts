@@ -58,3 +58,15 @@ test('the timesheet answers for the same period', async () => {
   });
   expect(response.statusCode, response.body).toBe(200);
 }, 120_000);
+
+test('the timesheet grouped by task answers for the same period', async () => {
+  const cookie = await loginAs(t.app, world.admin);
+  const response = await t.app.inject({
+    method: 'POST',
+    url: '/api/v1/reports/timesheet',
+    headers: { cookie },
+    payload: { from: WORKED_ON, to: WORKED_ON, groupTasks: true },
+  });
+  expect(response.statusCode, response.body).toBe(200);
+  expect(response.json()).toMatchObject({ totalRows: TASKS, totalSeconds: TASKS * 600 });
+}, 120_000);

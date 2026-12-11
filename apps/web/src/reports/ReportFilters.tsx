@@ -3,8 +3,10 @@
 import type { ReportFilters, ReportOptions } from '@rr/shared';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { HelpTip } from '../components/HelpTip.js';
 import { SearchPicker } from '../components/SearchPicker.js';
 import { SelectField, type SelectChoice } from '../components/SelectField.js';
+import { Toggle } from '../components/Toggle.js';
 import { periodDates, reportPeriods, type ReportPeriod } from './period.js';
 
 export type ReportFormat = 'screen' | 'xlsx' | 'pdf';
@@ -27,6 +29,9 @@ type Props = {
   period: ReportPeriod;
   onPeriod: (value: ReportPeriod) => void;
   timesheet: boolean;
+  /** "Agrupar tarefas", offered by the timesheet only: each task once, with its hours summed. */
+  groupTasks: boolean;
+  onGroupTasks: (value: boolean) => void;
   format: ReportFormat;
   onFormat: (value: ReportFormat) => void;
   pending: boolean;
@@ -40,6 +45,8 @@ export function ReportFilterForm({
   period,
   onPeriod,
   timesheet,
+  groupTasks,
+  onGroupTasks,
   format,
   onFormat,
   pending,
@@ -144,7 +151,9 @@ export function ReportFilterForm({
           {choice('teamId', options.teams, 'team', 'allTeams')}
           {choice('userId', options.users, 'user', 'allUsers')}
         </div>
-        <div className="reports__period">
+        <div
+          className={timesheet ? 'reports__period reports__period--groupable' : 'reports__period'}
+        >
           <div className="reports__field">
             <label htmlFor="report-period">{t('reports.period')}</label>
             <SelectField
@@ -186,6 +195,14 @@ export function ReportFilterForm({
               }}
             />
           </label>
+          {timesheet && (
+            <div className="reports__group-tasks">
+              <Toggle checked={groupTasks} onChange={onGroupTasks}>
+                {t('reports.groupTasks')}
+              </Toggle>
+              <HelpTip field={t('reports.groupTasks')} text={t('reports.groupTasksHelp')} />
+            </div>
+          )}
         </div>
         <div className="reports__actions">
           <button
@@ -194,6 +211,7 @@ export function ReportFilterForm({
             onClick={() => {
               onPeriod('last7');
               onChange({ ...periodDates('last7', options.today), tagIds: [] });
+              onGroupTasks(false);
             }}
           >
             {t('reports.clear')}

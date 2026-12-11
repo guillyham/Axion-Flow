@@ -1,6 +1,7 @@
 // The on-screen consultation shares the export's columns and values, with bounded response pages.
 import type { TimesheetReport } from '@rr/shared';
-import { boundedPage, PAGE_SIZE, type TimesheetData } from './timesheet-data.js';
+import type { TimesheetData } from './timesheet-data.js';
+import { boundedPage, PAGE_SIZE } from './timesheet-pages.js';
 import {
   justificationColumns,
   justificationRows,

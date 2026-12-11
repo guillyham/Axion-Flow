@@ -172,7 +172,10 @@ async function fromEveryEntry(who: TestUser, filters: ReportFilters) {
 }
 
 /** Every line of the on-screen timesheet, page after page. */
-async function everyTimesheetLine(who: TestUser, filters: ReportFilters) {
+async function everyTimesheetLine(
+  who: TestUser,
+  filters: ReportFilters & { groupTasks?: boolean },
+) {
   const lines: unknown[][] = [];
   let totals = { totalRows: -1, totalSeconds: -1 };
   for (let page = 1; ; page += 1) {
@@ -211,5 +214,62 @@ test.each(viewpoints)(
     expect(shown.lines).toEqual(expected.lines);
     expect(shown.totalRows).toBe(expected.lines.length);
     expect(shown.totalSeconds).toBe(expected.data.rows.reduce((sum, row) => sum + row.seconds, 0));
+  },
+);
+
+/** Where each varying column of a timesheet line is. */
+const PEOPLE = 6;
+const TASK_NUMBER = 9;
+const DAY = 12;
+const HOURS = 13;
+const AUTOMATICALLY = 14;
+
+/** The task's lines as one, worked out by hand from what "Agrupar tarefas" promises. */
+function groupedByHand(lines: unknown[][]): Record<string, unknown> {
+  const distinct = (column: number) => [...new Set(lines.map((line) => line[column] as string))];
+  const days = distinct(DAY).sort();
+  const brazilian = (day: string) => day.split('-').reverse().join('/');
+  const automatically = distinct(AUTOMATICALLY);
+  return {
+    people: distinct(PEOPLE).sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    day: days.length === 1 ? days[0] : `${brazilian(days[0]!)} a ${brazilian(days.at(-1)!)}`,
+    seconds: lines.reduce((sum, line) => sum + Math.round((line[HOURS] as number) * 3600), 0),
+    automatically: automatically.length === 1 ? automatically[0] : 'Parcialmente',
+  };
+}
+
+test.each(viewpoints)(
+  'with Agrupar tarefas, the pages hold the same lines summed per task: %s',
+  async (_, who, extra) => {
+    const filters = { ...PERIOD, ...extra() };
+    const { lines } = await fromEveryEntry(who(), filters);
+    const ungrouped = await everyTimesheetLine(who(), filters);
+    const grouped = await everyTimesheetLine(who(), { ...filters, groupTasks: true });
+
+    const taskNumbers = [...new Set(lines.map((line) => line[TASK_NUMBER]))];
+    expect(grouped.totalSeconds).toBe(ungrouped.totalSeconds);
+    expect(grouped.totalRows).toBe(taskNumbers.length);
+    expect(grouped.lines).toHaveLength(taskNumbers.length);
+    for (const line of grouped.lines) {
+      const linesOfTask = lines.filter((each) => each[TASK_NUMBER] === line[TASK_NUMBER]);
+      expect({
+        people: (line[PEOPLE] as string).split(', '),
+        day: line[DAY],
+        seconds: Math.round((line[HOURS] as number) * 3600),
+        automatically: line[AUTOMATICALLY],
+      }).toEqual(groupedByHand(linesOfTask));
+      // Board, client, project, type, main task, task, urgency, tags and client code are the task's.
+      for (const column of [0, 1, 2, 3, 7, 8, 9, 10, 11, 16, 17])
+        expect(line[column]).toEqual(linesOfTask[0]![column]);
+    }
+    // Clients and projects come in the order of the ungrouped lines, then task numbers.
+    const placeOf = (line: unknown[]) =>
+      lines.findIndex((each) => each[1] === line[1] && each[2] === line[2]);
+    expect(grouped.lines).toEqual(
+      [...grouped.lines].sort(
+        (a, b) =>
+          placeOf(a) - placeOf(b) || (a[TASK_NUMBER] as number) - (b[TASK_NUMBER] as number),
+      ),
+    );
   },
 );
