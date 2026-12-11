@@ -18,8 +18,8 @@ import type { PermissionHolder, PermissionKey } from './permissions.js';
 
 const nobody = { isAdministrator: false, permissions: [], reaches: {} };
 
-test('the catalogue has 31 keys, each in exactly one group of Perfis', () => {
-  expect(permissionKeyList).toHaveLength(31);
+test('the catalogue has 30 keys, each in exactly one group of Perfis', () => {
+  expect(permissionKeyList).toHaveLength(30);
   const grouped = PERMISSION_GROUPS.flatMap((group) => [...group.permissions]);
   expect(grouped.sort()).toEqual([...permissionKeyList].sort());
 });

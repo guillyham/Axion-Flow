@@ -234,14 +234,6 @@ const rows: {
     }),
   },
   {
-    permission: 'tasks.move_outside_membership',
-    action: async () => ({
-      method: 'POST',
-      path: `/tasks/${await adminTask()}/move`,
-      payload: { stageId: workingId },
-    }),
-  },
-  {
     // Into a column whose rule the task does not meet, confirmed with the override.
     permission: 'tasks.move_without_requirements',
     action: async () => ({
@@ -457,6 +449,62 @@ test('team task types obey lists.teams independently of team creation', async ()
   expect(
     (await call(probeCookie, 'PUT', `/teams/${teamId}/task-types`, { taskTypeIds: [] })).status,
   ).toBe(200);
+});
+
+// Owner, 2026-12-11: whoever has access to a board may act on it. Seeing it through a team is
+// enough to move its tasks, without being one of the board's people; what one may do there is
+// Editar tarefas alone.
+test('whoever sees a board moves its tasks, also into another board they see', async () => {
+  await grantProbe(['tasks.edit']);
+  const within = await adminTask();
+  const moved = await call(probeCookie, 'POST', `/tasks/${within}/move`, { stageId: workingId });
+  expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+
+  const other = await asAdmin('POST', '/boards', { name: unique('Outro'), teamIds: [teamId] });
+  const across = await call(probeCookie, 'POST', `/tasks/${within}/move`, {
+    boardId: other.id,
+    stageId: other.stages[0].id,
+  });
+  expect(across.status, JSON.stringify(across.body)).toBe(200);
+  expect(across.body.boardId).toBe(other.id);
+
+  await grantProbe(allBut('tasks.edit'));
+  const refused = await call(probeCookie, 'POST', `/tasks/${within}/move`, {
+    boardId,
+    stageId: backlogId,
+  });
+  expect(refused.status).toBe(403);
+  expect(refused.body.error.details).toEqual({ permission: 'tasks.edit' });
+});
+
+test('a board one does not see stays a 404 as the place to move to', async () => {
+  await grantProbe(permissionKeyList);
+  const hidden = await asAdmin('POST', '/boards', { name: unique('Escondido') });
+  const number = await adminTask();
+  const res = await call(probeCookie, 'POST', `/tasks/${number}/move`, {
+    boardId: hidden.id,
+    stageId: hidden.stages[0].id,
+  });
+  expect(res.status).toBe(404);
+});
+
+test('organizing a column asks Editar tarefas, as moving its cards does', async () => {
+  const organize = () =>
+    call(probeCookie, 'POST', `/stages/${workingId}/organize`, { order: ['urgent'] });
+  await grantProbe(allBut('tasks.edit'));
+  const refused = await organize();
+  expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+  expect(refused.body.error.details).toEqual({ permission: 'tasks.edit' });
+  await grantProbe(['tasks.edit']);
+  expect((await organize()).status).toBe(200);
+});
+
+test('a delivered task may be reopened into any open board one sees', async () => {
+  await grantProbe(['tasks.edit', 'tasks.reopen']);
+  const number = await adminTask({ own: true, stageId: deliveredId });
+  const options = await call(probeCookie, 'GET', `/tasks/${number}/reopen-options`);
+  expect(options.status, JSON.stringify(options.body)).toBe(200);
+  expect(options.body.boards.map((board: { id: string }) => board.id)).toContain(boardId);
 });
 
 describe.each(rows)('$permission', ({ permission, hiddenWithout, action }) => {

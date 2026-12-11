@@ -3,7 +3,15 @@
 // stage (its first counting stage) and starts the timer, in one command and one transaction; the
 // person's previously counting task stops and moves to its board's paused stage; dragging into a
 // paused stage stops the timer, dragging into a counting stage does not start it.
-import { events, taskAssignees, tasks, timeEntries, type Db } from '@rr/db';
+import {
+  boardMembers,
+  events,
+  taskAssignees,
+  taskFollowers,
+  tasks,
+  timeEntries,
+  type Db,
+} from '@rr/db';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { executeCommand } from '../commands/bus.js';
@@ -222,6 +230,32 @@ describe('the task that was counting stops and is paused (§19, point 2)', () =>
 
   // Regression: the log said "deu play em outra tarefa" without saying which. The stop names the
   // task the person switched to, whether the task they left stays or is moved to Pausado.
+  // Found while removing "Mover em quadros dos quais não participa" (2026-12-11): the pause move was
+  // tried on a board the person no longer saw, and its refusal refused the play itself.
+  test('a task left on a board the person no longer sees stays put, and play still works', async () => {
+    const left = await newTask();
+    await start(ana, left);
+    const task = await taskRow(left);
+    await db.insert(taskFollowers).values({
+      taskId: task.id,
+      userId: ana.id,
+      canEdit: true,
+    });
+    const onBoard = and(eq(boardMembers.boardId, boardId), eq(boardMembers.userId, ana.id));
+    const [membership] = await db.select().from(boardMembers).where(onBoard);
+    await db.delete(boardMembers).where(onBoard);
+    try {
+      const next = await newTask(plainBoardId);
+      const started = await start(ana, next);
+
+      expect(started.status, JSON.stringify(started.body)).toBe(200);
+      expect((await taskRow(left)).stageId).toBe(workingId);
+      expect((await runningEntryOf(ana.id))?.taskId).toBe((await taskRow(next)).id);
+    } finally {
+      await db.insert(boardMembers).values(membership!);
+    }
+  });
+
   test('the timer play stops is "switched", naming the task the person switched to', async () => {
     const shared = await newTask(boardId, [ana.id, bruno.id]);
     const other = await newTask();

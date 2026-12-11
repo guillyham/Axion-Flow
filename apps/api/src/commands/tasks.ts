@@ -12,7 +12,6 @@
 // Taking someone off a task stops their timer on it. The stopping itself is in timers.ts.
 import {
   assertCanSee,
-  boardMembers,
   boards,
   boardStages,
   canSee,
@@ -174,22 +173,6 @@ export async function assertCanCommentOn(
  */
 export async function assertCanEditOwnComments(db: Db | Tx, actor: Actor): Promise<void> {
   await assertCanSomewhere(db, actor, 'tasks.edit');
-}
-
-/**
- * Throws `forbidden` unless the actor may move tasks on this board: its members always; anyone
- * else who sees it (through their team, say) needs `tasks.move_outside_membership` (spec §23).
- */
-export async function assertCanMoveOn(tx: Tx, actor: Actor, boardId: string): Promise<void> {
-  const userId = actor.kind === 'user' ? actor.userId : null;
-  if (userId !== null) {
-    const [member] = await tx
-      .select({ userId: boardMembers.userId })
-      .from(boardMembers)
-      .where(and(eq(boardMembers.boardId, boardId), eq(boardMembers.userId, userId)));
-    if (member) return;
-  }
-  await assertCan(tx, actor, 'tasks.move_outside_membership');
 }
 
 /**
@@ -1015,8 +998,6 @@ export const moveTask = defineCommand({
     // Stages are the board's: a follower with "pode editar" still does not move the task.
     await assertSeesBoardOfTask(tx, actor, found.id);
     if (input.boardId !== undefined) await assertCanSee('board', tx, actor, input.boardId);
-    await assertCanMoveOn(tx, actor, found.boardId);
-    if (input.boardId !== undefined) await assertCanMoveOn(tx, actor, input.boardId);
     if (!(await canSee('stage', tx, actor, input.stageId))) throw new AppError('not_found', 404);
     for (const path of ['after', 'before'] as const) {
       if (input[path] === found.number) {

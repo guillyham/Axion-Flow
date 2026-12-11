@@ -1,11 +1,11 @@
 // Reopening destinations share the move command's visibility, membership and effective lock rules.
-import { boards, boardMembers, boardStages, boardTeams, teams, visibleBoardIds } from '@rr/db';
+import { boards, boardStages, boardTeams, teams, visibleBoardIds } from '@rr/db';
 import { taskNumberParams, taskReopenOptionsResponse } from '@rr/shared';
 import { and, asc, eq, inArray, ne, notInArray } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { RouteDeps } from '../app.js';
 import { requireActor } from '../auth/plugin.js';
-import { assertCanReopenTask, actorCan } from '../commands/permissions.js';
+import { assertCanReopenTask } from '../commands/permissions.js';
 import {
   assertCanWriteTask,
   assertSeesBoardOfTask,
@@ -49,7 +49,6 @@ export const taskReopenRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { 
       const sourceTeams = await lockedByTeam;
       const requiresBoardChange =
         source!.isLocked || sourceTeams.some((row) => row.boardId === task.boardId);
-      const outside = await actorCan(db, actor, 'tasks.move_outside_membership');
       const destinations = await db
         .select({ id: boards.id, name: boards.name })
         .from(boards)
@@ -58,15 +57,6 @@ export const taskReopenRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { 
             inArray(boards.id, visibleBoardIds(db, actor)),
             eq(boards.isLocked, false),
             notInArray(boards.id, lockedByTeam),
-            outside
-              ? undefined
-              : inArray(
-                  boards.id,
-                  db
-                    .select({ boardId: boardMembers.boardId })
-                    .from(boardMembers)
-                    .where(eq(boardMembers.userId, actor.userId ?? '')),
-                ),
           ),
         )
         .orderBy(asc(boards.name));

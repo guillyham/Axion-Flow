@@ -191,7 +191,7 @@ export const boardRoutes: RouteCase[] = [
     'POST /api/v1/stages/:id/organize',
     [api('routes/stage-organize.test.ts')],
     async (w) => ({ url: `/stages/${w.board.backlogId}/organize`, payload: { order: ['urgent'] } }),
-    outcomes('200 200 200 404 403 404'),
+    outcomes('200 200 403 404 403 404'),
   ),
   route(
     'GET /api/v1/boards/:id/chain-rules',

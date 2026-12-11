@@ -2287,7 +2287,6 @@
         "assign": "Atribuir tarefas",
         "delete": "Excluir tarefas",
         "reopen": "Reabrir entregues",
-        "move_outside_membership": "Mover em quadros dos quais não participa",
         "move_without_requirements": "Mover sem cumprir os requisitos"
       },
       "time": {
@@ -2334,7 +2333,6 @@
         "assign": "Colocar e tirar os alocados de uma tarefa. Numa tarefa que já existe, precisa também de Editar tarefas.",
         "delete": "Apagar tarefas. As horas registradas nelas, de qualquer pessoa, são apagadas junto.",
         "reopen": "Mover de volta uma tarefa já entregue. Só vale para quem está alocado nela; administradores não precisam estar.",
-        "move_outside_membership": "Mover tarefas num quadro que a pessoa só vê porque está aberto para uma equipe dela, sem estar entre as pessoas do quadro. Quem está no quadro move sempre.",
         "move_without_requirements": "Mover uma tarefa mesmo sem o que a coluna exige, como um anexo. A pessoa confirma, e isso fica no histórico."
       },
       "time": {

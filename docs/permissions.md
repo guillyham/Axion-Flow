@@ -5,7 +5,7 @@ A review of every permission and setting that grants or limits what someone can 
 
 - [How permissions work](#how-permissions-work): the layers, in the order the server asks them;
   what a reach is; what the API says; webhooks; the conversion of old profiles.
-- [Inventory](#inventory): the 31 switches and the rules that are not switches, with who has them
+- [Inventory](#inventory): the 30 switches and the rules that are not switches, with who has them
   by default and where they are enforced.
 - [Are they working?](#are-they-working): what was checked, what was fixed, what is still open,
   and the decisions taken.
@@ -22,7 +22,7 @@ The server asks, in this order:
    whole company; a guest only their own boards, teams and themselves. A reach never shows
    anything new: it narrows what one may _do_ among what one already sees.
 2. **May the actor do it?** The person's permission profile (Configurações › Perfis) is a set of
-   31 switches (`packages/shared/src/permissions.ts`), and 11 of them also have a reach.
+   30 switches (`packages/shared/src/permissions.ts`), and 11 of them also have a reach.
    `assertCan` in `apps/api/src/commands/permissions.ts` reads the profile from the database on
    every check, so a change applies to the next request. A switch that is off answers **403** with
    `details.permission` naming it. A switch that is on, but whose reach stops short of the task,
@@ -157,10 +157,14 @@ was there.
   outros, Editar pessoas and Desativar pessoas become "todas". Horários e calendário is on exactly
   where Editar pessoas was, and Justificar dias exactly where Ajustar horas was: those were the
   switches asked before, and the two did nothing. The old keys `tasks.work_on_own`,
-  `tasks.edit_others`, `time.adjust_others` and `automations.company_rules` are dropped.
-- **Two accepted changes**, the only ones in what a profile allows (owner, 2026-12-10): a profile
-  that edited only others' tasks may now edit its own too, and a profile that adjusted others'
-  hours no longer does (only administrators do). The API logs each as a count, without names.
+  `tasks.edit_others`, `time.adjust_others`, `automations.company_rules` and
+  `tasks.move_outside_membership` are dropped.
+- **Three accepted changes**, the only ones in what a profile allows: a profile that edited only
+  others' tasks may now edit its own too, and a profile that adjusted others' hours no longer does
+  (only administrators do) (owner, 2026-12-10; the API logs each as a count, without names); and a
+  profile without "Mover em quadros dos quais não participa" may now move tasks on every board it
+  sees (owner, 2026-12-11). Gestor and Membro always had that one, so it changes only profiles
+  where the company had turned it off.
 - Each profile that changes gets one `permission_profile.updated` event by the system with
   `reason: 'reach_conversion'`, with what it held before and after; it shows in Configurações ›
   Log de atividades.
@@ -226,7 +230,6 @@ work on every board the person sees. Off, not even a board's admin has them.
 | `tasks.assign`                    | Atribuir tarefas                         | todos | todos |     | Put people on a task, or take them off, wherever assignees are chosen, within reach. On an existing task it needs Editar tarefas on that task too                                                                                       | `assertMayAssign` (`tasks.ts`)                    | `assignable`, `canUnassign`       |
 | `tasks.delete`                    | Excluir tarefas                          | todas | todas |     | Delete a task within reach, alone or in bulk (up to 500; bulk also needs Editar tarefas at some reach; tasks out of reach are refused one by one)                                                                                       | `tasks.delete`, `POST /tasks/bulk`                | the task's and card's `canDelete` |
 | `tasks.reopen`                    | Reabrir entregues                        | ✓     | ✓     |     | Move a delivered task back; also needs being assigned to it (administrators need not)                                                                                                                                                   | `tasks.move`, `assertCanReopenTask`               | not checked: the 403 is shown     |
-| `tasks.move_outside_membership`   | Mover em quadros dos quais não participa | ✓     | ✓     |     | Move tasks on a board the person sees but is not a member of                                                                                                                                                                            | `tasks.move`                                      | not checked: the 403 is shown     |
 | `tasks.move_without_requirements` | Mover sem cumprir os requisitos          |       |       |     | Move past a column rule, confirmed and recorded                                                                                                                                                                                         | `tasks.move` with `overrideColumnRules`           | offered from the refusal          |
 
 Editar and Excluir tarefas, and Atribuir tarefas, are "todas" and "todos" for Gestor and
@@ -237,6 +240,10 @@ ordinary moves and ask what any move asks; Play's assigning of a task nobody has
 
 Rules that are not switches:
 
+- **Access to a board is enough to act on it** (owner, 2026-12-11). Whoever sees a board moves its
+  tasks, one of its people or not (a board open to one's team): what one may do there is decided by
+  the switches above. "Mover em quadros dos quais não participa" used to ask for more and is gone.
+  **Organizar coluna** asks Editar tarefas, as dragging each card would.
 - **Seguidores** read and comment, nothing else (`follower_only`), unless given **pode editar**
   by the task's creator, a board admin or a company administrator who still sees the board.
 - **Compartilhar** and adding followers other than oneself are refused to guests (by role).
@@ -292,7 +299,7 @@ restoring one.
 
 | Switch                    | Perfis         | G   | M   | C   | Allows                                                                                                                                  | API                                     | Web               |
 | ------------------------- | -------------- | --- | --- | --- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ----------------- |
-| `reports.company`         | Relatórios     | ✓   |     |     | Relatórios: hours, timesheet, exports                                                                                                   | `/reports/*` (403)                      | forbidden message |
+| `reports.company`         | Relatórios     | ✓   |     |     | Relatórios: hours, timesheet, exports                                                                                                   | `/reports/*` (403)                      | Empresa › Relatórios is there with this or Relatórios SQL |
 | `reports.custom`          | Relatórios SQL |     |     |     | Write and run SQL over every `report_*` view: the whole company's data, out of anyone's visibility and any reach of Ver horas de outros | `/reports/custom*` (404 without)        | hidden            |
 | `integrations.api_tokens` | Bots e tokens  |     |     |     | Bots: create, list, remove; their credentials once                                                                                      | `/integrations/bots*`                   | hidden section    |
 | `integrations.webhooks`   | Webhooks       |     |     |     | Webhooks and their deliveries                                                                                                           | `/integrations/webhooks*` (404 without) | hidden section    |
@@ -330,7 +337,7 @@ it.
 ### What was checked
 
 - **Every switch is enforced on the server, at every reach.** The permission matrix
-  (`apps/api/src/routes/permission-matrix.test.ts`) has a row for each of the 31 switches: a
+  (`apps/api/src/routes/permission-matrix.test.ts`) has a row for each of the 30 switches: a
   profile with every switch but that one is refused (403 naming it, or 404 where the screen is
   hidden), and with it the same request goes through. It also has a row for each reach of the 11
   switches that have reaches, with a request inside the reach that goes through and one outside it

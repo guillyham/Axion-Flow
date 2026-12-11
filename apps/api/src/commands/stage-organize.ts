@@ -13,7 +13,8 @@ import { z } from 'zod';
 import { defineCommand, type CommandContext, type CommandIO } from './bus.js';
 import { rankInOrder } from './organized-entry.js';
 import { saveOrganizeOrder } from './organize-order.js';
-import { assertCanMoveOn, moveTask } from './tasks.js';
+import { assertCanSomewhere } from './permissions.js';
+import { moveTask } from './tasks.js';
 
 type ColumnTask = { number: number; typeId: string | null; isUrgent: boolean };
 
@@ -91,9 +92,9 @@ async function setAutomatic(
  * Organizes a column. Input: `{ stageId, order, isOrganizedAutomatically? }`, `order` being
  * `urgent` and task type ids, first to last. Saves `order` as the board's order
  * (`board.organize_order_set` when it changed) and, when `isOrganizedAutomatically` is given, the
- * column's switch (`board.stage_updated` when it changed), then sorts the column. Needs to be able
- * to move tasks on the board (as a drag would): the switch only does by itself what Organizar does
- * by hand. A stage the actor does not see → `not_found`. Returns `{ moved }`, the number of tasks
+ * column's switch (`board.stage_updated` when it changed), then sorts the column. Needs
+ * Editar tarefas at some reach, as dragging a card does (each task is then moved with its own
+ * check): the switch only does by itself what Organizar does by hand. A stage the actor does not see → `not_found`. Returns `{ moved }`, the number of tasks
  * that changed place.
  */
 export const organizeStage = defineCommand({
@@ -117,7 +118,7 @@ export const organizeStage = defineCommand({
       .from(boardStages)
       .where(eq(boardStages.id, input.stageId));
     if (!stage) throw new AppError('not_found', 404);
-    await assertCanMoveOn(tx, actor, stage.boardId);
+    await assertCanSomewhere(tx, actor, 'tasks.edit');
     // The order names who saved it: only a person organizes a column.
     if (actor.kind !== 'user' || actor.userId === null) throw new AppError('forbidden', 403);
     // Two people organizing the board at once take turns, so the board's order is one of theirs,

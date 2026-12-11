@@ -179,12 +179,11 @@ const portTable: { row: string; stored: string[]; expected: Grant[] }[] = [
     expected: [...ADMINISTERED_BOARD_LINES, { key: 'tasks.delete', reach: 'all' }],
   },
   {
-    row: 'reopen and both moves: the same lines',
+    row: 'reopen and moving past the requirements stay; moving outside membership is dropped',
     stored: ['tasks.reopen', 'tasks.move_outside_membership', 'tasks.move_without_requirements'],
     expected: [
       ...ADMINISTERED_BOARD_LINES,
       { key: 'tasks.reopen', reach: null },
-      { key: 'tasks.move_outside_membership', reach: null },
       { key: 'tasks.move_without_requirements', reach: null },
     ],
   },
@@ -348,7 +347,6 @@ test('the built-in profiles are converted too; Administrador and read-only ones 
     { key: 'tasks.assign', reach: 'all' },
     { key: 'tasks.delete', reach: 'all' },
     { key: 'tasks.reopen', reach: null },
-    { key: 'tasks.move_outside_membership', reach: null },
     { key: 'time.adjust_own', reach: null },
     { key: 'time.justify_days', reach: null },
   ]);

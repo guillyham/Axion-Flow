@@ -24,8 +24,8 @@ import type { CommandContext, CommandIO } from './bus.js';
 import { unmetColumnRules } from './column-rules.js';
 import {
   assertAssignableOnBoard,
-  assertCanMoveOn,
   assertCanWriteTask,
+  assertSeesBoardOfTask,
   assign,
   assigneesOf,
   moveTask,
@@ -95,7 +95,7 @@ async function mayMove(tx: Tx, ctx: CommandContext, task: TaskRow): Promise<bool
   try {
     await visibleTaskByNumber(tx, ctx.actor, task.number);
     await assertCanWriteTask(tx, ctx.actor, task);
-    await assertCanMoveOn(tx, ctx.actor, task.boardId);
+    await assertSeesBoardOfTask(tx, ctx.actor, task.id);
     return true;
   } catch (error) {
     if (error instanceof AppError) return false;

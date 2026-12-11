@@ -30,7 +30,6 @@ export const permissionKeyList = [
   'tasks.assign',
   'tasks.delete',
   'tasks.reopen',
-  'tasks.move_outside_membership',
   'tasks.move_without_requirements',
   'time.adjust_own',
   'time.justify_days',
@@ -129,7 +128,6 @@ export const DEFAULT_GRANTS: Readonly<Record<Exclude<BuiltInRole, 'admin'>, Gran
     ...withoutReach([
       'tasks.create',
       'tasks.reopen',
-      'tasks.move_outside_membership',
       'time.adjust_own',
       'time.justify_days',
       'lists.teams',
@@ -140,13 +138,7 @@ export const DEFAULT_GRANTS: Readonly<Record<Exclude<BuiltInRole, 'admin'>, Gran
   member: [
     ...onBoardsTheyAdminister,
     ...onEverything(['tasks.edit', 'tasks.delete', 'tasks.assign']),
-    ...withoutReach([
-      'tasks.create',
-      'tasks.reopen',
-      'tasks.move_outside_membership',
-      'time.adjust_own',
-      'time.justify_days',
-    ]),
+    ...withoutReach(['tasks.create', 'tasks.reopen', 'time.adjust_own', 'time.justify_days']),
   ],
   guest: [],
 };
@@ -249,15 +241,16 @@ export const NEW_PROFILE_GRANTS: readonly Grant[] = onBoardsTheyAdminister;
 
 /**
  * Switches that reaches replace (docs/permissions.md): Editar tarefas and Atribuir take over the
- * first two, adjusting others' hours is for administrators only, and company rules are gone. Kept
- * by name so stored rows and older events that hold them still read after they leave the
- * catalogue.
+ * first two, adjusting others' hours is for administrators only, company rules are gone, and whoever
+ * sees a board may move its tasks, member of it or not (owner, 2026-12-11). Kept by name so stored
+ * rows and older events that hold them still read after they leave the catalogue.
  */
 export const KEYS_REPLACED_BY_REACHES = [
   'tasks.work_on_own',
   'tasks.edit_others',
   'time.adjust_others',
   'automations.company_rules',
+  'tasks.move_outside_membership',
 ] as const;
 
 /** The reach of each grant that has one, by key: how a `PermissionHolder` carries them. */

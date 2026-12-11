@@ -74,7 +74,6 @@ it('each line has its name and switch, in the menu’s order and words', () => {
     'Atribuir tarefas',
     'Excluir tarefas',
     'Reabrir entregues',
-    'Mover em quadros dos quais não participa',
     'Mover sem cumprir os requisitos',
   ]);
 });

@@ -1,8 +1,9 @@
 // Converts every permission profile stored before reaches existed to the switches and reaches
 // that replace them, by the 1:1 port of docs/permissions.md (the reach spec's "The 1:1 port"), so
-// that on the day reaches ship nobody gains or loses anything beyond the two changes the owner
-// accepted: an edit-others-only profile may also edit its own tasks, and custom profiles lose
-// adjusting others' hours.
+// that on the day reaches ship nobody gains or loses anything beyond the changes the owner
+// accepted: an edit-others-only profile may also edit its own tasks, custom profiles lose
+// adjusting others' hours, and moving tasks on a board one sees without being a member of it no
+// longer asks a switch (`tasks.move_outside_membership`, dropped like the other old keys).
 //
 // A profile is converted once: `permission_profiles.has_reaches` marks it done, and every profile
 // written since reaches exist is created with it. Only this conversion adds the board-admin lines
@@ -130,7 +131,7 @@ type ProfileToConvert = { id: string; companyId: string };
 
 /**
  * What a conversion did: the ids of the profiles whose switches changed and, among them, how many
- * took each of the two changes the owner accepted (see the top).
+ * took each of the two changes worth a count (see the top).
  */
 export type ConversionResult = {
   changedProfileIds: string[];
