@@ -94,9 +94,9 @@ background.
 
 Every task belongs to a project (owner decision, 2026-12-04), wherever it is created:
 
-- **Nova tarefa**: the project chip starts empty, orange and dashed ("Escolha o projeto"). **Criar
-  tarefa** and Ctrl+Enter refuse to create the task until a project is picked and say so beside
-  the chip ("Escolha o projeto da tarefa para criá-la."). There is no "Sem projeto" choice and no ×
+- **Nova tarefa**: the project field starts empty, orange and dashed ("Escolha o projeto"). **Criar
+  tarefa** and Ctrl+Enter refuse to create the task until a project is picked and say so under
+  the field ("Escolha o projeto da tarefa para criá-la."). There is no "Sem projeto" choice and no ×
   to clear it. **Criar e começar outra** keeps the project for the next task.
 - **The task screen** and the bulk **Projeto** action move a task to another project; neither
   offers "Sem projeto".

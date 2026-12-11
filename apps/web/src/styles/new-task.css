@@ -13,73 +13,127 @@
   background: var(--color-panel);
 }
 
-/* ---------- Header: "Nova tarefa em [quadro] / [etapa]" ---------- */
+/* ---------- Header: the heading and ×, then Quadro, Etapa, Tipo and Projeto ---------- */
+/* The fields go under the heading in one row of equal widths (owner, 2026-12-11), and on a phone
+   two by two (the media query below), so a row never breaks wherever its names happen to end. */
 .new-task__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-5) var(--space-6) var(--space-5) var(--space-8);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-5) var(--space-6) var(--space-6) 22px;
   border-bottom: 1px solid var(--color-divider);
 }
 
-.new-task__where {
-  flex: 0 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  font-size: var(--text-md);
-  color: var(--color-text-muted);
-}
-
-/* The board and column pickers, and the chips under the title, are as wide as their text: a
-   search picker stretches to its row by default. */
-.new-task__where .search-picker,
-.new-task-chips .search-picker {
-  flex: none;
-}
-
-.new-task__separator {
-  color: var(--color-text-muted);
-}
-
-.new-task-place {
-  height: 26px;
-  max-width: 280px;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-card-edge);
-  border-radius: var(--radius-md);
-  background: var(--color-subtle);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
-}
-
-.new-task-place .search-picker__value {
+.new-task__heading {
+  margin: 0;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-bold);
+  line-height: var(--control-height);
 }
 
-.new-task-place[data-empty] {
+/* The task a "Criar a partir desta" starts from. */
+.new-task__source {
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
   color: var(--color-text-muted);
 }
 
-.new-task-place .icon {
+/* Beside the heading, though it comes after the fields for the keyboard. */
+.new-task__close {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.new-task__fields {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.new-task__field-title {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  color: var(--color-text-muted);
+}
+
+.new-task-field {
+  width: 100%;
+  height: var(--control-height);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-field);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  text-align: left;
+  cursor: pointer;
+}
+
+.new-task-field .search-picker__value {
+  flex: 1;
+  padding-right: 0;
+}
+
+.new-task-field .icon {
   flex: none;
+}
+
+.new-task-field:not(.new-task-field--type, .new-task-field--project) .icon {
   color: var(--color-text-muted);
 }
 
-.new-task-place:hover,
-.new-task-place[aria-expanded='true'] {
+.new-task-field:hover,
+.new-task-field[aria-expanded='true'] {
+  background: var(--color-hover);
+}
+
+/* Tipo in the type colour, Projeto in orange (owner, 2026-12-04). */
+.new-task-field--type {
+  border-color: var(--color-type);
+  color: var(--color-type);
+}
+
+.new-task-field--project {
+  border-color: var(--color-rich-orange);
+  color: var(--color-rich-orange);
+}
+
+/* Still to pick: quiet, and dashed for the two a task cannot be created without. */
+.new-task-field[data-empty] {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.new-task-field--type[data-empty] {
+  border-style: dashed;
   border-color: var(--color-control-edge);
+}
+
+.new-task-field--project[data-empty] {
+  border-style: dashed;
+}
+
+/* Why Criar tarefa refused: no project yet. Under the field and as wide. */
+.new-task__missing {
+  display: block;
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  color: var(--color-urgent);
 }
 
 /* ---------- Body: two columns ---------- */
@@ -153,30 +207,12 @@
   color: var(--color-urgent);
 }
 
-/* ---------- Chips: Tipo, no projeto Projeto, tags, Seguidor ---------- */
+/* ---------- Chips under the title: tags, Seguidor ---------- */
 .new-task-chips {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-}
-
-/* Tipo "no projeto" Projeto on the header's line, after the place (owner's sketch, 2026-12-04). */
-.new-task-chips--kind {
-  flex: 1;
-  min-width: 0;
-  margin-left: var(--space-5);
-}
-
-.new-task-chips__word {
-  font-size: var(--text-md);
-  color: var(--color-text-muted);
-}
-
-.new-task-chips__project {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
 }
 
 .new-task-chip {
@@ -197,42 +233,11 @@
   cursor: pointer;
 }
 
-.new-task-chip .search-picker__value {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .new-task-chip:hover,
 .new-task-chip[aria-expanded='true'] {
   border-color: var(--color-control-edge);
 }
 
-/* Tipo: in the type colour once chosen; dashed while it is still to pick (it is required). */
-.new-task-chip--type {
-  border-color: var(--color-type);
-  background: transparent;
-  color: var(--color-type);
-}
-
-.new-task-chip--type[data-empty] {
-  border-style: dashed;
-  border-color: var(--color-control-edge);
-  color: var(--color-text-muted);
-}
-
-/* Projeto: orange, as Tipo wears its type's colour (owner, 2026-12-04); dashed while still to pick. */
-.new-task-chip--project {
-  border-color: var(--color-rich-orange);
-  background: transparent;
-  color: var(--color-rich-orange);
-}
-
-.new-task-chip--project[data-empty] {
-  border-style: dashed;
-}
-
-.new-task-chip--project[data-empty],
 .new-task-chip--add {
   color: var(--color-text-muted);
   font-weight: var(--weight-regular);
@@ -254,13 +259,6 @@
 
 .new-task-chip .icon {
   flex: none;
-}
-
-/* Why Criar tarefa refused: no project yet. Beside the chip, in the error colour. */
-.new-task-chips__missing {
-  margin-left: var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--color-urgent);
 }
 
 .new-task-followers {
@@ -857,8 +855,16 @@
   font-weight: var(--weight-semibold);
 }
 
-/* A narrow window: Fluxo goes under what the task is, and the footer wraps. */
+/* A narrow window: where the task goes over what it is, two by two; Fluxo goes under what the task is, and the footer wraps. */
 @media (max-width: 760px) {
+  .new-task__head {
+    padding: var(--space-5) var(--space-6) var(--space-6);
+  }
+
+  .new-task__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .new-task__body {
     grid-template-columns: minmax(0, 1fr);
   }

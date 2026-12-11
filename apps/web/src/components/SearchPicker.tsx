@@ -249,7 +249,8 @@ export function SearchPicker<Option extends PickerOption>({
           onKeyDown={onFieldKeyDown}
         >
           {fieldIcon}
-          <span className="search-picker__value" id={valueId}>
+          {/* A name too long for the field is cut short with "…": the pointer reads it whole. */}
+          <span className="search-picker__value" id={valueId} title={chosen?.name}>
             {chosen ? chosen.name : placeholder}
           </span>
           <ChevronDown />
