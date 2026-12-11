@@ -395,6 +395,100 @@ test('Quadros’ ⋯ and Eu’s Ajustar follow the profile, not who administers 
   await theirs.context().close();
 });
 
+// Owner, 2026-12-10: "block it, only admins add people". Who is of "a sua equipe" decides whom the
+// permission reaches, so the person holding it is not offered adding anybody to their own teams.
+test('Excluir at "da equipe": nobody is added to one’s own team, in Equipes nor in Usuários', async ({
+  page,
+  browser,
+}) => {
+  await logIn(page, seed.userA);
+  const person = await newMember(page, 'equipe-propria', 'Iara Equipe');
+  const colleague = await newMember(page, 'de-fora', 'Joel Fora');
+  const profile = await postJson<Profile>(page, '/api/v1/permission-profiles', {
+    name: `Cuida de equipes ${runId}`,
+    grants: ['lists.teams', 'people.invite', 'people.edit', 'tasks.edit', 'tasks.delete'],
+    reaches: { 'people.edit': 'all', 'tasks.edit': 'all', 'tasks.delete': 'team' },
+  });
+  await bind(page, profile, person);
+  const [own, other, free] = [`Própria ${runId}`, `Alheia ${runId}`, `Livre ${runId}`];
+  const ownTeam = await postJson<{ id: string }>(page, '/api/v1/teams', { name: own });
+  await postJson(page, '/api/v1/teams', { name: other });
+  await postJson(page, '/api/v1/teams', { name: free });
+  await postJson(page, `/api/v1/teams/${ownTeam.id}/members`, { userId: person.id });
+  const reason = /só um Administrador pode colocar pessoas nela/;
+
+  const theirs = await logInAs(browser, person);
+  const openTeam = async (name: string) => {
+    await theirs.goto('/boards');
+    const panel = await openCompanySettings(theirs);
+    await panel.getByRole('tab', { name: 'Equipes' }).click();
+    const teams = panel.getByRole('tabpanel', { name: 'Equipes' });
+    await teams.getByRole('button', { name: `Pessoas de ${name}` }).click();
+    return teams;
+  };
+
+  // Equipes: their own team says why; another team takes people as before.
+  const teams = await openTeam(own);
+  await expect(teams.getByText(reason)).toBeVisible();
+  await expect(teams.getByRole('listbox', { name: 'Na equipe' })).toContainText('Iara Equipe');
+  await expect(teams.getByRole('listbox', { name: 'Fora da equipe' })).toHaveCount(0);
+  for (const theme of ['light', 'dark'] as const) {
+    await theirs.evaluate(
+      (value) => document.documentElement.setAttribute('data-theme', value),
+      theme,
+    );
+    await teams.screenshot({ path: screenshot(`own-team-${theme}`) });
+  }
+  const otherTeam = await openTeam(other);
+  await otherTeam
+    .getByRole('listbox', { name: 'Fora da equipe' })
+    .getByRole('option', { name: 'Joel Fora' })
+    .dblclick();
+  await expect(otherTeam.getByRole('listbox', { name: 'Na equipe' })).toContainText('Joel Fora');
+
+  // Usuários: choosing the teams of somebody, there already or being added.
+  const editorOf = async (open: (users: Locator) => Promise<void>) => {
+    await theirs.goto('/boards');
+    const panel = await openCompanySettings(theirs);
+    await panel.getByRole('tab', { name: 'Usuários' }).click();
+    const users = panel.getByRole('tabpanel', { name: 'Usuários' });
+    await open(users);
+    return users;
+  };
+  const opened: ((users: Locator) => Promise<void>)[] = [
+    (users) => users.getByRole('button', { name: 'Adicionar usuário' }).click(),
+    async (users) => {
+      await users.getByRole('searchbox').first().fill('Joel Fora');
+      await users.getByText('Joel Fora', { exact: true }).click();
+    },
+  ];
+  for (const open of opened) {
+    const editor = await editorOf(open);
+    await expect(editor.getByText(/As suas equipes não estão na lista/)).toBeVisible();
+    await editor.getByRole('button', { name: 'Adicionar equipe' }).click();
+    await theirs.keyboard.type(runId);
+    await expect(theirs.getByRole('option', { name: free })).toBeVisible();
+    await expect(theirs.getByRole('option', { name: own })).toHaveCount(0);
+    await theirs.keyboard.press('Escape');
+  }
+
+  // A screen that did not know (read before the profile changed) is refused, and says why.
+  await theirs.route('**/api/v1/teams?**', async (route) => {
+    const answer = await route.fetch();
+    const body = (await answer.json()) as { items: Record<string, unknown>[] };
+    for (const team of body.items) team.addingPeopleWidensOwnReach = false;
+    await route.fulfill({ response: answer, json: body });
+  });
+  const unaware = await openTeam(own);
+  await unaware
+    .getByRole('listbox', { name: 'Fora da equipe' })
+    .getByRole('option', { name: 'Joel Fora' })
+    .dblclick();
+  await expect(unaware.getByRole('alert')).toHaveText(reason);
+  await expect(unaware.getByRole('listbox', { name: 'Na equipe' })).not.toContainText('Joel Fora');
+  await theirs.context().close();
+});
+
 test('the editor fits a narrow window and both themes', async ({ page }) => {
   await logIn(page, seed.userA);
   for (const theme of ['dark', 'light'] as const) {

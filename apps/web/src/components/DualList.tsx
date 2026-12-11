@@ -24,6 +24,8 @@ type Props = {
   inside: readonly DualListItem[];
   /** The → button's accessible name. */
   moveInLabel: string;
+  /** When nothing may move in: why, shown in place of the outside list and its → button. */
+  moveInBlocked?: string;
   /** The ← button's accessible name. */
   moveOutLabel: string;
   /** While a move is being saved: nothing else moves. */
@@ -57,25 +59,34 @@ export function DualList(props: Props) {
 
   return (
     <div className="dual-list">
-      <DualListSide
-        label={props.outsideLabel}
-        items={props.outside}
-        chosen={chosenOutside}
-        setChosen={setChosenOutside}
-        onMove={moveIn}
-        emptyLabel={props.emptyLabel}
-      />
+      {props.moveInBlocked === undefined ? (
+        <DualListSide
+          label={props.outsideLabel}
+          items={props.outside}
+          chosen={chosenOutside}
+          setChosen={setChosenOutside}
+          onMove={moveIn}
+          emptyLabel={props.emptyLabel}
+        />
+      ) : (
+        <div className="dual-list__side">
+          <span className="dual-list__title">{props.outsideLabel}</span>
+          <p className="dual-list__blocked">{props.moveInBlocked}</p>
+        </div>
+      )}
       <div className="dual-list__buttons">
-        <button
-          type="button"
-          className="button button--outline dual-list__move"
-          aria-label={props.moveInLabel}
-          title={props.moveInLabel}
-          disabled={isBusy || pickedOutside.length === 0}
-          onClick={() => moveIn(pickedOutside.map((item) => item.id))}
-        >
-          {t('dualList.moveIn')}
-        </button>
+        {props.moveInBlocked === undefined && (
+          <button
+            type="button"
+            className="button button--outline dual-list__move"
+            aria-label={props.moveInLabel}
+            title={props.moveInLabel}
+            disabled={isBusy || pickedOutside.length === 0}
+            onClick={() => moveIn(pickedOutside.map((item) => item.id))}
+          >
+            {t('dualList.moveIn')}
+          </button>
+        )}
         <button
           type="button"
           className="button button--outline dual-list__move"

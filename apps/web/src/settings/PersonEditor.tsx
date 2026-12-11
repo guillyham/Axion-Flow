@@ -24,7 +24,7 @@ import { keys, myProfileQuery } from '../queries.js';
 import { HolidaysSection } from './HolidaysSection.js';
 import { PersonAccessSection } from './PersonAccessSection.js';
 import { PersonCalendarCard } from './PersonCalendar.js';
-import { personChanges, teamIdsOf, teamsToOffer, type PersonDraft } from './people.js';
+import { personChanges, teamIdsOf, type PersonDraft } from './people.js';
 import { PersonEditorFrame } from './PersonEditorFrame.js';
 import { Field, PersonCard, PersonTeams } from './PersonFields.js';
 import { TimeOffSection } from './TimeOffSection.js';
@@ -241,7 +241,8 @@ export function PersonEditor({
           </div>
         </div>
         <PersonTeams
-          teams={teamsToOffer(teams, currentTeamIds)}
+          teams={teams}
+          currentTeamIds={currentTeamIds}
           chosenIds={draft.teamIds}
           disabled={!mayEdit}
           onChange={(teamIds) => set({ teamIds })}

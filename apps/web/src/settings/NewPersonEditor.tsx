@@ -13,7 +13,7 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
 import { SelectField, type SelectChoice } from '../components/SelectField.js';
-import { newPersonBody, teamsToOffer, type NewPersonForm } from './people.js';
+import { newPersonBody, type NewPersonForm } from './people.js';
 import { PEOPLE_REFRESH } from './PersonEditor.js';
 import { PersonEditorFrame } from './PersonEditorFrame.js';
 import { Field, PersonCard, PersonTeams } from './PersonFields.js';
@@ -151,7 +151,8 @@ export function NewPersonEditor({
         </div>
         {mayEdit && (
           <PersonTeams
-            teams={teamsToOffer(teams, [])}
+            teams={teams}
+            currentTeamIds={[]}
             chosenIds={teamIds}
             disabled={false}
             onChange={setTeamIds}

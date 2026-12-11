@@ -579,10 +579,20 @@
   color: var(--color-text-muted);
 }
 
-.dual-list__empty {
+.dual-list__empty,
+.dual-list__blocked {
   margin: 0;
   font-size: var(--text-sm);
   color: var(--color-text-muted);
+}
+
+/* Why nobody can be added, in a box like the list it stands for. */
+.dual-list__blocked {
+  flex: 1;
+  padding: var(--space-5);
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-field);
 }
 
 .dual-list__buttons {

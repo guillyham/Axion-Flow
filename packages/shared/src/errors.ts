@@ -32,6 +32,7 @@ export const appErrorCodes = [
   'setup_account_in_use',
   'cannot_add_self_to_team',
   'team_opens_unadministered_work',
+  'team_widens_own_reach',
   'cannot_track_time',
   'time_below_zero',
   'not_manual_entry',
@@ -105,6 +106,8 @@ export type AppErrorCode = (typeof appErrorCodes)[number];
  * schedule, so deleting it would break them), cannot_add_self_to_team 403 (putting oneself in a team: only an
  * Administrador may), team_opens_unadministered_work 403 (putting a person in a team that opens a
  * board the actor is not board admin of, or a project while the actor does not manage projects),
+ * team_widens_own_reach 403 (putting a person in one of the actor's own teams while a switch of
+ * theirs reaches only their team: they would choose whom it reaches; an Administrador does it),
  * cannot_track_time 422 (play on a task assigned only to other people), time_below_zero 422 (an
  * adjustment that would take someone's time on a task below zero for the day, spec §24),
  * not_manual_entry 422 (editing or deleting time the timer or the importer recorded),
@@ -189,6 +192,7 @@ export const appErrorStatus = {
   setup_account_in_use: 409,
   cannot_add_self_to_team: 403,
   team_opens_unadministered_work: 403,
+  team_widens_own_reach: 403,
   cannot_track_time: 422,
   time_below_zero: 422,
   not_manual_entry: 422,
@@ -262,6 +266,8 @@ const defaultMessages: Record<AppErrorCode, string> = {
   cannot_add_self_to_team: 'Only an Administrador can add themself to a team',
   team_opens_unadministered_work:
     'Adding people to this team needs being admin of all its boards and managing projects',
+  team_widens_own_reach:
+    'Only an Administrador adds people to your own team while your permissions reach your team',
   cannot_track_time: 'Only the task’s assignees can track time on it',
   time_below_zero: 'This would take the time on the task below zero for the day',
   not_manual_entry: 'Only time added by hand can be changed; adjust it instead',

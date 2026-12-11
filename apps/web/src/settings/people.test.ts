@@ -46,6 +46,16 @@ describe('teamsToOffer', () => {
     const teams = [team('aberta', []), team('velha', [], true), team('dela', ['ana'], true)];
     expect(teamsToOffer(teams, ['dela']).map((offered) => offered.id)).toEqual(['aberta', 'dela']);
   });
+
+  it('leaves out the teams the server would refuse, unless the person is already in one', () => {
+    const own = { ...team('minha', ['eu']), addingPeopleWidensOwnReach: true };
+    const shared = { ...team('nossa', ['eu', 'ana']), addingPeopleWidensOwnReach: true };
+    const teams = [team('aberta', []), own, shared];
+    expect(teamsToOffer(teams, ['nossa']).map((offered) => offered.id)).toEqual([
+      'aberta',
+      'nossa',
+    ]);
+  });
 });
 
 describe('newPersonBody', () => {

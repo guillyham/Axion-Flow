@@ -633,6 +633,7 @@
       "cannot_deactivate_self": "Você não pode desativar a sua própria conta.",
       "cannot_add_self_to_team": "Só um Administrador pode colocar a si mesmo em uma equipe.",
       "team_opens_unadministered_work": "Para colocar pessoas nesta equipe, é preciso ser administrador de todos os quadros dela e poder gerenciar projetos, ou ser Administrador.",
+      "team_widens_own_reach": "Você faz parte desta equipe, e o seu perfil tem permissões que valem só para a sua equipe. Por isso, só um Administrador pode colocar pessoas nela.",
       "cannot_track_time": "Só quem está alocado na tarefa pode registrar tempo nela.",
       "time_below_zero": "Isso deixaria o tempo do dia na tarefa abaixo de zero.",
       "not_manual_entry": "Só o tempo adicionado à mão pode ser mudado; use Ajustar tempo.",
@@ -2883,6 +2884,7 @@
       "teamsOf": "Equipes de {{name}}",
       "weeklyHours": "{{hours}} h/semana",
       "noTeamsToOffer": "Nenhuma equipe cadastrada.",
+      "ownTeamsLeftOut": "As suas equipes não estão na lista, porque o seu perfil tem permissões que valem só para a sua equipe: só um Administrador pode colocar pessoas nelas.",
       "you": "você",
       "inactive": "Inativo",
       "deactivate": "Desativar",
@@ -2917,7 +2919,8 @@
         "setup_account_in_use": "O usuário admin tem registros próprios e não pode ser excluído; desative-o.",
         "cannot_deactivate_self": "Você não pode desativar a sua própria conta.",
         "cannot_add_self_to_team": "Só um Administrador pode colocar a si mesmo em uma equipe.",
-        "team_opens_unadministered_work": "Para colocar pessoas nesta equipe, é preciso ser administrador de todos os quadros dela e poder gerenciar projetos, ou ser Administrador."
+        "team_opens_unadministered_work": "Para colocar pessoas nesta equipe, é preciso ser administrador de todos os quadros dela e poder gerenciar projetos, ou ser Administrador.",
+        "team_widens_own_reach": "Você faz parte desta equipe, e o seu perfil tem permissões que valem só para a sua equipe. Por isso, só um Administrador pode colocar pessoas nela."
       },
       "schedule": {
         "title": "Jornada",

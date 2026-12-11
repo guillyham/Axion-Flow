@@ -4,6 +4,7 @@ import type { TeamResponse } from '@rr/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChipPicker } from '../components/ChipPicker.js';
+import { teamsToOffer } from './people.js';
 
 /** A field of the grid: its visible label over the box. */
 export function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -15,19 +16,30 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-/** The person's teams as chips, and "+ Equipe" for the rest (ChipPicker.tsx). */
+/**
+ * The person's teams as chips, and "+ Equipe" for the rest (ChipPicker.tsx): the ones
+ * `teamsToOffer` keeps. When it leaves out teams of the reader's own, a sentence says why.
+ */
 export function PersonTeams({
-  teams,
+  teams: everyTeam,
+  currentTeamIds,
   chosenIds,
   disabled,
   onChange,
 }: {
+  /** The company's teams. */
   teams: readonly TeamResponse[];
+  /** The teams the person is in now, as saved. */
+  currentTeamIds: readonly string[];
   chosenIds: readonly string[];
   disabled: boolean;
   onChange: (teamIds: string[]) => void;
 }) {
   const { t } = useTranslation();
+  const teams = teamsToOffer(everyTeam, currentTeamIds);
+  const leavesOutOwnTeams = everyTeam.some(
+    (team) => team.addingPeopleWidensOwnReach && !team.isArchived && !teams.includes(team),
+  );
   const chips = teams
     .filter((team) => chosenIds.includes(team.id))
     .map((team) => ({
@@ -43,6 +55,7 @@ export function PersonTeams({
   return (
     <ChipPicker
       label={t('settings.users.teams')}
+      hint={!disabled && leavesOutOwnTeams ? t('settings.users.ownTeamsLeftOut') : undefined}
       chips={chips}
       options={disabled ? [] : options}
       addLabel={t('boardList.teams.add')}

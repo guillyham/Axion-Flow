@@ -33,12 +33,18 @@ export function peopleInTeamFilter<Person extends Pick<UserResponse, 'id'>>(
   return people.filter((person) => teamIdsOf(teams, person.id).includes(filter));
 }
 
-/** The teams an edit offers: those not archived, and those the person is in already. */
+/**
+ * The teams an edit offers: those not archived and that the server would not refuse (the reader's
+ * own, when their permissions reach only their team), and those the person is in already.
+ */
 export function teamsToOffer(
   teams: readonly TeamResponse[],
   currentTeamIds: readonly string[],
 ): TeamResponse[] {
-  return teams.filter((team) => !team.isArchived || currentTeamIds.includes(team.id));
+  return teams.filter(
+    (team) =>
+      (!team.isArchived && !team.addingPeopleWidensOwnReach) || currentTeamIds.includes(team.id),
+  );
 }
 
 export type NewPersonForm = {

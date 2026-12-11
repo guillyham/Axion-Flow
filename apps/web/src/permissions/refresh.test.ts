@@ -40,3 +40,14 @@ test('the role, the profile and the alert about the setup account are taken from
     setupAccountExists: true,
   });
 });
+
+test('the teams are read again: whether people may be added to one’s own depends on the reaches', async () => {
+  const client = new QueryClient();
+  client.setQueryData(keys.me, cached);
+  client.setQueryData(keys.teams, []);
+  vi.mocked(api.me).mockResolvedValue(cached);
+
+  await refreshOwnPermissions(client);
+
+  expect(client.getQueryState(keys.teams)?.isInvalidated).toBe(true);
+});

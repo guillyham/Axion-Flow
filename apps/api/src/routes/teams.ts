@@ -3,6 +3,7 @@ import { boardTeams, tasks, teamMembers, teams, visibleTeamIds, type Db } from '
 import {
   addedTeamMemberResponse,
   addTeamMemberBody,
+  can,
   createTeamBody,
   idParams,
   OVERVIEW_LISTS,
@@ -29,10 +30,11 @@ import {
   createTeam,
   deleteTeam,
   removeTeamMember,
+  teamsWideningOwnReach,
   updateTeam,
   type TeamRow,
 } from '../commands/teams.js';
-import { actorCan } from '../commands/permissions.js';
+import { permissionsOf } from '../commands/permissions.js';
 import { errorResponse } from '../http/errors.js';
 import { afterCursor, pageResponse, parsePage } from '../http/pagination.js';
 import {
@@ -142,16 +144,17 @@ export const teamRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
           membersOf.set(teamId, members);
         }
       }
-      const withTasks = (await actorCan(db, actor, 'lists.teams'))
-        ? await teamsWithTasks(
-            db,
-            rows.map((team) => team.id),
-          )
-        : undefined;
-      const withHint = (team: TeamResponse): TeamResponse =>
-        withTasks ? { ...team, hasTasks: withTasks.has(team.id) } : team;
+      const teamIds = rows.map((team) => team.id);
+      const holder = await permissionsOf(db, actor);
+      const withTasks = can(holder, 'lists.teams') ? await teamsWithTasks(db, teamIds) : undefined;
+      const widening = await teamsWideningOwnReach(db, actor, holder, teamIds);
+      const withHints = (team: TeamResponse): TeamResponse => ({
+        ...team,
+        ...(withTasks ? { hasTasks: withTasks.has(team.id) } : {}),
+        addingPeopleWidensOwnReach: widening.has(team.id),
+      });
       return pageResponse(
-        rows.map((team) => withHint(toResponse(team, membersOf.get(team.id) ?? []))),
+        rows.map((team) => withHints(toResponse(team, membersOf.get(team.id) ?? []))),
         limit,
         (team) => team.name,
       );
@@ -221,8 +224,9 @@ export const teamRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
   );
 
   // `lists.teams`. 404 for a team or a user the actor cannot see; 403 `cannot_add_self_to_team`
-  // (only an Administrador joins a team themself) or `team_opens_unadministered_work` (the actor is
-  // not board admin of every board the team opens, or it opens projects and they do not manage
+  // (only an Administrador joins a team themself), `team_widens_own_reach` (the actor is in the team
+  // and a switch of theirs reaches only their team) or `team_opens_unadministered_work` (the actor
+  // is not board admin of every board the team opens, or it opens projects and they do not manage
   // projects); 409 if already a member.
   app.post(
     '/teams/:id/members',

@@ -15,6 +15,11 @@ export const teamResponse = z.object({
   isLocked: z.boolean(),
   /** Whether any of its boards holds a task. Only for those who may manage teams. */
   hasTasks: z.boolean().optional(),
+  /**
+   * Whether the reader would be refused putting a person in it (`team_widens_own_reach`): they are
+   * in it, and a switch of their profile reaches only their team. Only in `GET /teams`.
+   */
+  addingPeopleWidensOwnReach: z.boolean().optional(),
   createdAt: isoDateTime,
   updatedAt: isoDateTime,
 });

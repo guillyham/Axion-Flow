@@ -1,7 +1,9 @@
 // A team's people, opened under its row in Configurações › Equipes: a dual list (user request
 // 2026-11-29) with the company's active people outside the team on the left and the team's
 // people on the right (its managers marked "Gestor"). → adds the chosen people and ← takes them
-// off (that is Remover). Each person moved is its own request and its own event on the server.
+// off (that is Remover). Each person moved is its own request and its own event on the server. In
+// one of the reader's own teams, when their permissions reach only their team, nobody can be added
+// (the server says so, `addingPeopleWidensOwnReach`): a sentence takes the left list's place.
 import type { TeamResponse, UserResponse } from '@rr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
@@ -68,6 +70,11 @@ export function TeamMembers({
         outside={outside}
         inside={inside}
         moveInLabel={t('settings.teams.moveIn', { team: team.name })}
+        moveInBlocked={
+          team.addingPeopleWidensOwnReach
+            ? t('settings.users.errors.team_widens_own_reach')
+            : undefined
+        }
         moveOutLabel={t('settings.teams.moveOut', { team: team.name })}
         isBusy={move.isPending}
         onMoveIn={(userIds) => move.mutate({ direction: 'in', userIds })}

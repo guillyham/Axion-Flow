@@ -14,18 +14,21 @@ import {
   teamMembers,
   teams,
   users,
+  type Db,
   type Tx,
 } from '@rr/db';
 import {
   addTeamMemberBody,
   AppError,
   createTeamBody,
+  hasTeamReach,
   idInput,
   newId,
   updateTeamBody,
   type Actor,
+  type PermissionHolder,
 } from '@rr/shared';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCommand, type CommandContext, type CommandIO } from './bus.js';
 import { changedFields } from './changes.js';
@@ -51,11 +54,33 @@ export async function lockVisibleTeam(tx: Tx, actor: Actor, teamId: string): Pro
 }
 
 /**
+ * Which of `teamIds` the actor may not add people to, whoever they are: their own teams, when a
+ * switch of their profile (`holder`) reaches only their team. The people of those teams are whom
+ * that switch reaches, so adding one would widen it. What Equipes and Usuários leave out.
+ */
+export async function teamsWideningOwnReach(
+  db: Db | Tx,
+  actor: Actor,
+  holder: PermissionHolder,
+  teamIds: readonly string[],
+): Promise<Set<string>> {
+  if (actor.kind !== 'user' || actor.userId === null) return new Set();
+  if (teamIds.length === 0 || !hasTeamReach(holder)) return new Set();
+  const own = await db
+    .select({ teamId: teamMembers.teamId })
+    .from(teamMembers)
+    .where(and(eq(teamMembers.userId, actor.userId), inArray(teamMembers.teamId, [...teamIds])));
+  return new Set(own.map((membership) => membership.teamId));
+}
+
+/**
  * Who may put `userId` in the team (owner decision, 2026-12-07). A team opens its boards and its
  * chosen projects to its people, so the switch to manage teams alone would let anybody open any
  * board past its admins, or a hidden project, by joining its team. So:
  * - an Administrador may put anybody in any team;
  * - nobody else puts themself in a team → `cannot_add_self_to_team`;
+ * - nobody else puts a person in a team they are in themself, while a switch of theirs reaches only
+ *   their team (owner decision, 2026-12-10) → `team_widens_own_reach`;
  * - anybody else needs to administer every board and project the team opens
  *   (`administersEverythingTeamOpens`) → otherwise `team_opens_unadministered_work`.
  * The team is visible to the actor here, so these are 403s that say why, not 404s.
@@ -66,9 +91,13 @@ export async function assertMayPutInTeam(
   teamId: string,
   userId: string,
 ): Promise<void> {
-  if ((await permissionsOf(tx, actor)).isAdministrator) return;
+  const holder = await permissionsOf(tx, actor);
+  if (holder.isAdministrator) return;
   if (actor.kind === 'user' && actor.userId === userId) {
     throw new AppError('cannot_add_self_to_team', 403);
+  }
+  if ((await teamsWideningOwnReach(tx, actor, holder, [teamId])).has(teamId)) {
+    throw new AppError('team_widens_own_reach', 403);
   }
   if (await administersEverythingTeamOpens(tx, actor, teamId)) return;
   throw new AppError('team_opens_unadministered_work', 403);

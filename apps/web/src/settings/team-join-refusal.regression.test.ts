@@ -1,7 +1,8 @@
 // Regression: when the server refuses to put somebody in a team, Configurações › Equipes and
 // Usuários say why in pt-BR, in a sentence of its own, not as a generic failure: only an
 // Administrador adds themself to a team (`cannot_add_self_to_team`), and adding anybody needs
-// administering every board and project the team opens (`team_opens_unadministered_work`).
+// administering every board and project the team opens (`team_opens_unadministered_work`), and
+// nobody whose permissions reach their team adds people to it (`team_widens_own_reach`).
 import { describe, expect, it } from 'vitest';
 import i18n from '../i18n/index.js';
 import { ApiError } from '../api.js';
@@ -14,6 +15,14 @@ describe('a refused team join', () => {
     const text = saveErrorText(i18n.t, refusal);
 
     expect(text).toBe('Só um Administrador pode colocar a si mesmo em uma equipe.');
+  });
+
+  it('says an Administrador adds people to the team one’s own permissions reach', () => {
+    const refusal = new ApiError(403, 'team_widens_own_reach', 'recusado');
+
+    expect(saveErrorText(i18n.t, refusal)).toBe(
+      'Você faz parte desta equipe, e o seu perfil tem permissões que valem só para a sua equipe. Por isso, só um Administrador pode colocar pessoas nela.',
+    );
   });
 
   it('says adding people needs administering what the team opens', () => {
