@@ -47,6 +47,9 @@ export type BackupDeleteReason = (typeof backupDeleteReasons)[number];
  * - `dump_failed`, `files_failed`: reading the database or the uploaded files failed.
  * - `write_failed`: writing the file on the backup volume failed.
  * - `interrupted`: the worker stopped during the backup and its lease ran out.
+ * - `public_key_required`: the key was removed while the backup waited to start, so nothing could
+ *   encrypt it.
+ * - `backup_deleted`: a copy still waiting when its backup was deleted (Excluir, or Manter).
  * - `secret_unreadable`: the destination's saved secret cannot be decrypted (RR_SECRETS_KEY
  *   changed).
  * - `address_not_allowed`: the destination is on a loopback or link-local (cloud metadata)
@@ -66,6 +69,8 @@ export const backupErrorCodes = [
   'files_failed',
   'write_failed',
   'interrupted',
+  'public_key_required',
+  'backup_deleted',
   'secret_unreadable',
   'address_not_allowed',
   'not_reachable',

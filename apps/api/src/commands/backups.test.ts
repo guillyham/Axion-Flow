@@ -187,6 +187,38 @@ describe('saving the backup settings', () => {
     expect((await settingsRowOf(company.companyId))!.publicKey).toBe(KEY_B);
   });
 
+  test('removing the key fails every backup still waiting, since nothing could encrypt it', async () => {
+    const company = await newBackupCompany(db);
+    await runAs(db, company.admin, saveBackupSettings, dailySchedule);
+    const queued = await runAs(db, company.admin, requestBackupRun, {});
+
+    await runAs(db, company.admin, saveBackupSettings, {
+      ...dailySchedule,
+      isEnabled: false,
+      publicKey: null,
+    });
+
+    expect(await runRowOf(queued.id)).toMatchObject({
+      status: 'failed',
+      finishedAt: NOW,
+      errorCode: 'public_key_required',
+    });
+    const [event] = await eventsOf(db, company.companyId, 'backup.failed');
+    expect(event).toMatchObject({ entityType: 'backup', entityId: queued.id });
+    expect(event!.payload).toMatchObject({ errorCode: 'public_key_required' });
+  });
+
+  test('a new key leaves a waiting backup waiting', async () => {
+    const company = await newBackupCompany(db);
+    await runAs(db, company.admin, saveBackupSettings, dailySchedule);
+    const queued = await runAs(db, company.admin, requestBackupRun, {});
+
+    await runAs(db, company.admin, saveBackupSettings, { ...dailySchedule, publicKey: KEY_B });
+
+    expect((await runRowOf(queued.id))!.status).toBe('queued');
+    expect(await eventsOf(db, company.companyId, 'backup.failed')).toEqual([]);
+  });
+
   test('a key added to settings saved without one reads as set, and removing it as removed', async () => {
     const company = await newBackupCompany(db);
     const switchedOff = { ...dailySchedule, isEnabled: false, publicKey: undefined };
@@ -573,6 +605,45 @@ describe('Excluir and Baixar', () => {
     const [event] = await eventsOf(db, company.companyId, 'backup.deleted');
     expect(event).toMatchObject({ entityType: 'backup', entityId: backup.id });
     expect(event!.payload).toEqual({ fileName: backup.fileName, reason: 'by_hand' });
+  });
+
+  test('Excluir gives up the copies still waiting, and leaves those done as they are', async () => {
+    const company = await newBackupCompany(db);
+    const { id: s3Id } = await createDestination(company, s3Settings);
+    const { id: sftpId } = await createDestination(company, sftpSettings);
+    const backup = await insertFinishedBackup(db, company.companyId, NOW);
+    await db.insert(backupCopies).values([
+      { runId: backup.id, destinationId: s3Id, status: 'pending', attemptCount: 1 },
+      {
+        runId: backup.id,
+        destinationId: sftpId,
+        status: 'succeeded',
+        attemptCount: 1,
+        finishedAt: NOW,
+      },
+    ]);
+
+    await runAs(db, company.admin, deleteBackup, { id: backup.id });
+
+    const copies = await db.select().from(backupCopies).where(eq(backupCopies.runId, backup.id));
+    const statusOf = new Map(copies.map((copy) => [copy.destinationId, copy]));
+    expect(statusOf.get(s3Id)).toMatchObject({
+      status: 'failed',
+      errorCode: 'backup_deleted',
+      finishedAt: NOW,
+      attemptCount: 1,
+    });
+    expect(statusOf.get(sftpId)).toMatchObject({ status: 'succeeded', errorCode: null });
+    const failures = await eventsOf(db, company.companyId, 'backup.copy_failed');
+    expect(failures.map((event) => event.payload)).toEqual([
+      {
+        destinationId: s3Id,
+        attemptCount: 1,
+        errorCode: 'backup_deleted',
+        errorMessage: expect.any(String),
+        nextAttemptAt: null,
+      },
+    ]);
   });
 
   test('a backup deleted already is not_found, to Excluir and to Baixar', async () => {

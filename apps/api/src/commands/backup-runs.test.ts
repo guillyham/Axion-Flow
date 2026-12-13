@@ -5,7 +5,7 @@
 import { backupCopies, backupRuns, companyBackupSettings, type Db } from '@rr/db';
 import { createTestDb } from '@rr/db/testing';
 import { newId } from '@rr/shared';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import {
   dailySchedule,
   eventsOf,
@@ -119,12 +119,13 @@ describe('claiming a backup to make', () => {
     expect(await refusalOf(claim)).toEqual({ code: 'forbidden', status: 403 });
   });
 
-  test('a backup asked for by hand starts first, under the key saved now', async () => {
+  test('a backup asked for by hand starts first, under the key saved now, leaving the slot', async () => {
     const company = await companyWithBackups();
     const queued = await runAs(db, company.admin, requestBackupRun, {});
 
     const claimed = await runAs(db, company.system, claimBackupRun, {
       companyId: company.companyId,
+      scheduledSlotAt: TODAYS_SLOT,
       leaseUntil: LEASE_UNTIL,
     });
 
@@ -144,6 +145,83 @@ describe('claiming a backup to make', () => {
       publicKey: KEY_A,
       scheduledSlotAt: null,
     });
+    expect((await settingsRowOf(company.companyId)).lastScheduledSlotAt).toBeNull();
+  });
+
+  test('a system actor naming another company is refused', async () => {
+    const company = await companyWithBackups();
+    const other = await companyWithBackups();
+
+    const claim = await refusalOf(
+      runAs(db, company.system, claimBackupRun, {
+        companyId: other.companyId,
+        leaseUntil: LEASE_UNTIL,
+      }),
+    );
+    const prune = await refusalOf(
+      runAs(db, company.system, pruneBackups, { companyId: other.companyId, keep: 1 }),
+    );
+
+    expect(claim).toEqual({ code: 'forbidden', status: 403 });
+    expect(prune).toEqual({ code: 'forbidden', status: 403 });
+  });
+
+  test('a scheduled time later than now is refused: the worker only claims slots that passed', async () => {
+    const company = await companyWithBackups();
+
+    const claim = runAs(db, company.system, claimBackupRun, {
+      companyId: company.companyId,
+      scheduledSlotAt: new Date(NOW.getTime() + MINUTE),
+      leaseUntil: LEASE_UNTIL,
+    });
+
+    expect(await refusalOf(claim)).toEqual({ code: 'validation', status: 400 });
+  });
+
+  test('a backup asked for by hand runs while the schedule is off, as long as a key is saved', async () => {
+    const company = await newBackupCompany(db);
+    await runAs(db, company.admin, saveBackupSettings, { ...dailySchedule, isEnabled: false });
+    const queued = await runAs(db, company.admin, requestBackupRun, {});
+
+    const claimed = await runAs(db, company.system, claimBackupRun, {
+      companyId: company.companyId,
+      leaseUntil: LEASE_UNTIL,
+    });
+
+    expect(claimed).toMatchObject({ id: queued.id, status: 'running', publicKey: KEY_A });
+  });
+
+  test('with the key removed there is nothing to claim: the waiting backup failed with it', async () => {
+    const company = await companyWithBackups();
+    const queued = await runAs(db, company.admin, requestBackupRun, {});
+    await runAs(db, company.admin, saveBackupSettings, {
+      ...dailySchedule,
+      isEnabled: false,
+      publicKey: null,
+    });
+
+    const claimed = await runAs(db, company.system, claimBackupRun, {
+      companyId: company.companyId,
+      leaseUntil: LEASE_UNTIL,
+    });
+
+    expect(claimed).toBeNull();
+    expect((await runRowOf(queued.id)).status).toBe('failed');
+  });
+
+  test('Fazer backup agora while a backup is running gives back the running one', async () => {
+    const company = await companyWithBackups();
+    const running = await runningBackup(company);
+
+    const requested = await runAs(db, company.admin, requestBackupRun, {});
+
+    expect(requested).toMatchObject({ id: running.id, status: 'running' });
+    const queued = await db
+      .select()
+      .from(backupRuns)
+      .where(and(eq(backupRuns.companyId, company.companyId), eq(backupRuns.status, 'queued')));
+    expect(queued).toEqual([]);
+    expect(await eventsOf(db, company.companyId, 'backup.requested')).toEqual([]);
   });
 
   test('a scheduled time not yet run starts a scheduled backup and is remembered', async () => {
@@ -330,6 +408,7 @@ describe('a worker that stopped mid-backup', () => {
     expect(late.map((failed) => failed.id)).toEqual([run.id]);
     expect(await runRowOf(run.id)).toMatchObject({
       status: 'failed',
+      finishedAt: new Date(LEASE_UNTIL.getTime() + MINUTE),
       errorCode: 'interrupted',
       leaseUntil: null,
     });
@@ -418,6 +497,20 @@ describe('copying a backup to a destination', () => {
     expect(event!.payload).toMatchObject({ nextAttemptAt: null });
   });
 
+  test('a copy that went through has no next attempt: one given is refused', async () => {
+    const { company, destinationId, runId } = await backupWaitingForCopy();
+
+    const finish = runAs(db, company.system, finishBackupCopy, {
+      runId,
+      destinationId,
+      outcome: { status: 'succeeded' },
+      nextAttemptAt: new Date(NOW.getTime() + MINUTE),
+    });
+
+    expect(await refusalOf(finish)).toEqual({ code: 'validation', status: 400 });
+    expect((await copiesOf(runId))[0]!.status).toBe('pending');
+  });
+
   test('a copy given up already is left as it is', async () => {
     const { company, destinationId, runId } = await backupWaitingForCopy();
     await runAs(db, company.system, finishBackupCopy, { runId, destinationId, outcome: timeout });
@@ -468,6 +561,33 @@ describe('keeping only the newest backups', () => {
     const [event] = await eventsOf(db, company.companyId, 'backup.deleted');
     expect(event).toMatchObject({ entityId: oldest.id, actorType: 'system' });
     expect(event!.payload).toEqual({ fileName: oldest.fileName, reason: 'retention' });
+  });
+
+  test('a backup removed by retention gives up its copies still waiting', async () => {
+    const company = await companyWithBackups();
+    const destinationId = await addDestination(company, s3Settings);
+    const older = await runningBackup(company);
+    await runAs(db, company.system, finishBackupRun, { id: older.id, outcome: goodOutcome });
+    await insertFinishedBackup(db, company.companyId, new Date(NOW.getTime() + 2 * MINUTE));
+
+    await runAs(db, company.system, pruneBackups, { companyId: company.companyId, keep: 1 });
+
+    expect(await copiesOf(older.id)).toEqual([
+      expect.objectContaining({
+        status: 'failed',
+        errorCode: 'backup_deleted',
+        finishedAt: NOW,
+        nextAttemptAt: null,
+      }),
+    ]);
+    const [event] = await eventsOf(db, company.companyId, 'backup.copy_failed');
+    expect(event).toMatchObject({ entityId: older.id });
+    expect(event!.payload).toMatchObject({
+      destinationId,
+      attemptCount: 0,
+      errorCode: 'backup_deleted',
+      nextAttemptAt: null,
+    });
   });
 
   test('backups deleted by hand do not count among those kept', async () => {

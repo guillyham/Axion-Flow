@@ -1738,23 +1738,23 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   começou, para cada horário rodar uma vez só, e um horário perdido com o worker parado rodar uma
   vez quando ele volta), `created_at` e `updated_at` (UTC). Cada mudança fica no evento
   `backup.settings_saved`, que diz se a chave mudou (`publicKey`: `unchanged`, `added` quando não
-  havia chave, `changed` ou `removed`). Sem visão `report_*`: é controle do próprio aplicativo, mostrado na aba Backup.
-  Criada em `0023_backups.sql`.
-- `backup_destinations`: para onde cada backup pronto é copiado, um armazenamento compatível com
-  S3 ou um servidor SFTP, no máximo um de cada tipo por empresa. `kind` (`s3` ou `sftp`), `name` (o nome dado pelo administrador),
-  `is_enabled` (desligado, o destino fica salvo mas não recebe cópias); no S3, `s3_endpoint` (o
-  endereço do serviço), `s3_region`, `s3_bucket`, `s3_prefix` (a pasta dentro do bucket; vazio: a
-  raiz) e `s3_access_key_id`; no SFTP, `sftp_host`, `sftp_port`, `sftp_username`, `sftp_folder`
-  (vazio: a pasta do próprio login), `sftp_authentication` (`password` ou `private_key`) e
-  `sftp_host_key_sha256` (a impressão digital da chave do servidor, `SHA256:…` como o
-  `ssh-keygen -l` mostra, fixada ao salvar: se o servidor mostrar outra chave, a cópia falha). Uma
-  regra do banco deixa preenchidas só as colunas do tipo do destino. `secret_encrypted` guarda o
-  segredo **criptografado** com AES-256-GCM e a chave `RR_SECRETS_KEY` do servidor (a chave
-  secreta do S3, ou a senha ou a chave privada do SFTP), nunca o segredo em si; vazio sem segredo.
-  `created_at` e `updated_at` (UTC). Cada mudança fica nos eventos `backup.destination_saved` e
-  `backup.destination_removed`, que dizem só se o segredo mudou (`secret`), nunca o valor. **De
-  propósito sem visão `report_*`**: guarda um segredo, e o usuário das planilhas não a lê. Criada
-  em `0023_backups.sql`.
+  havia chave, `changed` ou `removed`). Sem visão `report_*`: é controle do próprio aplicativo,
+  mostrado na aba Backup. Criada em `0023_backups.sql`.
+- `backup_destinations`: para onde cada backup pronto é copiado, um armazenamento compatível com S3
+  ou um servidor SFTP, no máximo um de cada tipo por empresa. `kind` (`s3` ou `sftp`), `name` (o
+  nome dado pelo administrador), `is_enabled` (desligado, o destino fica salvo mas não recebe
+  cópias); no S3, `s3_endpoint` (o endereço do serviço), `s3_region`, `s3_bucket`, `s3_prefix` (a
+  pasta dentro do bucket; vazio: a raiz) e `s3_access_key_id`; no SFTP, `sftp_host`, `sftp_port`,
+  `sftp_username`, `sftp_folder` (vazio: a pasta do próprio login), `sftp_authentication`
+  (`password` ou `private_key`) e `sftp_host_key_sha256` (a impressão digital da chave do servidor,
+  `SHA256:…` como o `ssh-keygen -l` mostra, fixada ao salvar: se o servidor mostrar outra chave, a
+  cópia falha). Uma regra do banco deixa preenchidas só as colunas do tipo do destino.
+  `secret_encrypted` guarda o segredo **criptografado** com AES-256-GCM e a chave `RR_SECRETS_KEY`
+  do servidor (a chave secreta do S3, ou a senha ou a chave privada do SFTP), nunca o segredo em si;
+  vazio sem segredo. `created_at` e `updated_at` (UTC). Cada mudança fica nos eventos
+  `backup.destination_saved` e `backup.destination_removed`, que dizem só se o segredo mudou
+  (`secret`), nunca o valor. **De propósito sem visão `report_*`**: guarda um segredo, e o usuário
+  das planilhas não a lê. Criada em `0023_backups.sql`.
 - `backup_runs`: cada backup, um por linha. `trigger` (`schedule`: pela agenda; `manual`: Fazer
   backup agora), `requested_by_id` (quem pediu; vazio num backup da agenda, ou se a pessoa foi
   excluída), `status` (`queued` na fila, `running` fazendo, `succeeded` pronto, `failed` falhou; no

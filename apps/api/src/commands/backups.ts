@@ -40,6 +40,7 @@ import {
   type BackupRunRow,
   type BackupSettingsRow,
 } from './backup-overview.js';
+import { failQueuedRunsWithoutKey, giveUpWaitingCopies } from './backup-runs.js';
 import { defineCommand } from './bus.js';
 
 // The routes (and /auth/me) read through these too; they live in backup-overview.ts.
@@ -106,6 +107,7 @@ function publicKeyEventValue(
  * saved one. Switched on with no key saved: `public_key_required` (422), since nothing could
  * encrypt the backups. Emits `backup.settings_saved` with the changed fields and whether the key
  * changed; saving the same again emits nothing. The worker's `last_scheduled_slot_at` is kept.
+ * Removing the key fails the backups still waiting to start (`failQueuedRunsWithoutKey`).
  */
 export const saveBackupSettings = defineCommand({
   name: 'backups.save_settings',
@@ -158,6 +160,7 @@ export const saveBackupSettings = defineCommand({
       entityId: companyId,
       payload: { isFirstSave: !existing, ...fields, publicKey },
     });
+    if (publicKey === 'removed') await failQueuedRunsWithoutKey(tx, ctx, io.emit, companyId);
     return backupSettingsResponseOf(next);
   },
 });
@@ -518,7 +521,8 @@ async function lockKeptBackup(
 
 /**
  * Excluir: marks the backup deleted by hand. The worker removes its file after commit, as with the
- * files of deleted tasks. Emits `backup.deleted` with its file name.
+ * files of deleted tasks. Emits `backup.deleted` with its file name; its copies still waiting are
+ * given up (`giveUpWaitingCopies`).
  */
 export const deleteBackup = defineCommand({
   name: 'backups.delete',
@@ -543,6 +547,7 @@ export const deleteBackup = defineCommand({
       entityId: run.id,
       payload: { fileName: run.fileName, reason: 'by_hand' },
     });
+    await giveUpWaitingCopies(tx, ctx, io.emit, run.id);
     return deleted!;
   },
 });

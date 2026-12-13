@@ -8,6 +8,11 @@
 // index on running backups holds even if that were bypassed. A running backup holds a lease; past
 // it, `failExpiredBackupRuns` marks it failed (`interrupted`), and the worker removes its partial
 // files.
+//
+// `is_enabled` governs the schedule only: a backup asked for by hand needs just a saved key
+// (controller ruling R12). Two helpers here end what can no longer happen, inside the command
+// that makes it so: removing the key fails the backups waiting to start, and deleting a backup
+// gives up its copies still waiting (R13).
 import {
   backupCopies,
   backupDestinations,
@@ -33,6 +38,13 @@ import { defineCommand, type CommandContext, type Emit } from './bus.js';
 
 /** Why the worker marks a backup failed when its lease ran out. */
 const INTERRUPTED_MESSAGE = 'The worker stopped during the backup and its lease ran out';
+const KEY_REMOVED_MESSAGE = 'The encryption key was removed before the backup started';
+const BACKUP_DELETED_MESSAGE = 'The backup was deleted before it was copied';
+
+/** A worker's mistake in what it asked: the house's `validation` answer, naming the field. */
+function invalidInput(path: string, message: string): AppError {
+  return new AppError('validation', 400, { issues: [{ path, message }] }, message);
+}
 
 const failure = {
   status: z.literal('failed'),
@@ -162,7 +174,8 @@ async function startScheduledRun(
  * one started. A slot missed while the worker was down therefore runs once, not once per slot.
  * Null when there is nothing to do: no key, another backup running, nothing waiting and no slot
  * due (or the schedule switched off). The backup is encrypted with the key saved at this moment,
- * and keeps it (`publicKey`) when the key changes later. Emits `backup.started`.
+ * and keeps it (`publicKey`) when the key changes later. A slot later than now is the worker's
+ * mistake (`validation`). Emits `backup.started`.
  */
 export const claimBackupRun = defineCommand({
   name: 'backups.claim_run',
@@ -173,6 +186,9 @@ export const claimBackupRun = defineCommand({
   }),
   async run(tx, ctx, input, io): Promise<BackupRunRow | null> {
     refuseUnlessSystem(ctx.actor, input.companyId);
+    if (input.scheduledSlotAt !== undefined && input.scheduledSlotAt > ctx.now) {
+      throw invalidInput('scheduledSlotAt', 'A scheduled time that has not come yet');
+    }
     const [settings] = await tx
       .select()
       .from(companyBackupSettings)
@@ -182,6 +198,8 @@ export const claimBackupRun = defineCommand({
     const { publicKey } = settings;
     if (await hasRunningBackup(tx, input.companyId)) return null;
 
+    // A backup asked for by hand goes first and leaves a due slot for the next claim: one queued
+    // at slot time means two backups back to back, on purpose (each was asked for).
     const queued = await lockQueuedRun(tx, input.companyId);
     if (queued) {
       const started = await startQueuedRun(tx, ctx, queued, publicKey, input.leaseUntil);
@@ -378,6 +396,9 @@ export const finishBackupCopy = defineCommand({
     nextAttemptAt: z.date().optional(),
   }),
   async run(tx, ctx, input, io): Promise<BackupCopyRow | null> {
+    if (input.outcome.status === 'succeeded' && input.nextAttemptAt !== undefined) {
+      throw invalidInput('nextAttemptAt', 'A copy that went through has no next attempt');
+    }
     refuseUnlessSystem(ctx.actor);
     const copy = await lockCopy(tx, ctx.actor.companyId, input.runId, input.destinationId);
     if (!copy || copy.status !== 'pending') return null;
@@ -479,7 +500,81 @@ export const pruneBackups = defineCommand({
         entityId: run.id,
         payload: { fileName: run.fileName!, reason: 'retention' },
       });
+      await giveUpWaitingCopies(tx, ctx, io.emit, run.id);
     }
     return pruned;
   },
 });
+
+/**
+ * Fails the company's backups waiting to start (`public_key_required`), one `backup.failed` each:
+ * the key was removed, so nothing could encrypt them (R12). Called by `saveBackupSettings` after it
+ * locked the settings row, which a claim locks first too.
+ */
+export async function failQueuedRunsWithoutKey(
+  tx: Tx,
+  ctx: CommandContext,
+  emit: Emit,
+  companyId: string,
+): Promise<void> {
+  const queued = await tx
+    .select()
+    .from(backupRuns)
+    .where(and(eq(backupRuns.companyId, companyId), eq(backupRuns.status, 'queued')))
+    .orderBy(asc(backupRuns.createdAt), asc(backupRuns.id))
+    .for('update');
+  for (const run of queued) {
+    await markFailed(tx, ctx, run, 'public_key_required', KEY_REMOVED_MESSAGE);
+    emit({
+      type: 'backup.failed',
+      entityType: 'backup',
+      entityId: run.id,
+      payload: { errorCode: 'public_key_required', errorMessage: KEY_REMOVED_MESSAGE },
+    });
+  }
+}
+
+/**
+ * Gives up the copies of a deleted backup that still wait (`backup_deleted`), one
+ * `backup.copy_failed` each, so the worker does not copy a file that is going away (R13). Their
+ * attempts so far are kept as they were. Called with the backup's row locked.
+ */
+export async function giveUpWaitingCopies(
+  tx: Tx,
+  ctx: CommandContext,
+  emit: Emit,
+  runId: string,
+): Promise<void> {
+  const waiting = await tx
+    .select()
+    .from(backupCopies)
+    .where(and(eq(backupCopies.runId, runId), eq(backupCopies.status, 'pending')))
+    .orderBy(asc(backupCopies.destinationId))
+    .for('update');
+  for (const copy of waiting) {
+    await tx
+      .update(backupCopies)
+      .set({
+        status: 'failed',
+        nextAttemptAt: null,
+        finishedAt: ctx.now,
+        errorCode: 'backup_deleted',
+        errorMessage: BACKUP_DELETED_MESSAGE,
+      })
+      .where(
+        and(eq(backupCopies.runId, runId), eq(backupCopies.destinationId, copy.destinationId)),
+      );
+    emit({
+      type: 'backup.copy_failed',
+      entityType: 'backup',
+      entityId: runId,
+      payload: {
+        destinationId: copy.destinationId,
+        attemptCount: copy.attemptCount,
+        errorCode: 'backup_deleted',
+        errorMessage: BACKUP_DELETED_MESSAGE,
+        nextAttemptAt: null,
+      },
+    });
+  }
+}

@@ -1,5 +1,6 @@
 // Encryption of secrets the database keeps (the SMTP password, profile API tokens, webhook
-// signing secrets, backup destinations' secrets), with the key in RR_SECRETS_KEY (32 bytes as 64 hex characters; README).
+// signing secrets, backup destinations' secrets), with the key in RR_SECRETS_KEY (32 bytes as 64
+// hex characters; README).
 // AES-256-GCM: a fresh random 12-byte IV for every value, and a 16-byte auth tag that makes a
 // changed value or the wrong key fail instead of decrypting to garbage. The tag length is pinned:
 // a shortened tag is refused, never checked on fewer bytes.

@@ -620,10 +620,14 @@ export const eventPayloads = {
     destinationId: id,
     attemptCount: z.number().int().min(1),
   }),
-  /** An attempt failed. `nextAttemptAt`: when it is tried again; null when it was the last. */
+  /**
+   * An attempt failed. `nextAttemptAt`: when it is tried again; null when it was the last. Also a
+   * copy still waiting when its backup was deleted (`backup_deleted`), whose `attemptCount` may
+   * then be 0.
+   */
   'backup.copy_failed': z.strictObject({
     destinationId: id,
-    attemptCount: z.number().int().min(1),
+    attemptCount: z.number().int().min(0),
     errorCode: backupErrorCode,
     errorMessage: backupErrorMessage,
     nextAttemptAt: isoDateTime.nullable(),
