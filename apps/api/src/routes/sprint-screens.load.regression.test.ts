@@ -200,5 +200,10 @@ test('Capacidade reads the time of the sprint’s tasks, not every time entry', 
   );
   print(`\nCapacidade read ${read} time entries; the sprint's tasks have ${sprintEntries}.`);
   // Before: all 157,000, hashed, for each of the two sums (the pool and the work no one has).
-  expect(read).toBeLessThanOrEqual(2 * sprintEntries);
+  // Now each sum reads the sprint's entries through an index, once per task or per task and
+  // person. PostgreSQL 17 reports each loop's rows rounded to a whole number, so over thousands
+  // of loops the count is off by up to half a row a loop, either way: 7,409 on a developer
+  // machine, 10,770 on GitHub's runner, for the same 5,116 entries (2026-12-13). Three times the
+  // sprint's entries stays above that rounding and far below a read of every entry.
+  expect(read).toBeLessThanOrEqual(3 * sprintEntries);
 });
