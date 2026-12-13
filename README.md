@@ -241,10 +241,14 @@ restore the backup and check out the previous version.
 
 The app makes its own backups, set up in **Configurações › Backup** (administrators only, in a
 browser session). Every night, at the hour you choose, the worker writes one encrypted file,
-`axion-flow-backup-YYYY-MM-DD-HHmm.tar`, with the database and the uploaded files. It keeps the
+`axion-flow-backup-YYYY-MM-DD-HHmm.tar` (`-2`, `-3`… when two backups start in the same
+minute; the time is the company's time zone), with the database and the uploaded files. It keeps
+the
 newest 14 on the server (the `rr-backups` volume), copies each one to an S3-compatible bucket
 and/or an SFTP server, e-mails the administrators when a backup or a copy fails, and shows a **!**
-in the top bar when backups are not set up, overdue or failed.
+in the top bar when backups are not set up, overdue or failed. On a database restored or copied
+from another server, backups pause until an administrator presses **Ativar backups neste
+servidor**, so a test copy never writes into the original server's destinations.
 
 **The key.** In that screen, **Gerar chave** makes an [age](https://github.com/FiloSottile/age)
 key pair in the browser and downloads the private half as `axion-flow-backup-key.txt`. Put that

@@ -178,7 +178,9 @@ nondeterministic ICU collation.
 
 Backups are made by the app: Configurações › Backup (administrators, browser session only; no API
 tokens, bots or MCP). The worker writes one file per backup,
-`axion-flow-backup-YYYY-MM-DD-HHmm.tar`, holding the database dump and the files volume, each
+`axion-flow-backup-YYYY-MM-DD-HHmm.tar` (`-2`, `-3`… when two backups start in the same
+minute; the time is the company's time zone), holding the database dump and the files volume,
+each
 encrypted with an age public key (`database.dump.age`, `files.tar.gz.age`) and a `manifest.json`.
 Nothing is written unencrypted; the file is kept on the `rr-backups` volume (`/var/lib/rr/backups`,
 the newest 14 by default) and copied to S3-compatible storage and SFTP destinations;
@@ -214,6 +216,9 @@ with an empty database: one whose migrations include the `lastMigration` of the 
 
 4. Unpack `files.tar.gz` into the files volume, give the runtime role its grants
    (`deploy/postgres/grant-runtime-role.sql`, which `db-grants` runs in Compose) and start the app.
+5. Configurações › Backup shows that backups are paused: the database came from another server.
+   Check the destinations (elsewhere for a test copy, the same for a disaster recovery), then press
+   **Ativar backups neste servidor**.
 5. Run `pnpm --filter @rr/db check` with DATABASE_URL pointing only at the restored database and
    RR_FILES_DIR at the restored files (or the Docker form in self-hosting.md). The integrity command
    only reads. Never use a spreadsheet role for this check: it cannot read tables.

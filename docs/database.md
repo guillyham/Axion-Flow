@@ -1208,7 +1208,8 @@ pessoas criadas, desativadas, reativadas, renomeadas ou apagadas, perfis dados a
 redefinidas; perfis de permissão; equipes e quem entra ou sai delas (e como líder); tarefas
 apagadas; quadros, suas etapas e quem os vê; regras de colunas, tarefas encadeadas e automações;
 projetos, clientes, tipos de tarefa, tags e motivos de justificativa; feriados da empresa, e-mail, backups
-(configurações, destinos, Fazer backup agora, backups baixados e excluídos), webhooks, tokens e
+(configurações, destinos, Fazer backup agora, backups baixados e excluídos, Ativar backups neste
+servidor), webhooks, tokens e
 credenciais de API; relatórios personalizados; e o que a importação do Runrun.it trouxe (pessoas,
 equipes, clientes, projetos, quadros, etapas e tipos; nunca as tarefas e comentários, que são
 milhares a cada importação). Vem da tabela `events`, que guarda para sempre tudo o que aconteceu.
@@ -1736,10 +1737,15 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   `public_key` (a chave pública age, `age1…`, com que os backups novos são criptografados; vazia
   até ser salva), `last_scheduled_slot_at` (UTC: o último horário da agenda para o qual um backup
   começou, para cada horário rodar uma vez só, e um horário perdido com o worker parado rodar uma
-  vez quando ele volta), `created_at` e `updated_at` (UTC). Cada mudança fica no evento
-  `backup.settings_saved`, que diz se a chave mudou (`publicKey`: `unchanged`, `added` quando não
-  havia chave, `changed` ou `removed`). Sem visão `report_*`: é controle do próprio aplicativo,
-  mostrado na aba Backup. Criada em `0023_backups.sql`.
+  vez quando ele volta), `installation_id` (o servidor em que os backups rodam: o identificador
+  do arquivo `.installation-id` da pasta de backups dele, gravado quando os backups são ligados
+  ou no primeiro backup; vazio até lá. Num banco restaurado ou copiado para outro servidor, ele é
+  o do servidor de origem, e lá os backups ficam pausados, sem gravar nos destinos do servidor de
+  origem, até um administrador apertar Ativar backups neste servidor), `created_at` e
+  `updated_at` (UTC). Cada mudança fica no evento `backup.settings_saved`, que diz se a chave
+  mudou (`publicKey`: `unchanged`, `added` quando não havia chave, `changed` ou `removed`); Ativar
+  backups neste servidor fica no evento `backup.installation_adopted`. Sem visão `report_*`: é
+  controle do próprio aplicativo, mostrado na aba Backup. Criada em `0023_backups.sql`.
 - `backup_destinations`: para onde cada backup pronto é copiado, um armazenamento compatível com S3
   ou um servidor SFTP, no máximo um de cada tipo por empresa. `kind` (`s3` ou `sftp`), `name` (o
   nome dado pelo administrador), `is_enabled` (desligado, o destino fica salvo mas não recebe
@@ -1768,7 +1774,10 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   `packages/shared/src/schemas/backups.ts`) e `error_message` (uma frase curta em inglês, para o
   log), `deleted_at` (UTC), `deleted_by_id` (quem excluiu; vazio quando saiu pela regra de manter
   os últimos) e `delete_reason` (`by_hand`: Excluir; `retention`: mais antigo que os que ficam
-  guardados) quando o arquivo saiu do servidor, `created_at` (UTC, quando entrou na fila) e
+  guardados; `not_on_this_server`: num banco restaurado de outro servidor, Ativar backups neste
+  servidor não achou o arquivo aqui, ou o backup nem tinha arquivo: é do servidor de origem, e sai
+  da lista, do espaço usado e do "!") quando o arquivo saiu do servidor, `created_at` (UTC, quando
+  entrou na fila) e
   `updated_at`. Os passos ficam nos eventos `backup.requested`, `backup.started`,
   `backup.succeeded`, `backup.failed`, `backup.deleted` e `backup.downloaded` (quem baixou, já que
   um backup tem todos os dados da empresa). Sem visão `report_*`: é controle do próprio

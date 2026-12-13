@@ -330,7 +330,9 @@ administra o banco"), and open 5432 only to the addresses that need it.
 
 The app makes its own backups: **Configurações › Backup** (administrators only, in a browser
 session; API tokens, bots and MCP cannot reach it). Each backup is one encrypted file,
-`axion-flow-backup-YYYY-MM-DD-HHmm.tar`, holding the database (`database.dump.age`), the uploaded
+`axion-flow-backup-YYYY-MM-DD-HHmm.tar` (`-2`, `-3`… when two backups start in the same
+minute; the time is the company's time zone), holding the database (`database.dump.age`), the
+uploaded
 files (`files.tar.gz.age`) and a `manifest.json` that says what is inside. The worker makes it at
 the hour set in the screen (default every day at 02:30, company time zone), keeps the newest 14 on
 the server's `rr-backups` volume (`/var/lib/rr/backups`), copies each one to the S3-compatible
@@ -351,7 +353,9 @@ each download is recorded in the activity log.
    backups but never read them. **Put `axion-flow-backup-key.txt` in the company's password
    manager** and keep it off the server and out of the folder with `.env`: without it no backup
    can be opened, by anyone. (A key made with `age-keygen` on your own computer works too: paste
-   its public key with **Colar uma chave pública**.)
+   its public key with **Colar uma chave pública**.) Saving the first key switches backups on;
+   if today's hour has already passed, the worker makes the first backup within seconds, as a
+   scheduled one, with copies only to the destinations saved by then.
 2. Add at least one destination off the server ([below](#destinations)); the volume on the server
    is a copy, not a backup of the server.
 3. Press **Fazer backup agora**, wait for it, and check the list and each destination's copy.
@@ -414,7 +418,10 @@ destination** (except the small test file); old copies are expired there, by you
   and secret. Use a key that may only write to that bucket, and a lifecycle rule on the bucket
   that expires old copies (for example after 30 days). **Testar conexão** writes a small test
   file and deletes it; when the delete is refused, as it is for a write-only key, it says the
-  file stayed and counts that as working.
+  file stayed and counts that as working. An upload never replaces an object (it is sent with
+  `If-None-Match: *`): a file of that name that is there already counts as copied when it has the
+  same size (a copy tried again), and fails the copy (`write_refused`) when it has another. A
+  service that ignores that header replaces it, as before.
 - **SFTP** (a NAS or another server): host, port, user, an optional folder, and a password or a
   private key. At **Testar conexão** the screen shows the server's host key fingerprint; saving
   pins it, and every later connection must show the same key. When it changes, the copy fails and
@@ -495,10 +502,19 @@ worker was built from, `git describe` when installed with `install.sh`).
 5. Start the app. `migrate` finds nothing to do on a backup of the same version (and brings an
    older one up to date), and the runtime role's grants are given again
    (`db-grants` in Compose, [deployment.md](deployment.md) otherwise).
-6. Run the integrity check on what you restored: `pnpm --filter @rr/db check`, or in Docker
+6. Sign in as an administrator and open **Configurações › Backup**. It says the backups are
+   paused (and the top bar shows a **!**): this database came from another server, whose
+   destinations it still names, so until you say otherwise the worker makes, copies and e-mails
+   nothing about backups here. **Check the destinations first**: on a test copy, point them
+   somewhere else (or switch them off), so nothing lands in the production bucket or SFTP folder;
+   for a real disaster recovery, keep them. Then press **Ativar backups neste servidor**. The
+   backups whose file is not on this server leave the list (their files stay where they are), and
+   the one that was being made when the dump was taken is ended. On a test copy, also look at
+   **Configurações › E-mail**: it is the original server's, so notifications would reach people.
+7. Run the integrity check on what you restored: `pnpm --filter @rr/db check`, or in Docker
    `docker compose run --rm --no-deps -w /app/packages/db api \
    node --import tsx src/integrity-check.ts`.
-7. Delete the decrypted copies and the key file from that machine.
+8. Delete the decrypted copies and the key file from that machine.
 
 The same steps, in their Docker form for the bundled PostgreSQL, are under
 [Restore](#restore). A backup that was never restored is not known to work.
@@ -995,9 +1011,12 @@ after losing the volumes, as a user that may run `docker`:
    docker compose up -d
    ```
 
-9. If people used spreadsheets, create the spreadsheet user again
+9. Open **Configurações › Backup**: backups are paused, since the database came from another
+   server. Check the destinations, then press **Ativar backups neste servidor** (step 6 of
+   [Restoring a backup](#restoring-a-backup) says why and what it does).
+10. If people used spreadsheets, create the spreadsheet user again
    ([above](#spreadsheets-through-an-ssh-tunnel)), with the password `.env` names.
-10. Run the read-only integrity check on what you restored:
+11. Run the read-only integrity check on what you restored:
 
     ```bash
     docker compose run --rm --no-deps -w /app/packages/db api node --import tsx src/integrity-check.ts
