@@ -187,6 +187,12 @@ the newest 14 by default) and copied to S3-compatible storage and SFTP destinati
 [self-hosting.md](self-hosting.md#backups) covers setup, disk, destinations and alerts. A downloaded
 backup is the company's whole data, and the download is recorded in the activity log.
 
+Outside Docker, run the API and the worker as the same operating-system user. The worker writes
+the backups folder's id (`.installation-id`) and every backup readable by that user only, and
+the API reads both: the id to tell whether backups run on this server, the backups for **Baixar**.
+Under another user every administrator would see backups paused, with **Ativar backups neste
+servidor** refused, and downloads would fail. The Docker images run both as `node`.
+
 The private key (`axion-flow-backup-key.txt`, made in the browser) and `RR_SECRETS_KEY` (in `.env`)
 are kept apart from the backups and from each other, in the company's password manager: a backup
 together with its key, or the database together with `RR_SECRETS_KEY`, gives away everything they
