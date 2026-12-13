@@ -1207,7 +1207,8 @@ essa coluna para ver o mesmo que a tela): o que foi feito na empresa, não o tra
 pessoas criadas, desativadas, reativadas, renomeadas ou apagadas, perfis dados a alguém, senhas
 redefinidas; perfis de permissão; equipes e quem entra ou sai delas (e como líder); tarefas
 apagadas; quadros, suas etapas e quem os vê; regras de colunas, tarefas encadeadas e automações;
-projetos, clientes, tipos de tarefa, tags e motivos de justificativa; feriados da empresa, e-mail, webhooks, tokens e
+projetos, clientes, tipos de tarefa, tags e motivos de justificativa; feriados da empresa, e-mail, backups
+(configurações, destinos, Fazer backup agora, backups baixados e excluídos), webhooks, tokens e
 credenciais de API; relatórios personalizados; e o que a importação do Runrun.it trouxe (pessoas,
 equipes, clientes, projetos, quadros, etapas e tipos; nunca as tarefas e comentários, que são
 milhares a cada importação). Vem da tabela `events`, que guarda para sempre tudo o que aconteceu.
@@ -1217,7 +1218,7 @@ milhares a cada importação). Vem da tabela `events`, que guarda para sempre tu
 | `happened_at`    | Quando aconteceu, no fuso da empresa.                                                                                         |
 | `done_by`        | Quem fez: o nome da pessoa (ou do bot), "Token: …" (uma integração), "Importação do Runrun.it", "Regra automática" ou "Sistema" (correções feitas pelo próprio sistema). |
 | `action`         | A Ação, como a tela a mostra: "Criação de usuário", "Alteração de usuário", "Apagar tarefa", "Criação de etapa", "Regras e automações", "Configurações da empresa", "Importação do Runrun.it"… |
-| `subject`        | Sobre o que foi: a pessoa, equipe, quadro, projeto, cliente, tipo, tag, motivo de justificativa, perfil, webhook, token ou relatório, pelo nome de hoje; se já foi apagado, pelo nome que tinha. Uma tarefa apagada aparece como "#64246 - título". Para uma etapa, regra ou feriado, é o quadro ou a empresa. |
+| `subject`        | Sobre o que foi: a pessoa, equipe, quadro, projeto, cliente, tipo, tag, motivo de justificativa, perfil, webhook, token ou relatório, pelo nome de hoje; se já foi apagado, pelo nome que tinha. Uma tarefa apagada aparece como "#64246 - título". Para uma etapa, regra ou feriado, é o quadro ou a empresa. Um destino de backup aparece pelo nome que tinha; um backup, pelo nome do arquivo. |
 | `detail_name`    | O nome da etapa, da automação ou do feriado, quando é disso que se trata; vazio nos outros casos.                             |
 | `company_name`   | A empresa.                                                                                                                    |
 | `event_type`     | O nome técnico do acontecimento (`board.stage_created`…), para quem precisar.                                                 |
@@ -1562,8 +1563,8 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
 - `events_activity_log_idx`: um índice (não uma coluna) dos eventos que o Log de atividades
   lista, por empresa e data. Com ele cada página do log e o seu total leem só esses eventos, e
   não todo o histórico das tarefas. Não muda nada no que as planilhas leem. Criado em
-  `0018_activity_log.sql` e refeito em `0020_permission_reach.sql`, com os motivos de
-  justificativa.
+  `0018_activity_log.sql`, refeito em `0020_permission_reach.sql`, com os motivos de
+  justificativa, e em `0023_backups.sql`, com os backups.
 - `task_assignees_user_task_idx`, `task_followers_user_task_idx`, `tasks_id_stage_idx` e
   `tasks_created_by_stage_idx`: índices (não colunas) com que o Eu acha as tarefas abertas de uma
   pessoa (para mim, que criei, que sigo) sem ler do disco cada tarefa já entregue que ela teve.
@@ -1726,6 +1727,60 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   `company.email_settings_saved`, que diz só se a senha mudou (`password`: `unchanged`, `changed`
   ou `removed`), nunca o valor. **De propósito sem visão `report_*`**: guarda um segredo, e o
   usuário das planilhas não a lê. Criada em `0039_email_settings.sql`.
+- `company_backup_settings`: os backups da empresa (Configurações › Backup, só administradores),
+  uma linha por empresa; sem linha, nada foi salvo e nenhum backup roda. `is_enabled` (Ligado; só
+  liga com uma chave salva), `schedule_week_days` (os dias, por nome: `monday` … `sunday`),
+  `schedule_time_of_day` (a hora, no fuso da empresa), `keep_backup_count` (quantos backups bons o
+  servidor guarda, de 1 a 365; os mais antigos são apagados), `includes_database` e
+  `includes_files` (o que entra: o banco, os arquivos enviados, ou os dois; nunca nenhum),
+  `public_key` (a chave pública age, `age1…`, com que os backups novos são criptografados; vazia
+  até ser salva), `last_scheduled_slot_at` (UTC: o último horário da agenda para o qual um backup
+  começou, para cada horário rodar uma vez só, e um horário perdido com o worker parado rodar uma
+  vez quando ele volta), `created_at` e `updated_at` (UTC). Cada mudança fica no evento
+  `backup.settings_saved`, que diz se a chave mudou (`publicKey`: `unchanged`, `changed` ou
+  `removed`). Sem visão `report_*`: é controle do próprio aplicativo, mostrado na aba Backup.
+  Criada em `0023_backups.sql`.
+- `backup_destinations`: para onde cada backup pronto é copiado, um armazenamento compatível com
+  S3 ou um servidor SFTP. `kind` (`s3` ou `sftp`), `name` (o nome dado pelo administrador),
+  `is_enabled` (desligado, o destino fica salvo mas não recebe cópias); no S3, `s3_endpoint` (o
+  endereço do serviço), `s3_region`, `s3_bucket`, `s3_prefix` (a pasta dentro do bucket; vazio: a
+  raiz) e `s3_access_key_id`; no SFTP, `sftp_host`, `sftp_port`, `sftp_username`, `sftp_folder`
+  (vazio: a pasta do próprio login), `sftp_authentication` (`password` ou `private_key`) e
+  `sftp_host_key_sha256` (a impressão digital da chave do servidor, `SHA256:…` como o
+  `ssh-keygen -l` mostra, fixada ao salvar: se o servidor mostrar outra chave, a cópia falha). Uma
+  regra do banco deixa preenchidas só as colunas do tipo do destino. `secret_encrypted` guarda o
+  segredo **criptografado** com AES-256-GCM e a chave `RR_SECRETS_KEY` do servidor (a chave
+  secreta do S3, ou a senha ou a chave privada do SFTP), nunca o segredo em si; vazio sem segredo.
+  `created_at` e `updated_at` (UTC). Cada mudança fica nos eventos `backup.destination_saved` e
+  `backup.destination_removed`, que dizem só se o segredo mudou (`secret`), nunca o valor. **De
+  propósito sem visão `report_*`**: guarda um segredo, e o usuário das planilhas não a lê. Criada
+  em `0023_backups.sql`.
+- `backup_runs`: cada backup, um por linha. `trigger` (`schedule`: pela agenda; `manual`: Fazer
+  backup agora), `requested_by_id` (quem pediu; vazio num backup da agenda, ou se a pessoa foi
+  excluída), `status` (`queued` na fila, `running` fazendo, `succeeded` pronto, `failed` falhou; no
+  máximo um `running` por empresa), `lease_until` (UTC: até quando o worker segura o backup que
+  está fazendo; passado esse horário, o backup conta como interrompido), `started_at` e
+  `finished_at` (UTC), `includes_database` e `includes_files` (o que entrou), `public_key` (a
+  chave pública com que foi criptografado: backups antigos podem precisar de uma chave antiga),
+  `file_name` (`axion-flow-backup-AAAA-MM-DD-HHmm.tar`, no fuso da empresa), `size_bytes`,
+  `sha256` (o SHA-256 do arquivo, em hexadecimal), `error_code` (por que falhou, um código como
+  `not_enough_space` ou `authentication_failed`; a lista está em
+  `packages/shared/src/schemas/backups.ts`) e `error_message` (uma frase curta em inglês, para o
+  log), `deleted_at` (UTC), `deleted_by_id` (quem excluiu; vazio quando saiu pela regra de manter
+  os últimos) e `delete_reason` (`by_hand`: Excluir; `retention`: mais antigo que os que ficam
+  guardados) quando o arquivo saiu do servidor, `created_at` (UTC, quando entrou na fila) e
+  `updated_at`. Os passos ficam nos eventos `backup.requested`, `backup.started`,
+  `backup.succeeded`, `backup.failed`, `backup.deleted` e `backup.downloaded` (quem baixou, já que
+  um backup tem todos os dados da empresa). Sem visão `report_*`: é controle do próprio
+  aplicativo, mostrado na aba Backup. Criada em `0023_backups.sql`.
+- `backup_copies`: a cópia de cada backup para cada destino, uma linha por backup e destino:
+  `run_id`, `destination_id`, `status` (`pending` esperando ou entre tentativas, `succeeded`
+  copiado, `failed` desistiu depois das tentativas), `attempt_count` (quantas tentativas já
+  houve), `next_attempt_at` (UTC, quando é a próxima tentativa), `finished_at` (UTC), `error_code`
+  e `error_message` (como em `backup_runs`). As linhas somem junto com o destino; o backup fica.
+  Cada tentativa fica nos eventos `backup.copy_succeeded` e `backup.copy_failed`. Sem visão
+  `report_*`: é controle do próprio aplicativo, mostrado na aba Backup. Criada em
+  `0023_backups.sql`.
 - `project_viewers` e `project_viewer_teams`: as pessoas e as equipes escolhidas para ver um
   projeto "Apenas usuários selecionados" (`projects.is_visible_to_everyone` = 0), uma linha por
   projeto e pessoa (`project_id`, `user_id`) ou equipe (`project_id`, `team_id`), com `company_id`

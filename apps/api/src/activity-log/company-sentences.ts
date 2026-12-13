@@ -1,6 +1,6 @@
 // What the activity log says about the company's lists (projects, clients, task types, tags and
-// the reasons a day is justified with), its settings and calendar, integrations, custom reports,
-// and what the Runrun.it importer brought in.
+// the reasons a day is justified with), its settings and calendar, backups, integrations, custom
+// reports, and what the Runrun.it importer brought in.
 import type { EventPayload } from '@rr/shared';
 import {
   changedFields,
@@ -28,6 +28,12 @@ type CompanyTypes =
   | 'company.holiday_updated'
   | 'company.holiday_removed'
   | 'company.email_settings_saved'
+  | 'backup.settings_saved'
+  | 'backup.destination_saved'
+  | 'backup.destination_removed'
+  | 'backup.requested'
+  | 'backup.deleted'
+  | 'backup.downloaded'
   | 'webhook.created'
   | 'webhook.updated'
   | 'api_token.created'
@@ -161,6 +167,28 @@ export const companySentences: SentenceBuilders<CompanyTypes> = {
     sentence('holidayRemoved', { name: before.name, day: dayText(before.holidayOn) }),
 
   'company.email_settings_saved': () => sentence('emailSettingsSaved'),
+
+  // A new key is worth its own sentence: older backups still need the old one.
+  'backup.settings_saved': ({ publicKey }) => {
+    if (publicKey === 'changed') return sentence('backupKeyChanged');
+    if (publicKey === 'removed') return sentence('backupKeyRemoved');
+    return sentence('backupSettingsSaved');
+  },
+
+  'backup.destination_saved': ({ name, isNew }) =>
+    sentence(isNew ? 'backupDestinationAdded' : 'backupDestinationEdited', { name }),
+
+  'backup.destination_removed': ({ before }) =>
+    sentence('backupDestinationRemoved', { name: before.name }),
+
+  'backup.requested': () => sentence('backupRequested'),
+
+  'backup.deleted': ({ fileName, reason }) =>
+    sentence(reason === 'retention' ? 'backupDeletedByRetention' : 'backupDeleted', {
+      name: fileName,
+    }),
+
+  'backup.downloaded': ({ fileName }) => sentence('backupDownloaded', { name: fileName }),
 
   'webhook.created': ({ after }) => sentence('webhookCreated', { name: after.name }),
 

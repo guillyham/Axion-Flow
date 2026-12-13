@@ -11,6 +11,7 @@ export {
 } from './column-rules.js';
 export { clients, projects } from './clients.js';
 export { companyEmailSettings } from './email-settings.js';
+export { backupCopies, backupDestinations, backupRuns, companyBackupSettings } from './backups.js';
 export { projectViewers, projectViewerTeams } from './project-viewers.js';
 export { errorGroups, errorGroupUsers, errorOccurrences } from './errors.js';
 export {

@@ -8,6 +8,10 @@ export const ciVarchar = customType<{ data: string; config: { length: number } }
   dataType: (config) => `varchar(${config!.length}) COLLATE rr_ci`,
 });
 export const ciText = customType<{ data: string }>({ dataType: () => 'text COLLATE rr_ci' });
+/** A list of words (`text[]`), compared as other text is. */
+export const ciTextArray = customType<{ data: string[] }>({
+  dataType: () => 'text[] COLLATE rr_ci',
+});
 /**
  * Ids compare by their bytes ("C"): they are upper-case ULIDs, so rr_ci's folding buys nothing,
  * and hashing through ICU made every join and grouping on ids 3–6× slower (migration

@@ -35,6 +35,7 @@ export {
   canGrantTaskEdit,
   canSeeBoardOfTask,
   canSeeClientsAndProjects,
+  canManageBackups,
   canManageEmailSettings,
   canSeeCustomReport,
   canSeeCustomReports,

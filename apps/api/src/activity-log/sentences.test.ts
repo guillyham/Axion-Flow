@@ -69,6 +69,22 @@ const webhook = {
   destinationHash: 'a'.repeat(64),
 };
 const profile = { name: 'Financeiro', description: '', grants: ['reports.company'] };
+const backupDestination = {
+  name: 'NAS do escritório',
+  isEnabled: true,
+  s3Endpoint: null,
+  s3Region: null,
+  s3Bucket: null,
+  s3Prefix: null,
+  s3AccessKeyId: null,
+  sftpHost: 'nas.example.test',
+  sftpPort: 22,
+  sftpUsername: 'backup',
+  sftpFolder: null,
+  sftpAuthentication: 'password',
+  sftpHostKeySha256: null,
+} as const;
+const backupFileName = 'axion-flow-backup-2026-12-13-0230.tar';
 
 /** One real payload for each listed type: the entity the event is about, and its payload. */
 const SAMPLES: Record<ActivityLogEventType, { entityId: string; payload: unknown }> = {
@@ -255,6 +271,40 @@ const SAMPLES: Record<ActivityLogEventType, { entityId: string; payload: unknown
       password: 'unchanged',
     },
   },
+  'backup.settings_saved': {
+    entityId: newId(),
+    payload: {
+      isFirstSave: false,
+      before: { keepBackupCount: 14 },
+      after: { keepBackupCount: 30 },
+      publicKey: 'unchanged',
+    },
+  },
+  'backup.destination_saved': {
+    entityId: newId(),
+    payload: {
+      destinationId: newId(),
+      kind: 'sftp',
+      name: backupDestination.name,
+      isNew: true,
+      before: {},
+      after: backupDestination,
+      secret: 'changed',
+    },
+  },
+  'backup.destination_removed': {
+    entityId: newId(),
+    payload: { destinationId: newId(), kind: 'sftp', before: backupDestination },
+  },
+  'backup.requested': {
+    entityId: newId(),
+    payload: { includesDatabase: true, includesFiles: true },
+  },
+  'backup.deleted': {
+    entityId: newId(),
+    payload: { fileName: backupFileName, reason: 'by_hand' },
+  },
+  'backup.downloaded': { entityId: newId(), payload: { fileName: backupFileName } },
   'webhook.created': { entityId: newId(), payload: { after: webhook } },
   'webhook.updated': {
     entityId: newId(),
@@ -361,6 +411,43 @@ describe('activity log sentences', () => {
       key: 'taskDeleted',
       values: { number: 64246, title: 'Ajustar o relatório de vendas' },
     });
+  });
+
+  test.each([
+    { publicKey: 'unchanged', key: 'backupSettingsSaved' },
+    { publicKey: 'changed', key: 'backupKeyChanged' },
+    { publicKey: 'removed', key: 'backupKeyRemoved' },
+  ] as const)(
+    'backup settings saved with the key $publicKey read as $key',
+    ({ publicKey, key }) => {
+      const sample = SAMPLES['backup.settings_saved'];
+      const payload = { ...(sample.payload as object), publicKey };
+      eventPayloads['backup.settings_saved'].parse(payload);
+
+      const description = describeActivity(
+        { type: 'backup.settings_saved', entityId: sample.entityId, payload },
+        knownNames,
+      );
+
+      expect(description).toEqual({ key, values: {} });
+      expect(pt.activityLog.description).toHaveProperty(key);
+    },
+  );
+
+  test('a backup removed to keep only the newest says so, by its file name', () => {
+    const payload = { fileName: backupFileName, reason: 'retention' };
+    eventPayloads['backup.deleted'].parse(payload);
+
+    const description = describeActivity(
+      { type: 'backup.deleted', entityId: newId(), payload },
+      knownNames,
+    );
+
+    expect(description).toEqual({
+      key: 'backupDeletedByRetention',
+      values: { name: backupFileName },
+    });
+    expect(pt.activityLog.description).toHaveProperty('backupDeletedByRetention');
   });
 
   test('a profile given to someone says which profile and who', () => {

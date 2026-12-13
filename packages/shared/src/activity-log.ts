@@ -5,7 +5,7 @@
 // The log lists administrative and destructive actions, never the daily work on tasks (moves,
 // edits, comments, time): people, profiles and teams; deleted tasks; boards, stages and access;
 // rules and automations; projects, clients, types, tags and the reasons a day is justified with;
-// company settings and integrations; and custom reports.
+// company settings, backups and integrations; and custom reports.
 //
 // What the Runrun.it importer wrote is not on the screen (owner, 2026-12-10: "not useful"): an
 // import is thousands of lines that nobody here did. The history keeps them, and spreadsheets
@@ -13,7 +13,8 @@
 //
 // Left out on purpose: the board work an ordinary member does all day (sprint participants, the
 // Organizar coluna order), personal settings (preferences, favourites, schedules, time off,
-// personal automations), sessions, notifications, rule runs and webhook deliveries.
+// personal automations), sessions, notifications, rule runs, webhook deliveries and the
+// worker's backup runs.
 import { z } from 'zod';
 import type { EventType } from './events.js';
 import { numberedPage, pageNumber } from './schemas/numbered-pages.js';
@@ -73,6 +74,15 @@ export const ACTIVITY_LOG_ACTIONS = {
     'company.holiday_updated',
     'company.holiday_removed',
     'company.email_settings_saved',
+    // Backups: what administrators do in Configurações › Backup, and the system's removal of old
+    // files. The worker's progress (started, succeeded, failed, copies) is left out: it is the
+    // same every night, and the tab and its "!" tell how backups go.
+    'backup.settings_saved',
+    'backup.destination_saved',
+    'backup.destination_removed',
+    'backup.requested',
+    'backup.deleted',
+    'backup.downloaded',
   ],
   integrationsChanged: [
     'webhook.created',

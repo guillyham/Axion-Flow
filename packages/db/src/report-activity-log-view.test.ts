@@ -1,5 +1,5 @@
-// `report_activity_log` (0018_activity_log.sql, and 0020_permission_reach.sql for the reasons a day
-// is justified with; docs/database.md): Configurações › Log de
+// `report_activity_log` (0018_activity_log.sql, 0020_permission_reach.sql for the reasons a day
+// is justified with, and 0023_backups.sql for backups; docs/database.md): Configurações › Log de
 // atividades for spreadsheets, one row per thing done to the company, read the way a spreadsheet
 // reads it, as plain values. Its Ação must be the screen's (apps/web/src/i18n/pt-BR.json).
 import { readFileSync } from 'node:fs';
@@ -131,6 +131,25 @@ test('a row says who, when in the company time zone, and what it was about by na
     detail_name: 'Aguardando Estimativa',
     event_type: 'board.stage_created',
     company_name: 'Agência Fluxo',
+  });
+});
+
+test('a backup event names the destination, or the backup by its file', async () => {
+  const fileName = 'axion-flow-backup-2026-12-13-0230.tar';
+  const removed = await record(
+    'backup.destination_removed',
+    { destinationId: newId(), kind: 'sftp', before: { name: 'NAS do escritório' } },
+    { entityId: ids.company },
+  );
+  const downloaded = await record('backup.downloaded', { fileName });
+
+  expect(await rowOf(removed)).toMatchObject({
+    action: 'Configurações da empresa',
+    subject: 'NAS do escritório',
+  });
+  expect(await rowOf(downloaded)).toMatchObject({
+    action: 'Configurações da empresa',
+    subject: fileName,
   });
 });
 
