@@ -141,10 +141,10 @@ Databases created before the squash keep working:
   print a few `IN` lists another way (`= ANY (ARRAY[('a'::varchar)::text, …])` rather than
   `= ANY ((ARRAY['a'::varchar, …])::text[])`), because `0012_ids_collate_c` rebuilt every view from
   PostgreSQL's printed copy; they mean the same and print the same once read back again.
-- With pgvector installed, `task_search_chunks.embedding` comes right after `model_version`, as on
-  a database that ran the chain with pgvector (production). The baseline adds it last;
-  `0024_task_search_embedding_position` makes `rr_enable_task_vectors()` move `comment_id` and
-  `content_folded` behind it, on a new database and on one whose pgvector arrives later
+- With pgvector installed, `task_search_chunks.embedding` is the last column, as the baseline adds
+  it (production was built from the baseline). A database that ran the chain with pgvector had it
+  before `comment_id`; `0024_task_search_embedding_position` makes `rr_enable_task_vectors()` move
+  it to the end there, keeping every vector, and change nothing where it is already last
   (`task-vector-columns.regression.test.ts`, which needs a test server with pgvector).
 
 Never edit the retired chain or the baseline: an installed database never runs a migration twice,
