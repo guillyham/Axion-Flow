@@ -48,6 +48,13 @@ export async function enqueueReindex(
     if (result.done) return processed;
   }
 }
+/**
+ * The index version a reindex builds: the embedder's where the passages hold vectors (pgvector),
+ * else the text-only one. An interrupted reindex resumes only the checkpoint of this version.
+ */
+export async function reindexVersion(db: SearchDatabase, embedder: Embedder): Promise<string> {
+  return (await hasTaskVectors(db)) ? indexVersion(embedder.model) : TEXT_INDEX_VERSION;
+}
 export async function reindex(
   db: SearchDatabase,
   embedder: Embedder,
@@ -55,7 +62,7 @@ export async function reindex(
 ): Promise<void> {
   await db.query('SELECT rr_enable_task_vectors()');
   const vector = await hasTaskVectors(db),
-    version = vector ? indexVersion(embedder.model) : TEXT_INDEX_VERSION;
+    version = await reindexVersion(db, embedder);
   const log = options.onProgress ?? (() => {});
   if (!vector)
     log('pgvector unavailable: indexing text passages only. Install vector, then rerun to embed.');

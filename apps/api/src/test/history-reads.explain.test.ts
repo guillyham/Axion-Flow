@@ -7,6 +7,9 @@
 import { addBoardMember, createBoard, createStage } from '../commands/boards.js';
 import { createComment } from '../commands/comments.js';
 import { createTask, moveTask } from '../commands/tasks.js';
+import { indexVersion, TEXT_INDEX_VERSION } from '../search/embedding.js';
+import { fakeEmbedder } from '../search/fake-embedder.js';
+import { hasTaskVectors, searchDatabase } from '../search/index-store.js';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { buildTestApp, loginAs, type TestApp } from './helpers.js';
@@ -65,6 +68,11 @@ async function sprintWithHistory() {
  * the question's words.
  */
 async function otherTasksOfTheCompany() {
+  await theTasksAndTheirComments();
+  await theirIndexedPassages();
+}
+
+async function theTasksAndTheirComments() {
   const companyId = world.admin.companyId;
   const at = '2026-11-10T12:00:00Z';
   await t.db.execute(sql`
@@ -90,11 +98,46 @@ async function otherTasksOfTheCompany() {
     SELECT 'E' || lpad(n::text, 25, '0'), ${companyId}, 'T' || lpad(n::text, 25, '0'),
            ${world.member.id}, 'manual', '2026-11-10', 600, ${at}, ${at}
     FROM generate_series(1, ${OTHER_TASKS}) AS n`);
-  await t.db.execute(sql`
-    INSERT INTO task_search_chunks (task_id, chunk_number, company_id, content, content_hash, model_name, model_version, comment_id)
-    SELECT 'T' || lpad(n::text, 25, '0'), 1, ${companyId}, 'Revisado e aprovado pela equipe ' || n,
-           'hash', 'text', '1', 'C' || lpad(n::text, 25, '0')
-    FROM generate_series(1, ${OTHER_TASKS}) AS n`);
+}
+
+/**
+ * Each comment's passage as the indexer writes it. With pgvector (production) the passages carry
+ * the app's model and a vector, here a random one far from any question, and a history question
+ * also searches by meaning. Regression (2026-12-13): the passages used to be text-only there too,
+ * so the meaning search, finding no passage of its model, read all 30,000 three times over.
+ */
+async function theirIndexedPassages() {
+  const companyId = world.admin.companyId;
+  if (!(await hasTaskVectors(searchDatabase(t.db)))) {
+    await t.db.execute(sql`
+      INSERT INTO task_search_chunks (task_id, chunk_number, company_id, content, content_hash, model_name, model_version, comment_id)
+      SELECT 'T' || lpad(n::text, 25, '0'), 1, ${companyId}, 'Revisado e aprovado pela equipe ' || n,
+             'hash', 'text', ${TEXT_INDEX_VERSION}, 'C' || lpad(n::text, 25, '0')
+      FROM generate_series(1, ${OTHER_TASKS}) AS n`);
+    return;
+  }
+  const { model } = fakeEmbedder();
+  // Adding 30,000 vectors to the HNSW index one by one takes minutes; building it once after the
+  // insert takes seconds. rr_enable_task_vectors() builds it as the migration did. Serially: a
+  // parallel build needs more shared memory than a Docker container's 64 MB /dev/shm.
+  const client = await t.db.$client.connect();
+  try {
+    await client.query('SET max_parallel_maintenance_workers = 0');
+    await client.query('DROP INDEX task_search_embedding_hnsw');
+    // `WHERE n > 0` ties the vector to its row, so each passage gets a vector of its own.
+    await client.query(
+      `INSERT INTO task_search_chunks (task_id, chunk_number, company_id, content, content_hash, model_name, model_version, comment_id, embedding)
+       SELECT 'T' || lpad(n::text, 25, '0'), 1, $1, 'Revisado e aprovado pela equipe ' || n,
+              'hash', $2, $3, 'C' || lpad(n::text, 25, '0'),
+              (SELECT array_agg(random() - 0.5)::real[] FROM generate_series(1, 384) WHERE n > 0)::vector(384)
+       FROM generate_series(1, $4::integer) AS n`,
+      [companyId, model.name, indexVersion(model), OTHER_TASKS],
+    );
+    await client.query('SELECT rr_enable_task_vectors()');
+  } finally {
+    await client.query('RESET max_parallel_maintenance_workers');
+    client.release();
+  }
 }
 
 type Statement = { text: string; values: unknown[] };

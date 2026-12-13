@@ -137,13 +137,15 @@ Databases created before the squash keep working:
   (`retired-chain.ts`), then skips the baseline as above. Nothing is applied twice, because
   Drizzle skips the retired migrations the database already has, and nothing is lost. The files
   stay for this instead of refusing such a database: the regression test needs them anyway.
-- Two differences remain, neither one read by anything. Views of a database that ran the chain
+- One difference remains, read by nothing. Views of a database that ran the chain
   print a few `IN` lists another way (`= ANY (ARRAY[('a'::varchar)::text, …])` rather than
   `= ANY ((ARRAY['a'::varchar, …])::text[])`), because `0012_ids_collate_c` rebuilt every view from
-  PostgreSQL's printed copy; they mean the same and print the same once read back again. With
-  pgvector installed, `task_search_chunks.embedding` (added by `rr_enable_task_vectors()`) is the
-  last column of a new database, but comes before `comment_id` on one that ran the chain with
-  pgvector.
+  PostgreSQL's printed copy; they mean the same and print the same once read back again.
+- With pgvector installed, `task_search_chunks.embedding` is the last column, as the baseline adds
+  it (production was built from the baseline). A database that ran the chain with pgvector had it
+  before `comment_id`; `0024_task_search_embedding_position` makes `rr_enable_task_vectors()` move
+  it to the end there, keeping every vector, and change nothing where it is already last
+  (`task-vector-columns.regression.test.ts`, which needs a test server with pgvector).
 
 Never edit the retired chain or the baseline: an installed database never runs a migration twice,
 so an edit reaches new databases only.

@@ -34,6 +34,25 @@ function urlFor(database: string, login?: { user: string; password: string }): s
   return url.toString();
 }
 
+/**
+ * The first start's `CREATE EXTENSION IF NOT EXISTS vector`, as the superuser: pgvector is not a
+ * trusted extension, so the migrator cannot install it. Regression (2026-12-13): without this
+ * step the test failed on a test server with pgvector, as the bundled image has, and nowhere else.
+ * The Windows test binaries have no pgvector, so there the step is skipped.
+ */
+async function installVectorWhereAvailable(url: string) {
+  const connection = new Client({ connectionString: url });
+  await connection.connect();
+  try {
+    const available = await connection.query(
+      "SELECT FROM pg_available_extensions WHERE name = 'vector'",
+    );
+    if (available.rowCount) await connection.query('CREATE EXTENSION IF NOT EXISTS vector');
+  } finally {
+    await connection.end();
+  }
+}
+
 const migratorUrl = urlFor(names.database, {
   user: names.migrator_role,
   password: passwords.migrator_password,
@@ -46,6 +65,7 @@ const companyId = newId();
 beforeAll(async () => {
   // First start of the volume (initdb/10-axion-flow.sh), as the superuser.
   await runDeploySqlFile(urlFor('postgres'), 'create-roles.sql', { ...names, ...passwords });
+  await installVectorWhereAvailable(urlFor(names.database));
   await runDeploySqlFile(urlFor(names.database), 'database-privileges.sql', names);
   // `migrate`, as the migrator.
   migrator = createDb(migratorUrl);
