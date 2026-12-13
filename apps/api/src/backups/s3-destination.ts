@@ -14,7 +14,8 @@
 // cannot overwrite production's copy of the same minute. S3 then answers 412: an object of the
 // same size is this backup, copied before while the answer was lost (as the SFTP copy reads a
 // file of the same size); another is refused (`write_refused`). A service that ignores the header
-// takes the upload as before.
+// takes the upload as before; one that refuses it (501) fails with `conditional_write_unsupported`,
+// already at Testar conexão, whose test file is sent with the same header.
 import { createReadStream } from 'node:fs';
 import { Agent as HttpAgent } from 'node:http';
 import { Agent as HttpsAgent } from 'node:https';
@@ -166,6 +167,13 @@ function s3Failure(error: unknown, action: string): unknown {
       options,
     );
   }
+  if (name === 'NotImplemented' || status === 501) {
+    return new BackupDestinationError(
+      'conditional_write_unsupported',
+      'The S3 service does not support If-None-Match, which keeps it from replacing a file',
+      options,
+    );
+  }
   if (status !== undefined && status >= 500) {
     return new BackupDestinationError(
       'not_reachable',
@@ -293,6 +301,8 @@ async function writeAndRemoveTestObject(
         Key: key,
         Body: CONNECTION_TEST_CONTENT,
         ContentType: 'text/plain',
+        // As every backup's upload sends it, so a service that refuses it fails here.
+        IfNoneMatch: '*',
       }),
       { abortSignal: signal },
     );

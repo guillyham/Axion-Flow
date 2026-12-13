@@ -3,7 +3,8 @@
 // (`/<bucket>/<key>`) and answers the few the backup copy sends: PutObject, CreateMultipartUpload,
 // UploadPart, CompleteMultipartUpload, AbortMultipartUpload, HeadObject and DeleteObject. As S3,
 // PutObject and CompleteMultipartUpload with `If-None-Match: *` answer 412 PreconditionFailed when
-// the key exists, and change nothing (`ignoresIfNoneMatch`: a service that does not know it).
+// the key exists, and change nothing (`ignoresIfNoneMatch`: a service that does not know it;
+// `rejectsIfNoneMatch`: one that answers 501 to the header).
 //
 // It does not check signatures, only that the request is signed with the access key id it was
 // given (InvalidAccessKeyId otherwise, as S3 answers), and that the bucket exists (NoSuchBucket).
@@ -49,6 +50,8 @@ export type FakeS3ServerOptions = {
   canRead?: boolean;
   /** Replaces objects whatever `If-None-Match` says, as a service that ignores it. */
   ignoresIfNoneMatch?: boolean;
+  /** Answers 501 NotImplemented to any request with `If-None-Match`, as a service without it. */
+  rejectsIfNoneMatch?: boolean;
 };
 
 type MultipartUpload = { bucket: string; key: string; parts: Map<number, Buffer> };
@@ -133,6 +136,9 @@ export async function startFakeS3Server(options: FakeS3ServerOptions): Promise<F
     }
     const bucket = buckets.get(bucketName);
     if (!bucket) return xmlError(response, 404, 'NoSuchBucket');
+    if (options.rejectsIfNoneMatch && ifNoneMatch !== undefined) {
+      return xmlError(response, 501, 'NotImplemented');
+    }
     if (options.isReadOnly && method !== 'GET' && method !== 'HEAD') {
       return xmlError(response, 403, 'AccessDenied');
     }

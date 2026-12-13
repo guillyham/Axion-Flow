@@ -69,6 +69,8 @@ const ERROR_MEANINGS: Record<BackupErrorCode, string> = {
   host_key_changed: 'A chave do servidor SFTP mudou.',
   bucket_not_found: 'O bucket S3 não existe.',
   write_refused: 'O destino recusou o arquivo (permissões ou cota).',
+  conditional_write_unsupported:
+    'O serviço S3 não aceita gravar sem substituir (If-None-Match), que os backups usam.',
   unexpected: 'Aconteceu um erro inesperado.',
 };
 

@@ -302,6 +302,16 @@ describe('a file of that name in the bucket already (ruling R21)', () => {
     await expect(copy).rejects.toMatchObject({ code: 'write_refused' });
   });
 
+  test('a service that refuses the condition fails the copy with its own code', async () => {
+    const server = await startServer({ rejectsIfNoneMatch: true });
+    const file = await backupFile(200_000);
+    const client = clientForSettings(settingsFor(server), SECRET_ACCESS_KEY, deps);
+
+    const copy = client.upload(file.path, FILE_NAME, new AbortController().signal);
+
+    await expect(copy).rejects.toMatchObject({ code: 'conditional_write_unsupported' });
+  });
+
   test('a service that ignores the condition takes the upload as before', async () => {
     const server = await bucketHolding(randomBytes(1000), { ignoresIfNoneMatch: true });
     const file = await backupFile(200_000);
@@ -324,6 +334,8 @@ describe('test', () => {
     const deletes = server.requests.filter((request) => request.method === 'DELETE');
     expect(puts).toHaveLength(1);
     expect(puts[0]!.key).toMatch(/^axion-flow\/axion-flow-test-[0-9A-Z]{26}\.txt$/);
+    // As every backup's upload: a service that refuses the header fails here, not at night.
+    expect(puts[0]!.ifNoneMatch).toBe('*');
     expect(deletes.map((request) => request.key)).toEqual([puts[0]!.key]);
     expect(server.objectsIn(BUCKET).size).toBe(0);
   });
@@ -334,6 +346,15 @@ describe('test', () => {
 
     await expect(client.test(new AbortController().signal)).resolves.toEqual({
       testFileLeft: true,
+    });
+  });
+
+  test('a service that does not support If-None-Match fails the test with its own code', async () => {
+    const server = await startServer({ rejectsIfNoneMatch: true });
+    const client = clientForSettings(settingsFor(server), SECRET_ACCESS_KEY, deps);
+
+    await expect(client.test(new AbortController().signal)).rejects.toMatchObject({
+      code: 'conditional_write_unsupported',
     });
   });
 

@@ -65,6 +65,8 @@ export type BackupDeleteReason = (typeof backupDeleteReasons)[number];
  * - `host_key_changed`: the SFTP server's key is not the one saved ("a chave do servidor mudou").
  * - `bucket_not_found`: the S3 bucket does not exist.
  * - `write_refused`: the destination would not take the file (permissions, quota).
+ * - `conditional_write_unsupported`: the S3 service refuses `If-None-Match: *` (HTTP 501), with
+ *   which every upload asks it never to replace an object (ruling R21).
  * - `unexpected`: anything else.
  */
 export const backupErrorCodes = [
@@ -86,6 +88,7 @@ export const backupErrorCodes = [
   'host_key_changed',
   'bucket_not_found',
   'write_refused',
+  'conditional_write_unsupported',
   'unexpected',
 ] as const;
 export type BackupErrorCode = (typeof backupErrorCodes)[number];
