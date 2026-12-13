@@ -28,6 +28,7 @@ import { useSavedTheme, useTheme } from '../theme/theme.js';
 import { BoardStripTools } from './BoardStripTools.js';
 import { Gear, Moon, Plus, Sun } from './icons.js';
 import { InitialAdminAlert } from './InitialAdminAlert.js';
+import { BackupAlert } from './BackupAlert.js';
 import { moveFocusWithArrows } from './PopoverMenu.js';
 import { NewTaskLauncher } from './NewTaskLauncher.js';
 import { PersonPhoto } from './PersonPhoto.js';
@@ -230,6 +231,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
           <div className="topbar__end">
             {isConnectionLost(live) && <LiveIndicator status={live} />}
             <InitialAdminAlert me={me} />
+            <BackupAlert me={me} />
             <NewTaskLauncher className="button topbar__new-task">
               <Plus />
               <span className="topbar__new-task-text">{t('task.new')}</span>

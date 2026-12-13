@@ -261,6 +261,32 @@ describe('GET /activity-log', () => {
     expect(oldest.body.items[0].id).toBe(ids[0]);
   });
 
+  test("Manter's nightly removal of old backups is left out; an administrator's Excluir is listed", async () => {
+    const backupDeleted = async (reason: 'retention' | 'by_hand', actorType: 'system' | 'user') => {
+      const id = newId();
+      await db.insert(events).values({
+        id,
+        companyId: admin.companyId,
+        type: 'backup.deleted',
+        entityType: 'backup',
+        entityId: newId(),
+        actorType,
+        actorId: actorType === 'user' ? admin.id : actorType,
+        payload: { fileName: 'axion-flow-backup-2024-05-01-0230.tar', reason },
+        occurredAt: new Date('2024-05-02T12:00:00Z'),
+      });
+      return id;
+    };
+    // Ruling R8: the worker's routine is the same every night, and the tab shows it.
+    await backupDeleted('retention', 'system');
+    const byHand = await backupDeleted('by_hand', 'user');
+
+    const { body } = await logOf('?from=2024-05-02&to=2024-05-02');
+
+    expect(body.items.map((item: any) => item.id)).toEqual([byHand]);
+    expect(body.total).toBe(1);
+  });
+
   test('another company sees only its own log', async () => {
     const other = await seedCompany(db, { name: 'Outra Empresa' });
     const otherCookie = await loginAs(app, other.admin);

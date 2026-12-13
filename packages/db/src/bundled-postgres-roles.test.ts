@@ -5,14 +5,13 @@
 // dispatched. Docker itself is not available where the tests run; the compose file's own rules
 // are in docker-compose.regression.test.ts.
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { newId } from '@rr/shared';
-import { Client, escapeIdentifier, escapeLiteral } from 'pg';
+import { Client, escapeIdentifier } from 'pg';
 import { createDb, type Db } from './client.js';
 import { runMigrations } from './migrate.js';
 import { companies, events } from './schema/index.js';
+import { runDeploySqlFile } from './testing.js';
 
-const deployFolder = new URL('../../../deploy/postgres/', import.meta.url);
 const suffix = randomBytes(4).toString('hex');
 const names = {
   database: `rr_bundled_${suffix}`,
@@ -24,30 +23,6 @@ const passwords = {
   app_password: randomBytes(24).toString('hex'),
 };
 
-/**
- * A deploy/postgres SQL file as the statements psql would run: comments dropped, `:"name"`
- * replaced by a quoted identifier and `:'name'` by a quoted literal. Statements one at a time,
- * because CREATE DATABASE cannot run inside the transaction of a multi-statement query.
- */
-function statementsOf(file: string, variables: Record<string, string>): string[] {
-  const script = readFileSync(new URL(file, deployFolder), 'utf8')
-    .split(/\r?\n/)
-    .filter((line) => !line.trimStart().startsWith('--'))
-    .join('\n')
-    .replace(/:"(\w+)"/g, (_, name: string) => escapeIdentifier(variableOf(variables, name)))
-    .replace(/:'(\w+)'/g, (_, name: string) => escapeLiteral(variableOf(variables, name)));
-  return script
-    .split(';')
-    .map((statement) => statement.trim())
-    .filter(Boolean);
-}
-
-function variableOf(variables: Record<string, string>, name: string): string {
-  const value = variables[name];
-  if (value === undefined) throw new Error(`psql variable ${name} is not set`);
-  return value;
-}
-
 /** A URL of the test server, for this database, as this user. */
 function urlFor(database: string, login?: { user: string; password: string }): string {
   const url = new URL(process.env.RR_TEST_POSTGRES_URL!);
@@ -57,16 +32,6 @@ function urlFor(database: string, login?: { user: string; password: string }): s
     url.password = login.password;
   }
   return url.toString();
-}
-
-async function runFile(url: string, file: string, variables: Record<string, string>) {
-  const connection = new Client({ connectionString: url });
-  await connection.connect();
-  try {
-    for (const statement of statementsOf(file, variables)) await connection.query(statement);
-  } finally {
-    await connection.end();
-  }
 }
 
 const migratorUrl = urlFor(names.database, {
@@ -80,13 +45,13 @@ const companyId = newId();
 
 beforeAll(async () => {
   // First start of the volume (initdb/10-axion-flow.sh), as the superuser.
-  await runFile(urlFor('postgres'), 'create-roles.sql', { ...names, ...passwords });
-  await runFile(urlFor(names.database), 'database-privileges.sql', names);
+  await runDeploySqlFile(urlFor('postgres'), 'create-roles.sql', { ...names, ...passwords });
+  await runDeploySqlFile(urlFor(names.database), 'database-privileges.sql', names);
   // `migrate`, as the migrator.
   migrator = createDb(migratorUrl);
   await runMigrations(migrator);
   // `db-grants`, as the migrator.
-  await runFile(migratorUrl, 'grant-runtime-role.sql', names);
+  await runDeploySqlFile(migratorUrl, 'grant-runtime-role.sql', names);
   app = createDb(appUrl);
   await app.insert(companies).values({
     id: companyId,
@@ -213,7 +178,7 @@ describe('the bundled PostgreSQL roles', () => {
   });
 
   test('applying the runtime grants again changes nothing', async () => {
-    await runFile(migratorUrl, 'grant-runtime-role.sql', names);
+    await runDeploySqlFile(migratorUrl, 'grant-runtime-role.sql', names);
     expect(await failureAsApp(`DELETE FROM events`)).toBe(PERMISSION_DENIED);
     expect(await failureAsApp('SELECT count(*) FROM events')).toBeNull();
   });

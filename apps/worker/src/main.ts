@@ -1,17 +1,20 @@
-// The worker process: drains the outbox until it is told to stop.
+// The worker process: drains the outbox, and runs its other loops (search index, chain rules,
+// webhook deliveries, backups), until it is told to stop.
 //
 //   pnpm --filter @rr/worker start
 //
 // Reads the same environment as the API (DATABASE_URL, RR_FILES_DIR, …). The database must already be
 // migrated. SIGTERM or SIGINT stops it cleanly: the event in flight finishes, the lock is
 // released, the pool closes. A second signal, or 30 s without finishing, exits at once (the
-// event in flight is then dispatched again by the next worker).
+// event in flight is then dispatched again by the next worker). A backup in progress is stopped,
+// its partial files removed, and it is recorded as interrupted.
 import { pathToFileURL } from 'node:url';
 import { FileStore } from '@rr/api/src/files/store.js';
 import { createWebhookProjector } from '@rr/api/src/webhooks/project-entity.js';
 import { assertServerSupported, createDb } from '@rr/db';
 import { loadConfig } from '@rr/shared';
 import { parseBacklogHours } from './backlog-hours.js';
+import { runBackups } from './backups.js';
 import { runChainRuleUpdates } from './chain-rule-updates.js';
 import { createHandlers } from './handlers.js';
 import { jsonLogger, runDispatcher } from './outbox.js';
@@ -68,6 +71,7 @@ async function main(): Promise<void> {
         logger,
         allowPrivate: process.env.RR_WEBHOOKS_ALLOW_PRIVATE === 'true',
       }),
+      runBackups({ db, config, signal: stop.signal, logger }),
     ]);
     logger.info('worker stopped');
   } finally {

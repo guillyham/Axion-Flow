@@ -34,3 +34,25 @@ for (const width of [800, 1024, 1440]) {
     await searchSitsBetweenTheSectionsAndTheButtons(page);
   });
 }
+
+// Both top-bar alerts at once (the setup account still there, and backups not set up): the two
+// "!" sit with the buttons on the right and the search field still fits at 800 px. The answer of
+// /auth/me is changed in the browser only, to have both on for the seeded administrator.
+test('at 800 px, with both "!" in the top bar, the search field still fits', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 700 });
+  await logIn(page, seed.userA);
+  await page.route('**/api/v1/auth/me', async (route) => {
+    const response = await route.fetch();
+    const me = { ...(await response.json()), setupAccountExists: true, backupProblem: 'failed' };
+    await route.fulfill({ response, json: me });
+  });
+  await page.goto('/boards');
+  const banner = page.getByRole('banner');
+  await expect(
+    banner.getByRole('button', { name: 'Usuário admin não foi deletado ainda!' }),
+  ).toBeVisible();
+  await expect(banner.getByRole('button', { name: 'O último backup falhou!' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Buscar em tudo' })).toBeVisible();
+
+  await searchSitsBetweenTheSectionsAndTheButtons(page);
+});

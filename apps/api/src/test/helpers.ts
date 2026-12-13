@@ -40,6 +40,12 @@ export const testConfig: Config = {
   // The fake SMTP servers of the tests listen on 127.0.0.1. A test that checks the public-only
   // rule builds its app with `smtpAllowPrivate: false`.
   smtpAllowPrivate: true,
+  // Never written: the backup tests give each run a temporary folder and fake destinations.
+  backupsDir: join(tmpdir(), 'rr-test-backups'),
+  // The in-process fake SFTP and S3 servers listen on 127.0.0.1.
+  backupsAllowLocal: true,
+  backupsPgBinDir: null,
+  appVersion: null,
   // Higher than the default 60: the tests' clock stands still, so every upload of a test file
   // falls in one hour. upload-limits.regression.test.ts sets its own limits.
   uploadsPerPersonPerHour: 1000,
@@ -88,6 +94,8 @@ export async function buildTestApp(
     smtpAllowPrivate?: boolean;
     uploadsPerPersonPerHour?: number;
     uploadsCompanyMaxBytes?: number;
+    /** RR_BACKUPS_DIR; default a folder no test writes to (give a temporary one to write backups). */
+    backupsDir?: string;
   } & Pick<AppDeps, 'live' | 'logStream' | 'customReportTimeoutMilliseconds' | 'imports'> = {},
 ): Promise<TestApp> {
   const own = opts.db ? null : await createTestDb();
@@ -107,6 +115,7 @@ export async function buildTestApp(
       ? {}
       : { reportReaderDatabaseUrl: opts.reportReaderDatabaseUrl }),
     ...(opts.smtpAllowPrivate === undefined ? {} : { smtpAllowPrivate: opts.smtpAllowPrivate }),
+    ...(opts.backupsDir === undefined ? {} : { backupsDir: opts.backupsDir }),
     ...(opts.uploadsPerPersonPerHour === undefined
       ? {}
       : { uploadsPerPersonPerHour: opts.uploadsPerPersonPerHour }),

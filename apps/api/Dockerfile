@@ -54,10 +54,11 @@ COPY --chown=node:node apps/mcp/tsconfig.json apps/mcp/
 COPY --chown=node:node apps/api/src apps/api/src
 COPY --chown=node:node apps/api/tsconfig.json apps/api/
 # Uploaded files, the search model, the Runrun.it import and the lag log (RR_FILES_DIR,
-# RR_MODELS_DIR, RR_RUNRUNIT_DIR and RR_LAG_LOG_DIR in docker-compose.yml). Created here so a new volume mounted on one starts out
+# RR_MODELS_DIR, RR_RUNRUNIT_DIR and RR_LAG_LOG_DIR in docker-compose.yml; the backups folder is only read here, but the api starts first and
+# so initialises the shared rr-backups volume, which the worker then writes as node). Created here so a new volume mounted on one starts out
 # owned by the user the API runs as.
-RUN mkdir -p /var/lib/rr/files /var/lib/rr/models /var/lib/rr/runrunit /var/lib/rr/lag-log \
-  && chown node:node /var/lib/rr/files /var/lib/rr/models /var/lib/rr/runrunit /var/lib/rr/lag-log
+RUN mkdir -p /var/lib/rr/files /var/lib/rr/models /var/lib/rr/runrunit /var/lib/rr/lag-log /var/lib/rr/backups \
+  && chown node:node /var/lib/rr/files /var/lib/rr/models /var/lib/rr/runrunit /var/lib/rr/lag-log /var/lib/rr/backups
 USER node
 WORKDIR /app/apps/api
 EXPOSE 3000

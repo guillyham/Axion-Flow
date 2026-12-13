@@ -29,6 +29,7 @@ To run PostgreSQL in Compose too, in production, see
 - [6. Spreadsheets (optional)](#6-spreadsheets-optional)
 - [Sign-in and sessions](#sign-in-and-sessions)
 - [Backups](#backups)
+  - [Restoring a backup](#restoring-a-backup)
 - [Updating](#updating)
   - [Updating to the release with permission reach](#updating-to-the-release-with-permission-reach)
   - [Repairs after an update](#repairs-after-an-update)
@@ -58,7 +59,10 @@ cd /opt/axion-flow
 3. **Starts everything** with the bundled PostgreSQL ([below](#the-bundled-postgresql)) and Caddy
    for HTTPS (`docker-compose.caddy.yml`), then waits until the API is healthy. If something does
    not start, it shows each container's state and which `docker compose logs …` to read; run it
-   again after fixing, it carries on.
+   again after fixing (`./install.sh --yes` without a terminal), it carries on: with `.env`
+   already there it asks to update, and a worker that never started has nothing to back up, so
+   it goes on without the backup (an old installed backup script still runs). `./install.sh
+   upgrade` instead stops when the worker is not running.
 4. **Creates the company and its first administrator, `admin` / `admin`**
    (`apps/api/src/initial-admin.ts`, only in an empty database). Everyone can guess that, so
    `admin` is the *setup account* (`users.is_setup_account`): it sees **Configurações › Usuários**
@@ -97,22 +101,22 @@ cd /opt/axion-flow
 - `--own-proxy https://tasks.example.com`: no Caddy; your proxy serves that address and forwards
   to `127.0.0.1:8080` as in [section 5](#5-https-in-front).
 
-**Backups.** `--backup-recipient age1…` (the public half of a key made on your own computer,
-["The backup key, once"](#backups)) installs `deploy/backup.sh` for root's cron at 02:30
-([backups of the bundled PostgreSQL](#backups-of-the-bundled-postgresql)); it needs `age` on the
-server (`sudo apt install age`). The private key stays in the password manager, never on the
-server. Add it later with `./install.sh upgrade --skip-backup --backup-recipient age1…`.
+**Backups.** The install sets up none by itself: once it is running, the administrator opens
+**Configurações › Backup**, makes the key and sets the destinations
+([Backups](#backups)). `--backup-recipient` no longer exists; `./install.sh` says so and stops.
 
 **Afterwards.**
 
 ```bash
 ./install.sh upgrade   # backup first, then git pull, rebuild and migrate
-./install.sh backup    # an encrypted backup now
+./install.sh backup    # the in-app backup now
 ```
 
-Run again without arguments, it sees `.env` and offers to upgrade instead. `upgrade` refuses to
-go on without a backup unless `--skip-backup` says so. Restoring is by hand, on purpose:
-[restore](#restore).
+Run again without arguments, it sees `.env` and offers to upgrade instead. `upgrade` runs the
+in-app backup first through the worker and stops if it fails. When backups are not set up yet it
+uses the old installed script if there is one, and otherwise asks before going on (`--skip-backup`
+skips the backup). Restoring is by hand, on purpose:
+[restore](#restoring-a-backup).
 
 ## 1. What you need
 
@@ -324,74 +328,243 @@ administra o banco"), and open 5432 only to the addresses that need it.
 
 ## Backups
 
-Every night, back up the database **and** the files volume together (rows name the files),
-encrypted, outside the app folder, and copied off the server. The model cache and the Runrun.it
-import's cache can be downloaded again instead.
+The app makes its own backups: **Configurações › Backup** (administrators only, in a browser
+session; API tokens, bots and MCP cannot reach it). Each backup is one encrypted file,
+`axion-flow-backup-YYYY-MM-DD-HHmm.tar` (`-2`, `-3`… when two backups start in the same
+minute; the time is the company's time zone), holding the database (`database.dump.age`), the
+uploaded
+files (`files.tar.gz.age`) and a `manifest.json` that says what is inside. The worker makes it at
+the hour set in the screen (default every day at 02:30, company time zone), keeps the newest 14 on
+the server's `rr-backups` volume (`/var/lib/rr/backups`), copies each one to the S3-compatible
+storage and the SFTP server that are switched on, e-mails the administrators when a backup or a
+copy fails, and shows a **!** in the top bar when backups are not set up, are overdue or failed.
+The model cache and the Runrun.it import's cache are not in it: they can be downloaded again.
+`.env` is not in it either.
 
-Keep the secrets apart from the backups. The database holds the SMTP password, API credentials
-and webhook secrets encrypted with `RR_SECRETS_KEY`: a dump stored next to `.env` gives both
-halves to whoever gets the folder. So `.env` (above all `RR_SECRETS_KEY`) goes into the company's
-password manager once, and again whenever it changes, never into the nightly backups or the backup
-folder.
+A downloaded backup is the whole company's data (every task, comment and file, and the secrets the
+database holds, still encrypted with `RR_SECRETS_KEY`). Only administrators can download one, and
+each download is recorded in the activity log.
 
-**The backup key, once.** On your own computer, not the server, make an
-[age](https://github.com/FiloSottile/age) key pair (`apt install age`, `brew install age` or
-`winget install FiloSottile.age`):
+### Set it up, once
+
+1. Open **Configurações › Backup** and press **Gerar chave**. The browser makes an
+   [age](https://github.com/FiloSottile/age) key pair and downloads the private half as
+   `axion-flow-backup-key.txt`; the server keeps only the public key (`age1…`), so it can write
+   backups but never read them. **Put `axion-flow-backup-key.txt` in the company's password
+   manager** and keep it off the server and out of the folder with `.env`: without it no backup
+   can be opened, by anyone. (A key made with `age-keygen` on your own computer works too: paste
+   its public key with **Colar uma chave pública**.) Saving the first key switches backups on;
+   if today's hour has already passed, the worker makes the first backup within seconds, as a
+   scheduled one, with copies only to the destinations saved by then.
+2. Add at least one destination off the server ([below](#destinations)); the volume on the server
+   is a copy, not a backup of the server.
+3. Press **Fazer backup agora**, wait for it, and check the list and each destination's copy.
+4. Put `.env` (above all `RR_SECRETS_KEY`) in the password manager as well, apart from the backup
+   key: a restore needs the same `RR_SECRETS_KEY` if one was set. A backup with its key, or the
+   database with `RR_SECRETS_KEY`, gives away everything they protect, so never keep two of them
+   together.
+5. Practise the [restore](#restoring-a-backup) on another machine now, and again every month.
+
+Changing the key later is allowed; the screen says that backups made before need the old private
+key, so keep that file too. The command line asks for the same thing: `./install.sh backup` (or
+`docker compose exec worker node --import tsx src/backup-now.ts` in `apps/worker`) makes a backup
+now. The worker's command exits 0 when the backup was made, 1 when it failed, 2 when backups
+are not set up yet and 3 when they are paused (the database or the backups folder came from
+elsewhere: press **Ativar backups neste servidor**). `./install.sh backup` passes those on, and
+also exits 1, with a message that says which, when the worker container is not running or the
+running version has no in-app backup yet (run `./install.sh upgrade`). `./install.sh upgrade`
+takes paused backups as not set up (an old installed script, else it asks), and says they are
+paused.
+
+### Disk
+
+One backup is about 380 MB today, compressed, on production-sized data (it grows with the
+database and the attachments). With the default 14 kept, count 14 times that (about 5.3 GB today)
+plus room for one more while it is being written. A backup run refuses to start when the free
+space on the volume is under twice the size of the last backup: it fails with `not_enough_space`,
+the administrators get the failure e-mail and the top bar shows the **!**. Lower **Manter os
+últimos** in the screen, or give the volume more room.
+
+The `rr-backups` named volume lives under Docker's data root, usually on the root disk. To keep it
+on another disk, bind it to a folder there with a Compose override (documentation only: nothing
+here does it for you). The worker runs as `node`, uid 1000, so the folder must belong to it:
 
 ```bash
-age-keygen -o axion-flow-backup.key
+sudo install -d -o 1000 -g 1000 -m 700 /mnt/backups/axion-flow
 ```
 
-It prints the public key (`age1…`). Store the whole `axion-flow-backup.key` file in the password
-manager, separately from the server, and delete it from your computer. Only the public key goes
-on the server, which can then encrypt backups but never read them:
-
-```bash
-sudo install -d -m 700 /etc/axion-flow /var/backups/axion-flow
-echo 'age1…the public key…' | sudo tee /etc/axion-flow/backup-recipient.txt >/dev/null
-sudo apt install age
+```yaml
+# docker-compose.override.yml, next to docker-compose.yml
+volumes:
+  rr-backups:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /mnt/backups/axion-flow
 ```
 
-(`gpg --encrypt --recipient <key id>` works the same way if your company already uses GnuPG keys;
-keep its private key off the server too.)
+An install that lists its files in `COMPOSE_FILE` (the one-command and bundled installs do) must
+add `:docker-compose.override.yml` to that line in `.env`. If the volume already exists, copy its
+files across first, hidden ones included, keeping owner and mode (`cp -a <volume folder>/.
+/mnt/backups/axion-flow/`; `cp …/*` would leave out `.installation-id`), then `docker compose
+down`, `docker volume rm axion-flow_rr-backups` (the name starts with the app folder's) and
+`docker compose up -d`. The other way is to move all of Docker, with `"data-root": "/mnt/docker"`
+in `/etc/docker/daemon.json`.
 
-**The nightly backup**, `/usr/local/sbin/axion-flow-backup` (`sudo chmod 700` it), run by root
-from cron or a systemd timer:
+**The backups folder has an id.** The worker writes `.installation-id` in it on its first run,
+and the settings remember it: that is how a database restored on another server knows its
+backups are not that server's (see step 6 of [Restoring a backup](#restoring-a-backup)). A
+backups folder made again or moved without that file, or a changed `RR_BACKUPS_DIR`, gets a new
+id, and backups **pause** until an administrator presses **Ativar backups neste servidor** in
+Configurações › Backup (the top bar shows a **!** meanwhile; `./install.sh backup` exits with 3).
+Backups whose file is no longer in the folder then leave the list.
 
-```bash
-#!/usr/bin/env bash
-# Encrypted nightly backup of Axion Flow: the database and the uploaded files.
-set -euo pipefail
-umask 077
-day=$(date +%F)
-dir=/var/backups/axion-flow
-recipients=/etc/axion-flow/backup-recipient.txt
+### Destinations
 
-sudo -u postgres pg_dump --format=custom rr | age -R "$recipients" >"$dir/rr-$day.dump.age"
-docker run --rm -v axion-flow_rr-files:/files:ro alpine tar czf - -C /files . |
-  age -R "$recipients" >"$dir/rr-files-$day.tgz.age"
+Each destination gets a copy of every backup, uploaded under a temporary name and renamed when
+complete. **Testar conexão** tries the settings before saving. **The app never deletes copies at a
+destination** (except the small test file, and the temporary file of an upload that failed);
+old copies are expired there, by you.
 
-# Keep two weeks here; the off-server copy keeps the history.
-find "$dir" -name '*.age' -mtime +14 -delete
-```
+- **S3-compatible storage** (Backblaze B2, Cloudflare R2, Wasabi, AWS S3, MinIO…): endpoint (such
+  as `https://s3.example.com`), region, bucket, an optional prefix (folder) and the access key
+  and secret. Use a key that may only write to that bucket, and a lifecycle rule on the bucket
+  that expires old copies (for example after 30 days). **Testar conexão** writes a small test
+  file and deletes it; when the delete is refused, as it is for a write-only key, it says the
+  file stayed and counts that as working. An upload never replaces an object (it is sent with
+  `If-None-Match: *`): a file of that name that is there already counts as copied when it has the
+  same size (a copy tried again), and fails the copy (`write_refused`) when it has another. A
+  service that ignores that header replaces it, as before; one that refuses it fails already at
+  **Testar conexão** (`conditional_write_unsupported`), since the test file carries it too.
+- **SFTP** (a NAS or another server): host, port, user, an optional folder, and a password or a
+  private key. At **Testar conexão** the screen shows the server's host key fingerprint; saving
+  pins it, and every later connection must show the same key. When it changes, the copy fails and
+  the screen offers **Confiar nesta chave**: press it only after whoever runs that server confirms
+  the change. A copy never replaces a file either: it is uploaded as `<name>.<id>.partial` (a new
+  id for every attempt) and renamed with SFTP's plain rename, which OpenSSH refuses when the name
+  is taken; on a server whose rename replaces files, only a file already there before the upload
+  is protected. A file of that name with the same size counts as copied (a copy tried again);
+  one with another size fails the copy (`write_refused`). A failed upload removes its own
+  `.partial` file; one whose connection was cut leaves it behind, and it is safe to delete.
 
-`pipefail` makes a failed `pg_dump` fail the script instead of leaving an empty file. The dump is
-never written unencrypted, and the folder is readable by root only. The volume is named after the
-app folder (`docker volume ls`). Copy `/var/backups/axion-flow` off the server every night (another
-machine, an object storage bucket); the files there are already encrypted.
+Private network addresses (an office NAS, a MinIO on the server's LAN) are allowed. Loopback,
+link-local and cloud-metadata addresses are refused (`address_not_allowed`).
+`RR_BACKUPS_ALLOW_LOCAL=true` allows loopback, for local tests only; link-local and
+cloud-metadata addresses stay refused ([README.md](../README.md#environment-variables)). A server
+that only has IPv6, with DNS64/NAT64, cannot reach an IPv4 destination: the synthesized addresses
+are refused too, so use a destination with an IPv6 address or give the server IPv4. A failed copy
+is tried again after 1 and after 10 minutes, then marked failed, with an e-mail to the
+administrators; the backup stays on the server.
 
-**The restore check**, once a month and after every change to the backup: on another machine,
-with the key from the password manager, decrypt last night's files and restore them into a scratch
-database, then run the read-only integrity report on it
-([`deployment.md`](deployment.md#backups-and-recovery)):
+### What runs where
 
-```bash
-age -d -i axion-flow-backup.key rr-2026-12-07.dump.age >rr.dump
-age -d -i axion-flow-backup.key rr-files-2026-12-07.tgz.age | tar xzf - -C restored-files
-```
+The worker image carries the latest PostgreSQL 17.x and 18.x clients at build time (only the
+package repository's key is pinned, so a rebuild may pick a newer minor version). It uses
+`pg_dump` of the database server's own major version. It runs at low priority (`nice` and
+`ionice`), so the dump does not starve the app; the database server's own work for the dump is
+not lowered. With several companies in one database, backups refuse (`multiple_companies`).
 
-Delete the decrypted copies and the key file when done. A backup that was never restored is not
-known to work.
+### Restoring a backup
+
+The restore is by hand, on purpose, into a **fresh install of the same or a later version** of Axion
+Flow, with its database still empty. On the machine doing the restore you need `age`,
+`tar` and the PostgreSQL client tools: **`pg_restore` of the same or a newer major version than
+the `pg_dump` that wrote the dump** (`pgDumpVersion` in `manifest.json` says which). The private
+key is `axion-flow-backup-key.txt` from the password manager. Which version: `lastMigration` in
+`manifest.json` is the last migration the database had applied (such as `0023_backups`); use a
+version whose `packages/db/migrations` has that file (`appVersion` is the commit or release the
+worker was built from, `git describe` when installed with `install.sh`).
+
+1. Download the backup: from the screen (**Baixar**), from the S3 bucket, or from the SFTP folder.
+   Then unpack it, which gives `manifest.json`, `database.dump.age` and `files.tar.gz.age`:
+
+   ```bash
+   tar -xf axion-flow-backup-2026-12-13-0230.tar
+   ```
+
+2. In the new, empty database, as the PostgreSQL administrator, create the extensions the dump
+   leaves out (skip `vector` if the server has no pgvector):
+
+   ```bash
+   psql --username=postgres --dbname=rr \
+     --command='CREATE EXTENSION IF NOT EXISTS vector' \
+     --command='CREATE EXTENSION IF NOT EXISTS unaccent' \
+     --command='CREATE EXTENSION IF NOT EXISTS pg_trgm'
+   ```
+
+3. Decrypt the database part and restore it **as the migrator user** (`rr_migrator`), not as
+   `postgres`, with the migrator's password in `PGPASSWORD`. `--schema=public` is required: the
+   new database already has that schema, and without it the restore stops at `CREATE SCHEMA public`.
+
+   ```bash
+   age -d -i axion-flow-backup-key.txt database.dump.age |
+     pg_restore --dbname=rr --host=127.0.0.1 --username=rr_migrator --no-password \
+       --schema=public --no-owner --no-privileges --single-transaction --exit-on-error
+   ```
+
+4. Decrypt the files part into the files folder, `RR_FILES_DIR` in `.env`. The files must end up
+   owned by the user the app runs as (uid 1000, `node`, in the images): after a restore run as
+   root, the app could not read or write them.
+
+   ```bash
+   age -d -i axion-flow-backup-key.txt files.tar.gz.age | tar -xzf - -C "$RR_FILES_DIR"
+   chown -R 1000:1000 "$RR_FILES_DIR"
+   ```
+
+   With Docker, unpack into the `rr-files` volume through the `api` container, which runs as that
+   user (the bundled section's [restore](#restore) does the same):
+
+   ```bash
+   age -d -i axion-flow-backup-key.txt files.tar.gz.age |
+     docker compose run --rm --no-deps -T api tar -xzf - -C /var/lib/rr/files
+   ```
+
+5. Start the app. `migrate` finds nothing to do on a backup of the same version (and brings an
+   older one up to date), and the runtime role's grants are given again
+   (`db-grants` in Compose, [deployment.md](deployment.md) otherwise).
+6. Sign in as an administrator and open **Configurações › Backup**. When the database or the
+   backups folder came from elsewhere (a restore on another server, or a new backups folder), it
+   says the backups are paused (and the top bar shows a **!**); restoring onto the same server
+   with its backups folder intact shows nothing, and backups simply go on. Paused, the settings
+   still name the first server's destinations, so until you say otherwise the worker makes,
+   copies and e-mails nothing about backups here. **Check the destinations first**: on a test
+   copy, point them somewhere else (or switch them off), so nothing lands in the production
+   bucket or SFTP folder; for a real disaster recovery, keep them. **Testar conexão** writes a
+   small test file at the destination it tests, so on a test copy change the destination before
+   testing it. Then press **Ativar backups neste servidor**. The backups whose file is not in this
+   server's backups folder (same name and size) leave the list (their files stay where they are),
+   and the one that was being made when the dump was taken is ended. On a test copy, also look at
+   **Configurações › E-mail**: it is the original server's, so notifications would reach people.
+7. Run the integrity check on what you restored: `pnpm --filter @rr/db check`, or in Docker
+   `docker compose run --rm --no-deps -w /app/packages/db api \
+   node --import tsx src/integrity-check.ts`.
+8. Delete the decrypted copies and the key file from that machine.
+
+The same steps, in their Docker form for the bundled PostgreSQL, are under
+[Restore](#restore). A backup that was never restored is not known to work.
+
+### Moving from the old nightly script
+
+Installs from before in-app backups may still have `/usr/local/sbin/axion-flow-backup` and
+`/etc/cron.d/axion-flow-backup` (root's cron). Nothing here removes or replaces them, and it
+never touches your own manual backups either (a folder under `/root`, for example). To move over:
+
+1. `./install.sh upgrade` backs up first, through the worker, once the new version runs. The very
+   first upgrade from a version without in-app backups has no in-app backup to run yet: it falls
+   back to the old installed script if there is one, and asks "Atualizar sem backup?" if not.
+2. After the upgrade, open **Configurações › Backup**, generate the key and store it, set the
+   destinations, press **Fazer backup agora** and check the list and the copies.
+3. Only then remove the old cron and script by hand:
+
+   ```bash
+   sudo rm /etc/cron.d/axion-flow-backup /usr/local/sbin/axion-flow-backup
+   ```
+
+   Keep `/var/backups/axion-flow` for as long as you might need those copies. Its files are
+   `rr-<date>.dump.age`, a full dump, and `rr-files-<date>.tgz.age`; they open with the old
+   private key (`age -d -i <old key> rr-<date>.dump.age | pg_restore …`, there is no `.tar` around
+   them) and restore into an empty database like the steps above.
 
 ## Updating
 
@@ -582,8 +755,9 @@ Without `RR_QUESTIONS_URL` (development), the API answers questions itself, also
 - [ ] Attach a 20 MB file to a task and download it again (body limits, files volume).
 - [ ] Save the SMTP settings and receive a notification e-mail (`RR_SECRETS_KEY`).
 - [ ] Reboot the server: everything comes back by itself.
-- [ ] Restore last night's encrypted backup on another machine, with the key from the password
-      manager, and run the integrity report on it.
+- [ ] In Configurações › Backup, press Fazer backup agora and check the copy at each destination,
+      then restore that backup on another machine, with the key from the password manager, and
+      run the integrity report on it.
 
 ## The bundled PostgreSQL
 
@@ -591,7 +765,7 @@ Everything in Compose, PostgreSQL included, on one server: the way to go when no
 PostgreSQL server for you. `docker-compose.bundled-postgres.yml` adds a `db` service
 (PostgreSQL 17 with pgvector, so search also finds tasks by meaning) to the four containers above,
 and changes those to use it. Sections 1 to 6 still apply, except section 2 (nothing to install)
-and the backup script, which are replaced by what follows. The external-PostgreSQL install stays
+and the old backup script, which are replaced by what follows. The external-PostgreSQL install stays
 the default and is unchanged.
 
 > Like the rest of the Docker setup, this was written and reviewed on machines without Docker:
@@ -794,94 +968,96 @@ administra o banco") has the rest of what to hand out.
 
 ### Backups of the bundled PostgreSQL
 
-The same rules as [Backups](#backups): every night, the database and the files together,
-encrypted with an age public key whose private half lives only in the password manager, never
-next to `.env`. Make the key once as described there ("The backup key, once"), then install
-`deploy/backup.sh` outside the app folder (so a `git pull` never changes what root runs) and run
-it from cron:
-
-```bash
-sudo install -d -m 700 /etc/axion-flow /var/backups/axion-flow
-echo 'age1…the public key…' | sudo tee /etc/axion-flow/backup-recipient.txt >/dev/null
-sudo apt install age
-sudo install -m 700 -o root -g root /opt/axion-flow/deploy/backup.sh /usr/local/sbin/axion-flow-backup
-echo '30 2 * * * root /usr/local/sbin/axion-flow-backup >>/var/log/axion-flow-backup.log 2>&1' |
-  sudo tee /etc/cron.d/axion-flow-backup >/dev/null
-sudo /usr/local/sbin/axion-flow-backup   # once now, to see it work
-ls -l /var/backups/axion-flow
-```
-
-Each night it writes `rr-<date>.dump.age` (`pg_dump --format=custom`, run inside `db`) and
-`rr-files-<date>.tgz.age` (the `rr-files` volume, read through `api`), each piped straight into
-`age`: nothing unencrypted touches the disk, and a failed step leaves no file that looks like a
-backup. It keeps two weeks; copy `/var/backups/axion-flow` off the server every night (another
-machine, an object storage bucket), the files are already encrypted. Not in it: `.env` (the
-password manager), the model cache (downloaded again) and the roles (the first start makes them
-again from `.env`). When an update changes `deploy/backup.sh`, run the `install` line again.
+The same as [Backups](#backups), with nothing to install: the worker image has the PostgreSQL 17
+and 18 clients, the database is reached over the Compose network, and the `rr-backups` volume
+holds the files. Open Configurações › Backup, make the key (it goes into the password manager,
+never next to `.env`), add a destination and press Fazer backup agora. Not in a backup: `.env`
+(the password manager), the model cache (downloaded again) and the roles (the first start makes
+them again from `.env`). Nothing is written to root's cron or to `/usr/local/sbin`.
 
 ### Restore
 
-On a new server, or after losing the volumes, as a user that may run `docker`:
+The steps of [Restoring a backup](#restoring-a-backup) in their Docker form, on a new server or
+after losing the volumes, as a user that may run `docker`:
 
 1. Install Docker and `age`, clone the code into `/opt/axion-flow` and check out the version that
-   made the backup (or a later one).
+   made the backup, or a later one: one whose `packages/db/migrations` has the file the backup's
+   `manifest.json` names in `lastMigration` (`appVersion` there is the commit, `git describe`,
+   the worker was built from).
 2. Write `.env` from the copy in the password manager. `RR_SECRETS_KEY`, if set, must be the same
    one; the database passwords may be new.
 3. Start only the database, on its empty volume, and wait until `docker compose ps db` says
-   `healthy`:
+   `healthy`. Its first start made the database `rr`, owned by `rr_migrator`, and installed
+   `vector`:
 
    ```bash
    docker compose up -d db
    ```
 
-4. Put the backup key on the server for as long as the restore takes, readable by root only:
+4. Download the backup, unpack it (`tar -xf axion-flow-backup-2026-12-13-0230.tar`) and put the
+   key on the server for as long as the restore takes, readable by root only:
 
    ```bash
-   sudo install -m 600 /dev/null /root/axion-flow-backup.key
-   sudo nano /root/axion-flow-backup.key   # paste it from the password manager
+   sudo install -m 600 /dev/null /root/axion-flow-backup-key.txt
+   sudo nano /root/axion-flow-backup-key.txt   # paste it from the password manager
    ```
 
-5. Restore the database. `--no-privileges` leaves out the grants, which name roles the new server
-   may not have yet (the spreadsheet reader); `db-grants` gives the app's back on the next start:
+5. Create the other two extensions, as the database's administrator:
 
    ```bash
-   sudo age --decrypt --identity /root/axion-flow-backup.key rr-2026-12-07.dump.age |
-     docker compose exec -T --user postgres db pg_restore --dbname=rr --no-privileges --single-transaction --exit-on-error
+   docker compose exec -T --user postgres db psql --dbname=rr \
+     --command='CREATE EXTENSION IF NOT EXISTS unaccent' \
+     --command='CREATE EXTENSION IF NOT EXISTS pg_trgm'
    ```
 
-6. Restore the files:
+6. Restore the database as `rr_migrator`, not `postgres`. `--no-privileges` leaves out the grants,
+   which name roles the new server may not have yet; `db-grants` gives the app's back on the next
+   start. The dump's `pg_dump` must not be newer than this server's `pg_restore`: the bundled
+   database is PostgreSQL 17, and the worker backs up with `pg_dump` 17 for it.
 
    ```bash
-   sudo age --decrypt --identity /root/axion-flow-backup.key rr-files-2026-12-07.tgz.age |
-     docker compose run --rm --no-deps -T api tar --extract --gzip --file=- --directory=/var/lib/rr/files
+   sudo age -d -i /root/axion-flow-backup-key.txt database.dump.age |
+     docker compose exec -T db sh -c 'PGPASSWORD="$RR_DB_MIGRATOR_PASSWORD" pg_restore \
+       --dbname=rr --host=db --username=rr_migrator --no-password --schema=public --no-owner \
+       --no-privileges --single-transaction --exit-on-error'
    ```
 
-7. Delete the key and start everything; `migrate` brings an older backup up to date:
+7. Restore the files:
 
    ```bash
-   sudo shred -u /root/axion-flow-backup.key
+   sudo age -d -i /root/axion-flow-backup-key.txt files.tar.gz.age |
+     docker compose run --rm --no-deps -T api tar -xzf - -C /var/lib/rr/files
+   ```
+
+8. Delete the key and start everything; `migrate` brings an older backup up to date:
+
+   ```bash
+   sudo shred -u /root/axion-flow-backup-key.txt
    docker compose up -d
    ```
 
-8. If people used spreadsheets, create the spreadsheet user again
+9. Open **Configurações › Backup**: on a new server, backups are paused, since the database
+   came from another one. Check the destinations, then press **Ativar backups neste servidor** (step 6 of
+   [Restoring a backup](#restoring-a-backup) says why and what it does).
+10. If people used spreadsheets, create the spreadsheet user again
    ([above](#spreadsheets-through-an-ssh-tunnel)), with the password `.env` names.
-9. Run the read-only integrity check on what you restored:
+11. Run the read-only integrity check on what you restored:
 
-   ```bash
-   docker compose run --rm --no-deps -w /app/packages/db api node --import tsx src/integrity-check.ts
-   ```
+    ```bash
+    docker compose run --rm --no-deps -w /app/packages/db api node --import tsx src/integrity-check.ts
+    ```
 
-To restore over an install that still runs, take a backup of its current state first, then
-`docker compose down` and remove its two volumes (`docker volume ls` shows their names, such as
-`axion-flow_rr-database` and `axion-flow_rr-files`; `docker volume rm` deletes them for good),
-and follow the steps from 3. The monthly restore check is the same steps on another machine,
-never the production server.
+To restore over an install that still runs, make a backup of its current state first, then
+`docker compose down` and remove its volumes `rr-database` and `rr-files` (`docker volume ls`
+shows their names, such as `axion-flow_rr-database`; `docker volume rm` deletes them for good),
+and follow the steps from 3. Keep `rr-backups`. The monthly restore check is the same steps on
+another machine, never the production server.
 
 ### Upgrades
 
 ```bash
 cd /opt/axion-flow
-sudo /usr/local/sbin/axion-flow-backup
+./install.sh backup   # or Fazer backup agora, in Configurações › Backup
 git pull
 docker compose build migrate && docker compose build worker && docker compose build web
 docker compose up -d

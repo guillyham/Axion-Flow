@@ -75,6 +75,29 @@ import {
   SMTP_USERNAME_MAX,
   smtpSecurities,
 } from './schemas/email-settings.js';
+import {
+  BACKUP_DESTINATION_NAME_MAX,
+  BACKUP_ERROR_MESSAGE_MAX,
+  BACKUP_FILE_NAME_MAX,
+  BACKUP_KEEP_COUNT_MAX,
+  BACKUP_KEEP_COUNT_MIN,
+  BACKUP_PUBLIC_KEY_MAX,
+  backupDeleteReasons,
+  backupDestinationKinds,
+  backupErrorCodes,
+  backupRunTriggers,
+  backupSftpAuthentications,
+  backupWeekDays,
+  S3_ACCESS_KEY_ID_MAX,
+  S3_BUCKET_MAX,
+  S3_ENDPOINT_MAX,
+  S3_PREFIX_MAX,
+  S3_REGION_MAX,
+  SFTP_FOLDER_MAX,
+  SFTP_HOST_KEY_MAX,
+  SFTP_HOST_MAX,
+  SFTP_USERNAME_MAX,
+} from './schemas/backups.js';
 import { notificationKinds } from './schemas/notification.js';
 import { JUSTIFICATION_REASON_MAX } from './schemas/justification-reason.js';
 import { TASK_SHARE_NOTE_MAX } from './schemas/task-share.js';
@@ -137,6 +160,39 @@ const emailSettingsFields = z
     replyToAddress: text(EMAIL_ADDRESS_MAX).nullable(),
   })
   .partial();
+/** Whether a secret changed, never its value. */
+const secretChange = z.enum(['unchanged', 'changed', 'removed']);
+/** The backup schedule's fields as its event records them: all but the public key. */
+const backupSettingsFields = z
+  .strictObject({
+    isEnabled: z.boolean(),
+    scheduleWeekDays: z.array(z.enum(backupWeekDays)),
+    /** `HH:MM`, in the company's time zone. */
+    scheduleTimeOfDay: z.string().regex(/^\d{2}:\d{2}$/),
+    keepBackupCount: z.number().int().min(BACKUP_KEEP_COUNT_MIN).max(BACKUP_KEEP_COUNT_MAX),
+    includesDatabase: z.boolean(),
+    includesFiles: z.boolean(),
+  })
+  .partial();
+/** A backup destination's fields as its events record them: everything but the secret. */
+const backupDestinationFields = {
+  name: text(BACKUP_DESTINATION_NAME_MAX),
+  isEnabled: z.boolean(),
+  s3Endpoint: text(S3_ENDPOINT_MAX).nullable(),
+  s3Region: text(S3_REGION_MAX).nullable(),
+  s3Bucket: text(S3_BUCKET_MAX).nullable(),
+  s3Prefix: text(S3_PREFIX_MAX).nullable(),
+  s3AccessKeyId: text(S3_ACCESS_KEY_ID_MAX).nullable(),
+  sftpHost: text(SFTP_HOST_MAX).nullable(),
+  sftpPort: z.number().int().min(1).max(65535).nullable(),
+  sftpUsername: text(SFTP_USERNAME_MAX).nullable(),
+  sftpFolder: text(SFTP_FOLDER_MAX).nullable(),
+  sftpAuthentication: z.enum(backupSftpAuthentications).nullable(),
+  sftpHostKeySha256: text(SFTP_HOST_KEY_MAX).nullable(),
+};
+const backupErrorCode = z.enum(backupErrorCodes);
+const backupErrorMessage = text(BACKUP_ERROR_MESSAGE_MAX);
+const backupFileName = text(BACKUP_FILE_NAME_MAX);
 /** One side of a comment copied to the main task: the comment and its task. */
 const commentRef = z.strictObject({ commentId: id, taskId: id });
 /** A position key (`positionBetween`). */
@@ -495,6 +551,106 @@ export const eventPayloads = {
     before: emailSettingsFields,
     after: emailSettingsFields,
     password: z.enum(['unchanged', 'changed', 'removed']),
+  }),
+
+  // Configurações › Backup (schemas/backups.ts). The settings and destination events belong to
+  // the company (`entityId`: the company's id; the destination's id is in the payload); the
+  // others to the backup run (`entityId`: the run's id). The worker writes the run's progress as
+  // the system. No payload carries a secret, and none a raw transport error: an error is a code
+  // and a short message.
+
+  /**
+   * Agenda, Manter, Incluir or the key saved. `before`/`after`: only the fields that changed (all
+   * of them in `after` on the first save). `publicKey`: whether the key changed: `added` when
+   * there was none before, so the log says the key was set rather than replaced. Emitted only when
+   * something changed.
+   */
+  'backup.settings_saved': z.strictObject({
+    isFirstSave: z.boolean(),
+    before: backupSettingsFields,
+    after: backupSettingsFields,
+    publicKey: z.enum(['unchanged', 'added', 'changed', 'removed']),
+  }),
+  /**
+   * A destination saved. `name`: its name now, so the log can say which. `before`/`after`: only
+   * the fields that changed (all of them in `after` when it is new). `secret`: whether it changed.
+   */
+  'backup.destination_saved': z.strictObject({
+    destinationId: id,
+    kind: z.enum(backupDestinationKinds),
+    name: text(BACKUP_DESTINATION_NAME_MAX),
+    isNew: z.boolean(),
+    before: z.strictObject(backupDestinationFields).partial(),
+    after: z.strictObject(backupDestinationFields).partial(),
+    secret: secretChange,
+  }),
+  'backup.destination_removed': z.strictObject({
+    destinationId: id,
+    kind: z.enum(backupDestinationKinds),
+    before: z.strictObject(backupDestinationFields),
+  }),
+  /** "Fazer backup agora" queued a backup. */
+  'backup.requested': z.strictObject({
+    includesDatabase: z.boolean(),
+    includesFiles: z.boolean(),
+  }),
+  /**
+   * The worker started the backup. `publicKey`: the key it is encrypted with (a public key, no
+   * secret), so the history says which key opens it. `scheduledSlotAt`: the schedule's time it
+   * runs for; null for one asked for by hand.
+   */
+  'backup.started': z.strictObject({
+    trigger: z.enum(backupRunTriggers),
+    includesDatabase: z.boolean(),
+    includesFiles: z.boolean(),
+    publicKey: text(BACKUP_PUBLIC_KEY_MAX),
+    scheduledSlotAt: isoDateTime.nullable(),
+  }),
+  'backup.succeeded': z.strictObject({
+    fileName: backupFileName,
+    sizeBytes: z.number().int().min(0),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  }),
+  'backup.failed': z.strictObject({
+    errorCode: backupErrorCode,
+    errorMessage: backupErrorMessage,
+  }),
+  /** `attemptCount`: the attempts it took, this one included. */
+  'backup.copy_succeeded': z.strictObject({
+    destinationId: id,
+    attemptCount: z.number().int().min(1),
+  }),
+  /**
+   * An attempt failed. `nextAttemptAt`: when it is tried again; null when it was the last. Also a
+   * copy still waiting when its backup was deleted (`backup_deleted`), whose `attemptCount` may
+   * then be 0.
+   */
+  'backup.copy_failed': z.strictObject({
+    destinationId: id,
+    attemptCount: z.number().int().min(0),
+    errorCode: backupErrorCode,
+    errorMessage: backupErrorMessage,
+    nextAttemptAt: isoDateTime.nullable(),
+  }),
+  /** The file was removed from the server: Excluir, or keeping only the newest backups. */
+  'backup.deleted': z.strictObject({
+    fileName: backupFileName,
+    reason: z.enum(backupDeleteReasons),
+  }),
+  /** Someone downloaded the backup: it is the whole company's data, so who did is kept. */
+  'backup.downloaded': z.strictObject({ fileName: backupFileName }),
+  /**
+   * "Ativar backups neste servidor" (ruling R21): the database came from another server, and an
+   * administrator turned backups on here. `installationId`: this server's backups folder's id,
+   * `previousInstallationId` the other server's. The backups whose file is not here were taken off
+   * the list (`backup.deleted`, `not_on_this_server`, for each one with a file) and the ones the
+   * other server was making were ended (`backup.failed`, `interrupted`).
+   */
+  'backup.installation_adopted': z.strictObject({
+    installationId: id,
+    previousInstallationId: id.nullable(),
+    runsNotOnThisServer: z.number().int().min(0),
+    runsInterrupted: z.number().int().min(0),
   }),
 
   /** Never the password hash. `profileId` came with permission profiles: older rows have none. */

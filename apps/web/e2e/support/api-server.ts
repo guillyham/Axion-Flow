@@ -26,6 +26,7 @@ import { runChainRuleUpdates } from '@rr/worker/src/chain-rule-updates.js';
 import { runSearchIndex } from '@rr/worker/src/search-index.js';
 import { createHandlers } from '@rr/worker/src/handlers.js';
 import { runDispatcher, type DispatcherLogger } from '@rr/worker/src/outbox.js';
+import { seedBackupCompany, switchBackupsOn, type BackupsSeed } from './backups.js';
 import { seedBigBoard, type BigBoardSeed } from './big-board.js';
 import { seedImportedSprint, type ImportedSprintSeed } from './imported-sprint.js';
 
@@ -87,6 +88,8 @@ export type E2eSeed = {
    * (`several_companies`, docs/reports.md); custom-reports.spec.ts runs on this one.
    */
   singleCompany: SingleCompanySeed;
+  /** A company of its own for Configurações › Backup (settings-backups.spec.ts, backups.ts). */
+  backups: BackupsSeed;
   /**
    * The project specs put their tasks in when the project does not matter: every task belongs to
    * one (docs/features.md "Projeto obrigatório"). `postTask` (session.ts) uses it.
@@ -182,6 +185,7 @@ async function startSingleCompanyServer(
   });
   cleanups.push(() => app.close());
   const { admin, member } = await seedCompany(testDb.db);
+  await switchBackupsOn(testDb.db, admin);
 
   await app.listen({ host: '127.0.0.1', port: 0 });
   const address = app.server.address();
@@ -224,6 +228,9 @@ async function main(): Promise<void> {
     cleanups.push(() => postgres.stop());
     const filesDir = join(temp.path, 'files');
     await mkdir(filesDir);
+    // Configurações › Backup's "Este servidor": Baixar reads the seeded backup from here.
+    const backupsDir = join(temp.path, 'backups');
+    await mkdir(backupsDir);
 
     // createTestDb() reads the server's root URL from here.
     const root = new URL(postgres.url);
@@ -238,6 +245,7 @@ async function main(): Promise<void> {
         ...testConfig,
         publicUrl: webOrigin,
         filesDir,
+        backupsDir,
         reportReaderDatabaseUrl: await reportReaderUrl(testDb.url),
         runrunitDir: join(temp.path, 'runrunit'),
       },
@@ -250,6 +258,7 @@ async function main(): Promise<void> {
     cleanups.push(startWorker(testDb.db, filesDir));
 
     const { company, admin, member } = await seedCompany(testDb.db);
+    await switchBackupsOn(testDb.db, admin);
     // Task types go in directly, as the Runrun.it import leaves them (Configurações › Tipos makes
     // them by hand, which config-panel.spec.ts covers). Revisão and Teste can be follow-ups in a
     // chain; Desenvolvimento cannot. The last three are as imported (no short name), for the
@@ -309,6 +318,10 @@ async function main(): Promise<void> {
     );
 
     const importCompany = await seedCompany(testDb.db, { name: 'Empresa da Importação' });
+    await switchBackupsOn(testDb.db, importCompany.admin);
+    const backupCompany = await seedCompany(testDb.db, { name: 'Empresa dos Backups' });
+    const restoredCompany = await seedCompany(testDb.db, { name: 'Empresa Restaurada' });
+    const backups = await seedBackupCompany(testDb.db, backupsDir, backupCompany, restoredCompany);
     const importedSprint = await seedImportedSprint(testDb.db, admin, (method, url, payload) =>
       call(app, adminCookie, method, url, payload),
     );
@@ -338,6 +351,7 @@ async function main(): Promise<void> {
         password: importCompany.admin.password,
         name: importCompany.admin.name,
       },
+      backups,
       singleCompany: await startSingleCompanyServer(temp.path, cleanups),
     };
     console.log(`RR_E2E_READY ${JSON.stringify(seed)}`);

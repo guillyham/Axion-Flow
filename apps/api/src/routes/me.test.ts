@@ -95,6 +95,7 @@ describe('preferences', () => {
       username: user.username,
       email: user.email,
       mustChangePassword: false,
+      backupProblem: null,
       role: 'manager',
       sharedTabs: [],
       profile: {

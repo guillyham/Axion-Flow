@@ -52,7 +52,18 @@ import type {
 import type { BoardCapacityResponse, UserCapacityResponse } from '@rr/shared';
 import type { OpenApiDocument } from './api-wiki/openApi.js';
 import type { DescriptionEditResponse } from '@rr/shared';
-import type { ActivityLogQuery, ActivityLogResponse } from '@rr/shared';
+import type { ActivityLogQuery, ActivityLogResponse, BackupProblem } from '@rr/shared';
+import type {
+  AdoptBackupInstallationResponse,
+  BackupDestinationResponse,
+  BackupOverview,
+  BackupRunResponse,
+  BackupSettingsResponse,
+  SaveBackupDestinationBody,
+  SaveBackupSettingsBody,
+  TestBackupDestinationBody,
+  TestBackupDestinationResponse,
+} from '@rr/shared';
 import type {
   HoursReport,
   ReportFilters,
@@ -346,6 +357,14 @@ async function request<T>(
   return parsed as T;
 }
 
+/**
+ * Where Baixar points: the browser streams the backup to disk itself (it can be gigabytes), so it
+ * is a link, not a request whose answer would be held in memory.
+ */
+export function backupDownloadUrl(runId: string): string {
+  return `${API_BASE}/company/backups/runs/${encodeURIComponent(runId)}/download`;
+}
+
 /** A task's follower, and a person who may be made one (followers see the task without its board). */
 export type TaskFollower = TaskFollowerResponse;
 export type FollowablePerson = { id: string; name: string };
@@ -371,6 +390,11 @@ export type Me = {
    * (routes/password-change.tsx); until then the server refuses everything else.
    */
   mustChangePassword: boolean;
+  /**
+   * What is wrong with the backups, for administrators (the top bar's alert, BackupAlert.tsx); null
+   * otherwise. Left out by test fixtures.
+   */
+  backupProblem?: BackupProblem | null;
   /**
    * Tabs someone shared with the person that they have not opened yet (Compartilhar): they glow
    * in the tab strip. Left out by test fixtures that do not need it.
@@ -1262,6 +1286,34 @@ export const api = {
   /** Enviar e-mail de teste: `{ sent: false, problem }` when the mail server refused. */
   sendTestEmail: (to: string) =>
     request<TestEmailResponse>('POST', '/company/email-settings/test', { to }),
+  // Configurações › Backup (administrators with a browser session only; 404 for everyone else).
+  // A destination's secret goes one way: sent on save or test, never answered.
+  backupOverview: () => request<BackupOverview>('GET', '/company/backups'),
+  /** `publicKey` left out keeps the saved key; only the key step sends one. */
+  saveBackupSettings: (body: SaveBackupSettingsBody) =>
+    request<BackupSettingsResponse>('PUT', '/company/backups/settings', body),
+  createBackupDestination: (body: SaveBackupDestinationBody) =>
+    request<BackupDestinationResponse>('POST', '/company/backups/destinations', body),
+  /** `secret` left out keeps the saved one. */
+  updateBackupDestination: (id: string, body: SaveBackupDestinationBody) =>
+    request<BackupDestinationResponse>(
+      'PUT',
+      `/company/backups/destinations/${encodeURIComponent(id)}`,
+      body,
+    ),
+  removeBackupDestination: (id: string) =>
+    request<void>('DELETE', `/company/backups/destinations/${encodeURIComponent(id)}`),
+  /** Testar conexão with what the form holds; answered 200 however the test went. */
+  testBackupDestination: (body: TestBackupDestinationBody) =>
+    request<TestBackupDestinationResponse>('POST', '/company/backups/destinations/test', body),
+  /** Fazer backup agora: the worker makes it; the overview shows it queued, then running. */
+  requestBackupRun: () => request<BackupRunResponse>('POST', '/company/backups/runs'),
+  /** Excluir: the file leaves this server only; copies at the destinations stay. */
+  deleteBackupRun: (id: string) =>
+    request<void>('DELETE', `/company/backups/runs/${encodeURIComponent(id)}`),
+  /** Ativar backups neste servidor, on a database restored or copied from another server. */
+  adoptBackupInstallation: () =>
+    request<AdoptBackupInstallationResponse>('POST', '/company/backups/installation'),
   // Configurações › Importar (administrators only; 404 for everyone else).
   /** The company's import going now, or its last one since the server started. */
   currentImport: () => request<CurrentImportResponse>('GET', '/company/imports'),

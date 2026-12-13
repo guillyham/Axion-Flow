@@ -116,6 +116,60 @@ describe('environment and secrets', () => {
     expect(dockerfiles.api).toMatch(/chown node:node [^\n]*\/var\/lib\/rr\/lag-log/);
   });
 
+  test('the in-app backups: the worker writes the rr-backups volume, the api only reads it', () => {
+    for (const name of ['api', 'worker'])
+      expect(environmentOf(name), name).toContain('RR_BACKUPS_DIR');
+    expect(composeKeys).toMatch(/^\s+RR_BACKUPS_DIR: \/var\/lib\/rr\/backups$/m);
+    expect(service('worker')).toMatch(/\n\s+- rr-backups:\/var\/lib\/rr\/backups\n/);
+    expect(service('api')).toMatch(/\n\s+- rr-backups:\/var\/lib\/rr\/backups:ro\n/);
+    expect(composeKeys).toMatch(/^volumes:[\s\S]*\n {2}rr-backups:\n/m);
+    // The worker's root filesystem stays read-only; only the volume is writable.
+    expect(service('worker')).toMatch(/\n {4}read_only: true\n/);
+    // The api starts first and initialises the shared volume, so both images create the folder
+    // owned by node (a root-owned volume would make every backup fail).
+    for (const image of ['api', 'worker'] as const) {
+      expect(dockerfiles[image], image).toMatch(/mkdir -p [^\n]*\/var\/lib\/rr\/backups/);
+      expect(dockerfiles[image], image).toMatch(/chown node:node [^\n]*\/var\/lib\/rr\/backups/);
+    }
+    // The bundled override adds no volumes to api or worker, so it cannot undo the :ro.
+    expect(readFileSync(new URL('docker-compose.bundled-postgres.yml', root), 'utf8')).not.toMatch(
+      /rr-backups/,
+    );
+  });
+
+  test('the worker image has every tool the backup calls, and the build fails without one', () => {
+    const worker = dockerfiles.worker;
+    const install = /apt-get install [^\n]*postgresql-client-17[^\n]*/.exec(worker)?.[0] ?? '';
+    for (const name of ['postgresql-client-17', 'postgresql-client-18', 'util-linux', 'coreutils'])
+      expect(install, name).toContain(name);
+    expect(install).toContain('--no-install-recommends');
+    // Signed repository: the key is downloaded over HTTPS, its fingerprint is checked, signed-by.
+    expect(worker).toContain('https://www.postgresql.org/media/keys/ACCC4CF8.asc');
+    expect(worker).toContain('B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8');
+    expect(worker).toMatch(
+      /deb \[signed-by=\/usr\/share\/keyrings\/[^\]]+\] https:\/\/apt\.postgresql\.org/,
+    );
+    expect(worker).toContain('rm -rf /var/lib/apt/lists/*');
+    // A broken image fails to build.
+    expect(worker).toMatch(/RUN command -v nice && command -v ionice/);
+    for (const major of ['17', '18'])
+      for (const tool of ['pg_dump', 'pg_restore'])
+        expect(worker).toContain(`/usr/lib/postgresql/${major}/bin/${tool} --version`);
+    // Still not root at run time.
+    expect(worker).toMatch(/\nUSER node\n/);
+  });
+
+  test('the worker image knows the version it was built from, for the backup manifest', () => {
+    // Regression (Task 11, B4): the manifest's appVersion was always "0.0.0".
+    expect(service('worker')).toMatch(
+      /\n {4}build:\n(?: {6}.*\n)* {6}args:\n {8}RR_APP_VERSION: \$\{RR_APP_VERSION:-\}\n/,
+    );
+    // Declared in the final stage, the one that runs, and kept in its environment.
+    const finalStage = dockerfiles.worker.slice(dockerfiles.worker.lastIndexOf('\nFROM '));
+    expect(finalStage).toMatch(/\nARG RR_APP_VERSION=\n/);
+    expect(finalStage).toMatch(/\nENV RR_APP_VERSION=\$RR_APP_VERSION\n/);
+  });
+
   test('each container gets only the secrets it uses', () => {
     const api = environmentOf('api');
     for (const secret of ['DATABASE_URL', 'RR_SECRETS_KEY', 'REPORT_READER_DATABASE_URL'])

@@ -192,5 +192,6 @@ networks:
         - subnet: ${RR_COMPOSE_SUBNET:-172.29.57.0/24}
 
 volumes:
-  # The database's files. Back it up with `pg_dump` (deploy/backup.sh), not by copying the volume.
+  # The database's files. Back it up with Configurações › Backup (a `pg_dump`), not by copying
+  # the volume.
   rr-database:

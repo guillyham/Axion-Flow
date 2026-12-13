@@ -356,14 +356,15 @@ it puts nobody in the team of someone who has one at "sua equipe".
 
 ### Administrators only, with no switch
 
-| What                                                            | Where enforced                                                        | Answer to others         |
-| --------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------ |
-| Configurações › E-mail (SMTP)                                   | `canManageEmailSettings` (visibility) + `company.save_email_settings` | 404                      |
-| Configurações › Erros                                           | `errorRegistryScope` (visibility) + `error_groups.update_status`      | 404                      |
-| Configurações › Importar (Runrun.it)                            | `routes/imports.ts`                                                   | 404                      |
-| Service tokens; every token and session of the company          | `auth/tokens.ts`, `auth/sessions.ts`                                  | own only                 |
-| Choosing a task number; deleting someone else's comment or file | `tasks.ts`, `comments.ts`, `attachments.ts`                           | 403 `administrator_only` |
-| Adding, changing or removing another person's hours             | `commands/time.ts` (`assertCanAdjust`)                                | 403 `administrator_only` |
+| What                                                            | Where enforced                                                        | Answer to others           |
+| --------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------- |
+| Configurações › E-mail (SMTP)                                   | `canManageEmailSettings` (visibility) + `company.save_email_settings` | 404                        |
+| Configurações › Backup (and the top bar's backup "!")           | `canManageBackups` (visibility) + `backups.*` commands; browser only  | 404 (403 for tokens, bots) |
+| Configurações › Erros                                           | `errorRegistryScope` (visibility) + `error_groups.update_status`      | 404                        |
+| Configurações › Importar (Runrun.it)                            | `routes/imports.ts`                                                   | 404                        |
+| Service tokens; every token and session of the company          | `auth/tokens.ts`, `auth/sessions.ts`                                  | own only                   |
+| Choosing a task number; deleting someone else's comment or file | `tasks.ts`, `comments.ts`, `attachments.ts`                           | 403 `administrator_only`   |
+| Adding, changing or removing another person's hours             | `commands/time.ts` (`assertCanAdjust`)                                | 403 `administrator_only`   |
 
 ### Company settings
 

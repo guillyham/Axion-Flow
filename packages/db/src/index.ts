@@ -1,6 +1,7 @@
 export { connectionDb, createDb, duplicateEntryKey, isDuplicateEntryError } from './client.js';
 export type { Db, PoolClient, Tx } from './client.js';
 export { runMigrations } from './migrate.js';
+export { lastAppliedMigration } from './applied-migration.js';
 export { createCustomReportRunner } from './custom-report-runner.js';
 export { setUpReportReader } from './report-reader.js';
 export type {
@@ -35,6 +36,7 @@ export {
   canGrantTaskEdit,
   canSeeBoardOfTask,
   canSeeClientsAndProjects,
+  canManageBackups,
   canManageEmailSettings,
   canSeeCustomReport,
   canSeeCustomReports,

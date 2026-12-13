@@ -27,3 +27,12 @@ test('another key, or a stored value that was changed, cannot be read', () => {
   expect(() => decryptSecret(tampered, key, context)).toThrow(SecretUnreadableError);
   expect(() => decryptSecret('not-a-secret', key, context)).toThrow(SecretUnreadableError);
 });
+
+test("a backup destination's secret opens only for that destination", () => {
+  const nas = secretContext.backupDestinationSecret('01JDESTINATIONA000000000000');
+  const bucket = secretContext.backupDestinationSecret('01JDESTINATIONB000000000000');
+  const stored = encryptSecret('senha-do-sftp', key, nas);
+
+  expect(decryptSecret(stored, key, nas)).toBe('senha-do-sftp');
+  expect(() => decryptSecret(stored, key, bucket)).toThrow(SecretUnreadableError);
+});

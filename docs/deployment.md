@@ -176,24 +176,66 @@ nondeterministic ICU collation.
 
 ## Backups and recovery
 
-Back up the database and `rr-files` together; the model cache can be downloaded again. Every
-backup is encrypted before it touches the disk, written outside the app folder (readable by root
-only) and copied off the server; [self-hosting.md](self-hosting.md#backups) has the nightly script.
-Use `pg_dump --format=custom rr` as the PostgreSQL administrator (`sudo -u postgres` on the same
-host) piped into `age` (or `gpg --encrypt`) for a public key whose private half stays off the
-server. The encryption secrets (`RR_SECRETS_KEY` in `.env`) and the backup's private key are kept
-apart from the backups, in the company's password manager: a backup together with its key, or the
-database together with `RR_SECRETS_KEY`, gives away everything they protect.
+Backups are made by the app: Configurações › Backup (administrators, browser session only; no API
+tokens, bots or MCP). The worker writes one file per backup,
+`axion-flow-backup-YYYY-MM-DD-HHmm.tar` (`-2`, `-3`… when two backups start in the same
+minute; the time is the company's time zone), holding the database dump and the files volume,
+each
+encrypted with an age public key (`database.dump.age`, `files.tar.gz.age`) and a `manifest.json`.
+Nothing is written unencrypted; the file is kept on the `rr-backups` volume (`/var/lib/rr/backups`,
+the newest 14 by default) and copied to S3-compatible storage and SFTP destinations;
+[self-hosting.md](self-hosting.md#backups) covers setup, disk, destinations and alerts. A downloaded
+backup is the company's whole data, and the download is recorded in the activity log.
 
-Restore-test regularly, on another machine: decrypt with the private key, then
-`pg_restore --dbname=rr-restored rr.dump` into a scratch PostgreSQL 17-or-newer database with the
-required extensions installed. Roles are cluster objects: provision the documented roles
-separately or back them up through an administrator-managed globals dump. Then run
-`pnpm --filter @rr/db check` with DATABASE_URL pointing only at the scratch database and
-RR_FILES_DIR at the restored files. The integrity command only reads. Never use a spreadsheet role
-for this check: it cannot read tables. Delete the decrypted copies afterwards.
-Database/network/OS updates, storage encryption, audit logging and backup retention remain operator
-responsibilities. No production import, Docker run or TLS deployment has been performed here.
+Outside Docker, run the API and the worker as the same operating-system user. The worker writes
+the backups folder's id (`.installation-id`) and every backup readable by that user only, and
+the API reads both: the id to tell whether backups run on this server, the backups for **Baixar**.
+Under another user every administrator would see backups paused, with **Ativar backups neste
+servidor** refused, and downloads would fail. The Docker images run both as `node`.
+
+The private key (`axion-flow-backup-key.txt`, made in the browser) and `RR_SECRETS_KEY` (in `.env`)
+are kept apart from the backups and from each other, in the company's password manager: a backup
+together with its key, or the database together with `RR_SECRETS_KEY`, gives away everything they
+protect. The server holds only the public key.
+
+The dump is `pg_dump --format=custom --schema=public --no-owner --no-privileges`, made with the
+PostgreSQL client of the server's own major version (the worker image has 17 and 18). It leaves
+out the extensions, the roles and the grants, so a restore makes them again.
+
+Restore-test regularly, on another machine, into a **fresh install of the same or a later version**
+with an empty database: one whose migrations include the `lastMigration` of the backup's
+`manifest.json`. The steps are in
+[self-hosting.md](self-hosting.md#restoring-a-backup); in short:
+
+1. `tar -xf` the backup, then `age -d -i axion-flow-backup-key.txt` each part.
+2. As the PostgreSQL administrator, in the empty database: `CREATE EXTENSION IF NOT EXISTS vector`,
+   `unaccent` and `pg_trgm`.
+3. As `rr_migrator`, not `postgres`, with a `pg_restore` of the same or a newer major version than
+   the `pg_dump` that wrote the dump (`manifest.json` names it). `--schema=public` is required:
+   the new database already has that schema.
+
+   ```bash
+   age -d -i axion-flow-backup-key.txt database.dump.age |
+     pg_restore --dbname=rr --host=127.0.0.1 --username=rr_migrator --no-password \
+       --schema=public --no-owner --no-privileges --single-transaction --exit-on-error
+   ```
+
+4. Unpack `files.tar.gz` into the files volume, give the runtime role its grants
+   (`deploy/postgres/grant-runtime-role.sql`, which `db-grants` runs in Compose) and start the app.
+5. On another server (or with a new backups folder), Configurações › Backup shows that backups
+   are paused. Check the destinations (elsewhere for a test copy, the same for a disaster
+   recovery; Testar conexão writes a test file there), then press **Ativar backups neste
+   servidor**. A backups folder moved or made again without its `.installation-id`, or a changed
+   `RR_BACKUPS_DIR`, pauses backups the same way.
+6. Run `pnpm --filter @rr/db check` with DATABASE_URL pointing only at the restored database and
+   RR_FILES_DIR at the restored files (or the Docker form in self-hosting.md). The integrity command
+   only reads. Never use a spreadsheet role for this check: it cannot read tables.
+
+Roles are cluster objects: provision the documented roles on the new server first. Delete the
+decrypted copies afterwards. Database/network/OS updates, storage encryption and audit logging
+remain operator responsibilities, and so do the retention of copies at S3 and SFTP destinations,
+which the app never deletes (set a lifecycle rule there). No production import, Docker run or TLS
+deployment has been performed here.
 
 ## Changing RR_SECRETS_KEY
 

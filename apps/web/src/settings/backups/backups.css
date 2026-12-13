@@ -1,0 +1,651 @@
+/*
+ * Configurações › Backup (settings/backups/): the destinations as buttons in one line, the settings
+ * card with the last backup's status, and the backups on this server in the settings table; a
+ * destination's settings and the key step in place of the tab ("← Voltar" on top, like Importar).
+ * Fluxo cards: visible edges and a soft shadow in light mode too. Colours from tokens.css only;
+ * green means configured and on, and each state is also said in words.
+ */
+.backups {
+  gap: var(--space-8);
+}
+
+.backups > .settings-section__header {
+  padding-right: 40px;
+}
+
+.backup-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.backup-section__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.backup-section__title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+/* ---------- The destinations ---------- */
+.backup-destinations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.backup-destination {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    'icon name'
+    'icon state';
+  align-items: center;
+  gap: var(--space-1) var(--space-5);
+  min-width: 168px;
+  padding: var(--space-5) var(--space-7) var(--space-5) var(--space-6);
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-card);
+  background: var(--color-panel);
+  box-shadow: var(--shadow-1);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.backup-destination:hover:not(:disabled) {
+  border-color: var(--color-edge-hover);
+  background: var(--color-hover);
+  box-shadow: var(--shadow-1-hover);
+}
+
+.backup-destination__icon {
+  grid-area: icon;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-md);
+  color: var(--color-text-soft);
+}
+
+.backup-destination__name {
+  grid-area: name;
+  font-weight: var(--weight-semibold);
+}
+
+.backup-destination__state {
+  grid-area: state;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.backup-destination__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-round);
+  background: var(--color-text-off);
+}
+
+/* Green: configured and on, it gets a copy of each backup. */
+.backup-destination[data-state='on'] {
+  border-color: color-mix(in srgb, var(--color-live) 55%, var(--color-column-edge));
+  background: color-mix(in srgb, var(--color-live) 8%, var(--color-panel));
+}
+
+.backup-destination[data-state='on'] .backup-destination__icon {
+  border-color: color-mix(in srgb, var(--color-live) 55%, var(--color-column-edge));
+  color: var(--color-live);
+}
+
+.backup-destination[data-state='on'] .backup-destination__dot {
+  background: var(--color-live);
+}
+
+.backup-destination[data-state='on'] .backup-destination__state {
+  color: var(--color-text-soft);
+}
+
+/* Google Drive: a later step. */
+.backup-destination:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+  box-shadow: none;
+}
+
+/* ---------- Cards ---------- */
+.backup-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  margin: 0;
+  padding: var(--space-7) var(--space-8);
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-card);
+  background: var(--color-panel);
+  box-shadow: var(--shadow-1);
+  min-width: 0;
+}
+
+/* Examples in the boxes ("ex.: us-east-1") must not read as saved values: the muted placeholder
+   colour every form uses (it keeps AA), and italic. */
+.backup-editor .input::placeholder {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.backup-hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+
+.backup-ok {
+  margin: 0;
+  color: var(--color-rich-green);
+  font-size: var(--text-md);
+}
+
+.backup-problems {
+  margin: 0;
+  padding-left: var(--space-8);
+}
+
+.backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+/* Buttons with an icon before their word (Gerar chave, Remover, Baixar o arquivo de novo). */
+.backup-card .button,
+.backup-screen__action .button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.backup-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.backup-check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+/* ---------- The settings ---------- */
+.backup-settings__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.backup-settings__row {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.backup-settings__label {
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.backup-settings__inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-7);
+}
+
+.backup-settings__schedule {
+  gap: var(--space-5) var(--space-8);
+}
+
+.backup-settings__key {
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-sm);
+  background: var(--color-subtle);
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
+
+.backup-settings__no-key {
+  color: var(--color-warning);
+  font-size: var(--text-md);
+}
+
+.backup-settings__time {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.backup-settings__word {
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+}
+
+.backup-settings__keep {
+  gap: var(--space-4);
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
+
+.backup-settings__count {
+  width: 64px;
+  text-align: center;
+}
+
+/* ---------- The last backup ---------- */
+.backup-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding-top: var(--space-7);
+  border-top: 1px solid var(--color-divider);
+}
+
+.backup-status__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.backup-status__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
+
+.backup-status__state,
+.backup-status__copy,
+.backup-list__copy,
+.backup-list__older-key {
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-column-edge);
+  border-radius: var(--radius-round);
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.backup-status__state[data-status='succeeded'] {
+  border-color: color-mix(in srgb, var(--color-live) 55%, var(--color-column-edge));
+  color: var(--color-rich-green);
+}
+
+.backup-status__state[data-status='failed'],
+.backup-status__copy[data-failed='true'],
+.backup-list__copy[data-failed='true'] {
+  border-color: color-mix(in srgb, var(--color-urgent) 55%, var(--color-column-edge));
+  color: var(--color-alert-text);
+}
+
+.backup-status__failure {
+  margin: 0;
+}
+
+ul.backup-status__failure {
+  padding-left: var(--space-8);
+}
+
+/* A backup waiting or running, on its own line above the last finished one. */
+.backup-status__going {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.backup-status__run {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+/* ---------- The backups on this server ---------- */
+.backup-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.backup-list__frame {
+  background: var(--color-panel);
+  box-shadow: var(--shadow-1);
+}
+
+.backup-list__table th:nth-child(1) {
+  width: 30%;
+}
+
+.backup-list__table th:nth-child(2) {
+  width: 12%;
+}
+
+.backup-list__table th:nth-child(3) {
+  width: 18%;
+}
+
+.backup-list__actions-heading {
+  width: 96px;
+}
+
+.backup-list__when {
+  margin-right: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.backup-list__copies {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.backup-list__no-copies {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.backup-list__older-key {
+  border-color: color-mix(in srgb, var(--color-warning) 55%, var(--color-column-edge));
+  color: var(--color-warning);
+}
+
+.backup-list__actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.backup-list__actions a.row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-soft);
+}
+
+.backup-list__empty {
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+
+/* ---------- A page in place of the tab ---------- */
+.backup-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-width: 760px;
+}
+
+.backup-screen__top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-right: 40px;
+}
+
+.backup-screen__back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-soft);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.backup-screen__back:hover {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.backup-screen__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.backup-screen__title {
+  margin: 0;
+  font-size: var(--text-heading);
+}
+
+.backup-screen__action {
+  margin-left: auto;
+}
+
+/* ---------- A destination's settings ---------- */
+.backup-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.backup-group__legend {
+  grid-column: 1 / -1;
+  float: left;
+  width: 100%;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+
+.backup-field--wide {
+  grid-column: 1 / -1;
+}
+
+.backup-field__key {
+  height: auto;
+  min-height: 88px;
+  padding-top: var(--space-4);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: var(--text-sm);
+  resize: vertical;
+}
+
+.backup-saved-secret {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.backup-fingerprint,
+.backup-key__code {
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
+
+.backup-test-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.backup-test-result p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- The key step ---------- */
+.backup-key__current {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.backup-key__current p {
+  margin: 0;
+}
+
+.backup-key__line {
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
+
+.backup-key__ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+}
+
+.backup-key__generated,
+.backup-key__paste {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-5);
+}
+
+.backup-key__paste {
+  align-items: stretch;
+}
+
+.backup-key__paste p {
+  margin: 0;
+}
+
+.backup-key__public {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.backup-key__input {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+/* The warning that the private key file is the only way to open a backup. */
+.backup-warning {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-7);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 55%, var(--color-column-edge));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-warning) 10%, var(--color-panel));
+}
+
+.backup-warning__title {
+  color: var(--color-warning);
+  font-size: var(--text-md);
+}
+
+.backup-warning__text {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
+
+/* ---------- Este servidor ---------- */
+.backup-server__space {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-9);
+  margin: 0;
+}
+
+.backup-server__space dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.backup-server__space dd {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text);
+  font-size: var(--text-heading);
+  font-weight: var(--weight-semibold);
+}
+
+@media (max-width: 760px) {
+  .backup-settings__row,
+  .backup-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/*
+ * A database restored or copied from another server (RestoredCopyNotice.tsx): backups are paused
+ * until the administrator turns them on here. A bordered warning box, as Automações' warnings,
+ * so it reads in light mode too.
+ */
+.backup-paused {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-warning) 6%, transparent);
+}
+
+.backup-paused > .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-warning);
+}
+
+.backup-paused__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.backup-paused__title,
+.backup-paused__text {
+  margin: 0;
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+.backup-paused__title {
+  font-weight: var(--weight-semibold);
+}

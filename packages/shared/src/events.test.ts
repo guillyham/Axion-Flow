@@ -137,6 +137,18 @@ test('the foundation catalogue has a payload schema for every event type', () =>
       'company.created',
       'company.updated',
       'company.email_settings_saved',
+      'backup.settings_saved',
+      'backup.destination_saved',
+      'backup.destination_removed',
+      'backup.requested',
+      'backup.started',
+      'backup.succeeded',
+      'backup.failed',
+      'backup.copy_succeeded',
+      'backup.copy_failed',
+      'backup.deleted',
+      'backup.downloaded',
+      'backup.installation_adopted',
       'error_group.updated',
       'custom_report.created',
       'custom_report.updated',
@@ -784,6 +796,42 @@ test('company.email_settings_saved says the password changed, and never carries 
     schema.safeParse({ ...firstSave, after: { ...firstSave.after, password: 'segredo' } }).success,
   ).toBe(false);
   expect(schema.safeParse({ ...firstSave, password: 'segredo' }).success).toBe(false);
+});
+
+test('backup.destination_saved says the secret changed, and never carries it', () => {
+  const schema = eventPayloads['backup.destination_saved'];
+  const saved = {
+    destinationId: newId(),
+    kind: 's3',
+    name: 'Arquivo na nuvem',
+    isNew: false,
+    before: { s3Bucket: 'backups-antigos' },
+    after: { s3Bucket: 'backups' },
+    secret: 'changed',
+  };
+
+  expect(schema.safeParse(saved).success).toBe(true);
+  expect(schema.safeParse({ ...saved, secret: 'chave-secreta' }).success).toBe(false);
+  expect(
+    schema.safeParse({ ...saved, after: { ...saved.after, secret: 'chave-secreta' } }).success,
+  ).toBe(false);
+  expect(schema.safeParse({ ...saved, secretEncrypted: 'v1.a.b.c' }).success).toBe(false);
+});
+
+test('a failed backup or copy is told by a code, never a raw error', () => {
+  const failed = { errorCode: 'authentication_failed', errorMessage: 'Login refused' };
+  const copyFailed = {
+    destinationId: newId(),
+    attemptCount: 3,
+    ...failed,
+    nextAttemptAt: null,
+  };
+
+  expect(eventPayloads['backup.failed'].safeParse(failed).success).toBe(true);
+  expect(eventPayloads['backup.copy_failed'].safeParse(copyFailed).success).toBe(true);
+  expect(
+    eventPayloads['backup.failed'].safeParse({ ...failed, errorCode: 'ECONNREFUSED' }).success,
+  ).toBe(false);
 });
 
 test('a user.updated from before 0038 with Cargo, Telefone, Data de nascimento or Na empresa desde still parses', () => {

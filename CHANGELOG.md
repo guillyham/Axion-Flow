@@ -7,6 +7,27 @@
 - Reports, attachment exports, API documentation and resumable Runrun.it import.
 - Sprint capacity, team specialities and assignment suggestions.
 - Initial public-source preparation, MIT license and community contribution guidance.
+- Configurações › Backup: the app makes its own encrypted backups. Administrators make the key pair
+  in the browser (keep `axion-flow-backup-key.txt` in the password manager: without it no backup
+  opens), choose days, hour and how many to keep, and add S3-compatible and SFTP destinations. The
+  worker writes one `axion-flow-backup-YYYY-MM-DD-HHmm.tar` (`-2`, `-3`… when two backups start in
+  the same minute; the time is the company's time zone) per backup to the new `rr-backups`
+  volume, copies it to each destination, e-mails the administrators when a backup or copy fails and
+  raises a **!** in the top bar when backups are not set up, overdue or failed. Browser session
+  only, administrators only; downloads are recorded in the activity log. A database restored or
+  copied to another server, or a backups folder made again or moved, pauses its backups until an
+  administrator presses **Ativar backups neste servidor** (`./install.sh backup` exits with 3
+  meanwhile), and an S3 upload never replaces an object. New variables
+  `RR_BACKUPS_DIR`, `RR_BACKUPS_ALLOW_LOCAL`, `RR_BACKUPS_PG_BIN_DIR` and `RR_APP_VERSION`;
+  migration `0023_backups.sql`; the worker image now carries the PostgreSQL 17 and 18 clients.
+  **Upgrading:** `./install.sh upgrade` backs up through the worker once the new version runs (the
+  first upgrade falls back to the old script if it is installed). Then open Configurações › Backup,
+  generate the key, set the destinations and press Fazer backup agora. `--backup-recipient` is
+  gone and `install.sh` no longer writes root's cron or script; an old
+  `/usr/local/sbin/axion-flow-backup` and `/etc/cron.d/axion-flow-backup` stay until you remove them
+  by hand
+  ([self-hosting.md](docs/self-hosting.md#moving-from-the-old-nightly-script)). Restoring:
+  [self-hosting.md](docs/self-hosting.md#restoring-a-backup).
 - Meu perfil › Preferências › **Fechar janelas ao clicar fora**: each person may have a click on the
   dimmed area around a window close it, as × or Esc does. Off by default; typed text that is not
   saved is never lost to it ([features.md](docs/features.md#closing-windows-with-a-click-outside)).

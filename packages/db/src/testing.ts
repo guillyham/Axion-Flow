@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Client } from 'pg';
+import { Client, escapeIdentifier, escapeLiteral } from 'pg';
 import { createDb, type Db } from './client.js';
 import { migrationsFolder, runMigrations } from './migrate.js';
 import { builtInProfileId, insertBuiltInProfiles } from './permission-profiles.js';
@@ -108,4 +108,49 @@ export async function createTestDb(): Promise<{ db: Db; url: string; drop(): Pro
       }
     },
   };
+}
+
+const deployFolder = new URL('../../../deploy/postgres/', import.meta.url);
+
+/**
+ * A deploy/postgres SQL file as the statements psql would run: comments dropped, `:"name"`
+ * replaced by a quoted identifier and `:'name'` by a quoted literal. Statements one at a time,
+ * because CREATE DATABASE cannot run inside the transaction of a multi-statement query.
+ */
+function deploySqlStatements(file: string, variables: Record<string, string>): string[] {
+  const script = readFileSync(new URL(file, deployFolder), 'utf8')
+    .split(/\r?\n/)
+    .filter((line) => !line.trimStart().startsWith('--'))
+    .join('\n')
+    .replace(/:"(\w+)"/g, (_, name: string) => escapeIdentifier(variableOf(variables, name)))
+    .replace(/:'(\w+)'/g, (_, name: string) => escapeLiteral(variableOf(variables, name)));
+  return script
+    .split(';')
+    .map((statement) => statement.trim())
+    .filter(Boolean);
+}
+
+function variableOf(variables: Record<string, string>, name: string): string {
+  const value = variables[name];
+  if (value === undefined) throw new Error(`psql variable ${name} is not set`);
+  return value;
+}
+
+/**
+ * Runs a deploy/postgres SQL file (create-roles.sql, database-privileges.sql,
+ * grant-runtime-role.sql) on the test server at `url`, with its psql variables, as the bundled
+ * PostgreSQL's first start and `db-grants` do.
+ */
+export async function runDeploySqlFile(
+  url: string,
+  file: string,
+  variables: Record<string, string>,
+): Promise<void> {
+  const connection = new Client({ connectionString: url });
+  await connection.connect();
+  try {
+    for (const statement of deploySqlStatements(file, variables)) await connection.query(statement);
+  } finally {
+    await connection.end();
+  }
 }

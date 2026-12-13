@@ -54,7 +54,7 @@ describe('settingsTabsFor', () => {
     ]);
   });
 
-  it('gives an administrator E-mail, Importar, the error registry and the activity log too, last', () => {
+  it('gives an administrator E-mail, Backup, Importar, the error registry and the activity log too, last', () => {
     expect(
       settingsTabsFor(me(permissionKeyList, { role: 'admin', isAdministrator: true })),
     ).toEqual([
@@ -69,6 +69,7 @@ describe('settingsTabsFor', () => {
       'profiles',
       'integrations',
       'email',
+      'backups',
       'imports',
       'errors',
       'activity',
@@ -77,6 +78,11 @@ describe('settingsTabsFor', () => {
 
   it('never gives E-mail to anyone but an admin, since it holds the SMTP login', () => {
     expect(settingsTabsFor(me(permissionKeyList, { role: 'manager' }))).not.toContain('email');
+  });
+
+  it('never gives Backup to anyone but an admin, since a backup is the whole company', () => {
+    expect(settingsTabsFor(me(permissionKeyList, { role: 'manager' }))).not.toContain('backups');
+    expect(settingsTabsFor(me(permissionKeyList, { role: 'admin' }))).not.toContain('backups');
   });
 
   it('never gives Importar to anyone but an admin, whatever their switches', () => {

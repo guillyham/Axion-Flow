@@ -150,7 +150,7 @@ Write it after the baseline, with a journal time later than the last entry
 (`migration-journal-order.regression.test.ts`). Until a release ships it, a table, enum or view a
 migration created is changed by editing that migration, not by another file
 (`migration-patches.regression.test.ts`; the release line is `LAST_RELEASED_MIGRATION` there,
-today `0019_imported_negative_time`, and moves to a release's last migration when the release
+today `0022_recent_tasks`, and moves to a release's last migration when the release
 ships). A database
 never runs a migration twice, so one that already applied the migration you edit would miss the
 change: `runMigrations` refuses it instead, naming the migration (`edited-migrations.ts`). Rebuild

@@ -151,6 +151,16 @@ const BROWSER_SESSION_ROUTES: readonly string[] = [
   'DELETE /api/v1/api-tokens/:id',
   'POST /api/v1/users/:id/temporary-password',
   'DELETE /api/v1/users/:id/sessions',
+  'GET /api/v1/company/backups',
+  'PUT /api/v1/company/backups/settings',
+  'POST /api/v1/company/backups/destinations',
+  'POST /api/v1/company/backups/destinations/test',
+  'PUT /api/v1/company/backups/destinations/:id',
+  'DELETE /api/v1/company/backups/destinations/:id',
+  'POST /api/v1/company/backups/runs',
+  'GET /api/v1/company/backups/runs/:id/download',
+  'DELETE /api/v1/company/backups/runs/:id',
+  'POST /api/v1/company/backups/installation',
 ];
 const SESSION_REQUIRED = {
   code: 'session_required',

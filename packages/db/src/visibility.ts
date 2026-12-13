@@ -603,7 +603,8 @@ export function visibleTeamIds(db: Queryable, actor: Actor): SQL {
 
 /**
  * Company administrators and the system, as a SQL boolean: for what shows how the system works
- * inside (the error registry) or holds its secrets (the e-mail gateway). No switch gives it.
+ * inside (the error registry) or holds its secrets (the e-mail gateway, backups). No switch gives
+ * it.
  */
 function adminOnlyScope(db: Queryable, actor: Actor): SQL {
   if (actor.kind === 'user') {
@@ -635,6 +636,15 @@ export function canSeeErrorRegistry(db: Queryable, actor: Actor): Promise<boolea
  * administrators only, since it holds the SMTP login. When not: 404.
  */
 export function canManageEmailSettings(db: Queryable, actor: Actor): Promise<boolean> {
+  return isTrue(db, adminOnlyScope(db, actor));
+}
+
+/**
+ * Whether the actor may see and change Configurações › Backup, download a backup or delete one:
+ * administrators only, with no switch to give it, since a backup is the whole company's data and
+ * its destinations hold secrets. When not: 404.
+ */
+export function canManageBackups(db: Queryable, actor: Actor): Promise<boolean> {
   return isTrue(db, adminOnlyScope(db, actor));
 }
 

@@ -5,6 +5,7 @@
 import { timerRefetchInterval } from './time/runningTime.js';
 import type {
   ActivityLogQuery,
+  BackupOverview,
   ErrorGroupStatus,
   OverviewList,
   ProjectFileQuery,
@@ -113,6 +114,7 @@ export const keys = {
   allJustificationReasons: ['justification-reasons', 'with-archived'] as const,
   permissionProfiles: ['permission-profiles'] as const,
   emailSettings: ['email-settings'] as const,
+  backups: ['backups'] as const,
   currentImport: ['imports', 'current'] as const,
   runrunitImportState: ['imports', 'runrunit'] as const,
   /** Configurações › Log de atividades: every page and filter under it. */
@@ -280,6 +282,22 @@ export const permissionProfilesQuery = queryOptions({
 export const emailSettingsQuery = queryOptions({
   queryKey: keys.emailSettings,
   queryFn: () => api.emailSettings(),
+});
+
+/**
+ * How often Configurações › Backup asks again: every 3 s while the newest backup waits or runs, so
+ * its status and the button follow it by themselves; not at all otherwise.
+ */
+export function backupOverviewRefetchMs(overview: BackupOverview | undefined): number | false {
+  const status = overview?.lastRun?.status;
+  return status === 'queued' || status === 'running' ? 3000 : false;
+}
+
+/** Configurações › Backup in one answer: settings, destinations, backups and the server's space. */
+export const backupOverviewQuery = queryOptions({
+  queryKey: keys.backups,
+  queryFn: () => api.backupOverview(),
+  refetchInterval: (query) => backupOverviewRefetchMs(query.state.data),
 });
 
 /** Configurações › Importar: the run going now, asked again every second while it goes. */

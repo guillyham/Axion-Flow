@@ -39,6 +39,7 @@ import { boardAutomationRoutes } from './routes/board-automations.js';
 import { columnRuleRoutes } from './routes/column-rules.js';
 import { clientRoutes } from './routes/clients.js';
 import { commentRoutes } from './routes/comments.js';
+import { backupsRoutes } from './routes/backups.js';
 import { emailSettingsRoutes } from './routes/email-settings.js';
 import { activityLogRoutes } from './routes/activity-log.js';
 import { importRoutes } from './routes/imports.js';
@@ -261,6 +262,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(errorReportRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(slowLoadRoutes, { ...routeDeps, lagLog, prefix: API_PREFIX });
   await app.register(emailSettingsRoutes, { ...routeDeps, prefix: API_PREFIX });
+  await app.register(backupsRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(activityLogRoutes, { ...routeDeps, prefix: API_PREFIX });
   // One import at a time in this process; closing the app stops the one going.
   const importRuns = new ImportRuns();

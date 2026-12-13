@@ -64,6 +64,11 @@ export const appErrorCodes = [
   'report_query_failed',
   'custom_report_sql_refused',
   'password_required',
+  'public_key_required',
+  'public_key_invalid',
+  'secret_required',
+  'destination_exists',
+  'backups_paused',
   'upload_quota_exceeded',
   'import_running',
   'import_not_running',
@@ -155,6 +160,14 @@ export type AppErrorCode = (typeof appErrorCodes)[number];
  * (SELECT INTO, FOR UPDATE, or a WITH part that changes data) or `has_parameters` (`$1`: the
  * filters supply the values)), password_required 422 (Configurações › E-mail: the gateway moves to
  * another host, port or Segurança and its saved password must be typed again for the new server),
+ * public_key_required 422 (Configurações › Backup: backups switched on, or Fazer backup agora, with
+ * no age public key saved to encrypt them with), public_key_invalid 422 (the age public key saved
+ * cannot be encrypted to: its checksum fails, as a mistyped letter makes it), secret_required 422 (a backup destination moves to
+ * another S3 endpoint or bucket, or another SFTP host, port or login, and its saved secret must be
+ * typed again for the new place), destination_exists 409 (a second backup destination of a kind
+ * the company has already: one S3 and one SFTP at most), backups_paused 409 (Fazer backup agora
+ * on a database restored or copied from another server: backups wait for "Ativar backups neste
+ * servidor", ruling R21),
  * upload_quota_exceeded 413 (the company's files would go over RR_UPLOAD_COMPANY_MAX_BYTES),
  * import_running 409 (Configurações › Importar: an import is running on this server already; one
  * at a time), import_not_running 409 (Parar with no import of the company running),
@@ -230,6 +243,11 @@ export const appErrorStatus = {
   report_query_failed: 422,
   custom_report_sql_refused: 422,
   password_required: 422,
+  public_key_required: 422,
+  public_key_invalid: 422,
+  secret_required: 422,
+  destination_exists: 409,
+  backups_paused: 409,
   upload_quota_exceeded: 413,
   import_running: 409,
   import_not_running: 409,
@@ -309,6 +327,11 @@ const defaultMessages: Record<AppErrorCode, string> = {
   report_query_failed: 'The database refused the report’s SQL',
   custom_report_sql_refused: 'A custom report is one SELECT query',
   password_required: 'Type the password again: the e-mail server changed',
+  public_key_required: 'Save an encryption key first: backups are encrypted with it',
+  public_key_invalid: 'This is not a valid age public key: check it was copied whole',
+  secret_required: 'Type the secret again: the destination changed',
+  destination_exists: 'The company has a destination of this kind already',
+  backups_paused: 'Backups are paused: this database came from another server',
   upload_quota_exceeded: 'The company has no room left for more files',
   import_running: 'An import is running on this server already',
   import_not_running: 'No import of the company is running',

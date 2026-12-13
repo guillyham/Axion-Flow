@@ -56,6 +56,30 @@ export type Config = {
    * public addresses, so the gateway settings cannot reach the server's own network.
    */
   smtpAllowPrivate: boolean;
+  /**
+   * RR_BACKUPS_DIR: folder for the backups kept on this server (Configurações › Backups);
+   * relative to the working directory unless absolute. Always age-encrypted files.
+   */
+  backupsDir: string;
+  /**
+   * RR_BACKUPS_ALLOW_LOCAL: whether a backup destination (SFTP, S3) may be on a loopback address,
+   * for local tests. Off by default, so the destination settings cannot reach the server itself.
+   * It changes nothing else: private network addresses (an office NAS) are always allowed, and
+   * link-local and cloud-metadata ones never (apps/api/src/backups/destination-address.ts).
+   */
+  backupsAllowLocal: boolean;
+  /**
+   * RR_BACKUPS_PG_BIN_DIR: folder holding pg_dump and pg_restore, for development outside Docker.
+   * Null when unset: the worker image's `/usr/lib/postgresql/<major>/bin` of the server's major,
+   * or the closest newer one (apps/api/src/backups/dump.ts).
+   */
+  backupsPgBinDir: string | null;
+  /**
+   * RR_APP_VERSION: the release or commit the image was built from (install.sh passes `git
+   * describe --always --dirty` to the build), for a backup's manifest. Null when unset: the root
+   * package.json's version is used.
+   */
+  appVersion: string | null;
   /** RR_UPLOADS_PER_HOUR: how many files one person may upload in an hour (default 60). */
   uploadsPerPersonPerHour: number;
   /**
@@ -188,6 +212,13 @@ const envSchema = z.object({
     .enum(['true', 'false'], { error: 'must be true or false' })
     .default('false')
     .transform((v) => v === 'true'),
+  RR_BACKUPS_DIR: z.string().default('.data/backups'),
+  RR_BACKUPS_ALLOW_LOCAL: z
+    .enum(['true', 'false'], { error: 'must be true or false' })
+    .default('false')
+    .transform((v) => v === 'true'),
+  RR_BACKUPS_PG_BIN_DIR: z.string().optional(),
+  RR_APP_VERSION: z.string().optional(),
   RR_UPLOADS_PER_HOUR: wholeNumber(1).default(60),
   RR_UPLOADS_COMPANY_MAX_MB: wholeNumber(0).default(20480),
 });
@@ -250,6 +281,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     reportReaderDatabaseUrl: e.REPORT_READER_DATABASE_URL ?? null,
     trustedProxies: e.TRUST_PROXY,
     smtpAllowPrivate: e.RR_SMTP_ALLOW_PRIVATE,
+    backupsDir: e.RR_BACKUPS_DIR,
+    backupsAllowLocal: e.RR_BACKUPS_ALLOW_LOCAL,
+    backupsPgBinDir: e.RR_BACKUPS_PG_BIN_DIR ?? null,
+    appVersion: e.RR_APP_VERSION ?? null,
     uploadsPerPersonPerHour: e.RR_UPLOADS_PER_HOUR,
     uploadsCompanyMaxBytes: e.RR_UPLOADS_COMPANY_MAX_MB * 1024 * 1024,
   };

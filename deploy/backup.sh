@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# RETIRED: backups are now set up in the app, under Configurações › Backup, and install.sh no
+# longer installs this script or its cron entry. The file stays only for installs that still run
+# a copy of it (an old /usr/local/sbin/axion-flow-backup): nothing here removes or changes those.
 # Nightly encrypted backup of Axion Flow with the bundled PostgreSQL
 # (docker-compose.bundled-postgres.yml): the database and the uploaded files (`rr-files`).
 # Each is piped straight into age, so nothing unencrypted touches the disk, and the server holds

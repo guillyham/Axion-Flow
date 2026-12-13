@@ -9,6 +9,14 @@ export const ciVarchar = customType<{ data: string; config: { length: number } }
 });
 export const ciText = customType<{ data: string }>({ dataType: () => 'text COLLATE rr_ci' });
 /**
+ * A list of words (`text[]`), compared as other text is. drizzle-kit prints this column in a
+ * generated migration as `text COLLATE rr_ci[]`, which PostgreSQL refuses: fix the generated SQL
+ * by hand to `text[] COLLATE rr_ci` (what the snapshot records), as 0023_backups.sql does.
+ */
+export const ciTextArray = customType<{ data: string[] }>({
+  dataType: () => 'text[] COLLATE rr_ci',
+});
+/**
  * Ids compare by their bytes ("C"): they are upper-case ULIDs, so rr_ci's folding buys nothing,
  * and hashing through ICU made every join and grouping on ids 3–6× slower (migration
  * 0012_ids_collate_c). An id in another case does not match; inputs upper-case ids (idInput).

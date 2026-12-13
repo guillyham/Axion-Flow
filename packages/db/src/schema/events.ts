@@ -1,5 +1,9 @@
 import { ciVarchar as varchar } from './columns.js';
-import { ACTIVITY_LOG_CHANGED_FIELDS, ACTIVITY_LOG_EVENT_TYPES } from '@rr/shared';
+import {
+  ACTIVITY_LOG_CHANGED_FIELDS,
+  ACTIVITY_LOG_EVENT_TYPES,
+  ACTIVITY_LOG_LEFT_OUT_VALUES,
+} from '@rr/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import { bigint, index, jsonb as json, pgTable } from 'drizzle-orm/pg-core';
 import { at, byteVarchar, ulid } from './columns.js';
@@ -35,18 +39,26 @@ function quotedList(words: readonly string[]): string {
 
 /**
  * The events Configurações › Log de atividades lists (packages/shared/src/activity-log.ts): the
- * types it lists, and of those it lists only when certain fields changed, the rows where one of
- * them did. Built from that module, so the list lives in one place; a change to the list changes
- * this text, and the migration test then asks for a migration rebuilding `events_activity_log_idx`.
- * A condition on `events`, the predicate of that index and repeated word for word by the query.
+ * types it lists; of those it lists only when certain fields changed, the rows where one of them
+ * did; and of those it lists except for some payload values, the rows without them. Built from
+ * that module, so the list lives in one place; a change to the list changes this text, and the
+ * migration test then asks for a migration rebuilding `events_activity_log_idx`. A condition on
+ * `events`, the predicate of that index and repeated word for word by the query.
  */
 function activityLogCondition(): SQL {
-  const always = ACTIVITY_LOG_EVENT_TYPES.filter((type) => !(type in ACTIVITY_LOG_CHANGED_FIELDS));
+  const always = ACTIVITY_LOG_EVENT_TYPES.filter(
+    (type) => !(type in ACTIVITY_LOG_CHANGED_FIELDS) && !(type in ACTIVITY_LOG_LEFT_OUT_VALUES),
+  );
   const someFieldsOnly = Object.entries(ACTIVITY_LOG_CHANGED_FIELDS).map(
     ([type, fields]) =>
       `(type = '${type}' AND (payload -> 'after') ?| ARRAY[${quotedList(fields ?? [])}])`,
   );
-  return sql.raw(`(type IN (${quotedList(always)}) OR ${someFieldsOnly.join(' OR ')})`);
+  const someValuesLeftOut = Object.entries(ACTIVITY_LOG_LEFT_OUT_VALUES).map(([type, leftOut]) => {
+    const value = `COALESCE(payload ->> '${leftOut!.field}', '')`;
+    return `(type = '${type}' AND ${value} NOT IN (${quotedList(leftOut!.values)}))`;
+  });
+  const conditions = [`type IN (${quotedList(always)})`, ...someFieldsOnly, ...someValuesLeftOut];
+  return sql.raw(`(${conditions.join(' OR ')})`);
 }
 
 export const isActivityLogEvent = activityLogCondition();

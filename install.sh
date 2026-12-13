@@ -9,7 +9,7 @@
 #
 #   ./install.sh                  install, or offer to upgrade when .env exists
 #   ./install.sh upgrade          backup, git pull, rebuild, migrate
-#   ./install.sh backup           the nightly encrypted backup, now
+#   ./install.sh backup           the in-app backup (Configurações › Backup), now
 #   ./install.sh --help           every option
 #
 # Messages are in Portuguese, like the app. It never overwrites .env and never installs Docker.
@@ -23,10 +23,12 @@ readonly MEMINFO=${AXION_FLOW_MEMINFO:-/proc/meminfo}
 readonly MIN_MEMORY_KB=$((3400 * 1024))
 readonly MIN_DISK_KB=$((10 * 1024 * 1024))
 readonly MIN_COMPOSE_VERSION=2.20
-readonly BACKUP_SCRIPT=/usr/local/sbin/axion-flow-backup
-readonly BACKUP_CRON=/etc/cron.d/axion-flow-backup
-readonly BACKUP_RECIPIENTS=/etc/axion-flow/backup-recipient.txt
-readonly BACKUP_FOLDER=/var/backups/axion-flow
+# The root script of installs that predate in-app backups. It is only ever run, never written,
+# replaced or removed here, and neither is its cron entry.
+# AXION_FLOW_OLD_BACKUP_SCRIPT is a hook for the tests only; installs always use the fixed path.
+readonly OLD_BACKUP_SCRIPT=${AXION_FLOW_OLD_BACKUP_SCRIPT:-/usr/local/sbin/axion-flow-backup}
+readonly BACKUP_CLI=src/backup-now.ts
+readonly WORKER_DIR=/app/apps/worker
 readonly API_WAIT_SECONDS=${AXION_FLOW_API_WAIT_SECONDS:-300}
 
 command_name=install
@@ -35,7 +37,6 @@ address=''
 own_proxy_url=''
 company='Minha empresa'
 with_secrets_key=true
-backup_recipient=''
 skip_backup=false
 assume_yes=false
 initial_admin_created=false
@@ -65,7 +66,7 @@ Uso: ./install.sh [install|upgrade|backup] [opções]
 
   install (padrão)  Instala o Axion Flow neste servidor: PostgreSQL, a aplicação e HTTPS.
   upgrade           Faz o backup, atualiza o código (git pull), reconstrói e migra.
-  backup            Roda o backup noturno criptografado agora.
+  backup            Roda agora o backup configurado em Configurações › Backup.
 
 Opções da instalação (nenhuma é obrigatória):
   --domain NOME             HTTPS com certificado Let's Encrypt para este domínio (ele precisa
@@ -77,8 +78,6 @@ Opções da instalação (nenhuma é obrigatória):
   --company NOME            Nome da empresa (padrão: "Minha empresa"; muda depois no sistema).
   --no-secrets-key          Sem RR_SECRETS_KEY: sem e-mail, credenciais de API/bots e webhooks
                             (dá para incluir depois).
-  --backup-recipient AGE    Instala o backup noturno criptografado para esta chave pública age
-                            (age1...). A chave privada fica fora do servidor.
 Opções da atualização:
   --skip-backup             Atualiza sem fazer o backup antes.
   --yes                     Responde sim às perguntas (para rodar sem terminal).
@@ -102,7 +101,9 @@ parse_arguments() {
       --own-proxy) own_proxy_url=${2:?--own-proxy precisa de um endereço https://}; shift 2 ;;
       --company) company=${2:?--company precisa de um nome}; shift 2 ;;
       --no-secrets-key) with_secrets_key=false; shift ;;
-      --backup-recipient) backup_recipient=${2:?--backup-recipient precisa da chave age1...}; shift 2 ;;
+      --backup-recipient)
+        fail '--backup-recipient não existe mais: os backups agora são configurados no sistema,
+  em Configurações › Backup (a chave de criptografia, o destino e o horário).' ;;
       --skip-backup) skip_backup=true; shift ;;
       --yes | -y) assume_yes=true; shift ;;
       -h | --help) usage; exit 0 ;;
@@ -120,9 +121,6 @@ parse_arguments() {
   fi
   if [ -n "$address" ] && ! [[ $address =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
     fail "--address precisa de um IPv4, como 192.168.1.10: $address"
-  fi
-  if [ -n "$backup_recipient" ] && ! [[ $backup_recipient =~ ^age1[a-z0-9]{50,}$ ]]; then
-    fail '--backup-recipient precisa de uma chave pública age (age1...)'
   fi
 }
 
@@ -294,7 +292,8 @@ Para ver o motivo, veja os registros da parte que falhou:
   docker compose logs db-grants   as permissões do usuário da aplicação
   docker compose logs api         a API
   docker compose logs caddy       o HTTPS (domínio, portas 80 e 443)
-Depois de corrigir, rode ./install.sh de novo: ele continua de onde parou.
+Depois de corrigir, rode ./install.sh de novo (sem terminal: ./install.sh --yes): ele continua
+de onde parou.
 HELP
   exit 1
 }
@@ -304,8 +303,12 @@ HELP
 # One image at a time: a single `compose build` builds them all at once, and on a 4 GB server
 # bundling the web app beside two package installs ran it out of memory (2026-12-07). migrate
 # builds rr-api, the image the api service runs.
+# The worker records the version in each backup's manifest (RR_APP_VERSION, ruling R23): the
+# commit this folder is at, or none outside a git clone (the root package.json's then).
 build_images() {
   step 'Baixando e construindo as imagens (na primeira vez leva alguns minutos)'
+  RR_APP_VERSION=$(git -C "$APP_DIR" describe --always --dirty 2>/dev/null || true)
+  export RR_APP_VERSION
   compose pull --ignore-buildable || explain_start_failure
   local service
   for service in migrate worker web; do
@@ -364,36 +367,115 @@ as_root() {
   if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi
 }
 
-install_backup() {
-  step 'Instalando o backup noturno'
-  if ! command -v age >/dev/null 2>&1; then
-    say 'Aviso: o backup noturno precisa do age (sudo apt install age). Instale e rode:' >&2
-    say "  ./install.sh upgrade --skip-backup --backup-recipient $backup_recipient" >&2
+# Runs the in-app backup in the worker and waits for it. Sets backup_status:
+#   0 done, 1 failed, 2 not configured yet, 3 the running worker has no in-app backup (an old
+#   version, before this update), 4 the worker cannot be reached (stopped, restarting), 5 backups
+#   are paused: the database or the backups folder came from elsewhere (ruling R21; backup-now.ts
+#   exits 3 for it, mapped here so it is not taken for an old worker).
+# The probe prints present/absent, so a worker that is down is not mistaken for an old one.
+backup_status=0
+run_app_backup() {
+  local probe
+  backup_status=0
+  if ! probe=$(compose exec -T --workdir "$WORKER_DIR" worker sh -c \
+    "test -f $BACKUP_CLI && echo present || echo absent" 2>/dev/null); then
+    backup_status=4
     return 0
   fi
-  as_root install -d -m 700 /etc/axion-flow "$BACKUP_FOLDER"
-  printf '%s\n' "$backup_recipient" | as_root tee "$BACKUP_RECIPIENTS" >/dev/null
-  as_root install -m 700 -o root -g root "$APP_DIR/deploy/backup.sh" "$BACKUP_SCRIPT"
-  printf 'AXION_FLOW_DIR=%s\n30 2 * * * root %s >>/var/log/axion-flow-backup.log 2>&1\n' \
-    "$APP_DIR" "$BACKUP_SCRIPT" | as_root tee "$BACKUP_CRON" >/dev/null
-  say "Backup noturno instalado (2h30, em $BACKUP_FOLDER, criptografado)."
-  say 'A chave privada age NÃO fica neste servidor: guarde-a no gerenciador de senhas da'
-  say 'empresa, separada do .env. Sem ela nenhum backup pode ser restaurado.'
+  if [ "$probe" != present ]; then
+    backup_status=3
+    return 0
+  fi
+  say 'Fazendo o backup...'
+  compose exec -T --workdir "$WORKER_DIR" worker node --import tsx "$BACKUP_CLI" || backup_status=$?
+  if [ "$backup_status" = 3 ]; then backup_status=5; fi
 }
 
-# After an update, the installed copy follows deploy/backup.sh.
-refresh_backup_script() {
-  if [ -f "$BACKUP_SCRIPT" ] && ! as_root cmp -s "$APP_DIR/deploy/backup.sh" "$BACKUP_SCRIPT"; then
-    as_root install -m 700 -o root -g root "$APP_DIR/deploy/backup.sh" "$BACKUP_SCRIPT"
-    say 'Script de backup atualizado.'
+say_backup_failed() {
+  say 'O backup falhou (veja a mensagem acima e Configurações › Backup).' >&2
+}
+
+say_backups_paused() {
+  say 'Os backups estão pausados: o banco ou a pasta de backups veio de outro lugar (uma cópia'
+  say 'restaurada, ou a pasta foi recriada). Confira os destinos e aperte Ativar backups neste'
+  say 'servidor em Configurações › Backup.'
+}
+
+say_backup_not_configured() {
+  say 'Os backups ainda não estão configurados: o administrador define a chave de criptografia'
+  say 'e o destino em Configurações › Backup.'
+}
+
+backup_command() {
+  run_app_backup
+  case "$backup_status" in
+    0) say 'Backup concluído.' ;;
+    2)
+      say_backup_not_configured >&2
+      exit 2
+      ;;
+    3) fail 'o Axion Flow em execução ainda não tem o backup do sistema. Rode ./install.sh upgrade.' ;;
+    4) fail 'o container worker não está rodando; não dá para fazer o backup. Veja: docker compose ps' ;;
+    5)
+      say_backups_paused >&2
+      exit 3
+      ;;
+    *)
+      say_backup_failed
+      exit 1
+      ;;
+  esac
+}
+
+# Without the in-app backup (not configured, or a worker too old to have it): an old installed
+# script when there is one (as before), else ask.
+back_up_without_app_backup() {
+  if [ -f "$OLD_BACKUP_SCRIPT" ]; then
+    say "Usando o backup antigo ($OLD_BACKUP_SCRIPT)."
+    as_root "$OLD_BACKUP_SCRIPT" ||
+      fail "o backup antigo ($OLD_BACKUP_SCRIPT) falhou; nada foi alterado."
+  elif ! confirm 'Atualizar sem backup?'; then
+    fail 'nada foi alterado. Configure o backup em Configurações › Backup ou use --skip-backup.'
   fi
 }
 
-run_backup() {
-  [ -f "$BACKUP_SCRIPT" ] || fail "o backup noturno não está instalado ($BACKUP_SCRIPT).
-  Instale com: ./install.sh upgrade --skip-backup --backup-recipient age1..."
-  say 'Fazendo o backup...'
-  as_root "$BACKUP_SCRIPT"
+# Before an update. Stops the update when the backup failed; when backups are not configured,
+# falls back to an old installed script or asks. A worker that is not running stops `upgrade`
+# (it may have data and no backup), but not `install` over an existing folder (ruling R22): after
+# a first start that failed it never ran, so there is nothing of its own to back up.
+backup_before_upgrade() {
+  if [ "$skip_backup" = true ]; then
+    say 'Sem backup (--skip-backup).'
+    return 0
+  fi
+  run_app_backup
+  case "$backup_status" in
+    0) say 'Backup concluído.' ;;
+    2)
+      say_backup_not_configured
+      back_up_without_app_backup
+      ;;
+    3)
+      say 'A versão em execução ainda não tem o backup do sistema.'
+      back_up_without_app_backup
+      ;;
+    4)
+      if [ "$command_name" != install ]; then
+        fail 'o container worker não está rodando; sem ele não há backup, e nada foi alterado.
+  Veja: docker compose ps (corrija o worker, ou use --skip-backup).'
+      fi
+      say 'O container worker não está rodando: sem ele não há o backup do sistema.'
+      back_up_without_app_backup
+      ;;
+    5)
+      say_backups_paused
+      back_up_without_app_backup
+      ;;
+    *)
+      say_backup_failed
+      fail 'nada foi alterado: a atualização só segue com o backup feito. Corrija o backup ou use --skip-backup.'
+      ;;
+  esac
 }
 
 # --- Summary ------------------------------------------------------------------------------------
@@ -425,11 +507,8 @@ print_summary() {
   say ''
   say "Configuração e segredos: $ENV_FILE (guarde uma cópia no gerenciador de senhas)."
   say 'Atualizar:  ./install.sh upgrade'
-  if [ -f "$BACKUP_SCRIPT" ]; then
-    say "Backup:     ./install.sh backup   (todas as noites às 2h30, em $BACKUP_FOLDER)"
-  else
-    say 'Backup:     ./install.sh upgrade --skip-backup --backup-recipient age1...  (instala o noturno)'
-  fi
+  say 'Backup:     configure em Configurações › Backup (o "!" no topo lembra o administrador);'
+  say '            ./install.sh backup faz um agora.'
   say 'Restaurar:  docs/self-hosting.md, seção "Restore"'
 }
 
@@ -445,7 +524,6 @@ install_command() {
     fail 'nada foi alterado. Para atualizar: ./install.sh upgrade'
   fi
   step_total=5
-  [ -n "$backup_recipient" ] && step_total=6
   step 'Verificando o servidor (Docker, memória, disco)'
   check_docker
   check_resources
@@ -455,24 +533,16 @@ install_command() {
   build_images
   start_and_wait
   create_initial_admin
-  if [ -n "$backup_recipient" ]; then install_backup; fi
   print_summary
 }
 
 upgrade_command() {
   [ -f "$ENV_FILE" ] || fail 'o Axion Flow não está instalado aqui (falta .env). Rode ./install.sh'
   step_total=6
-  [ -n "$backup_recipient" ] && step_total=7
   step 'Verificando o Docker'
   check_docker
   step 'Backup antes de atualizar'
-  if [ "$skip_backup" = true ]; then
-    say 'Sem backup (--skip-backup).'
-  elif [ -f "$BACKUP_SCRIPT" ]; then
-    run_backup
-  elif ! confirm 'Não há backup noturno instalado. Atualizar mesmo assim, sem backup?'; then
-    fail 'nada foi alterado. Instale o backup (--backup-recipient) ou use --skip-backup.'
-  fi
+  backup_before_upgrade
   step 'Atualizando o código'
   if [ -d "$APP_DIR/.git" ]; then
     git -C "$APP_DIR" pull --ff-only
@@ -482,10 +552,9 @@ upgrade_command() {
   build_images
   start_and_wait
   create_initial_admin
-  if [ -n "$backup_recipient" ]; then
-    install_backup
-  else
-    refresh_backup_script
+  if [ -f "$OLD_BACKUP_SCRIPT" ]; then
+    say "O backup antigo ($OLD_BACKUP_SCRIPT e sua entrada no cron) continua como estava."
+    say 'Ele pode ser removido, por você, quando os backups em Configurações › Backup funcionarem.'
   fi
   print_summary
 }
@@ -495,7 +564,7 @@ main() {
   case "$command_name" in
     install) install_command ;;
     upgrade) upgrade_command ;;
-    backup) run_backup ;;
+    backup) backup_command ;;
   esac
 }
 
