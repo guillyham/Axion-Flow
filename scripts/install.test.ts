@@ -33,7 +33,10 @@ case "$1" in
       ps) case "$*" in *Health*) echo healthy ;; *) echo 'SERVICE  STATE' ;; esac ;;
       exec)
         case "$*" in
-          *"test -f"*) exit "\${FAKE_BACKUP_CLI_MISSING:-0}" ;;
+          *"test -f"*)
+            [ "\${FAKE_WORKER_DOWN:-}" = 1 ] && { echo 'service "worker" is not running' >&2; exit 1; }
+            [ "\${FAKE_BACKUP_CLI_MISSING:-0}" = 0 ] && echo present || echo absent
+            exit 0 ;;
           *backup-now*) echo 'fake backup-now ran'; exit "\${FAKE_BACKUP_EXIT:-0}" ;;
         esac
         printf '%s\\n' "\${FAKE_INITIAL_ADMIN:-Created the company and its administrator admin.}" ;;
@@ -349,6 +352,36 @@ describe.skipIf(!hasBash)('install.sh', () => {
     expect(oldScriptRan()).toBe(true);
   });
 
+  test('upgrade stops when the worker is down, even with --yes, and never takes it for an old one', () => {
+    install(['--address', '192.0.2.10']);
+    writeFileSync(log, '');
+    putOldScriptInPlace();
+    const run = install(['upgrade', '--yes'], { FAKE_WORKER_DOWN: '1' });
+
+    expect(run.code).toBe(1);
+    expect(run.output).toContain('worker não está rodando');
+    expect(run.dockerCalls.some((call) => / (build|up) /.test(call))).toBe(false);
+    expect(oldScriptRan()).toBe(false);
+  });
+
+  test('backup says the worker is down, not that it is old', () => {
+    install(['--address', '192.0.2.10']);
+    const run = install(['backup'], { FAKE_WORKER_DOWN: '1' });
+    expect(run.code).toBe(1);
+    expect(run.output).toContain('worker não está rodando');
+    expect(run.output).not.toContain('./install.sh upgrade');
+  });
+
+  test('a failing old script stops the upgrade with a message', () => {
+    install(['--address', '192.0.2.10']);
+    writeFileSync(oldScript, '#!/usr/bin/env bash\nexit 7\n', { mode: 0o755 });
+    writeFileSync(log, '');
+    const run = install(['upgrade'], { FAKE_BACKUP_EXIT: '2' });
+    expect(run.code).toBe(1);
+    expect(run.output).toContain('falhou');
+    expect(run.dockerCalls.some((call) => / (build|up) /.test(call))).toBe(false);
+  });
+
   test('upgrade never removes or rewrites an old installed script or its cron entry', () => {
     install(['--address', '192.0.2.10']);
     putOldScriptInPlace();
@@ -398,6 +431,8 @@ describe.skipIf(!hasBash)('install.sh', () => {
 
     // And nothing new runs by itself: no cron entry, systemd unit or timer is ever created.
     const text = readFileSync(installer, 'utf8');
+    expect(text).not.toContain('axion-backups');
+    expect(text).not.toMatch(/\b(mv|cp|ln|install)\b[^\n]*(sbin|cron)/);
     expect(text).not.toMatch(/crontab|systemctl|\.timer|\.service|\/etc\/systemd/);
   });
 

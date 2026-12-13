@@ -25,6 +25,7 @@ readonly MIN_DISK_KB=$((10 * 1024 * 1024))
 readonly MIN_COMPOSE_VERSION=2.20
 # The root script of installs that predate in-app backups. It is only ever run, never written,
 # replaced or removed here, and neither is its cron entry.
+# AXION_FLOW_OLD_BACKUP_SCRIPT is a hook for the tests only; installs always use the fixed path.
 readonly OLD_BACKUP_SCRIPT=${AXION_FLOW_OLD_BACKUP_SCRIPT:-/usr/local/sbin/axion-flow-backup}
 readonly BACKUP_CLI=src/backup-now.ts
 readonly WORKER_DIR=/app/apps/worker
@@ -363,11 +364,18 @@ as_root() {
 
 # Runs the in-app backup in the worker and waits for it. Sets backup_status:
 #   0 done, 1 failed, 2 not configured yet, 3 the running worker has no in-app backup (an old
-#   version, before this update), anything else is a failure to reach the worker.
+#   version, before this update), 4 the worker cannot be reached (stopped, restarting).
+# The probe prints present/absent, so a worker that is down is not mistaken for an old one.
 backup_status=0
 run_app_backup() {
+  local probe
   backup_status=0
-  if ! compose exec -T --workdir "$WORKER_DIR" worker test -f "$BACKUP_CLI" >/dev/null 2>&1; then
+  if ! probe=$(compose exec -T --workdir "$WORKER_DIR" worker sh -c \
+    "test -f $BACKUP_CLI && echo present || echo absent" 2>/dev/null); then
+    backup_status=4
+    return 0
+  fi
+  if [ "$probe" != present ]; then
     backup_status=3
     return 0
   fi
@@ -393,6 +401,7 @@ backup_command() {
       exit 2
       ;;
     3) fail 'o Axion Flow em execução ainda não tem o backup do sistema. Rode ./install.sh upgrade.' ;;
+    4) fail 'o container worker não está rodando; não dá para fazer o backup. Veja: docker compose ps' ;;
     *)
       say_backup_failed
       exit 1
@@ -418,11 +427,14 @@ backup_before_upgrade() {
       fi
       if [ -f "$OLD_BACKUP_SCRIPT" ]; then
         say "Usando o backup antigo ($OLD_BACKUP_SCRIPT)."
-        as_root "$OLD_BACKUP_SCRIPT"
+        as_root "$OLD_BACKUP_SCRIPT" ||
+          fail "o backup antigo ($OLD_BACKUP_SCRIPT) falhou; nada foi alterado."
       elif ! confirm 'Atualizar sem backup?'; then
         fail 'nada foi alterado. Configure o backup em Configurações › Backup ou use --skip-backup.'
       fi
       ;;
+    4) fail 'o container worker não está rodando; sem ele não há backup, e nada foi alterado.
+  Veja: docker compose ps (corrija o worker, ou use --skip-backup).' ;;
     *)
       say_backup_failed
       fail 'nada foi alterado: a atualização só segue com o backup feito. Corrija o backup ou use --skip-backup.'

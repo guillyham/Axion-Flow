@@ -48,6 +48,7 @@ WORKDIR /app
 # B97B 0AFC AA1A 47F0 44F2  44A0 7FCC 7D46 ACCC 4CF8. util-linux brings ionice, coreutils nice.
 # Both are already in this base image; they are named so a smaller base cannot drop them unseen.
 RUN set -eux; \
+    export GNUPGHOME="$(mktemp -d)"; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates curl gnupg; \
     curl --fail --silent --show-error --location --output /tmp/pgdg.asc \
@@ -60,7 +61,7 @@ RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends coreutils util-linux postgresql-client-17 postgresql-client-18; \
     apt-get purge -y --auto-remove curl gnupg; \
-    rm -rf /var/lib/apt/lists/* /tmp/pgdg.asc
+    rm -rf /var/lib/apt/lists/* /tmp/pgdg.asc "$GNUPGHOME"
 # A missing tool must fail the build: without ionice the backup would quietly run at normal priority.
 RUN command -v nice && command -v ionice \
     && /usr/lib/postgresql/17/bin/pg_dump --version \
