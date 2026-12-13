@@ -647,6 +647,57 @@ describe('copying a backup to a destination', () => {
     expect((await copiesOf(runId))[0]!.status).toBe('pending');
   });
 
+  test('an attempt that did not count (the worker stopped) keeps the attempts as they were', async () => {
+    const { company, destinationId, runId } = await backupWaitingForCopy();
+    const interrupted = {
+      status: 'failed',
+      errorCode: 'interrupted',
+      errorMessage: 'The worker stopped during the copy',
+    } as const;
+
+    await runAs(db, company.system, finishBackupCopy, {
+      runId,
+      destinationId,
+      outcome: interrupted,
+      nextAttemptAt: NOW,
+      countsAsAttempt: false,
+    });
+
+    expect(await copiesOf(runId)).toEqual([
+      expect.objectContaining({
+        status: 'pending',
+        attemptCount: 0,
+        nextAttemptAt: NOW,
+        errorCode: 'interrupted',
+      }),
+    ]);
+    const [event] = await eventsOf(db, company.companyId, 'backup.copy_failed');
+    expect(event!.payload).toMatchObject({ attemptCount: 0, errorCode: 'interrupted' });
+  });
+
+  test('a copy given up without an attempt (its destination switched off) keeps its attempts', async () => {
+    const { company, destinationId, runId } = await backupWaitingForCopy();
+
+    await runAs(db, company.system, finishBackupCopy, {
+      runId,
+      destinationId,
+      outcome: {
+        status: 'failed',
+        errorCode: 'destination_disabled',
+        errorMessage: 'The destination was switched off',
+      },
+      countsAsAttempt: false,
+    });
+
+    expect(await copiesOf(runId)).toEqual([
+      expect.objectContaining({
+        status: 'failed',
+        attemptCount: 0,
+        errorCode: 'destination_disabled',
+      }),
+    ]);
+  });
+
   test('a copy given up already is left as it is', async () => {
     const { company, destinationId, runId } = await backupWaitingForCopy();
     await runAs(db, company.system, finishBackupCopy, { runId, destinationId, outcome: timeout });

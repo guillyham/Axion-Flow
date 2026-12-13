@@ -111,6 +111,7 @@ test('a worker that never finishes it gives up after the time allowed: exit 1', 
 
   expect(exitCode).toBe(1);
   expect(printed.join('\n')).toMatch(/não terminou/);
+  expect(printed.join('\n')).toMatch(/continua na fila/);
 });
 
 test('a database with a second company refuses: exit 1 with multiple_companies', async () => {

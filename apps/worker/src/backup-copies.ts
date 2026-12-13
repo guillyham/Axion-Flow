@@ -5,7 +5,10 @@
 //
 // A copy's attempt is held for the worker making it (`claimBackupCopy`), so two workers never
 // upload the same file at once. A backup deleted meanwhile (Excluir, or Manter) has its copies
-// given up by that command: the attempt in flight then ends quietly, with no alert.
+// given up by that command: the attempt in flight then ends quietly, with no alert. A destination
+// switched off after the backup gives up its waiting copies too (`destination_disabled`, ruling
+// R18), also with no alert: someone chose it. A worker stopped mid-copy does not use up an attempt
+// (`interrupted`): the copy is due again at once, so a restart never gives a copy up.
 import { join } from 'node:path';
 import { backupCopies, backupDestinations, backupRuns } from '@rr/db';
 import { BACKUP_ERROR_MESSAGE_MAX } from '@rr/shared';
@@ -73,13 +76,18 @@ async function attemptCopy(work: BackupWork, companyId: string, key: CopyKey): P
     );
   // A destination removed meanwhile took its copy along.
   if (!run?.fileName || !destination) return;
+  if (!destination.isEnabled) {
+    await giveUpForSwitchedOffDestination(work, companyId, key);
+    return;
+  }
 
   const outcome = await upload(work, destination, run.fileName);
-  const wait = outcome.status === 'failed' ? COPY_RETRY_WAITS_MS[held.attemptCount] : undefined;
+  const wasStopped = outcome.status === 'failed' && outcome.errorCode === 'interrupted';
   const finished = await runAsSystem(work, companyId, finishBackupCopy, {
     ...key,
     outcome,
-    ...(wait === undefined ? {} : { nextAttemptAt: new Date(work.now().getTime() + wait) }),
+    ...nextAttemptOf(work, outcome, held.attemptCount, wasStopped),
+    ...(wasStopped ? { countsAsAttempt: false } : {}),
   });
   // Given up meanwhile (its backup was deleted): this attempt ends quietly.
   if (finished === null) return;
@@ -96,6 +104,39 @@ async function attemptCopy(work: BackupWork, companyId: string, key: CopyKey): P
     work.logger.error('backup copy given up', { ...fields, errorCode: finished.errorCode });
     await alertQuietly(work, companyId, { kind: 'copy_failed', run, destination, copy: finished });
   }
+}
+
+/**
+ * When a failed attempt is followed by another: after the retry wait for the attempts made so
+ * far, at once when the worker stopped (that was no attempt), never after the last.
+ */
+function nextAttemptOf(
+  work: BackupWork,
+  outcome: BackupCopyOutcome,
+  attemptsBefore: number,
+  wasStopped: boolean,
+): { nextAttemptAt?: Date } {
+  if (outcome.status === 'succeeded') return {};
+  if (wasStopped) return { nextAttemptAt: work.now() };
+  const wait = COPY_RETRY_WAITS_MS[attemptsBefore];
+  return wait === undefined ? {} : { nextAttemptAt: new Date(work.now().getTime() + wait) };
+}
+
+async function giveUpForSwitchedOffDestination(
+  work: BackupWork,
+  companyId: string,
+  key: CopyKey,
+): Promise<void> {
+  const finished = await runAsSystem(work, companyId, finishBackupCopy, {
+    ...key,
+    outcome: {
+      status: 'failed',
+      errorCode: 'destination_disabled',
+      errorMessage: 'The destination was switched off before the backup was copied',
+    },
+    countsAsAttempt: false,
+  });
+  if (finished) work.logger.info('backup copy given up: its destination is switched off', key);
 }
 
 async function upload(

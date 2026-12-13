@@ -54,6 +54,7 @@ const ERROR_MEANINGS: Record<BackupErrorCode, string> = {
   interrupted: 'O worker parou durante o backup.',
   public_key_required: 'A chave de criptografia foi removida antes de o backup começar.',
   backup_deleted: 'O backup foi excluído antes de ser copiado.',
+  destination_disabled: 'O destino foi desligado antes de o backup ser copiado.',
   secret_unreadable:
     'A senha ou chave salva do destino não pode ser lida (a RR_SECRETS_KEY do servidor mudou).',
   address_not_allowed:

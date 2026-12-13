@@ -3,6 +3,7 @@
 // keeps only the newest ones and removes deleted files. Here pg_dump is a fake runner, the
 // destinations are fake clients, the clock is the test's and the free space is told; the real
 // pg_dump is apps/api/src/backups/round-trip.test.ts.
+import { existsSync } from 'node:fs';
 import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -11,6 +12,7 @@ import { backupCopies, backupRuns, companies, companyBackupSettings } from '@rr/
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
 import { newId } from '@rr/shared';
 import { asc, eq } from 'drizzle-orm';
+import type { Db } from '@rr/db';
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { BackupError } from '@rr/api/src/backups/backup-error.js';
 import type { DumpRunner } from '@rr/api/src/backups/dump.js';
@@ -98,13 +100,17 @@ function slowDump(chunks: number, pauseMs: number): DumpRunner {
 
 /** Destination clients whose uploads go through `upload` (default: every one succeeds). */
 function fakeClients(
-  upload: (fileName: string, destinationId: string) => Promise<void> = async () => {},
+  upload: (
+    fileName: string,
+    destinationId: string,
+    signal: AbortSignal,
+  ) => Promise<void> = async () => {},
 ): BackupLoopOptions['clientFor'] {
   return (row) =>
     ({
-      async upload(_filePath, fileName) {
+      async upload(_filePath, fileName, signal) {
         uploads.push({ fileName, destinationId: row.id });
-        await upload(fileName, row.id);
+        await upload(fileName, row.id, signal);
       },
       async test() {
         return {};
@@ -158,6 +164,38 @@ async function saveSettings(changes: Partial<typeof dailySchedule> = {}) {
     { ...dailySchedule, publicKey, ...changes },
     clock,
   );
+}
+
+async function switchOff(destinationId: string) {
+  await runAs(
+    t.db,
+    company.admin,
+    saveBackupDestination,
+    {
+      mode: 'update',
+      id: destinationId,
+      settings: { ...s3Settings, isEnabled: false },
+      secret: { kind: 'keep' },
+    },
+    clock,
+  );
+}
+
+/**
+ * The database, except that once today's backup file is in the folder its next `failures`
+ * transactions fail, as when the database goes away just as the backup is to be recorded.
+ */
+function databaseGoneOnceTheFileIsWritten(failures: number): Db {
+  let left = failures;
+  return new Proxy(t.db, {
+    get(target, key, receiver) {
+      if (key === 'transaction' && left > 0 && existsSync(join(backups.path, TODAYS_FILE))) {
+        left -= 1;
+        return () => Promise.reject(new Error('database gone'));
+      }
+      return Reflect.get(target, key, receiver);
+    },
+  });
 }
 
 async function addS3Destination(): Promise<string> {
@@ -451,6 +489,28 @@ describe('a worker that stops', () => {
     expect(await filesInBackupsFolder()).toEqual([]);
   });
 
+  test('a backup that cannot be recorded leaves no file behind, however good it was', async () => {
+    await saveSettings();
+    const gone = databaseGoneOnceTheFileIsWritten(Infinity);
+
+    const attempt = pass({ db: gone, finishRetryWaitsMs: [1, 1] });
+
+    await expect(attempt).rejects.toThrow('database gone');
+    expect(await filesInBackupsFolder()).toEqual([]);
+    // Still running: its lease runs out and the next pass marks it interrupted.
+    expect((await runs())[0]).toMatchObject({ status: 'running' });
+  });
+
+  test('recording a backup is tried again when the database comes back at once', async () => {
+    await saveSettings();
+    const blip = databaseGoneOnceTheFileIsWritten(1);
+
+    await pass({ db: blip, finishRetryWaitsMs: [1, 1] });
+
+    expect((await runs())[0]).toMatchObject({ status: 'succeeded', fileName: TODAYS_FILE });
+    expect(await filesInBackupsFolder()).toEqual([TODAYS_FILE]);
+  });
+
   test('the lease is renewed while a long backup goes', async () => {
     await saveSettings();
     const stop = new AbortController();
@@ -558,6 +618,56 @@ describe('copies to the destinations', () => {
     ]);
     // The backup itself stays good on the server.
     expect(await filesInBackupsFolder()).toEqual([TODAYS_FILE]);
+  });
+
+  test('a copy whose destination was switched off meanwhile is given up, with no alert (R18)', async () => {
+    await saveSettings();
+    const destinationId = await addS3Destination();
+    const clientFor = fakeClients(async () => {
+      throw unreachable();
+    });
+    await pass({ clientFor });
+
+    await switchOff(destinationId);
+    clock = new Date(clock.getTime() + MINUTE);
+    await pass({ clientFor });
+
+    expect(uploads).toHaveLength(1);
+    expect(await copies()).toEqual([
+      expect.objectContaining({
+        status: 'failed',
+        attemptCount: 1,
+        errorCode: 'destination_disabled',
+      }),
+    ]);
+    expect(alerts).toEqual([]);
+  });
+
+  test('a worker stopped during a copy does not use up an attempt, and the copy is due again', async () => {
+    await saveSettings();
+    await addS3Destination();
+    const clientFor = fakeClients(
+      (_fileName, _destinationId, signal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        }),
+    );
+    const stop = new AbortController();
+    const loop = runBackups(loopOptions({ clientFor, signal: stop.signal }));
+    await expect.poll(() => uploads.length, { timeout: 15_000 }).toBe(1);
+
+    stop.abort();
+    await loop;
+
+    expect(await copies()).toEqual([
+      expect.objectContaining({
+        status: 'pending',
+        attemptCount: 0,
+        errorCode: 'interrupted',
+        nextAttemptAt: clock,
+      }),
+    ]);
+    expect(alerts).toEqual([]);
   });
 
   test('a backup deleted while its copy goes ends that attempt quietly, and its file goes', async () => {

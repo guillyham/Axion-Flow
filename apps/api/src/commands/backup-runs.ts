@@ -393,6 +393,9 @@ export const renewBackupRunLease = defineCommand({
  * Holds a copy whose attempt is due (pending, `nextAttemptAt` passed) for the worker about to
  * make it, by moving `nextAttemptAt` on to `holdUntil` (past the upload's own deadline): another
  * worker then leaves it alone, and if this one stops mid-copy the copy is due again after that.
+ * So while an attempt is in flight, `next_attempt_at` is this hold (hours ahead), not when a next
+ * attempt is planned: a screen must not show a pending copy's future `nextAttemptAt` as "next
+ * attempt at" (the copy responses leave it out today).
  * Null when it is not due, not waiting, its backup was deleted, or another worker holds its lock.
  * The attempt itself is recorded by `finishBackupCopy`. No event: bookkeeping, as the lease.
  */
@@ -454,6 +457,8 @@ async function lockCopy(
  * (`backup.copy_succeeded`). Failed: with `nextAttemptAt` it waits for that attempt; without, it
  * was the last and the copy is given up (`backup.copy_failed` either way, saying which). Null,
  * changing nothing, when the copy is not waiting (done, given up, or its destination removed).
+ * `countsAsAttempt: false`: no attempt was really made (the worker stopped mid-copy, or the
+ * destination was switched off), so the attempts are kept as they were.
  */
 export const finishBackupCopy = defineCommand({
   name: 'backups.finish_copy',
@@ -462,6 +467,7 @@ export const finishBackupCopy = defineCommand({
     destinationId: idInput,
     outcome: copyOutcome,
     nextAttemptAt: z.date().optional(),
+    countsAsAttempt: z.boolean().optional(),
   }),
   async run(tx, ctx, input, io): Promise<BackupCopyRow | null> {
     if (input.outcome.status === 'succeeded' && input.nextAttemptAt !== undefined) {
@@ -471,7 +477,7 @@ export const finishBackupCopy = defineCommand({
     const copy = await lockCopy(tx, ctx.actor.companyId, input.runId, input.destinationId);
     if (!copy || copy.status !== 'pending') return null;
 
-    const attemptCount = copy.attemptCount + 1;
+    const attemptCount = copy.attemptCount + (input.countsAsAttempt === false ? 0 : 1);
     const { outcome } = input;
     const copyKey = and(
       eq(backupCopies.runId, copy.runId),

@@ -11,6 +11,7 @@
 // backup-now command, for hours.
 import { access, mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { backupRuns, companies, type Db } from '@rr/db';
 import { BACKUP_ERROR_MESSAGE_MAX } from '@rr/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
@@ -42,6 +43,11 @@ const FILE_NAME_TRIES = 100;
  * Makes the claimed backup `run` and records how it ended. Returns the finished row, or null
  * when the backup was no longer running when it ended (its lease ran out and another worker marked
  * it failed); a file it wrote anyway is then removed, since no backup lists it.
+ *
+ * Recording is tried again a few times while the lease is still renewed. If it still fails (the
+ * database is gone), a good file is removed before the error goes up: a file no backup records
+ * would stay in the folder forever, outside Manter, taking space. The run then expires as
+ * interrupted.
  */
 export async function runBackupOnce(
   work: BackupWork,
@@ -50,29 +56,21 @@ export async function runBackupOnce(
   const lost = new AbortController();
   const signal = AbortSignal.any([work.signal, lost.signal]);
   const lease = keepLease(work, run, lost);
-  let outcome: BackupRunOutcome;
+  let finished: BackupRunRow | null;
+  let outcome: BackupRunOutcome | undefined;
   try {
-    outcome = { status: 'succeeded', ...(await writeTheFile(work, run, signal)) };
+    outcome = await makeBackup(work, run, signal);
+    finished = await recordOutcome(work, run, outcome);
   } catch (error) {
-    const failure = failureOf(error);
-    if (failure.errorCode === 'unexpected') {
-      // Only the log, which the operator reads, gets what happened; the run keeps the code.
-      work.logger.error('backup failed unexpectedly', {
-        runId: run.id,
-        err: errorLogSerializer(error as Error),
-      });
-    }
-    outcome = failure;
+    if (outcome?.status === 'succeeded') await removeBackupFile(work, outcome.fileName);
+    throw error;
   } finally {
     await lease.stop();
   }
 
-  const finished = await runAsSystem(work, run.companyId, finishBackupRun, { id: run.id, outcome });
   if (finished === null) {
     work.logger.warn('a backup ended after its lease was lost; it was not kept', { runId: run.id });
-    if (outcome.status === 'succeeded') {
-      await rm(join(work.config.backupsDir, outcome.fileName), { force: true });
-    }
+    if (outcome.status === 'succeeded') await removeBackupFile(work, outcome.fileName);
   } else if (finished.status === 'failed') {
     work.logger.error('backup failed', { runId: run.id, errorCode: finished.errorCode });
     await alertQuietly(work, run.companyId, { kind: 'run_failed', run: finished });
@@ -84,6 +82,56 @@ export async function runBackupOnce(
     });
   }
   return finished;
+}
+
+/** The file, or how making it failed; never throws. */
+async function makeBackup(
+  work: BackupWork,
+  run: BackupRunRow,
+  signal: AbortSignal,
+): Promise<BackupRunOutcome> {
+  try {
+    return { status: 'succeeded', ...(await writeTheFile(work, run, signal)) };
+  } catch (error) {
+    const failure = failureOf(error);
+    if (failure.errorCode === 'unexpected') {
+      // Only the log, which the operator reads, gets what happened; the run keeps the code.
+      work.logger.error('backup failed unexpectedly', {
+        runId: run.id,
+        err: errorLogSerializer(error as Error),
+      });
+    }
+    return failure;
+  }
+}
+
+/** `finishBackupRun`, tried again after each of `finishRetryWaitsMs` when it throws. */
+async function recordOutcome(
+  work: BackupWork,
+  run: BackupRunRow,
+  outcome: BackupRunOutcome,
+): Promise<BackupRunRow | null> {
+  for (let retries = 0; ; retries++) {
+    try {
+      return await runAsSystem(work, run.companyId, finishBackupRun, { id: run.id, outcome });
+    } catch (error) {
+      const waitMs = work.finishRetryWaitsMs[retries];
+      if (waitMs === undefined) throw error;
+      work.logger.warn('a backup could not be recorded; trying again', { runId: run.id });
+      await delay(waitMs);
+    }
+  }
+}
+
+async function removeBackupFile(work: BackupWork, fileName: string): Promise<void> {
+  try {
+    await rm(join(work.config.backupsDir, fileName), { force: true });
+  } catch (error) {
+    work.logger.warn('a backup file no backup records could not be removed', {
+      fileName,
+      code: (error as NodeJS.ErrnoException).code,
+    });
+  }
 }
 
 /**
@@ -132,7 +180,8 @@ async function writeTheFile(
   if (run.publicKey === null)
     throw new BackupError('public_key_required', 'No key to encrypt with');
 
-  const startedAt = work.now();
+  // The claimed moment: the file's name and the alert's date then agree.
+  const startedAt = run.startedAt ?? work.now();
   const timeZone = await companyTimeZone(work.db, run.companyId);
   const fileName = await freeFileName(work.db, folder, backupFileBaseName(startedAt, timeZone));
   const server = await serverVersion(work.db);

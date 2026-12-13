@@ -229,7 +229,10 @@ export const backupCopies = pgTable(
       .references(() => backupDestinations.id, { onDelete: 'cascade' }),
     status: backupCopiesStatusEnum('status').notNull(),
     attemptCount: int('attempt_count').notNull().default(0),
-    /** While pending: when the next attempt is due. */
+    /**
+     * While pending: when the next attempt is due; while an attempt is in flight, the end of the
+     * worker's hold on it (claimBackupCopy), hours ahead. Not a time to show as "next attempt".
+     */
     nextAttemptAt: at('next_attempt_at'),
     finishedAt: at('finished_at'),
     errorCode: varchar('error_code', { length: 64 }),

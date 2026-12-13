@@ -89,7 +89,8 @@ async function waitForTheBackup(
     await delay(options.pollMs);
   }
   options.print(
-    'O backup não terminou no tempo de espera; veja o andamento em Configurações › Backup.',
+    'O backup não terminou no tempo de espera. Ele continua na fila (ou em andamento) e o ' +
+      'worker ainda vai fazê-lo; veja o andamento em Configurações › Backup.',
   );
   return 1;
 }

@@ -29,6 +29,8 @@ export type BackupLoopOptions = {
   pollMs?: number;
   /** Tests only: how often a running backup's lease is renewed. */
   leaseRenewMs?: number;
+  /** Tests only: the waits before recording a finished backup is tried again. */
+  finishRetryWaitsMs?: number[];
 };
 
 /** The options with every default filled in. */
@@ -44,10 +46,13 @@ export type BackupWork = {
   freeBytes: (folder: string) => Promise<number>;
   sendAlert: SendBackupAlert;
   leaseRenewMs: number;
+  finishRetryWaitsMs: number[];
 };
 
 /** How often a running backup's lease is renewed: well inside the lease (backup-run.ts). */
 const LEASE_RENEW_MS = 60_000;
+/** Recording a finished backup is tried 4 times over about 20 s, well inside the lease. */
+const FINISH_RETRY_WAITS_MS = [1000, 5000, 15_000];
 
 export function backupWorkOf(options: BackupLoopOptions): BackupWork {
   return {
@@ -61,6 +66,7 @@ export function backupWorkOf(options: BackupLoopOptions): BackupWork {
     freeBytes: options.freeBytes ?? freeBytesOnVolume,
     sendAlert: options.sendAlert ?? sendBackupAlert,
     leaseRenewMs: options.leaseRenewMs ?? LEASE_RENEW_MS,
+    finishRetryWaitsMs: options.finishRetryWaitsMs ?? FINISH_RETRY_WAITS_MS,
   };
 }
 
