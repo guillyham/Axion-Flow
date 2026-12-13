@@ -8,6 +8,13 @@
 // keeps the host's name for the Host header, TLS's SNI and the certificate check. Path-style
 // addressing (`<endpoint>/<bucket>/<key>`), since an S3-compatible service often has no
 // per-bucket host names. Nothing is read from the AWS environment or files: the settings say it all.
+//
+// An upload never replaces an object (ruling R21): the PUT, or the multipart upload's completion,
+// carries `If-None-Match: *`, so a restored test copy, which names its backups as production does,
+// cannot overwrite production's copy of the same minute. S3 then answers 412: an object of the
+// same size is this backup, copied before while the answer was lost (as the SFTP copy reads a
+// file of the same size); another is refused (`write_refused`). A service that ignores the header
+// takes the upload as before.
 import { createReadStream } from 'node:fs';
 import { Agent as HttpAgent } from 'node:http';
 import { Agent as HttpsAgent } from 'node:https';
@@ -15,6 +22,7 @@ import type { LookupFunction } from 'node:net';
 import {
   AbortMultipartUploadCommand,
   DeleteObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -209,7 +217,8 @@ async function uploadFile(
   const body = createReadStream(source.filePath);
   const upload = new Upload({
     client: connection.client,
-    params: { ...target, Body: body, ContentType: 'application/x-tar' },
+    // Sent on the PUT and on CompleteMultipartUpload (lib-storage passes the params to both).
+    params: { ...target, Body: body, ContentType: 'application/x-tar', IfNoneMatch: '*' },
     partSize: s3PartSizeFor(sizeBytes),
     queueSize: PARTS_IN_FLIGHT,
     // A failed upload's parts are removed, so they are not stored (and paid for) forever.
@@ -221,11 +230,54 @@ async function uploadFile(
     await upload.done();
   } catch (error) {
     await abandonMultipartUpload(connection, target, upload.uploadId);
-    throw s3Failure(error, 'store the backup');
+    if (!isPreconditionFailed(error)) throw s3Failure(error, 'store the backup');
+    await refuseUnlessSameSize(connection, target, sizeBytes, signal);
   } finally {
     signal.removeEventListener('abort', stop);
     body.destroy();
   }
+}
+
+/** S3's answer to `If-None-Match: *` when the key exists. */
+function isPreconditionFailed(error: unknown): boolean {
+  const name = (error as { name?: unknown } | null)?.name;
+  const status = (error as { $metadata?: { httpStatusCode?: number } } | null)?.$metadata
+    ?.httpStatusCode;
+  return name === 'PreconditionFailed' || status === 412;
+}
+
+function isForbidden(error: unknown): boolean {
+  const name = (error as { name?: unknown } | null)?.name;
+  const status = (error as { $metadata?: { httpStatusCode?: number } } | null)?.$metadata
+    ?.httpStatusCode;
+  return name === 'AccessDenied' || name === 'Forbidden' || status === 403;
+}
+
+/**
+ * An object of that name is in the bucket: the same size is this backup, copied before (done);
+ * another is never replaced (`write_refused`).
+ */
+async function refuseUnlessSameSize(
+  connection: S3Connection,
+  target: { Bucket: string; Key: string },
+  sizeBytes: number,
+  signal: AbortSignal,
+): Promise<void> {
+  let found: number | undefined;
+  try {
+    const head = await connection.client.send(new HeadObjectCommand(target), {
+      abortSignal: signal,
+    });
+    found = head.ContentLength;
+  } catch (error) {
+    // A key that may only write (as the docs suggest) cannot read it: still never replaced.
+    if (!isForbidden(error)) throw s3Failure(error, 'read the file of that name in the bucket');
+  }
+  if (found === sizeBytes) return;
+  throw new BackupDestinationError(
+    'write_refused',
+    'Another file of that name is in the bucket already, and it is never replaced',
+  );
 }
 
 async function writeAndRemoveTestObject(

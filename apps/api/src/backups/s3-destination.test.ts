@@ -235,6 +235,84 @@ describe('upload', () => {
   });
 });
 
+describe('a file of that name in the bucket already (ruling R21)', () => {
+  // A restored test copy names its backups as production does: an upload must never replace the
+  // production copy of the same minute.
+  async function bucketHolding(bytes: Buffer, options: Partial<FakeS3ServerOptions> = {}) {
+    const server = await startServer(options);
+    server.objectsIn(BUCKET).set(`axion-flow/${FILE_NAME}`, bytes);
+    return server;
+  }
+
+  test.each([
+    ['in one request', 200_000],
+    ['in parts', 8 * MiB + 300_000],
+  ])('%s, every upload asks S3 to keep an object that exists', async (_how, sizeBytes) => {
+    const server = await startServer();
+    const file = await backupFile(sizeBytes);
+    const client = clientForSettings(settingsFor(server), SECRET_ACCESS_KEY, deps);
+
+    await client.upload(file.path, FILE_NAME, new AbortController().signal);
+
+    const finishing = server.requests.filter(
+      (request) =>
+        (request.method === 'PUT' && !request.query.includes('partNumber')) ||
+        (request.method === 'POST' && request.query.includes('uploadId')),
+    );
+    expect(finishing.map((request) => request.ifNoneMatch)).toEqual(['*']);
+  });
+
+  test.each([
+    ['in one request', 200_000],
+    ['in parts', 8 * MiB + 300_000],
+  ])('%s, another file of that name is never replaced: write_refused', async (_how, sizeBytes) => {
+    const production = randomBytes(1000);
+    const server = await bucketHolding(production);
+    const file = await backupFile(sizeBytes);
+    const client = clientForSettings(settingsFor(server), SECRET_ACCESS_KEY, deps);
+
+    const copy = client.upload(file.path, FILE_NAME, new AbortController().signal);
+
+    await expect(copy).rejects.toMatchObject({ code: 'write_refused' });
+    expect(sha256Of(server.objectsIn(BUCKET).get(`axion-flow/${FILE_NAME}`))).toBe(
+      sha256Of(production),
+    );
+    expect(server.openUploadCount()).toBe(0);
+  });
+
+  test('the same file there already, of the same size, counts as copied', async () => {
+    // A copy that went through while its answer was lost, tried again.
+    const file = await backupFile(200_000);
+    const server = await startServer();
+    const client = clientForSettings(settingsFor(server), SECRET_ACCESS_KEY, deps);
+    await client.upload(file.path, FILE_NAME, new AbortController().signal);
+
+    await client.upload(file.path, FILE_NAME, new AbortController().signal);
+
+    expect(sha256Of(server.objectsIn(BUCKET).get(`axion-flow/${FILE_NAME}`))).toBe(file.sha256);
+  });
+
+  test('a key that may not read the file there is still refused, never replacing it', async () => {
+    const server = await bucketHolding(randomBytes(1000), { canRead: false });
+    const file = await backupFile(200_000);
+    const client = clientForSettings(settingsFor(server), SECRET_ACCESS_KEY, deps);
+
+    const copy = client.upload(file.path, FILE_NAME, new AbortController().signal);
+
+    await expect(copy).rejects.toMatchObject({ code: 'write_refused' });
+  });
+
+  test('a service that ignores the condition takes the upload as before', async () => {
+    const server = await bucketHolding(randomBytes(1000), { ignoresIfNoneMatch: true });
+    const file = await backupFile(200_000);
+    const client = clientForSettings(settingsFor(server), SECRET_ACCESS_KEY, deps);
+
+    await client.upload(file.path, FILE_NAME, new AbortController().signal);
+
+    expect(sha256Of(server.objectsIn(BUCKET).get(`axion-flow/${FILE_NAME}`))).toBe(file.sha256);
+  });
+});
+
 describe('test', () => {
   test('puts and deletes a test object under the prefix', async () => {
     const server = await startServer();
