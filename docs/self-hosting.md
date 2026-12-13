@@ -59,7 +59,10 @@ cd /opt/axion-flow
 3. **Starts everything** with the bundled PostgreSQL ([below](#the-bundled-postgresql)) and Caddy
    for HTTPS (`docker-compose.caddy.yml`), then waits until the API is healthy. If something does
    not start, it shows each container's state and which `docker compose logs …` to read; run it
-   again after fixing, it carries on.
+   again after fixing (`./install.sh --yes` without a terminal), it carries on: with `.env`
+   already there it asks to update, and a worker that never started has nothing to back up, so
+   it goes on without the backup (an old installed backup script still runs). `./install.sh
+   upgrade` instead stops when the worker is not running.
 4. **Creates the company and its first administrator, `admin` / `admin`**
    (`apps/api/src/initial-admin.ts`, only in an empty database). Everyone can guess that, so
    `admin` is the *setup account* (`users.is_setup_account`): it sees **Configurações › Usuários**

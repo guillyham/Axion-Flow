@@ -364,6 +364,28 @@ describe.skipIf(!hasBash)('install.sh', () => {
     expect(oldScriptRan()).toBe(false);
   });
 
+  test('install again after a first start that failed carries on: no worker, nothing to back up', () => {
+    // Regression (Task 11, B1): the first start stopped before the worker ran, and running
+    // ./install.sh again as it says stopped at the backup before the update, which needs it.
+    install(['--address', '192.0.2.10']);
+    writeFileSync(log, '');
+    const run = install(['--yes'], { FAKE_WORKER_DOWN: '1' });
+
+    expect(run.code, run.output).toBe(0);
+    expect(run.output).toContain('worker não está rodando');
+    expect(dockerBackupCalls(run.dockerCalls)).toEqual([]);
+    expect(run.dockerCalls.some((call) => / up -d --remove-orphans/.test(call))).toBe(true);
+  });
+
+  test('install again over a stopped worker runs an old installed script when there is one', () => {
+    install(['--address', '192.0.2.10']);
+    putOldScriptInPlace();
+    const run = install(['--yes'], { FAKE_WORKER_DOWN: '1' });
+
+    expect(run.code, run.output).toBe(0);
+    expect(oldScriptRan()).toBe(true);
+  });
+
   test('backup says the worker is down, not that it is old', () => {
     install(['--address', '192.0.2.10']);
     const run = install(['backup'], { FAKE_WORKER_DOWN: '1' });

@@ -292,7 +292,8 @@ Para ver o motivo, veja os registros da parte que falhou:
   docker compose logs db-grants   as permissões do usuário da aplicação
   docker compose logs api         a API
   docker compose logs caddy       o HTTPS (domínio, portas 80 e 443)
-Depois de corrigir, rode ./install.sh de novo: ele continua de onde parou.
+Depois de corrigir, rode ./install.sh de novo (sem terminal: ./install.sh --yes): ele continua
+de onde parou.
 HELP
   exit 1
 }
@@ -409,8 +410,22 @@ backup_command() {
   esac
 }
 
+# Without the in-app backup (not configured, or a worker too old to have it): an old installed
+# script when there is one (as before), else ask.
+back_up_without_app_backup() {
+  if [ -f "$OLD_BACKUP_SCRIPT" ]; then
+    say "Usando o backup antigo ($OLD_BACKUP_SCRIPT)."
+    as_root "$OLD_BACKUP_SCRIPT" ||
+      fail "o backup antigo ($OLD_BACKUP_SCRIPT) falhou; nada foi alterado."
+  elif ! confirm 'Atualizar sem backup?'; then
+    fail 'nada foi alterado. Configure o backup em Configurações › Backup ou use --skip-backup.'
+  fi
+}
+
 # Before an update. Stops the update when the backup failed; when backups are not configured,
-# falls back to an old installed script (as before) or asks.
+# falls back to an old installed script or asks. A worker that is not running stops `upgrade`
+# (it may have data and no backup), but not `install` over an existing folder (ruling R22): after
+# a first start that failed it never ran, so there is nothing of its own to back up.
 backup_before_upgrade() {
   if [ "$skip_backup" = true ]; then
     say 'Sem backup (--skip-backup).'
@@ -419,22 +434,22 @@ backup_before_upgrade() {
   run_app_backup
   case "$backup_status" in
     0) say 'Backup concluído.' ;;
-    2 | 3)
-      if [ "$backup_status" = 2 ]; then
-        say_backup_not_configured
-      else
-        say 'A versão em execução ainda não tem o backup do sistema.'
-      fi
-      if [ -f "$OLD_BACKUP_SCRIPT" ]; then
-        say "Usando o backup antigo ($OLD_BACKUP_SCRIPT)."
-        as_root "$OLD_BACKUP_SCRIPT" ||
-          fail "o backup antigo ($OLD_BACKUP_SCRIPT) falhou; nada foi alterado."
-      elif ! confirm 'Atualizar sem backup?'; then
-        fail 'nada foi alterado. Configure o backup em Configurações › Backup ou use --skip-backup.'
-      fi
+    2)
+      say_backup_not_configured
+      back_up_without_app_backup
       ;;
-    4) fail 'o container worker não está rodando; sem ele não há backup, e nada foi alterado.
-  Veja: docker compose ps (corrija o worker, ou use --skip-backup).' ;;
+    3)
+      say 'A versão em execução ainda não tem o backup do sistema.'
+      back_up_without_app_backup
+      ;;
+    4)
+      if [ "$command_name" != install ]; then
+        fail 'o container worker não está rodando; sem ele não há backup, e nada foi alterado.
+  Veja: docker compose ps (corrija o worker, ou use --skip-backup).'
+      fi
+      say 'O container worker não está rodando: sem ele não há o backup do sistema.'
+      back_up_without_app_backup
+      ;;
     *)
       say_backup_failed
       fail 'nada foi alterado: a atualização só segue com o backup feito. Corrija o backup ou use --skip-backup.'
