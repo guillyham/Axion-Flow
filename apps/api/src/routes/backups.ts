@@ -12,8 +12,11 @@
 // - `GET /company/backups/runs/:id/download`: Baixar, streamed from RR_BACKUPS_DIR.
 // - `DELETE /company/backups/runs/:id`: Excluir (the worker removes the file).
 // Administrators only (`canManageBackups`): everyone else gets 404, before their body is read.
+// Every route also needs a browser session (`requiresBrowserSession`), as imports and API tokens
+// do: a leaked API token or bot credential must not be able to swap the encryption key, redirect
+// the copies to another destination or download the dumps.
 import { createReadStream } from 'node:fs';
-import { stat, statfs } from 'node:fs/promises';
+import { lstat, statfs } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { backupDestinations, backupRuns, canManageBackups } from '@rr/db';
 import {
@@ -38,8 +41,8 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { RouteDeps } from '../app.js';
 import { requireActor } from '../auth/plugin.js';
-import { BackupError } from '../backups/backup-error.js';
 import {
+  BackupDestinationError,
   clientForSettings,
   type DestinationClientSettings as ClientSettings,
 } from '../backups/destinations.js';
@@ -59,6 +62,9 @@ import { errorResponse } from '../http/errors.js';
 import { decryptSecret, encryptSecret, secretContext, SecretUnreadableError } from '../secrets.js';
 
 const readErrors = { 401: errorResponse, 404: errorResponse };
+const idErrors = { 400: errorResponse, ...readErrors };
+// Every backup route: only a person signed in through the browser.
+const browserOnly = { requiresBrowserSession: true };
 const writeErrors = { 400: errorResponse, 401: errorResponse, 404: errorResponse };
 const idParams = z.object({ id: idInput });
 
@@ -102,8 +108,27 @@ function sameTarget(row: BackupDestinationRow, body: TestBackupDestinationBody):
   return (
     row.sftpHost?.toLowerCase() === body.sftpHost.toLowerCase() &&
     row.sftpPort === body.sftpPort &&
-    row.sftpUsername === body.sftpUsername
+    row.sftpUsername === body.sftpUsername &&
+    row.sftpAuthentication === body.sftpAuthentication
   );
+}
+
+/**
+ * The key to pin for a test. A pin typed wins. Otherwise (left out, or null) the pin saved for
+ * this very place, when the saved secret is what will be sent: the saved password or key never
+ * goes to a server whose key is not checked.
+ */
+function pinFor(
+  body: Extract<TestBackupDestinationBody, { kind: 'sftp' }>,
+  saved: BackupDestinationRow | null,
+): string | null {
+  if (body.sftpHostKeySha256 != null) return body.sftpHostKeySha256;
+  const usesSavedSecret = body.secret === undefined && saved?.secretEncrypted != null;
+  const samePlace = saved !== null && sameTarget(saved, body);
+  if (samePlace && (usesSavedSecret || body.sftpHostKeySha256 === undefined)) {
+    return saved.sftpHostKeySha256;
+  }
+  return null;
 }
 
 /** The client settings of the form: the body without what a connection does not use. */
@@ -128,13 +153,7 @@ function clientSettingsOf(
     sftpUsername: body.sftpUsername,
     sftpFolder: body.sftpFolder,
     sftpAuthentication: body.sftpAuthentication,
-    // Left out: the pin saved for this very place, if any.
-    sftpHostKeySha256:
-      body.sftpHostKeySha256 !== undefined
-        ? body.sftpHostKeySha256
-        : saved && sameTarget(saved, body)
-          ? saved.sftpHostKeySha256
-          : null,
+    sftpHostKeySha256: pinFor(body, saved),
   };
 }
 
@@ -177,8 +196,8 @@ async function testConnection(
       ...(found.testFileLeft === undefined ? {} : { testFileLeft: found.testFileLeft }),
     };
   } catch (error) {
-    if (error instanceof BackupError) {
-      const hostKeySha256 = (error as { hostKeySha256?: string }).hostKeySha256;
+    if (error instanceof BackupDestinationError) {
+      const hostKeySha256 = error.hostKeySha256;
       return {
         ok: false,
         code: error.code,
@@ -200,7 +219,10 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
 
   app.get(
     '/company/backups',
-    { schema: { response: { 200: backupOverviewResponse, ...readErrors } } },
+    {
+      config: browserOnly,
+      schema: { response: { 200: backupOverviewResponse, ...readErrors } },
+    },
     async (request) => {
       const actor = requireActor(request);
       const overview = await readBackupOverview(db, actor.companyId);
@@ -215,6 +237,7 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
   app.put(
     '/company/backups/settings',
     {
+      config: browserOnly,
       schema: {
         body: saveBackupSettingsBody,
         response: { 200: backupSettingsResponse, ...writeErrors, 422: errorResponse },
@@ -258,6 +281,7 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
   app.post(
     '/company/backups/destinations',
     {
+      config: browserOnly,
       schema: {
         body: saveBackupDestinationBody,
         response: { 201: backupDestinationResponse, ...destinationErrors },
@@ -274,6 +298,7 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
   app.post(
     '/company/backups/destinations/test',
     {
+      config: browserOnly,
       schema: {
         body: testBackupDestinationBody,
         response: { 200: testBackupDestinationResponse, ...destinationErrors },
@@ -302,6 +327,7 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
   app.put(
     '/company/backups/destinations/:id',
     {
+      config: browserOnly,
       schema: {
         params: idParams,
         body: saveBackupDestinationBody,
@@ -316,7 +342,10 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
 
   app.delete(
     '/company/backups/destinations/:id',
-    { schema: { params: idParams, response: { 204: z.null(), ...readErrors } } },
+    {
+      config: browserOnly,
+      schema: { params: idParams, response: { 204: z.null(), ...idErrors } },
+    },
     async (request, reply) => {
       const actor = requireActor(request);
       await executeCommand(db, { actor, now: now() }, removeBackupDestination, {
@@ -329,6 +358,7 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
   app.post(
     '/company/backups/runs',
     {
+      config: browserOnly,
       schema: {
         response: { 202: backupRunResponse, ...readErrors, 422: errorResponse },
       },
@@ -343,9 +373,10 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
   app.get(
     '/company/backups/runs/:id/download',
     {
+      config: browserOnly,
       schema: {
         params: idParams,
-        response: { 200: z.any().describe('The backup file (a tar)'), ...readErrors },
+        response: { 200: z.any().describe('The backup file (a tar)'), ...idErrors },
       },
     },
     async (request, reply) => {
@@ -372,7 +403,8 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
         throw new AppError('not_found', 404);
       }
       const path = join(config.backupsDir, fileName);
-      const info = await stat(path).catch(() => null);
+      // lstat: a link is no backup file.
+      const info = await lstat(path).catch(() => null);
       if (!info?.isFile()) throw new AppError('not_found', 404);
 
       await executeCommand(db, { actor, now: now() }, recordBackupDownload, { id: run.id });
@@ -386,7 +418,10 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
 
   app.delete(
     '/company/backups/runs/:id',
-    { schema: { params: idParams, response: { 204: z.null(), ...readErrors } } },
+    {
+      config: browserOnly,
+      schema: { params: idParams, response: { 204: z.null(), ...idErrors } },
+    },
     async (request, reply) => {
       const actor = requireActor(request);
       await executeCommand(db, { actor, now: now() }, deleteBackup, { id: request.params.id });

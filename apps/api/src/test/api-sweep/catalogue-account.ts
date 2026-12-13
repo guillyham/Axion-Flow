@@ -383,7 +383,8 @@ export const accountRoutes: RouteCase[] = [
     'GET /api/v1/company/backups',
     [api('routes/backups.test.ts')],
     async () => ({ url: '/company/backups' }),
-    outcomes('200 404 404 404 404 200'),
+    // Every backup route takes a browser session: the bot is refused whatever its profile.
+    outcomes('200 404 404 404 403 200'),
     { invalid: 'takes no input' },
   ),
   route(
@@ -476,7 +477,7 @@ export const accountRoutes: RouteCase[] = [
     'GET /api/v1/company/backups/runs/:id/download',
     [api('routes/backups.test.ts')],
     async () => ({ url: '/company/backups/runs/01SWEEPNORUN/download' }),
-    outcomes('404 404 404 404 404 404'),
+    outcomes('404 404 404 404 403 404'),
     { invalid: 'takes no input' },
   ),
   route(

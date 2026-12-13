@@ -3,16 +3,29 @@
 // and never sent back; Testar conexão goes to the fake S3 and SFTP servers of this process;
 // the download streams a real file written into a temporary backups folder.
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { backupDestinations, backupRuns, events, type Db } from '@rr/db';
+import {
+  backupCopies,
+  backupDestinations,
+  backupRuns,
+  companyBackupSettings,
+  events,
+  type Db,
+} from '@rr/db';
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
+import { createTestDb } from '@rr/db/testing';
 import { asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { decryptSecret, secretContext } from '../secrets.js';
+import { createInitialAdmin, INITIAL_ADMIN_PASSWORD } from '../initial-admin.js';
+import { decryptSecret, encryptSecret, secretContext } from '../secrets.js';
 import { insertFinishedBackup, KEY_A, TEST_SECRETS_KEY } from '../test/backup-fixtures.js';
 import { startFakeS3Server, type FakeS3Server } from '../test/fake-s3-server.js';
-import { startFakeSftpServer, type FakeSftpServer } from '../test/fake-sftp-server.js';
+import {
+  generateTestKeyPair,
+  startFakeSftpServer,
+  type FakeSftpServer,
+} from '../test/fake-sftp-server.js';
 import {
   buildTestApp,
   loginAs,
@@ -120,6 +133,16 @@ beforeAll(async () => {
   });
 });
 
+// Every test starts from a company with no backups set up, whatever ran before it.
+beforeEach(async () => {
+  await db.delete(backupCopies);
+  await db.delete(backupRuns).where(eq(backupRuns.companyId, admin.companyId));
+  await db.delete(backupDestinations).where(eq(backupDestinations.companyId, admin.companyId));
+  await db
+    .delete(companyBackupSettings)
+    .where(eq(companyBackupSettings.companyId, admin.companyId));
+});
+
 afterAll(async () => {
   await s3?.close();
   await sftp?.close();
@@ -146,6 +169,34 @@ describe('who may use it', () => {
   });
 });
 
+/** Saves the schedule and key, as the tab's Salvar does. */
+async function saveSettings(overrides: Record<string, unknown> = {}): Promise<Reply> {
+  const res = await call(adminCookie, 'PUT', '/company/backups/settings', settingsBody(overrides));
+  expect(res.status, res.raw).toBe(200);
+  return res;
+}
+
+/** Saves a destination as the tab does, and gives the id. */
+async function createDestination(body: Record<string, unknown>): Promise<Reply & { id: string }> {
+  const res = await call(adminCookie, 'POST', '/company/backups/destinations', body);
+  expect(res.status, res.raw).toBe(201);
+  return { ...res, id: res.body.id };
+}
+
+async function rowOf(id: string) {
+  const [row] = await db.select().from(backupDestinations).where(eq(backupDestinations.id, id));
+  return row!;
+}
+
+const plainSecretOf = (row: { id: string; secretEncrypted: string | null }) =>
+  decryptSecret(
+    row.secretEncrypted!,
+    TEST_SECRETS_KEY,
+    secretContext.backupDestinationSecret(row.id),
+  );
+
+const testUrl = '/company/backups/destinations/test';
+
 describe('the overview', () => {
   test('before anything is saved: defaults, no backups, no volume', async () => {
     const res = await call(adminCookie, 'GET', '/company/backups');
@@ -156,9 +207,8 @@ describe('the overview', () => {
   });
 
   test('the settings are saved, with the time as HH:MM', async () => {
-    const res = await call(adminCookie, 'PUT', '/company/backups/settings', settingsBody());
+    const res = await saveSettings();
 
-    expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       isSaved: true,
       isEnabled: true,
@@ -172,10 +222,12 @@ describe('the overview', () => {
   });
 
   test('a rejected body answers 400', async () => {
-    const res = await call(adminCookie, 'PUT', '/company/backups/settings', {
-      ...settingsBody(),
-      keepBackupCount: 0,
-    });
+    const res = await call(
+      adminCookie,
+      'PUT',
+      '/company/backups/settings',
+      settingsBody({ keepBackupCount: 0 }),
+    );
     expect(res.status).toBe(400);
   });
 
@@ -192,19 +244,14 @@ describe('the overview', () => {
 });
 
 describe('destinations', () => {
-  let s3Id: string;
-
   test('create: the answer and every read say hasSecret, never the secret or its ciphertext', async () => {
     const res = await call(adminCookie, 'POST', '/company/backups/destinations', s3Body());
 
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ kind: 's3', hasSecret: true, s3Bucket: 'backups' });
-    s3Id = res.body.id;
-    const [row] = await db.select().from(backupDestinations).where(eq(backupDestinations.id, s3Id));
-    const ciphertext = row!.secretEncrypted!;
-    expect(
-      decryptSecret(ciphertext, TEST_SECRETS_KEY, secretContext.backupDestinationSecret(s3Id)),
-    ).toBe(S3_SECRET);
+    const row = await rowOf(res.body.id);
+    const ciphertext = row.secretEncrypted!;
+    expect(plainSecretOf(row)).toBe(S3_SECRET);
 
     const overview = await call(adminCookie, 'GET', '/company/backups');
     for (const text of [res.raw, overview.raw]) {
@@ -219,58 +266,55 @@ describe('destinations', () => {
       .from(events)
       .where(eq(events.entityId, admin.companyId))
       .orderBy(asc(events.seq));
-    const event = saved.find((e) => e.type === 'backup.destination_saved')!;
+    const event = saved.filter((e) => e.type === 'backup.destination_saved').at(-1)!;
     expect(JSON.stringify(event.payload)).not.toContain(S3_SECRET);
     expect(event.payload).toMatchObject({ isNew: true, secret: 'changed' });
   });
 
   test('a second destination of the same kind is refused', async () => {
+    await createDestination(s3Body());
     const res = await call(adminCookie, 'POST', '/company/backups/destinations', s3Body());
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('destination_exists');
   });
 
-  test('update keeps the secret when none is sent, and replaces it when one is', async () => {
+  test('update keeps the secret when none is sent', async () => {
+    const { id } = await createDestination(s3Body());
     const { secret: _left, ...withoutSecret } = s3Body({ name: 'Outro nome' });
-    const kept = await call(
+
+    const res = await call(
       adminCookie,
       'PUT',
-      `/company/backups/destinations/${s3Id}`,
+      `/company/backups/destinations/${id}`,
       withoutSecret,
     );
-    expect(kept.status).toBe(200);
-    expect(kept.body).toMatchObject({ id: s3Id, name: 'Outro nome', hasSecret: true });
-    const [before] = await db
-      .select()
-      .from(backupDestinations)
-      .where(eq(backupDestinations.id, s3Id));
-    expect(
-      decryptSecret(
-        before!.secretEncrypted!,
-        TEST_SECRETS_KEY,
-        secretContext.backupDestinationSecret(s3Id),
-      ),
-    ).toBe(S3_SECRET);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ id, name: 'Outro nome', hasSecret: true });
+    expect(plainSecretOf(await rowOf(id))).toBe(S3_SECRET);
+  });
+
+  test('update replaces the secret when one is sent, and removes it with null', async () => {
+    const { id } = await createDestination(s3Body());
 
     const replaced = await call(
       adminCookie,
       'PUT',
-      `/company/backups/destinations/${s3Id}`,
-      s3Body({ name: 'Outro nome', secret: 'another-fake-secret' }),
+      `/company/backups/destinations/${id}`,
+      s3Body({ secret: 'another-fake-secret' }),
     );
     expect(replaced.status).toBe(200);
-    const [after] = await db
-      .select()
-      .from(backupDestinations)
-      .where(eq(backupDestinations.id, s3Id));
-    expect(
-      decryptSecret(
-        after!.secretEncrypted!,
-        TEST_SECRETS_KEY,
-        secretContext.backupDestinationSecret(s3Id),
-      ),
-    ).toBe('another-fake-secret');
+    expect(plainSecretOf(await rowOf(id))).toBe('another-fake-secret');
     expect(replaced.raw).not.toContain('another-fake-secret');
+
+    const removed = await call(
+      adminCookie,
+      'PUT',
+      `/company/backups/destinations/${id}`,
+      s3Body({ secret: null }),
+    );
+    expect(removed.body.hasSecret).toBe(false);
+    expect((await rowOf(id)).secretEncrypted).toBeNull();
   });
 
   test('update of an unknown id is 404', async () => {
@@ -284,22 +328,16 @@ describe('destinations', () => {
   });
 
   test('delete answers 204 and the destination is gone', async () => {
-    const created = await call(adminCookie, 'POST', '/company/backups/destinations', sftpBody());
-    expect(created.status).toBe(201);
+    const { id } = await createDestination(sftpBody());
 
-    const res = await call(
-      adminCookie,
-      'DELETE',
-      `/company/backups/destinations/${created.body.id}`,
-    );
+    const res = await call(adminCookie, 'DELETE', `/company/backups/destinations/${id}`);
 
     expect(res.status).toBe(204);
     const overview = await call(adminCookie, 'GET', '/company/backups');
-    expect(overview.body.destinations.map((d: any) => d.kind)).toEqual(['s3']);
-    expect(
-      (await call(adminCookie, 'DELETE', `/company/backups/destinations/${created.body.id}`))
-        .status,
-    ).toBe(404);
+    expect(overview.body.destinations).toEqual([]);
+    expect((await call(adminCookie, 'DELETE', `/company/backups/destinations/${id}`)).status).toBe(
+      404,
+    );
   });
 
   test('a server without RR_SECRETS_KEY refuses a secret with 503 secrets_key_missing', async () => {
@@ -323,12 +361,7 @@ describe('destinations', () => {
 
 describe('Testar conexão', () => {
   test('an unsaved S3 destination: ok, and the secret is not echoed', async () => {
-    const res = await call(
-      adminCookie,
-      'POST',
-      '/company/backups/destinations/test',
-      s3Body({ name: undefined }),
-    );
+    const res = await call(adminCookie, 'POST', testUrl, s3Body({ name: undefined }));
 
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ ok: true });
@@ -336,51 +369,108 @@ describe('Testar conexão', () => {
   });
 
   test('a saved destination without a new secret uses the saved one', async () => {
-    const [row] = await db
-      .select()
-      .from(backupDestinations)
-      .where(eq(backupDestinations.companyId, admin.companyId));
-    // Replaced above with 'another-fake-secret'; the fake server checks only the key id.
-    const { secret: _left, ...withoutSecret } = s3Body();
+    const { id } = await createDestination(sftpBody());
+    const { secret: _left, ...withoutSecret } = sftpBody();
 
-    const res = await call(adminCookie, 'POST', '/company/backups/destinations/test', {
-      ...withoutSecret,
-      id: row!.id,
-    });
+    const res = await call(adminCookie, 'POST', testUrl, { ...withoutSecret, id });
 
-    expect(res.body).toMatchObject({ ok: true });
+    // The saved password is right, so the login works; it answers the key to pin.
+    expect(res.body).toEqual({ ok: true, hostKeySha256: sftp.hostKeySha256 });
   });
 
   test('a missing bucket answers 200 with ok false and the code', async () => {
-    const res = await call(
-      adminCookie,
-      'POST',
-      '/company/backups/destinations/test',
-      s3Body({ s3Bucket: 'nope' }),
-    );
+    const res = await call(adminCookie, 'POST', testUrl, s3Body({ s3Bucket: 'nope' }));
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: false, code: 'bucket_not_found' });
   });
 
-  test('moving the endpoint while keeping the saved secret needs the secret typed again', async () => {
-    const [row] = await db
-      .select()
-      .from(backupDestinations)
-      .where(eq(backupDestinations.companyId, admin.companyId));
+  test('moving the S3 endpoint while keeping the saved secret needs the secret typed again', async () => {
+    const { id } = await createDestination(s3Body());
     const { secret: _left, ...withoutSecret } = s3Body({ s3Endpoint: 'http://127.0.0.1:9' });
 
-    const res = await call(adminCookie, 'POST', '/company/backups/destinations/test', {
-      ...withoutSecret,
-      id: row!.id,
-    });
+    const res = await call(adminCookie, 'POST', testUrl, { ...withoutSecret, id });
 
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe('secret_required');
   });
 
+  test.each([
+    ['host', { sftpHost: 'localhost' }],
+    ['port', { sftpPort: 2222 }],
+    ['username', { sftpUsername: 'someone-else' }],
+    ['method', { sftpAuthentication: 'private_key' }],
+  ])(
+    'moving the SFTP %s while keeping the saved secret needs it typed again',
+    async (_what, change) => {
+      const { id } = await createDestination(sftpBody());
+      const { secret: _left, ...withoutSecret } = sftpBody(change);
+
+      const res = await call(adminCookie, 'POST', testUrl, { ...withoutSecret, id });
+
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('secret_required');
+    },
+  );
+
+  test('a saved private key is never sent as a password: the method change is refused', async () => {
+    const { privateKey } = generateTestKeyPair();
+    const { id } = await createDestination(
+      sftpBody({ sftpAuthentication: 'private_key', secret: privateKey }),
+    );
+    const { secret: _left, ...asPassword } = sftpBody({ sftpAuthentication: 'password' });
+
+    const res = await call(adminCookie, 'POST', testUrl, { ...asPassword, id });
+
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('secret_required');
+  });
+
+  test('with the saved secret, a body pin of null falls back to the saved pin (R20)', async () => {
+    const wrong = `SHA256:${'A'.repeat(43)}`;
+    const { id } = await createDestination(sftpBody({ sftpHostKeySha256: wrong }));
+    const { secret: _left, ...withoutSecret } = sftpBody({ sftpHostKeySha256: null });
+
+    const res = await call(adminCookie, 'POST', testUrl, { ...withoutSecret, id });
+
+    // The saved password was not sent to an unchecked server: the pinned key did not match.
+    expect(res.body).toEqual({
+      ok: false,
+      code: 'host_key_changed',
+      hostKeySha256: sftp.hostKeySha256,
+    });
+  });
+
+  test('an unreadable saved secret answers secret_unreadable', async () => {
+    const { id } = await createDestination(sftpBody());
+    // Encrypted for another destination: it cannot be opened for this one.
+    const foreign = encryptSecret(
+      SFTP_PASSWORD,
+      TEST_SECRETS_KEY,
+      secretContext.backupDestinationSecret('01OTHERDESTINATION'),
+    );
+    await db
+      .update(backupDestinations)
+      .set({ secretEncrypted: foreign })
+      .where(eq(backupDestinations.id, id));
+    const { secret: _left, ...withoutSecret } = sftpBody();
+
+    const res = await call(adminCookie, 'POST', testUrl, { ...withoutSecret, id });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: false, code: 'secret_unreadable' });
+  });
+
+  test('an id of another company or an unknown one is 404', async () => {
+    const res = await call(adminCookie, 'POST', testUrl, {
+      ...sftpBody(),
+      id: '01NOSUCHDESTINATION',
+    });
+    expect(res.status).toBe(404);
+  });
+
   test('an SFTP server answers its key to pin', async () => {
-    const res = await call(adminCookie, 'POST', '/company/backups/destinations/test', sftpBody());
+    const res = await call(adminCookie, 'POST', testUrl, sftpBody());
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: true, hostKeySha256: sftp.hostKeySha256 });
@@ -389,12 +479,7 @@ describe('Testar conexão', () => {
 
   test('a pinned key that changed answers host_key_changed with the new one', async () => {
     const wrong = `SHA256:${'A'.repeat(43)}`;
-    const res = await call(
-      adminCookie,
-      'POST',
-      '/company/backups/destinations/test',
-      sftpBody({ sftpHostKeySha256: wrong }),
-    );
+    const res = await call(adminCookie, 'POST', testUrl, sftpBody({ sftpHostKeySha256: wrong }));
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
@@ -405,22 +490,12 @@ describe('Testar conexão', () => {
   });
 
   test('a wrong password answers authentication_failed', async () => {
-    const res = await call(
-      adminCookie,
-      'POST',
-      '/company/backups/destinations/test',
-      sftpBody({ secret: 'wrong' }),
-    );
+    const res = await call(adminCookie, 'POST', testUrl, sftpBody({ secret: 'wrong' }));
     expect(res.body).toEqual({ ok: false, code: 'authentication_failed' });
   });
 
   test('an address the app never allows answers address_not_allowed', async () => {
-    const res = await call(
-      adminCookie,
-      'POST',
-      '/company/backups/destinations/test',
-      sftpBody({ sftpHost: '169.254.169.254' }),
-    );
+    const res = await call(adminCookie, 'POST', testUrl, sftpBody({ sftpHost: '169.254.169.254' }));
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ ok: false, code: 'address_not_allowed' });
@@ -429,6 +504,8 @@ describe('Testar conexão', () => {
 
 describe('Fazer backup agora', () => {
   test('answers 202 with the queued run; asking again returns the same one', async () => {
+    await saveSettings();
+
     const first = await call(adminCookie, 'POST', '/company/backups/runs');
     const second = await call(adminCookie, 'POST', '/company/backups/runs');
 
@@ -439,24 +516,12 @@ describe('Fazer backup agora', () => {
       requestedById: admin.id,
     });
     expect(second.body.id).toBe(first.body.id);
-    await db.delete(backupRuns).where(eq(backupRuns.id, first.body.id));
   });
 
   test('without a saved key: 422 public_key_required', async () => {
-    const other = await buildTestApp();
-    try {
-      const seeded = await seedCompany(other.db);
-      const cookie = await loginAs(other.app, seeded.admin);
-      const res = await other.app.inject({
-        method: 'POST',
-        url: '/api/v1/company/backups/runs',
-        headers: { cookie },
-      });
-      expect(res.statusCode).toBe(422);
-      expect(res.json().error.code).toBe('public_key_required');
-    } finally {
-      await other.close();
-    }
+    const res = await call(adminCookie, 'POST', '/company/backups/runs');
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('public_key_required');
   });
 });
 
@@ -480,7 +545,7 @@ describe('download and delete', () => {
     expect(logged.map((e) => e.type)).toContain('backup.downloaded');
   });
 
-  test('404 for an unknown run, a failed run, a deleted run, a missing file and a path as name', async () => {
+  test('404 for an unknown run, a failed run, a deleted run, a missing file, a path as name and a link', async () => {
     const missingFile = await insertFinishedBackup(
       db,
       admin.companyId,
@@ -498,8 +563,9 @@ describe('download and delete', () => {
       })
       .where(eq(backupRuns.id, failed.id));
     const kept = await keptBackup(Buffer.from('x'));
-    const deleted = await call(adminCookie, 'DELETE', `/company/backups/runs/${kept.id}`);
-    expect(deleted.status).toBe(204);
+    expect((await call(adminCookie, 'DELETE', `/company/backups/runs/${kept.id}`)).status).toBe(
+      204,
+    );
     const traversal = await insertFinishedBackup(
       db,
       admin.companyId,
@@ -511,8 +577,22 @@ describe('download and delete', () => {
       .where(eq(backupRuns.id, traversal.id));
     await mkdir(join(folder.path, 'inner'), { recursive: true });
     await writeFile(join(folder.path, 'inner', 'outside.tar'), 'secret');
+    // A link in the folder, to a real file: not a backup file.
+    const linked = await insertFinishedBackup(
+      db,
+      admin.companyId,
+      new Date(Date.now() - 3 * 86_400_000),
+    );
+    await writeFile(join(folder.path, 'target.bin'), 'secret');
+    const linkMade = await symlink(
+      join(folder.path, 'target.bin'),
+      join(folder.path, linked.fileName!),
+    )
+      .then(() => true)
+      .catch(() => false); // Windows may refuse links without privileges.
 
     const ids = ['01NOSUCHRUN', missingFile.id, failed.id, kept.id, traversal.id];
+    if (linkMade) ids.push(linked.id);
     for (const id of ids) {
       const res = await call(adminCookie, 'GET', `/company/backups/runs/${id}/download`);
       expect(res.status, id).toBe(404);
@@ -520,9 +600,10 @@ describe('download and delete', () => {
     const [stillThere] = await db.select().from(backupRuns).where(eq(backupRuns.id, kept.id));
     expect(stillThere!.deletedAt).not.toBeNull();
     expect((await stat(join(folder.path, 'inner', 'outside.tar'))).size).toBe(6);
-    // No download event for any of them.
-    const logged = await db.select().from(events).where(eq(events.entityId, traversal.id));
-    expect(logged.map((e) => e.type)).not.toContain('backup.downloaded');
+    for (const id of ids) {
+      const logged = await db.select().from(events).where(eq(events.entityId, id));
+      expect(logged.map((e) => e.type)).not.toContain('backup.downloaded');
+    }
   });
 
   test('delete: 204, the run leaves the list, the file stays for the worker to remove', async () => {
@@ -539,28 +620,158 @@ describe('download and delete', () => {
 });
 
 describe('/auth/me', () => {
-  test('an administrator of a company with no backups set up sees not_configured, a Membro null', async () => {
-    const fresh = await buildTestApp();
-    try {
-      const seeded = await seedCompany(fresh.db);
-      const meOf = async (user: TestUser) =>
-        (
-          await fresh.app.inject({
-            method: 'GET',
-            url: '/api/v1/auth/me',
-            headers: { cookie: await loginAs(fresh.app, user) },
-          })
-        ).json();
-
-      expect((await meOf(seeded.admin)).backupProblem).toBe('not_configured');
-      expect((await meOf(seeded.member)).backupProblem).toBeNull();
-    } finally {
-      await fresh.close();
-    }
+  test('an administrator of a company with no backups set up sees not_configured', async () => {
+    expect((await call(adminCookie, 'GET', '/auth/me')).body.backupProblem).toBe('not_configured');
   });
 
-  test('once configured and backed up recently the administrator sees null', async () => {
-    const res = await call(adminCookie, 'GET', '/auth/me');
-    expect(['overdue', 'failed', null]).toContain(res.body.backupProblem);
+  test('a Membro sees null', async () => {
+    expect((await call(memberCookie, 'GET', '/auth/me')).body.backupProblem).toBeNull();
+  });
+
+  test('configured, with a recent good backup: null exactly', async () => {
+    await saveSettings();
+    await insertFinishedBackup(db, admin.companyId, new Date());
+
+    expect((await call(adminCookie, 'GET', '/auth/me')).body.backupProblem).toBeNull();
+  });
+
+  test('configured, with a failed last backup: failed', async () => {
+    await saveSettings();
+    const run = await insertFinishedBackup(db, admin.companyId, new Date());
+    await db
+      .update(backupRuns)
+      .set({
+        status: 'failed',
+        errorCode: 'dump_failed',
+        fileName: null,
+        sizeBytes: null,
+        sha256: null,
+      })
+      .where(eq(backupRuns.id, run.id));
+
+    expect((await call(adminCookie, 'GET', '/auth/me')).body.backupProblem).toBe('failed');
+  });
+});
+
+describe('who else is refused: a bot, an API token, a service token, the setup account', () => {
+  let personalToken: string;
+  let serviceToken: string;
+  let botHeaders: Record<string, string>;
+  let fileId: string;
+
+  beforeEach(async () => {
+    await saveSettings();
+    fileId = (await keptBackup(Buffer.from('dump'))).id;
+    const personal = await call(adminCookie, 'POST', '/api-tokens', {
+      kind: 'personal',
+      name: 'Integração',
+      scopes: ['read:all', 'write:all'],
+    });
+    expect(personal.status, personal.raw).toBe(201);
+    personalToken = personal.body.token;
+    const service = await call(adminCookie, 'POST', '/api-tokens', {
+      kind: 'service',
+      name: 'Servico',
+      scopes: ['read:all', 'write:all'],
+    });
+    expect(service.status, service.raw).toBe(201);
+    serviceToken = service.body.token;
+    const bot = await call(adminCookie, 'POST', '/integrations/bots', { name: 'Robô de teste' });
+    expect(bot.status, bot.raw).toBe(201);
+    botHeaders = {
+      'app-key': bot.body.credentials.appKey,
+      'user-token': bot.body.credentials.userToken,
+    };
+  });
+
+  /** What an actor gets for the three routes that matter, as `[status, code, body leaks]`. */
+  async function triedBy(headers: Record<string, string>) {
+    const attempts = [
+      ['GET', '/company/backups', undefined],
+      ['GET', `/company/backups/runs/${fileId}/download`, undefined],
+      ['PUT', '/company/backups/settings', settingsBody({ publicKey: null, isEnabled: false })],
+    ] as const;
+    const answers = [];
+    for (const [method, url, payload] of attempts) {
+      const res = await app.inject({
+        method,
+        url: `/api/v1${url}`,
+        headers,
+        ...(payload === undefined ? {} : { payload }),
+      });
+      answers.push({ status: res.statusCode, code: res.json().error?.code, raw: res.body });
+    }
+    return answers;
+  }
+
+  // The house answer for anything that is not a browser session on a browser-only route is
+  // 403 session_required (as imports and API tokens); it comes before the 404 an administrator
+  // check would give, and carries no data.
+  test.each([
+    ['a bot pair', () => botHeaders],
+    ['a personal API token with write scope', () => ({ authorization: `Bearer ${personalToken}` })],
+    ['a service token', () => ({ authorization: `Bearer ${serviceToken}` })],
+  ])('%s is refused on overview, download and PUT settings', async (_name, headers) => {
+    for (const answer of await triedBy(headers())) {
+      expect(answer.status, answer.raw).toBe(403);
+      expect(answer.code).toBe('session_required');
+      expect(answer.raw).not.toContain(KEY_A);
+      expect(answer.raw).not.toContain('settings');
+    }
+    // Nothing changed: the key saved is still the one from the administrator.
+    const overview = await call(adminCookie, 'GET', '/company/backups');
+    expect(overview.body.settings.publicKey).toBe(KEY_A);
+  });
+
+  test('every backup route refuses a bot pair', async () => {
+    const routes: Array<[Parameters<typeof call>[1], string, unknown?]> = [
+      ['POST', '/company/backups/destinations', s3Body()],
+      ['POST', testUrl, sftpBody()],
+      ['PUT', '/company/backups/destinations/ABC', s3Body()],
+      ['DELETE', '/company/backups/destinations/ABC'],
+      ['POST', '/company/backups/runs'],
+      ['DELETE', `/company/backups/runs/${fileId}`],
+    ];
+    for (const [method, url, payload] of routes) {
+      const res = await app.inject({
+        method,
+        url: `/api/v1${url}`,
+        headers: botHeaders,
+        ...(payload === undefined ? {} : { payload: payload as object }),
+      });
+      expect(res.statusCode, `${method} ${url}`).toBe(403);
+    }
+    const overview = await call(adminCookie, 'GET', '/company/backups');
+    expect(overview.body.runs).toHaveLength(1);
+  });
+});
+
+describe('the setup account', () => {
+  test('gets 403 on a backup route, like on everything but people', async () => {
+    const own = await createTestDb();
+    const solo = await buildTestApp({ db: own.db });
+    try {
+      await createInitialAdmin(own.db, { company: 'Minha empresa', timezone: 'UTC' });
+      const cookie = await loginAs(solo.app, {
+        username: 'admin',
+        password: INITIAL_ADMIN_PASSWORD,
+      });
+      for (const [method, url] of [
+        ['GET', '/company/backups'],
+        ['PUT', '/company/backups/settings'],
+        ['GET', '/company/backups/runs/ABC/download'],
+      ] as const) {
+        const res = await solo.app.inject({
+          method,
+          url: `/api/v1${url}`,
+          headers: { cookie },
+          ...(method === 'PUT' ? { payload: settingsBody() } : {}),
+        });
+        expect(res.statusCode, url).toBe(403);
+      }
+    } finally {
+      await solo.close();
+      await own.drop();
+    }
   });
 });
