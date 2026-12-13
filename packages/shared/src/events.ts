@@ -561,14 +561,15 @@ export const eventPayloads = {
 
   /**
    * Agenda, Manter, Incluir or the key saved. `before`/`after`: only the fields that changed (all
-   * of them in `after` on the first save). `publicKey`: whether the key changed. Emitted only when
+   * of them in `after` on the first save). `publicKey`: whether the key changed: `added` when
+   * there was none before, so the log says the key was set rather than replaced. Emitted only when
    * something changed.
    */
   'backup.settings_saved': z.strictObject({
     isFirstSave: z.boolean(),
     before: backupSettingsFields,
     after: backupSettingsFields,
-    publicKey: secretChange,
+    publicKey: z.enum(['unchanged', 'added', 'changed', 'removed']),
   }),
   /**
    * A destination saved. `name`: its name now, so the log can say which. `before`/`after`: only

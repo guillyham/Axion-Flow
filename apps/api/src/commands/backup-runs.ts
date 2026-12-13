@@ -1,0 +1,485 @@
+// The worker's backup bookkeeping (backups design, "Running it"): claiming the next backup to
+// make, finishing it, giving up on one whose worker stopped, each copy's attempts, and keeping only
+// the newest backups. Only the system runs these (`systemActor`, as the worker does); the worker
+// does the work itself (pg_dump, files, uploads) outside any transaction, between these commands.
+//
+// One backup at a time per company: a claim locks the company's settings row (SKIP LOCKED, so a
+// second worker moves on instead of waiting) and starts nothing while one is running; the unique
+// index on running backups holds even if that were bypassed. A running backup holds a lease; past
+// it, `failExpiredBackupRuns` marks it failed (`interrupted`), and the worker removes its partial
+// files.
+import {
+  backupCopies,
+  backupDestinations,
+  backupRuns,
+  companyBackupSettings,
+  type Tx,
+} from '@rr/db';
+import {
+  AppError,
+  BACKUP_ERROR_MESSAGE_MAX,
+  BACKUP_FILE_NAME_MAX,
+  BACKUP_KEEP_COUNT_MAX,
+  BACKUP_KEEP_COUNT_MIN,
+  backupErrorCodes,
+  idInput,
+  newId,
+  type Actor,
+} from '@rr/shared';
+import { and, asc, desc, eq, isNull, lte } from 'drizzle-orm';
+import { z } from 'zod';
+import type { BackupCopyRow, BackupRunRow, BackupSettingsRow } from './backup-overview.js';
+import { defineCommand, type CommandContext, type Emit } from './bus.js';
+
+/** Why the worker marks a backup failed when its lease ran out. */
+const INTERRUPTED_MESSAGE = 'The worker stopped during the backup and its lease ran out';
+
+const failure = {
+  status: z.literal('failed'),
+  errorCode: z.enum(backupErrorCodes),
+  errorMessage: z.string().min(1).max(BACKUP_ERROR_MESSAGE_MAX),
+};
+
+const runOutcome = z.discriminatedUnion('status', [
+  z.strictObject({
+    status: z.literal('succeeded'),
+    fileName: z.string().min(1).max(BACKUP_FILE_NAME_MAX),
+    sizeBytes: z.number().int().min(0),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  }),
+  z.strictObject(failure),
+]);
+export type BackupRunOutcome = z.infer<typeof runOutcome>;
+
+const copyOutcome = z.discriminatedUnion('status', [
+  z.strictObject({ status: z.literal('succeeded') }),
+  z.strictObject(failure),
+]);
+export type BackupCopyOutcome = z.infer<typeof copyOutcome>;
+
+/** The worker's commands are the system's alone, and for the company it acts for. */
+function refuseUnlessSystem(actor: Actor, companyId: string = actor.companyId): void {
+  if (actor.kind !== 'system' || companyId !== actor.companyId) {
+    throw new AppError('forbidden', 403);
+  }
+}
+
+/** A scheduled time is due when the schedule is on and it is newer than the last one started. */
+function isSlotDue(settings: BackupSettingsRow, slot: Date | undefined): slot is Date {
+  if (slot === undefined || !settings.isEnabled) return false;
+  return settings.lastScheduledSlotAt === null || slot > settings.lastScheduledSlotAt;
+}
+
+function emitStarted(emit: Emit, run: BackupRunRow, scheduledSlotAt: Date | null): void {
+  emit({
+    type: 'backup.started',
+    entityType: 'backup',
+    entityId: run.id,
+    payload: {
+      trigger: run.trigger,
+      includesDatabase: run.includesDatabase,
+      includesFiles: run.includesFiles,
+      publicKey: run.publicKey,
+      scheduledSlotAt: scheduledSlotAt?.toISOString() ?? null,
+    },
+  });
+}
+
+/** The oldest backup asked for by hand that waits, locked. */
+async function lockQueuedRun(tx: Tx, companyId: string): Promise<BackupRunRow | undefined> {
+  const [queued] = await tx
+    .select()
+    .from(backupRuns)
+    .where(and(eq(backupRuns.companyId, companyId), eq(backupRuns.status, 'queued')))
+    .orderBy(asc(backupRuns.createdAt), asc(backupRuns.id))
+    .limit(1)
+    .for('update', { skipLocked: true });
+  return queued;
+}
+
+async function hasRunningBackup(tx: Tx, companyId: string): Promise<boolean> {
+  const [running] = await tx
+    .select({ id: backupRuns.id })
+    .from(backupRuns)
+    .where(and(eq(backupRuns.companyId, companyId), eq(backupRuns.status, 'running')))
+    .limit(1);
+  return running !== undefined;
+}
+
+/** Starts the queued backup under the key saved now. */
+async function startQueuedRun(
+  tx: Tx,
+  ctx: CommandContext,
+  queued: BackupRunRow,
+  publicKey: string,
+  leaseUntil: Date,
+): Promise<BackupRunRow> {
+  const [started] = await tx
+    .update(backupRuns)
+    .set({ status: 'running', startedAt: ctx.now, leaseUntil, publicKey, updatedAt: ctx.now })
+    .where(eq(backupRuns.id, queued.id))
+    .returning();
+  return started!;
+}
+
+/** Starts a backup for the scheduled time `slot`, and remembers the slot so it runs once. */
+async function startScheduledRun(
+  tx: Tx,
+  ctx: CommandContext,
+  settings: BackupSettingsRow & { publicKey: string },
+  slot: Date,
+  leaseUntil: Date,
+): Promise<BackupRunRow> {
+  // `updated_at` stays: it says when a person last saved the settings (the "!" counts from it
+  // before the first backup), and this is the worker's bookkeeping.
+  await tx
+    .update(companyBackupSettings)
+    .set({ lastScheduledSlotAt: slot, updatedAt: settings.updatedAt })
+    .where(eq(companyBackupSettings.companyId, settings.companyId));
+  const [started] = await tx
+    .insert(backupRuns)
+    .values({
+      id: newId(),
+      companyId: settings.companyId,
+      trigger: 'schedule',
+      status: 'running',
+      startedAt: ctx.now,
+      leaseUntil,
+      includesDatabase: settings.includesDatabase,
+      includesFiles: settings.includesFiles,
+      publicKey: settings.publicKey,
+      createdAt: ctx.now,
+      updatedAt: ctx.now,
+    })
+    .returning();
+  return started!;
+}
+
+/**
+ * Claims the next backup to make and starts it, holding it until `leaseUntil`: the oldest one
+ * asked for by hand, or else a new scheduled one when `scheduledSlotAt` (the newest scheduled time
+ * that has passed, as the worker works it out in the company's time zone) is newer than the last
+ * one started. A slot missed while the worker was down therefore runs once, not once per slot.
+ * Null when there is nothing to do: no key, another backup running, nothing waiting and no slot
+ * due (or the schedule switched off). The backup is encrypted with the key saved at this moment,
+ * and keeps it (`publicKey`) when the key changes later. Emits `backup.started`.
+ */
+export const claimBackupRun = defineCommand({
+  name: 'backups.claim_run',
+  input: z.strictObject({
+    companyId: idInput,
+    scheduledSlotAt: z.date().optional(),
+    leaseUntil: z.date(),
+  }),
+  async run(tx, ctx, input, io): Promise<BackupRunRow | null> {
+    refuseUnlessSystem(ctx.actor, input.companyId);
+    const [settings] = await tx
+      .select()
+      .from(companyBackupSettings)
+      .where(eq(companyBackupSettings.companyId, input.companyId))
+      .for('update', { skipLocked: true });
+    if (!settings || settings.publicKey === null) return null;
+    const { publicKey } = settings;
+    if (await hasRunningBackup(tx, input.companyId)) return null;
+
+    const queued = await lockQueuedRun(tx, input.companyId);
+    if (queued) {
+      const started = await startQueuedRun(tx, ctx, queued, publicKey, input.leaseUntil);
+      emitStarted(io.emit, started, null);
+      return started;
+    }
+
+    if (!isSlotDue(settings, input.scheduledSlotAt)) return null;
+    const slot = input.scheduledSlotAt;
+    const started = await startScheduledRun(
+      tx,
+      ctx,
+      { ...settings, publicKey },
+      slot,
+      input.leaseUntil,
+    );
+    emitStarted(io.emit, started, slot);
+    return started;
+  },
+});
+
+/** One waiting copy of the new backup for each destination switched on. */
+async function queueCopies(tx: Tx, ctx: CommandContext, run: BackupRunRow): Promise<void> {
+  // Shared locks: a destination removed meanwhile waits for this commit, then takes its copy along.
+  const destinations = await tx
+    .select({ id: backupDestinations.id })
+    .from(backupDestinations)
+    .where(
+      and(eq(backupDestinations.companyId, run.companyId), eq(backupDestinations.isEnabled, true)),
+    )
+    .orderBy(asc(backupDestinations.id))
+    .for('share');
+  if (destinations.length === 0) return;
+  await tx.insert(backupCopies).values(
+    destinations.map((destination) => ({
+      runId: run.id,
+      destinationId: destination.id,
+      status: 'pending' as const,
+      attemptCount: 0,
+      nextAttemptAt: ctx.now,
+    })),
+  );
+}
+
+/**
+ * Records how a running backup ended. Succeeded: its file, size and SHA-256, and one waiting copy
+ * per destination switched on (`backup.succeeded`). Failed: the error code and a short message
+ * (`backup.failed`). Null, changing nothing, when the backup is not running any more (its lease
+ * ran out and it was marked failed meanwhile).
+ */
+export const finishBackupRun = defineCommand({
+  name: 'backups.finish_run',
+  input: z.strictObject({ id: idInput, outcome: runOutcome }),
+  async run(tx, ctx, input, io): Promise<BackupRunRow | null> {
+    refuseUnlessSystem(ctx.actor);
+    const [run] = await tx
+      .select()
+      .from(backupRuns)
+      .where(and(eq(backupRuns.id, input.id), eq(backupRuns.companyId, ctx.actor.companyId)))
+      .for('update');
+    if (!run || run.status !== 'running') return null;
+
+    const { outcome } = input;
+    if (outcome.status === 'succeeded') {
+      const [finished] = await tx
+        .update(backupRuns)
+        .set({
+          status: 'succeeded',
+          finishedAt: ctx.now,
+          leaseUntil: null,
+          fileName: outcome.fileName,
+          sizeBytes: outcome.sizeBytes,
+          sha256: outcome.sha256,
+          updatedAt: ctx.now,
+        })
+        .where(eq(backupRuns.id, run.id))
+        .returning();
+      await queueCopies(tx, ctx, finished!);
+      io.emit({
+        type: 'backup.succeeded',
+        entityType: 'backup',
+        entityId: run.id,
+        payload: {
+          fileName: outcome.fileName,
+          sizeBytes: outcome.sizeBytes,
+          sha256: outcome.sha256,
+        },
+      });
+      return finished!;
+    }
+
+    const failed = await markFailed(tx, ctx, run, outcome.errorCode, outcome.errorMessage);
+    io.emit({
+      type: 'backup.failed',
+      entityType: 'backup',
+      entityId: run.id,
+      payload: { errorCode: outcome.errorCode, errorMessage: outcome.errorMessage },
+    });
+    return failed;
+  },
+});
+
+async function markFailed(
+  tx: Tx,
+  ctx: CommandContext,
+  run: BackupRunRow,
+  errorCode: string,
+  errorMessage: string,
+): Promise<BackupRunRow> {
+  const [failed] = await tx
+    .update(backupRuns)
+    .set({
+      status: 'failed',
+      finishedAt: ctx.now,
+      leaseUntil: null,
+      errorCode,
+      errorMessage,
+      updatedAt: ctx.now,
+    })
+    .where(eq(backupRuns.id, run.id))
+    .returning();
+  return failed!;
+}
+
+/**
+ * Marks failed (`interrupted`) the company's running backups whose lease ran out by `now`: their
+ * worker stopped. Returns them, so the worker removes what they left half-written. Emits
+ * `backup.failed` for each.
+ */
+export const failExpiredBackupRuns = defineCommand({
+  name: 'backups.fail_expired_runs',
+  input: z.strictObject({ now: z.date() }),
+  async run(tx, ctx, input, io): Promise<BackupRunRow[]> {
+    refuseUnlessSystem(ctx.actor);
+    const expired = await tx
+      .select()
+      .from(backupRuns)
+      .where(
+        and(
+          eq(backupRuns.companyId, ctx.actor.companyId),
+          eq(backupRuns.status, 'running'),
+          lte(backupRuns.leaseUntil, input.now),
+        ),
+      )
+      .orderBy(asc(backupRuns.id))
+      .for('update', { skipLocked: true });
+
+    const failed: BackupRunRow[] = [];
+    for (const run of expired) {
+      failed.push(await markFailed(tx, ctx, run, 'interrupted', INTERRUPTED_MESSAGE));
+      io.emit({
+        type: 'backup.failed',
+        entityType: 'backup',
+        entityId: run.id,
+        payload: { errorCode: 'interrupted', errorMessage: INTERRUPTED_MESSAGE },
+      });
+    }
+    return failed;
+  },
+});
+
+/** The copy of the company's backup `runId` to `destinationId`, locked. */
+async function lockCopy(
+  tx: Tx,
+  companyId: string,
+  runId: string,
+  destinationId: string,
+): Promise<BackupCopyRow | undefined> {
+  const [run] = await tx
+    .select({ id: backupRuns.id })
+    .from(backupRuns)
+    .where(and(eq(backupRuns.id, runId), eq(backupRuns.companyId, companyId)));
+  if (!run) return undefined;
+  const [copy] = await tx
+    .select()
+    .from(backupCopies)
+    .where(and(eq(backupCopies.runId, runId), eq(backupCopies.destinationId, destinationId)))
+    .for('update');
+  return copy;
+}
+
+/**
+ * Records one attempt at copying a backup to a destination. Succeeded: the copy is done
+ * (`backup.copy_succeeded`). Failed: with `nextAttemptAt` it waits for that attempt; without, it
+ * was the last and the copy is given up (`backup.copy_failed` either way, saying which). Null,
+ * changing nothing, when the copy is not waiting (done, given up, or its destination removed).
+ */
+export const finishBackupCopy = defineCommand({
+  name: 'backups.finish_copy',
+  input: z.strictObject({
+    runId: idInput,
+    destinationId: idInput,
+    outcome: copyOutcome,
+    nextAttemptAt: z.date().optional(),
+  }),
+  async run(tx, ctx, input, io): Promise<BackupCopyRow | null> {
+    refuseUnlessSystem(ctx.actor);
+    const copy = await lockCopy(tx, ctx.actor.companyId, input.runId, input.destinationId);
+    if (!copy || copy.status !== 'pending') return null;
+
+    const attemptCount = copy.attemptCount + 1;
+    const { outcome } = input;
+    const copyKey = and(
+      eq(backupCopies.runId, copy.runId),
+      eq(backupCopies.destinationId, copy.destinationId),
+    );
+    if (outcome.status === 'succeeded') {
+      const [done] = await tx
+        .update(backupCopies)
+        .set({
+          status: 'succeeded',
+          attemptCount,
+          nextAttemptAt: null,
+          finishedAt: ctx.now,
+          errorCode: null,
+          errorMessage: null,
+        })
+        .where(copyKey)
+        .returning();
+      io.emit({
+        type: 'backup.copy_succeeded',
+        entityType: 'backup',
+        entityId: copy.runId,
+        payload: { destinationId: copy.destinationId, attemptCount },
+      });
+      return done!;
+    }
+
+    const nextAttemptAt = input.nextAttemptAt ?? null;
+    const [failed] = await tx
+      .update(backupCopies)
+      .set({
+        status: nextAttemptAt === null ? 'failed' : 'pending',
+        attemptCount,
+        nextAttemptAt,
+        finishedAt: nextAttemptAt === null ? ctx.now : null,
+        errorCode: outcome.errorCode,
+        errorMessage: outcome.errorMessage,
+      })
+      .where(copyKey)
+      .returning();
+    io.emit({
+      type: 'backup.copy_failed',
+      entityType: 'backup',
+      entityId: copy.runId,
+      payload: {
+        destinationId: copy.destinationId,
+        attemptCount,
+        errorCode: outcome.errorCode,
+        errorMessage: outcome.errorMessage,
+        nextAttemptAt: nextAttemptAt?.toISOString() ?? null,
+      },
+    });
+    return failed!;
+  },
+});
+
+/**
+ * Keeps the newest `keep` backups whose file is on the server (Manter) and marks the older ones
+ * deleted by retention; backups deleted by hand do not count. Returns those marked, so the worker
+ * removes their files after commit. Emits `backup.deleted` (`reason: 'retention'`) for each.
+ */
+export const pruneBackups = defineCommand({
+  name: 'backups.prune',
+  input: z.strictObject({
+    companyId: idInput,
+    keep: z.number().int().min(BACKUP_KEEP_COUNT_MIN).max(BACKUP_KEEP_COUNT_MAX),
+  }),
+  async run(tx, ctx, input, io): Promise<BackupRunRow[]> {
+    refuseUnlessSystem(ctx.actor, input.companyId);
+    const kept = await tx
+      .select()
+      .from(backupRuns)
+      .where(
+        and(
+          eq(backupRuns.companyId, input.companyId),
+          eq(backupRuns.status, 'succeeded'),
+          isNull(backupRuns.deletedAt),
+        ),
+      )
+      .orderBy(desc(backupRuns.createdAt), desc(backupRuns.id))
+      .for('update');
+
+    const pruned: BackupRunRow[] = [];
+    for (const run of kept.slice(input.keep)) {
+      const [deleted] = await tx
+        .update(backupRuns)
+        .set({ deletedAt: ctx.now, deleteReason: 'retention', updatedAt: ctx.now })
+        .where(eq(backupRuns.id, run.id))
+        .returning();
+      pruned.push(deleted!);
+      io.emit({
+        type: 'backup.deleted',
+        entityType: 'backup',
+        entityId: run.id,
+        payload: { fileName: run.fileName!, reason: 'retention' },
+      });
+    }
+    return pruned;
+  },
+});

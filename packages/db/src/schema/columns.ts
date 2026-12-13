@@ -8,7 +8,11 @@ export const ciVarchar = customType<{ data: string; config: { length: number } }
   dataType: (config) => `varchar(${config!.length}) COLLATE rr_ci`,
 });
 export const ciText = customType<{ data: string }>({ dataType: () => 'text COLLATE rr_ci' });
-/** A list of words (`text[]`), compared as other text is. */
+/**
+ * A list of words (`text[]`), compared as other text is. drizzle-kit prints this column in a
+ * generated migration as `text COLLATE rr_ci[]`, which PostgreSQL refuses: fix the generated SQL
+ * by hand to `text[] COLLATE rr_ci` (what the snapshot records), as 0023_backups.sql does.
+ */
 export const ciTextArray = customType<{ data: string[] }>({
   dataType: () => 'text[] COLLATE rr_ci',
 });

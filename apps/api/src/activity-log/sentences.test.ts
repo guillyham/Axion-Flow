@@ -415,6 +415,7 @@ describe('activity log sentences', () => {
 
   test.each([
     { publicKey: 'unchanged', key: 'backupSettingsSaved' },
+    { publicKey: 'added', key: 'backupKeySet' },
     { publicKey: 'changed', key: 'backupKeyChanged' },
     { publicKey: 'removed', key: 'backupKeyRemoved' },
   ] as const)(

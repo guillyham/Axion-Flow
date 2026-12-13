@@ -2,10 +2,12 @@
 -- * company_backup_settings: one row per company, like company_email_settings: the schedule (week
 --   days by name and a time of day in the company's time zone), how many backups the server
 --   keeps (1 to 365), what goes in, and the age public key backups are encrypted with. It cannot
---   be switched on without a key. `last_scheduled_slot_at` makes a scheduled time run once.
+--   be switched on without a key, and runs on at least one day. `last_scheduled_slot_at` makes a
+--   scheduled time run once.
 -- * backup_destinations: where each finished backup is copied, S3-compatible storage or an SFTP
---   server; a check keeps each row to its kind's columns. `secret_encrypted` is a secret column
---   (AES-256-GCM with RR_SECRETS_KEY, never the secret itself).
+--   server, at most one of each kind per company (a unique index); a check keeps each row to its
+--   kind's columns. `secret_encrypted` is a secret column (AES-256-GCM with RR_SECRETS_KEY, never
+--   the secret itself).
 -- * backup_runs: each backup, queued, running or finished, with the key it was encrypted with,
 --   its file and what became of it. A unique index lets a company run one backup at a time,
 --   whatever the number of workers; a check gives each status what it promises.
@@ -47,7 +49,7 @@ CREATE TABLE "company_backup_settings" (
 	"last_scheduled_slot_at" timestamp (3) with time zone,
 	"created_at" timestamp (3) with time zone NOT NULL,
 	"updated_at" timestamp (3) with time zone NOT NULL,
-	CONSTRAINT "company_backup_settings_week_days_check" CHECK ("company_backup_settings"."schedule_week_days" <@ ARRAY['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']::text[] COLLATE "C"),
+	CONSTRAINT "company_backup_settings_week_days_check" CHECK (cardinality("company_backup_settings"."schedule_week_days") >= 1 AND "company_backup_settings"."schedule_week_days" <@ ARRAY['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']::text[] COLLATE "C"),
 	CONSTRAINT "company_backup_settings_keep_backup_count_check" CHECK ("company_backup_settings"."keep_backup_count" BETWEEN 1 AND 365),
 	CONSTRAINT "company_backup_settings_enabled_key_check" CHECK (NOT "company_backup_settings"."is_enabled" OR "company_backup_settings"."public_key" IS NOT NULL),
 	CONSTRAINT "company_backup_settings_includes_check" CHECK ("company_backup_settings"."includes_database" OR "company_backup_settings"."includes_files")
@@ -90,7 +92,7 @@ CREATE TABLE "backup_destinations" (
 --> statement-breakpoint
 ALTER TABLE "backup_destinations" ADD CONSTRAINT "backup_destinations_company_id_companies_id_fk" FOREIGN KEY ("company_id") REFERENCES "public"."companies"("id") ON DELETE no action ON UPDATE no action;
 --> statement-breakpoint
-CREATE INDEX "backup_destinations_company_id_idx" ON "backup_destinations" USING btree ("company_id");
+CREATE UNIQUE INDEX "backup_destinations_one_per_kind_idx" ON "backup_destinations" USING btree ("company_id","kind");
 --> statement-breakpoint
 CREATE TABLE "backup_runs" (
 	"id" char(26) COLLATE "C" PRIMARY KEY NOT NULL,

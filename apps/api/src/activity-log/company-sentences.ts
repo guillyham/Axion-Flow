@@ -170,6 +170,7 @@ export const companySentences: SentenceBuilders<CompanyTypes> = {
 
   // A new key is worth its own sentence: older backups still need the old one.
   'backup.settings_saved': ({ publicKey }) => {
+    if (publicKey === 'added') return sentence('backupKeySet');
     if (publicKey === 'changed') return sentence('backupKeyChanged');
     if (publicKey === 'removed') return sentence('backupKeyRemoved');
     return sentence('backupSettingsSaved');

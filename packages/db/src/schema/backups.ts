@@ -81,9 +81,11 @@ export const companyBackupSettings = pgTable(
     ...timestamps(),
   },
   (t) => [
+    // At least one day, each of them one of the seven. (A day twice is refused by the request's
+    // schema: a check cannot look inside the array for that without a subquery.)
     check(
       'company_backup_settings_week_days_check',
-      sql`${t.scheduleWeekDays} <@ ARRAY[${weekDayList}]::text[] COLLATE "C"`,
+      sql`cardinality(${t.scheduleWeekDays}) >= 1 AND ${t.scheduleWeekDays} <@ ARRAY[${weekDayList}]::text[] COLLATE "C"`,
     ),
     // BACKUP_KEEP_COUNT_MIN and BACKUP_KEEP_COUNT_MAX of @rr/shared.
     check(
@@ -137,7 +139,9 @@ export const backupDestinations = pgTable(
     ...timestamps(),
   },
   (t) => [
-    index('backup_destinations_company_id_idx').on(t.companyId),
+    // One S3 and one SFTP destination per company at most: the tab has one button for each. Also
+    // the index for a company's destinations.
+    uniqueIndex('backup_destinations_one_per_kind_idx').on(t.companyId, t.kind),
     // Each kind has its own settings and none of the other's, so a row always reads as one kind.
     check(
       'backup_destinations_kind_settings_check',

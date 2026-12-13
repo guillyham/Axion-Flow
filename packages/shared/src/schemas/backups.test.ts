@@ -48,11 +48,12 @@ describe('backup settings', () => {
     );
   });
 
-  test('leaving the key out keeps it, null removes it', () => {
+  test('leaving the key out keeps it, null removes it while backups are off', () => {
     const { publicKey: _left, ...withoutKey } = settings;
+    const switchedOff = { ...settings, isEnabled: false, publicKey: null };
 
     expect(saveBackupSettingsBody.parse(withoutKey)).not.toHaveProperty('publicKey');
-    expect(saveBackupSettingsBody.parse({ ...settings, publicKey: null }).publicKey).toBeNull();
+    expect(saveBackupSettingsBody.parse(switchedOff).publicKey).toBeNull();
   });
 
   test.each([
@@ -62,6 +63,7 @@ describe('backup settings', () => {
     { case: 'keeping none', change: { keepBackupCount: 0 } },
     { case: 'keeping more than 365', change: { keepBackupCount: 366 } },
     { case: 'nothing included', change: { includesDatabase: false, includesFiles: false } },
+    { case: 'switching on while removing the key', change: { isEnabled: true, publicKey: null } },
   ])('$case is refused', ({ change }) => {
     expect(saveBackupSettingsBody.safeParse({ ...settings, ...change }).success).toBe(false);
   });

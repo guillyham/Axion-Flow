@@ -481,17 +481,23 @@
         }
       },
       "indexes": {
-        "backup_destinations_company_id_idx": {
-          "name": "backup_destinations_company_id_idx",
+        "backup_destinations_one_per_kind_idx": {
+          "name": "backup_destinations_one_per_kind_idx",
           "columns": [
             {
               "expression": "company_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -845,7 +851,7 @@
       "checkConstraints": {
         "company_backup_settings_week_days_check": {
           "name": "company_backup_settings_week_days_check",
-          "value": "\"company_backup_settings\".\"schedule_week_days\" <@ ARRAY['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']::text[] COLLATE \"C\""
+          "value": "cardinality(\"company_backup_settings\".\"schedule_week_days\") >= 1 AND \"company_backup_settings\".\"schedule_week_days\" <@ ARRAY['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']::text[] COLLATE \"C\""
         },
         "company_backup_settings_keep_backup_count_check": {
           "name": "company_backup_settings_keep_backup_count_check",

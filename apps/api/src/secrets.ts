@@ -1,5 +1,5 @@
 // Encryption of secrets the database keeps (the SMTP password, profile API tokens, webhook
-// signing secrets), with the key in RR_SECRETS_KEY (32 bytes as 64 hex characters; README).
+// signing secrets, backup destinations' secrets), with the key in RR_SECRETS_KEY (32 bytes as 64 hex characters; README).
 // AES-256-GCM: a fresh random 12-byte IV for every value, and a 16-byte auth tag that makes a
 // changed value or the wrong key fail instead of decrypting to garbage. The tag length is pinned:
 // a shortened tag is refused, never checked on fewer bytes.
@@ -28,6 +28,8 @@ export const secretContext = {
   smtpPassword: (companyId: string) => `smtp-password:${companyId}`,
   profileUserToken: (userId: string) => `profile-user-token:${userId}`,
   webhookSigningSecret: (webhookId: string) => `webhook-signing-secret:${webhookId}`,
+  /** The S3 secret access key, or the SFTP password or private key, of a backup destination. */
+  backupDestinationSecret: (destinationId: string) => `backup-destination-secret:${destinationId}`,
 };
 
 function keyBytes(hexKey: string): Buffer {

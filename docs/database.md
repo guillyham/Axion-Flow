@@ -1729,19 +1729,19 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   usuário das planilhas não a lê. Criada em `0039_email_settings.sql`.
 - `company_backup_settings`: os backups da empresa (Configurações › Backup, só administradores),
   uma linha por empresa; sem linha, nada foi salvo e nenhum backup roda. `is_enabled` (Ligado; só
-  liga com uma chave salva), `schedule_week_days` (os dias, por nome: `monday` … `sunday`),
-  `schedule_time_of_day` (a hora, no fuso da empresa), `keep_backup_count` (quantos backups bons o
-  servidor guarda, de 1 a 365; os mais antigos são apagados), `includes_database` e
+  liga com uma chave salva), `schedule_week_days` (os dias, por nome: `monday` … `sunday`; pelo
+  menos um), `schedule_time_of_day` (a hora, no fuso da empresa), `keep_backup_count` (quantos
+  backups bons o servidor guarda, de 1 a 365; os mais antigos são apagados), `includes_database` e
   `includes_files` (o que entra: o banco, os arquivos enviados, ou os dois; nunca nenhum),
   `public_key` (a chave pública age, `age1…`, com que os backups novos são criptografados; vazia
   até ser salva), `last_scheduled_slot_at` (UTC: o último horário da agenda para o qual um backup
   começou, para cada horário rodar uma vez só, e um horário perdido com o worker parado rodar uma
   vez quando ele volta), `created_at` e `updated_at` (UTC). Cada mudança fica no evento
-  `backup.settings_saved`, que diz se a chave mudou (`publicKey`: `unchanged`, `changed` ou
-  `removed`). Sem visão `report_*`: é controle do próprio aplicativo, mostrado na aba Backup.
+  `backup.settings_saved`, que diz se a chave mudou (`publicKey`: `unchanged`, `added` quando não
+  havia chave, `changed` ou `removed`). Sem visão `report_*`: é controle do próprio aplicativo, mostrado na aba Backup.
   Criada em `0023_backups.sql`.
 - `backup_destinations`: para onde cada backup pronto é copiado, um armazenamento compatível com
-  S3 ou um servidor SFTP. `kind` (`s3` ou `sftp`), `name` (o nome dado pelo administrador),
+  S3 ou um servidor SFTP, no máximo um de cada tipo por empresa. `kind` (`s3` ou `sftp`), `name` (o nome dado pelo administrador),
   `is_enabled` (desligado, o destino fica salvo mas não recebe cópias); no S3, `s3_endpoint` (o
   endereço do serviço), `s3_region`, `s3_bucket`, `s3_prefix` (a pasta dentro do bucket; vazio: a
   raiz) e `s3_access_key_id`; no SFTP, `sftp_host`, `sftp_port`, `sftp_username`, `sftp_folder`

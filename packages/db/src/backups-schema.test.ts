@@ -102,6 +102,26 @@ test('the schedule keeps its days by name and its time of day, and refuses a day
   });
 });
 
+test('a schedule needs at least one day', async () => {
+  const otherCompanyId = newId();
+  await db.insert(companies).values({ id: otherCompanyId, name: 'Sem dias', timezone: 'UTC' });
+
+  const noDay = db.insert(companyBackupSettings).values({
+    companyId: otherCompanyId,
+    isEnabled: false,
+    scheduleWeekDays: [],
+    scheduleTimeOfDay: '02:30',
+    keepBackupCount: 14,
+    includesDatabase: true,
+    includesFiles: true,
+  });
+
+  expect(await refusalOf(noDay)).toMatchObject({
+    code: '23514',
+    constraint: 'company_backup_settings_week_days_check',
+  });
+});
+
 test('an S3 destination without a bucket is refused', async () => {
   const withoutBucket = db.insert(backupDestinations).values({
     companyId,
@@ -137,6 +157,29 @@ test('an SFTP destination may not carry S3 settings', async () => {
   expect(await refusalOf(mixed)).toMatchObject({
     code: '23514',
     constraint: 'backup_destinations_kind_settings_check',
+  });
+});
+
+test('a company has at most one destination of each kind', async () => {
+  const otherCompanyId = newId();
+  await db.insert(companies).values({ id: otherCompanyId, name: 'Destinos', timezone: 'UTC' });
+  const sftp = {
+    companyId: otherCompanyId,
+    kind: 'sftp',
+    name: 'NAS do escritório',
+    isEnabled: true,
+    sftpHost: 'nas.example.test',
+    sftpPort: 22,
+    sftpUsername: 'backup',
+    sftpAuthentication: 'password',
+  } as const;
+  await db.insert(backupDestinations).values(sftp);
+
+  const second = db.insert(backupDestinations).values({ ...sftp, name: 'Outro NAS' });
+
+  expect(await refusalOf(second)).toMatchObject({
+    code: '23505',
+    constraint: 'backup_destinations_one_per_kind_idx',
   });
 });
 

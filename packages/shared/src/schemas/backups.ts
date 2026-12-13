@@ -160,7 +160,9 @@ const portInput = z.number().int().min(1).max(65535);
 
 /**
  * Salvar on Agenda, Manter, Incluir and the key. `publicKey`: left out keeps the saved one, a key
- * replaces it, null removes it (and backups then stop). Something must be included.
+ * replaces it, null removes it, which only backups switched off may do: nothing could encrypt them.
+ * Switched on with the key left out, the command checks a key is saved (`public_key_required`).
+ * Something must be included.
  */
 export const saveBackupSettingsBody = z
   .strictObject({
@@ -177,6 +179,10 @@ export const saveBackupSettingsBody = z
   })
   .refine((body) => body.includesDatabase || body.includesFiles, {
     error: 'Include the database, the files or both',
+  })
+  .refine((body) => !(body.isEnabled && body.publicKey === null), {
+    error: 'Backups cannot be on without a key',
+    path: ['publicKey'],
   });
 export type SaveBackupSettingsBody = z.infer<typeof saveBackupSettingsBody>;
 
