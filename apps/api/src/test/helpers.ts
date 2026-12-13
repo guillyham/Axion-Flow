@@ -93,6 +93,8 @@ export async function buildTestApp(
     smtpAllowPrivate?: boolean;
     uploadsPerPersonPerHour?: number;
     uploadsCompanyMaxBytes?: number;
+    /** RR_BACKUPS_DIR; default a folder no test writes to (give a temporary one to write backups). */
+    backupsDir?: string;
   } & Pick<AppDeps, 'live' | 'logStream' | 'customReportTimeoutMilliseconds' | 'imports'> = {},
 ): Promise<TestApp> {
   const own = opts.db ? null : await createTestDb();
@@ -112,6 +114,7 @@ export async function buildTestApp(
       ? {}
       : { reportReaderDatabaseUrl: opts.reportReaderDatabaseUrl }),
     ...(opts.smtpAllowPrivate === undefined ? {} : { smtpAllowPrivate: opts.smtpAllowPrivate }),
+    ...(opts.backupsDir === undefined ? {} : { backupsDir: opts.backupsDir }),
     ...(opts.uploadsPerPersonPerHour === undefined
       ? {}
       : { uploadsPerPersonPerHour: opts.uploadsPerPersonPerHour }),

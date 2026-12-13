@@ -8,6 +8,7 @@
 // leaves the administrator's browser.
 import { z } from 'zod';
 import { textInput } from '../text.js';
+import { idInput } from './common.js';
 import { clockTimeInput, weekdays, type Weekday } from './work-schedule.js';
 
 /** The days a backup runs, Monday first, as the schedule shows and stores them. */
@@ -248,6 +249,35 @@ export const saveBackupDestinationBody = z.discriminatedUnion('kind', [
   sftpDestinationBody,
 ]);
 export type SaveBackupDestinationBody = z.infer<typeof saveBackupDestinationBody>;
+
+/**
+ * Testar conexão on a destination as typed in the form, saved or not. `id`: the saved destination
+ * being edited, whose saved secret is used when the body carries none. A test needs no name and
+ * does not care whether the destination is switched on.
+ */
+export const testBackupDestinationBody = z.discriminatedUnion('kind', [
+  s3DestinationBody.extend({ id: idInput.optional() }).partial({ name: true, isEnabled: true }),
+  sftpDestinationBody.extend({ id: idInput.optional() }).partial({ name: true, isEnabled: true }),
+]);
+export type TestBackupDestinationBody = z.infer<typeof testBackupDestinationBody>;
+
+/**
+ * Always answered with 200. `hostKeySha256`: the SFTP server's key, to pin (also on
+ * `host_key_changed`, where it is the new one). `testFileLeft`: the test file could not be removed.
+ */
+export const testBackupDestinationResponse = z.union([
+  z.object({
+    ok: z.literal(true),
+    hostKeySha256: z.string().optional(),
+    testFileLeft: z.boolean().optional(),
+  }),
+  z.object({
+    ok: z.literal(false),
+    code: z.enum(backupErrorCodes),
+    hostKeySha256: z.string().optional(),
+  }),
+]);
+export type TestBackupDestinationResponse = z.infer<typeof testBackupDestinationResponse>;
 
 const destinationResponseFields = {
   id: z.string(),

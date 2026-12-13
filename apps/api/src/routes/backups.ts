@@ -1,0 +1,396 @@
+// Configurações › Backup over HTTP (backups design): the schedule and key, the destinations, the
+// backups made and the commands on them.
+// - `GET /company/backups`: everything the tab shows, with the backup volume's space.
+// - `PUT /company/backups/settings`: Salvar the schedule and the age public key.
+// - `POST /company/backups/destinations`, `PUT`/`DELETE …/destinations/:id`: S3 and SFTP places a
+//   copy goes to. A new secret is encrypted here with RR_SECRETS_KEY (bound to the destination's
+//   id) before the command sees it; without the key → 503 `secrets_key_missing`. Answers say
+//   only `hasSecret`.
+// - `POST /company/backups/destinations/test`: Testar conexão on the form as typed. Always 200:
+//   `{ ok: true, hostKeySha256?, testFileLeft? }` or `{ ok: false, code, hostKeySha256? }`.
+// - `POST /company/backups/runs`: Fazer backup agora (202, the run is made by the worker).
+// - `GET /company/backups/runs/:id/download`: Baixar, streamed from RR_BACKUPS_DIR.
+// - `DELETE /company/backups/runs/:id`: Excluir (the worker removes the file).
+// Administrators only (`canManageBackups`): everyone else gets 404, before their body is read.
+import { createReadStream } from 'node:fs';
+import { stat, statfs } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import { backupDestinations, backupRuns, canManageBackups } from '@rr/db';
+import {
+  AppError,
+  backupDestinationResponse,
+  backupOverviewResponse,
+  backupRunResponse,
+  backupSettingsResponse,
+  idInput,
+  newId,
+  saveBackupDestinationBody,
+  saveBackupSettingsBody,
+  testBackupDestinationBody,
+  testBackupDestinationResponse,
+  type Config,
+  type SaveBackupDestinationBody,
+  type TestBackupDestinationBody,
+  type TestBackupDestinationResponse,
+} from '@rr/shared';
+import { and, eq } from 'drizzle-orm';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import type { RouteDeps } from '../app.js';
+import { requireActor } from '../auth/plugin.js';
+import { BackupError } from '../backups/backup-error.js';
+import {
+  clientForSettings,
+  type DestinationClientSettings as ClientSettings,
+} from '../backups/destinations.js';
+import { executeCommand } from '../commands/bus.js';
+import type { BackupDestinationRow } from '../commands/backup-overview.js';
+import {
+  deleteBackup,
+  readBackupOverview,
+  recordBackupDownload,
+  removeBackupDestination,
+  requestBackupRun,
+  saveBackupDestination,
+  saveBackupSettings,
+  type SecretChange,
+} from '../commands/backups.js';
+import { errorResponse } from '../http/errors.js';
+import { decryptSecret, encryptSecret, secretContext, SecretUnreadableError } from '../secrets.js';
+
+const readErrors = { 401: errorResponse, 404: errorResponse };
+const writeErrors = { 400: errorResponse, 401: errorResponse, 404: errorResponse };
+const idParams = z.object({ id: idInput });
+
+/** Testar conexão gives up after this, whatever the client's own deadlines say. */
+const TEST_DEADLINE_MS = 60_000;
+
+/** What to do with the secret: left out keeps it, null removes it, a string replaces it. */
+function secretChangeOf(
+  secret: string | null | undefined,
+  config: Config,
+  destinationId: string,
+): SecretChange {
+  if (secret === undefined) return { kind: 'keep' };
+  if (secret === null) return { kind: 'remove' };
+  if (config.secretsKey === null) throw new AppError('secrets_key_missing', 503);
+  const context = secretContext.backupDestinationSecret(destinationId);
+  return { kind: 'replace', encrypted: encryptSecret(secret, config.secretsKey, context) };
+}
+
+/** The backup volume as the tab shows it; null when the folder is not there (yet). */
+async function serverSpaceOf(
+  backupsDir: string,
+  keptSizes: Array<number | null>,
+): Promise<{ usedBytes: number; freeBytes: number } | null> {
+  try {
+    const space = await statfs(backupsDir);
+    const usedBytes = keptSizes.reduce<number>((sum, size) => sum + (size ?? 0), 0);
+    return { usedBytes, freeBytes: Number(space.bavail) * Number(space.bsize) };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+/** Whether a saved secret may go with these settings: the place it was typed for is unchanged. */
+function sameTarget(row: BackupDestinationRow, body: TestBackupDestinationBody): boolean {
+  if (row.kind !== body.kind) return false;
+  if (body.kind === 's3') {
+    return row.s3Endpoint === body.s3Endpoint && row.s3Bucket === body.s3Bucket;
+  }
+  return (
+    row.sftpHost?.toLowerCase() === body.sftpHost.toLowerCase() &&
+    row.sftpPort === body.sftpPort &&
+    row.sftpUsername === body.sftpUsername
+  );
+}
+
+/** The client settings of the form: the body without what a connection does not use. */
+function clientSettingsOf(
+  body: TestBackupDestinationBody,
+  saved: BackupDestinationRow | null,
+): ClientSettings {
+  if (body.kind === 's3') {
+    return {
+      kind: 's3',
+      s3Endpoint: body.s3Endpoint,
+      s3Region: body.s3Region,
+      s3Bucket: body.s3Bucket,
+      s3Prefix: body.s3Prefix,
+      s3AccessKeyId: body.s3AccessKeyId,
+    };
+  }
+  return {
+    kind: 'sftp',
+    sftpHost: body.sftpHost,
+    sftpPort: body.sftpPort,
+    sftpUsername: body.sftpUsername,
+    sftpFolder: body.sftpFolder,
+    sftpAuthentication: body.sftpAuthentication,
+    // Left out: the pin saved for this very place, if any.
+    sftpHostKeySha256:
+      body.sftpHostKeySha256 !== undefined
+        ? body.sftpHostKeySha256
+        : saved && sameTarget(saved, body)
+          ? saved.sftpHostKeySha256
+          : null,
+  };
+}
+
+/** The decrypted secret for a test: the one typed, else the saved one of the same place. */
+function plainSecretFor(
+  body: TestBackupDestinationBody,
+  saved: BackupDestinationRow | null,
+  config: Config,
+): string | null | 'unreadable' {
+  if (body.secret !== undefined) return body.secret;
+  if (!saved?.secretEncrypted) return null;
+  if (!sameTarget(saved, body)) throw new AppError('secret_required', 422);
+  if (config.secretsKey === null) throw new AppError('secrets_key_missing', 503);
+  try {
+    return decryptSecret(
+      saved.secretEncrypted,
+      config.secretsKey,
+      secretContext.backupDestinationSecret(saved.id),
+      config.previousSecretsKeys,
+    );
+  } catch (error) {
+    if (error instanceof SecretUnreadableError) return 'unreadable';
+    throw error;
+  }
+}
+
+async function testConnection(
+  body: TestBackupDestinationBody,
+  saved: BackupDestinationRow | null,
+  config: Config,
+): Promise<TestBackupDestinationResponse> {
+  const secret = plainSecretFor(body, saved, config);
+  if (secret === 'unreadable') return { ok: false, code: 'secret_unreadable' };
+  const client = clientForSettings(clientSettingsOf(body, saved), secret, { config });
+  try {
+    const found = await client.test(AbortSignal.timeout(TEST_DEADLINE_MS));
+    return {
+      ok: true,
+      ...(found.hostKeySha256 === undefined ? {} : { hostKeySha256: found.hostKeySha256 }),
+      ...(found.testFileLeft === undefined ? {} : { testFileLeft: found.testFileLeft }),
+    };
+  } catch (error) {
+    if (error instanceof BackupError) {
+      const hostKeySha256 = (error as { hostKeySha256?: string }).hostKeySha256;
+      return {
+        ok: false,
+        code: error.code,
+        ...(hostKeySha256 === undefined ? {} : { hostKeySha256 }),
+      };
+    }
+    // The deadline here, or something this app did not foresee: never a 500 for a test.
+    const timedOut = error instanceof Error && error.name === 'TimeoutError';
+    return { ok: false, code: timedOut ? 'timeout' : 'unexpected' };
+  }
+}
+
+export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, config, now }) => {
+  // Who is asking comes first: no login → 401, not an admin → 404, whatever the body.
+  app.addHook('preValidation', async (request) => {
+    const actor = requireActor(request);
+    if (!(await canManageBackups(db, actor))) throw new AppError('not_found', 404);
+  });
+
+  app.get(
+    '/company/backups',
+    { schema: { response: { 200: backupOverviewResponse, ...readErrors } } },
+    async (request) => {
+      const actor = requireActor(request);
+      const overview = await readBackupOverview(db, actor.companyId);
+      const serverSpace = await serverSpaceOf(
+        config.backupsDir,
+        overview.runs.map((run) => run.sizeBytes),
+      );
+      return { ...overview, serverSpace };
+    },
+  );
+
+  app.put(
+    '/company/backups/settings',
+    {
+      schema: {
+        body: saveBackupSettingsBody,
+        response: { 200: backupSettingsResponse, ...writeErrors, 422: errorResponse },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      const { result } = await executeCommand(
+        db,
+        { actor, now: now() },
+        saveBackupSettings,
+        request.body,
+      );
+      return result;
+    },
+  );
+
+  const destinationErrors = {
+    ...writeErrors,
+    409: errorResponse,
+    422: errorResponse,
+    503: errorResponse,
+  };
+
+  async function saveDestination(
+    actor: ReturnType<typeof requireActor>,
+    mode: 'create' | 'update',
+    id: string,
+    body: SaveBackupDestinationBody,
+  ) {
+    const { secret, ...settings } = body;
+    const { result } = await executeCommand(db, { actor, now: now() }, saveBackupDestination, {
+      mode,
+      id,
+      settings,
+      secret: secretChangeOf(secret, config, id),
+    });
+    return result;
+  }
+
+  app.post(
+    '/company/backups/destinations',
+    {
+      schema: {
+        body: saveBackupDestinationBody,
+        response: { 201: backupDestinationResponse, ...destinationErrors },
+      },
+    },
+    async (request, reply) => {
+      const actor = requireActor(request);
+      const saved = await saveDestination(actor, 'create', newId(), request.body);
+      return reply.code(201).send(saved);
+    },
+  );
+
+  // Before `/destinations/:id`, so `test` is never read as an id (the router prefers it anyway).
+  app.post(
+    '/company/backups/destinations/test',
+    {
+      schema: {
+        body: testBackupDestinationBody,
+        response: { 200: testBackupDestinationResponse, ...destinationErrors },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      const body = request.body;
+      let saved: BackupDestinationRow | null = null;
+      if (body.id !== undefined) {
+        [saved = null] = await db
+          .select()
+          .from(backupDestinations)
+          .where(
+            and(
+              eq(backupDestinations.id, body.id),
+              eq(backupDestinations.companyId, actor.companyId),
+            ),
+          );
+        if (!saved) throw new AppError('not_found', 404);
+      }
+      return testConnection(body, saved, config);
+    },
+  );
+
+  app.put(
+    '/company/backups/destinations/:id',
+    {
+      schema: {
+        params: idParams,
+        body: saveBackupDestinationBody,
+        response: { 200: backupDestinationResponse, ...destinationErrors },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      return saveDestination(actor, 'update', request.params.id, request.body);
+    },
+  );
+
+  app.delete(
+    '/company/backups/destinations/:id',
+    { schema: { params: idParams, response: { 204: z.null(), ...readErrors } } },
+    async (request, reply) => {
+      const actor = requireActor(request);
+      await executeCommand(db, { actor, now: now() }, removeBackupDestination, {
+        id: request.params.id,
+      });
+      reply.code(204);
+    },
+  );
+
+  app.post(
+    '/company/backups/runs',
+    {
+      schema: {
+        response: { 202: backupRunResponse, ...readErrors, 422: errorResponse },
+      },
+    },
+    async (request, reply) => {
+      const actor = requireActor(request);
+      const { result } = await executeCommand(db, { actor, now: now() }, requestBackupRun, {});
+      return reply.code(202).send(result);
+    },
+  );
+
+  app.get(
+    '/company/backups/runs/:id/download',
+    {
+      schema: {
+        params: idParams,
+        response: { 200: z.any().describe('The backup file (a tar)'), ...readErrors },
+      },
+    },
+    async (request, reply) => {
+      const actor = requireActor(request);
+      const [run] = await db
+        .select()
+        .from(backupRuns)
+        .where(
+          and(eq(backupRuns.id, request.params.id), eq(backupRuns.companyId, actor.companyId)),
+        );
+      const fileName = run?.fileName ?? null;
+      // Only a name written by the worker, never a path: the stored name is trusted no further.
+      if (
+        !run ||
+        run.status !== 'succeeded' ||
+        run.deletedAt !== null ||
+        fileName === null ||
+        fileName === '' ||
+        basename(fileName) !== fileName ||
+        fileName.includes('\\') ||
+        fileName === '.' ||
+        fileName === '..'
+      ) {
+        throw new AppError('not_found', 404);
+      }
+      const path = join(config.backupsDir, fileName);
+      const info = await stat(path).catch(() => null);
+      if (!info?.isFile()) throw new AppError('not_found', 404);
+
+      await executeCommand(db, { actor, now: now() }, recordBackupDownload, { id: run.id });
+      return reply
+        .header('Content-Type', 'application/x-tar')
+        .header('Content-Disposition', `attachment; filename="${fileName}"`)
+        .header('Content-Length', info.size)
+        .send(createReadStream(path));
+    },
+  );
+
+  app.delete(
+    '/company/backups/runs/:id',
+    { schema: { params: idParams, response: { 204: z.null(), ...readErrors } } },
+    async (request, reply) => {
+      const actor = requireActor(request);
+      await executeCommand(db, { actor, now: now() }, deleteBackup, { id: request.params.id });
+      reply.code(204);
+    },
+  );
+};

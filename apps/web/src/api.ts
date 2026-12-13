@@ -52,7 +52,7 @@ import type {
 import type { BoardCapacityResponse, UserCapacityResponse } from '@rr/shared';
 import type { OpenApiDocument } from './api-wiki/openApi.js';
 import type { DescriptionEditResponse } from '@rr/shared';
-import type { ActivityLogQuery, ActivityLogResponse } from '@rr/shared';
+import type { ActivityLogQuery, ActivityLogResponse, BackupProblem } from '@rr/shared';
 import type {
   HoursReport,
   ReportFilters,
@@ -371,6 +371,8 @@ export type Me = {
    * (routes/password-change.tsx); until then the server refuses everything else.
    */
   mustChangePassword: boolean;
+  /** What is wrong with the backups, for administrators (the top bar's alert); null otherwise. Left out by test fixtures. */
+  backupProblem?: BackupProblem | null;
   /**
    * Tabs someone shared with the person that they have not opened yet (Compartilhar): they glow
    * in the tab strip. Left out by test fixtures that do not need it.

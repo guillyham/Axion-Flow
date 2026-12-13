@@ -2,6 +2,7 @@ import { permissionsOfUser, users, type Db } from '@rr/db';
 import {
   actorRoles,
   AppError,
+  backupProblems,
   cleanText,
   expandPermissions,
   normalisePreferences,
@@ -26,6 +27,7 @@ import {
   SESSION_COOKIE,
   sessionCookieOptions,
 } from '../auth/sessions.js';
+import { backupProblemOf } from '../commands/backup-overview.js';
 import { executeCommand } from '../commands/bus.js';
 import { actorCan } from '../commands/permissions.js';
 import { errorResponse } from '../http/errors.js';
@@ -73,6 +75,11 @@ export const meResponse = z.object({
    * (`POST /me/password`), every other request of their session gets 403 `password_change_required`.
    */
   mustChangePassword: z.boolean(),
+  /**
+   * What is wrong with the backups (Configurações › Backup), for the top bar's alert; only for
+   * administrators, who manage them: null for everyone else and when all is well.
+   */
+  backupProblem: z.enum(backupProblems).nullable(),
 });
 
 const noContent = z.null().describe('No content');
@@ -215,6 +222,8 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, co
         photoUrl: photoUrlOf(user.id, avatarFileKey),
         setupAccountExists: await mayDeleteSetupAccount(db, actor),
         isSetupAccount: holder.isSetupAccount,
+        // Null for anyone who does not manage backups (the reader checks).
+        backupProblem: await backupProblemOf(db, actor, now()),
       };
     },
   );

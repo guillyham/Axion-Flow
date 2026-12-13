@@ -916,6 +916,8 @@ export {
   SFTP_HOST_KEY_PATTERN,
   SFTP_HOST_MAX,
   SFTP_USERNAME_MAX,
+  testBackupDestinationBody,
+  testBackupDestinationResponse,
 } from './schemas/backups.js';
 export type {
   BackupCopyResponse,
@@ -934,6 +936,8 @@ export type {
   BackupWeekDay,
   SaveBackupDestinationBody,
   SaveBackupSettingsBody,
+  TestBackupDestinationBody,
+  TestBackupDestinationResponse,
 } from './schemas/backups.js';
 export {
   currentImportResponse,
