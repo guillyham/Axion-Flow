@@ -31,9 +31,21 @@ case "$1" in
       version) printf '%s\\n' "\${FAKE_COMPOSE_VERSION:-2.29.1}" ;;
       up) exit "\${FAKE_UP_EXIT:-0}" ;;
       ps) case "$*" in *Health*) echo healthy ;; *) echo 'SERVICE  STATE' ;; esac ;;
-      exec) printf '%s\\n' "\${FAKE_INITIAL_ADMIN:-Created the company and its administrator admin.}" ;;
+      exec)
+        case "$*" in
+          *"test -f"*) exit "\${FAKE_BACKUP_CLI_MISSING:-0}" ;;
+          *backup-now*) echo 'fake backup-now ran'; exit "\${FAKE_BACKUP_EXIT:-0}" ;;
+        esac
+        printf '%s\\n' "\${FAKE_INITIAL_ADMIN:-Created the company and its administrator admin.}" ;;
     esac ;;
 esac
+`;
+
+// Root's `sudo` must never run in a test: this one only writes down that it was asked, then runs
+// the command as the test user.
+const FAKE_SUDO = `#!/usr/bin/env bash
+printf '%s\\n' "$*" >>"$FAKE_SUDO_LOG"
+exec "$@"
 `;
 
 const temp = useTempDir('install-script');
@@ -41,6 +53,9 @@ let folder: string;
 let log: string;
 let meminfo: string;
 let fakeBin: string;
+let sudoLog: string;
+let oldScript: string;
+let oldScriptLog: string;
 
 beforeEach(() => {
   folder = join(temp.path, 'axion-flow');
@@ -50,6 +65,12 @@ beforeEach(() => {
   writeFileSync(join(fakeBin, 'docker'), FAKE_DOCKER, { mode: 0o755 });
   log = join(temp.path, 'docker.log');
   writeFileSync(log, '');
+  writeFileSync(join(fakeBin, 'sudo'), FAKE_SUDO, { mode: 0o755 });
+  sudoLog = join(temp.path, 'sudo.log');
+  writeFileSync(sudoLog, '');
+  // Where an old install keeps its root script: not there until a test puts one in place.
+  oldScript = join(temp.path, 'axion-flow-backup');
+  oldScriptLog = join(temp.path, 'old-script.log');
   meminfo = join(temp.path, 'meminfo');
   writeFileSync(meminfo, 'MemTotal:        4012345 kB\nMemFree:         3000000 kB\n');
 });
@@ -69,6 +90,8 @@ function install(args: string[], extraEnvironment: Record<string, string> = {}) 
       FAKE_DOCKER_LOG: log,
       FAKE_DOCKER_ROOT: temp.path,
       AXION_FLOW_MEMINFO: meminfo,
+      AXION_FLOW_OLD_BACKUP_SCRIPT: oldScript,
+      FAKE_SUDO_LOG: sudoLog,
       ...extraEnvironment,
     },
   });
@@ -76,8 +99,23 @@ function install(args: string[], extraEnvironment: Record<string, string> = {}) 
     code: result.status,
     output: `${result.stdout}${result.stderr}`,
     dockerCalls: readFileSync(log, 'utf8').split('\n').filter(Boolean),
+    sudoCalls: readFileSync(sudoLog, 'utf8').split('\n').filter(Boolean),
   };
 }
+
+/** An old install's root script: writes down that it ran. */
+function putOldScriptInPlace() {
+  writeFileSync(
+    oldScript,
+    `#!/usr/bin/env bash\necho ran >>"${oldScriptLog.replaceAll('\\', '/')}"\n`,
+    {
+      mode: 0o755,
+    },
+  );
+}
+const oldScriptRan = () => existsSync(oldScriptLog);
+const dockerBackupCalls = (calls: string[]) =>
+  calls.filter((call) => call.includes('tsx src/backup-now'));
 
 const envPath = () => join(folder, '.env');
 const envText = () => readFileSync(envPath(), 'utf8');
@@ -234,22 +272,185 @@ describe.skipIf(!hasBash)('install.sh', () => {
     expect(existsSync(envPath())).toBe(false);
   });
 
-  test('upgrade needs an install, and without a backup to run it says so unless told to skip', () => {
+  test('upgrade needs an install, and runs the in-app backup before it updates', () => {
     expect(install(['upgrade']).output).toContain('não está instalado');
 
     install(['--address', '192.0.2.10']);
-    const refused = install(['upgrade']);
-    expect(refused.code).toBe(1);
-    expect(refused.output).toContain('--skip-backup');
+    writeFileSync(log, '');
+    const upgraded = install(['upgrade']);
+    expect(upgraded.code, upgraded.output).toBe(0);
+    const compose = upgraded.dockerCalls.filter((call) => call.startsWith('compose'));
+    const backup = compose.findIndex((call) => call.includes('tsx src/backup-now'));
+    const up = compose.findIndex((call) => / up -d --remove-orphans/.test(call));
+    expect(backup).toBeGreaterThanOrEqual(0);
+    expect(up).toBeGreaterThan(backup);
+    // A company exists already: no admin / admin lines this time.
+    expect(
+      install(['upgrade'], { FAKE_INITIAL_ADMIN: 'A company exists already' }).output,
+    ).not.toContain('Senha: admin');
+  });
 
+  test('upgrade --skip-backup does not back up', () => {
+    install(['--address', '192.0.2.10']);
     writeFileSync(log, '');
     const upgraded = install(['upgrade', '--skip-backup']);
     expect(upgraded.code, upgraded.output).toBe(0);
+    expect(dockerBackupCalls(upgraded.dockerCalls)).toEqual([]);
     expect(upgraded.dockerCalls.some((call) => / up -d --remove-orphans/.test(call))).toBe(true);
-    // A company exists already: no admin / admin lines this time.
-    expect(
-      install(['upgrade', '--skip-backup'], { FAKE_INITIAL_ADMIN: 'A company exists already' })
-        .output,
-    ).not.toContain('Senha: admin');
+  });
+
+  test('upgrade stops when the backup fails, before anything is updated', () => {
+    install(['--address', '192.0.2.10']);
+    writeFileSync(log, '');
+    putOldScriptInPlace();
+    const run = install(['upgrade'], { FAKE_BACKUP_EXIT: '1' });
+
+    expect(run.code).toBe(1);
+    expect(run.output).toContain('O backup falhou');
+    expect(run.dockerCalls.some((call) => / (build|up) /.test(call))).toBe(false);
+    // A failed backup never falls back to the old script.
+    expect(oldScriptRan()).toBe(false);
+  });
+
+  test('upgrade with backups not configured runs an old installed script, which stays', () => {
+    install(['--address', '192.0.2.10']);
+    putOldScriptInPlace();
+    const run = install(['upgrade'], { FAKE_BACKUP_EXIT: '2' });
+
+    expect(run.code, run.output).toBe(0);
+    expect(oldScriptRan()).toBe(true);
+    expect(existsSync(oldScript)).toBe(true);
+    expect(run.output).toContain('pode ser removido');
+    expect(run.dockerCalls.some((call) => / up -d --remove-orphans/.test(call))).toBe(true);
+  });
+
+  test('upgrade with backups not configured and no old script asks, and without a terminal stops', () => {
+    install(['--address', '192.0.2.10']);
+    writeFileSync(log, '');
+    const refused = install(['upgrade'], { FAKE_BACKUP_EXIT: '2' });
+    expect(refused.code).toBe(1);
+    expect(refused.output).toContain('Configurações › Backup');
+    expect(refused.output).toContain('--skip-backup');
+    expect(refused.dockerCalls.some((call) => / (build|up) /.test(call))).toBe(false);
+
+    // --yes answers "Atualizar sem backup?" with yes.
+    const allowed = install(['upgrade', '--yes'], { FAKE_BACKUP_EXIT: '2' });
+    expect(allowed.code, allowed.output).toBe(0);
+  });
+
+  test('upgrade from a version without in-app backups treats it as not configured', () => {
+    // The running worker is the old one: it has no backup-now.ts yet.
+    install(['--address', '192.0.2.10']);
+    putOldScriptInPlace();
+    const run = install(['upgrade'], { FAKE_BACKUP_CLI_MISSING: '1' });
+
+    expect(run.code, run.output).toBe(0);
+    expect(dockerBackupCalls(run.dockerCalls)).toEqual([]);
+    expect(oldScriptRan()).toBe(true);
+  });
+
+  test('upgrade never removes or rewrites an old installed script or its cron entry', () => {
+    install(['--address', '192.0.2.10']);
+    putOldScriptInPlace();
+    const before = readFileSync(oldScript, 'utf8');
+    for (const exit of ['0', '1', '2']) install(['upgrade'], { FAKE_BACKUP_EXIT: exit });
+    install(['upgrade', '--skip-backup']);
+
+    expect(readFileSync(oldScript, 'utf8')).toBe(before);
+    writeFileSync(sudoLog, '');
+    const root = install(['upgrade', '--skip-backup']);
+    // Skipping the backup, root is never asked for anything: nothing installed, copied or removed.
+    expect(root.sudoCalls).toEqual([]);
+    const text = readFileSync(installer, 'utf8');
+    expect(text).not.toMatch(/\brm\b[^\n]*(BACKUP|cron)/i);
+    expect(text).not.toContain('refresh_backup_script');
+  });
+
+  test('install and upgrade leave the owner manual backups, old script and cron entry alone', () => {
+    // Stand-ins for /root/axion-backups, /usr/local/sbin/axion-flow-backup and its cron file.
+    const manual = join(temp.path, 'axion-backups');
+    const cron = join(temp.path, 'axion-flow-backup.cron');
+    spawnSync(bash, ['-c', 'mkdir -p "$1"', '_', manual]);
+    writeFileSync(join(manual, 'rr-2026-12-01.dump.age'), 'owner data');
+    writeFileSync(cron, '30 2 * * * root /usr/local/sbin/axion-flow-backup\n');
+    putOldScriptInPlace();
+    const snapshot = () =>
+      [
+        readFileSync(join(manual, 'rr-2026-12-01.dump.age'), 'utf8'),
+        readFileSync(cron, 'utf8'),
+        readFileSync(oldScript, 'utf8'),
+        statSync(oldScript).mtimeMs,
+        statSync(cron).mtimeMs,
+      ].join('|');
+    const before = snapshot();
+
+    for (const args of [
+      ['--address', '192.0.2.10'],
+      ['upgrade'],
+      ['upgrade', '--skip-backup'],
+      ['backup'],
+    ]) {
+      for (const exit of ['0', '2'])
+        install(args, { FAKE_BACKUP_EXIT: exit, FAKE_INITIAL_ADMIN: 'A company exists already' });
+      expect(snapshot(), args.join(' ')).toBe(before);
+    }
+    expect(existsSync(join(manual, 'rr-2026-12-01.dump.age'))).toBe(true);
+
+    // And nothing new runs by itself: no cron entry, systemd unit or timer is ever created.
+    const text = readFileSync(installer, 'utf8');
+    expect(text).not.toMatch(/crontab|systemctl|\.timer|\.service|\/etc\/systemd/);
+  });
+
+  test('install no longer writes the root backup script or the cron entry, and points to the tab', () => {
+    const run = install(['--address', '192.0.2.10']);
+
+    expect(run.code, run.output).toBe(0);
+    expect(run.sudoCalls).toEqual([]);
+    expect(run.output).not.toContain('Backup noturno instalado');
+    expect(run.output).toContain('Configurações › Backup');
+    expect(readFileSync(installer, 'utf8')).not.toMatch(/\btee\b[^\n]*BACKUP_CRON|cron\.d\/axion/);
+  });
+
+  test('--backup-recipient is gone: it says where backups are set up and stops', () => {
+    for (const args of [
+      ['--backup-recipient', `age1${'q'.repeat(58)}`],
+      ['upgrade', '--backup-recipient', `age1${'q'.repeat(58)}`],
+    ]) {
+      const run = install(args);
+      expect(run.code, args.join(' ')).not.toBe(0);
+      expect(run.output).toContain('Configurações › Backup');
+      expect(run.dockerCalls).toEqual([]);
+      expect(run.sudoCalls).toEqual([]);
+    }
+    expect(existsSync(envPath())).toBe(false);
+    expect(install(['--help']).output).not.toContain('--backup-recipient');
+  });
+
+  test('backup runs the in-app backup in the worker and passes on its exit code', () => {
+    install(['--address', '192.0.2.10']);
+    writeFileSync(log, '');
+    const done = install(['backup']);
+    expect(done.code, done.output).toBe(0);
+    expect(done.dockerCalls.find((call) => call.includes('tsx src/backup-now'))).toMatch(
+      /exec -T --workdir \/app\/apps\/worker worker node --import tsx src\/backup-now\.ts$/,
+    );
+    expect(done.output).toContain('Backup concluído');
+    expect(done.sudoCalls).toEqual([]);
+
+    const failed = install(['backup'], { FAKE_BACKUP_EXIT: '1' });
+    expect(failed.code).toBe(1);
+    expect(failed.output).toContain('O backup falhou');
+
+    const notConfigured = install(['backup'], { FAKE_BACKUP_EXIT: '2' });
+    expect(notConfigured.code).toBe(2);
+    expect(notConfigured.output).toContain('Configurações › Backup');
+  });
+
+  test('backup says so when the running worker is too old to have it', () => {
+    install(['--address', '192.0.2.10']);
+    const run = install(['backup'], { FAKE_BACKUP_CLI_MISSING: '1' });
+    expect(run.code).toBe(1);
+    expect(run.output).toContain('./install.sh upgrade');
+    expect(dockerBackupCalls(run.dockerCalls)).toEqual([]);
   });
 });

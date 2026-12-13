@@ -40,6 +40,9 @@ x-app: &app
   RR_FILES_DIR: /var/lib/rr/files
   RR_MODELS_DIR: /var/lib/rr/models
   RR_MODELS_OFFLINE: ${RR_MODELS_OFFLINE:-false}
+  # Configurações › Backup: the worker writes the backup files here, the api only lists them and
+  # sends the downloads.
+  RR_BACKUPS_DIR: /var/lib/rr/backups
 
 x-logging: &logging
   driver: json-file
@@ -140,6 +143,8 @@ services:
       - rr-models:/var/lib/rr/models
       - rr-runrunit:/var/lib/rr/runrunit
       - rr-lag-log:/var/lib/rr/lag-log
+      # Read-only: the api never writes a backup.
+      - rr-backups:/var/lib/rr/backups:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -208,6 +213,8 @@ services:
     volumes:
       - rr-files:/var/lib/rr/files
       - rr-models:/var/lib/rr/models
+      # Where the in-app backups are written (read-write; the root filesystem stays read-only).
+      - rr-backups:/var/lib/rr/backups
     # The api first: it converts old permission profiles as it starts, and the worker's automations
     # ask those profiles what they may do.
     depends_on:
@@ -270,3 +277,6 @@ volumes:
   rr-runrunit:
   # The api's lag log (RR_LAG_LOG_DIR). Not in the backups: it only helps to find out about a lag.
   rr-lag-log:
+  # The in-app backups (RR_BACKUPS_DIR): written by the worker, read by the api. The volume is the
+  # on-server copy; a destination in Configurações › Backup keeps another one elsewhere.
+  rr-backups:
