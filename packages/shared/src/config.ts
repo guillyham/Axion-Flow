@@ -68,8 +68,9 @@ export type Config = {
    */
   backupsAllowLocal: boolean;
   /**
-   * RR_BACKUPS_PG_BIN_DIR: folder holding pg_dump and pg_restore, for development outside Docker
-   * (where they are not on the PATH). Null when unset: they are found on the PATH.
+   * RR_BACKUPS_PG_BIN_DIR: folder holding pg_dump and pg_restore, for development outside Docker.
+   * Null when unset: the worker image's `/usr/lib/postgresql/<major>/bin` of the server's major,
+   * or the closest newer one (apps/api/src/backups/dump.ts).
    */
   backupsPgBinDir: string | null;
   /** RR_UPLOADS_PER_HOUR: how many files one person may upload in an hour (default 60). */
