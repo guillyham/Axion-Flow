@@ -347,7 +347,7 @@ the server's IP address) and `RR_CADDY_CONFIG` (`Caddyfile` for a domain,
 The local trial adds `POSTGRES_PASSWORD`, `RR_DOCKER_NODE_ENV`, `RR_TRIAL_BOOTSTRAP` and
 `RR_TRIAL_ADMIN_PASSWORD`; remove them for production. Development and tests use
 `RR_DEV_POSTGRES_PORT` (the `pnpm dev` PostgreSQL port, default `5437`),
-`RR_TEST_POSTGRES_BIN_DIR`, `RR_E2E_WEB_PORT` and `RR_E2E_BROWSER_CHANNEL`
+`RR_TEST_POSTGRES_BIN_DIR`, `RR_TEST_PG_CLIENT_BIN_DIR`, `RR_E2E_WEB_PORT` and `RR_E2E_BROWSER_CHANNEL`
 ([development guide](docs/development.md)). The MCP stdio bridge reads `RR_MCP_API_URL`,
 `RR_MCP_APP_KEY` and `RR_MCP_USER_TOKEN` ([MCP guide](docs/mcp.md)).
 
@@ -412,7 +412,10 @@ says.
 `pnpm test` starts its own throwaway PostgreSQL 17 through `embedded-postgres` and gives each test
 file a fresh database, so it never touches your development data. To run the tests on another
 release (installations may use anything from 17 on), point `RR_TEST_POSTGRES_BIN_DIR` at a folder
-with that release's `initdb`, `postgres` and `pg_ctl`.
+with that release's `initdb`, `postgres` and `pg_ctl`. The backup round trip
+(`apps/api/src/backups/round-trip.test.ts`) also needs `pg_dump` and `pg_restore`: it looks in
+`RR_TEST_PG_CLIENT_BIN_DIR`, then `RR_TEST_POSTGRES_BIN_DIR`, and is skipped, saying why, when
+neither has them.
 
 `pnpm test:load` runs the timing tests. Run it after `pnpm test`, not at the same time, or the
 timings mean nothing.

@@ -68,10 +68,15 @@ function memoryLimitOf(name: string): number {
   return mebibytes(found![1]!);
 }
 
+/** A Dockerfile as the checks read it: LF line ends, as git gives Linux but not a Windows checkout. */
+function dockerfile(path: string): string {
+  return readFileSync(new URL(path, root), 'utf8').replace(/\r\n/g, '\n');
+}
+
 const dockerfiles = {
-  api: readFileSync(new URL('apps/api/Dockerfile', root), 'utf8'),
-  worker: readFileSync(new URL('apps/worker/Dockerfile', root), 'utf8'),
-  web: readFileSync(new URL('apps/web/Dockerfile', root), 'utf8'),
+  api: dockerfile('apps/api/Dockerfile'),
+  worker: dockerfile('apps/worker/Dockerfile'),
+  web: dockerfile('apps/web/Dockerfile'),
 };
 
 const APP_SERVICES = ['migrate', 'api', 'questions', 'worker', 'web'] as const;
