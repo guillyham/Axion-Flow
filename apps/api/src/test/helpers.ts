@@ -14,6 +14,7 @@ import { createCompany, systemActor } from '../commands/companies.js';
 import { GuardRegistry } from '../commands/guards.js';
 import { createProject } from '../commands/projects.js';
 import { createUser, userActor } from '../commands/users.js';
+import { fakeEmbedder } from '../search/fake-embedder.js';
 
 export const testConfig: Config = {
   databaseUrl: 'postgresql://unused-in-tests@127.0.0.1:1/unused',
@@ -145,6 +146,10 @@ export async function buildTestApp(
     guards,
     live: opts.live,
     logStream: opts.logStream,
+    // Never the real model: on a test server with pgvector the app searches by meaning, and the
+    // local E5 model would be downloaded and run for it. Real-model tests are opt-in files of
+    // their own. A test that starts the questions program uses that program's embedder.
+    ...(opts.questionsUrl ? {} : { embedder: fakeEmbedder() }),
     // Tests never reach the real Runrun.it: without a fake, every request fails to connect.
     imports: opts.imports ?? { runrunit: { fetch: noRealRunrunit } },
     ...(opts.customReportTimeoutMilliseconds === undefined

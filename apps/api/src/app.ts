@@ -10,7 +10,7 @@ import { createQuestionQueue } from './questions/question-limits.js';
 import { passOnQuestionRoutes } from './questions/pass-on-question.js';
 import { createRemoteEmbedder } from './questions/remote-embedder.js';
 import { createDefaultSignal } from './search/default-signal.js';
-import { createLocalEmbedder } from './search/embedding.js';
+import { createLocalEmbedder, type Embedder } from './search/embedding.js';
 import type { TaskSearchSignal } from './search/task-search-signal.js';
 import { mcpRoutes } from './routes/mcp.js';
 import { integrationRoutes } from './routes/integrations.js';
@@ -87,6 +87,11 @@ import { personalAutomationRoutes } from './routes/personal-automations.js';
 
 export type AppDeps = {
   taskSearchSignal?: TaskSearchSignal;
+  /**
+   * What turns questions and passages into vectors for search by meaning. Default: the questions
+   * program when RR_QUESTIONS_URL is set, else the local E5 model. Tests give a fake one.
+   */
+  embedder?: Embedder;
   db: Db;
   config: Config;
   /** The clock. Tests pass their own; default is the real time. */
@@ -135,7 +140,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await assertServerSupported(deps.db);
 
   const { questionsUrl } = deps.config;
-  const embedder = questionsUrl ? createRemoteEmbedder(questionsUrl) : createLocalEmbedder();
+  const embedder =
+    deps.embedder ?? (questionsUrl ? createRemoteEmbedder(questionsUrl) : createLocalEmbedder());
   const routeDeps: RouteDeps = {
     db: deps.db,
     config: deps.config,

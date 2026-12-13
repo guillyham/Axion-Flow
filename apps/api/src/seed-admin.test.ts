@@ -6,6 +6,11 @@ import { asc, eq } from 'drizzle-orm';
 import { seedAdmin } from './seed-admin.js';
 import { buildTestApp, loginAs, testConfig, type TestApp } from './test/helpers.js';
 
+// The command-line tests start the command twice each, and each start compiles its TypeScript
+// through tsx: 7 to 12 s a test on an idle machine. With the whole suite running beside them,
+// against a test server in WSL, one went past the default 30 s (2026-12-13).
+vi.setConfig({ testTimeout: 90_000 });
+
 let db: Db;
 let url: string;
 let drop: () => Promise<void>;
