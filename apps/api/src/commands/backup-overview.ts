@@ -284,7 +284,7 @@ export async function backupProblemOf(
  * Copies given up because the backup was deleted, or the destination switched off, end
  * `failed` but nobody failed: ruling R18 sends no alert for them, and the "!" says nothing.
  */
-const GIVEN_UP_CODES = ['backup_deleted', 'destination_disabled'] as const;
+const GIVEN_UP_CODES: BackupErrorCode[] = ['backup_deleted', 'destination_disabled'];
 
 async function hasFailedCopy(db: Db | Tx, runId: string): Promise<boolean> {
   const [failed] = await db
