@@ -105,7 +105,10 @@ async function makeBackup(
   }
 }
 
-/** `finishBackupRun`, tried again after each of `finishRetryWaitsMs` when it throws. */
+/**
+ * `finishBackupRun`, tried again after each of `finishRetryWaitsMs` when it throws. A commit
+ * whose answer was lost is no harm: the same success recorded again returns the run as it is.
+ */
 async function recordOutcome(
   work: BackupWork,
   run: BackupRunRow,

@@ -459,6 +459,42 @@ describe('finishing a backup', () => {
     });
   });
 
+  test('finishing a good backup again with the same file (its answer was lost) returns it unchanged', async () => {
+    const company = await companyWithBackups();
+    await addDestination(company, s3Settings);
+    const run = await runningBackup(company);
+    const first = await runAs(db, company.system, finishBackupRun, {
+      id: run.id,
+      outcome: goodOutcome,
+    });
+
+    const again = await runAs(
+      db,
+      company.system,
+      finishBackupRun,
+      { id: run.id, outcome: goodOutcome },
+      new Date(NOW.getTime() + MINUTE),
+    );
+
+    expect(again).toEqual(first);
+    expect(await copiesOf(run.id)).toHaveLength(1);
+    expect(await eventsOf(db, company.companyId, 'backup.succeeded')).toHaveLength(1);
+  });
+
+  test('finishing a good backup again with another file is left as it is', async () => {
+    const company = await companyWithBackups();
+    const run = await runningBackup(company);
+    await runAs(db, company.system, finishBackupRun, { id: run.id, outcome: goodOutcome });
+
+    const again = await runAs(db, company.system, finishBackupRun, {
+      id: run.id,
+      outcome: { ...goodOutcome, sha256: 'ef'.repeat(32) },
+    });
+
+    expect(again).toBeNull();
+    expect((await runRowOf(run.id)).sha256).toBe(goodOutcome.sha256);
+  });
+
   test('a backup that is not running any more is left as it is', async () => {
     const company = await companyWithBackups();
     const run = await runningBackup(company);

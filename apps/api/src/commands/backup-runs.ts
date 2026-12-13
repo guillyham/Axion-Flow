@@ -274,6 +274,10 @@ async function queueCopies(tx: Tx, ctx: CommandContext, run: BackupRunRow): Prom
  * per destination switched on (`backup.succeeded`). Failed: the error code and a short message
  * (`backup.failed`). Null, changing nothing, when the backup is not running any more (its lease
  * ran out and it was marked failed meanwhile).
+ *
+ * The same success recorded again (the same file and SHA-256) returns the run as it is, with no
+ * second event or copies: the worker tries again when it gets no answer, and an answer lost after
+ * the commit would otherwise read as a lost lease, and the worker would remove the recorded file.
  */
 export const finishBackupRun = defineCommand({
   name: 'backups.finish_run',
@@ -285,9 +289,11 @@ export const finishBackupRun = defineCommand({
       .from(backupRuns)
       .where(and(eq(backupRuns.id, input.id), eq(backupRuns.companyId, ctx.actor.companyId)))
       .for('update');
-    if (!run || run.status !== 'running') return null;
-
+    if (!run) return null;
     const { outcome } = input;
+    if (isRecordedAlready(run, outcome)) return run;
+    if (run.status !== 'running') return null;
+
     if (outcome.status === 'succeeded') {
       const [finished] = await tx
         .update(backupRuns)
@@ -326,6 +332,16 @@ export const finishBackupRun = defineCommand({
     return failed;
   },
 });
+
+/** Whether `run` already succeeded with this very file: a finish tried again. */
+function isRecordedAlready(run: BackupRunRow, outcome: BackupRunOutcome): boolean {
+  return (
+    run.status === 'succeeded' &&
+    outcome.status === 'succeeded' &&
+    run.fileName === outcome.fileName &&
+    run.sha256 === outcome.sha256
+  );
+}
 
 async function markFailed(
   tx: Tx,

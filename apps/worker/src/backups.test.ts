@@ -217,6 +217,27 @@ function databaseGoneOnceTheFileIsWritten(failures: number): Db {
   });
 }
 
+/**
+ * The database as the worker sees it when the answer to its first commit after the backup file
+ * is written is lost: the commit holds, but the worker is told it failed.
+ */
+function databaseLosingOneAnswerOnceTheFileIsWritten(): Db {
+  let isAnswerLost = false;
+  return new Proxy(t.db, {
+    get(target, key, receiver) {
+      const value = Reflect.get(target, key, receiver) as unknown;
+      if (key !== 'transaction' || isAnswerLost) return value;
+      if (!existsSync(join(backups.path, TODAYS_FILE))) return value;
+      isAnswerLost = true;
+      const transaction = value as Db['transaction'];
+      return async (...args: Parameters<Db['transaction']>) => {
+        await transaction.apply(target, args);
+        throw new Error('answer lost');
+      };
+    },
+  });
+}
+
 async function addS3Destination(): Promise<string> {
   const destination = await runAs(
     t.db,
@@ -560,6 +581,16 @@ describe('a worker that stops', () => {
     const blip = databaseGoneOnceTheFileIsWritten(1);
 
     await pass({ db: blip, finishRetryWaitsMs: [1, 1] });
+
+    expect((await runs())[0]).toMatchObject({ status: 'succeeded', fileName: TODAYS_FILE });
+    expect(await filesInBackupsFolder()).toEqual([TODAYS_FILE]);
+  });
+
+  test('a backup recorded whose answer was lost keeps its file when recording is tried again', async () => {
+    await saveSettings();
+    const answerLost = databaseLosingOneAnswerOnceTheFileIsWritten();
+
+    await pass({ db: answerLost, finishRetryWaitsMs: [1, 1] });
 
     expect((await runs())[0]).toMatchObject({ status: 'succeeded', fileName: TODAYS_FILE });
     expect(await filesInBackupsFolder()).toEqual([TODAYS_FILE]);
