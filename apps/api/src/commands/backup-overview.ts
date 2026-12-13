@@ -25,7 +25,7 @@ import {
   type BackupSettingsResponse,
   type BackupWeekDay,
 } from '@rr/shared';
-import { and, asc, desc, eq, inArray, isNull, ne, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, notInArray, or } from 'drizzle-orm';
 
 export type BackupSettingsRow = typeof companyBackupSettings.$inferSelect;
 export type BackupDestinationRow = typeof backupDestinations.$inferSelect;
@@ -240,7 +240,8 @@ export function overdueAfterMs(days: readonly BackupWeekDay[]): number {
  * - `restored_copy`: the settings were made on another server (isRestoredCopy), whatever else
  *   holds: nothing runs here until an administrator turns backups on for this server;
  * - `not_configured`: nothing saved, no key, or switched off;
- * - `failed`: the last backup to finish failed, or a copy of it was given up;
+ * - `failed`: the last backup to finish failed, or a copy of it failed (not one given up because
+ *   the backup was deleted or the destination switched off);
  * - `overdue`: the last good backup (or, before the first one, the last save of the settings) is
  *   older than `overdueAfterMs`. This also catches a worker that stopped altogether.
  */
@@ -279,11 +280,24 @@ export async function backupProblemOf(
   return null;
 }
 
+/**
+ * Copies given up because the backup was deleted, or the destination switched off, end
+ * `failed` but nobody failed: ruling R18 sends no alert for them, and the "!" says nothing.
+ */
+const GIVEN_UP_CODES = ['backup_deleted', 'destination_disabled'] as const;
+
 async function hasFailedCopy(db: Db | Tx, runId: string): Promise<boolean> {
   const [failed] = await db
     .select({ runId: backupCopies.runId })
     .from(backupCopies)
-    .where(and(eq(backupCopies.runId, runId), eq(backupCopies.status, 'failed')))
+    .where(
+      and(
+        eq(backupCopies.runId, runId),
+        eq(backupCopies.status, 'failed'),
+        // A failed copy always has a code (a CHECK in migration 0023).
+        notInArray(backupCopies.errorCode, GIVEN_UP_CODES),
+      ),
+    )
     .limit(1);
   return failed !== undefined;
 }

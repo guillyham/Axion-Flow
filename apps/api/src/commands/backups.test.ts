@@ -848,6 +848,37 @@ describe('the top bar\'s "!"', () => {
     expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 1), SERVER_ID)).toBe('failed');
   });
 
+  test('a copy given up because the backup was deleted or the destination switched off is no failure', async () => {
+    const company = await newBackupCompany(db);
+    await runAs(db, company.admin, saveBackupSettings, dailySchedule);
+    const { id: deletedFor } = await createDestination(company, s3Settings);
+    const { id: switchedOff } = await createDestination(company, sftpSettings);
+    const backup = await insertFinishedBackup(db, company.companyId, NOW);
+    // Ruling R18: these end failed with no alert; nobody failed.
+    await db.insert(backupCopies).values([
+      {
+        runId: backup.id,
+        destinationId: deletedFor,
+        status: 'failed',
+        attemptCount: 0,
+        finishedAt: NOW,
+        errorCode: 'backup_deleted',
+        errorMessage: 'The backup was deleted before it was copied',
+      },
+      {
+        runId: backup.id,
+        destinationId: switchedOff,
+        status: 'failed',
+        attemptCount: 0,
+        finishedAt: NOW,
+        errorCode: 'destination_disabled',
+        errorMessage: 'The destination was switched off',
+      },
+    ]);
+
+    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 1), SERVER_ID)).toBeNull();
+  });
+
   test('failed when the last backup failed, even with a good one before it', async () => {
     const company = await newBackupCompany(db);
     await runAs(db, company.admin, saveBackupSettings, dailySchedule);
