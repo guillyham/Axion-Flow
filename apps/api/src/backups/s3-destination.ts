@@ -1,0 +1,275 @@
+// Copies a backup to an S3-compatible bucket (backups design, "Destinations"): AWS S3 or any
+// service that speaks its API (MinIO, Wasabi, Backblaze B2, a NAS's own S3), through
+// @aws-sdk/client-s3 and @aws-sdk/lib-storage's `Upload`, which sends a large file in parts. The
+// object appears under its name only once every part arrived, so a cut copy never looks whole.
+//
+// The endpoint's host is resolved and pinned by the destination rule (destination-address.ts) and
+// the SDK's connections go to that address only (as webhook-transport.ts does), while the request
+// keeps the host's name for the Host header, TLS's SNI and the certificate check. Path-style
+// addressing (`<endpoint>/<bucket>/<key>`), since an S3-compatible service often has no
+// per-bucket host names. Nothing is read from the AWS environment or files: the settings say it all.
+import { createReadStream } from 'node:fs';
+import { Agent as HttpAgent } from 'node:http';
+import { Agent as HttpsAgent } from 'node:https';
+import type { LookupFunction } from 'node:net';
+import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { Upload } from '@aws-sdk/lib-storage';
+import type { PinnedAddress } from '../net/public-address.js';
+import { isAbortError } from './backup-error.js';
+import { resolveDestinationHost } from './destination-address.js';
+import {
+  BackupDestinationError,
+  backupFileSizeOf,
+  CONNECTION_TEST_CONTENT,
+  connectionTestFileName,
+  refuseUnsafeFileName,
+  unreachableCodeOf,
+  withinDeadline,
+  type DestinationNetwork,
+} from './destination-common.js';
+import type { BackupDestinationClient, S3DestinationSettings } from './destinations.js';
+
+const MiB = 1024 * 1024;
+/** Parts of 8 MiB keep memory low (two in flight) and are well above S3's 5 MiB minimum. */
+const MIN_PART_SIZE = 8 * MiB;
+/** S3 allows 10 000 parts; staying under 9 000 leaves room for a file that grew a little. */
+const MAX_PART_COUNT = 9_000;
+/** Parts sent at once: S3 buffers each in memory, so this times the part size is the memory used. */
+const PARTS_IN_FLIGHT = 2;
+
+const CONNECT_TIMEOUT_MS = 15_000;
+/** A connection with no traffic this long is dead, even while the operation's deadline runs. */
+const IDLE_TIMEOUT_MS = 120_000;
+
+/** `<prefix>/<fileName>`, with one slash between the parts; no prefix: the bucket's top. */
+export function s3ObjectKey(prefix: string | null, fileName: string): string {
+  const folders = (prefix ?? '').split('/').filter((part) => part !== '');
+  return [...folders, fileName].join('/');
+}
+
+/** The part size for a file of `sizeBytes`: 8 MiB, or whole MiB enough to stay under 9 000 parts. */
+export function s3PartSizeFor(sizeBytes: number): number {
+  const needed = Math.ceil(sizeBytes / MAX_PART_COUNT / MiB) * MiB;
+  return Math.max(MIN_PART_SIZE, needed);
+}
+
+type S3Connection = { client: S3Client; close(): void };
+
+/** An S3 client whose every connection goes to `pinned`, whatever DNS says later. */
+function connectionTo(
+  settings: S3DestinationSettings,
+  secretAccessKey: string,
+  pinned: PinnedAddress,
+): S3Connection {
+  const lookup: LookupFunction = (_hostname, options, callback) => {
+    if (options.all) callback(null, [{ address: pinned.address, family: pinned.family }]);
+    else callback(null, pinned.address, pinned.family);
+  };
+  const httpAgent = new HttpAgent({ keepAlive: true, lookup });
+  const httpsAgent = new HttpsAgent({ keepAlive: true, lookup });
+  const client = new S3Client({
+    endpoint: settings.s3Endpoint,
+    region: settings.s3Region,
+    forcePathStyle: true,
+    credentials: { accessKeyId: settings.s3AccessKeyId, secretAccessKey },
+    // Checksums only where S3 requires them: many S3-compatible services refuse the newer ones.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
+    useFipsEndpoint: false,
+    useDualstackEndpoint: false,
+    maxAttempts: 3,
+    requestHandler: {
+      httpAgent,
+      httpsAgent,
+      connectionTimeout: CONNECT_TIMEOUT_MS,
+      socketTimeout: IDLE_TIMEOUT_MS,
+    },
+  });
+  return {
+    client,
+    close() {
+      client.destroy();
+      httpAgent.destroy();
+      httpsAgent.destroy();
+    },
+  };
+}
+
+/** An S3 error name is letters and digits; anything else is not shown. */
+function safeErrorName(name: unknown): string | null {
+  return typeof name === 'string' && /^[A-Za-z][A-Za-z0-9.]{0,63}$/.test(name) ? name : null;
+}
+
+/** What went wrong, as a code the tab shows. An abort is left as it is for the deadline. */
+function s3Failure(error: unknown, action: string): unknown {
+  if (error instanceof BackupDestinationError || isAbortError(error)) return error;
+  const name = (error as { name?: unknown } | null)?.name;
+  const status = (error as { $metadata?: { httpStatusCode?: number } } | null)?.$metadata
+    ?.httpStatusCode;
+  const options = { cause: error };
+
+  if (name === 'TimeoutError') {
+    return new BackupDestinationError(
+      'timeout',
+      `The S3 service took too long to ${action}`,
+      options,
+    );
+  }
+  if (name === 'NoSuchBucket') {
+    return new BackupDestinationError('bucket_not_found', 'The S3 bucket does not exist', options);
+  }
+  if (name === 'InvalidAccessKeyId' || name === 'SignatureDoesNotMatch') {
+    return new BackupDestinationError(
+      'authentication_failed',
+      'The S3 service refused the access key or secret access key',
+      options,
+    );
+  }
+  if (name === 'AccessDenied') {
+    return new BackupDestinationError(
+      'write_refused',
+      `The S3 access key may not ${action} in this bucket`,
+      options,
+    );
+  }
+  if (status === 403) {
+    return new BackupDestinationError(
+      'authentication_failed',
+      'The S3 service refused the credentials (HTTP 403)',
+      options,
+    );
+  }
+  const unreachable = unreachableCodeOf(error);
+  if (unreachable !== null) {
+    return new BackupDestinationError(
+      'not_reachable',
+      `The S3 service cannot be reached (${unreachable})`,
+      options,
+    );
+  }
+  if (status !== undefined && status >= 500) {
+    return new BackupDestinationError(
+      'not_reachable',
+      `The S3 service answered with an error (HTTP ${status})`,
+      options,
+    );
+  }
+  const shownName = safeErrorName(name);
+  const detail = [shownName, status === undefined ? null : `HTTP ${status}`].filter(Boolean);
+  return new BackupDestinationError(
+    'unexpected',
+    `The S3 service could not ${action}${detail.length > 0 ? ` (${detail.join(', ')})` : ''}`,
+    options,
+  );
+}
+
+async function uploadFile(
+  connection: S3Connection,
+  settings: S3DestinationSettings,
+  source: { filePath: string; fileName: string },
+  signal: AbortSignal,
+): Promise<void> {
+  const sizeBytes = await backupFileSizeOf(source.filePath);
+  const body = createReadStream(source.filePath);
+  const upload = new Upload({
+    client: connection.client,
+    params: {
+      Bucket: settings.s3Bucket,
+      Key: s3ObjectKey(settings.s3Prefix, source.fileName),
+      Body: body,
+      ContentType: 'application/x-tar',
+    },
+    partSize: s3PartSizeFor(sizeBytes),
+    queueSize: PARTS_IN_FLIGHT,
+    // A failed upload's parts are removed, so they are not stored (and paid for) forever.
+    leavePartsOnError: false,
+  });
+  const stop = () => void upload.abort().catch(() => undefined);
+  signal.addEventListener('abort', stop, { once: true });
+  try {
+    await upload.done();
+  } catch (error) {
+    throw s3Failure(error, 'store the backup');
+  } finally {
+    signal.removeEventListener('abort', stop);
+    body.destroy();
+  }
+}
+
+async function writeAndRemoveTestObject(
+  connection: S3Connection,
+  settings: S3DestinationSettings,
+  signal: AbortSignal,
+): Promise<void> {
+  const key = s3ObjectKey(settings.s3Prefix, connectionTestFileName());
+  try {
+    await connection.client.send(
+      new PutObjectCommand({
+        Bucket: settings.s3Bucket,
+        Key: key,
+        Body: CONNECTION_TEST_CONTENT,
+        ContentType: 'text/plain',
+      }),
+      { abortSignal: signal },
+    );
+  } catch (error) {
+    throw s3Failure(error, 'write a test file');
+  }
+  try {
+    await connection.client.send(new DeleteObjectCommand({ Bucket: settings.s3Bucket, Key: key }), {
+      abortSignal: signal,
+    });
+  } catch (error) {
+    // The docs suggest a key that may only write to the bucket. Such a key cannot remove the test
+    // file, but it is exactly what backups need, so the test still passes; the bucket's lifecycle
+    // rule expires the file with the old backups.
+    if ((error as { name?: unknown }).name === 'AccessDenied') return;
+    throw s3Failure(error, 'remove the test file');
+  }
+}
+
+export function s3DestinationClient(
+  settings: S3DestinationSettings,
+  secretAccessKey: string | null,
+  network: DestinationNetwork,
+): BackupDestinationClient {
+  /** Resolves and pins the endpoint's host, then runs `work` on a client connected there. */
+  async function withConnection(
+    signal: AbortSignal,
+    work: (connection: S3Connection) => Promise<void>,
+  ): Promise<void> {
+    if (secretAccessKey === null) {
+      throw new BackupDestinationError(
+        'authentication_failed',
+        'No secret access key is saved for this S3 destination',
+      );
+    }
+    const pinned = await resolveDestinationHost(new URL(settings.s3Endpoint).hostname, network);
+    signal.throwIfAborted();
+    const connection = connectionTo(settings, secretAccessKey, pinned);
+    try {
+      await work(connection);
+    } finally {
+      connection.close();
+    }
+  }
+
+  return {
+    async upload(filePath, fileName, signal) {
+      refuseUnsafeFileName(fileName);
+      await withinDeadline(signal, network.deadlines.uploadMs, (operationSignal) =>
+        withConnection(operationSignal, (connection) =>
+          uploadFile(connection, settings, { filePath, fileName }, operationSignal),
+        ),
+      );
+    },
+    async test(signal) {
+      await withinDeadline(signal, network.deadlines.testMs, (operationSignal) =>
+        withConnection(operationSignal, (connection) =>
+          writeAndRemoveTestObject(connection, settings, operationSignal),
+        ),
+      );
+      return {};
+    },
+  };
+}
