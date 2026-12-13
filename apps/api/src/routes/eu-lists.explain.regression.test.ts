@@ -11,7 +11,7 @@
 import type { ScaleSizes } from '../test/scale/scale-sizes.js';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { buildTestApp, loginAs, type TestApp, type TestUser } from '../test/helpers.js';
-import { tableRowsReadBy } from '../test/plan-reads.js';
+import { planDiagnosis, tableRowsReadBy } from '../test/plan-reads.js';
 import { generateScaleData, type ScaleWorld } from '../test/scale/scale-data.js';
 import {
   giveImportedHistory,
@@ -84,17 +84,30 @@ beforeAll(async () => {
 }, 600_000);
 afterAll(async () => t?.close());
 
-/** Rows of `tasks` read by everything the GET `url` (under /api/v1) sends, as `user`. */
-async function taskRowsReadBy(user: TestUser, url: string): Promise<number> {
+/** The GET `url` (under /api/v1) as `user`, as a function the plan helpers can record. */
+async function requestAs(user: TestUser, url: string): Promise<() => Promise<void>> {
   const cookie = await loginAs(t.app, user);
-  return tableRowsReadBy(t.db, 'tasks', async () => {
+  return async () => {
     const response = await t.app.inject({
       method: 'GET',
       url: `/api/v1${url}`,
       headers: { cookie },
     });
     expect(response.statusCode, response.body).toBe(200);
-  });
+  };
+}
+
+/**
+ * Checks that everything the GET `url` sends reads at most `limit` rows of `tasks`. Over it, the
+ * failure carries the plans PostgreSQL ran and what it knew of the table: GitHub's runner once
+ * read every task here (2026-12-13) and no developer machine has repeated it, on Windows or Linux.
+ */
+async function expectTaskRowsAtMost(user: TestUser, url: string, limit: number) {
+  const request = await requestAs(user, url);
+  const read = await tableRowsReadBy(t.db, 'tasks', request);
+  if (read <= limit) return;
+  const diagnosis = await planDiagnosis(t.db, 'tasks', request);
+  expect(read, `${url} read ${read} rows of tasks\n${diagnosis}`).toBeLessThanOrEqual(limit);
 }
 
 describe.each(['admin', 'member'] as const)('Eu as %s with an imported history', (name) => {
@@ -111,16 +124,18 @@ describe.each(['admin', 'member'] as const)('Eu as %s with an imported history',
     const { user, open } = person();
     const filters = `assignedTo=${user.id}&stageKind=open&search=&order=due&limit=30`;
     for (const route of ['/tasks', '/tasks/cards', '/tasks/rows']) {
-      const read = await taskRowsReadBy(user, `${route}?${filters}`);
-      expect(read, route).toBeLessThanOrEqual(open.assignedOpen + ROWS_BEYOND_OPEN);
+      await expectTaskRowsAtMost(user, `${route}?${filters}`, open.assignedOpen + ROWS_BEYOND_OPEN);
     }
   });
 
   test('Por etapa reads the open tasks only, as the other orders do', async () => {
     const { user, open } = person();
     const filters = `assignedTo=${user.id}&stageKind=open&search=&order=stage&limit=30`;
-    const read = await taskRowsReadBy(user, `/tasks/rows?${filters}`);
-    expect(read).toBeLessThanOrEqual(open.assignedOpen + ROWS_BEYOND_OPEN);
+    await expectTaskRowsAtMost(
+      user,
+      `/tasks/rows?${filters}`,
+      open.assignedOpen + ROWS_BEYOND_OPEN,
+    );
   });
 
   test('the sub-tab badges count the open tasks without reading the delivered ones', async () => {
@@ -135,8 +150,7 @@ describe.each(['admin', 'member'] as const)('Eu as %s with an imported history',
       },
     ];
     for (const count of counts) {
-      const read = await taskRowsReadBy(user, count.url);
-      expect(read, count.url).toBeLessThanOrEqual(count.open + ROWS_BEYOND_OPEN);
+      await expectTaskRowsAtMost(user, count.url, count.open + ROWS_BEYOND_OPEN);
     }
   });
 
@@ -153,8 +167,7 @@ describe.each(['admin', 'member'] as const)('Eu as %s with an imported history',
       },
     ];
     for (const list of lists) {
-      const read = await taskRowsReadBy(user, list.url);
-      expect(read, list.url).toBeLessThanOrEqual(list.open + ROWS_BEYOND_OPEN);
+      await expectTaskRowsAtMost(user, list.url, list.open + ROWS_BEYOND_OPEN);
     }
   });
 });

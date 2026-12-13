@@ -66,6 +66,38 @@ export function isLiveFeedRead(statement: Statement): boolean {
 }
 
 /**
+ * Why `action` read what it read, for a failure message: the plans PostgreSQL ran for its read
+ * statements, and what the planner knew of `table` (its size, how much of it the visibility map
+ * marks all-visible, which index-only scans rely on, and when it was last vacuumed and analyzed).
+ * A plan that reads a whole table on one machine and not on another is otherwise only a number.
+ */
+export async function planDiagnosis(
+  db: Db,
+  table: string,
+  action: () => Promise<unknown>,
+): Promise<string> {
+  const lines: string[] = [];
+  const { rows: tableStats } = await db.$client.query(
+    `SELECT c.relpages, c.reltuples, c.relallvisible, s.n_live_tup, s.n_dead_tup,
+            s.n_mod_since_analyze, s.last_vacuum, s.last_autovacuum, s.last_analyze,
+            s.last_autoanalyze
+     FROM pg_class c JOIN pg_stat_user_tables s ON s.relid = c.oid
+     WHERE c.oid = $1::regclass`,
+    [table],
+  );
+  lines.push(`${table}: ${JSON.stringify(tableStats[0] ?? null)}`);
+  for (const statement of await statementsOf(db, action)) {
+    if (!/^\s*(select|with)/i.test(statement.text)) continue;
+    const { rows } = await db.$client.query<{ 'QUERY PLAN': string }>(
+      `EXPLAIN (ANALYZE, FORMAT TEXT) ${statement.text}`,
+      statement.values,
+    );
+    lines.push(rows.map((row) => row['QUERY PLAN']).join('\n'));
+  }
+  return lines.join('\n\n');
+}
+
+/**
  * Rows of `table` the read statements `action` sends take from that table, all together, except
  * those `skip` says are not the action's.
  */
