@@ -159,6 +159,17 @@ describe('environment and secrets', () => {
     expect(worker).toMatch(/\nUSER node\n/);
   });
 
+  test('the worker image knows the version it was built from, for the backup manifest', () => {
+    // Regression (Task 11, B4): the manifest's appVersion was always "0.0.0".
+    expect(service('worker')).toMatch(
+      /\n {4}build:\n(?: {6}.*\n)* {6}args:\n {8}RR_APP_VERSION: \$\{RR_APP_VERSION:-\}\n/,
+    );
+    // Declared in the final stage, the one that runs, and kept in its environment.
+    const finalStage = dockerfiles.worker.slice(dockerfiles.worker.lastIndexOf('\nFROM '));
+    expect(finalStage).toMatch(/\nARG RR_APP_VERSION=\n/);
+    expect(finalStage).toMatch(/\nENV RR_APP_VERSION=\$RR_APP_VERSION\n/);
+  });
+
   test('each container gets only the secrets it uses', () => {
     const api = environmentOf('api');
     for (const secret of ['DATABASE_URL', 'RR_SECRETS_KEY', 'REPORT_READER_DATABASE_URL'])

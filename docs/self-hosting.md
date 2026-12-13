@@ -443,7 +443,10 @@ The restore is by hand, on purpose, into a **fresh install of the same or a late
 Flow, with its database still empty. On the machine doing the restore you need `age`,
 `tar` and the PostgreSQL client tools: **`pg_restore` of the same or a newer major version than
 the `pg_dump` that wrote the dump** (`pgDumpVersion` in `manifest.json` says which). The private
-key is `axion-flow-backup-key.txt` from the password manager.
+key is `axion-flow-backup-key.txt` from the password manager. Which version: `lastMigration` in
+`manifest.json` is the last migration the database had applied (such as `0023_backups`); use a
+version whose `packages/db/migrations` has that file (`appVersion` is the commit or release the
+worker was built from, `git describe` when installed with `install.sh`).
 
 1. Download the backup: from the screen (**Baixar**), from the S3 bucket, or from the SFTP folder.
    Then unpack it, which gives `manifest.json`, `database.dump.age` and `files.tar.gz.age`:
@@ -937,7 +940,9 @@ The steps of [Restoring a backup](#restoring-a-backup) in their Docker form, on 
 after losing the volumes, as a user that may run `docker`:
 
 1. Install Docker and `age`, clone the code into `/opt/axion-flow` and check out the version that
-   made the backup (or a later one; `appVersion` in the backup's `manifest.json` says which).
+   made the backup, or a later one: one whose `packages/db/migrations` has the file the backup's
+   `manifest.json` names in `lastMigration` (`appVersion` there is the commit, `git describe`,
+   the worker was built from).
 2. Write `.env` from the copy in the password manager. `RR_SECRETS_KEY`, if set, must be the same
    one; the database passwords may be new.
 3. Start only the database, on its empty volume, and wait until `docker compose ps db` says

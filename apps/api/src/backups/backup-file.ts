@@ -24,7 +24,13 @@ const FILE_MODE = 0o600;
 
 /** What the caller knows about the backup; writeBackupFile adds the key and the parts. */
 export type BackupManifestDetails = {
+  /** The release or commit the worker's image was built from (RR_APP_VERSION). */
   appVersion: string;
+  /**
+   * The newest migration the database had applied (`0023_backups`): restore with a version whose
+   * migrations include it. Null when the database is left out or it cannot be read.
+   */
+  lastMigration: string | null;
   /** The PostgreSQL server's release ("17.12"). */
   postgresServerVersion: string | null;
   /** The release of the pg_dump that made the dump; null when the database is left out. */

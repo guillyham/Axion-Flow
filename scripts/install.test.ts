@@ -19,6 +19,7 @@ const hasBash = process.platform !== 'win32' || existsSync(gitBash);
 const FAKE_DOCKER = `#!/usr/bin/env bash
 # Answers install.sh like Docker would, and writes down what it was asked.
 printf '%s\\n' "$*" >>"$FAKE_DOCKER_LOG"
+case "$*" in *" build "*) printf 'build with RR_APP_VERSION=%s\\n' "\${RR_APP_VERSION:-}" >>"$FAKE_DOCKER_LOG" ;; esac
 case "$1" in
   info)
     [ "\${FAKE_DAEMON_DOWN:-}" = 1 ] && exit 1
@@ -205,6 +206,29 @@ describe.skipIf(!hasBash)('install.sh', () => {
 
     const builds = run.dockerCalls.filter((call) => / build( |$)/.test(call));
     expect(builds.map((call) => call.split(' build ')[1])).toEqual(['migrate', 'worker', 'web']);
+  });
+
+  test('the images are built with the commit they come from, for the backup manifest', () => {
+    // Regression (Task 11, B4): the manifest's appVersion was always "0.0.0".
+    const git = (...args: string[]) =>
+      spawnSync('git', ['-C', folder, ...args], { encoding: 'utf8' }).stdout.trim();
+    git('init', '--quiet');
+    git('add', 'install.sh');
+    const author = ['-c', 'user.name=Teste', '-c', 'user.email=teste@example.test'];
+    git(...author, 'commit', '--quiet', '--message', 'Axion Flow');
+    const commit = git('describe', '--always', '--dirty');
+    expect(commit).toMatch(/^[0-9a-f]{7,}$/);
+
+    const run = install(['--address', '192.0.2.10']);
+
+    const builds = run.dockerCalls.filter((call) => call.startsWith('build with'));
+    expect(builds).toEqual(Array(3).fill(`build with RR_APP_VERSION=${commit}`));
+  });
+
+  test('outside a git clone the build gets no version, and the worker uses package.json', () => {
+    const run = install(['--address', '192.0.2.10']);
+    const builds = run.dockerCalls.filter((call) => call.startsWith('build with'));
+    expect(builds).toEqual(Array(3).fill('build with RR_APP_VERSION='));
   });
 
   test('a domain gets a real certificate; another proxy gets no Caddy', () => {

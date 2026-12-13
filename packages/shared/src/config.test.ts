@@ -37,6 +37,7 @@ test('parses a valid env', () => {
     backupsDir: '.data/backups',
     backupsAllowLocal: false,
     backupsPgBinDir: null,
+    appVersion: null,
     uploadsPerPersonPerHour: 60,
     uploadsCompanyMaxBytes: 20480 * 1024 * 1024,
   });
@@ -254,4 +255,12 @@ test('RR_BACKUPS_PG_BIN_DIR points at pg_dump and pg_restore; null when unset or
     loadConfig({ ...validEnv, RR_BACKUPS_PG_BIN_DIR: '/usr/lib/postgresql/17/bin' })
       .backupsPgBinDir,
   ).toBe('/usr/lib/postgresql/17/bin');
+});
+
+test('RR_APP_VERSION is the release or commit the image was built from; null when unset or empty', () => {
+  expect(loadConfig(validEnv).appVersion).toBeNull();
+  expect(loadConfig({ ...validEnv, RR_APP_VERSION: '' }).appVersion).toBeNull();
+  expect(loadConfig({ ...validEnv, RR_APP_VERSION: 'e126227-dirty' }).appVersion).toBe(
+    'e126227-dirty',
+  );
 });

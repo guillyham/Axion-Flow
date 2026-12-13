@@ -90,6 +90,10 @@ RUN mkdir -p /var/lib/rr/files /var/lib/rr/models /var/lib/rr/backups \
   && chown node:node /var/lib/rr/files /var/lib/rr/models /var/lib/rr/backups
 USER node
 WORKDIR /app/apps/worker
+# The release or commit this image was built from, for each backup's manifest (install.sh passes
+# `git describe --always --dirty` through docker-compose.yml); empty: the root package.json's.
+ARG RR_APP_VERSION=
+ENV RR_APP_VERSION=$RR_APP_VERSION
 # The worker has no HTTP port: this only checks that its process (PID 1) is alive. It exits on a
 # fatal error, and `restart: unless-stopped` starts it again.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD kill -0 1 || exit 1

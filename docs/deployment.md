@@ -195,7 +195,8 @@ PostgreSQL client of the server's own major version (the worker image has 17 and
 out the extensions, the roles and the grants, so a restore makes them again.
 
 Restore-test regularly, on another machine, into a **fresh install of the same or a later version**
-with an empty database. The steps are in
+with an empty database: one whose migrations include the `lastMigration` of the backup's
+`manifest.json`. The steps are in
 [self-hosting.md](self-hosting.md#restoring-a-backup); in short:
 
 1. `tar -xf` the backup, then `age -d -i axion-flow-backup-key.txt` each part.

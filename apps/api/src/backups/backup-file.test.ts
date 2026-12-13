@@ -33,6 +33,7 @@ const uploads = useTempDir('backup-uploads');
 const FILE_NAME = 'axion-flow-backup-2026-12-13-0230.tar';
 const details = {
   appVersion: '0.0.0',
+  lastMigration: '0023_backups',
   postgresServerVersion: '17.12',
   pgDumpVersion: '17.12',
   createdAt: '2026-12-13T05:30:00.000Z',

@@ -3,12 +3,18 @@
 // keeps only the newest ones and removes deleted files. Here pg_dump is a fake runner, the
 // destinations are fake clients, the clock is the test's and the free space is told; the real
 // pg_dump is apps/api/src/backups/round-trip.test.ts.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
-import { backupCopies, backupRuns, companies, companyBackupSettings } from '@rr/db';
+import {
+  backupCopies,
+  backupRuns,
+  companies,
+  companyBackupSettings,
+  lastAppliedMigration,
+} from '@rr/db';
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
 import { newId } from '@rr/shared';
 import { asc, eq } from 'drizzle-orm';
@@ -43,6 +49,11 @@ const GIB = 1024 ** 3;
 const TODAYS_SLOT = new Date('2026-12-13T05:30:00.000Z');
 const TODAYS_FILE = 'axion-flow-backup-2026-12-13-0230.tar';
 const DUMP_BYTES = Buffer.from('PGDMP: the fake dump of the database');
+const rootPackageVersion = (
+  JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as {
+    version: string;
+  }
+).version;
 
 const backups = useTempDir('backups-loop');
 let identity: string;
@@ -267,6 +278,31 @@ describe('the schedule', () => {
     expect(await decryptPart(entries.get('database.dump.age')!, identity)).toEqual(DUMP_BYTES);
     expect(dumpCalls).toBe(1);
     expect(alerts).toEqual([]);
+  });
+
+  test('the manifest names the app version the image was built from and the last migration', async () => {
+    // Regression (Task 11, B4): appVersion was always the root package.json's "0.0.0".
+    await saveSettings();
+
+    await pass({ config: { ...t.config, backupsDir: backups.path, appVersion: 'e126227' } });
+
+    const entries = await tarEntriesOfFile(join(backups.path, TODAYS_FILE));
+    const manifest = JSON.parse(entries.get('manifest.json')!.toString('utf8'));
+    expect(manifest).toMatchObject({
+      appVersion: 'e126227',
+      lastMigration: await lastAppliedMigration(t.db),
+    });
+    expect(manifest.lastMigration).toMatch(/^\d{4}_/);
+  });
+
+  test('without a version from the image build, the manifest has the root package.json’s', async () => {
+    await saveSettings();
+
+    await pass();
+
+    const entries = await tarEntriesOfFile(join(backups.path, TODAYS_FILE));
+    const manifest = JSON.parse(entries.get('manifest.json')!.toString('utf8'));
+    expect(manifest.appVersion).toBe(rootPackageVersion);
   });
 
   test('the same slot never runs twice', async () => {

@@ -192,6 +192,7 @@ describe.skipIf(skipReason !== null)(
         },
         manifest: {
           appVersion: '0.0.0',
+          lastMigration: '0023_backups',
           postgresServerVersion: await setting(urlFor(sourceName, app), 'server_version'),
           pgDumpVersion: pgDump.version,
           createdAt: new Date().toISOString(),

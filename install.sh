@@ -303,8 +303,12 @@ HELP
 # One image at a time: a single `compose build` builds them all at once, and on a 4 GB server
 # bundling the web app beside two package installs ran it out of memory (2026-12-07). migrate
 # builds rr-api, the image the api service runs.
+# The worker records the version in each backup's manifest (RR_APP_VERSION, ruling R23): the
+# commit this folder is at, or none outside a git clone (the root package.json's then).
 build_images() {
   step 'Baixando e construindo as imagens (na primeira vez leva alguns minutos)'
+  RR_APP_VERSION=$(git -C "$APP_DIR" describe --always --dirty 2>/dev/null || true)
+  export RR_APP_VERSION
   compose pull --ignore-buildable || explain_start_failure
   local service
   for service in migrate worker web; do

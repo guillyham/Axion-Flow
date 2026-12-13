@@ -45,6 +45,7 @@ export const testConfig: Config = {
   // The in-process fake SFTP and S3 servers listen on 127.0.0.1.
   backupsAllowLocal: true,
   backupsPgBinDir: null,
+  appVersion: null,
   // Higher than the default 60: the tests' clock stands still, so every upload of a test file
   // falls in one hour. upload-limits.regression.test.ts sets its own limits.
   uploadsPerPersonPerHour: 1000,

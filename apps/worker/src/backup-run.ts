@@ -12,7 +12,7 @@
 import { access, mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { backupRuns, companies, type Db } from '@rr/db';
+import { backupRuns, companies, lastAppliedMigration, type Db } from '@rr/db';
 import { BACKUP_ERROR_MESSAGE_MAX } from '@rr/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { BackupError, isAbortError } from '@rr/api/src/backups/backup-error.js';
@@ -196,7 +196,8 @@ async function writeTheFile(
     publicKey: run.publicKey,
     parts,
     manifest: {
-      appVersion: await appVersion(),
+      appVersion: work.config.appVersion ?? (await packageVersion()),
+      lastMigration: run.includesDatabase ? await lastMigrationOf(work) : null,
       postgresServerVersion: server.version,
       pgDumpVersion: database?.version ?? null,
       createdAt: startedAt.toISOString(),
@@ -330,19 +331,34 @@ async function databaseDump(
   return { runner: pgDumpRunner(pg.binDir, prefix), version: pg.version };
 }
 
-let cachedAppVersion: string | undefined;
+let cachedPackageVersion: string | undefined;
 
-/** The release in the root package.json, for the manifest; "unknown" when it cannot be read. */
-async function appVersion(): Promise<string> {
-  if (cachedAppVersion === undefined) {
+/**
+ * The release in the root package.json, for the manifest when the image was built without
+ * RR_APP_VERSION (development); "unknown" when it cannot be read.
+ */
+async function packageVersion(): Promise<string> {
+  if (cachedPackageVersion === undefined) {
     try {
       const manifest = await readFile(new URL('../../../package.json', import.meta.url), 'utf8');
-      cachedAppVersion = String((JSON.parse(manifest) as { version?: unknown }).version);
+      cachedPackageVersion = String((JSON.parse(manifest) as { version?: unknown }).version);
     } catch {
-      cachedAppVersion = 'unknown';
+      cachedPackageVersion = 'unknown';
     }
   }
-  return cachedAppVersion;
+  return cachedPackageVersion;
+}
+
+/** The database's newest migration, for the manifest; null (and a log line) when unreadable. */
+async function lastMigrationOf(work: BackupWork): Promise<string | null> {
+  try {
+    return await lastAppliedMigration(work.db);
+  } catch (error) {
+    work.logger.warn('the last applied migration could not be read for the manifest', {
+      err: errorLogSerializer(error as Error),
+    });
+    return null;
+  }
 }
 
 /** How a backup that threw ended, as the run records it: a code and a short message. */

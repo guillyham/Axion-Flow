@@ -202,6 +202,9 @@ services:
     build:
       context: .
       dockerfile: apps/worker/Dockerfile
+      # For each backup's manifest: install.sh sets it to the commit (git describe).
+      args:
+        RR_APP_VERSION: ${RR_APP_VERSION:-}
     image: rr-worker
     environment:
       <<: [*database, *app]

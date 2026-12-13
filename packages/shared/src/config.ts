@@ -73,6 +73,12 @@ export type Config = {
    * or the closest newer one (apps/api/src/backups/dump.ts).
    */
   backupsPgBinDir: string | null;
+  /**
+   * RR_APP_VERSION: the release or commit the image was built from (install.sh passes `git
+   * describe --always --dirty` to the build), for a backup's manifest. Null when unset: the root
+   * package.json's version is used.
+   */
+  appVersion: string | null;
   /** RR_UPLOADS_PER_HOUR: how many files one person may upload in an hour (default 60). */
   uploadsPerPersonPerHour: number;
   /**
@@ -211,6 +217,7 @@ const envSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   RR_BACKUPS_PG_BIN_DIR: z.string().optional(),
+  RR_APP_VERSION: z.string().optional(),
   RR_UPLOADS_PER_HOUR: wholeNumber(1).default(60),
   RR_UPLOADS_COMPANY_MAX_MB: wholeNumber(0).default(20480),
 });
@@ -276,6 +283,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     backupsDir: e.RR_BACKUPS_DIR,
     backupsAllowLocal: e.RR_BACKUPS_ALLOW_LOCAL,
     backupsPgBinDir: e.RR_BACKUPS_PG_BIN_DIR ?? null,
+    appVersion: e.RR_APP_VERSION ?? null,
     uploadsPerPersonPerHour: e.RR_UPLOADS_PER_HOUR,
     uploadsCompanyMaxBytes: e.RR_UPLOADS_COMPANY_MAX_MB * 1024 * 1024,
   };
