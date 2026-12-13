@@ -595,3 +595,41 @@ export const ArrowRight = ({ size = 10 }: { size?: number }) => (
     <path d="M3 8h10M9 4l4 4-4 4" />
   </Icon>
 );
+
+// Configurações › Backup's destinations (settings/backups/DestinationButtons.tsx): this server's
+// disk, S3-compatible storage (a bucket in the cloud), another server over SFTP, Google Drive; and
+// the encryption key.
+export const ServerIcon = ({ size = 16 }: { size?: number }) => (
+  <Icon size={size}>
+    <rect x="2.5" y="2.5" width="11" height="4.5" rx="1" />
+    <rect x="2.5" y="9" width="11" height="4.5" rx="1" />
+    <path d="M5 4.75h.01M5 11.25h.01M8 4.75h3M8 11.25h3" />
+  </Icon>
+);
+
+export const CloudIcon = ({ size = 16 }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M4.6 12.5h7a2.9 2.9 0 0 0 .4-5.8 4 4 0 0 0-7.7-.9A3.4 3.4 0 0 0 4.6 12.5z" />
+  </Icon>
+);
+
+export const RemoteServerIcon = ({ size = 16 }: { size?: number }) => (
+  <Icon size={size}>
+    <rect x="2.5" y="2" width="11" height="7.5" rx="1" />
+    <path d="M8 9.5v2.5M3 14h10M5 5.75h.01M8 5.75h3" />
+  </Icon>
+);
+
+export const DriveIcon = ({ size = 16 }: { size?: number }) => (
+  <Icon size={size}>
+    <path d="M6 2.5h4l4 7-2 3.5H4l-2-3.5z" />
+    <path d="M6 2.5l4 7H2M10 2.5l-6 10.5" />
+  </Icon>
+);
+
+export const KeyIcon = ({ size = 16 }: { size?: number }) => (
+  <Icon size={size}>
+    <circle cx="5.5" cy="10.5" r="3" />
+    <path d="M7.6 8.4L13.5 2.5M11.2 4.8l1.6 1.6M9.6 6.4l1.2 1.2" />
+  </Icon>
+);

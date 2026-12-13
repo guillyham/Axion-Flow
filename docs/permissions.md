@@ -359,6 +359,7 @@ it puts nobody in the team of someone who has one at "sua equipe".
 | What                                                            | Where enforced                                                        | Answer to others         |
 | --------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------ |
 | Configurações › E-mail (SMTP)                                   | `canManageEmailSettings` (visibility) + `company.save_email_settings` | 404                      |
+| Configurações › Backup (and the top bar's backup "!")           | `canManageBackups` (visibility) + `backups.*` commands; browser only  | 404                      |
 | Configurações › Erros                                           | `errorRegistryScope` (visibility) + `error_groups.update_status`      | 404                      |
 | Configurações › Importar (Runrun.it)                            | `routes/imports.ts`                                                   | 404                      |
 | Service tokens; every token and session of the company          | `auth/tokens.ts`, `auth/sessions.ts`                                  | own only                 |

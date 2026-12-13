@@ -2747,6 +2747,7 @@
       "users": "Usuários",
       "profiles": "Perfis",
       "email": "E-mail",
+      "backups": "Backup",
       "errors": "Erros",
       "activity": "Log de atividades",
       "holidays": "Feriados",
@@ -3171,6 +3172,243 @@
         "recipient_refused": "O servidor recusou o endereço de destino.",
         "sender_refused": "O servidor recusou o e-mail do remetente. Muitos servidores só aceitam o endereço da própria conta.",
         "rejected": "O servidor recusou a mensagem."
+      }
+    },
+    "backups": {
+      "hint": "Cópias criptografadas do banco de dados e dos arquivos enviados, feitas pelo próprio servidor nos dias e na hora da Agenda. Cada backup fica neste servidor e vai também para os destinos ligados. Só quem tem a chave privada consegue abrir um backup.",
+      "back": "Voltar",
+      "backLabel": "Voltar para Backup",
+      "destinations": {
+        "title": "Destinos",
+        "label": "Destinos dos backups",
+        "help": "Verde: configurado e ligado, recebe uma cópia de cada backup. Cinza: ainda não configurado ou desligado. Clique em um destino para ver ou mudar as configurações dele.",
+        "server": "Este servidor",
+        "s3": "S3",
+        "sftp": "SFTP",
+        "googleDrive": "Google Drive",
+        "states": {
+          "on": "Ligado",
+          "off": "Desligado",
+          "none": "Não configurado",
+          "server": "Sempre ligado",
+          "soon": "Em breve"
+        }
+      },
+      "server": {
+        "title": "Este servidor",
+        "intro": "Todo backup fica guardado aqui, no disco de backups do servidor. Os mais antigos saem conforme Manter os últimos; os destinos guardam as cópias deles pelo tempo que eles mesmos definirem.",
+        "used": "Usado pelos backups",
+        "free": "Livre no disco",
+        "unknown": "Não foi possível ler o espaço do disco de backups. Peça a quem cuida do servidor para conferir a pasta de backups (RR_BACKUPS_DIR)."
+      },
+      "key": {
+        "label": "Chave de criptografia",
+        "none": "Nenhuma chave salva",
+        "change": "Trocar chave",
+        "set": "Definir chave",
+        "title": "Chave de criptografia",
+        "intro": "Os backups são criptografados com uma chave pública age. Para abrir um backup é preciso a chave privada que forma o par com ela, e essa fica só com você: o servidor guarda apenas a chave pública.",
+        "current": "Chave pública atual: {{key}}",
+        "changeWarning": "Os próximos backups usam a nova chave. Os backups feitos antes continuam precisando da chave antiga: guarde-a também.",
+        "generate": "Gerar chave",
+        "generating": "Gerando…",
+        "generateHint": "Gera o par de chaves aqui no navegador e baixa a chave privada em um arquivo.",
+        "paste": "Colar uma chave pública",
+        "pasteLabel": "Chave pública (age1…)",
+        "pasteHint": "Feita com age-keygen. Cole só a chave pública, que começa com age1; nunca a privada.",
+        "pasteInvalid": "Isto não é uma chave pública age: ela começa com age1 e tem 62 caracteres.",
+        "generated": "Par de chaves gerado. O arquivo {{file}}, com a chave privada, foi baixado.",
+        "downloadAgain": "Baixar o arquivo de novo",
+        "publicKey": "Chave pública",
+        "warningTitle": "Guarde a chave privada",
+        "warning": "Sem este arquivo nenhum backup pode ser aberto, nem por quem cuida do servidor. Guarde-o no gerenciador de senhas da empresa. Nunca o deixe no servidor nem junto do arquivo .env.",
+        "stored": "Guardei a chave privada em um lugar seguro",
+        "save": "Salvar",
+        "saving": "Salvando…"
+      },
+      "schedule": {
+        "title": "Agenda",
+        "days": "Dias",
+        "time": "Hora",
+        "timeHint": "No fuso horário da empresa.",
+        "enabled": "Ligado",
+        "enabledNeedsKey": "Salve uma chave de criptografia para ligar os backups."
+      },
+      "keep": {
+        "label": "Manter",
+        "before": "os últimos",
+        "after": "backups neste servidor",
+        "count": "Quantos backups manter neste servidor"
+      },
+      "include": {
+        "label": "Incluir",
+        "database": "Banco de dados",
+        "files": "Arquivos enviados"
+      },
+      "save": "Salvar",
+      "saving": "Salvando…",
+      "saved": "Configurações de backup salvas.",
+      "problems": {
+        "no_days": "Escolha pelo menos um dia.",
+        "time_invalid": "Informe a hora como 02:30.",
+        "keep_invalid": "Manter: um número de 1 a 365.",
+        "nothing_included": "Inclua o banco de dados, os arquivos enviados ou os dois.",
+        "key_required": "Salve uma chave de criptografia antes de ligar os backups."
+      },
+      "status": {
+        "none": "Último backup: nenhum ainda.",
+        "line": "Último backup: {{when}}",
+        "failure": "Motivo: {{reason}}"
+      },
+      "runStatus": {
+        "queued": "Na fila",
+        "running": "Em andamento",
+        "succeeded": "Concluído",
+        "failed": "Falhou"
+      },
+      "copyStatus": {
+        "pending": "aguardando",
+        "succeeded": "ok",
+        "failed": "falhou"
+      },
+      "copy": "{{destination}}: {{status}}",
+      "removedDestination": "Destino removido",
+      "runNow": "Fazer backup agora",
+      "running": "Fazendo backup…",
+      "runNeedsKey": "Salve uma chave de criptografia antes de fazer um backup.",
+      "contents": {
+        "both": "Banco + arquivos",
+        "database": "Banco de dados",
+        "files": "Arquivos enviados"
+      },
+      "list": {
+        "title": "Backups neste servidor",
+        "help": "Os backups guardados aqui, do mais novo ao mais antigo. Baixar entrega o arquivo criptografado, que só abre com a chave privada. Excluir tira o backup só deste servidor: as cópias nos destinos continuam.",
+        "label": "Backups neste servidor",
+        "empty": "Nenhum backup neste servidor ainda.",
+        "when": "Data",
+        "size": "Tamanho",
+        "contents": "Conteúdo",
+        "copies": "Cópias",
+        "actions": "Ações",
+        "noCopies": "Só neste servidor",
+        "download": "Baixar",
+        "downloadOf": "Baixar o backup de {{when}}",
+        "delete": "Excluir",
+        "deleteOf": "Excluir o backup de {{when}}",
+        "olderKey": "Chave anterior",
+        "olderKeyHint": "Feito com a chave {{key}}: para abrir é preciso a chave privada dela."
+      },
+      "deleteDialog": {
+        "question": "Excluir o backup de {{when}}?",
+        "explanation": "O arquivo {{file}} sai só deste servidor. As cópias que já estão no S3 ou no SFTP continuam lá: o sistema nunca apaga arquivos nos destinos.",
+        "confirm": "Excluir",
+        "failed": "Não foi possível excluir: {{message}}"
+      },
+      "editor": {
+        "s3Title": "S3",
+        "sftpTitle": "SFTP",
+        "s3Intro": "Um armazenamento compatível com S3: Backblaze B2, Cloudflare R2, Wasabi, AWS S3 ou MinIO. Use uma chave de acesso que só possa gravar neste bucket, e uma regra do próprio bucket para apagar os backups antigos: o sistema nunca apaga arquivos lá.",
+        "sftpIntro": "Outro servidor, como um NAS no escritório, que recebe os arquivos por SFTP. O sistema confere a chave do servidor a cada envio e nunca apaga arquivos lá.",
+        "enabled": "Ligado: enviar uma cópia de cada backup para cá",
+        "place": "Onde",
+        "access": "Acesso",
+        "endpoint": "Endereço (endpoint)",
+        "region": "Região",
+        "bucket": "Bucket",
+        "prefix": "Pasta (opcional)",
+        "prefixPlaceholder": "Em branco: a raiz do bucket",
+        "accessKey": "Access key ID",
+        "host": "Servidor (host)",
+        "port": "Porta",
+        "username": "Usuário",
+        "folder": "Pasta (opcional)",
+        "folderPlaceholder": "Em branco: a pasta do usuário",
+        "authentication": "Autenticação",
+        "authentications": {
+          "password": "Senha",
+          "private_key": "Chave privada"
+        },
+        "secretLabel": {
+          "s3": "Secret access key",
+          "password": "Senha",
+          "private_key": "Chave privada"
+        },
+        "newSecretLabel": {
+          "s3": "Nova secret access key",
+          "password": "Nova senha",
+          "private_key": "Nova chave privada"
+        },
+        "secretSaved": {
+          "s3": "Secret salva",
+          "password": "Senha salva",
+          "private_key": "Chave salva"
+        },
+        "keepSecret": "Deixe em branco para manter a salva",
+        "hostKey": "Chave do servidor",
+        "hostKeyNone": "Ainda não conferida: use Testar conexão.",
+        "test": "Testar conexão",
+        "testing": "Testando…",
+        "testOk": "Conexão funcionando: o arquivo de teste foi gravado e apagado.",
+        "testOkFileLeft": "Conexão funcionando: o arquivo de teste foi gravado, mas ficou lá porque esta chave não pode apagar arquivos. Tudo bem para uma chave que só grava.",
+        "testFailed": "A conexão falhou. {{reason}}",
+        "secretRequiredForTest": "O destino mudou: digite a senha ou a chave de novo para testar. A salva só vale para o lugar em que foi digitada.",
+        "newHostKey": "O servidor apresentou a chave {{fingerprint}}. Confira com quem cuida dele antes de confiar: ela é salva junto com o destino.",
+        "hostKeyChanged": "A chave do servidor mudou. A chave nova é {{fingerprint}}. Só confie nela se quem cuida do servidor confirmar a troca.",
+        "trust": "Confiar nesta chave",
+        "save": "Salvar",
+        "saving": "Salvando…",
+        "saved": "Destino salvo.",
+        "remove": "Remover",
+        "removeDialog": {
+          "question": "Remover o destino {{name}}?",
+          "explanation": "Os próximos backups não vão mais para lá. Os arquivos que já estão lá continuam.",
+          "confirm": "Remover",
+          "failed": "Não foi possível remover: {{message}}"
+        },
+        "problems": {
+          "endpoint_invalid": "O endereço deve ser como https://s3.empresa.com, sem usuário, senha nem ? no fim.",
+          "region_missing": "Informe a região, como us-east-1.",
+          "region_invalid": "A região não tem espaços, como us-east-1.",
+          "bucket_missing": "Informe o bucket.",
+          "bucket_invalid": "O nome do bucket não tem espaços.",
+          "access_key_missing": "Informe o access key ID.",
+          "access_key_invalid": "O access key ID não tem espaços.",
+          "host_invalid": "O servidor deve ser só o nome, como nas.empresa.com, sem sftp:// nem espaços.",
+          "port_invalid": "A porta deve ser um número de 1 a 65535.",
+          "username_missing": "Informe o usuário.",
+          "secret_missing": "Informe a senha ou a chave.",
+          "secret_required": "O destino mudou: digite a senha ou a chave de novo. A salva só vale para o lugar em que foi digitada.",
+          "host_key_unconfirmed": "Use Testar conexão e confie na chave do servidor antes de salvar."
+        }
+      },
+      "secretsKeyMissing": "Não foi possível salvar a senha ou a chave: o servidor não tem a chave RR_SECRETS_KEY configurada. Peça a quem cuida do servidor para configurá-la.",
+      "errors": {
+        "multiple_companies": "O banco de dados tem mais de uma empresa, e um backup leva o banco inteiro: por isso o servidor não faz backups aqui.",
+        "not_enough_space": "Falta espaço no disco de backups: é preciso o dobro do último backup livre. Exclua backups antigos ou peça mais espaço a quem cuida do servidor.",
+        "pg_dump_missing": "O servidor não tem um pg_dump tão novo quanto o PostgreSQL. Peça a quem cuida do servidor para instalá-lo.",
+        "dump_failed": "Não foi possível ler o banco de dados.",
+        "files_failed": "Não foi possível ler os arquivos enviados.",
+        "write_failed": "Não foi possível gravar o arquivo no disco de backups.",
+        "interrupted": "O servidor parou no meio do backup.",
+        "public_key_required": "A chave de criptografia foi removida antes de o backup começar.",
+        "backup_deleted": "O backup foi excluído antes de a cópia terminar.",
+        "destination_disabled": "O destino foi desligado antes de a cópia terminar.",
+        "secret_unreadable": "Não foi possível ler a senha ou a chave salva (a chave RR_SECRETS_KEY do servidor mudou). Digite-a de novo e salve.",
+        "address_not_allowed": "Este destino está em um endereço local do próprio servidor, para onde o sistema não envia. Quem cuida do servidor pode liberar com RR_BACKUPS_ALLOW_LOCAL.",
+        "not_reachable": "O destino não respondeu. Confira o endereço e a porta.",
+        "timeout": "O destino demorou demais para responder.",
+        "authentication_failed": "O destino recusou o usuário, a senha ou a chave.",
+        "host_key_changed": "A chave do servidor mudou desde que foi salva.",
+        "bucket_not_found": "O bucket não existe. Confira o nome e a região.",
+        "write_refused": "O destino não aceitou o arquivo. Confira as permissões e o espaço lá.",
+        "unexpected": "Algo deu errado. Tente de novo; se continuar, veja Configurações › Erros.",
+        "unknown": "Algo deu errado. Tente de novo; se continuar, veja Configurações › Erros."
+      },
+      "alert": {
+        "not_configured": "Os backups não estão configurados!",
+        "overdue": "Nenhum backup foi feito nos últimos dias!",
+        "failed": "O último backup falhou!"
       }
     },
     "holidays": {

@@ -1,12 +1,12 @@
 // Configurações: the company-wide control panel (user request 2026-11-28), a modal over whatever
 // screen the person is on, with a tab per list every board shares (Tipos, Projetos, Clientes, Tags,
 // Equipes), Usuários (the company's people), Feriados, Motivos de justificativa, Perfis de
-// permissão (apps/web/src/perfis/) and, for admins, E-mail (the SMTP gateway), Importar (from
-// another system), Erros (the error registry) and Log de atividades (what was done to the company),
-// so the company has one settings panel. Settings open as modals, never as routes (user rule), so
-// it has no URL and closing it leaves the person where they were. Each tab shows only for people
-// whose profile has its switch (settings/permissions.ts); the top bar's gear offers the panel to
-// whoever gets a tab, and the server refuses everyone else anyway.
+// permissão (apps/web/src/perfis/) and, for admins, E-mail (the SMTP gateway), Backup (settings/
+// backups/), Importar (from another system), Erros (the error registry) and Log de atividades (what
+// was done to the company), so the company has one settings panel. Settings open as modals, never
+// as routes (user rule), so it has no URL and closing it leaves the person where they were. Each
+// tab shows only for people whose profile has its switch (settings/permissions.ts); the top bar's
+// gear offers the panel to whoever gets a tab, and the server refuses everyone else anyway.
 //
 // Like Automações, it lives once above every screen: `CompanySettingsProvider` shows it and
 // `useOpenCompanySettings()` opens it. Laid out like profiles.dc.html: a left column headed
@@ -32,6 +32,7 @@ import { ClientsTab } from './ClientsTab.js';
 import { EmailTab } from './EmailTab.js';
 import { ActivityLogTab } from './ActivityLogTab.js';
 import { ErrorsTab } from './ErrorsTab.js';
+import { BackupsTab } from './backups/BackupsTab.js';
 import { ImportsTab } from './imports/ImportsTab.js';
 import { ProjectsTab } from './ProjectsTab.js';
 import { TagsTab } from './TagsTab.js';
@@ -58,6 +59,7 @@ const TAB_CONTENT: Record<Tab, () => ReactNode> = {
   profiles: () => <PermissionProfiles />,
   integrations: () => <IntegrationsTab />,
   email: () => <EmailTab />,
+  backups: () => <BackupsTab />,
   imports: () => <ImportsTab />,
   errors: () => <ErrorsTab />,
   activity: () => <ActivityLogTab />,

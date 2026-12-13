@@ -1,0 +1,79 @@
+// Configurações › Backup (backups design, "Screen"; the owner's layout, 2026-12-13). Administrators
+// only, with no profile switch (settings/permissions.ts; the server answers 404 to everyone else).
+// Top to bottom: the destinations as buttons in one line (DestinationButtons.tsx), the settings
+// with the last backup's status and Fazer backup agora (BackupSettingsForm.tsx), and the backups
+// kept on this server (BackupList.tsx). A destination's settings and the key step open in place of
+// the tab, with Voltar: Configurações is already a modal, so nothing opens over it.
+import type { BackupDestinationKind } from '@rr/shared';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { backupOverviewQuery } from '../../queries.js';
+import { HelpButton, SectionHeader } from '../SectionHeader.js';
+import { TabState } from '../TabState.js';
+import { BackupList } from './BackupList.js';
+import { BackupSettingsForm } from './BackupSettingsForm.js';
+import { DestinationButtons, type OpenedDestination } from './DestinationButtons.js';
+import { DestinationEditor } from './DestinationEditor.js';
+import { KeyStep } from './KeyStep.js';
+import { ServerDestination } from './ServerDestination.js';
+import './backups.css';
+
+/** What fills the tab: the tab itself, or a page opened in place of it. */
+type Page =
+  { kind: 'tab' } | { kind: 'key' } | { kind: 'destination'; destination: OpenedDestination };
+
+export function BackupsTab() {
+  const { t } = useTranslation();
+  const overview = useQuery(backupOverviewQuery);
+  const [page, setPage] = useState<Page>({ kind: 'tab' });
+  const backToTab = () => setPage({ kind: 'tab' });
+
+  if (!overview.data) {
+    return (
+      <div className="settings-list backups">
+        <SectionHeader title={t('settings.tabs.backups')} help={t('settings.backups.hint')} />
+        <TabState error={overview.error} />
+      </div>
+    );
+  }
+  const data = overview.data;
+
+  if (page.kind === 'key') {
+    return <KeyStep settings={data.settings} onBack={backToTab} onDone={backToTab} />;
+  }
+  if (page.kind === 'destination') {
+    if (page.destination === 'server') {
+      return <ServerDestination overview={data} onBack={backToTab} />;
+    }
+    const kind: BackupDestinationKind = page.destination;
+    return (
+      <DestinationEditor
+        kind={kind}
+        saved={data.destinations.find((destination) => destination.kind === kind)}
+        onBack={backToTab}
+      />
+    );
+  }
+
+  const destinationsTitle = t('settings.backups.destinations.title');
+  return (
+    <div className="settings-list backups">
+      <SectionHeader title={t('settings.tabs.backups')} help={t('settings.backups.hint')} />
+      <section className="backup-section" aria-label={destinationsTitle}>
+        <div className="backup-section__header">
+          <h4 className="backup-section__title">{destinationsTitle}</h4>
+          <HelpButton topic={destinationsTitle}>
+            {t('settings.backups.destinations.help')}
+          </HelpButton>
+        </div>
+        <DestinationButtons
+          overview={data}
+          onOpen={(destination) => setPage({ kind: 'destination', destination })}
+        />
+      </section>
+      <BackupSettingsForm overview={data} onChangeKey={() => setPage({ kind: 'key' })} />
+      <BackupList overview={data} />
+    </div>
+  );
+}
