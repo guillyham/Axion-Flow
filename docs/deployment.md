@@ -221,7 +221,7 @@ with an empty database: one whose migrations include the `lastMigration` of the 
    recovery; Testar conexão writes a test file there), then press **Ativar backups neste
    servidor**. A backups folder moved or made again without its `.installation-id`, or a changed
    `RR_BACKUPS_DIR`, pauses backups the same way.
-5. Run `pnpm --filter @rr/db check` with DATABASE_URL pointing only at the restored database and
+6. Run `pnpm --filter @rr/db check` with DATABASE_URL pointing only at the restored database and
    RR_FILES_DIR at the restored files (or the Docker form in self-hosting.md). The integrity command
    only reads. Never use a spreadsheet role for this check: it cannot read tables.
 
