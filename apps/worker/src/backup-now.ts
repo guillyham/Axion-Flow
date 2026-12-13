@@ -7,8 +7,8 @@
 // It asks for a backup as Fazer backup agora does (`requestBackupRun`, as the system) and waits
 // for the running worker to make it, reading the backup's row every 2 seconds, for up to 2 hours.
 // Exit code: 0 made; 1 failed (its code is printed), or it did not finish in time; 2 backups are
-// not set up yet (no encryption key saved), or paused because the database came from another
-// server (ruling R21), so the caller can say so and decide.
+// not set up yet (no encryption key saved); 3 backups are paused, because the database or the
+// backups folder came from elsewhere (ruling R21). The caller can say so and decide.
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { backupRuns, companies, createDb, type Db } from '@rr/db';
@@ -20,7 +20,7 @@ import { requestBackupRun } from '@rr/api/src/commands/backups.js';
 import { systemActor } from '@rr/api/src/commands/companies.js';
 import { backupErrorMeaning } from './backup-alert.js';
 
-export type BackupNowExitCode = 0 | 1 | 2;
+export type BackupNowExitCode = 0 | 1 | 2 | 3;
 
 const POLL_MS = 2000;
 const TIMEOUT_MS = 2 * 3600_000;
@@ -68,10 +68,11 @@ export async function backupNow(options: {
     }
     if (error.code === 'backups_paused') {
       print(
-        'Os backups estão pausados: este banco foi restaurado de outro servidor. Confira os ' +
-          'destinos e ative-os em Configurações › Backup (Ativar backups neste servidor).',
+        'Os backups estão pausados: o banco ou a pasta de backups veio de outro lugar (uma ' +
+          'cópia restaurada, ou a pasta foi recriada). Confira os destinos e ative-os em ' +
+          'Configurações › Backup (Ativar backups neste servidor).',
       );
-      return 2;
+      return 3;
     }
     throw error;
   }

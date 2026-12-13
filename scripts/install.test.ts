@@ -4,7 +4,14 @@
 // existing one), the order of what it asks Docker, and the final message the owner asked for.
 // Starting the containers themselves is not tested here.
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  readFileSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, test } from 'vitest';
@@ -365,6 +372,23 @@ describe.skipIf(!hasBash)('install.sh', () => {
     expect(allowed.code, allowed.output).toBe(0);
   });
 
+  test('upgrade with backups paused (a restored copy) says so, then goes on as not configured', () => {
+    install(['--address', '192.0.2.10']);
+    putOldScriptInPlace();
+    const run = install(['upgrade'], { FAKE_BACKUP_EXIT: '3' });
+
+    expect(run.code, run.output).toBe(0);
+    expect(run.output).toContain('Os backups estão pausados');
+    expect(run.output).not.toContain('ainda não estão configurados');
+    expect(oldScriptRan()).toBe(true);
+
+    writeFileSync(log, '');
+    unlinkSync(oldScript);
+    const refused = install(['upgrade'], { FAKE_BACKUP_EXIT: '3' });
+    expect(refused.code).toBe(1);
+    expect(refused.dockerCalls.some((call) => / (build|up) /.test(call))).toBe(false);
+  });
+
   test('upgrade from a version without in-app backups treats it as not configured', () => {
     // The running worker is the old one: it has no backup-now.ts yet.
     install(['--address', '192.0.2.10']);
@@ -525,6 +549,12 @@ describe.skipIf(!hasBash)('install.sh', () => {
     const notConfigured = install(['backup'], { FAKE_BACKUP_EXIT: '2' });
     expect(notConfigured.code).toBe(2);
     expect(notConfigured.output).toContain('Configurações › Backup');
+
+    const paused = install(['backup'], { FAKE_BACKUP_EXIT: '3' });
+    expect(paused.code).toBe(3);
+    expect(paused.output).toContain('Os backups estão pausados');
+    expect(paused.output).not.toContain('ainda não estão configurados');
+    expect(paused.output).not.toContain('./install.sh upgrade');
   });
 
   test('backup says so when the running worker is too old to have it', () => {

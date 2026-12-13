@@ -369,7 +369,9 @@ as_root() {
 
 # Runs the in-app backup in the worker and waits for it. Sets backup_status:
 #   0 done, 1 failed, 2 not configured yet, 3 the running worker has no in-app backup (an old
-#   version, before this update), 4 the worker cannot be reached (stopped, restarting).
+#   version, before this update), 4 the worker cannot be reached (stopped, restarting), 5 backups
+#   are paused: the database or the backups folder came from elsewhere (ruling R21; backup-now.ts
+#   exits 3 for it, mapped here so it is not taken for an old worker).
 # The probe prints present/absent, so a worker that is down is not mistaken for an old one.
 backup_status=0
 run_app_backup() {
@@ -386,10 +388,17 @@ run_app_backup() {
   fi
   say 'Fazendo o backup...'
   compose exec -T --workdir "$WORKER_DIR" worker node --import tsx "$BACKUP_CLI" || backup_status=$?
+  if [ "$backup_status" = 3 ]; then backup_status=5; fi
 }
 
 say_backup_failed() {
   say 'O backup falhou (veja a mensagem acima e Configurações › Backup).' >&2
+}
+
+say_backups_paused() {
+  say 'Os backups estão pausados: o banco ou a pasta de backups veio de outro lugar (uma cópia'
+  say 'restaurada, ou a pasta foi recriada). Confira os destinos e aperte Ativar backups neste'
+  say 'servidor em Configurações › Backup.'
 }
 
 say_backup_not_configured() {
@@ -407,6 +416,10 @@ backup_command() {
       ;;
     3) fail 'o Axion Flow em execução ainda não tem o backup do sistema. Rode ./install.sh upgrade.' ;;
     4) fail 'o container worker não está rodando; não dá para fazer o backup. Veja: docker compose ps' ;;
+    5)
+      say_backups_paused >&2
+      exit 3
+      ;;
     *)
       say_backup_failed
       exit 1
@@ -452,6 +465,10 @@ backup_before_upgrade() {
   Veja: docker compose ps (corrija o worker, ou use --skip-backup).'
       fi
       say 'O container worker não está rodando: sem ele não há o backup do sistema.'
+      back_up_without_app_backup
+      ;;
+    5)
+      say_backups_paused
       back_up_without_app_backup
       ;;
     *)

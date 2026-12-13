@@ -129,14 +129,25 @@ test('a database with a second company refuses: exit 1 with multiple_companies',
   expect(printed.join('\n')).toContain('multiple_companies');
 });
 
-test('a database restored from another server has its backups paused: exit 2, nothing asked for', async () => {
+test('a database restored from another server has its backups paused: exit 3, nothing asked for', async () => {
   await saveKey();
   await ensureInstallationId(backups.path);
   await t.db.update(companyBackupSettings).set({ installationId: OTHER_SERVER_ID });
 
   const exitCode = await backupNow({ db: t.db, backupsDir: backups.path, pollMs: 5, print });
 
-  expect(exitCode).toBe(2);
+  expect(exitCode).toBe(3);
   expect(printed.join('\n')).toContain('Ativar backups neste servidor');
+  expect(printed.join('\n')).not.toContain('ainda não foram configurados');
+  expect(await t.db.select().from(backupRuns)).toEqual([]);
+});
+
+test('settings that record a server, in a backups folder with no id yet, are paused too', async () => {
+  await saveKey();
+  await t.db.update(companyBackupSettings).set({ installationId: OTHER_SERVER_ID });
+
+  const exitCode = await backupNow({ db: t.db, backupsDir: backups.path, pollMs: 5, print });
+
+  expect(exitCode).toBe(3);
   expect(await t.db.select().from(backupRuns)).toEqual([]);
 });
