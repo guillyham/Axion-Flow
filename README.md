@@ -382,6 +382,7 @@ things are in the code, and how to add a route or a migration.
 | `pnpm db:clean-text`                        | normalizes free text already stored (with events); safe to repeat                                                                                                                                          |
 | `pnpm db:fill-rule-descriptions`            | fills descriptions board rules left out before 2026-12-10; dry run unless `--apply`                                                                                                                        |
 | `pnpm search:reindex`                       | builds or resumes the search index (`--restart` rebuilds it)                                                                                                                                               |
+| `pnpm --filter @rr/worker backup:now`       | asks the running worker for a backup now and waits for it: exit 0 made, 1 failed, 2 backups not set up (no key)                                                                                            |
 | `pnpm report-reader`                        | creates or updates the read-only spreadsheet user                                                                                                                                                          |
 | `pnpm license:check`                        | checks the licenses of the installed dependencies against the allowed list                                                                                                                                 |
 | `pnpm export:public <empty-folder>`         | copies the tracked files, without history, for a public release                                                                                                                                            |
@@ -389,7 +390,7 @@ things are in the code, and how to add a route or a migration.
 | `pnpm --filter @rr/db drizzle-kit generate` | drafts the next migration after a change in `packages/db/src/schema/`                                                                                                                                      |
 
 The root `dev:*`, `import:*`, `db:*` and `search:reindex` scripts work on the `pnpm dev` database.
-The `pnpm --filter @rr/api …` and `pnpm --filter @rr/db …` versions use whatever `DATABASE_URL`
+The `pnpm --filter @rr/api …`, `@rr/worker …` and `@rr/db …` versions use whatever `DATABASE_URL`
 says.
 
 ### Tests

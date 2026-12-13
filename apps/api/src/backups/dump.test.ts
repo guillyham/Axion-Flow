@@ -6,12 +6,16 @@ import { join } from 'node:path';
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
 import { describe, expect, test } from 'vitest';
 import {
+  findExecutableOnPath,
   findPgDump,
   installedPgMajors,
+  lowPriorityPrefix,
   pgConnectionEnvironment,
   pgDumpArguments,
   pgDumpBinDirFor,
+  pgDumpCommandLine,
   pgDumpRunner,
+  pgToolPath,
   streamFromProcess,
 } from './dump.js';
 
@@ -154,6 +158,71 @@ test('pgDumpRunner with no pg_dump in its folder fails the stream with pg_dump_m
   const reading = readAll(run(URL_WITH_PASSWORD, new AbortController().signal));
 
   await expect(reading).rejects.toMatchObject({ name: 'BackupError', code: 'pg_dump_missing' });
+});
+
+describe('running pg_dump at low priority, so a backup does not slow the app down', () => {
+  const installed = (names: string[]) => async (name: string) =>
+    names.includes(name) ? `/usr/bin/${name}` : null;
+
+  test('on Linux with ionice and nice it starts through both: idle I/O, lowest CPU priority', async () => {
+    const prefix = await lowPriorityPrefix({
+      platform: 'linux',
+      findTool: installed(['ionice', 'nice']),
+    });
+
+    expect(prefix).toEqual(['/usr/bin/ionice', '-c', '3', '-t', '/usr/bin/nice', '-n', '19']);
+  });
+
+  test('on Linux with only nice it starts through nice', async () => {
+    const prefix = await lowPriorityPrefix({ platform: 'linux', findTool: installed(['nice']) });
+
+    expect(prefix).toEqual(['/usr/bin/nice', '-n', '19']);
+  });
+
+  test('on Linux with neither it starts pg_dump itself', async () => {
+    const prefix = await lowPriorityPrefix({ platform: 'linux', findTool: installed([]) });
+
+    expect(prefix).toEqual([]);
+  });
+
+  test('never on Windows, where nice and ionice do not exist', async () => {
+    const asked: string[] = [];
+    const findTool = async (name: string) => {
+      asked.push(name);
+      return `C:/tools/${name}`;
+    };
+
+    const prefix = await lowPriorityPrefix({ platform: 'win32', findTool });
+
+    expect(prefix).toEqual([]);
+    expect(asked).toEqual([]);
+  });
+
+  test('the prefix goes in front of pg_dump, whose own arguments stay the same', () => {
+    const plain = pgDumpCommandLine('/usr/lib/postgresql/17/bin', []);
+    const lowered = pgDumpCommandLine('/usr/lib/postgresql/17/bin', ['/usr/bin/nice', '-n', '19']);
+
+    expect(plain).toEqual({
+      command: pgToolPath('/usr/lib/postgresql/17/bin', 'pg_dump'),
+      args: pgDumpArguments(),
+    });
+    expect(lowered).toEqual({
+      command: '/usr/bin/nice',
+      args: ['-n', '19', pgToolPath('/usr/lib/postgresql/17/bin', 'pg_dump'), ...pgDumpArguments()],
+    });
+  });
+
+  test('a tool is found on the PATH only where it is a file that may run', async () => {
+    await mkdir(join(folder.path, 'bin'), { recursive: true });
+    const tool = join(folder.path, 'bin', 'nice');
+    await writeFile(tool, '#!/bin/sh\n', { mode: 0o755 });
+
+    const found = await findExecutableOnPath('nice', join(folder.path, 'bin'));
+    const missing = await findExecutableOnPath('ionice', join(folder.path, 'bin'));
+
+    expect(found).toBe(tool);
+    expect(missing).toBeNull();
+  });
 });
 
 describe('streamFromProcess', () => {

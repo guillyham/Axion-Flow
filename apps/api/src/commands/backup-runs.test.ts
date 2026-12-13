@@ -2,7 +2,7 @@
 // a backup to make (one asked for by hand, or a scheduled time not yet run), finishing it, giving
 // up on one whose worker stopped, each copy's attempts, and keeping only the newest backups. Only
 // the system runs these.
-import { backupCopies, backupRuns, companyBackupSettings, type Db } from '@rr/db';
+import { backupCopies, backupRuns, companyBackupSettings, events, type Db } from '@rr/db';
 import { createTestDb } from '@rr/db/testing';
 import { newId } from '@rr/shared';
 import { and, asc, eq } from 'drizzle-orm';
@@ -21,13 +21,16 @@ import {
   type BackupCompany,
 } from '../test/backup-fixtures.js';
 import {
+  claimBackupCopy,
   claimBackupRun,
   failExpiredBackupRuns,
   finishBackupCopy,
   finishBackupRun,
   pruneBackups,
+  renewBackupRunLease,
 } from './backup-runs.js';
 import {
+  deleteBackup,
   readBackupOverview,
   removeBackupDestination,
   requestBackupRun,
@@ -415,6 +418,139 @@ describe('a worker that stopped mid-backup', () => {
     const [event] = await eventsOf(db, company.companyId, 'backup.failed');
     expect(event).toMatchObject({ entityId: run.id });
     expect(event!.payload).toMatchObject({ errorCode: 'interrupted' });
+  });
+});
+
+/** Every event of the company, any type: the bookkeeping commands below must add none. */
+async function eventCountOf(companyId: string): Promise<number> {
+  return (await db.select().from(events).where(eq(events.companyId, companyId))).length;
+}
+
+describe('a running backup keeps its lease while its worker works', () => {
+  test('renewing moves the lease on, with no event: it is bookkeeping, not history', async () => {
+    const company = await companyWithBackups();
+    const run = await runningBackup(company);
+    const before = await eventCountOf(company.companyId);
+    const later = new Date(LEASE_UNTIL.getTime() + 5 * MINUTE);
+
+    const renewed = await runAs(db, company.system, renewBackupRunLease, {
+      id: run.id,
+      leaseUntil: later,
+    });
+
+    expect(renewed).toMatchObject({ id: run.id, status: 'running', leaseUntil: later });
+    expect((await runRowOf(run.id)).leaseUntil).toEqual(later);
+    expect(await eventCountOf(company.companyId)).toBe(before);
+  });
+
+  test('a backup that is not running any more is not renewed: its worker must stop', async () => {
+    const company = await companyWithBackups();
+    const run = await runningBackup(company);
+    const expiredAt = new Date(LEASE_UNTIL.getTime() + MINUTE);
+    await runAs(db, company.system, failExpiredBackupRuns, { now: expiredAt }, expiredAt);
+
+    const renewed = await runAs(db, company.system, renewBackupRunLease, {
+      id: run.id,
+      leaseUntil: new Date(expiredAt.getTime() + 10 * MINUTE),
+    });
+
+    expect(renewed).toBeNull();
+    expect(await runRowOf(run.id)).toMatchObject({ status: 'failed', leaseUntil: null });
+  });
+
+  test('only the system renews: an Administrador is refused', async () => {
+    const company = await companyWithBackups();
+    const run = await runningBackup(company);
+
+    const renew = runAs(db, company.admin, renewBackupRunLease, {
+      id: run.id,
+      leaseUntil: LEASE_UNTIL,
+    });
+
+    expect(await refusalOf(renew)).toEqual({ code: 'forbidden', status: 403 });
+  });
+});
+
+describe('holding a copy while one worker makes its attempt', () => {
+  async function backupWaitingForCopy() {
+    const company = await companyWithBackups();
+    const destinationId = await addDestination(company, s3Settings);
+    const run = await runningBackup(company);
+    await runAs(db, company.system, finishBackupRun, { id: run.id, outcome: goodOutcome });
+    return { company, destinationId, runId: run.id };
+  }
+  const HOLD_UNTIL = new Date(NOW.getTime() + 7 * 60 * MINUTE);
+
+  test('a due copy is held until the time given, with no event, so no other worker takes it', async () => {
+    const { company, destinationId, runId } = await backupWaitingForCopy();
+    const before = await eventCountOf(company.companyId);
+
+    const held = await runAs(db, company.system, claimBackupCopy, {
+      runId,
+      destinationId,
+      holdUntil: HOLD_UNTIL,
+    });
+    const second = await runAs(db, company.system, claimBackupCopy, {
+      runId,
+      destinationId,
+      holdUntil: HOLD_UNTIL,
+    });
+
+    expect(held).toMatchObject({ status: 'pending', attemptCount: 0, nextAttemptAt: HOLD_UNTIL });
+    expect(second).toBeNull();
+    expect(await eventCountOf(company.companyId)).toBe(before);
+  });
+
+  test('a copy waiting for a later attempt is not held before its time', async () => {
+    const { company, destinationId, runId } = await backupWaitingForCopy();
+    const nextAttemptAt = new Date(NOW.getTime() + MINUTE);
+    await runAs(db, company.system, finishBackupCopy, {
+      runId,
+      destinationId,
+      outcome: { status: 'failed', errorCode: 'timeout', errorMessage: 'Too slow' },
+      nextAttemptAt,
+    });
+
+    const early = await runAs(db, company.system, claimBackupCopy, {
+      runId,
+      destinationId,
+      holdUntil: HOLD_UNTIL,
+    });
+    const onTime = await runAs(
+      db,
+      company.system,
+      claimBackupCopy,
+      { runId, destinationId, holdUntil: HOLD_UNTIL },
+      nextAttemptAt,
+    );
+
+    expect(early).toBeNull();
+    expect(onTime).toMatchObject({ attemptCount: 1, nextAttemptAt: HOLD_UNTIL });
+  });
+
+  test('a copy given up (its backup deleted) is not held', async () => {
+    const { company, destinationId, runId } = await backupWaitingForCopy();
+    await runAs(db, company.admin, deleteBackup, { id: runId });
+
+    const held = await runAs(db, company.system, claimBackupCopy, {
+      runId,
+      destinationId,
+      holdUntil: HOLD_UNTIL,
+    });
+
+    expect(held).toBeNull();
+  });
+
+  test('a hold that ends before now is the worker’s mistake', async () => {
+    const { company, destinationId, runId } = await backupWaitingForCopy();
+
+    const claim = runAs(db, company.system, claimBackupCopy, {
+      runId,
+      destinationId,
+      holdUntil: new Date(NOW.getTime() - MINUTE),
+    });
+
+    expect(await refusalOf(claim)).toEqual({ code: 'validation', status: 400 });
   });
 });
 

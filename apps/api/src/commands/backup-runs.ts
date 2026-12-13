@@ -5,9 +5,10 @@
 //
 // One backup at a time per company: a claim locks the company's settings row (SKIP LOCKED, so a
 // second worker moves on instead of waiting) and starts nothing while one is running; the unique
-// index on running backups holds even if that were bypassed. A running backup holds a lease; past
-// it, `failExpiredBackupRuns` marks it failed (`interrupted`), and the worker removes its partial
-// files.
+// index on running backups holds even if that were bypassed. A running backup holds a short lease
+// its worker renews while it works (`renewBackupRunLease`); past it, `failExpiredBackupRuns` marks
+// it failed (`interrupted`), and the worker removes its partial files. A copy's attempt is held
+// for one worker the same way (`claimBackupCopy`).
 //
 // `is_enabled` governs the schedule only: a backup asked for by hand needs just a saved key
 // (controller ruling R12). Two helpers here end what can no longer happen, inside the command
@@ -358,6 +359,73 @@ export const failExpiredBackupRuns = defineCommand({
       });
     }
     return failed;
+  },
+});
+
+/**
+ * Moves a running backup's lease on to `leaseUntil`: its worker calls it while the backup goes,
+ * so a big backup is never taken for a stopped one, and a worker that really stopped is noticed
+ * within one short lease. Null, changing nothing, when the backup is not running any more (its
+ * lease ran out and another worker marked it failed): the worker then stops it. No event: a lease
+ * is the worker's bookkeeping, not history (as editor leases, description-edit.ts).
+ */
+export const renewBackupRunLease = defineCommand({
+  name: 'backups.renew_run_lease',
+  input: z.strictObject({ id: idInput, leaseUntil: z.date() }),
+  async run(tx, ctx, input): Promise<BackupRunRow | null> {
+    refuseUnlessSystem(ctx.actor);
+    const [run] = await tx
+      .select()
+      .from(backupRuns)
+      .where(and(eq(backupRuns.id, input.id), eq(backupRuns.companyId, ctx.actor.companyId)))
+      .for('update');
+    if (!run || run.status !== 'running') return null;
+    const [renewed] = await tx
+      .update(backupRuns)
+      .set({ leaseUntil: input.leaseUntil, updatedAt: ctx.now })
+      .where(eq(backupRuns.id, run.id))
+      .returning();
+    return renewed!;
+  },
+});
+
+/**
+ * Holds a copy whose attempt is due (pending, `nextAttemptAt` passed) for the worker about to
+ * make it, by moving `nextAttemptAt` on to `holdUntil` (past the upload's own deadline): another
+ * worker then leaves it alone, and if this one stops mid-copy the copy is due again after that.
+ * Null when it is not due, not waiting, its backup was deleted, or another worker holds its lock.
+ * The attempt itself is recorded by `finishBackupCopy`. No event: bookkeeping, as the lease.
+ */
+export const claimBackupCopy = defineCommand({
+  name: 'backups.claim_copy',
+  input: z.strictObject({ runId: idInput, destinationId: idInput, holdUntil: z.date() }),
+  async run(tx, ctx, input): Promise<BackupCopyRow | null> {
+    refuseUnlessSystem(ctx.actor);
+    if (input.holdUntil <= ctx.now) {
+      throw invalidInput('holdUntil', 'A hold that has already ended');
+    }
+    const [run] = await tx
+      .select({ id: backupRuns.id, deletedAt: backupRuns.deletedAt })
+      .from(backupRuns)
+      .where(and(eq(backupRuns.id, input.runId), eq(backupRuns.companyId, ctx.actor.companyId)));
+    if (!run || run.deletedAt !== null) return null;
+    const copyKey = and(
+      eq(backupCopies.runId, input.runId),
+      eq(backupCopies.destinationId, input.destinationId),
+    );
+    const [copy] = await tx
+      .select()
+      .from(backupCopies)
+      .where(copyKey)
+      .for('update', { skipLocked: true });
+    const isDue = copy?.nextAttemptAt != null && copy.nextAttemptAt <= ctx.now;
+    if (!copy || copy.status !== 'pending' || !isDue) return null;
+    const [held] = await tx
+      .update(backupCopies)
+      .set({ nextAttemptAt: input.holdUntil })
+      .where(copyKey)
+      .returning();
+    return held!;
   },
 });
 

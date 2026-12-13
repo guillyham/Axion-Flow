@@ -6,10 +6,12 @@
 // The client must be as new as the server, and pg_restore must read what it wrote, so the worker
 // image carries more than one major and the run picks by the server's `server_version_num`.
 // The connection goes to pg_dump through PG* variables: a password on the command line is
-// visible to every process on the machine.
+// visible to every process on the machine. On Linux it runs at the lowest CPU and I/O priority
+// (lowPriorityPrefix), so a backup does not slow down people using the app.
 import { execFile, spawn } from 'node:child_process';
+import { constants } from 'node:fs';
 import { access, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { PassThrough, type Readable } from 'node:stream';
 import { promisify } from 'node:util';
 import { BackupError } from './backup-error.js';
@@ -182,11 +184,66 @@ export function pgConnectionEnvironment(
   return environment;
 }
 
-/** The default DumpRunner: the pg_dump in `binDir` (findPgDump chooses it). */
-export function pgDumpRunner(binDir: string): DumpRunner {
+/** The full path of an executable `name` in one of the folders of `pathVariable`; null: none. */
+export async function findExecutableOnPath(
+  name: string,
+  pathVariable: string = process.env.PATH ?? '',
+): Promise<string | null> {
+  for (const folder of pathVariable.split(delimiter).filter(Boolean)) {
+    const candidate = join(folder, name);
+    try {
+      await access(candidate, constants.X_OK);
+      return candidate;
+    } catch {
+      // Not in this folder.
+    }
+  }
+  return null;
+}
+
+/**
+ * What goes in front of pg_dump so a backup does not slow down people using the app (the server
+ * is small): on Linux, `ionice -c 3 -t` (idle I/O class; `-t` carries on if the kernel refuses)
+ * and `nice -n 19` (lowest CPU priority), each when installed (util-linux and coreutils in Debian).
+ * Empty elsewhere (Windows has neither) and when neither is installed. This lowers only pg_dump's
+ * own process: the PostgreSQL backend that reads the tables for it keeps its normal priority.
+ */
+export async function lowPriorityPrefix(
+  options: {
+    platform?: NodeJS.Platform;
+    findTool?: (name: string) => Promise<string | null>;
+  } = {},
+): Promise<string[]> {
+  if ((options.platform ?? process.platform) !== 'linux') return [];
+  const findTool = options.findTool ?? ((name: string) => findExecutableOnPath(name));
+  const prefix: string[] = [];
+  const ionice = await findTool('ionice');
+  if (ionice) prefix.push(ionice, '-c', '3', '-t');
+  const nice = await findTool('nice');
+  if (nice) prefix.push(nice, '-n', '19');
+  return prefix;
+}
+
+/** The command and arguments that start the pg_dump in `binDir`, behind `prefix` when given. */
+export function pgDumpCommandLine(
+  binDir: string,
+  prefix: string[],
+): { command: string; args: string[] } {
+  const pgDump = pgToolPath(binDir, 'pg_dump');
+  const [first, ...rest] = prefix;
+  if (first === undefined) return { command: pgDump, args: pgDumpArguments() };
+  return { command: first, args: [...rest, pgDump, ...pgDumpArguments()] };
+}
+
+/**
+ * The default DumpRunner: the pg_dump in `binDir` (findPgDump chooses it), started behind
+ * `prefix` (lowPriorityPrefix) when given.
+ */
+export function pgDumpRunner(binDir: string, prefix: string[] = []): DumpRunner {
   return (databaseUrl, signal) => {
     const password = new URL(databaseUrl).password;
-    return streamFromProcess(pgToolPath(binDir, 'pg_dump'), pgDumpArguments(), {
+    const { command, args } = pgDumpCommandLine(binDir, prefix);
+    return streamFromProcess(command, args, {
       environment: pgConnectionEnvironment(databaseUrl),
       signal,
       secrets: password ? [decodeURIComponent(password), password] : [],
