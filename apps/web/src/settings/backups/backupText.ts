@@ -46,7 +46,7 @@ export function copyTexts(
   t: TFunction,
   run: BackupRunResponse,
   destinations: readonly BackupDestinationResponse[],
-): { destinationId: string; text: string; failure: string | null }[] {
+): { destinationId: string; name: string; text: string; failure: string | null }[] {
   return run.copies.map((copy) => {
     const destination = destinations.find((each) => each.id === copy.destinationId);
     const name = destination
@@ -54,6 +54,7 @@ export function copyTexts(
       : t('settings.backups.removedDestination');
     return {
       destinationId: copy.destinationId,
+      name,
       text: t('settings.backups.copy', {
         destination: name,
         status: t(`settings.backups.copyStatus.${copy.status}`),

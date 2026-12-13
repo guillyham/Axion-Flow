@@ -10,8 +10,14 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { api } from '../../api.js';
 import '../../i18n/index.js';
 import { BackupList } from './BackupList.js';
-import { aRun, anOverview, KEY_B, s3Destination, sftpDestination } from './backupTestData.js';
-import { buttonNamed, click } from './formTestHelpers.js';
+import {
+  aRun,
+  anOverview,
+  KEY_B,
+  s3Destination,
+  sftpDestination,
+} from './test-support/backupData.js';
+import { buttonNamed, click } from './test-support/formHelpers.js';
 
 vi.mock('../../api.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api.js')>()),

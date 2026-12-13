@@ -1,6 +1,7 @@
 // Este servidor, opened from its destination button in Configurações › Backup: every backup stays
 // on this server's backup volume, always (so it has no settings to change); this says how much
-// room the backups use and how much is free (backups design, "Destinations").
+// room the backups use and how much is free (backups design, "Destinations"). What the page is for
+// is behind its "?", once.
 import type { BackupOverview } from '@rr/shared';
 import { useTranslation } from 'react-i18next';
 import { formatFileSize } from '../../task/fileSize.js';
@@ -22,7 +23,6 @@ export function ServerDestination({
       onBack={onBack}
     >
       <div className="backup-card backup-server">
-        <p className="backup-hint">{t('settings.backups.server.intro')}</p>
         {space === null ? (
           <p className="error-text" role="alert">
             {t('settings.backups.server.unknown')}

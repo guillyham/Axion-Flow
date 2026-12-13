@@ -11,8 +11,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { api } from '../../api.js';
 import '../../i18n/index.js';
 import { BackupSettingsForm } from './BackupSettingsForm.js';
-import { aRun, anOverview, savedSettings, unsavedSettings } from './backupTestData.js';
-import { buttonNamed, click, fieldNamed, typeInto } from './formTestHelpers.js';
+import { aRun, anOverview, savedSettings, unsavedSettings } from './test-support/backupData.js';
+import { buttonNamed, click, fieldNamed, typeInto } from './test-support/formHelpers.js';
 
 vi.mock('../../api.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api.js')>()),
@@ -105,23 +105,40 @@ test('Fazer backup agora asks for a backup', async () => {
   expect(api.requestBackupRun).toHaveBeenCalledTimes(1);
 });
 
-test('while a backup waits or runs, the button reads Fazendo backup… and waits', async () => {
-  const queued = aRun({ id: '01NEW', status: 'queued', finishedAt: null, fileName: null });
+test('while a backup waits, the status says so on its own line, and Último backup is the last finished one', async () => {
+  const queued = aRun({
+    id: '01NEW',
+    status: 'queued',
+    createdAt: '2026-12-14T12:00:00.000Z',
+    startedAt: null,
+    finishedAt: null,
+    fileName: null,
+    sizeBytes: null,
+    copies: [],
+  });
   await show(anOverview({ lastRun: queued }));
 
   expect(button('Fazendo backup…').disabled).toBe(true);
-  expect(container.textContent).toContain('Na fila');
+  const going = container.querySelector('.backup-status__going')!;
+  expect(going.textContent).toBe('Backup na fila…');
+  const last = container.querySelector('.backup-status__line')!;
+  expect(last.textContent).toContain('Último backup: 13/12/2026');
+  expect(last.textContent).toContain('ok');
+  expect(last.textContent).toContain('S3: ok');
 });
 
-test('the last backup says how it and each copy went, and why one failed', async () => {
-  const failed = aRun({
-    status: 'failed',
-    errorCode: 'not_enough_space',
-    copies: [],
-  });
+test('a running backup reads Fazendo backup…', async () => {
+  const running = aRun({ id: '01NEW', status: 'running', finishedAt: null, fileName: null });
+  await show(anOverview({ lastRun: running }));
+
+  expect(container.querySelector('.backup-status__going')!.textContent).toBe('Fazendo backup…');
+});
+
+test('the last backup says how it and each copy went, with the reasons written out', async () => {
+  const failed = aRun({ status: 'failed', errorCode: 'not_enough_space', copies: [] });
   await show(anOverview({ lastRun: failed }));
-  expect(container.textContent).toContain('Falhou');
-  expect(container.textContent).toContain('espaço');
+  expect(container.querySelector('.backup-status__line')!.textContent).toContain('falhou');
+  expect(container.textContent).toContain('Falta espaço no disco de backups');
 
   act(() => root.unmount());
   root = createRoot(container);
@@ -132,6 +149,56 @@ test('the last backup says how it and each copy went, and why one failed', async
       }),
     }),
   );
-  expect(container.textContent).toContain('Concluído');
   expect(container.textContent).toContain('S3: falhou');
+  // The reason is on the screen, not only in a tooltip.
+  const reasons = container.querySelector('.backup-status__failure')!;
+  expect(reasons.textContent).toContain('S3: O destino demorou demais para responder.');
+});
+
+test('a refused Fazer backup agora says the backup could not be asked for', async () => {
+  vi.mocked(api.requestBackupRun).mockRejectedValue(new Error('Sem conexão com o servidor.'));
+  await show(anOverview());
+
+  await click(button('Fazer backup agora'));
+  await act(() => new Promise((done) => setTimeout(done, 0)));
+
+  expect(container.textContent).toContain('Não foi possível pedir o backup');
+});
+
+test('Trocar chave with unsaved changes asks before they are lost', async () => {
+  await show(anOverview());
+  await typeInto(fieldNamed(container, 'Quantos backups manter neste servidor'), '30');
+
+  await click(button('Trocar chave'));
+  const dialog = document.querySelector('[role="alertdialog"]') as HTMLElement;
+  expect(dialog.textContent).toContain('Descartar');
+  await click(buttonNamed(dialog, 'Cancelar'));
+  expect(onChangeKey).not.toHaveBeenCalled();
+  expect(fieldNamed(container, 'Quantos backups manter neste servidor').value).toBe('30');
+
+  await click(button('Trocar chave'));
+  const again = document.querySelector('[role="alertdialog"]') as HTMLElement;
+  await click(buttonNamed(again, 'Descartar e trocar a chave'));
+  expect(onChangeKey).toHaveBeenCalled();
+});
+
+test('a newer answer from the server refreshes the form, unless it has unsaved changes', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const render = (overview: BackupOverview) =>
+    act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <BackupSettingsForm overview={overview} onChangeKey={onChangeKey} />
+        </QueryClientProvider>,
+      );
+    });
+  const keep = () => fieldNamed(container, 'Quantos backups manter neste servidor');
+  await render(anOverview());
+
+  await render(anOverview({ settings: { ...savedSettings, keepBackupCount: 30 } }));
+  expect(keep().value).toBe('30');
+
+  await typeInto(keep(), '50');
+  await render(anOverview({ settings: { ...savedSettings, keepBackupCount: 40 } }));
+  expect(keep().value).toBe('50');
 });

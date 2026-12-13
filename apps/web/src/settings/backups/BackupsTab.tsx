@@ -6,7 +6,7 @@
 // the tab, with Voltar: Configurações is already a modal, so nothing opens over it.
 import type { BackupDestinationKind } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { backupOverviewQuery } from '../../queries.js';
 import { HelpButton, SectionHeader } from '../SectionHeader.js';
@@ -28,6 +28,19 @@ export function BackupsTab() {
   const overview = useQuery(backupOverviewQuery);
   const [page, setPage] = useState<Page>({ kind: 'tab' });
   const backToTab = () => setPage({ kind: 'tab' });
+  const tabRoot = useRef<HTMLDivElement>(null);
+  // What opened the page in place (`data-opener` of a destination button or Trocar chave): the
+  // tab unmounts under the page, so its control gets the focus back once the tab is drawn again.
+  const [returnFocusTo, setReturnFocusTo] = useState<string | null>(null);
+  const open = (next: Page, opener: string) => {
+    setReturnFocusTo(opener);
+    setPage(next);
+  };
+  useEffect(() => {
+    if (page.kind !== 'tab' || returnFocusTo === null) return;
+    tabRoot.current?.querySelector<HTMLElement>(`[data-opener="${returnFocusTo}"]`)?.focus();
+    setReturnFocusTo(null);
+  }, [page, returnFocusTo]);
 
   if (!overview.data) {
     return (
@@ -58,7 +71,7 @@ export function BackupsTab() {
 
   const destinationsTitle = t('settings.backups.destinations.title');
   return (
-    <div className="settings-list backups">
+    <div className="settings-list backups" ref={tabRoot}>
       <SectionHeader title={t('settings.tabs.backups')} help={t('settings.backups.hint')} />
       <section className="backup-section" aria-label={destinationsTitle}>
         <div className="backup-section__header">
@@ -69,10 +82,10 @@ export function BackupsTab() {
         </div>
         <DestinationButtons
           overview={data}
-          onOpen={(destination) => setPage({ kind: 'destination', destination })}
+          onOpen={(destination) => open({ kind: 'destination', destination }, destination)}
         />
       </section>
-      <BackupSettingsForm overview={data} onChangeKey={() => setPage({ kind: 'key' })} />
+      <BackupSettingsForm overview={data} onChangeKey={() => open({ kind: 'key' }, 'key')} />
       <BackupList overview={data} />
     </div>
   );

@@ -3,7 +3,7 @@
 // - the top bar's "!" says so and opens the tab;
 // - Trocar chave › Gerar chave hands the private key over as axion-flow-backup-key.txt, Salvar waits
 //   for "Guardei a chave…", and only the public key goes to the server;
-// - Ligado + Salvar puts the "!" away; Fazer backup agora shows the backup queued (Na fila). The e2e
+// - Ligado + Salvar puts the "!" away; Fazer backup agora shows "Backup na fila…". The e2e
 //   server runs no backup worker, so it stays queued (the worker has tests of its own);
 // - the backup seeded with a real file is listed, Baixar downloads that very .tar, and Excluir asks
 //   first, says it leaves this server only, and then the row is gone;
@@ -105,7 +105,9 @@ test('the "!" opens Backup; a key made in the browser is saved, and Fazer backup
   await expect(alert).toHaveCount(0);
 
   await tab.getByRole('button', { name: 'Fazer backup agora' }).click();
-  await expect(tab.locator('.backup-status')).toContainText('Na fila');
+  await expect(tab.locator('.backup-status__going')).toHaveText('Backup na fila…');
+  // Último backup stays the last finished one: the seeded backup, ok.
+  await expect(tab.locator('.backup-status__line')).toContainText('ok');
   await expect(tab.getByRole('button', { name: 'Fazendo backup…' })).toBeDisabled();
 });
 
@@ -116,9 +118,10 @@ test('the Backup tab passes AA contrast, dark and light', async ({ page }) => {
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     const tab = await openBackupTab(page);
-    await expect(tab.locator('.backup-status')).toContainText('Na fila');
+    await expect(tab.locator('.backup-status__going')).toHaveText('Backup na fila…');
     await expect.poll(() => lowContrast(page), { message: `tab (${theme})` }).toEqual([]);
     await page.screenshot({ path: screenshot(`tab-${theme}`) });
+    await tab.locator('.backup-status').screenshot({ path: screenshot(`status-queued-${theme}`) });
 
     await destination(tab, 'S3').click();
     await expect(page.getByRole('region', { name: 'S3', exact: true })).toBeVisible();
@@ -183,10 +186,25 @@ test('a destination opens in place with Voltar; Esc there goes back, not out', a
   await expect(page.locator('dialog[open]')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(tab.getByRole('region', { name: 'Backups neste servidor' })).toBeVisible();
+  // Back on the tab, the focus is where the person left it.
+  await expect(destination(tab, 'SFTP')).toBeFocused();
 
   await destination(tab, 'S3').click();
   await page.getByRole('button', { name: 'Voltar para Backup' }).click();
   await expect(tab.getByRole('region', { name: 'Destinos' })).toBeVisible();
+  await expect(destination(tab, 'S3')).toBeFocused();
+
+  // Esc in a confirmation opened from a page closes only the confirmation.
+  await tab.getByRole('button', { name: 'Trocar chave' }).click();
+  const keyStep = page.getByRole('region', { name: 'Chave de criptografia' });
+  await download(page, keyStep.getByRole('button', { name: 'Gerar chave' }));
+  await keyStep.getByRole('button', { name: 'Gerar outra chave' }).click();
+  await expect(page.getByRole('alertdialog')).toContainText('não serve mais');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(keyStep.getByText('Guarde a chave privada')).toBeVisible();
+  await keyStep.getByRole('button', { name: 'Voltar para Backup' }).click();
+  await expect(tab.getByRole('button', { name: 'Trocar chave' })).toBeFocused();
 });
 
 async function logInAs(browser: Browser, person: { username: string; password: string }) {

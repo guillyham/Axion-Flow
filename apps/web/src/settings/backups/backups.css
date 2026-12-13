@@ -141,6 +141,13 @@
   min-width: 0;
 }
 
+/* Examples in the boxes ("ex.: us-east-1") must not read as saved values: the muted placeholder
+   colour every form uses (it keeps AA), and italic. */
+.backup-editor .input::placeholder {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
 .backup-hint {
   margin: 0;
   color: var(--color-text-muted);
@@ -303,6 +310,7 @@
 }
 
 .backup-status__state[data-status='failed'],
+.backup-status__copy[data-failed='true'],
 .backup-list__copy[data-failed='true'] {
   border-color: color-mix(in srgb, var(--color-urgent) 55%, var(--color-column-edge));
   color: var(--color-alert-text);
@@ -310,6 +318,18 @@
 
 .backup-status__failure {
   margin: 0;
+}
+
+ul.backup-status__failure {
+  padding-left: var(--space-8);
+}
+
+/* A backup waiting or running, on its own line above the last finished one. */
+.backup-status__going {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
 }
 
 .backup-status__run {

@@ -11,9 +11,14 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { api, ApiError } from '../../api.js';
 import '../../i18n/index.js';
-import { FINGERPRINT_A, FINGERPRINT_B, s3Destination, sftpDestination } from './backupTestData.js';
+import {
+  FINGERPRINT_A,
+  FINGERPRINT_B,
+  s3Destination,
+  sftpDestination,
+} from './test-support/backupData.js';
 import { DestinationEditor } from './DestinationEditor.js';
-import { buttonNamed, click, fieldNamed, typeInto } from './formTestHelpers.js';
+import { buttonNamed, click, fieldNamed, typeInto } from './test-support/formHelpers.js';
 
 vi.mock('../../api.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api.js')>()),
@@ -213,4 +218,32 @@ test('Voltar goes back to the tab without saving', async () => {
 
   expect(onBack).toHaveBeenCalled();
   expect(api.updateBackupDestination).not.toHaveBeenCalled();
+});
+
+test('Esc in the Remover confirmation closes only the confirmation, not the editor', async () => {
+  await show('s3', s3Destination);
+  await typeInto(field('Região'), 'sa-east-1');
+
+  await click(button('Remover'));
+  const dialog = document.querySelector('[role="alertdialog"]') as HTMLElement;
+  await act(async () => {
+    dialog
+      .querySelector('button')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  });
+
+  expect(onBack).not.toHaveBeenCalled();
+  expect(field('Região').value).toBe('sa-east-1');
+});
+
+test('a test that cannot reach the server says the test failed, not that saving did', async () => {
+  vi.mocked(api.testBackupDestination).mockRejectedValue(
+    new ApiError(0, 'network', 'Sem conexão com o servidor.'),
+  );
+  await show('s3', s3Destination);
+
+  await click(button('Testar conexão'));
+
+  expect(container.textContent).toContain('Não foi possível testar a conexão');
+  expect(container.textContent).not.toContain('Não foi possível salvar');
 });

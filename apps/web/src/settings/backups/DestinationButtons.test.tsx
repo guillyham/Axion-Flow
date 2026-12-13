@@ -6,7 +6,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../../i18n/index.js';
-import { anOverview, s3Destination, sftpDestination } from './backupTestData.js';
+import { anOverview, s3Destination, sftpDestination } from './test-support/backupData.js';
 import { DestinationButtons } from './DestinationButtons.js';
 
 let container: HTMLDivElement;

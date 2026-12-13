@@ -3212,6 +3212,13 @@
         "changeWarning": "Os próximos backups usam a nova chave. Os backups feitos antes continuam precisando da chave antiga: guarde-a também.",
         "generate": "Gerar chave",
         "generating": "Gerando…",
+        "generateAnother": "Gerar outra chave",
+        "anotherDialog": {
+          "question": "Gerar outra chave?",
+          "explanation": "O arquivo {{file}} baixado antes não serve mais: ele não abre os backups da chave nova. Depois de salvar, guarde só o arquivo novo e apague o anterior.",
+          "confirm": "Gerar outra chave"
+        },
+        "generateFailed": "Não foi possível gerar a chave neste navegador: {{message}}",
         "generateHint": "Gera o par de chaves aqui no navegador e baixa a chave privada em um arquivo.",
         "paste": "Colar uma chave pública",
         "pasteLabel": "Chave pública (age1…)",
@@ -3258,13 +3265,16 @@
       "status": {
         "none": "Último backup: nenhum ainda.",
         "line": "Último backup: {{when}}",
-        "failure": "Motivo: {{reason}}"
+        "failure": "Motivo: {{reason}}",
+        "copyFailure": "{{destination}}: {{reason}}",
+        "going": {
+          "queued": "Backup na fila…",
+          "running": "Fazendo backup…"
+        }
       },
       "runStatus": {
-        "queued": "Na fila",
-        "running": "Em andamento",
-        "succeeded": "Concluído",
-        "failed": "Falhou"
+        "succeeded": "ok",
+        "failed": "falhou"
       },
       "copyStatus": {
         "pending": "aguardando",
@@ -3276,6 +3286,12 @@
       "runNow": "Fazer backup agora",
       "running": "Fazendo backup…",
       "runNeedsKey": "Salve uma chave de criptografia antes de fazer um backup.",
+      "requestFailed": "Não foi possível pedir o backup: {{message}}",
+      "discardDialog": {
+        "question": "Descartar as alterações?",
+        "explanation": "As mudanças em Agenda, Manter e Incluir ainda não foram salvas e se perdem ao trocar a chave.",
+        "confirm": "Descartar e trocar a chave"
+      },
       "contents": {
         "both": "Banco + arquivos",
         "database": "Banco de dados",
@@ -3314,6 +3330,9 @@
         "place": "Onde",
         "access": "Acesso",
         "endpoint": "Endereço (endpoint)",
+        "endpointPlaceholder": "ex.: https://s3.empresa.com",
+        "regionPlaceholder": "ex.: us-east-1",
+        "hostPlaceholder": "ex.: nas.empresa.com",
         "region": "Região",
         "bucket": "Bucket",
         "prefix": "Pasta (opcional)",
@@ -3352,6 +3371,7 @@
         "testOk": "Conexão funcionando: o arquivo de teste foi gravado e apagado.",
         "testOkFileLeft": "Conexão funcionando: o arquivo de teste foi gravado, mas ficou lá porque esta chave não pode apagar arquivos. Tudo bem para uma chave que só grava.",
         "testFailed": "A conexão falhou. {{reason}}",
+        "testError": "Não foi possível testar a conexão: {{message}}",
         "secretRequiredForTest": "O destino mudou: digite a senha ou a chave de novo para testar. A salva só vale para o lugar em que foi digitada.",
         "newHostKey": "O servidor apresentou a chave {{fingerprint}}. Confira com quem cuida dele antes de confiar: ela é salva junto com o destino.",
         "hostKeyChanged": "A chave do servidor mudou. A chave nova é {{fingerprint}}. Só confie nela se quem cuida do servidor confirmar a troca.",

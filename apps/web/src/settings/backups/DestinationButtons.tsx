@@ -28,6 +28,7 @@ export function DestinationButtons({
     <ul className="backup-destinations" aria-label={t('settings.backups.destinations.label')}>
       <DestinationButton
         name={t('settings.backups.destinations.server')}
+        opener="server"
         icon={<ServerIcon />}
         state="on"
         stateText={t('settings.backups.destinations.states.server')}
@@ -35,6 +36,7 @@ export function DestinationButtons({
       />
       <DestinationButton
         name={t('settings.backups.destinations.s3')}
+        opener="s3"
         icon={<CloudIcon />}
         state={stateOf('s3')}
         stateText={t(`settings.backups.destinations.states.${stateOf('s3')}`)}
@@ -42,6 +44,7 @@ export function DestinationButtons({
       />
       <DestinationButton
         name={t('settings.backups.destinations.sftp')}
+        opener="sftp"
         icon={<RemoteServerIcon />}
         state={stateOf('sftp')}
         stateText={t(`settings.backups.destinations.states.${stateOf('sftp')}`)}
@@ -59,12 +62,15 @@ export function DestinationButtons({
 
 function DestinationButton({
   name,
+  opener,
   icon,
   state,
   stateText,
   onClick,
 }: {
   name: string;
+  /** Marks the button that gets the focus back when its page closes (BackupsTab.tsx). */
+  opener?: OpenedDestination;
   icon: ReactNode;
   state: ButtonState;
   stateText: string;
@@ -77,6 +83,7 @@ function DestinationButton({
         type="button"
         className="backup-destination"
         data-state={state}
+        data-opener={opener}
         disabled={onClick === undefined}
         onClick={onClick}
       >

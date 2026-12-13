@@ -1,7 +1,8 @@
 // The frame of what opens in place of Configurações › Backup (owner rule: settings open as modals,
 // items inside them in place with a back button, never a modal over the panel): "← Voltar" on top,
 // the page's title with its "?" hint, then the page. Esc goes back too, without closing the panel.
-// Used by Este servidor, a destination's settings (DestinationEditor.tsx) and the key step.
+// Used by Este servidor, a destination's settings (DestinationEditor.tsx) and the key step. Going
+// back gives the focus to what opened the page (BackupsTab.tsx).
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft } from '../../components/icons.js';
@@ -32,8 +33,11 @@ export function BackupScreenFrame({
       className="backup-screen"
       aria-labelledby={headingId}
       onKeyDown={(event) => {
-        // The panel is a <dialog>: without this, the same Esc would close it too.
         if (event.key !== 'Escape' || event.defaultPrevented) return;
+        // Esc in a confirmation opened from this page (Remover, Gerar outra chave) is that
+        // dialog's own: it closes the confirmation and leaves the page and its edits alone.
+        if (isInNestedDialog(event.target, event.currentTarget)) return;
+        // The panel is a <dialog>: without this, the same Esc would close it too.
         event.preventDefault();
         event.stopPropagation();
         onBack();
@@ -61,4 +65,11 @@ export function BackupScreenFrame({
       {children}
     </section>
   );
+}
+
+// Whether `target` sits in a dialog opened inside `page` (not the Configurações panel itself).
+function isInNestedDialog(target: EventTarget, page: HTMLElement): boolean {
+  if (!(target instanceof Element)) return false;
+  const dialog = target.closest('dialog');
+  return dialog !== null && page.contains(dialog);
 }

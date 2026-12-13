@@ -1,21 +1,36 @@
-// "Último backup: 13/12/2026 02:30 · Concluído · S3: ok · SFTP: falhou" and Fazer backup agora,
-// under the settings of Configurações › Backup (owner's layout, 2026-12-13). The newest backup is
-// shown whatever became of it: waiting (Na fila), running, done or failed with the reason in pt-BR.
-// The button needs a saved key (the server says `public_key_required` otherwise) and waits, as
-// "Fazendo backup…", while a backup waits or runs; the overview follows it by itself (queries.ts).
-import type { BackupOverview } from '@rr/shared';
+// The status under the settings of Configurações › Backup (owner's layout, 2026-12-13) and Fazer
+// backup agora. A backup waiting or running says so on a line of its own ("Backup na fila…",
+// "Fazendo backup…"); "Último backup: 13/12/2026 02:30 · ok · S3: ok · SFTP: falhou" is always
+// the last FINISHED one, with its result and each copy's, and every failure's reason written out
+// in pt-BR (not only in a tooltip). The button needs a saved key (the server says
+// `public_key_required` otherwise) and waits, as "Fazendo backup…", while a backup waits or runs;
+// the overview follows it by itself (queries.ts).
+import type { BackupOverview, BackupRunResponse } from '@rr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api.js';
 import { keys } from '../../queries.js';
 import { backupErrorText, copyTexts, runWhenText } from './backupText.js';
 
+/**
+ * The newest backup that finished: `lastRun` when it has, else the newest kept on this server.
+ * While one waits or runs the API's `lastRun` is that one, and `runs` holds only the backups made
+ * well, so a failure before the one now going is not shown here (the top bar's "!" still says it).
+ */
+export function lastFinishedRun(overview: BackupOverview): BackupRunResponse | null {
+  const last = overview.lastRun;
+  if (last?.status === 'succeeded' || last?.status === 'failed') return last;
+  return overview.runs[0] ?? null;
+}
+
 export function LastBackupStatus({ overview }: { overview: BackupOverview }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const run = overview.lastRun;
+  const going = overview.lastRun;
+  const goingStatus =
+    going?.status === 'queued' || going?.status === 'running' ? going.status : null;
+  const finished = lastFinishedRun(overview);
   const hasKey = overview.settings.publicKey !== null;
-  const isGoing = run?.status === 'queued' || run?.status === 'running';
   const request = useMutation({
     mutationFn: () => api.requestBackupRun(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.backups }),
@@ -24,33 +39,15 @@ export function LastBackupStatus({ overview }: { overview: BackupOverview }) {
   return (
     <div className="backup-status">
       <div className="backup-status__text" role="status">
-        {run === null ? (
+        {goingStatus !== null && (
+          <p className="backup-status__going">
+            {t(`settings.backups.status.going.${goingStatus}`)}
+          </p>
+        )}
+        {finished === null ? (
           <p className="backup-status__line">{t('settings.backups.status.none')}</p>
         ) : (
-          <>
-            <p className="backup-status__line">
-              <span>{t('settings.backups.status.line', { when: runWhenText(run) })}</span>
-              <span className="backup-status__state" data-status={run.status}>
-                {t(`settings.backups.runStatus.${run.status}`)}
-              </span>
-              {copyTexts(t, run, overview.destinations).map((copy) => (
-                <span
-                  key={copy.destinationId}
-                  className="backup-status__copy"
-                  title={copy.failure ?? undefined}
-                >
-                  {copy.text}
-                </span>
-              ))}
-            </p>
-            {run.status === 'failed' && (
-              <p className="error-text backup-status__failure">
-                {t('settings.backups.status.failure', {
-                  reason: backupErrorText(t, run.errorCode),
-                })}
-              </p>
-            )}
-          </>
+          <FinishedRun run={finished} overview={overview} />
         )}
       </div>
       <div className="backup-status__run">
@@ -58,19 +55,62 @@ export function LastBackupStatus({ overview }: { overview: BackupOverview }) {
           type="button"
           className="button"
           title={hasKey ? undefined : t('settings.backups.runNeedsKey')}
-          disabled={!hasKey || isGoing || request.isPending}
+          disabled={!hasKey || goingStatus !== null || request.isPending}
           onClick={() => request.mutate()}
         >
-          {isGoing || request.isPending
+          {goingStatus !== null || request.isPending
             ? t('settings.backups.running')
             : t('settings.backups.runNow')}
         </button>
         {request.error && (
           <span className="error-text" role="alert">
-            {t('settings.saveFailed', { message: request.error.message })}
+            {t('settings.backups.requestFailed', { message: request.error.message })}
           </span>
         )}
       </div>
     </div>
+  );
+}
+
+/** "Último backup: … · ok · S3: ok", then the reason of each failure. */
+function FinishedRun({ run, overview }: { run: BackupRunResponse; overview: BackupOverview }) {
+  const { t } = useTranslation();
+  const copies = copyTexts(t, run, overview.destinations);
+  const failures = copies.filter((copy) => copy.failure !== null);
+  return (
+    <>
+      <p className="backup-status__line">
+        <span>{t('settings.backups.status.line', { when: runWhenText(run) })}</span>
+        <span className="backup-status__state" data-status={run.status}>
+          {t(`settings.backups.runStatus.${run.status}`)}
+        </span>
+        {copies.map((copy) => (
+          <span
+            key={copy.destinationId}
+            className="backup-status__copy"
+            data-failed={copy.failure !== null}
+          >
+            {copy.text}
+          </span>
+        ))}
+      </p>
+      {run.status === 'failed' && (
+        <p className="error-text backup-status__failure">
+          {t('settings.backups.status.failure', { reason: backupErrorText(t, run.errorCode) })}
+        </p>
+      )}
+      {failures.length > 0 && (
+        <ul className="error-text backup-status__failure">
+          {failures.map((copy) => (
+            <li key={copy.destinationId}>
+              {t('settings.backups.status.copyFailure', {
+                destination: copy.name,
+                reason: copy.failure,
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }

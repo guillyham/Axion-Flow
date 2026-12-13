@@ -10,8 +10,8 @@ import { api } from '../../api.js';
 import '../../i18n/index.js';
 import { backupOverviewRefetchMs } from '../../queries.js';
 import { BackupsTab } from './BackupsTab.js';
-import { aRun, anOverview } from './backupTestData.js';
-import { buttonNamed, click } from './formTestHelpers.js';
+import { aRun, anOverview } from './test-support/backupData.js';
+import { buttonNamed, click } from './test-support/formHelpers.js';
 
 vi.mock('../../api.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api.js')>()),
@@ -93,6 +93,32 @@ test('Trocar chave opens the key step in place', async () => {
 
   expect(container.textContent).toContain('Gerar chave');
   expect(container.textContent).not.toContain('Backups neste servidor');
+});
+
+test('leaving a page in place gives the focus back to what opened it', async () => {
+  vi.mocked(api.backupOverview).mockResolvedValue(anOverview());
+  await show();
+
+  await click(destinationButton('SFTP'));
+  await click(buttonNamed(container, 'Voltar'));
+  await act(() => new Promise((done) => setTimeout(done, 20)));
+  expect(document.activeElement).toBe(destinationButton('SFTP'));
+
+  await click(buttonNamed(container, 'Trocar chave'));
+  await click(buttonNamed(container, 'Voltar'));
+  await act(() => new Promise((done) => setTimeout(done, 20)));
+  expect(document.activeElement).toBe(buttonNamed(container, 'Trocar chave'));
+});
+
+test('Este servidor says what it is for once, behind its "?"', async () => {
+  vi.mocked(api.backupOverview).mockResolvedValue(anOverview());
+  await show();
+
+  await click(destinationButton('Este servidor'));
+
+  expect(container.textContent).not.toContain('Todo backup fica guardado aqui');
+  await click(container.querySelector<HTMLButtonElement>('.settings-help__button')!);
+  expect(container.textContent?.split('Todo backup fica guardado aqui')).toHaveLength(2);
 });
 
 test('the overview is read again every 3 s while a backup waits or runs, and not otherwise', () => {

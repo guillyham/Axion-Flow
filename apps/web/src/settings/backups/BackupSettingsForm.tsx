@@ -2,7 +2,8 @@
 // shortened with Trocar chave; Agenda (the week days, Monday first, the time and Ligado); Manter
 // (how many backups this server keeps); Incluir (the database, the uploaded files); then the last
 // backup's status and Fazer backup agora. Salvar sends the schedule, the count and what is
-// included; the key is the key step's alone (KeyStep.tsx). While the newest backup waits or runs,
+// included; the key is the key step's alone (KeyStep.tsx), and going there with unsaved edits asks
+// first. While the newest backup waits or runs,
 // the overview is asked again every 3 s (queries.ts) and the button reads "Fazendo backup…".
 import { backupWeekDays, type BackupOverview, type BackupWeekDay } from '@rr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -20,6 +21,7 @@ import {
   type BackupSettingsDraft,
 } from './backupForm.js';
 import { shortPublicKey } from './backupKey.js';
+import { DiscardChangesDialog } from './DiscardChangesDialog.js';
 import { LastBackupStatus } from './LastBackupStatus.js';
 
 export function BackupSettingsForm({
@@ -35,6 +37,14 @@ export function BackupSettingsForm({
   const hasKey = saved.publicKey !== null;
   const [draft, setDraft] = useState<BackupSettingsDraft>(() => settingsDraftFrom(saved));
   const [justSaved, setJustSaved] = useState(false);
+  const [isAskingDiscard, setIsAskingDiscard] = useState(false);
+  // The settings the draft started from. A newer answer (another administrator saved, the first key
+  // switched backups on) refreshes the form, unless it holds edits of its own.
+  const [basis, setBasis] = useState(saved);
+  if (basis !== saved && JSON.stringify(basis) !== JSON.stringify(saved)) {
+    if (!isSettingsChanged(draft, basis)) setDraft(settingsDraftFrom(saved));
+    setBasis(saved);
+  }
   const set = (change: Partial<BackupSettingsDraft>) => {
     setDraft((current) => ({ ...current, ...change }));
     setJustSaved(false);
@@ -56,6 +66,11 @@ export function BackupSettingsForm({
     event.preventDefault();
     if (problems.length === 0 && hasChanges && !save.isPending) save.mutate();
   };
+  // The key step opens in place of the tab, so unsaved edits here would be lost: ask first.
+  const changeKey = () => {
+    if (hasChanges) setIsAskingDiscard(true);
+    else onChangeKey();
+  };
 
   return (
     <div className="backup-card backup-settings">
@@ -66,7 +81,7 @@ export function BackupSettingsForm({
         noValidate
       >
         <Row label={t('settings.backups.key.label')}>
-          <KeyLine publicKey={saved.publicKey} onChangeKey={onChangeKey} />
+          <KeyLine publicKey={saved.publicKey} onChangeKey={changeKey} />
         </Row>
         <Row label={t('settings.backups.schedule.title')}>
           <Schedule draft={draft} hasKey={hasKey} onChange={set} />
@@ -125,6 +140,9 @@ export function BackupSettingsForm({
         </div>
       </form>
       <LastBackupStatus overview={overview} />
+      {isAskingDiscard && (
+        <DiscardChangesDialog onConfirm={onChangeKey} onClose={() => setIsAskingDiscard(false)} />
+      )}
     </div>
   );
 }
@@ -156,7 +174,12 @@ function KeyLine({
           {shortPublicKey(publicKey)}
         </code>
       )}
-      <button type="button" className="button button--outline" onClick={onChangeKey}>
+      <button
+        type="button"
+        className="button button--outline"
+        data-opener="key"
+        onClick={onChangeKey}
+      >
         {publicKey === null ? t('settings.backups.key.set') : t('settings.backups.key.change')}
       </button>
     </div>

@@ -2,11 +2,14 @@
 // Gerar chave makes the age pair here in the browser and hands the private key over as
 // axion-flow-backup-key.txt; the screen says plainly that without that file no backup can be
 // opened and where it must not be kept, and Salvar waits until "Guardei a chave privada em um lugar
-// seguro" is ticked. Or "Colar uma chave pública" made with age-keygen. Either way only the public
-// key is sent. Changing a saved key says the older backups still need the old one.
+// seguro" is ticked; "Gerar outra chave" asks first, since the file already downloaded becomes
+// useless. Or "Colar uma chave pública" made with age-keygen. Either way only the public key is
+// sent, and the private key lives only in this component's state. Changing a saved key says the
+// older backups still need the old one.
 import type { BackupSettingsResponse } from '@rr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api.js';
 import { Download, KeyIcon } from '../../components/icons.js';
@@ -19,10 +22,36 @@ import {
   saveKeyFile,
   shortPublicKey,
 } from './backupKey.js';
+import { AnotherKeyDialog } from './AnotherKeyDialog.js';
 import { BackupScreenFrame } from './BackupScreenFrame.js';
 
 type Generated = { privateKeyFile: string; publicKey: string };
 type Way = 'generate' | 'paste';
+
+/**
+ * The pair made here, in this component's state only: not through useMutation, whose cache would
+ * keep the private key for minutes after the step is left (and show it in the devtools). It goes
+ * when the step unmounts.
+ */
+function useKeyPair() {
+  const [generated, setGenerated] = useState<Generated | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const generate = async () => {
+    setIsGenerating(true);
+    setFailure(null);
+    try {
+      const pair = await generateBackupKey();
+      setGenerated(pair);
+      saveKeyFile(pair.privateKeyFile);
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : String(error));
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+  return { generated, isGenerating, failure, generate };
+}
 
 export function KeyStep({
   settings,
@@ -37,19 +66,13 @@ export function KeyStep({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [way, setWay] = useState<Way>('generate');
-  const [generated, setGenerated] = useState<Generated | null>(null);
+  const pair = useKeyPair();
+  const { generated } = pair;
   const [isStored, setIsStored] = useState(false);
+  const [isAskingAnother, setIsAskingAnother] = useState(false);
   const [pasted, setPasted] = useState('');
-  const generate = useMutation({
-    mutationFn: generateBackupKey,
-    onSuccess: (pair) => {
-      setGenerated(pair);
-      setIsStored(false);
-      saveKeyFile(pair.privateKeyFile);
-    },
-  });
   const save = useMutation({
-    // Only the public key leaves the browser; the private key stays in `generated` until unmount.
+    // Only the public key leaves the browser, and only it is the mutation's variable.
     mutationFn: (publicKey: string) => api.saveBackupSettings(keyBodyFrom(settings, publicKey)),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: keys.backups });
@@ -58,6 +81,18 @@ export function KeyStep({
       onDone();
     },
   });
+
+  const generateNew = () => {
+    setIsStored(false);
+    void pair.generate();
+  };
+  const isAnother = way === 'generate' && generated !== null;
+  const onGenerateClick = () => {
+    setWay('generate');
+    // A pair already made is shown again from Colar; a second one makes the first file useless.
+    if (isAnother) setIsAskingAnother(true);
+    else if (generated === null) generateNew();
+  };
 
   const pastedKey = pasted.trim();
   const keyToSave = way === 'generate' ? (generated?.publicKey ?? null) : pastedKey;
@@ -92,16 +127,12 @@ export function KeyStep({
           <button
             type="button"
             className={way === 'generate' ? 'button' : 'button button--outline'}
-            disabled={generate.isPending}
-            onClick={() => {
-              setWay('generate');
-              generate.mutate();
-            }}
+            aria-pressed={way === 'generate'}
+            disabled={pair.isGenerating}
+            onClick={onGenerateClick}
           >
             <KeyIcon />
-            {generate.isPending
-              ? t('settings.backups.key.generating')
-              : t('settings.backups.key.generate')}
+            {generateWord(t, pair.isGenerating, isAnother)}
           </button>
           <button
             type="button"
@@ -126,15 +157,29 @@ export function KeyStep({
               {t('settings.saveFailed', { message: save.error.message })}
             </span>
           )}
-          {generate.error && (
+          {pair.failure !== null && (
             <span className="error-text" role="alert">
-              {t('settings.backups.errors.unknown')}
+              {t('settings.backups.key.generateFailed', { message: pair.failure })}
             </span>
           )}
         </div>
       </form>
+      {isAskingAnother && (
+        <AnotherKeyDialog
+          onConfirm={() => {
+            setIsAskingAnother(false);
+            generateNew();
+          }}
+          onClose={() => setIsAskingAnother(false)}
+        />
+      )}
     </BackupScreenFrame>
   );
+}
+
+function generateWord(t: TFunction, isGenerating: boolean, isAnother: boolean): string {
+  if (isGenerating) return t('settings.backups.key.generating');
+  return isAnother ? t('settings.backups.key.generateAnother') : t('settings.backups.key.generate');
 }
 
 /** The pair just made: its public key, the file again, the warning and "Guardei a chave…". */
