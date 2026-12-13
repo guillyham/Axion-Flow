@@ -24,6 +24,8 @@ import {
 const USERNAME = 'backup-test-user';
 const PASSWORD = 'not-a-real-password';
 const FILE_NAME = 'axion-flow-backup-2026-12-13-0230.tar';
+/** `<name>.<ulid>.partial`: every attempt writes a partial file of its own. */
+const PARTIAL_NAME = /^axion-flow-backup-2026-12-13-0230\.tar\.[0-9A-Z]{26}\.partial$/;
 
 const serverRoot = useTempDir('sftp-destination-root');
 const localFiles = useTempDir('sftp-destination-local');
@@ -89,7 +91,11 @@ describe('upload', () => {
 
     expect(await readdir(join(serverRoot.path, 'backups'))).toEqual([FILE_NAME]);
     expect(sha256Of(await readFile(join(serverRoot.path, 'backups', FILE_NAME)))).toBe(file.sha256);
-    expect(server.seen.openedForWriting).toEqual([`backups/${FILE_NAME}.partial`]);
+    expect(server.seen.openedForWriting).toHaveLength(1);
+    expect(server.seen.openedForWriting[0]).toMatch(/^backups\//);
+    expect(server.seen.openedForWriting[0]!.slice('backups/'.length)).toMatch(PARTIAL_NAME);
+    // posix-rename replaces a file that exists; a copy only ever uses the plain rename.
+    expect(server.seen.posixRenamed).toEqual([]);
   });
 
   test('a private key logs in as well as a password does', async () => {
@@ -123,7 +129,31 @@ describe('upload', () => {
       client.upload(file.path, FILE_NAME, new AbortController().signal),
     ).rejects.toMatchObject({ code: 'not_reachable' });
 
-    expect(await readdir(serverRoot.path)).toEqual([`${FILE_NAME}.partial`]);
+    const left = await readdir(serverRoot.path);
+    expect(left).toHaveLength(1);
+    expect(left[0]).toMatch(PARTIAL_NAME);
+  });
+
+  test('every attempt writes a .partial of its own, so two uploads never write one file', async () => {
+    const server = await startServer({ dropAfterBytes: 200_000 });
+    const file = await backupFile(1_000_000);
+    const client = clientForSettings(
+      settingsFor(server, { sftpHostKeySha256: server.hostKeySha256 }),
+      PASSWORD,
+      deps,
+    );
+
+    await expect(
+      client.upload(file.path, FILE_NAME, new AbortController().signal),
+    ).rejects.toMatchObject({ code: 'not_reachable' });
+    await expect(
+      client.upload(file.path, FILE_NAME, new AbortController().signal),
+    ).rejects.toMatchObject({ code: 'not_reachable' });
+
+    const [first, second] = server.seen.openedForWriting;
+    expect(first).toMatch(PARTIAL_NAME);
+    expect(second).toMatch(PARTIAL_NAME);
+    expect(second).not.toBe(first);
   });
 
   test('a retry after a rename whose answer was lost finds the backup in place and is done', async () => {
@@ -157,6 +187,8 @@ describe('upload', () => {
     await client.upload(file.path, FILE_NAME, new AbortController().signal);
 
     expect(sha256Of(await readFile(join(serverRoot.path, FILE_NAME)))).toBe(file.sha256);
+    // This attempt's own .partial is removed.
+    expect(await readdir(serverRoot.path)).toEqual([FILE_NAME]);
   });
 
   test('another file under the name is never replaced: the copy is write_refused', async () => {
@@ -173,6 +205,31 @@ describe('upload', () => {
       client.upload(file.path, FILE_NAME, new AbortController().signal),
     ).rejects.toMatchObject({ code: 'write_refused' });
     expect(await readFile(join(serverRoot.path, FILE_NAME), 'utf8')).toBe("someone else's file");
+    expect(await readdir(serverRoot.path)).toEqual([FILE_NAME]);
+  });
+
+  test('a file that appears under the name during the copy is never replaced either', async () => {
+    const server = await startServer({
+      // Another installation's backup of the same minute lands while this one uploads.
+      beforeRename: (_fromPath, toPath) => writeFile(toPath, "another server's backup"),
+    });
+    const file = await backupFile(50_000);
+    const client = clientForSettings(
+      settingsFor(server, { sftpHostKeySha256: server.hostKeySha256 }),
+      PASSWORD,
+      deps,
+    );
+
+    await expect(
+      client.upload(file.path, FILE_NAME, new AbortController().signal),
+    ).rejects.toMatchObject({ code: 'write_refused' });
+    expect(await readFile(join(serverRoot.path, FILE_NAME), 'utf8')).toBe(
+      "another server's backup",
+    );
+    // This attempt's own .partial is removed; nothing else is.
+    expect(await readdir(serverRoot.path)).toEqual([FILE_NAME]);
+    expect(server.seen.removed).toHaveLength(1);
+    expect(server.seen.removed[0]).toMatch(PARTIAL_NAME);
   });
 
   test('a changed host key fails the copy before the password is sent', async () => {
@@ -287,6 +344,8 @@ describe('test', () => {
     expect(result).toEqual({ hostKeySha256: server.hostKeySha256 });
     expect(server.seen.openedForWriting).toHaveLength(1);
     expect(server.seen.openedForWriting[0]).toMatch(/^axion-flow-test-[0-9A-Z]{26}\.txt$/);
+    // Opened with EXCL: the test file never replaces a file that is already there.
+    expect(server.seen.openedExclusively).toEqual(server.seen.openedForWriting);
     expect(server.seen.removed).toEqual(server.seen.openedForWriting);
     expect(await readdir(serverRoot.path)).toEqual([]);
   });

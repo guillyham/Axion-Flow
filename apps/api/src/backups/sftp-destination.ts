@@ -6,11 +6,19 @@
 // password or key never reaches a server pretending to be the saved one. The fingerprint is the
 // SHA-256 of the key, as `ssh-keygen -l` prints it (`SHA256:…`), so it can be compared by eye.
 //
-// A copy is written as `<fileName>.partial` and renamed when complete, so a cut connection leaves
-// a file that does not look like a backup. The app never removes it (it removes nothing at a
-// destination but the connection test's file); the next copy of the same backup writes it again.
+// A copy is written as `<fileName>.<ulid>.partial`, a name of its own for every attempt, and
+// renamed when complete, so a cut connection leaves a file that does not look like a backup, and
+// two uploads of the same name (two installations sharing a folder) never write into one file.
+// A failed attempt removes its own partial file when the connection still allows it; the app
+// removes nothing else at a destination but the connection test's file.
+//
+// A file already under the name is never replaced (ruling R25). The rename is SFTP's own RENAME,
+// which OpenSSH refuses when the target exists, never posix-rename@openssh.com, which replaces
+// it. A file there of the backup's size is this backup, copied by an earlier attempt; any other
+// file there is refused as `write_refused`.
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
+import { newId } from '@rr/shared';
 import ssh2, { type ConnectConfig, type SFTPWrapper } from 'ssh2';
 import type { PinnedAddress } from '../net/public-address.js';
 import { isAbortError } from './backup-error.js';
@@ -240,13 +248,25 @@ function remoteSizeOf(sftp: SFTPWrapper, path: string): Promise<number | null> {
   });
 }
 
+function nameTakenFailure(remotePath: string): BackupDestinationError {
+  const name = posix.basename(remotePath);
+  return new BackupDestinationError(
+    'write_refused',
+    `The SFTP server already has another file named ${name}; it is never replaced`,
+  );
+}
+
+/** Removes this attempt's own partial file; a failure to do so changes nothing. */
+async function removeOwnPartial(sftp: SFTPWrapper, partialPath: string): Promise<void> {
+  await sftpRequest('remove the partial copy', (callback) =>
+    sftp.unlink(partialPath, callback),
+  ).catch(() => undefined);
+}
+
 /**
- * Renames with OpenSSH's posix-rename when the server offers it (one atomic step, as on a local
- * disk), else with SFTP's own rename, which fails when the target exists. Never removes the target
- * first: a moment with no file under the name is worse than a copy that fails.
- *
- * A refused rename with the whole backup already under the name is a retry of an attempt whose
- * rename went through but whose answer was lost: that copy is done.
+ * SFTP's own RENAME, never posix-rename: OpenSSH refuses it when the target exists, so it cannot
+ * replace a file. A refused rename with the whole backup already under the name is a retry of an
+ * attempt whose rename went through but whose answer was lost: that copy is done.
  */
 async function renameInto(
   sftp: SFTPWrapper,
@@ -254,16 +274,16 @@ async function renameInto(
   sizeBytes: number,
 ): Promise<void> {
   try {
-    await sftpRequest('rename the copied backup', (callback) => {
-      try {
-        sftp.ext_openssh_rename(move.from, move.to, callback);
-      } catch {
-        // ssh2 throws at once, before sending, when the server did not offer the extension.
-        sftp.rename(move.from, move.to, callback);
-      }
-    });
+    await sftpRequest('rename the copied backup', (callback) =>
+      sftp.rename(move.from, move.to, callback),
+    );
   } catch (error) {
-    if ((await remoteSizeOf(sftp, move.to)) === sizeBytes) return;
+    const sizeThere = await remoteSizeOf(sftp, move.to);
+    if (sizeThere === sizeBytes) {
+      await removeOwnPartial(sftp, move.from);
+      return;
+    }
+    if (sizeThere !== null) throw nameTakenFailure(move.to);
     throw error;
   }
 }
@@ -271,19 +291,27 @@ async function renameInto(
 async function copyFile(sftp: SFTPWrapper, filePath: string, remotePath: string): Promise<void> {
   // Read here first, so a missing local file is not taken for a lost connection.
   const sizeBytes = await backupFileSizeOf(filePath);
+  const sizeThere = await remoteSizeOf(sftp, remotePath);
   // An earlier attempt whose rename went through but whose answer was lost: nothing to send.
-  if ((await remoteSizeOf(sftp, remotePath)) === sizeBytes) return;
-  const partialPath = `${remotePath}.partial`;
-  await sftpRequest('write the backup', (callback) =>
-    sftp.fastPut(filePath, partialPath, { mode: 0o600 }, callback),
-  );
-  await renameInto(sftp, { from: partialPath, to: remotePath }, sizeBytes);
+  if (sizeThere === sizeBytes) return;
+  if (sizeThere !== null) throw nameTakenFailure(remotePath);
+  const partialPath = `${remotePath}.${newId()}.partial`;
+  try {
+    await sftpRequest('write the backup', (callback) =>
+      sftp.fastPut(filePath, partialPath, { mode: 0o600 }, callback),
+    );
+    await renameInto(sftp, { from: partialPath, to: remotePath }, sizeBytes);
+  } catch (error) {
+    await removeOwnPartial(sftp, partialPath);
+    throw error;
+  }
 }
 
 async function writeAndRemoveTestFile(sftp: SFTPWrapper, folder: string | null): Promise<void> {
   const path = sftpRemotePath(folder, connectionTestFileName());
+  // `wx` opens with EXCL: like a backup, the test file never replaces a file already there.
   await sftpRequest('write a test file', (callback) =>
-    sftp.writeFile(path, CONNECTION_TEST_CONTENT, callback),
+    sftp.writeFile(path, CONNECTION_TEST_CONTENT, { flag: 'wx' }, callback),
   );
   await sftpRequest('remove the test file', (callback) => sftp.unlink(path, callback));
 }

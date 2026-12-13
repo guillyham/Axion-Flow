@@ -424,7 +424,8 @@ Backups whose file is no longer in the folder then leave the list.
 
 Each destination gets a copy of every backup, uploaded under a temporary name and renamed when
 complete. **Testar conexão** tries the settings before saving. **The app never deletes copies at a
-destination** (except the small test file); old copies are expired there, by you.
+destination** (except the small test file, and the temporary file of an upload that failed);
+old copies are expired there, by you.
 
 - **S3-compatible storage** (Backblaze B2, Cloudflare R2, Wasabi, AWS S3, MinIO…): endpoint (such
   as `https://s3.example.com`), region, bucket, an optional prefix (folder) and the access key
@@ -440,7 +441,11 @@ destination** (except the small test file); old copies are expired there, by you
   private key. At **Testar conexão** the screen shows the server's host key fingerprint; saving
   pins it, and every later connection must show the same key. When it changes, the copy fails and
   the screen offers **Confiar nesta chave**: press it only after whoever runs that server confirms
-  the change.
+  the change. A copy never replaces a file either: it is uploaded as `<name>.<id>.partial` (a new
+  id for every attempt) and renamed with SFTP's plain rename, which the server refuses when the
+  name is taken. A file of that name with the same size counts as copied (a copy tried again);
+  one with another size fails the copy (`write_refused`). A failed upload removes its own
+  `.partial` file; one whose connection was cut leaves it behind, and it is safe to delete.
 
 Private network addresses (an office NAS, a MinIO on the server's LAN) are allowed. Loopback,
 link-local and cloud-metadata addresses are refused (`address_not_allowed`);

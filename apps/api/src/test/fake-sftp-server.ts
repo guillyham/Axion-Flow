@@ -4,6 +4,10 @@
 // and answers the few requests the backup copy uses: OPEN, WRITE, CLOSE, FSETSTAT, STAT, LSTAT,
 // FSTAT, REALPATH, RENAME and REMOVE. Its host key is made fresh for each server.
 //
+// Like OpenSSH's sftp-server, it offers the posix-rename@openssh.com extension, which replaces a
+// file that exists, while its plain RENAME refuses one. So a client that uses the extension is
+// caught replacing a file, as it would be against a real server.
+//
 // `dropAfterBytes` cuts the connection once that many bytes were written, as a network cut would;
 // `isReadOnly` refuses every write; `beforeRename` lets a test change the folder just before a
 // rename. `seen` records what clients did, for the tests to check.
@@ -25,7 +29,11 @@ export type FakeSftpServer = {
     authentications: string[];
     /** The paths opened for writing, as the client sent them. */
     openedForWriting: string[];
+    /** The paths opened for writing with EXCL, which never replaces a file that exists. */
+    openedExclusively: string[];
     removed: string[];
+    /** The targets of every posix-rename@openssh.com request. */
+    posixRenamed: string[];
   };
   close(): Promise<void>;
 };
@@ -38,7 +46,7 @@ export type FakeSftpServerOptions = {
   publicKey?: string;
   dropAfterBytes?: number;
   isReadOnly?: boolean;
-  /** Runs before a RENAME is carried out, with both paths inside `root`. */
+  /** Runs before a RENAME (or posix-rename) is carried out, with both paths inside `root`. */
   beforeRename?: (fromPath: string, toPath: string) => Promise<void>;
 };
 
@@ -72,6 +80,70 @@ function statusOf(error: unknown): number {
   return STATUS.FAILURE;
 }
 
+const POSIX_RENAME = 'posix-rename@openssh.com';
+/** SSH_FXP_VERSION, the server's answer to INIT (ssh2 does not export its packet types). */
+const VERSION_PACKET_TYPE = 2;
+
+/** An SFTP VERSION 3 packet offering `extensions`, as the server sends it: length first. */
+function versionPacket(extensions: Record<string, string>): Buffer {
+  const fields: Buffer[] = [Buffer.from([VERSION_PACKET_TYPE]), uint32(3)];
+  for (const [name, data] of Object.entries(extensions)) {
+    fields.push(sftpString(name), sftpString(data));
+  }
+  const body = Buffer.concat(fields);
+  return Buffer.concat([uint32(body.length), body]);
+}
+
+function uint32(value: number): Buffer {
+  const buffer = Buffer.alloc(4);
+  buffer.writeUInt32BE(value, 0);
+  return buffer;
+}
+
+function sftpString(text: string): Buffer {
+  const bytes = Buffer.from(text, 'utf8');
+  return Buffer.concat([uint32(bytes.length), bytes]);
+}
+
+/** The strings of an EXTENDED request's data, in order. */
+function sftpStringsOf(data: Buffer | undefined): string[] {
+  const strings: string[] = [];
+  let offset = 0;
+  while (data !== undefined && offset + 4 <= data.length) {
+    const length = data.readUInt32BE(offset);
+    strings.push(data.toString('utf8', offset + 4, offset + 4 + length));
+    offset += 4 + length;
+  }
+  return strings;
+}
+
+type SftpChannelInternals = {
+  _protocol: { channelData(channelId: number, data: Buffer): void };
+  outgoing: { id: number; window: number };
+};
+
+/**
+ * ssh2's server answers the client's INIT with a bare VERSION 3, which offers no extension, and
+ * has no option to offer one. This swaps that one packet, on its way out, for one offering
+ * posix-rename as OpenSSH's sftp-server does. Call it right after accepting the SFTP channel.
+ */
+function offerPosixRename(sftp: SFTPWrapper): void {
+  const channel = sftp as unknown as SftpChannelInternals;
+  const protocol = channel._protocol;
+  const bareVersion = versionPacket({});
+  const offeringVersion = versionPacket({ [POSIX_RENAME]: '1' });
+  const sendChannelData = protocol.channelData;
+  protocol.channelData = function (channelId, data) {
+    if (channelId === channel.outgoing.id && data.equals(bareVersion)) {
+      protocol.channelData = sendChannelData;
+      // ssh2 counted the bare packet against the window; count the longer one instead.
+      channel.outgoing.window -= offeringVersion.length - bareVersion.length;
+      return sendChannelData.call(this, channelId, offeringVersion);
+    }
+    return sendChannelData.call(this, channelId, data);
+  };
+}
+
 function attributesOf(info: { mode: number; size: number; uid: number; gid: number }) {
   return { mode: info.mode, size: info.size, uid: info.uid, gid: info.gid, atime: 0, mtime: 0 };
 }
@@ -99,6 +171,9 @@ function serveSftp(sftp: SFTPWrapper, state: ServeState): void {
   sftp.on('OPEN', (requestId, filename, flags) => {
     const writing = (flags & utils.sftp.OPEN_MODE.WRITE) !== 0;
     if (writing) state.seen.openedForWriting.push(filename);
+    if (writing && (flags & utils.sftp.OPEN_MODE.EXCL) !== 0) {
+      state.seen.openedExclusively.push(filename);
+    }
     if (writing && state.options.isReadOnly) {
       sftp.status(requestId, STATUS.PERMISSION_DENIED);
       return;
@@ -162,18 +237,33 @@ function serveSftp(sftp: SFTPWrapper, state: ServeState): void {
     ]);
   });
 
+  const beforeRename = (source: string, target: string) =>
+    state.options.beforeRename?.(source, target) ?? Promise.resolve();
+
   // SFTP version 3's RENAME never replaces a file that exists, as OpenSSH's server does.
   sftp.on('RENAME', (requestId, oldPath, newPath) => {
     const source = pathInRoot(root, oldPath);
     const target = pathInRoot(root, newPath);
-    const before = state.options.beforeRename?.(source, target) ?? Promise.resolve();
-    const work = before
+    const work = beforeRename(source, target)
       .then(() => stat(target))
       .then(
         () => Promise.reject(Object.assign(new Error('exists'), { code: 'EEXIST' })),
         () => rename(source, target),
       );
     answer(requestId, work);
+  });
+
+  // posix-rename is rename(2): it replaces a file that exists, in one step.
+  sftp.on('EXTENDED', (requestId, extensionName, data) => {
+    if (extensionName !== POSIX_RENAME) return sftp.status(requestId, STATUS.OP_UNSUPPORTED);
+    const [oldPath = '', newPath = ''] = sftpStringsOf(data);
+    state.seen.posixRenamed.push(newPath);
+    const source = pathInRoot(root, oldPath);
+    const target = pathInRoot(root, newPath);
+    answer(
+      requestId,
+      beforeRename(source, target).then(() => rename(source, target)),
+    );
   });
 
   sftp.on('REMOVE', (requestId, path) => {
@@ -209,7 +299,13 @@ function acceptsPublicKey(
 export async function startFakeSftpServer(options: FakeSftpServerOptions): Promise<FakeSftpServer> {
   const hostKey = generateTestKeyPair();
   const allowedKey = options.publicKey === undefined ? null : parsedKey(options.publicKey);
-  const seen: FakeSftpServer['seen'] = { authentications: [], openedForWriting: [], removed: [] };
+  const seen: FakeSftpServer['seen'] = {
+    authentications: [],
+    openedForWriting: [],
+    openedExclusively: [],
+    removed: [],
+    posixRenamed: [],
+  };
   const bytesWritten = { total: 0 };
   const connections = new Set<Connection>();
 
@@ -232,7 +328,9 @@ export async function startFakeSftpServer(options: FakeSftpServerOptions): Promi
       connection.on('session', (acceptSession) => {
         const session = acceptSession();
         session.on('sftp', (acceptSftp) => {
-          serveSftp(acceptSftp(), { options, seen, connection, bytesWritten });
+          const sftp = acceptSftp();
+          offerPosixRename(sftp);
+          serveSftp(sftp, { options, seen, connection, bytesWritten });
         });
       });
     });
