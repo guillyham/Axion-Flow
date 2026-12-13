@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { expect, test } from 'vitest';
 
+// Relies on pnpm's node_modules layout: bcrypt-pbkdf is found from ssh2's own folder.
 function fromBcryptPbkdf() {
   const fromSsh2 = createRequire(createRequire(import.meta.url).resolve('ssh2'));
   return createRequire(fromSsh2.resolve('bcrypt-pbkdf'));
