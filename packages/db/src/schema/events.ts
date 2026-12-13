@@ -40,9 +40,10 @@ function quotedList(words: readonly string[]): string {
 /**
  * The events Configurações › Log de atividades lists (packages/shared/src/activity-log.ts): the
  * types it lists; of those it lists only when certain fields changed, the rows where one of them
- * did; and of those it lists except for some payload values, the rows without them. Built from that module, so the list lives in one place; a change to the list changes
- * this text, and the migration test then asks for a migration rebuilding `events_activity_log_idx`.
- * A condition on `events`, the predicate of that index and repeated word for word by the query.
+ * did; and of those it lists except for some payload values, the rows without them. Built from
+ * that module, so the list lives in one place; a change to the list changes this text, and the
+ * migration test then asks for a migration rebuilding `events_activity_log_idx`. A condition on
+ * `events`, the predicate of that index and repeated word for word by the query.
  */
 function activityLogCondition(): SQL {
   const always = ACTIVITY_LOG_EVENT_TYPES.filter(
@@ -52,10 +53,10 @@ function activityLogCondition(): SQL {
     ([type, fields]) =>
       `(type = '${type}' AND (payload -> 'after') ?| ARRAY[${quotedList(fields ?? [])}])`,
   );
-  const someValuesLeftOut = Object.entries(ACTIVITY_LOG_LEFT_OUT_VALUES).map(
-    ([type, leftOut]) =>
-      `(type = '${type}' AND COALESCE(payload ->> '${leftOut!.field}', '') NOT IN (${quotedList(leftOut!.values)}))`,
-  );
+  const someValuesLeftOut = Object.entries(ACTIVITY_LOG_LEFT_OUT_VALUES).map(([type, leftOut]) => {
+    const value = `COALESCE(payload ->> '${leftOut!.field}', '')`;
+    return `(type = '${type}' AND ${value} NOT IN (${quotedList(leftOut!.values)}))`;
+  });
   const conditions = [`type IN (${quotedList(always)})`, ...someFieldsOnly, ...someValuesLeftOut];
   return sql.raw(`(${conditions.join(' OR ')})`);
 }
