@@ -448,9 +448,9 @@ old copies are expired there, by you.
   `.partial` file; one whose connection was cut leaves it behind, and it is safe to delete.
 
 Private network addresses (an office NAS, a MinIO on the server's LAN) are allowed. Loopback,
-link-local and cloud-metadata addresses are refused (`address_not_allowed`);
-`RR_BACKUPS_ALLOW_LOCAL=true` lifts that for local tests only
-([README.md](../README.md#environment-variables)). A server that only has IPv6, with DNS64/NAT64,
+link-local and cloud-metadata addresses are refused (`address_not_allowed`).
+`RR_BACKUPS_ALLOW_LOCAL=true` allows loopback, for local tests only; link-local and
+cloud-metadata addresses stay refused ([README.md](../README.md#environment-variables)). A server that only has IPv6, with DNS64/NAT64,
 cannot reach an IPv4 destination: the synthesized addresses are refused too, so use a destination
 with an IPv6 address or give the server IPv4. A failed copy is tried again after 1 and after 10
 minutes, then marked failed, with an e-mail to the administrators; the backup stays on the server.

@@ -62,9 +62,10 @@ export type Config = {
    */
   backupsDir: string;
   /**
-   * RR_BACKUPS_ALLOW_LOCAL: whether a backup destination (SFTP, S3) may be on a loopback,
-   * private or cloud-metadata address. Off by default, like webhooks and SMTP, so the destination
-   * settings cannot reach the server's own network.
+   * RR_BACKUPS_ALLOW_LOCAL: whether a backup destination (SFTP, S3) may be on a loopback address,
+   * for local tests. Off by default, so the destination settings cannot reach the server itself.
+   * It changes nothing else: private network addresses (an office NAS) are always allowed, and
+   * link-local and cloud-metadata ones never (apps/api/src/backups/destination-address.ts).
    */
   backupsAllowLocal: boolean;
   /**
