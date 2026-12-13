@@ -84,7 +84,7 @@ describe('backup destinations', () => {
 
   test('an S3 address carrying a login or a query is refused', () => {
     for (const s3Endpoint of [
-      'https://chave:segredo@s3.example.test',
+      'https://chave:password@s3.example.test',
       'https://s3.example.test/?X-Amz-Signature=abc',
       'ftp://s3.example.test',
     ]) {
