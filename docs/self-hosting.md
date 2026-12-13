@@ -442,18 +442,20 @@ old copies are expired there, by you.
   pins it, and every later connection must show the same key. When it changes, the copy fails and
   the screen offers **Confiar nesta chave**: press it only after whoever runs that server confirms
   the change. A copy never replaces a file either: it is uploaded as `<name>.<id>.partial` (a new
-  id for every attempt) and renamed with SFTP's plain rename, which the server refuses when the
-  name is taken. A file of that name with the same size counts as copied (a copy tried again);
+  id for every attempt) and renamed with SFTP's plain rename, which OpenSSH refuses when the name
+  is taken; on a server whose rename replaces files, only a file already there before the upload
+  is protected. A file of that name with the same size counts as copied (a copy tried again);
   one with another size fails the copy (`write_refused`). A failed upload removes its own
   `.partial` file; one whose connection was cut leaves it behind, and it is safe to delete.
 
 Private network addresses (an office NAS, a MinIO on the server's LAN) are allowed. Loopback,
 link-local and cloud-metadata addresses are refused (`address_not_allowed`).
 `RR_BACKUPS_ALLOW_LOCAL=true` allows loopback, for local tests only; link-local and
-cloud-metadata addresses stay refused ([README.md](../README.md#environment-variables)). A server that only has IPv6, with DNS64/NAT64,
-cannot reach an IPv4 destination: the synthesized addresses are refused too, so use a destination
-with an IPv6 address or give the server IPv4. A failed copy is tried again after 1 and after 10
-minutes, then marked failed, with an e-mail to the administrators; the backup stays on the server.
+cloud-metadata addresses stay refused ([README.md](../README.md#environment-variables)). A server
+that only has IPv6, with DNS64/NAT64, cannot reach an IPv4 destination: the synthesized addresses
+are refused too, so use a destination with an IPv6 address or give the server IPv4. A failed copy
+is tried again after 1 and after 10 minutes, then marked failed, with an e-mail to the
+administrators; the backup stays on the server.
 
 ### What runs where
 
