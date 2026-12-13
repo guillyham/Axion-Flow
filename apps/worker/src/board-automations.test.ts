@@ -28,7 +28,7 @@ import {
   type TestApp,
   type TestUser,
 } from '@rr/api/src/test/helpers.js';
-import type { BoardAutomationBody, StoredEvent } from '@rr/shared';
+import { localDate, type BoardAutomationBody, type StoredEvent } from '@rr/shared';
 import { and, asc, eq, gt } from 'drizzle-orm';
 import { createRuleTasks, ruleOffersFor } from '@rr/api/src/commands/board-automation-offers.js';
 import { userActor } from '@rr/api/src/commands/users.js';
@@ -36,8 +36,19 @@ import { createBoardAutomationHandler } from './board-automations.js';
 import type { EventHandler } from './outbox.js';
 import { createPersonalAutomationHandler } from './personal-automations.js';
 
-/** 12:00 in São Paulo on 2026-12-03: inside Sprint 161 (01/12 to 12/12). */
-const HANDLED_AT = new Date('2026-12-03T15:00:00.000Z');
+/**
+ * The handlers' time: the test app's clock, which stands still while this file runs. The API's
+ * commands read the same clock, so both agree on which sprint is current; a fixed date here made
+ * the API pick another sprint once the real calendar passed it (regression, 2026-12-13).
+ */
+function handledAt(): Date {
+  return t.clock.now();
+}
+
+/** The calendar day `days` from the test clock's today, in the company's zone. */
+function dayFromToday(days: number): string {
+  return localDate(new Date(t.clock.now().getTime() + days * 86_400_000), 'America/Sao_Paulo');
+}
 
 let t: TestApp;
 let app: TestApp['app'];
@@ -143,11 +154,11 @@ const moveOnly = (who: Who, number: number, stageId: string) =>
 async function move(who: Who, number: number, stageId: string) {
   const moved = await moveOnly(who, number, stageId);
   const [task] = await db.select().from(tasks).where(eq(tasks.id, moved.id));
-  for (const offer of await ruleOffersFor(db, task!, HANDLED_AT)) {
+  for (const offer of await ruleOffersFor(db, task!, handledAt())) {
     const actor = userActor(people()[who]);
     await createRuleTasks(
       db,
-      { actor, now: HANDLED_AT },
+      { actor, now: handledAt() },
       {
         number,
         automationId: offer.automationId,
@@ -217,19 +228,19 @@ beforeAll(async () => {
 
   await board('Sprint 160', {
     isSprint: true,
-    sprintStartsOn: '2026-11-17',
-    sprintEndsOn: '2026-11-28',
+    sprintStartsOn: dayFromToday(-26),
+    sprintEndsOn: dayFromToday(-15),
   });
   const current = await board('Sprint 161', {
     isSprint: true,
-    sprintStartsOn: '2026-12-01',
-    sprintEndsOn: '2026-12-12',
+    sprintStartsOn: dayFromToday(-2),
+    sprintEndsOn: dayFromToday(9),
   });
   // Higher-numbered, but its dates have not started: the dates win.
   const next = await board('Sprint 162', {
     isSprint: true,
-    sprintStartsOn: '2026-12-15',
-    sprintEndsOn: '2026-12-26',
+    sprintStartsOn: dayFromToday(12),
+    sprintEndsOn: dayFromToday(23),
   });
   sprint161.boardId = current.id;
   sprint162Id = next.id;
@@ -247,8 +258,8 @@ beforeAll(async () => {
   });
 
   handlers = [
-    createPersonalAutomationHandler({ db, now: () => HANDLED_AT }),
-    createBoardAutomationHandler({ db, now: () => HANDLED_AT }),
+    createPersonalAutomationHandler({ db, now: handledAt }),
+    createBoardAutomationHandler({ db, now: handledAt }),
   ];
   projectId = await createTestProject(db, admin);
 });
@@ -429,7 +440,7 @@ describe('a person’s own move asks them first', () => {
     const actor = userActor(planner);
     await createRuleTasks(
       db,
-      { actor, now: HANDLED_AT },
+      { actor, now: handledAt() },
       { number: source.number, automationId: ruleId },
     );
     await dispatch();
