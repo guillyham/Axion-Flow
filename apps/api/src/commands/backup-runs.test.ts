@@ -14,9 +14,11 @@ import {
   KEY_B,
   newBackupCompany,
   NOW,
+  OTHER_SERVER_ID,
   refusalOf,
   runAs,
   s3Settings,
+  SERVER_ID,
   sftpSettings,
   type BackupCompany,
 } from '../test/backup-fixtures.js';
@@ -104,6 +106,7 @@ async function addDestination(company: BackupCompany, settings: object) {
 async function runningBackup(company: BackupCompany) {
   const run = await runAs(db, company.system, claimBackupRun, {
     companyId: company.companyId,
+    installationId: SERVER_ID,
     scheduledSlotAt: TODAYS_SLOT,
     leaseUntil: LEASE_UNTIL,
   });
@@ -116,6 +119,7 @@ describe('claiming a backup to make', () => {
 
     const claim = runAs(db, company.admin, claimBackupRun, {
       companyId: company.companyId,
+      installationId: SERVER_ID,
       leaseUntil: LEASE_UNTIL,
     });
 
@@ -128,6 +132,7 @@ describe('claiming a backup to make', () => {
 
     const claimed = await runAs(db, company.system, claimBackupRun, {
       companyId: company.companyId,
+      installationId: SERVER_ID,
       scheduledSlotAt: TODAYS_SLOT,
       leaseUntil: LEASE_UNTIL,
     });
@@ -158,6 +163,7 @@ describe('claiming a backup to make', () => {
     const claim = await refusalOf(
       runAs(db, company.system, claimBackupRun, {
         companyId: other.companyId,
+        installationId: SERVER_ID,
         leaseUntil: LEASE_UNTIL,
       }),
     );
@@ -174,6 +180,7 @@ describe('claiming a backup to make', () => {
 
     const claim = runAs(db, company.system, claimBackupRun, {
       companyId: company.companyId,
+      installationId: SERVER_ID,
       scheduledSlotAt: new Date(NOW.getTime() + MINUTE),
       leaseUntil: LEASE_UNTIL,
     });
@@ -188,6 +195,7 @@ describe('claiming a backup to make', () => {
 
     const claimed = await runAs(db, company.system, claimBackupRun, {
       companyId: company.companyId,
+      installationId: SERVER_ID,
       leaseUntil: LEASE_UNTIL,
     });
 
@@ -205,6 +213,7 @@ describe('claiming a backup to make', () => {
 
     const claimed = await runAs(db, company.system, claimBackupRun, {
       companyId: company.companyId,
+      installationId: SERVER_ID,
       leaseUntil: LEASE_UNTIL,
     });
 
@@ -232,6 +241,7 @@ describe('claiming a backup to make', () => {
 
     const claimed = await runAs(db, company.system, claimBackupRun, {
       companyId: company.companyId,
+      installationId: SERVER_ID,
       scheduledSlotAt: TODAYS_SLOT,
       leaseUntil: LEASE_UNTIL,
     });
@@ -257,11 +267,13 @@ describe('claiming a backup to make', () => {
 
     const sameSlot = await runAs(db, company.system, claimBackupRun, {
       companyId: company.companyId,
+      installationId: SERVER_ID,
       scheduledSlotAt: TODAYS_SLOT,
       leaseUntil: LEASE_UNTIL,
     });
     const olderSlot = await runAs(db, company.system, claimBackupRun, {
       companyId: company.companyId,
+      installationId: SERVER_ID,
       scheduledSlotAt: YESTERDAYS_SLOT,
       leaseUntil: LEASE_UNTIL,
     });
@@ -277,6 +289,7 @@ describe('claiming a backup to make', () => {
 
     const claimed = await runAs(db, company.system, claimBackupRun, {
       companyId: company.companyId,
+      installationId: SERVER_ID,
       leaseUntil: LEASE_UNTIL,
     });
 
@@ -289,6 +302,7 @@ describe('claiming a backup to make', () => {
 
     const claimed = await runAs(db, company.system, claimBackupRun, {
       companyId: company.companyId,
+      installationId: SERVER_ID,
       scheduledSlotAt: TODAYS_SLOT,
       leaseUntil: LEASE_UNTIL,
     });
@@ -301,11 +315,77 @@ describe('claiming a backup to make', () => {
 
     const claimed = await runAs(db, company.system, claimBackupRun, {
       companyId: company.companyId,
+      installationId: SERVER_ID,
       scheduledSlotAt: TODAYS_SLOT,
       leaseUntil: LEASE_UNTIL,
     });
 
     expect(claimed).toBeNull();
+  });
+});
+
+describe('a database restored or copied from another server (ruling R21)', () => {
+  async function recordAsAnotherServers(companyId: string) {
+    await db
+      .update(companyBackupSettings)
+      .set({ installationId: OTHER_SERVER_ID })
+      .where(eq(companyBackupSettings.companyId, companyId));
+  }
+
+  test('the first claim records this server, and leaves the settings’ save time', async () => {
+    const company = await companyWithBackups();
+    const savedAt = (await settingsRowOf(company.companyId)).updatedAt;
+
+    await runAs(
+      db,
+      company.system,
+      claimBackupRun,
+      { companyId: company.companyId, installationId: SERVER_ID, leaseUntil: LEASE_UNTIL },
+      new Date(NOW.getTime() + MINUTE),
+    );
+
+    const settings = await settingsRowOf(company.companyId);
+    expect(settings.installationId).toBe(SERVER_ID);
+    expect(settings.updatedAt).toEqual(savedAt);
+  });
+
+  test('settings of another server start nothing here, scheduled or asked for', async () => {
+    const company = await companyWithBackups();
+    const queued = await runAs(db, company.admin, requestBackupRun, {});
+    await recordAsAnotherServers(company.companyId);
+
+    const claimed = await runAs(db, company.system, claimBackupRun, {
+      companyId: company.companyId,
+      installationId: SERVER_ID,
+      scheduledSlotAt: TODAYS_SLOT,
+      leaseUntil: LEASE_UNTIL,
+    });
+
+    expect(claimed).toBeNull();
+    expect((await runRowOf(queued.id)).status).toBe('queued');
+    const settings = await settingsRowOf(company.companyId);
+    expect(settings).toMatchObject({ installationId: OTHER_SERVER_ID, lastScheduledSlotAt: null });
+    expect(await eventsOf(db, company.companyId, 'backup.started')).toEqual([]);
+  });
+
+  test('a copy waiting since before the database was copied is never held here', async () => {
+    const company = await companyWithBackups();
+    const destinationId = await addDestination(company, s3Settings);
+    const run = await runningBackup(company);
+    await runAs(db, company.system, finishBackupRun, { id: run.id, outcome: goodOutcome });
+    await recordAsAnotherServers(company.companyId);
+
+    const held = await runAs(db, company.system, claimBackupCopy, {
+      runId: run.id,
+      destinationId,
+      installationId: SERVER_ID,
+      holdUntil: new Date(NOW.getTime() + 60 * MINUTE),
+    });
+
+    expect(held).toBeNull();
+    expect(await copiesOf(run.id)).toEqual([
+      expect.objectContaining({ status: 'pending', attemptCount: 0, nextAttemptAt: NOW }),
+    ]);
   });
 });
 
@@ -487,11 +567,13 @@ describe('holding a copy while one worker makes its attempt', () => {
 
     const held = await runAs(db, company.system, claimBackupCopy, {
       runId,
+      installationId: SERVER_ID,
       destinationId,
       holdUntil: HOLD_UNTIL,
     });
     const second = await runAs(db, company.system, claimBackupCopy, {
       runId,
+      installationId: SERVER_ID,
       destinationId,
       holdUntil: HOLD_UNTIL,
     });
@@ -513,6 +595,7 @@ describe('holding a copy while one worker makes its attempt', () => {
 
     const early = await runAs(db, company.system, claimBackupCopy, {
       runId,
+      installationId: SERVER_ID,
       destinationId,
       holdUntil: HOLD_UNTIL,
     });
@@ -520,7 +603,7 @@ describe('holding a copy while one worker makes its attempt', () => {
       db,
       company.system,
       claimBackupCopy,
-      { runId, destinationId, holdUntil: HOLD_UNTIL },
+      { runId, destinationId, installationId: SERVER_ID, holdUntil: HOLD_UNTIL },
       nextAttemptAt,
     );
 
@@ -534,6 +617,7 @@ describe('holding a copy while one worker makes its attempt', () => {
 
     const held = await runAs(db, company.system, claimBackupCopy, {
       runId,
+      installationId: SERVER_ID,
       destinationId,
       holdUntil: HOLD_UNTIL,
     });
@@ -546,6 +630,7 @@ describe('holding a copy while one worker makes its attempt', () => {
 
     const claim = runAs(db, company.system, claimBackupCopy, {
       runId,
+      installationId: SERVER_ID,
       destinationId,
       holdUntil: new Date(NOW.getTime() - MINUTE),
     });
@@ -814,6 +899,7 @@ describe('a changed key (Review Focus 4)', () => {
     await runAs(db, company.admin, requestBackupRun, {});
     const underKeyB = await runAs(db, company.system, claimBackupRun, {
       companyId: company.companyId,
+      installationId: SERVER_ID,
       leaseUntil: LEASE_UNTIL,
     });
     await runAs(db, company.system, finishBackupRun, {
@@ -823,7 +909,7 @@ describe('a changed key (Review Focus 4)', () => {
 
     expect((await runRowOf(underKeyA.id)).publicKey).toBe(KEY_A);
     expect((await runRowOf(underKeyB!.id)).publicKey).toBe(KEY_B);
-    const overview = await readBackupOverview(db, company.companyId);
+    const overview = await readBackupOverview(db, company.companyId, SERVER_ID);
     const keyOf = new Map(overview.runs.map((run) => [run.id, run.publicKey]));
     expect(keyOf.get(underKeyA.id)).toBe(KEY_A);
     expect(keyOf.get(underKeyB!.id)).toBe(KEY_B);

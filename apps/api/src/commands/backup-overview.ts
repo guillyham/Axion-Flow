@@ -25,7 +25,7 @@ import {
   type BackupSettingsResponse,
   type BackupWeekDay,
 } from '@rr/shared';
-import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, or } from 'drizzle-orm';
 
 export type BackupSettingsRow = typeof companyBackupSettings.$inferSelect;
 export type BackupDestinationRow = typeof backupDestinations.$inferSelect;
@@ -42,6 +42,24 @@ export function inWeekOrder(days: readonly BackupWeekDay[]): BackupWeekDay[] {
 /** `HH:MM`, as the tab and the events say it: PostgreSQL reads a `time` back as `HH:MM:SS`. */
 export function clockTimeOf(timeOfDay: string): string {
   return timeOfDay.slice(0, 5);
+}
+
+/**
+ * The settings were made on another server (ruling R21): the database was restored or copied
+ * here, so backups pause until "Ativar backups neste servidor". `installationId`: this server's
+ * (installation-id.ts), null while the worker has not made it, when nothing can be told.
+ */
+export function isRestoredCopy(
+  settings: Pick<BackupSettingsRow, 'installationId'> | null,
+  installationId: string | null,
+): boolean {
+  if (settings?.installationId == null || installationId === null) return false;
+  return settings.installationId !== installationId;
+}
+
+/** Backups that count as this server's: all but those found to be another server's (R21). */
+function isFromThisServer() {
+  return or(isNull(backupRuns.deleteReason), ne(backupRuns.deleteReason, 'not_on_this_server'));
 }
 
 /** The company's saved settings, or null when nothing was saved yet. */
@@ -155,10 +173,15 @@ async function copiesOfRuns(db: Db | Tx, runIds: string[]): Promise<BackupCopyRo
 /**
  * Configurações › Backup in one answer. `runs`: the backups whose file is on the server (made,
  * not deleted), newest first; `lastRun`: the newest backup whatever became of it, so the tab can
- * show one waiting or running. `serverSpace` is null here: the route reads the backup volume and
- * fills it in, since a reader of the database touches no files.
+ * show one waiting or running (never one found to be another server's). `serverSpace` is null
+ * here: the route reads the backup volume and fills it in, since a reader of the database touches
+ * no files. `installationId`: this server's, read by the route (isRestoredCopy).
  */
-export async function readBackupOverview(db: Db | Tx, companyId: string): Promise<BackupOverview> {
+export async function readBackupOverview(
+  db: Db | Tx,
+  companyId: string,
+  installationId: string | null,
+): Promise<BackupOverview> {
   const settings = await readBackupSettingsRow(db, companyId);
   const destinations = await db
     .select()
@@ -179,13 +202,14 @@ export async function readBackupOverview(db: Db | Tx, companyId: string): Promis
   const [lastRun] = await db
     .select()
     .from(backupRuns)
-    .where(eq(backupRuns.companyId, companyId))
+    .where(and(eq(backupRuns.companyId, companyId), isFromThisServer()))
     .orderBy(desc(backupRuns.createdAt), desc(backupRuns.id))
     .limit(1);
   const runIds = [...new Set([...kept.map((run) => run.id), ...(lastRun ? [lastRun.id] : [])])];
   const copies = await copiesOfRuns(db, runIds);
 
   return {
+    isRestoredCopy: isRestoredCopy(settings, installationId),
     settings: backupSettingsResponseOf(settings),
     destinations: destinations.map(backupDestinationResponseOf),
     runs: kept.map((run) => backupRunResponseOf(run, copies)),
@@ -211,6 +235,8 @@ export function overdueAfterMs(days: readonly BackupWeekDay[]): number {
 
 /**
  * The top bar's "!" for backups, for administrators only (null for everyone else):
+ * - `restored_copy`: the settings were made on another server (isRestoredCopy), whatever else
+ *   holds: nothing runs here until an administrator turns backups on for this server;
  * - `not_configured`: nothing saved, no key, or switched off;
  * - `failed`: the last backup to finish failed, or a copy of it was given up;
  * - `overdue`: the last good backup (or, before the first one, the last save of the settings) is
@@ -220,9 +246,11 @@ export async function backupProblemOf(
   db: Db | Tx,
   actor: Actor,
   now: Date,
+  installationId: string | null,
 ): Promise<BackupProblem | null> {
   if (!(await canManageBackups(db, actor))) return null;
   const settings = await readBackupSettingsRow(db, actor.companyId);
+  if (isRestoredCopy(settings, installationId)) return 'restored_copy';
   if (settings === null || settings.publicKey === null || !settings.isEnabled) {
     return 'not_configured';
   }
@@ -234,6 +262,7 @@ export async function backupProblemOf(
       and(
         eq(backupRuns.companyId, actor.companyId),
         or(eq(backupRuns.status, 'succeeded'), eq(backupRuns.status, 'failed')),
+        isFromThisServer(),
       ),
     )
     .orderBy(desc(backupRuns.finishedAt), desc(backupRuns.id))

@@ -4,7 +4,8 @@
 // the last FINISHED one, with its result and each copy's, and every failure's reason written out
 // in pt-BR (not only in a tooltip). The button needs a saved key (the server says
 // `public_key_required` otherwise) and waits, as "Fazendo backup…", while a backup waits or runs;
-// the overview follows it by itself (queries.ts).
+// the overview follows it by itself (queries.ts). On a restored copy it waits for "Ativar backups
+// neste servidor" (the server says `backups_paused`).
 import type { BackupOverview, BackupRunResponse } from '@rr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +24,13 @@ export function lastFinishedRun(overview: BackupOverview): BackupRunResponse | n
   return overview.runs[0] ?? null;
 }
 
+/** Why Fazer backup agora cannot be pressed, as its hint's key; null when it can. */
+function reasonNotToBackUp(overview: BackupOverview): 'runNeedsKey' | 'runPaused' | null {
+  if (overview.settings.publicKey === null) return 'runNeedsKey';
+  if (overview.isRestoredCopy) return 'runPaused';
+  return null;
+}
+
 export function LastBackupStatus({ overview }: { overview: BackupOverview }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -30,7 +38,7 @@ export function LastBackupStatus({ overview }: { overview: BackupOverview }) {
   const goingStatus =
     going?.status === 'queued' || going?.status === 'running' ? going.status : null;
   const finished = lastFinishedRun(overview);
-  const hasKey = overview.settings.publicKey !== null;
+  const whyNot = reasonNotToBackUp(overview);
   const request = useMutation({
     mutationFn: () => api.requestBackupRun(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.backups }),
@@ -54,8 +62,8 @@ export function LastBackupStatus({ overview }: { overview: BackupOverview }) {
         <button
           type="button"
           className="button"
-          title={hasKey ? undefined : t('settings.backups.runNeedsKey')}
-          disabled={!hasKey || goingStatus !== null || request.isPending}
+          title={whyNot === null ? undefined : t(`settings.backups.${whyNot}`)}
+          disabled={whyNot !== null || goingStatus !== null || request.isPending}
           onClick={() => request.mutate()}
         >
           {goingStatus !== null || request.isPending

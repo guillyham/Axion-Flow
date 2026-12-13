@@ -78,6 +78,14 @@ export const companyBackupSettings = pgTable(
      * while the worker was down runs once when it is back, not once per missed slot.
      */
     lastScheduledSlotAt: at('last_scheduled_slot_at'),
+    /**
+     * The server these settings run on: the id in its backups folder (`.installation-id`, made by
+     * the worker), set when backups are first switched on or first claimed. A database restored
+     * or copied to another server keeps the first one's, so there backups pause, never writing to
+     * the first server's destinations, until "Ativar backups neste servidor" (ruling R21). Null:
+     * not set yet.
+     */
+    installationId: ulid('installation_id'),
     ...timestamps(),
   },
   (t) => [
@@ -186,7 +194,10 @@ export const backupRuns = pgTable(
     /** Why it failed: a code of `backupErrorCodes`, and a short message for the logs. */
     errorCode: varchar('error_code', { length: 64 }),
     errorMessage: varchar('error_message', { length: 500 }),
-    /** When its file was removed from the server, by whom (null for retention) and why. */
+    /**
+     * When its file was removed from the server, by whom (null for retention) and why; for
+     * `not_on_this_server`, when "Ativar backups neste servidor" found it is another server's.
+     */
     deletedAt: at('deleted_at'),
     deletedById: ulid('deleted_by_id').references(() => users.id, { onDelete: 'set null' }),
     deleteReason: backupRunsDeleteReasonEnum('delete_reason'),

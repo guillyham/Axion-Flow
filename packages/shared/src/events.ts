@@ -639,6 +639,19 @@ export const eventPayloads = {
   }),
   /** Someone downloaded the backup: it is the whole company's data, so who did is kept. */
   'backup.downloaded': z.strictObject({ fileName: backupFileName }),
+  /**
+   * "Ativar backups neste servidor" (ruling R21): the database came from another server, and an
+   * administrator turned backups on here. `installationId`: this server's backups folder's id,
+   * `previousInstallationId` the other server's. The backups whose file is not here were taken off
+   * the list (`backup.deleted`, `not_on_this_server`, for each one with a file) and the ones the
+   * other server was making were ended (`backup.failed`, `interrupted`).
+   */
+  'backup.installation_adopted': z.strictObject({
+    installationId: id,
+    previousInstallationId: id.nullable(),
+    runsNotOnThisServer: z.number().int().min(0),
+    runsInterrupted: z.number().int().min(0),
+  }),
 
   /** Never the password hash. `profileId` came with permission profiles: older rows have none. */
   'user.created': created({

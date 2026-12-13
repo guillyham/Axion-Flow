@@ -27,6 +27,7 @@ import {
   SESSION_COOKIE,
   sessionCookieOptions,
 } from '../auth/sessions.js';
+import { readInstallationId } from '../backups/installation-id.js';
 import { backupProblemOf } from '../commands/backup-overview.js';
 import { executeCommand } from '../commands/bus.js';
 import { actorCan } from '../commands/permissions.js';
@@ -223,7 +224,12 @@ export const authRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, co
         setupAccountExists: await mayDeleteSetupAccount(db, actor),
         isSetupAccount: holder.isSetupAccount,
         // Null for anyone who does not manage backups (the reader checks).
-        backupProblem: await backupProblemOf(db, actor, now()),
+        backupProblem: await backupProblemOf(
+          db,
+          actor,
+          now(),
+          await readInstallationId(config.backupsDir),
+        ),
       };
     },
   );

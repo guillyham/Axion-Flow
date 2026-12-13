@@ -488,6 +488,14 @@ export const accountRoutes: RouteCase[] = [
     { invalid: 'takes no input' },
   ),
   route(
+    // No worker ever ran on the sweep's backups folder, so it has no id: nothing to turn on here.
+    'POST /api/v1/company/backups/installation',
+    [api('routes/backups.test.ts')],
+    async () => ({ url: '/company/backups/installation' }),
+    outcomes('409 404 404 404 403 409'),
+    { invalid: 'takes no input' },
+  ),
+  route(
     'GET /api/v1/company/imports',
     [api('routes/imports.test.ts')],
     async () => ({ url: '/company/imports' }),

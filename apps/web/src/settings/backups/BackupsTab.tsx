@@ -1,9 +1,11 @@
 // Configurações › Backup (backups design, "Screen"; the owner's layout, 2026-12-13). Administrators
 // only, with no profile switch (settings/permissions.ts; the server answers 404 to everyone else).
-// Top to bottom: the destinations as buttons in one line (DestinationButtons.tsx), the settings
-// with the last backup's status and Fazer backup agora (BackupSettingsForm.tsx), and the backups
-// kept on this server (BackupList.tsx). A destination's settings and the key step open in place of
-// the tab, with Voltar: Configurações is already a modal, so nothing opens over it.
+// Top to bottom: on a database restored or copied from another server, the notice that backups
+// are paused here (RestoredCopyNotice.tsx); the destinations as buttons in one line
+// (DestinationButtons.tsx), the settings with the last backup's status and Fazer backup agora
+// (BackupSettingsForm.tsx), and the backups kept on this server (BackupList.tsx). A
+// destination's settings and the key step open in place of the tab, with Voltar: Configurações is
+// already a modal, so nothing opens over it.
 import type { BackupDestinationKind } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -16,6 +18,7 @@ import { BackupSettingsForm } from './BackupSettingsForm.js';
 import { DestinationButtons, type OpenedDestination } from './DestinationButtons.js';
 import { DestinationEditor } from './DestinationEditor.js';
 import { KeyStep } from './KeyStep.js';
+import { RestoredCopyNotice } from './RestoredCopyNotice.js';
 import { ServerDestination } from './ServerDestination.js';
 import './backups.css';
 
@@ -73,6 +76,7 @@ export function BackupsTab() {
   return (
     <div className="settings-list backups" ref={tabRoot}>
       <SectionHeader title={t('settings.tabs.backups')} help={t('settings.backups.hint')} />
+      {data.isRestoredCopy && <RestoredCopyNotice />}
       <section className="backup-section" aria-label={destinationsTitle}>
         <div className="backup-section__header">
           <h4 className="backup-section__title">{destinationsTitle}</h4>

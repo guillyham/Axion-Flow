@@ -305,6 +305,15 @@ const SAMPLES: Record<ActivityLogEventType, { entityId: string; payload: unknown
     payload: { fileName: backupFileName, reason: 'by_hand' },
   },
   'backup.downloaded': { entityId: newId(), payload: { fileName: backupFileName } },
+  'backup.installation_adopted': {
+    entityId: newId(),
+    payload: {
+      installationId: newId(),
+      previousInstallationId: newId(),
+      runsNotOnThisServer: 3,
+      runsInterrupted: 1,
+    },
+  },
   'webhook.created': { entityId: newId(), payload: { after: webhook } },
   'webhook.updated': {
     entityId: newId(),
@@ -449,6 +458,34 @@ describe('activity log sentences', () => {
       values: { name: backupFileName },
     });
     expect(pt.activityLog.description).toHaveProperty('backupDeletedByRetention');
+  });
+
+  test('a backup of the server the database came from leaves the list, by its file name', () => {
+    const payload = { fileName: backupFileName, reason: 'not_on_this_server' };
+    eventPayloads['backup.deleted'].parse(payload);
+
+    const description = describeActivity(
+      { type: 'backup.deleted', entityId: newId(), payload },
+      knownNames,
+    );
+
+    expect(description).toEqual({
+      key: 'backupNotOnThisServer',
+      values: { name: backupFileName },
+    });
+    expect(pt.activityLog.description).toHaveProperty('backupNotOnThisServer');
+  });
+
+  test('turning backups on for a restored database says so', () => {
+    const sample = SAMPLES['backup.installation_adopted'];
+
+    const description = describeActivity(
+      { type: 'backup.installation_adopted', entityId: sample.entityId, payload: sample.payload },
+      knownNames,
+    );
+
+    expect(description).toEqual({ key: 'backupInstallationAdopted', values: {} });
+    expect(pt.activityLog.description).toHaveProperty('backupInstallationAdopted');
   });
 
   test('a profile given to someone says which profile and who', () => {

@@ -15,7 +15,7 @@ import { buttonNamed, click } from './test-support/formHelpers.js';
 
 vi.mock('../../api.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api.js')>()),
-  api: { backupOverview: vi.fn() },
+  api: { backupOverview: vi.fn(), adoptBackupInstallation: vi.fn() },
 }));
 
 let container: HTMLDivElement;
@@ -127,4 +127,48 @@ test('the overview is read again every 3 s while a backup waits or runs, and not
   expect(backupOverviewRefetchMs(anOverview())).toBe(false);
   expect(backupOverviewRefetchMs(anOverview({ lastRun: null }))).toBe(false);
   expect(backupOverviewRefetchMs(undefined)).toBe(false);
+});
+
+test('a database restored from another server says backups are paused, and why', async () => {
+  vi.mocked(api.backupOverview).mockResolvedValue(anOverview({ isRestoredCopy: true }));
+  await show();
+
+  const notice = container.querySelector('.backup-paused');
+  expect(notice?.getAttribute('role')).toBe('alert');
+  expect(notice?.textContent).toContain('Este banco de dados foi restaurado de outro servidor');
+  expect(notice?.textContent).toContain('destinos do servidor original');
+  // It comes first, before anything that would seem to work.
+  const text = container.textContent ?? '';
+  expect(text.indexOf('restaurado de outro servidor')).toBeLessThan(text.indexOf('Destinos'));
+  expect(buttonNamed(container, 'Fazer backup agora').disabled).toBe(true);
+});
+
+test('Ativar backups neste servidor asks first, saying the destinations stay as they are', async () => {
+  vi.mocked(api.backupOverview).mockResolvedValue(anOverview({ isRestoredCopy: true }));
+  vi.mocked(api.adoptBackupInstallation).mockResolvedValue({
+    runsNotOnThisServer: 1,
+    runsInterrupted: 0,
+  });
+  await show();
+
+  await click(buttonNamed(container, 'Ativar backups neste servidor'));
+  const dialog = document.querySelector<HTMLElement>('dialog[role="alertdialog"]')!;
+  expect(dialog.textContent).toContain('Os destinos continuam como estão');
+  expect(dialog.textContent).toContain('confira os destinos');
+  expect(api.adoptBackupInstallation).not.toHaveBeenCalled();
+
+  vi.mocked(api.backupOverview).mockResolvedValue(anOverview());
+  await click(buttonNamed(dialog, 'Ativar backups'));
+  await act(() => new Promise((done) => setTimeout(done, 0)));
+
+  expect(api.adoptBackupInstallation).toHaveBeenCalledTimes(1);
+  expect(container.querySelector('.backup-paused')).toBeNull();
+  expect(document.querySelector('dialog[role="alertdialog"]')).toBeNull();
+});
+
+test('a backups folder of its own shows no such notice', async () => {
+  vi.mocked(api.backupOverview).mockResolvedValue(anOverview());
+  await show();
+
+  expect(container.querySelector('.backup-paused')).toBeNull();
 });

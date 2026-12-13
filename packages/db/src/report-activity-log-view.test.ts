@@ -153,6 +153,25 @@ test('a backup event names the destination, or the backup by its file', async ()
   });
 });
 
+test('turning backups on for a restored database is about the company', async () => {
+  const adopted = await record(
+    'backup.installation_adopted',
+    {
+      installationId: newId(),
+      previousInstallationId: newId(),
+      runsNotOnThisServer: 3,
+      runsInterrupted: 1,
+    },
+    { entityId: ids.company, entityType: 'company' },
+  );
+
+  expect(await rowOf(adopted)).toMatchObject({
+    action: 'Configurações da empresa',
+    subject: 'Agência Fluxo',
+    event_type: 'backup.installation_adopted',
+  });
+});
+
 test('what is gone keeps the name its event holds; a deleted task reads "#número - título"', async () => {
   const boardGone = await record(
     'board.deleted',

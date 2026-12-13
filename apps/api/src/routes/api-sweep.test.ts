@@ -160,6 +160,7 @@ const BROWSER_SESSION_ROUTES: readonly string[] = [
   'POST /api/v1/company/backups/runs',
   'GET /api/v1/company/backups/runs/:id/download',
   'DELETE /api/v1/company/backups/runs/:id',
+  'POST /api/v1/company/backups/installation',
 ];
 const SESSION_REQUIRED = {
   code: 'session_required',

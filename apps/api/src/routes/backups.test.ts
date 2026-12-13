@@ -3,7 +3,7 @@
 // and never sent back; Testar conexão goes to the fake S3 and SFTP servers of this process;
 // the download streams a real file written into a temporary backups folder.
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, stat, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   backupCopies,
@@ -17,9 +17,15 @@ import { useTempDir } from '@rr/db/temp-dirs-vitest';
 import { createTestDb } from '@rr/db/testing';
 import { asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
+import { ensureInstallationId, INSTALLATION_ID_FILE } from '../backups/installation-id.js';
 import { createInitialAdmin, INITIAL_ADMIN_PASSWORD } from '../initial-admin.js';
 import { decryptSecret, encryptSecret, secretContext } from '../secrets.js';
-import { insertFinishedBackup, KEY_A, TEST_SECRETS_KEY } from '../test/backup-fixtures.js';
+import {
+  insertFinishedBackup,
+  KEY_A,
+  OTHER_SERVER_ID,
+  TEST_SECRETS_KEY,
+} from '../test/backup-fixtures.js';
 import { startFakeS3Server, type FakeS3Server } from '../test/fake-s3-server.js';
 import {
   generateTestKeyPair,
@@ -160,6 +166,7 @@ describe('who may use it', () => {
     ['POST', '/company/backups/runs'],
     ['GET', '/company/backups/runs/ABC/download'],
     ['DELETE', '/company/backups/runs/ABC'],
+    ['POST', '/company/backups/installation'],
   ];
 
   test.each(routes)('%s %s: 401 without a login, 404 for a Membro', async (method, path, body) => {
@@ -540,6 +547,8 @@ describe('download and delete', () => {
     expect(res.headers['content-type']).toBe('application/x-tar');
     expect(res.headers['content-disposition']).toBe(`attachment; filename="${fileName}"`);
     expect(res.headers['content-length']).toBe(String(content.length));
+    // Regression (Task 11): the whole company's data, kept by no browser or proxy cache.
+    expect(res.headers['cache-control']).toBe('no-store');
     expect(res.rawPayload.equals(content)).toBe(true);
     const logged = await db.select().from(events).where(eq(events.entityId, id));
     expect(logged.map((e) => e.type)).toContain('backup.downloaded');
@@ -653,6 +662,85 @@ describe('/auth/me', () => {
   });
 });
 
+describe('a database restored or copied from another server (ruling R21)', () => {
+  let serverId: string;
+
+  beforeEach(async () => {
+    serverId = await ensureInstallationId(folder.path);
+  });
+
+  async function settingsInstallationId() {
+    const [row] = await db
+      .select({ installationId: companyBackupSettings.installationId })
+      .from(companyBackupSettings)
+      .where(eq(companyBackupSettings.companyId, admin.companyId));
+    return row?.installationId ?? null;
+  }
+
+  /** The settings as a restore brings them: switched on, recorded for the other server. */
+  async function restoredSettings() {
+    await saveSettings();
+    await db
+      .update(companyBackupSettings)
+      .set({ installationId: OTHER_SERVER_ID })
+      .where(eq(companyBackupSettings.companyId, admin.companyId));
+  }
+
+  test('switching backups on records this server’s backups folder', async () => {
+    await saveSettings();
+
+    expect(await settingsInstallationId()).toBe(serverId);
+  });
+
+  test('paused: the tab and the "!" say so, and Fazer backup agora is refused', async () => {
+    await restoredSettings();
+
+    const overview = await call(adminCookie, 'GET', '/company/backups');
+    const me = await call(adminCookie, 'GET', '/auth/me');
+    const press = await call(adminCookie, 'POST', '/company/backups/runs');
+
+    expect(overview.body.isRestoredCopy).toBe(true);
+    expect(me.body.backupProblem).toBe('restored_copy');
+    expect(press.status).toBe(409);
+    expect(press.body.error.code).toBe('backups_paused');
+    // Saving the settings again does not turn them on here.
+    await saveSettings({ keepBackupCount: 3 });
+    expect(await settingsInstallationId()).toBe(OTHER_SERVER_ID);
+  });
+
+  test('Ativar backups neste servidor keeps the backups whose file is in this folder', async () => {
+    await restoredSettings();
+    const here = await keptBackup(Buffer.from('this server'));
+    const elsewhere = await insertFinishedBackup(
+      db,
+      admin.companyId,
+      new Date(Date.now() - 86_400_000),
+    );
+
+    const res = await call(adminCookie, 'POST', '/company/backups/installation');
+
+    expect(res.status, res.raw).toBe(200);
+    expect(res.body).toEqual({ runsNotOnThisServer: 1, runsInterrupted: 0 });
+    expect(await settingsInstallationId()).toBe(serverId);
+    const overview = await call(adminCookie, 'GET', '/company/backups');
+    expect(overview.body.isRestoredCopy).toBe(false);
+    expect(overview.body.runs.map((run: { id: string }) => run.id)).toEqual([here.id]);
+    expect(overview.body.runs.map((run: { id: string }) => run.id)).not.toContain(elsewhere.id);
+    expect((await call(adminCookie, 'GET', '/auth/me')).body.backupProblem).toBeNull();
+    expect((await call(adminCookie, 'POST', '/company/backups/runs')).status).toBe(202);
+  });
+
+  test('before the worker made the folder’s id there is nothing to turn on: 409', async () => {
+    await restoredSettings();
+    await rm(join(folder.path, INSTALLATION_ID_FILE));
+
+    const res = await call(adminCookie, 'POST', '/company/backups/installation');
+
+    expect(res.status).toBe(409);
+    expect(await settingsInstallationId()).toBe(OTHER_SERVER_ID);
+  });
+});
+
 describe('who else is refused: a bot, an API token, a service token, the setup account', () => {
   let personalToken: string;
   let serviceToken: string;
@@ -731,6 +819,7 @@ describe('who else is refused: a bot, an API token, a service token, the setup a
       ['DELETE', '/company/backups/destinations/ABC'],
       ['POST', '/company/backups/runs'],
       ['DELETE', `/company/backups/runs/${fileId}`],
+      ['POST', '/company/backups/installation'],
     ];
     for (const [method, url, payload] of routes) {
       const res = await app.inject({

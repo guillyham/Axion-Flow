@@ -7,12 +7,14 @@
 // It asks for a backup as Fazer backup agora does (`requestBackupRun`, as the system) and waits
 // for the running worker to make it, reading the backup's row every 2 seconds, for up to 2 hours.
 // Exit code: 0 made; 1 failed (its code is printed), or it did not finish in time; 2 backups are
-// not set up yet (no encryption key saved), so the caller can say so and decide.
+// not set up yet (no encryption key saved), or paused because the database came from another
+// server (ruling R21), so the caller can say so and decide.
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { backupRuns, companies, createDb, type Db } from '@rr/db';
-import { AppError } from '@rr/shared';
+import { AppError, loadConfig } from '@rr/shared';
 import { eq } from 'drizzle-orm';
+import { readInstallationId } from '@rr/api/src/backups/installation-id.js';
 import { executeCommand } from '@rr/api/src/commands/bus.js';
 import { requestBackupRun } from '@rr/api/src/commands/backups.js';
 import { systemActor } from '@rr/api/src/commands/companies.js';
@@ -25,6 +27,8 @@ const TIMEOUT_MS = 2 * 3600_000;
 
 export async function backupNow(options: {
   db: Db;
+  /** RR_BACKUPS_DIR, whose id tells a restored copy (installation-id.ts). */
+  backupsDir: string;
   now?: () => Date;
   pollMs?: number;
   timeoutMs?: number;
@@ -50,16 +54,26 @@ export async function backupNow(options: {
       db,
       { actor: systemActor(companyIds[0]!), now: now() },
       requestBackupRun,
-      {},
+      { installationId: await readInstallationId(options.backupsDir) },
     );
     runId = result.id;
   } catch (error) {
-    if (!(error instanceof AppError) || error.code !== 'public_key_required') throw error;
-    print(
-      'Os backups ainda não foram configurados: salve uma chave de criptografia em ' +
-        'Configurações › Backup.',
-    );
-    return 2;
+    if (!(error instanceof AppError)) throw error;
+    if (error.code === 'public_key_required') {
+      print(
+        'Os backups ainda não foram configurados: salve uma chave de criptografia em ' +
+          'Configurações › Backup.',
+      );
+      return 2;
+    }
+    if (error.code === 'backups_paused') {
+      print(
+        'Os backups estão pausados: este banco foi restaurado de outro servidor. Confira os ' +
+          'destinos e ative-os em Configurações › Backup (Ativar backups neste servidor).',
+      );
+      return 2;
+    }
+    throw error;
   }
   print('Backup pedido; esperando o worker fazê-lo…');
   return waitForTheBackup(db, runId, {
@@ -101,7 +115,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const db = createDb(url);
   let exitCode: number = 1;
   try {
-    exitCode = await backupNow({ db });
+    exitCode = await backupNow({ db, backupsDir: loadConfig().backupsDir });
   } catch (error) {
     console.error(`backup-now failed: ${error instanceof Error ? error.message : String(error)}`);
   } finally {

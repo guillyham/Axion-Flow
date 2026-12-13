@@ -7,7 +7,9 @@
 //   server runs no backup worker, so it stays queued (the worker has tests of its own);
 // - the backup seeded with a real file is listed, Baixar downloads that very .tar, and Excluir asks
 //   first, says it leaves this server only, and then the row is gone;
-// - a Membro and a Gestor get no Backup tab, and the server answers them 404.
+// - a Membro and a Gestor get no Backup tab, and the server answers them 404;
+// - in a company whose settings were made on another server (a restored database, ruling R21) the
+//   "!" and the tab say backups are paused, and Ativar backups neste servidor asks first.
 // Also AA contrast and screenshots, dark and light, in e2e/screenshots/settings-backups/ for the
 // side-by-side check (taken while the seeded backup is still listed).
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
@@ -205,6 +207,31 @@ test('a destination opens in place with Voltar; Esc there goes back, not out', a
   await expect(keyStep.getByText('Guarde a chave privada')).toBeVisible();
   await keyStep.getByRole('button', { name: 'Voltar para Backup' }).click();
   await expect(tab.getByRole('button', { name: 'Trocar chave' })).toBeFocused();
+});
+
+test('a database restored from another server: backups paused until turned on here', async ({
+  page,
+}) => {
+  await logIn(page, seed.backups.restoredAdmin);
+  const alert = page.getByRole('banner').getByRole('button', {
+    name: 'Backups pausados: este banco veio de outro servidor!',
+  });
+  await alert.click();
+  const tab = page.getByRole('dialog', { name: 'Configurações' }).getByRole('tabpanel', {
+    name: 'Backup',
+  });
+  const notice = tab.locator('.backup-paused');
+  await expect(notice).toContainText('restaurado de outro servidor');
+  await expect(tab.getByRole('button', { name: 'Fazer backup agora' })).toBeDisabled();
+
+  await notice.getByRole('button', { name: 'Ativar backups neste servidor' }).click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm).toContainText('Os destinos continuam como estão');
+  await confirm.getByRole('button', { name: 'Ativar backups' }).click();
+
+  await expect(notice).toHaveCount(0);
+  await expect(alert).toHaveCount(0);
+  await expect(tab.getByRole('button', { name: 'Fazer backup agora' })).toBeEnabled();
 });
 
 async function logInAs(browser: Browser, person: { username: string; password: string }) {

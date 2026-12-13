@@ -88,6 +88,7 @@ export function aRun(change: Partial<BackupRunResponse> = {}): BackupRunResponse
 export function anOverview(change: Partial<BackupOverview> = {}): BackupOverview {
   const run = aRun();
   return {
+    isRestoredCopy: false,
     settings: savedSettings,
     destinations: [s3Destination, sftpDestination],
     runs: [run],

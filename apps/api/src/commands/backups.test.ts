@@ -22,14 +22,17 @@ import {
   KEY_B,
   newBackupCompany,
   NOW,
+  OTHER_SERVER_ID,
   refusalOf,
   runAs,
   s3Settings,
+  SERVER_ID,
   sftpSettings,
   TEST_SECRETS_KEY,
   type BackupCompany,
 } from '../test/backup-fixtures.js';
 import {
+  adoptBackupInstallation,
   backupProblemOf,
   deleteBackup,
   readBackupOverview,
@@ -722,9 +725,10 @@ describe('what the Backup tab reads', () => {
   test('before anything is saved, the defaults, no destinations and no backups', async () => {
     const company = await newBackupCompany(db);
 
-    const overview = await readBackupOverview(db, company.companyId);
+    const overview = await readBackupOverview(db, company.companyId, SERVER_ID);
 
     expect(overview).toEqual({
+      isRestoredCopy: false,
       settings: { ...defaultBackupSettings, isSaved: false, updatedAt: null },
       destinations: [],
       runs: [],
@@ -752,7 +756,7 @@ describe('what the Backup tab reads', () => {
     });
     const queued = await runAs(db, company.admin, requestBackupRun, {});
 
-    const overview = await readBackupOverview(db, company.companyId);
+    const overview = await readBackupOverview(db, company.companyId, SERVER_ID);
 
     expect(overview.settings).toMatchObject({ isSaved: true, scheduleTimeOfDay: '02:30' });
     expect(overview.destinations).toEqual([
@@ -781,9 +785,9 @@ describe('the top bar\'s "!"', () => {
     const switchedOff = await newBackupCompany(db);
     await runAs(db, switchedOff.admin, saveBackupSettings, { ...dailySchedule, isEnabled: false });
 
-    expect(await backupProblemOf(db, unsaved.admin, NOW)).toBe('not_configured');
-    expect(await backupProblemOf(db, withoutKey.admin, NOW)).toBe('not_configured');
-    expect(await backupProblemOf(db, switchedOff.admin, NOW)).toBe('not_configured');
+    expect(await backupProblemOf(db, unsaved.admin, NOW, SERVER_ID)).toBe('not_configured');
+    expect(await backupProblemOf(db, withoutKey.admin, NOW, SERVER_ID)).toBe('not_configured');
+    expect(await backupProblemOf(db, switchedOff.admin, NOW, SERVER_ID)).toBe('not_configured');
   });
 
   test('a daily schedule is overdue 49 hours after the last good backup, not 47', async () => {
@@ -791,8 +795,10 @@ describe('the top bar\'s "!"', () => {
     await runAs(db, company.admin, saveBackupSettings, dailySchedule, hoursAfter(NOW, -100));
     await insertFinishedBackup(db, company.companyId, NOW);
 
-    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 47))).toBeNull();
-    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 49))).toBe('overdue');
+    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 47), SERVER_ID)).toBeNull();
+    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 49), SERVER_ID)).toBe(
+      'overdue',
+    );
   });
 
   test('a Monday-only schedule allows a week and a day', async () => {
@@ -806,16 +812,22 @@ describe('the top bar\'s "!"', () => {
     );
     await insertFinishedBackup(db, company.companyId, NOW);
 
-    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 7 * 24 + 23))).toBeNull();
-    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 8 * 24 + 1))).toBe('overdue');
+    expect(
+      await backupProblemOf(db, company.admin, hoursAfter(NOW, 7 * 24 + 23), SERVER_ID),
+    ).toBeNull();
+    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 8 * 24 + 1), SERVER_ID)).toBe(
+      'overdue',
+    );
   });
 
   test('set up but never backed up counts from the last save', async () => {
     const company = await newBackupCompany(db);
     await runAs(db, company.admin, saveBackupSettings, dailySchedule);
 
-    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 47))).toBeNull();
-    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 49))).toBe('overdue');
+    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 47), SERVER_ID)).toBeNull();
+    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 49), SERVER_ID)).toBe(
+      'overdue',
+    );
   });
 
   test('failed when a copy of the last good backup failed', async () => {
@@ -833,7 +845,7 @@ describe('the top bar\'s "!"', () => {
       errorMessage: 'The destination refused the login',
     });
 
-    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 1))).toBe('failed');
+    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 1), SERVER_ID)).toBe('failed');
   });
 
   test('failed when the last backup failed, even with a good one before it', async () => {
@@ -853,7 +865,7 @@ describe('the top bar\'s "!"', () => {
       errorMessage: 'pg_dump stopped',
     });
 
-    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 1))).toBe('failed');
+    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 1), SERVER_ID)).toBe('failed');
   });
 
   test('nothing to say when the last backup and its copies went well', async () => {
@@ -869,13 +881,223 @@ describe('the top bar\'s "!"', () => {
       finishedAt: NOW,
     });
 
-    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 1))).toBeNull();
+    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 1), SERVER_ID)).toBeNull();
   });
 
   test('only an Administrador is told: a Gestor gets nothing', async () => {
     const company = await newBackupCompany(db);
 
-    expect(await backupProblemOf(db, company.admin, NOW)).toBe('not_configured');
-    expect(await backupProblemOf(db, company.manager, NOW)).toBeNull();
+    expect(await backupProblemOf(db, company.admin, NOW, SERVER_ID)).toBe('not_configured');
+    expect(await backupProblemOf(db, company.manager, NOW, SERVER_ID)).toBeNull();
+  });
+});
+
+describe('a database restored or copied from another server (ruling R21)', () => {
+  /** Settings saved and switched on here, then recorded as another server's, as a restore has. */
+  async function restoredCompany(): Promise<BackupCompany> {
+    const company = await newBackupCompany(db);
+    await runAs(db, company.admin, saveBackupSettings, {
+      ...dailySchedule,
+      installationId: OTHER_SERVER_ID,
+    });
+    return company;
+  }
+
+  /** A backup the other server was making when the database was copied. */
+  async function insertRunningBackup(companyId: string) {
+    const [run] = await db
+      .insert(backupRuns)
+      .values({
+        companyId,
+        trigger: 'schedule',
+        status: 'running',
+        startedAt: hoursAfter(NOW, -1),
+        leaseUntil: hoursAfter(NOW, 1),
+        includesDatabase: true,
+        includesFiles: true,
+        publicKey: KEY_A,
+        createdAt: hoursAfter(NOW, -1),
+        updatedAt: hoursAfter(NOW, -1),
+      })
+      .returning();
+    return run!;
+  }
+
+  test('the first save that switches backups on records this server; later saves keep it', async () => {
+    const company = await newBackupCompany(db);
+    await runAs(db, company.admin, saveBackupSettings, {
+      ...dailySchedule,
+      isEnabled: false,
+      installationId: SERVER_ID,
+    });
+    expect((await settingsRowOf(company.companyId))!.installationId).toBeNull();
+
+    await runAs(db, company.admin, saveBackupSettings, {
+      ...dailySchedule,
+      installationId: SERVER_ID,
+    });
+    await runAs(db, company.admin, saveBackupSettings, {
+      ...dailySchedule,
+      keepBackupCount: 7,
+      installationId: OTHER_SERVER_ID,
+    });
+
+    expect((await settingsRowOf(company.companyId))!.installationId).toBe(SERVER_ID);
+  });
+
+  test('settings of another server are a restored copy, said before failures or lateness', async () => {
+    const company = await restoredCompany();
+    await db.insert(backupRuns).values({
+      companyId: company.companyId,
+      trigger: 'schedule',
+      status: 'failed',
+      startedAt: hoursAfter(NOW, -1),
+      finishedAt: NOW,
+      includesDatabase: true,
+      includesFiles: true,
+      publicKey: KEY_A,
+      errorCode: 'dump_failed',
+      errorMessage: 'pg_dump stopped',
+    });
+
+    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 100), SERVER_ID)).toBe(
+      'restored_copy',
+    );
+    expect((await readBackupOverview(db, company.companyId, SERVER_ID)).isRestoredCopy).toBe(true);
+    // The other server itself, or one whose id is not known yet, is no restored copy.
+    expect(await backupProblemOf(db, company.admin, NOW, OTHER_SERVER_ID)).toBe('failed');
+    expect(await backupProblemOf(db, company.admin, NOW, null)).toBe('failed');
+    expect((await readBackupOverview(db, company.companyId, null)).isRestoredCopy).toBe(false);
+  });
+
+  test('Fazer backup agora waits for backups to be turned on here: backups_paused', async () => {
+    const company = await restoredCompany();
+
+    const press = runAs(db, company.admin, requestBackupRun, { installationId: SERVER_ID });
+
+    expect(await refusalOf(press)).toEqual({ code: 'backups_paused', status: 409 });
+    expect(await eventsOf(db, company.companyId, 'backup.requested')).toEqual([]);
+  });
+
+  test('Ativar backups neste servidor keeps the backups whose file is here and ends the rest', async () => {
+    const company = await restoredCompany();
+    const { id: destinationId } = await createDestination(company, s3Settings);
+    const here = await insertFinishedBackup(db, company.companyId, hoursAfter(NOW, -30));
+    const elsewhere = await insertFinishedBackup(db, company.companyId, hoursAfter(NOW, -6));
+    await db.insert(backupCopies).values({
+      runId: elsewhere.id,
+      destinationId,
+      status: 'pending',
+      attemptCount: 1,
+      nextAttemptAt: NOW,
+      errorCode: 'timeout',
+      errorMessage: 'Too slow',
+    });
+    const running = await insertRunningBackup(company.companyId);
+    const adoptedAt = hoursAfter(NOW, 2);
+
+    const result = await runAs(
+      db,
+      company.admin,
+      adoptBackupInstallation,
+      { installationId: SERVER_ID, presentFileNames: [here.fileName!] },
+      adoptedAt,
+    );
+
+    expect(result).toEqual({ runsNotOnThisServer: 2, runsInterrupted: 1 });
+    expect(await runRowOf(here.id)).toMatchObject({ deletedAt: null });
+    expect(await runRowOf(elsewhere.id)).toMatchObject({
+      deletedAt: adoptedAt,
+      deletedById: company.admin.userId,
+      deleteReason: 'not_on_this_server',
+    });
+    expect(await runRowOf(running.id)).toMatchObject({
+      status: 'failed',
+      errorCode: 'interrupted',
+      deleteReason: 'not_on_this_server',
+    });
+    const [copy] = await db.select().from(backupCopies).where(eq(backupCopies.runId, elsewhere.id));
+    expect(copy).toMatchObject({ status: 'failed', errorCode: 'backup_deleted' });
+    const settings = (await settingsRowOf(company.companyId))!;
+    expect(settings).toMatchObject({ installationId: SERVER_ID, updatedAt: adoptedAt });
+
+    const [adopted] = await eventsOf(db, company.companyId, 'backup.installation_adopted');
+    expect(adopted).toMatchObject({ entityType: 'company', entityId: company.companyId });
+    expect(adopted!.payload).toEqual({
+      installationId: SERVER_ID,
+      previousInstallationId: OTHER_SERVER_ID,
+      runsNotOnThisServer: 2,
+      runsInterrupted: 1,
+    });
+    const deleted = await eventsOf(db, company.companyId, 'backup.deleted');
+    expect(deleted.map((event) => event.payload)).toEqual([
+      { fileName: elsewhere.fileName, reason: 'not_on_this_server' },
+    ]);
+    const failed = await eventsOf(db, company.companyId, 'backup.failed');
+    expect(failed.map((event) => event.entityId)).toEqual([running.id]);
+  });
+
+  test('after it, the list, the space and the "!" know only this server’s backups', async () => {
+    const company = await restoredCompany();
+    const here = await insertFinishedBackup(db, company.companyId, hoursAfter(NOW, -30));
+    await insertFinishedBackup(db, company.companyId, hoursAfter(NOW, -6));
+    await insertRunningBackup(company.companyId);
+
+    await runAs(db, company.admin, adoptBackupInstallation, {
+      installationId: SERVER_ID,
+      presentFileNames: [here.fileName!],
+    });
+
+    const overview = await readBackupOverview(db, company.companyId, SERVER_ID);
+    expect(overview.isRestoredCopy).toBe(false);
+    expect(overview.runs.map((run) => run.id)).toEqual([here.id]);
+    expect(overview.lastRun?.id).toBe(here.id);
+    // The interrupted backup was the other server's: no "failed", and the wait counts from now.
+    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 1), SERVER_ID)).toBeNull();
+  });
+
+  test('with no file here at all, every backup goes and nothing is late before the next slot', async () => {
+    const company = await restoredCompany();
+    await insertFinishedBackup(db, company.companyId, hoursAfter(NOW, -500));
+
+    await runAs(db, company.admin, adoptBackupInstallation, {
+      installationId: SERVER_ID,
+      presentFileNames: [],
+    });
+
+    const overview = await readBackupOverview(db, company.companyId, SERVER_ID);
+    expect(overview.runs).toEqual([]);
+    expect(overview.lastRun).toBeNull();
+    expect(await backupProblemOf(db, company.admin, hoursAfter(NOW, 47), SERVER_ID)).toBeNull();
+  });
+
+  test('on settings that are this server’s already it changes nothing', async () => {
+    const company = await newBackupCompany(db);
+    await runAs(db, company.admin, saveBackupSettings, {
+      ...dailySchedule,
+      installationId: SERVER_ID,
+    });
+    const backup = await insertFinishedBackup(db, company.companyId, NOW);
+
+    const result = await runAs(db, company.admin, adoptBackupInstallation, {
+      installationId: SERVER_ID,
+      presentFileNames: [],
+    });
+
+    expect(result).toEqual({ runsNotOnThisServer: 0, runsInterrupted: 0 });
+    expect((await runRowOf(backup.id))!.deletedAt).toBeNull();
+    expect(await eventsOf(db, company.companyId, 'backup.installation_adopted')).toEqual([]);
+  });
+
+  test('only an Administrador: a Gestor gets not_found and nothing changes', async () => {
+    const company = await restoredCompany();
+
+    const attempt = runAs(db, company.manager, adoptBackupInstallation, {
+      installationId: SERVER_ID,
+      presentFileNames: [],
+    });
+
+    expect(await refusalOf(attempt)).toEqual({ code: 'not_found', status: 404 });
+    expect((await settingsRowOf(company.companyId))!.installationId).toBe(OTHER_SERVER_ID);
   });
 });

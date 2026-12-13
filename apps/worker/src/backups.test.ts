@@ -21,10 +21,17 @@ import { asc, eq } from 'drizzle-orm';
 import type { Db } from '@rr/db';
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { BackupError } from '@rr/api/src/backups/backup-error.js';
+import {
+  ensureInstallationId,
+  INSTALLATION_ID_FILE,
+  readInstallationId,
+} from '@rr/api/src/backups/installation-id.js';
 import type { DumpRunner } from '@rr/api/src/backups/dump.js';
 import type { BackupDestinationClient } from '@rr/api/src/backups/destinations.js';
 import { claimBackupRun } from '@rr/api/src/commands/backup-runs.js';
 import {
+  adoptBackupInstallation,
+  backupProblemOf,
   deleteBackup,
   requestBackupRun,
   saveBackupDestination,
@@ -33,6 +40,7 @@ import {
 import {
   dailySchedule,
   newBackupCompany,
+  OTHER_SERVER_ID,
   runAs,
   s3Settings,
   type BackupCompany,
@@ -228,9 +236,10 @@ async function copies() {
   return t.db.select().from(backupCopies);
 }
 
+/** The backup files and partials in the folder; its id (`.installation-id`) is no backup. */
 async function filesInBackupsFolder(): Promise<string[]> {
   try {
-    return (await readdir(backups.path)).sort();
+    return (await readdir(backups.path)).filter((name) => name !== INSTALLATION_ID_FILE).sort();
   } catch {
     return [];
   }
@@ -471,6 +480,7 @@ describe('a worker that stops', () => {
       claimBackupRun,
       {
         companyId: company.companyId,
+        installationId: await ensureInstallationId(backups.path),
         scheduledSlotAt: TODAYS_SLOT,
         leaseUntil: new Date(TODAYS_SLOT.getTime() + 10 * MINUTE),
       },
@@ -497,6 +507,7 @@ describe('a worker that stops', () => {
       claimBackupRun,
       {
         companyId: company.companyId,
+        installationId: await ensureInstallationId(backups.path),
         scheduledSlotAt: TODAYS_SLOT,
         leaseUntil: new Date(TODAYS_SLOT.getTime() + 10 * MINUTE),
       },
@@ -756,5 +767,112 @@ describe('the files kept on the server', () => {
     await pass();
 
     expect(await filesInBackupsFolder()).toEqual([]);
+  });
+});
+
+describe('a database restored or copied from another server (ruling R21)', () => {
+  /** A backup of the server the database was copied from, started 20 minutes ago. */
+  async function otherServersRun(
+    fields: Partial<typeof backupRuns.$inferInsert> & { status: 'succeeded' | 'running' },
+  ) {
+    const startedAt = new Date(clock.getTime() - 20 * MINUTE);
+    const [run] = await t.db
+      .insert(backupRuns)
+      .values({
+        companyId: company.companyId,
+        trigger: 'schedule',
+        startedAt,
+        includesDatabase: true,
+        includesFiles: true,
+        publicKey,
+        createdAt: startedAt,
+        updatedAt: startedAt,
+        ...fields,
+      })
+      .returning();
+    return run!;
+  }
+
+  async function runRow(id: string) {
+    const [row] = await t.db.select().from(backupRuns).where(eq(backupRuns.id, id));
+    return row!;
+  }
+
+  test('the first pass gives the backups folder its id, and the first backup records it', async () => {
+    await saveSettings();
+
+    await pass({}, true);
+
+    const folderId = await readInstallationId(backups.path);
+    expect(folderId).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+    const [settings] = await t.db.select().from(companyBackupSettings);
+    expect(settings!.installationId).toBe(folderId);
+    expect(await runs()).toEqual([expect.objectContaining({ status: 'succeeded' })]);
+  });
+
+  test('settings of another server: nothing is made or copied, until backups are turned on here', async () => {
+    // As a restore leaves it: the other server's settings, a destination, a backup it made
+    // (its file is there, not here), one it was making, and this server's own folder.
+    await saveSettings();
+    const destinationId = await addS3Destination();
+    const ownId = await ensureInstallationId(backups.path);
+    await t.db
+      .update(companyBackupSettings)
+      .set({ installationId: OTHER_SERVER_ID })
+      .where(eq(companyBackupSettings.companyId, company.companyId));
+    const yesterday = new Date(clock.getTime() - 24 * 60 * MINUTE);
+    const madeThere = await otherServersRun({
+      status: 'succeeded',
+      finishedAt: yesterday,
+      fileName: 'axion-flow-backup-2026-12-12-0230.tar',
+      sizeBytes: 4096,
+      sha256: 'ab'.repeat(32),
+    });
+    await t.db.insert(backupCopies).values({
+      runId: madeThere.id,
+      destinationId,
+      status: 'pending',
+      attemptCount: 0,
+      nextAttemptAt: clock,
+    });
+    const beingMadeThere = await otherServersRun({
+      status: 'running',
+      leaseUntil: new Date(clock.getTime() - 10 * MINUTE),
+    });
+
+    await pass({}, true);
+    await pass();
+
+    expect(dumpCalls).toBe(0);
+    expect(uploads).toEqual([]);
+    expect(await filesInBackupsFolder()).toEqual([]);
+    // Its lease ran out: ended, but quietly, since it was the other server's backup.
+    expect((await runRow(beingMadeThere.id)).status).toBe('failed');
+    expect(alerts).toEqual([]);
+    expect(await backupProblemOf(t.db, company.admin, clock, ownId)).toBe('restored_copy');
+
+    const presentFileNames = await filesInBackupsFolder();
+    await runAs(
+      t.db,
+      company.admin,
+      adoptBackupInstallation,
+      { installationId: ownId, presentFileNames },
+      clock,
+    );
+    await pass();
+
+    expect((await runRow(madeThere.id)).deleteReason).toBe('not_on_this_server');
+    expect(uploads).toEqual([{ fileName: TODAYS_FILE, destinationId }]);
+    expect(await filesInBackupsFolder()).toEqual([TODAYS_FILE]);
+    expect(await backupProblemOf(t.db, company.admin, clock, ownId)).toBeNull();
+  });
+
+  test('a backups folder whose id file holds no id stops the pass: nothing is made', async () => {
+    await saveSettings();
+    await writeFile(join(backups.path, INSTALLATION_ID_FILE), 'copied by hand\n');
+
+    await expect(pass({}, true)).rejects.toThrow(INSTALLATION_ID_FILE);
+
+    expect(dumpCalls).toBe(0);
   });
 });

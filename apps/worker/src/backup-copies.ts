@@ -35,8 +35,15 @@ const COPIES_PER_PASS = 20;
 
 type CopyKey = { runId: string; destinationId: string };
 
-/** Makes one attempt at each of the company's copies that is due. */
-export async function copyDueBackups(work: BackupWork, companyId: string): Promise<void> {
+/**
+ * Makes one attempt at each of the company's copies that is due. `installationId`: this server's
+ * backups folder's (a restored copy's settings name another, and copy nothing: ruling R21).
+ */
+export async function copyDueBackups(
+  work: BackupWork,
+  companyId: string,
+  installationId: string,
+): Promise<void> {
   const due = await work.db
     .select({ runId: backupCopies.runId, destinationId: backupCopies.destinationId })
     .from(backupCopies)
@@ -54,13 +61,19 @@ export async function copyDueBackups(work: BackupWork, companyId: string): Promi
     .limit(COPIES_PER_PASS);
   for (const copy of due) {
     if (work.signal.aborted) return;
-    await attemptCopy(work, companyId, copy);
+    await attemptCopy(work, companyId, copy, installationId);
   }
 }
 
-async function attemptCopy(work: BackupWork, companyId: string, key: CopyKey): Promise<void> {
+async function attemptCopy(
+  work: BackupWork,
+  companyId: string,
+  key: CopyKey,
+  installationId: string,
+): Promise<void> {
   const held = await runAsSystem(work, companyId, claimBackupCopy, {
     ...key,
+    installationId,
     holdUntil: new Date(work.now().getTime() + COPY_HOLD_MS),
   });
   if (!held) return;

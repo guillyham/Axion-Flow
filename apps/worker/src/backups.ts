@@ -10,6 +10,12 @@
 //   5. keeps only the newest Manter backups;
 // and then removes the files of deleted backups (Excluir, or step 5).
 //
+// Before all that, the pass makes sure the backups folder has its id (`.installation-id`, ruling
+// R21). Settings that record another server's id are a database restored or copied here: for
+// them the pass only ends expired backups, quietly (no alert: those were the other server's), and
+// starts, copies and prunes nothing, so a copy never writes into the first server's destinations,
+// until an administrator presses "Ativar backups neste servidor".
+//
 // One backup at a time across every worker (the claim's locks and the unique index), so a backup
 // never competes with another for the small server. The work is streams and child processes
 // throughout, so the worker's other loops keep their turns while a backup runs.
@@ -19,6 +25,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { backupRuns, companies, companyBackupSettings } from '@rr/db';
 import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { removePartialFiles } from '@rr/api/src/backups/backup-file.js';
+import { ensureInstallationId } from '@rr/api/src/backups/installation-id.js';
+import { isRestoredCopy } from '@rr/api/src/commands/backup-overview.js';
 import {
   claimBackupRun,
   failExpiredBackupRuns,
@@ -60,6 +68,8 @@ export async function runBackups(options: BackupLoopOptions): Promise<void> {
 
 type CompanySchedule = {
   companyId: string;
+  /** The server the settings run on; null until recorded (backup-runs.ts, `claimBackupRun`). */
+  installationId: string | null;
   timeZone: string;
   scheduleWeekDays: (typeof companyBackupSettings.$inferSelect)['scheduleWeekDays'];
   scheduleTimeOfDay: string;
@@ -72,17 +82,27 @@ export async function runBackupPass(
   state: { isFirstPass: boolean },
 ): Promise<void> {
   const work = backupWorkOf(options);
+  const installationId = await ensureInstallationId(work.config.backupsDir);
   const schedules = await companySchedules(work);
   let hasExpired = false;
   for (const schedule of schedules) {
-    if (await failExpiredRuns(work, schedule.companyId)) hasExpired = true;
+    const isPaused = isRestoredCopy(schedule, installationId);
+    if (await failExpiredRuns(work, schedule.companyId, { alert: !isPaused })) hasExpired = true;
   }
   if (state.isFirstPass || hasExpired) await removePartialFilesWhenIdle(work);
 
   for (const schedule of schedules) {
     if (work.signal.aborted) return;
-    await backUpWhenDue(work, schedule);
-    await copyDueBackups(work, schedule.companyId);
+    if (isRestoredCopy(schedule, installationId)) {
+      if (state.isFirstPass) {
+        work.logger.warn('backups paused: the database came from another server', {
+          companyId: schedule.companyId,
+        });
+      }
+      continue;
+    }
+    await backUpWhenDue(work, schedule, installationId);
+    await copyDueBackups(work, schedule.companyId, installationId);
     await runAsSystem(work, schedule.companyId, pruneBackups, {
       companyId: schedule.companyId,
       keep: schedule.keepBackupCount,
@@ -95,6 +115,7 @@ async function companySchedules(work: BackupWork): Promise<CompanySchedule[]> {
   return work.db
     .select({
       companyId: companyBackupSettings.companyId,
+      installationId: companyBackupSettings.installationId,
       timeZone: companies.timezone,
       scheduleWeekDays: companyBackupSettings.scheduleWeekDays,
       scheduleTimeOfDay: companyBackupSettings.scheduleTimeOfDay,
@@ -105,12 +126,23 @@ async function companySchedules(work: BackupWork): Promise<CompanySchedule[]> {
     .orderBy(asc(companyBackupSettings.companyId));
 }
 
-/** Marks failed the company's backups whose worker stopped; true when there was one. */
-async function failExpiredRuns(work: BackupWork, companyId: string): Promise<boolean> {
+/**
+ * Marks failed the company's backups whose worker stopped; true when there was one. `alert`:
+ * false on a restored copy, where the backup was the other server's and nobody here failed.
+ */
+async function failExpiredRuns(
+  work: BackupWork,
+  companyId: string,
+  options: { alert: boolean },
+): Promise<boolean> {
   // One instant for both: the lease compared with it is the moment the failure records.
   const now = work.now();
   const expired = await runAsSystem(work, companyId, failExpiredBackupRuns, { now }, now);
   for (const run of expired) {
+    if (!options.alert) {
+      work.logger.info('a backup of the server this database came from ended', { runId: run.id });
+      continue;
+    }
     work.logger.error('backup interrupted: its worker stopped', { runId: run.id });
     await alertQuietly(work, companyId, { kind: 'run_failed', run });
   }
@@ -139,7 +171,11 @@ async function removePartialFilesWhenIdle(work: BackupWork): Promise<void> {
 }
 
 /** Claims the company's next backup, if one is due, and makes it. */
-async function backUpWhenDue(work: BackupWork, schedule: CompanySchedule): Promise<void> {
+async function backUpWhenDue(
+  work: BackupWork,
+  schedule: CompanySchedule,
+  installationId: string,
+): Promise<void> {
   const now = work.now();
   const slot = latestScheduledSlot(
     schedule.scheduleWeekDays,
@@ -153,6 +189,7 @@ async function backUpWhenDue(work: BackupWork, schedule: CompanySchedule): Promi
     claimBackupRun,
     {
       companyId: schedule.companyId,
+      installationId,
       ...(slot === null ? {} : { scheduledSlotAt: slot }),
       leaseUntil: new Date(now.getTime() + BACKUP_LEASE_MS),
     },

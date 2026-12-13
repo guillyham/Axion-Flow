@@ -2,16 +2,18 @@
 // upgrade"): it asks for a backup as Fazer backup agora does, waits for the worker to make it, and
 // says how it went in its exit code: 0 made, 1 failed, 2 backups not set up yet.
 import { Readable } from 'node:stream';
-import { backupRuns, companies } from '@rr/db';
+import { backupRuns, companies, companyBackupSettings } from '@rr/db';
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
 import { newId } from '@rr/shared';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { BackupError } from '@rr/api/src/backups/backup-error.js';
+import { ensureInstallationId } from '@rr/api/src/backups/installation-id.js';
 import type { DumpRunner } from '@rr/api/src/backups/dump.js';
 import { saveBackupSettings } from '@rr/api/src/commands/backups.js';
 import {
   dailySchedule,
   newBackupCompany,
+  OTHER_SERVER_ID,
   runAs,
   type BackupCompany,
 } from '@rr/api/src/test/backup-fixtures.js';
@@ -34,6 +36,8 @@ beforeEach(async () => {
 afterEach(async () => {
   await t.close();
 });
+
+const print = (line: string) => printed.push(line);
 
 const goodDump: DumpRunner = () => Readable.from([Buffer.from('PGDMP')]);
 const failingDump: DumpRunner = () =>
@@ -64,7 +68,7 @@ async function backupNowWithWorker(dump: DumpRunner) {
     pollMs: 5,
   });
   try {
-    return await backupNow({ db: t.db, pollMs: 5, print: (line) => printed.push(line) });
+    return await backupNow({ db: t.db, backupsDir: backups.path, pollMs: 5, print });
   } finally {
     stop.abort();
     await worker;
@@ -92,7 +96,7 @@ test('a failed backup exits 1 and prints its code', async () => {
 });
 
 test('without a saved key backups are not set up: exit 2, and nothing is asked for', async () => {
-  const exitCode = await backupNow({ db: t.db, pollMs: 5, print: (line) => printed.push(line) });
+  const exitCode = await backupNow({ db: t.db, backupsDir: backups.path, pollMs: 5, print });
 
   expect(exitCode).toBe(2);
   expect(printed.join('\n')).toContain('Configurações › Backup');
@@ -104,9 +108,10 @@ test('a worker that never finishes it gives up after the time allowed: exit 1', 
 
   const exitCode = await backupNow({
     db: t.db,
+    backupsDir: backups.path,
     pollMs: 5,
     timeoutMs: 50,
-    print: (line) => printed.push(line),
+    print,
   });
 
   expect(exitCode).toBe(1);
@@ -118,8 +123,20 @@ test('a database with a second company refuses: exit 1 with multiple_companies',
   await saveKey();
   await t.db.insert(companies).values({ id: newId(), name: 'Outra empresa', timezone: 'UTC' });
 
-  const exitCode = await backupNow({ db: t.db, pollMs: 5, print: (line) => printed.push(line) });
+  const exitCode = await backupNow({ db: t.db, backupsDir: backups.path, pollMs: 5, print });
 
   expect(exitCode).toBe(1);
   expect(printed.join('\n')).toContain('multiple_companies');
+});
+
+test('a database restored from another server has its backups paused: exit 2, nothing asked for', async () => {
+  await saveKey();
+  await ensureInstallationId(backups.path);
+  await t.db.update(companyBackupSettings).set({ installationId: OTHER_SERVER_ID });
+
+  const exitCode = await backupNow({ db: t.db, backupsDir: backups.path, pollMs: 5, print });
+
+  expect(exitCode).toBe(2);
+  expect(printed.join('\n')).toContain('Ativar backups neste servidor');
+  expect(await t.db.select().from(backupRuns)).toEqual([]);
 });

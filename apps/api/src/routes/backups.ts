@@ -11,15 +11,18 @@
 // - `POST /company/backups/runs`: Fazer backup agora (202, the run is made by the worker).
 // - `GET /company/backups/runs/:id/download`: Baixar, streamed from RR_BACKUPS_DIR.
 // - `DELETE /company/backups/runs/:id`: Excluir (the worker removes the file).
+// - `POST /company/backups/installation`: Ativar backups neste servidor, on a database restored or
+//   copied from another server (ruling R21): the backups folder's id and its files are read here.
 // Administrators only (`canManageBackups`): everyone else gets 404, before their body is read.
 // Every route also needs a browser session (`requiresBrowserSession`), as imports and API tokens
 // do: a leaked API token or bot credential must not be able to swap the encryption key, redirect
 // the copies to another destination or download the dumps.
 import { createReadStream } from 'node:fs';
-import { lstat, statfs } from 'node:fs/promises';
+import { lstat, readdir, statfs } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { backupDestinations, backupRuns, canManageBackups } from '@rr/db';
 import {
+  adoptBackupInstallationResponse,
   AppError,
   backupDestinationResponse,
   backupOverviewResponse,
@@ -46,9 +49,11 @@ import {
   clientForSettings,
   type DestinationClientSettings as ClientSettings,
 } from '../backups/destinations.js';
+import { readInstallationId } from '../backups/installation-id.js';
 import { executeCommand } from '../commands/bus.js';
 import type { BackupDestinationRow } from '../commands/backup-overview.js';
 import {
+  adoptBackupInstallation,
   deleteBackup,
   readBackupOverview,
   recordBackupDownload,
@@ -95,6 +100,16 @@ async function serverSpaceOf(
     return { usedBytes, freeBytes: Number(space.bavail) * Number(space.bsize) };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+/** The backup files in the folder, by name; none when the folder is not there (yet). */
+async function backupFilesIn(backupsDir: string): Promise<string[]> {
+  try {
+    return (await readdir(backupsDir)).filter((name) => name.endsWith('.tar'));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw error;
   }
 }
@@ -225,7 +240,8 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
     },
     async (request) => {
       const actor = requireActor(request);
-      const overview = await readBackupOverview(db, actor.companyId);
+      const installationId = await readInstallationId(config.backupsDir);
+      const overview = await readBackupOverview(db, actor.companyId, installationId);
       const serverSpace = await serverSpaceOf(
         config.backupsDir,
         overview.runs.map((run) => run.sizeBytes),
@@ -245,12 +261,10 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
     },
     async (request) => {
       const actor = requireActor(request);
-      const { result } = await executeCommand(
-        db,
-        { actor, now: now() },
-        saveBackupSettings,
-        request.body,
-      );
+      const { result } = await executeCommand(db, { actor, now: now() }, saveBackupSettings, {
+        ...request.body,
+        installationId: await readInstallationId(config.backupsDir),
+      });
       return result;
     },
   );
@@ -360,13 +374,37 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
     {
       config: browserOnly,
       schema: {
-        response: { 202: backupRunResponse, ...readErrors, 422: errorResponse },
+        response: { 202: backupRunResponse, ...readErrors, 409: errorResponse, 422: errorResponse },
       },
     },
     async (request, reply) => {
       const actor = requireActor(request);
-      const { result } = await executeCommand(db, { actor, now: now() }, requestBackupRun, {});
+      const { result } = await executeCommand(db, { actor, now: now() }, requestBackupRun, {
+        installationId: await readInstallationId(config.backupsDir),
+      });
       return reply.code(202).send(result);
+    },
+  );
+
+  app.post(
+    '/company/backups/installation',
+    {
+      config: browserOnly,
+      schema: {
+        response: { 200: adoptBackupInstallationResponse, ...readErrors, 409: errorResponse },
+      },
+    },
+    async (request) => {
+      const actor = requireActor(request);
+      const installationId = await readInstallationId(config.backupsDir);
+      if (installationId === null) {
+        throw new AppError('conflict', 409, undefined, 'The worker has not started here yet');
+      }
+      const { result } = await executeCommand(db, { actor, now: now() }, adoptBackupInstallation, {
+        installationId,
+        presentFileNames: await backupFilesIn(config.backupsDir),
+      });
+      return result;
     },
   );
 
@@ -408,11 +446,15 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
       if (!info?.isFile()) throw new AppError('not_found', 404);
 
       await executeCommand(db, { actor, now: now() }, recordBackupDownload, { id: run.id });
-      return reply
-        .header('Content-Type', 'application/x-tar')
-        .header('Content-Disposition', `attachment; filename="${fileName}"`)
-        .header('Content-Length', info.size)
-        .send(createReadStream(path));
+      return (
+        reply
+          .header('Content-Type', 'application/x-tar')
+          .header('Content-Disposition', `attachment; filename="${fileName}"`)
+          // The whole company's data: no browser or proxy keeps a copy.
+          .header('Cache-Control', 'no-store')
+          .header('Content-Length', info.size)
+          .send(createReadStream(path))
+      );
     },
   );
 

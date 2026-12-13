@@ -34,8 +34,12 @@ export type BackupRunStatus = (typeof backupRunStatuses)[number];
 export const backupCopyStatuses = ['pending', 'succeeded', 'failed'] as const;
 export type BackupCopyStatus = (typeof backupCopyStatuses)[number];
 
-/** Why a backup's file was removed from the server: Excluir, or keeping only the newest ones. */
-export const backupDeleteReasons = ['by_hand', 'retention'] as const;
+/**
+ * Why a backup no longer counts as on this server: Excluir, keeping only the newest ones, or
+ * `not_on_this_server`: the database was restored or copied from another server, and "Ativar
+ * backups neste servidor" found no file of this backup here (it is the other server's).
+ */
+export const backupDeleteReasons = ['by_hand', 'retention', 'not_on_this_server'] as const;
 export type BackupDeleteReason = (typeof backupDeleteReasons)[number];
 
 /**
@@ -89,9 +93,11 @@ export type BackupErrorCode = (typeof backupErrorCodes)[number];
 /**
  * What the top bar's "!" tells an administrator (backups design, "Alerts"): backups are not set
  * up (no key, or switched off), the last good one is older than the schedule allows, or the last
- * backup or one of its copies failed.
+ * backup or one of its copies failed. `restored_copy` (ruling R21): the database was restored or
+ * copied from another server, so backups are paused until an administrator turns them on here,
+ * since they would go to the other server's destinations.
  */
-export const backupProblems = ['not_configured', 'overdue', 'failed'] as const;
+export const backupProblems = ['not_configured', 'overdue', 'failed', 'restored_copy'] as const;
 export type BackupProblem = (typeof backupProblems)[number];
 
 export const BACKUP_KEEP_COUNT_MIN = 1;
@@ -345,9 +351,11 @@ export type BackupRunResponse = z.infer<typeof backupRunResponse>;
 /**
  * Configurações › Backup in one answer. `runs`: the backups kept on this server, newest first.
  * `lastRun`: the newest backup whatever its outcome. `serverSpace`: the backup volume, null when
- * it cannot be read.
+ * it cannot be read. `isRestoredCopy`: the settings were made on another server (ruling R21), so
+ * nothing runs or is copied until "Ativar backups neste servidor".
  */
 export const backupOverviewResponse = z.object({
+  isRestoredCopy: z.boolean(),
   settings: backupSettingsResponse,
   destinations: z.array(backupDestinationResponse),
   runs: z.array(backupRunResponse),
@@ -355,3 +363,10 @@ export const backupOverviewResponse = z.object({
   serverSpace: z.object({ usedBytes: z.number().int(), freeBytes: z.number().int() }).nullable(),
 });
 export type BackupOverview = z.infer<typeof backupOverviewResponse>;
+
+/** What "Ativar backups neste servidor" did: the backups it took off the list, and ended. */
+export const adoptBackupInstallationResponse = z.object({
+  runsNotOnThisServer: z.number().int(),
+  runsInterrupted: z.number().int(),
+});
+export type AdoptBackupInstallationResponse = z.infer<typeof adoptBackupInstallationResponse>;

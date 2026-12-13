@@ -54,6 +54,7 @@ import type { OpenApiDocument } from './api-wiki/openApi.js';
 import type { DescriptionEditResponse } from '@rr/shared';
 import type { ActivityLogQuery, ActivityLogResponse, BackupProblem } from '@rr/shared';
 import type {
+  AdoptBackupInstallationResponse,
   BackupDestinationResponse,
   BackupOverview,
   BackupRunResponse,
@@ -1310,6 +1311,9 @@ export const api = {
   /** Excluir: the file leaves this server only; copies at the destinations stay. */
   deleteBackupRun: (id: string) =>
     request<void>('DELETE', `/company/backups/runs/${encodeURIComponent(id)}`),
+  /** Ativar backups neste servidor, on a database restored or copied from another server. */
+  adoptBackupInstallation: () =>
+    request<AdoptBackupInstallationResponse>('POST', '/company/backups/installation'),
   // Configurações › Importar (administrators only; 404 for everyone else).
   /** The company's import going now, or its last one since the server started. */
   currentImport: () => request<CurrentImportResponse>('GET', '/company/imports'),

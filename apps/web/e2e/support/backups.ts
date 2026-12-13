@@ -4,16 +4,23 @@
 // and finished as the system, with a real file of known bytes in the e2e backups folder for Baixar.
 //
 // It also sets backups up in the other seeded companies, so their administrators see no backup
-// "!" in the top bar and every other spec's top bar stays as it was.
+// "!" in the top bar and every other spec's top bar stays as it was; and one company's settings
+// are recorded for another server, as a restored database's are (ruling R21).
+//
+// The e2e backups folder gets its id (`.installation-id`) here, as the worker's first pass would
+// make it.
 import { createHash, randomBytes } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { ensureInstallationId } from '@rr/api/src/backups/installation-id.js';
 import { executeCommand } from '@rr/api/src/commands/bus.js';
 import { claimBackupRun, finishBackupRun } from '@rr/api/src/commands/backup-runs.js';
 import { requestBackupRun, saveBackupSettings } from '@rr/api/src/commands/backups.js';
 import { systemActor } from '@rr/api/src/commands/companies.js';
 import { actorFor, type TestUser } from '@rr/api/src/test/helpers.js';
-import type { Db } from '@rr/db';
+import { companyBackupSettings, type Db } from '@rr/db';
+import { newId } from '@rr/shared';
+import { eq } from 'drizzle-orm';
 import { generateX25519Identity, identityToRecipient } from 'age-encryption';
 
 export type BackupsSeed = {
@@ -23,6 +30,8 @@ export type BackupsSeed = {
   /** The finished backup's file, in the e2e backups folder. */
   fileName: string;
   sha256: string;
+  /** The administrator of a company whose settings were made on another server (restored). */
+  restoredAdmin: { username: string; password: string; name: string };
 };
 
 const EVERY_DAY = [
@@ -61,8 +70,11 @@ export async function seedBackupCompany(
   db: Db,
   backupsDir: string,
   company: { admin: TestUser; member: TestUser },
+  restored: { admin: TestUser },
 ): Promise<BackupsSeed> {
   const { admin, member } = company;
+  const installationId = await ensureInstallationId(backupsDir);
+  await seedRestoredCompany(db, restored.admin);
   const asAdmin = { actor: actorFor(admin), now: new Date() };
   await executeCommand(db, asAdmin, saveBackupSettings, {
     isEnabled: false,
@@ -78,6 +90,7 @@ export async function seedBackupCompany(
   const asSystem = { actor: systemActor(admin.companyId), now: new Date() };
   const { result: started } = await executeCommand(db, asSystem, claimBackupRun, {
     companyId: admin.companyId,
+    installationId,
     leaseUntil: new Date(Date.now() + 10 * 60_000),
   });
   if (!started) throw new Error('e2e: the seeded backup could not be claimed');
@@ -97,5 +110,19 @@ export async function seedBackupCompany(
     member: { username: member.username, password: member.password, name: member.name },
     fileName,
     sha256,
+    restoredAdmin: {
+      username: restored.admin.username,
+      password: restored.admin.password,
+      name: restored.admin.name,
+    },
   };
+}
+
+/** Backups switched on in `admin`'s company, recorded for another server: a restored database. */
+async function seedRestoredCompany(db: Db, admin: TestUser): Promise<void> {
+  await switchBackupsOn(db, admin);
+  await db
+    .update(companyBackupSettings)
+    .set({ installationId: newId() })
+    .where(eq(companyBackupSettings.companyId, admin.companyId));
 }

@@ -83,6 +83,7 @@ export const ACTIVITY_LOG_ACTIONS = {
     'backup.requested',
     'backup.deleted',
     'backup.downloaded',
+    'backup.installation_adopted',
   ],
   integrationsChanged: [
     'webhook.created',

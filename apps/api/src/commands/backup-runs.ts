@@ -41,6 +41,7 @@ import { defineCommand, type CommandContext, type Emit } from './bus.js';
 const INTERRUPTED_MESSAGE = 'The worker stopped during the backup and its lease ran out';
 const KEY_REMOVED_MESSAGE = 'The encryption key was removed before the backup started';
 const BACKUP_DELETED_MESSAGE = 'The backup was deleted before it was copied';
+const OTHER_SERVER_MESSAGE = 'The server this database was copied from was making this backup';
 
 /** A worker's mistake in what it asked: the house's `validation` answer, naming the field. */
 function invalidInput(path: string, message: string): AppError {
@@ -182,6 +183,8 @@ export const claimBackupRun = defineCommand({
   name: 'backups.claim_run',
   input: z.strictObject({
     companyId: idInput,
+    /** This server's backups folder's id (installation-id.ts). */
+    installationId: idInput,
     scheduledSlotAt: z.date().optional(),
     leaseUntil: z.date(),
   }),
@@ -196,6 +199,7 @@ export const claimBackupRun = defineCommand({
       .where(eq(companyBackupSettings.companyId, input.companyId))
       .for('update', { skipLocked: true });
     if (!settings || settings.publicKey === null) return null;
+    if (!(await isThisServers(tx, settings, input.installationId))) return null;
     const { publicKey } = settings;
     if (await hasRunningBackup(tx, input.companyId)) return null;
 
@@ -221,6 +225,26 @@ export const claimBackupRun = defineCommand({
     return started;
   },
 });
+
+/**
+ * Whether the settings run on this server (ruling R21). Settings that record none yet (saved
+ * before the worker made its folder's id) are this server's from now on: the id is recorded,
+ * before any backup starts, so every dump carries it. Settings that record another server's are a
+ * database restored or copied here: nothing starts and nothing is copied until "Ativar backups
+ * neste servidor" (`adoptBackupInstallation`). `updated_at` stays, as for the slot.
+ */
+async function isThisServers(
+  tx: Tx,
+  settings: BackupSettingsRow,
+  installationId: string,
+): Promise<boolean> {
+  if (settings.installationId !== null) return settings.installationId === installationId;
+  await tx
+    .update(companyBackupSettings)
+    .set({ installationId, updatedAt: settings.updatedAt })
+    .where(eq(companyBackupSettings.companyId, settings.companyId));
+  return true;
+}
 
 /** One waiting copy of the new backup for each destination switched on. */
 async function queueCopies(tx: Tx, ctx: CommandContext, run: BackupRunRow): Promise<void> {
@@ -396,17 +420,30 @@ export const renewBackupRunLease = defineCommand({
  * So while an attempt is in flight, `next_attempt_at` is this hold (hours ahead), not when a next
  * attempt is planned: a screen must not show a pending copy's future `nextAttemptAt` as "next
  * attempt at" (the copy responses leave it out today).
- * Null when it is not due, not waiting, its backup was deleted, or another worker holds its lock.
- * The attempt itself is recorded by `finishBackupCopy`. No event: bookkeeping, as the lease.
+ * Null when it is not due, not waiting, its backup was deleted, another worker holds its lock, or
+ * the settings are another server's (a restored copy). The attempt itself is recorded by
+ * `finishBackupCopy`. No event: bookkeeping, as the lease.
  */
 export const claimBackupCopy = defineCommand({
   name: 'backups.claim_copy',
-  input: z.strictObject({ runId: idInput, destinationId: idInput, holdUntil: z.date() }),
+  input: z.strictObject({
+    runId: idInput,
+    destinationId: idInput,
+    /** This server's backups folder's id: a restored copy never copies (ruling R21). */
+    installationId: idInput,
+    holdUntil: z.date(),
+  }),
   async run(tx, ctx, input): Promise<BackupCopyRow | null> {
     refuseUnlessSystem(ctx.actor);
     if (input.holdUntil <= ctx.now) {
       throw invalidInput('holdUntil', 'A hold that has already ended');
     }
+    const [settings] = await tx
+      .select({ installationId: companyBackupSettings.installationId })
+      .from(companyBackupSettings)
+      .where(eq(companyBackupSettings.companyId, ctx.actor.companyId));
+    const recorded = settings?.installationId ?? null;
+    if (recorded !== null && recorded !== input.installationId) return null;
     const [run] = await tx
       .select({ id: backupRuns.id, deletedAt: backupRuns.deletedAt })
       .from(backupRuns)
@@ -651,4 +688,65 @@ export async function giveUpWaitingCopies(
       },
     });
   }
+}
+
+/**
+ * For "Ativar backups neste servidor" (`adoptBackupInstallation`, ruling R21), with the settings
+ * row locked: ends the backups the server this database was copied from was making or about to
+ * make (`interrupted`, one `backup.failed` each; the worker sends no alert, nobody here failed),
+ * then takes off the list every backup whose file is not among `presentFileNames`, this server's
+ * backups folder (`not_on_this_server`, one `backup.deleted` for each with a file, its waiting
+ * copies given up). Their files are the other server's, and so are their failures: they are no
+ * longer listed, counted in the space or read by the "!".
+ */
+export async function endOtherServersBackups(
+  tx: Tx,
+  ctx: CommandContext,
+  emit: Emit,
+  companyId: string,
+  presentFileNames: readonly string[],
+): Promise<{ runsNotOnThisServer: number; runsInterrupted: number }> {
+  const listed = await tx
+    .select()
+    .from(backupRuns)
+    .where(and(eq(backupRuns.companyId, companyId), isNull(backupRuns.deletedAt)))
+    .orderBy(asc(backupRuns.createdAt), asc(backupRuns.id))
+    .for('update');
+  const present = new Set(presentFileNames);
+  let runsInterrupted = 0;
+  let runsNotOnThisServer = 0;
+  for (const run of listed) {
+    if (run.status === 'queued' || run.status === 'running') {
+      await markFailed(tx, ctx, run, 'interrupted', OTHER_SERVER_MESSAGE);
+      emit({
+        type: 'backup.failed',
+        entityType: 'backup',
+        entityId: run.id,
+        payload: { errorCode: 'interrupted', errorMessage: OTHER_SERVER_MESSAGE },
+      });
+      runsInterrupted += 1;
+    }
+    if (run.fileName !== null && present.has(run.fileName)) continue;
+
+    await tx
+      .update(backupRuns)
+      .set({
+        deletedAt: ctx.now,
+        deletedById: ctx.actor.userId,
+        deleteReason: 'not_on_this_server',
+        updatedAt: ctx.now,
+      })
+      .where(eq(backupRuns.id, run.id));
+    if (run.fileName !== null) {
+      emit({
+        type: 'backup.deleted',
+        entityType: 'backup',
+        entityId: run.id,
+        payload: { fileName: run.fileName, reason: 'not_on_this_server' },
+      });
+    }
+    await giveUpWaitingCopies(tx, ctx, emit, run.id);
+    runsNotOnThisServer += 1;
+  }
+  return { runsNotOnThisServer, runsInterrupted };
 }

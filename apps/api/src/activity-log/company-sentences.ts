@@ -1,7 +1,7 @@
 // What the activity log says about the company's lists (projects, clients, task types, tags and
 // the reasons a day is justified with), its settings and calendar, backups, integrations, custom
 // reports, and what the Runrun.it importer brought in.
-import type { EventPayload } from '@rr/shared';
+import type { BackupDeleteReason, EventPayload } from '@rr/shared';
 import {
   changedFields,
   dayText,
@@ -34,6 +34,7 @@ type CompanyTypes =
   | 'backup.requested'
   | 'backup.deleted'
   | 'backup.downloaded'
+  | 'backup.installation_adopted'
   | 'webhook.created'
   | 'webhook.updated'
   | 'api_token.created'
@@ -50,6 +51,13 @@ type CompanyTypes =
   | 'board.imported'
   | 'board.stage_imported'
   | 'task_type.imported';
+
+/** How the log says a backup left the list, by why it did. */
+const BACKUP_DELETED_KEYS = {
+  by_hand: 'backupDeleted',
+  retention: 'backupDeletedByRetention',
+  not_on_this_server: 'backupNotOnThisServer',
+} as const satisfies Record<BackupDeleteReason, string>;
 
 /** The keys of a list item's changes: renamed, an on/off field by its new value, or edited. */
 type ListItemKeys = {
@@ -185,11 +193,11 @@ export const companySentences: SentenceBuilders<CompanyTypes> = {
   'backup.requested': () => sentence('backupRequested'),
 
   'backup.deleted': ({ fileName, reason }) =>
-    sentence(reason === 'retention' ? 'backupDeletedByRetention' : 'backupDeleted', {
-      name: fileName,
-    }),
+    sentence(BACKUP_DELETED_KEYS[reason], { name: fileName }),
 
   'backup.downloaded': ({ fileName }) => sentence('backupDownloaded', { name: fileName }),
+
+  'backup.installation_adopted': () => sentence('backupInstallationAdopted'),
 
   'webhook.created': ({ after }) => sentence('webhookCreated', { name: after.name }),
 

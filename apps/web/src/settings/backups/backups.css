@@ -610,3 +610,42 @@ ul.backup-status__failure {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/*
+ * A database restored or copied from another server (RestoredCopyNotice.tsx): backups are paused
+ * until the administrator turns them on here. A bordered warning box, as Automações' warnings,
+ * so it reads in light mode too.
+ */
+.backup-paused {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-warning) 6%, transparent);
+}
+
+.backup-paused > .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-warning);
+}
+
+.backup-paused__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.backup-paused__title,
+.backup-paused__text {
+  margin: 0;
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+.backup-paused__title {
+  font-weight: var(--weight-semibold);
+}

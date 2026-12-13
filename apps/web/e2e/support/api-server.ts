@@ -320,7 +320,8 @@ async function main(): Promise<void> {
     const importCompany = await seedCompany(testDb.db, { name: 'Empresa da Importação' });
     await switchBackupsOn(testDb.db, importCompany.admin);
     const backupCompany = await seedCompany(testDb.db, { name: 'Empresa dos Backups' });
-    const backups = await seedBackupCompany(testDb.db, backupsDir, backupCompany);
+    const restoredCompany = await seedCompany(testDb.db, { name: 'Empresa Restaurada' });
+    const backups = await seedBackupCompany(testDb.db, backupsDir, backupCompany, restoredCompany);
     const importedSprint = await seedImportedSprint(testDb.db, admin, (method, url, payload) =>
       call(app, adminCookie, method, url, payload),
     );

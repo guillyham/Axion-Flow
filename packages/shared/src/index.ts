@@ -881,6 +881,7 @@ export type {
   TestEmailResponse,
 } from './schemas/email-settings.js';
 export {
+  adoptBackupInstallationResponse,
   AGE_PUBLIC_KEY_PATTERN,
   BACKUP_DESTINATION_NAME_MAX,
   BACKUP_ERROR_MESSAGE_MAX,
@@ -920,6 +921,7 @@ export {
   testBackupDestinationResponse,
 } from './schemas/backups.js';
 export type {
+  AdoptBackupInstallationResponse,
   BackupCopyResponse,
   BackupCopyStatus,
   BackupDeleteReason,

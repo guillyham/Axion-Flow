@@ -19,11 +19,13 @@ import {
 } from '@rr/db';
 import {
   AppError,
+  BACKUP_FILE_NAME_MAX,
   idInput,
   newId,
   saveBackupDestinationBody,
   saveBackupSettingsBody,
   type Actor,
+  type AdoptBackupInstallationResponse,
   type BackupDestinationResponse,
   type BackupRunResponse,
   type BackupSettingsResponse,
@@ -36,11 +38,16 @@ import {
   backupSettingsResponseOf,
   clockTimeOf,
   inWeekOrder,
+  isRestoredCopy,
   type BackupDestinationRow,
   type BackupRunRow,
   type BackupSettingsRow,
 } from './backup-overview.js';
-import { failQueuedRunsWithoutKey, giveUpWaitingCopies } from './backup-runs.js';
+import {
+  endOtherServersBackups,
+  failQueuedRunsWithoutKey,
+  giveUpWaitingCopies,
+} from './backup-runs.js';
 import { defineCommand } from './bus.js';
 
 // The routes (and /auth/me) read through these too; they live in backup-overview.ts.
@@ -103,15 +110,33 @@ function publicKeyEventValue(
 }
 
 /**
+ * The server the settings run on (ruling R21): the one recorded, else this one when this save
+ * switches backups on. Never another: on a restored copy only "Ativar backups neste servidor"
+ * moves them here, so saving the settings cannot quietly start backups to the first server's
+ * destinations.
+ */
+function serverOfSettings(
+  existing: BackupSettingsRow | undefined,
+  input: { isEnabled: boolean; installationId?: string | null | undefined },
+): string | null {
+  if (existing?.installationId != null) return existing.installationId;
+  return input.isEnabled ? (input.installationId ?? null) : null;
+}
+
+/**
  * Saves the company's backup settings (`saveBackupSettingsBody`). `publicKey` left out keeps the
  * saved one. Switched on with no key saved: `public_key_required` (422), since nothing could
  * encrypt the backups. Emits `backup.settings_saved` with the changed fields and whether the key
  * changed; saving the same again emits nothing. The worker's `last_scheduled_slot_at` is kept.
  * Removing the key fails the backups still waiting to start (`failQueuedRunsWithoutKey`).
+ * `installationId`: this server's, recorded by the first save that switches backups on.
  */
 export const saveBackupSettings = defineCommand({
   name: 'backups.save_settings',
-  input: saveBackupSettingsBody,
+  input: saveBackupSettingsBody.safeExtend({
+    /** This server's backups folder's id, as the route read it; null: not made yet. */
+    installationId: idInput.nullable().optional(),
+  }),
   async run(tx, ctx, input, io): Promise<BackupSettingsResponse> {
     await refuseUnlessAdministrator(tx, ctx.actor);
     const companyId = ctx.actor.companyId;
@@ -134,6 +159,7 @@ export const saveBackupSettings = defineCommand({
       includesFiles: input.includesFiles,
       publicKey: newKey,
       lastScheduledSlotAt: existing?.lastScheduledSlotAt ?? null,
+      installationId: serverOfSettings(existing, input),
       createdAt: existing?.createdAt ?? ctx.now,
       updatedAt: ctx.now,
     };
@@ -451,13 +477,14 @@ export const removeBackupDestination = defineCommand({
 /**
  * "Fazer backup agora": queues a backup with what the settings include, for the worker to make
  * next (backup-runs.ts, `claimBackupRun`). Works while the schedule is off, but not without a key
- * (`public_key_required`). While one waits or runs, gives that one back and emits nothing;
- * otherwise emits `backup.requested`.
+ * (`public_key_required`), nor on settings of another server (`backups_paused`, ruling R21: the
+ * worker would never make it). While one waits or runs, gives that one back and emits nothing;
+ * otherwise emits `backup.requested`. `installationId`: this server's, as the caller read it.
  */
 export const requestBackupRun = defineCommand({
   name: 'backups.request_run',
-  input: z.strictObject({}),
-  async run(tx, ctx, _input, io): Promise<BackupRunResponse> {
+  input: z.strictObject({ installationId: idInput.nullable().optional() }),
+  async run(tx, ctx, input, io): Promise<BackupRunResponse> {
     await refuseUnlessAdministrator(tx, ctx.actor);
     const companyId = ctx.actor.companyId;
     // The settings row orders two presses, and a press against the worker's claim.
@@ -467,6 +494,9 @@ export const requestBackupRun = defineCommand({
       .where(eq(companyBackupSettings.companyId, companyId))
       .for('update');
     if (!settings || settings.publicKey === null) throw new AppError('public_key_required', 422);
+    if (isRestoredCopy(settings, input.installationId ?? null)) {
+      throw new AppError('backups_paused', 409);
+    }
 
     const [pending] = await tx
       .select()
@@ -570,5 +600,59 @@ export const recordBackupDownload = defineCommand({
       payload: { fileName: run.fileName },
     });
     return run;
+  },
+});
+
+// ---------------------------------------------------------------------------------------------
+// Ativar backups neste servidor
+
+/** More files than Manter could ever keep, and then some. */
+const PRESENT_FILES_MAX = 10_000;
+
+/**
+ * "Ativar backups neste servidor" (ruling R21): the database was restored or copied from another
+ * server, whose id the settings record, so backups paused here. This records this server's id
+ * (`installationId`, the route read it), ends the other server's backups and takes off the list
+ * those whose file is not in this server's folder (`presentFileNames`, the route listed it: a
+ * command touches no files; `endOtherServersBackups`). The save time moves to now, so the "!"
+ * counts from here. The destinations stay as they are. Emits `backup.installation_adopted`.
+ * Settings that are this server's already change nothing and emit nothing; no settings:
+ * `not_found`.
+ */
+export const adoptBackupInstallation = defineCommand({
+  name: 'backups.adopt_installation',
+  input: z.strictObject({
+    installationId: idInput,
+    presentFileNames: z.array(z.string().min(1).max(BACKUP_FILE_NAME_MAX)).max(PRESENT_FILES_MAX),
+  }),
+  async run(tx, ctx, input, io): Promise<AdoptBackupInstallationResponse> {
+    await refuseUnlessAdministrator(tx, ctx.actor);
+    const companyId = ctx.actor.companyId;
+    const [settings] = await tx
+      .select()
+      .from(companyBackupSettings)
+      .where(eq(companyBackupSettings.companyId, companyId))
+      .for('update');
+    if (!settings) throw new AppError('not_found', 404);
+    if (settings.installationId === input.installationId) {
+      return { runsNotOnThisServer: 0, runsInterrupted: 0 };
+    }
+
+    const ended = await endOtherServersBackups(tx, ctx, io.emit, companyId, input.presentFileNames);
+    await tx
+      .update(companyBackupSettings)
+      .set({ installationId: input.installationId, updatedAt: ctx.now })
+      .where(eq(companyBackupSettings.companyId, companyId));
+    io.emit({
+      type: 'backup.installation_adopted',
+      entityType: 'company',
+      entityId: companyId,
+      payload: {
+        installationId: input.installationId,
+        previousInstallationId: settings.installationId,
+        ...ended,
+      },
+    });
+    return ended;
   },
 });

@@ -148,6 +148,7 @@ test('the foundation catalogue has a payload schema for every event type', () =>
       'backup.copy_failed',
       'backup.deleted',
       'backup.downloaded',
+      'backup.installation_adopted',
       'error_group.updated',
       'custom_report.created',
       'custom_report.updated',

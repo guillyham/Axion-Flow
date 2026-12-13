@@ -19,6 +19,13 @@ export const KEY_B = `age1${'2tvdw0s3jn'.repeat(5)}2tvdw0s3`;
 export const FINGERPRINT_A = `SHA256:${'A'.repeat(43)}`;
 export const FINGERPRINT_B = `SHA256:${'B'.repeat(43)}`;
 
+/**
+ * The id of this server's backups folder (`.installation-id`, ruling R21), and another server's:
+ * settings recorded with the other one are a database restored or copied here.
+ */
+export const SERVER_ID = newId();
+export const OTHER_SERVER_ID = newId();
+
 /** A test-only RR_SECRETS_KEY. */
 export const TEST_SECRETS_KEY = '0123456789abcdef'.repeat(4);
 
