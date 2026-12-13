@@ -658,6 +658,7 @@
       "custom_report_sql_refused": "Esta consulta não pode ser um relatório personalizado.",
       "password_required": "O servidor de e-mail mudou: digite a senha de novo para salvar.",
       "public_key_required": "Salve uma chave de criptografia antes: sem ela não há como fazer backups.",
+      "public_key_invalid": "Esta chave pública age não é válida: alguma letra está errada. Copie-a de novo, inteira.",
       "secret_required": "O destino mudou: digite a senha ou a chave de novo para salvar.",
       "destination_exists": "Já existe um destino deste tipo. Edite o que já existe.",
       "backups_paused": "Os backups estão pausados: o banco ou a pasta de backups veio de outro lugar. Ative-os em Configurações › Backup.",

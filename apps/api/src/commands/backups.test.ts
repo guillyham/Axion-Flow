@@ -19,6 +19,7 @@ import {
   FINGERPRINT_B,
   insertFinishedBackup,
   KEY_A,
+  KEY_A_MISTYPED,
   KEY_B,
   newBackupCompany,
   NOW,
@@ -138,6 +139,16 @@ describe('saving the backup settings', () => {
     const refusal = await refusalOf(runAs(db, company.admin, saveBackupSettings, withoutKey));
 
     expect(refusal).toEqual({ code: 'public_key_required', status: 422 });
+    expect(await settingsRowOf(company.companyId)).toBeNull();
+  });
+
+  test('a pasted key whose checksum fails is refused with public_key_invalid, and nothing is saved', async () => {
+    const company = await newBackupCompany(db);
+    const mistyped = { ...dailySchedule, publicKey: KEY_A_MISTYPED };
+
+    const refusal = await refusalOf(runAs(db, company.admin, saveBackupSettings, mistyped));
+
+    expect(refusal).toEqual({ code: 'public_key_invalid', status: 422 });
     expect(await settingsRowOf(company.companyId)).toBeNull();
   });
 

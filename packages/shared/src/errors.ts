@@ -65,6 +65,7 @@ export const appErrorCodes = [
   'custom_report_sql_refused',
   'password_required',
   'public_key_required',
+  'public_key_invalid',
   'secret_required',
   'destination_exists',
   'backups_paused',
@@ -160,7 +161,8 @@ export type AppErrorCode = (typeof appErrorCodes)[number];
  * filters supply the values)), password_required 422 (Configurações › E-mail: the gateway moves to
  * another host, port or Segurança and its saved password must be typed again for the new server),
  * public_key_required 422 (Configurações › Backup: backups switched on, or Fazer backup agora, with
- * no age public key saved to encrypt them with), secret_required 422 (a backup destination moves to
+ * no age public key saved to encrypt them with), public_key_invalid 422 (the age public key saved
+ * cannot be encrypted to: its checksum fails, as a mistyped letter makes it), secret_required 422 (a backup destination moves to
  * another S3 endpoint or bucket, or another SFTP host, port or login, and its saved secret must be
  * typed again for the new place), destination_exists 409 (a second backup destination of a kind
  * the company has already: one S3 and one SFTP at most), backups_paused 409 (Fazer backup agora
@@ -242,6 +244,7 @@ export const appErrorStatus = {
   custom_report_sql_refused: 422,
   password_required: 422,
   public_key_required: 422,
+  public_key_invalid: 422,
   secret_required: 422,
   destination_exists: 409,
   backups_paused: 409,
@@ -325,6 +328,7 @@ const defaultMessages: Record<AppErrorCode, string> = {
   custom_report_sql_refused: 'A custom report is one SELECT query',
   password_required: 'Type the password again: the e-mail server changed',
   public_key_required: 'Save an encryption key first: backups are encrypted with it',
+  public_key_invalid: 'This is not a valid age public key: check it was copied whole',
   secret_required: 'Type the secret again: the destination changed',
   destination_exists: 'The company has a destination of this kind already',
   backups_paused: 'Backups are paused: this database came from another server',

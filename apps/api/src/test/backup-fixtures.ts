@@ -11,9 +11,14 @@ import { systemActor } from '../commands/companies.js';
 /** The moment every command runs at, unless a test says otherwise. */
 export const NOW = new Date('2026-12-13T12:00:00.000Z');
 
-/** Two made-up age public keys (the pattern only: no private key exists for them). */
-export const KEY_A = `age1${'qpzry9x8gf'.repeat(5)}qpzry9x8`;
-export const KEY_B = `age1${'2tvdw0s3jn'.repeat(5)}2tvdw0s3`;
+/**
+ * Two real age public keys, so their checksum holds as saving checks it; their private keys were
+ * thrown away when they were made, so nothing encrypted to them can be read.
+ */
+export const KEY_A = 'age1mezdjld9xplm0g40l5f5w05d4x7dtf5za68uxplcq8d2py8fegxsnwejer';
+export const KEY_B = 'age1kt4p6wupp632trx9v42xjsxwzxh7vw4luaazgsl3jangdc83xf2s48pfpf';
+/** KEY_A with one letter mistyped: the right letters and length, but the checksum fails. */
+export const KEY_A_MISTYPED = 'age1mezdjld9xplm0g40l5f5w05d4x7dtf5za68uxplcq8d2py8fegxsnwejeq';
 
 /** An SFTP host key fingerprint as `ssh-keygen -l` prints it. */
 export const FINGERPRINT_A = `SHA256:${'A'.repeat(43)}`;

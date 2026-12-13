@@ -32,6 +32,7 @@ import {
 } from '@rr/shared';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
+import { canEncryptTo } from '../backups/encrypt.js';
 import {
   backupDestinationResponseOf,
   backupRunResponseOf,
@@ -126,7 +127,8 @@ function serverOfSettings(
 /**
  * Saves the company's backup settings (`saveBackupSettingsBody`). `publicKey` left out keeps the
  * saved one. Switched on with no key saved: `public_key_required` (422), since nothing could
- * encrypt the backups. Emits `backup.settings_saved` with the changed fields and whether the key
+ * encrypt the backups. A key age cannot encrypt to (a mistyped letter fails its checksum):
+ * `public_key_invalid` (422). Emits `backup.settings_saved` with the changed fields and whether the key
  * changed; saving the same again emits nothing. The worker's `last_scheduled_slot_at` is kept.
  * Removing the key fails the backups still waiting to start (`failQueuedRunsWithoutKey`).
  * `installationId`: this server's, recorded by the first save that switches backups on.
@@ -149,6 +151,10 @@ export const saveBackupSettings = defineCommand({
     const oldKey = existing?.publicKey ?? null;
     const newKey = input.publicKey === undefined ? oldKey : input.publicKey;
     if (input.isEnabled && newKey === null) throw new AppError('public_key_required', 422);
+    // Only a key pasted now: a saved one was checked when it was saved.
+    if (newKey !== null && newKey !== oldKey && !canEncryptTo(newKey)) {
+      throw new AppError('public_key_invalid', 422);
+    }
     const next: BackupSettingsRow = {
       companyId,
       isEnabled: input.isEnabled,
