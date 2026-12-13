@@ -32,7 +32,7 @@ import {
 } from '@rr/shared';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { canEncryptTo } from '../backups/encrypt.js';
+import { canEncryptTo } from '../backups/age-public-key.js';
 import {
   backupDestinationResponseOf,
   backupRunResponseOf,

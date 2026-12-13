@@ -11,20 +11,6 @@ import { ReadableStream, type ReadableStreamDefaultReader } from 'node:stream/we
 import { Encrypter } from 'age-encryption';
 
 /**
- * Whether age can encrypt to `publicKey`: its bech32 checksum and its X25519 key are checked, not
- * only its letters (AGE_PUBLIC_KEY_PATTERN), so a mistyped pasted key is refused when saved
- * rather than failing every backup. Pure CPU: no file, network or clock.
- */
-export function canEncryptTo(publicKey: string): boolean {
-  try {
-    new Encrypter().addRecipient(publicKey);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
  * The age encryption of `source` to `publicKey` (`age1…`), as a stream. An invalid key throws at
  * once; an error of `source` fails the returned stream with that same error, and destroying the
  * returned stream stops reading `source`.
