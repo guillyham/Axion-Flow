@@ -1741,7 +1741,8 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   do arquivo `.installation-id` da pasta de backups dele, gravado quando os backups são ligados
   ou no primeiro backup; vazio até lá. Num banco restaurado ou copiado para outro servidor, ele é
   o do servidor de origem, e lá os backups ficam pausados, sem gravar nos destinos do servidor de
-  origem, até um administrador apertar Ativar backups neste servidor), `created_at` e
+  origem, até um administrador apertar Ativar backups neste servidor; o mesmo vale para uma pasta
+  de backups refeita ou movida sem esse arquivo), `created_at` e
   `updated_at` (UTC). Cada mudança fica no evento `backup.settings_saved`, que diz se a chave
   mudou (`publicKey`: `unchanged`, `added` quando não havia chave, `changed` ou `removed`); Ativar
   backups neste servidor fica no evento `backup.installation_adopted`. Sem visão `report_*`: é
@@ -1775,8 +1776,9 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   log), `deleted_at` (UTC), `deleted_by_id` (quem excluiu; vazio quando saiu pela regra de manter
   os últimos) e `delete_reason` (`by_hand`: Excluir; `retention`: mais antigo que os que ficam
   guardados; `not_on_this_server`: num banco restaurado de outro servidor, Ativar backups neste
-  servidor não achou o arquivo aqui, ou o backup nem tinha arquivo: é do servidor de origem, e sai
-  da lista, do espaço usado e do "!") quando o arquivo saiu do servidor, `created_at` (UTC, quando
+  servidor não achou aqui um arquivo com o nome e o tamanho dele, ou o backup nem terminou: é do
+  servidor de origem, e sai da lista, do espaço usado e do "!"; o worker nunca apaga um arquivo
+  por ele) quando o arquivo saiu do servidor, `created_at` (UTC, quando
   entrou na fila) e
   `updated_at`. Os passos ficam nos eventos `backup.requested`, `backup.started`,
   `backup.succeeded`, `backup.failed`, `backup.deleted` e `backup.downloaded` (quem baixou, já que

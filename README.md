@@ -247,7 +247,8 @@ the
 newest 14 on the server (the `rr-backups` volume), copies each one to an S3-compatible bucket
 and/or an SFTP server, e-mails the administrators when a backup or a copy fails, and shows a **!**
 in the top bar when backups are not set up, overdue or failed. On a database restored or copied
-from another server, backups pause until an administrator presses **Ativar backups neste
+from another server, or with a backups folder made again or moved (it carries a hidden
+`.installation-id`), backups pause until an administrator presses **Ativar backups neste
 servidor**, so a test copy never writes into the original server's destinations.
 
 **The key.** In that screen, **Gerar chave** makes an [age](https://github.com/FiloSottile/age)

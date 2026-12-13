@@ -15,8 +15,9 @@
   volume, copies it to each destination, e-mails the administrators when a backup or copy fails and
   raises a **!** in the top bar when backups are not set up, overdue or failed. Browser session
   only, administrators only; downloads are recorded in the activity log. A database restored or
-  copied to another server pauses its backups there until an administrator presses **Ativar
-  backups neste servidor**, and an S3 upload never replaces an object. New variables
+  copied to another server, or a backups folder made again or moved, pauses its backups until an
+  administrator presses **Ativar backups neste servidor** (`./install.sh backup` exits with 3
+  meanwhile), and an S3 upload never replaces an object. New variables
   `RR_BACKUPS_DIR`, `RR_BACKUPS_ALLOW_LOCAL`, `RR_BACKUPS_PG_BIN_DIR` and `RR_APP_VERSION`;
   migration `0023_backups.sql`; the worker image now carries the PostgreSQL 17 and 18 clients.
   **Upgrading:** `./install.sh upgrade` backs up through the worker once the new version runs (the

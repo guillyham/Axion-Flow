@@ -368,10 +368,13 @@ each download is recorded in the activity log.
 Changing the key later is allowed; the screen says that backups made before need the old private
 key, so keep that file too. The command line asks for the same thing: `./install.sh backup` (or
 `docker compose exec worker node --import tsx src/backup-now.ts` in `apps/worker`) makes a backup
-now. The worker's command exits 0 when the backup was made, 1 when it failed and 2 when backups
-are not set up yet. `./install.sh backup` passes those on, and also exits 1, with a message that
-says which, when the worker container is not running (status 4 inside the script) or the running
-version has no in-app backup yet (status 3: run `./install.sh upgrade`).
+now. The worker's command exits 0 when the backup was made, 1 when it failed, 2 when backups
+are not set up yet and 3 when they are paused (the database or the backups folder came from
+elsewhere: press **Ativar backups neste servidor**). `./install.sh backup` passes those on, and
+also exits 1, with a message that says which, when the worker container is not running or the
+running version has no in-app backup yet (run `./install.sh upgrade`). `./install.sh upgrade`
+takes paused backups as not set up (an old installed script, else it asks), and says they are
+paused.
 
 ### Disk
 
@@ -403,9 +406,19 @@ volumes:
 
 An install that lists its files in `COMPOSE_FILE` (the one-command and bundled installs do) must
 add `:docker-compose.override.yml` to that line in `.env`. If the volume already exists, copy its
-files across first, then `docker compose down`, `docker volume rm axion-flow_rr-backups` (the
-name starts with the app folder's) and `docker compose up -d`. The other way is to move all of
-Docker, with `"data-root": "/mnt/docker"` in `/etc/docker/daemon.json`.
+files across first, hidden ones included, keeping owner and mode (`cp -a <volume folder>/.
+/mnt/backups/axion-flow/`; `cp …/*` would leave out `.installation-id`), then `docker compose
+down`, `docker volume rm axion-flow_rr-backups` (the name starts with the app folder's) and
+`docker compose up -d`. The other way is to move all of Docker, with `"data-root": "/mnt/docker"`
+in `/etc/docker/daemon.json`.
+
+**The backups folder has an id.** The worker writes `.installation-id` in it on its first run,
+and the settings remember it: that is how a database restored on another server knows its
+backups are not that server's (see step 6 of [Restoring a backup](#restoring-a-backup)). A
+backups folder made again or moved without that file, or a changed `RR_BACKUPS_DIR`, gets a new
+id, and backups **pause** until an administrator presses **Ativar backups neste servidor** in
+Configurações › Backup (the top bar shows a **!** meanwhile; `./install.sh backup` exits with 3).
+Backups whose file is no longer in the folder then leave the list.
 
 ### Destinations
 
@@ -421,7 +434,8 @@ destination** (except the small test file); old copies are expired there, by you
   file stayed and counts that as working. An upload never replaces an object (it is sent with
   `If-None-Match: *`): a file of that name that is there already counts as copied when it has the
   same size (a copy tried again), and fails the copy (`write_refused`) when it has another. A
-  service that ignores that header replaces it, as before.
+  service that ignores that header replaces it, as before; one that refuses it fails already at
+  **Testar conexão** (`conditional_write_unsupported`), since the test file carries it too.
 - **SFTP** (a NAS or another server): host, port, user, an optional folder, and a password or a
   private key. At **Testar conexão** the screen shows the server's host key fingerprint; saving
   pins it, and every later connection must show the same key. When it changes, the copy fails and
@@ -502,14 +516,18 @@ worker was built from, `git describe` when installed with `install.sh`).
 5. Start the app. `migrate` finds nothing to do on a backup of the same version (and brings an
    older one up to date), and the runtime role's grants are given again
    (`db-grants` in Compose, [deployment.md](deployment.md) otherwise).
-6. Sign in as an administrator and open **Configurações › Backup**. It says the backups are
-   paused (and the top bar shows a **!**): this database came from another server, whose
-   destinations it still names, so until you say otherwise the worker makes, copies and e-mails
-   nothing about backups here. **Check the destinations first**: on a test copy, point them
-   somewhere else (or switch them off), so nothing lands in the production bucket or SFTP folder;
-   for a real disaster recovery, keep them. Then press **Ativar backups neste servidor**. The
-   backups whose file is not on this server leave the list (their files stay where they are), and
-   the one that was being made when the dump was taken is ended. On a test copy, also look at
+6. Sign in as an administrator and open **Configurações › Backup**. When the database or the
+   backups folder came from elsewhere (a restore on another server, or a new backups folder), it
+   says the backups are paused (and the top bar shows a **!**); restoring onto the same server
+   with its backups folder intact shows nothing, and backups simply go on. Paused, the settings
+   still name the first server's destinations, so until you say otherwise the worker makes,
+   copies and e-mails nothing about backups here. **Check the destinations first**: on a test
+   copy, point them somewhere else (or switch them off), so nothing lands in the production
+   bucket or SFTP folder; for a real disaster recovery, keep them. **Testar conexão** writes a
+   small test file at the destination it tests, so on a test copy change the destination before
+   testing it. Then press **Ativar backups neste servidor**. The backups whose file is not in this
+   server's backups folder (same name and size) leave the list (their files stay where they are),
+   and the one that was being made when the dump was taken is ended. On a test copy, also look at
    **Configurações › E-mail**: it is the original server's, so notifications would reach people.
 7. Run the integrity check on what you restored: `pnpm --filter @rr/db check`, or in Docker
    `docker compose run --rm --no-deps -w /app/packages/db api \
@@ -1011,8 +1029,8 @@ after losing the volumes, as a user that may run `docker`:
    docker compose up -d
    ```
 
-9. Open **Configurações › Backup**: backups are paused, since the database came from another
-   server. Check the destinations, then press **Ativar backups neste servidor** (step 6 of
+9. Open **Configurações › Backup**: on a new server, backups are paused, since the database
+   came from another one. Check the destinations, then press **Ativar backups neste servidor** (step 6 of
    [Restoring a backup](#restoring-a-backup) says why and what it does).
 10. If people used spreadsheets, create the spreadsheet user again
    ([above](#spreadsheets-through-an-ssh-tunnel)), with the password `.env` names.
