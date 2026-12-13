@@ -1209,7 +1209,8 @@ redefinidas; perfis de permissão; equipes e quem entra ou sai delas (e como lí
 apagadas; quadros, suas etapas e quem os vê; regras de colunas, tarefas encadeadas e automações;
 projetos, clientes, tipos de tarefa, tags e motivos de justificativa; feriados da empresa, e-mail, backups
 (configurações, destinos, Fazer backup agora, backups baixados e excluídos, Ativar backups neste
-servidor), webhooks, tokens e
+servidor; não os backups antigos que o sistema apaga toda noite para guardar só os últimos, como
+também ficam de fora os passos do próprio backup), webhooks, tokens e
 credenciais de API; relatórios personalizados; e o que a importação do Runrun.it trouxe (pessoas,
 equipes, clientes, projetos, quadros, etapas e tipos; nunca as tarefas e comentários, que são
 milhares a cada importação). Vem da tabela `events`, que guarda para sempre tudo o que aconteceu.

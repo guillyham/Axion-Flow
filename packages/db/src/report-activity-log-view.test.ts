@@ -153,6 +153,23 @@ test('a backup event names the destination, or the backup by its file', async ()
   });
 });
 
+test("Manter's nightly removal of old backups is not a row; an administrator's Excluir is", async () => {
+  const fileName = 'axion-flow-backup-2026-12-01-0230.tar';
+  // Ruling R8: the worker's routine is the same every night, and the tab shows it.
+  const byRetention = await record(
+    'backup.deleted',
+    { fileName, reason: 'retention' },
+    { actorType: 'system' },
+  );
+  const byHand = await record('backup.deleted', { fileName, reason: 'by_hand' });
+
+  expect(await rowOf(byRetention)).toBeUndefined();
+  expect(await rowOf(byHand)).toMatchObject({
+    action: 'Configurações da empresa',
+    subject: fileName,
+  });
+});
+
 test('turning backups on for a restored database is about the company', async () => {
   const adopted = await record(
     'backup.installation_adopted',

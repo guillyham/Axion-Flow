@@ -14,7 +14,7 @@
 // Left out on purpose: the board work an ordinary member does all day (sprint participants, the
 // Organizar coluna order), personal settings (preferences, favourites, schedules, time off,
 // personal automations), sessions, notifications, rule runs, webhook deliveries and the
-// worker's backup runs.
+// worker's backup runs, its removal of old backups included (ruling R8).
 import { z } from 'zod';
 import type { EventType } from './events.js';
 import { numberedPage, pageNumber } from './schemas/numbered-pages.js';
@@ -74,9 +74,9 @@ export const ACTIVITY_LOG_ACTIONS = {
     'company.holiday_updated',
     'company.holiday_removed',
     'company.email_settings_saved',
-    // Backups: what administrators do in Configurações › Backup, and the system's removal of old
-    // files. The worker's progress (started, succeeded, failed, copies) is left out: it is the
-    // same every night, and the tab and its "!" tell how backups go.
+    // Backups: what administrators do in Configurações › Backup. The worker's progress (started,
+    // succeeded, failed, copies) and its removal of old backups (ACTIVITY_LOG_LEFT_OUT_VALUES)
+    // are left out: they are the same every night, and the tab and its "!" tell how backups go.
     'backup.settings_saved',
     'backup.destination_saved',
     'backup.destination_removed',
@@ -128,6 +128,18 @@ export const ACTIVITY_LOG_CHANGED_FIELDS: Partial<Record<EventType, readonly str
   'user.updated': ['name', 'username', 'email', 'isActive'],
   'board.stage_updated': ['name', 'timeBehaviour', 'isAborted', 'isOrganizedAutomatically'],
   'justification_reason.updated': ['name', 'isArchived'],
+};
+
+/**
+ * Types listed except when a payload field holds one of these values. `backup.deleted` is also
+ * the worker's removal of the backups past Manter os últimos (`reason: 'retention'`), every night
+ * once that many are kept: ruling R8 keeps the worker's routine out of the log. An
+ * administrator's Excluir stays, and so do the backups Ativar backups neste servidor leaves out.
+ */
+export const ACTIVITY_LOG_LEFT_OUT_VALUES: Partial<
+  Record<EventType, { field: string; values: readonly string[] }>
+> = {
+  'backup.deleted': { field: 'reason', values: ['retention'] },
 };
 
 /** The Ação an event type is listed under; undefined for a type the log does not list. */
