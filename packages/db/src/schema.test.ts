@@ -351,6 +351,9 @@ test('all tables are present and instants use millisecond timestamptz', async ()
     '__drizzle_migrations',
     'api_tokens',
     'attachments',
+    'backup_copies',
+    'backup_destinations',
+    'backup_runs',
     'board_automation_runs',
     'board_automations',
     'board_chain_rule_updates',
@@ -365,6 +368,7 @@ test('all tables are present and instants use millisecond timestamptz', async ()
     'boards',
     'clients',
     'companies',
+    'company_backup_settings',
     'company_email_settings',
     'custom_report_runs',
     'custom_reports',
@@ -434,7 +438,7 @@ test('all tables are present and instants use millisecond timestamptz', async ()
   // time (DATE) — the day a time entry belongs to in the company's time zone (spec §24), the days
   // of a period off, the day a justification explains, a project's "Data de início" and "Data de entrega desejada", a sprint's
   // first and last day (Quadros › ⋯ › Datas do sprint) — and a clock time of the company's day
-  // (TIME): a work schedule's shift and lunch break.
+  // (TIME): a work schedule's shift and lunch break, and the hour of the company's backups.
   const calendarDays = new Set([
     'holidays.holiday_on',
     'report_holidays.holiday_date',
@@ -467,6 +471,7 @@ test('all tables are present and instants use millisecond timestamptz', async ()
     'report_work_schedules.shift_ends_at',
     'report_work_schedules.lunch_starts_at',
     'report_work_schedules.lunch_ends_at',
+    'company_backup_settings.schedule_time_of_day',
   ]);
   const columnKey = (column: Record<string, unknown>) => `${column.tableName}.${column.columnName}`;
   const instants = temporal.filter(
