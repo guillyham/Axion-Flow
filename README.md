@@ -467,11 +467,12 @@ there on purpose:
 - `.pnpmfile.cjs` leaves out Vite's optional Lightning CSS engine, which the app doesn't use. Keep
   it enabled. The `pnpm.overrides` in `package.json` likewise drop TanStack's bot detector, which
   only server-side rendering needs.
-- `vendor/` holds four small MIT packages of our own. Three adapt JSZip's raw compression,
+- `vendor/` holds five small MIT packages of our own. Three adapt JSZip's raw compression,
   Fastify's static file listing and exceljs's archive file listing (`vendor/archive-file-glob`,
-  instead of glob 7) to fflate and fast-glob. The fourth, `vendor/text-only-sharp`,
+  instead of glob 7) to fflate and fast-glob. `vendor/text-only-sharp`
   stands in for the image library the search runtime imports but never uses, and refuses to
-  process images. Docker builds include them and the install hook. Upstream code and license
+  process images. `vendor/sha512-lowlevel` replaces tweetnacl (Unlicense) under bcrypt-pbkdf,
+  ssh2's dependency, with the one SHA-512 call it uses, done by `node:crypto`. Docker builds include them and the install hook. Upstream code and license
   files are not relabeled.
 - The build uses maintained Vite 7 / Vitest 4 patch lines with SWC, PostCSS and esbuild.
 
