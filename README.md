@@ -170,7 +170,8 @@ copy of `.env` in the company's password manager.
 Without a domain the link is `https://<the server's IP>` with a certificate of the installation's
 own (the browser warns once). `./install.sh --domain tasks.example.com` gets a real certificate
 instead, and `--own-proxy https://…` leaves HTTPS to a proxy you already run. Backups are set
-up afterwards, in Configurações › Backup; `./install.sh --help` lists everything. Later, `./install.sh upgrade` runs the in-app backup, pulls, rebuilds and migrates, and
+up afterwards, in Configurações › Backup; `./install.sh --help` lists everything. Later,
+`./install.sh upgrade` runs the in-app backup, pulls, rebuilds and migrates, and
 `./install.sh backup` runs a backup now. [`docs/self-hosting.md`](docs/self-hosting.md#install-with-one-command)
 says what it does, step by step.
 
@@ -286,8 +287,9 @@ restore and upgrades.
 
 3. **Put HTTPS in front**, as in the steps above, or add `docker-compose.caddy.yml` to
    `COMPOSE_FILE` as `install.sh` does.
-4. **Set up the backups** in Configurações › Backup (key, destination, Fazer backup agora) and try
-   a restore on another machine ([backups](docs/self-hosting.md#backups-of-the-bundled-postgresql)).
+4. **Set up the backups** in Configurações › Backup (key, destination, Fazer backup agora) and
+   try a restore on another machine
+   ([backups](docs/self-hosting.md#backups-of-the-bundled-postgresql)).
 
 ## Environment variables
 

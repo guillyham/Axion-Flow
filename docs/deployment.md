@@ -177,13 +177,13 @@ nondeterministic ICU collation.
 ## Backups and recovery
 
 Backups are made by the app: Configurações › Backup (administrators, browser session only; no API
-tokens, bots or MCP). The worker writes one file per backup, `axion-flow-backup-YYYY-MM-DD-HHmm.tar`,
-holding the database dump and the files volume, each encrypted with an age public key
-(`database.dump.age`, `files.tar.gz.age`) and a `manifest.json`. Nothing is written unencrypted; the
-file is kept on the `rr-backups` volume (`/var/lib/rr/backups`, the newest 14 by default) and copied
-to S3-compatible storage and SFTP destinations; [self-hosting.md](self-hosting.md#backups) covers
-setup, disk, destinations and alerts. A downloaded backup is the company's whole data, and the
-download is recorded in the activity log.
+tokens, bots or MCP). The worker writes one file per backup,
+`axion-flow-backup-YYYY-MM-DD-HHmm.tar`, holding the database dump and the files volume, each
+encrypted with an age public key (`database.dump.age`, `files.tar.gz.age`) and a `manifest.json`.
+Nothing is written unencrypted; the file is kept on the `rr-backups` volume (`/var/lib/rr/backups`,
+the newest 14 by default) and copied to S3-compatible storage and SFTP destinations;
+[self-hosting.md](self-hosting.md#backups) covers setup, disk, destinations and alerts. A downloaded
+backup is the company's whole data, and the download is recorded in the activity log.
 
 The private key (`axion-flow-backup-key.txt`, made in the browser) and `RR_SECRETS_KEY` (in `.env`)
 are kept apart from the backups and from each other, in the company's password manager: a backup

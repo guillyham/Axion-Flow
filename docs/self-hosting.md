@@ -361,14 +361,17 @@ each download is recorded in the activity log.
 Changing the key later is allowed; the screen says that backups made before need the old private
 key, so keep that file too. The command line asks for the same thing: `./install.sh backup` (or
 `docker compose exec worker node --import tsx src/backup-now.ts` in `apps/worker`) makes a backup
-now and exits 0 when it was made, 1 when it failed and 2 when backups are not set up yet.
+now. The worker's command exits 0 when the backup was made, 1 when it failed and 2 when backups
+are not set up yet. `./install.sh backup` passes those on, and also exits 1, with a message that
+says which, when the worker container is not running (status 4 inside the script) or the running
+version has no in-app backup yet (status 3: run `./install.sh upgrade`).
 
 ### Disk
 
 One backup is about 380 MB today, compressed, on production-sized data (it grows with the
 database and the attachments). With the default 14 kept, count 14 times that (about 5.3 GB today)
-plus room for one more while it is being written. The worker refuses to start when the free space
-on the volume is under twice the size of the last backup: the run fails with `not_enough_space`,
+plus room for one more while it is being written. A backup run refuses to start when the free
+space on the volume is under twice the size of the last backup: it fails with `not_enough_space`,
 the administrators get the failure e-mail and the top bar shows the **!**. Lower **Manter os
 últimos** in the screen, or give the volume more room.
 
@@ -466,17 +469,29 @@ key is `axion-flow-backup-key.txt` from the password manager.
        --schema=public --no-owner --no-privileges --single-transaction --exit-on-error
    ```
 
-4. Decrypt the files part into the files volume (`RR_FILES_DIR`, `/var/lib/rr/files` in Docker):
+4. Decrypt the files part into the files folder, `RR_FILES_DIR` in `.env`. The files must end up
+   owned by the user the app runs as (uid 1000, `node`, in the images): after a restore run as
+   root, the app could not read or write them.
 
    ```bash
-   age -d -i axion-flow-backup-key.txt files.tar.gz.age | tar -xzf - -C /var/lib/rr/files
+   age -d -i axion-flow-backup-key.txt files.tar.gz.age | tar -xzf - -C "$RR_FILES_DIR"
+   chown -R 1000:1000 "$RR_FILES_DIR"
+   ```
+
+   With Docker, unpack into the `rr-files` volume through the `api` container, which runs as that
+   user (the bundled section's [restore](#restore) does the same):
+
+   ```bash
+   age -d -i axion-flow-backup-key.txt files.tar.gz.age |
+     docker compose run --rm --no-deps -T api tar -xzf - -C /var/lib/rr/files
    ```
 
 5. Start the app. `migrate` finds nothing to do on a backup of the same version (and brings an
    older one up to date), and the runtime role's grants are given again
    (`db-grants` in Compose, [deployment.md](deployment.md) otherwise).
 6. Run the integrity check on what you restored: `pnpm --filter @rr/db check`, or in Docker
-   `docker compose run --rm --no-deps -w /app/packages/db api node --import tsx src/integrity-check.ts`.
+   `docker compose run --rm --no-deps -w /app/packages/db api \
+   node --import tsx src/integrity-check.ts`.
 7. Delete the decrypted copies and the key file from that machine.
 
 The same steps, in their Docker form for the bundled PostgreSQL, are under
@@ -693,9 +708,9 @@ Without `RR_QUESTIONS_URL` (development), the API answers questions itself, also
 - [ ] Attach a 20 MB file to a task and download it again (body limits, files volume).
 - [ ] Save the SMTP settings and receive a notification e-mail (`RR_SECRETS_KEY`).
 - [ ] Reboot the server: everything comes back by itself.
-- [ ] In Configurações › Backup, press Fazer backup agora, check the copy at each destination, then
-      restore that backup on another machine, with the key from the password manager, and run the
-      integrity report on it.
+- [ ] In Configurações › Backup, press Fazer backup agora and check the copy at each destination,
+      then restore that backup on another machine, with the key from the password manager, and
+      run the integrity report on it.
 
 ## The bundled PostgreSQL
 
@@ -923,7 +938,8 @@ after losing the volumes, as a user that may run `docker`:
 2. Write `.env` from the copy in the password manager. `RR_SECRETS_KEY`, if set, must be the same
    one; the database passwords may be new.
 3. Start only the database, on its empty volume, and wait until `docker compose ps db` says
-   `healthy`. Its first start made the database `rr`, owned by `rr_migrator`, and installed `vector`:
+   `healthy`. Its first start made the database `rr`, owned by `rr_migrator`, and installed
+   `vector`:
 
    ```bash
    docker compose up -d db

@@ -18,9 +18,10 @@
   `0023_backups.sql`; the worker image now carries the PostgreSQL 17 and 18 clients.
   **Upgrading:** `./install.sh upgrade` backs up through the worker once the new version runs (the
   first upgrade falls back to the old script if it is installed). Then open Configurações › Backup,
-  generate the key, set the destinations and press Fazer backup agora. `--backup-recipient` is gone
-  and `install.sh` no longer writes root's cron or script; an old `/usr/local/sbin/axion-flow-backup`
-  and `/etc/cron.d/axion-flow-backup` stay until you remove them by hand
+  generate the key, set the destinations and press Fazer backup agora. `--backup-recipient` is
+  gone and `install.sh` no longer writes root's cron or script; an old
+  `/usr/local/sbin/axion-flow-backup` and `/etc/cron.d/axion-flow-backup` stay until you remove them
+  by hand
   ([self-hosting.md](docs/self-hosting.md#moving-from-the-old-nightly-script)). Restoring:
   [self-hosting.md](docs/self-hosting.md#restoring-a-backup).
 - Meu perfil › Preferências › **Fechar janelas ao clicar fora**: each person may have a click on the
