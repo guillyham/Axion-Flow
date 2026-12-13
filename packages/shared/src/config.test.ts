@@ -34,6 +34,9 @@ test('parses a valid env', () => {
     reportReaderDatabaseUrl: null,
     trustedProxies: ['loopback', 'uniquelocal'],
     smtpAllowPrivate: false,
+    backupsDir: '.data/backups',
+    backupsAllowLocal: false,
+    backupsPgBinDir: null,
     uploadsPerPersonPerHour: 60,
     uploadsCompanyMaxBytes: 20480 * 1024 * 1024,
   });
@@ -223,4 +226,32 @@ test.each([
   ['NODE_ENV', 'staging'],
 ])('rejects %s=%s naming the variable', (name, value) => {
   expect(errorMessage({ ...validEnv, [name]: value })).toMatch(new RegExp(`- ${name}: `));
+});
+
+test('RR_BACKUPS_DIR is where backups are kept, .data/backups when unset or empty', () => {
+  expect(loadConfig(validEnv).backupsDir).toBe('.data/backups');
+  expect(loadConfig({ ...validEnv, RR_BACKUPS_DIR: '/var/lib/rr/backups' }).backupsDir).toBe(
+    '/var/lib/rr/backups',
+  );
+  expect(loadConfig({ ...validEnv, RR_BACKUPS_DIR: '' }).backupsDir).toBe('.data/backups');
+});
+
+test('backups refuse local destinations unless RR_BACKUPS_ALLOW_LOCAL is true', () => {
+  expect(loadConfig(validEnv).backupsAllowLocal).toBe(false);
+  expect(loadConfig({ ...validEnv, RR_BACKUPS_ALLOW_LOCAL: 'true' }).backupsAllowLocal).toBe(true);
+  expect(loadConfig({ ...validEnv, RR_BACKUPS_ALLOW_LOCAL: 'false' }).backupsAllowLocal).toBe(
+    false,
+  );
+  expect(() => loadConfig({ ...validEnv, RR_BACKUPS_ALLOW_LOCAL: 'yes' })).toThrow(
+    /RR_BACKUPS_ALLOW_LOCAL/,
+  );
+});
+
+test('RR_BACKUPS_PG_BIN_DIR points at pg_dump and pg_restore; null when unset or empty', () => {
+  expect(loadConfig(validEnv).backupsPgBinDir).toBeNull();
+  expect(loadConfig({ ...validEnv, RR_BACKUPS_PG_BIN_DIR: '' }).backupsPgBinDir).toBeNull();
+  expect(
+    loadConfig({ ...validEnv, RR_BACKUPS_PG_BIN_DIR: '/usr/lib/postgresql/17/bin' })
+      .backupsPgBinDir,
+  ).toBe('/usr/lib/postgresql/17/bin');
 });

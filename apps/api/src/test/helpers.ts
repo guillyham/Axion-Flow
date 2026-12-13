@@ -40,6 +40,11 @@ export const testConfig: Config = {
   // The fake SMTP servers of the tests listen on 127.0.0.1. A test that checks the public-only
   // rule builds its app with `smtpAllowPrivate: false`.
   smtpAllowPrivate: true,
+  // Never written: the backup tests give each run a temporary folder and fake destinations.
+  backupsDir: join(tmpdir(), 'rr-test-backups'),
+  // The in-process fake SFTP and S3 servers listen on 127.0.0.1.
+  backupsAllowLocal: true,
+  backupsPgBinDir: null,
   // Higher than the default 60: the tests' clock stands still, so every upload of a test file
   // falls in one hour. upload-limits.regression.test.ts sets its own limits.
   uploadsPerPersonPerHour: 1000,
