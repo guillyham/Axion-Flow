@@ -100,7 +100,11 @@ export async function alertQuietly(
   alert: BackupAlert,
 ): Promise<void> {
   try {
-    await work.sendAlert({ db: work.db, config: work.config }, companyId, alert);
+    await work.sendAlert(
+      { db: work.db, config: work.config, logger: work.logger },
+      companyId,
+      alert,
+    );
   } catch {
     work.logger.warn('a backup alert could not be sent', { companyId, kind: alert.kind });
   }

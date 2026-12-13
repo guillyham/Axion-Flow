@@ -7,7 +7,9 @@
 // i18next). It gives the reason in plain words from the error code and points to Configurações ›
 // Backup; the stored error message is for the logs and never goes out, nor anything secret.
 // Sending through the company's SMTP gateway only works when Configurações › E-mail is set up;
-// otherwise nothing goes, and the top bar's "!" still tells the administrators.
+// otherwise nothing goes, and the top bar's "!" still tells the administrators. An alert that
+// went to nobody (no e-mail set up, or no administrator with an address) leaves a warning in the
+// worker's log, so whoever reads it knows nobody was told (ruling R24); never an address.
 import { companies, permissionProfiles, users, type Db } from '@rr/db';
 import type { BackupErrorCode, Config } from '@rr/shared';
 import { and, eq, isNotNull, ne } from 'drizzle-orm';
@@ -17,6 +19,7 @@ import type {
   BackupRunRow,
 } from '@rr/api/src/commands/backup-overview.js';
 import { sendEmail } from '@rr/api/src/mail/send-email.js';
+import type { DispatcherLogger } from './outbox.js';
 
 export type BackupAlert =
   | { kind: 'run_failed'; run: BackupRunRow }
@@ -31,6 +34,7 @@ export type BackupAlert =
 export type BackupAlertDeps = {
   db: Db;
   config: Config;
+  logger: Pick<DispatcherLogger, 'warn'>;
   /** Tests only: instead of the company's SMTP gateway. */
   send?: typeof sendEmail;
 };
@@ -93,12 +97,51 @@ export async function sendBackupAlert(
   } catch {
     return;
   }
+  const fields = { companyId, kind: alert.kind };
+  if (recipients.length === 0) {
+    deps.logger.warn(
+      'backup alert not sent: no active administrator has an e-mail address',
+      fields,
+    );
+    return;
+  }
+  const problems: string[] = [];
   for (const to of recipients) {
     try {
-      await send({ db: deps.db, config: deps.config }, companyId, { to, ...message });
+      const result = await send({ db: deps.db, config: deps.config }, companyId, {
+        to,
+        ...message,
+      });
+      if (!result.sent) problems.push(result.problem);
     } catch {
       // One address that fails does not keep the others from theirs.
+      problems.push('unexpected');
     }
+  }
+  warnUnlessSent(deps, fields, problems, recipients.length);
+}
+
+/** E-mail that is off or not set up stops every address alike: said once, by its own words. */
+const NOT_SET_UP = new Set(['not_configured', 'disabled']);
+
+function warnUnlessSent(
+  deps: BackupAlertDeps,
+  fields: { companyId: string; kind: BackupAlert['kind'] },
+  problems: string[],
+  recipientCount: number,
+): void {
+  const [problem] = problems;
+  if (problem === undefined) return;
+  if (problems.length < recipientCount) {
+    deps.logger.warn('backup alert not sent to every administrator', {
+      ...fields,
+      notSentCount: problems.length,
+      problem,
+    });
+  } else if (NOT_SET_UP.has(problem)) {
+    deps.logger.warn('backup alert not sent: e-mail is not set up', { ...fields, problem });
+  } else {
+    deps.logger.warn('backup alert not sent', { ...fields, problem });
   }
 }
 
