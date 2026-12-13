@@ -2,7 +2,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
-import { afterEach, describe, expect, test } from 'vitest';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { BackupDestinationRow } from '../commands/backup-overview.js';
 import { encryptSecret, secretContext } from '../secrets.js';
 import {
@@ -120,6 +121,58 @@ describe('upload', () => {
     expect(server.openUploadCount()).toBe(0);
   });
 
+  test('a stop in the middle of a large upload leaves no unfinished upload behind', async () => {
+    const controller = new AbortController();
+    const server = await startServer({
+      beforeUploadPart: async () => {
+        controller.abort();
+        await sleep(200);
+      },
+    });
+    const file = await backupFile(8 * MiB + 300_000);
+    const client = clientForSettings(settingsFor(server), SECRET_ACCESS_KEY, deps);
+
+    await expect(client.upload(file.path, FILE_NAME, controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+
+    await vi.waitFor(() => expect(server.openUploadCount()).toBe(0));
+    expect(server.requests.some((request) => request.query.includes('uploads'))).toBe(true);
+    expect(server.objectsIn(BUCKET).size).toBe(0);
+  });
+
+  test('a deadline in the middle of a large upload leaves no unfinished upload behind', async () => {
+    const server = await startServer({ beforeUploadPart: () => sleep(1_000) });
+    const file = await backupFile(8 * MiB + 300_000);
+    const client = clientForSettings(settingsFor(server), SECRET_ACCESS_KEY, {
+      ...deps,
+      deadlines: { uploadMs: 400 },
+    });
+
+    await expect(
+      client.upload(file.path, FILE_NAME, new AbortController().signal),
+    ).rejects.toMatchObject({ code: 'timeout' });
+
+    await vi.waitFor(() => expect(server.openUploadCount()).toBe(0), { timeout: 5_000 });
+    expect(server.objectsIn(BUCKET).size).toBe(0);
+  });
+
+  test('an endpoint that is not an address is refused without repeating it', async () => {
+    const client = clientForSettings(
+      settingsFor({ endpoint: 'not a url with fake-login:fake-password' }),
+      SECRET_ACCESS_KEY,
+      deps,
+    );
+
+    const failure = await client
+      .test(new AbortController().signal)
+      .catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({ code: 'unexpected' });
+    expect(String((failure as Error).message)).not.toContain('fake-password');
+    expect((failure as Error).cause).toBeUndefined();
+  });
+
   test('a bucket that does not exist is bucket_not_found', async () => {
     const server = await startServer();
     const file = await backupFile(1_000);
@@ -197,11 +250,13 @@ describe('test', () => {
     expect(server.objectsIn(BUCKET).size).toBe(0);
   });
 
-  test('a key that may write but not delete still passes the test', async () => {
+  test('a key that may write but not delete still passes the test, and says the file stayed', async () => {
     const server = await startServer({ canDelete: false });
     const client = clientForSettings(settingsFor(server), SECRET_ACCESS_KEY, deps);
 
-    await expect(client.test(new AbortController().signal)).resolves.toEqual({});
+    await expect(client.test(new AbortController().signal)).resolves.toEqual({
+      testFileLeft: true,
+    });
   });
 
   test('a closed port is not_reachable', async () => {

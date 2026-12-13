@@ -33,8 +33,15 @@ export interface BackupDestinationClient {
    * Testar conexão: writes and removes a small test file. An SFTP server answers its key's
    * fingerprint (`SHA256:…`), which saving pins.
    */
-  test(signal: AbortSignal): Promise<{ hostKeySha256?: string }>;
+  test(signal: AbortSignal): Promise<DestinationTestResult>;
 }
+
+/**
+ * What Testar conexão found. `hostKeySha256`: the SFTP server's key, to pin. `testFileLeft`: the
+ * test file was written but could not be removed (an S3 key that may only write, as the docs
+ * advise); the destination works, and the screen can say the file stayed.
+ */
+export type DestinationTestResult = { hostKeySha256?: string; testFileLeft?: boolean };
 
 export type S3DestinationSettings = {
   kind: 's3';
@@ -59,7 +66,7 @@ export type SftpDestinationSettings = {
 };
 
 /** A destination's settings, saved or as typed in the form (the save body fits as it is). */
-export type BackupDestinationSettings = S3DestinationSettings | SftpDestinationSettings;
+export type DestinationClientSettings = S3DestinationSettings | SftpDestinationSettings;
 
 export type BackupDestinationDeps = {
   config: Pick<Config, 'secretsKey' | 'previousSecretsKeys' | 'backupsAllowLocal'>;
@@ -82,7 +89,7 @@ function networkOf(deps: BackupDestinationDeps): DestinationNetwork {
  * password or private key); null when none is saved.
  */
 export function clientForSettings(
-  settings: BackupDestinationSettings,
+  settings: DestinationClientSettings,
   plainSecret: string | null,
   deps: BackupDestinationDeps,
 ): BackupDestinationClient {
@@ -92,7 +99,7 @@ export function clientForSettings(
 }
 
 /** A saved row's settings: the table's kind check makes sure the kind's columns are set. */
-function settingsOfRow(row: BackupDestinationRow): BackupDestinationSettings {
+function settingsOfRow(row: BackupDestinationRow): DestinationClientSettings {
   if (row.kind === 's3') {
     return {
       kind: 's3',

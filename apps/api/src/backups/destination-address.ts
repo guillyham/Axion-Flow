@@ -27,6 +27,19 @@ const ALLOWED_RANGES = new Set(['unicast', 'private', 'uniqueLocal', 'carrierGra
  */
 const METADATA_ADDRESSES = new Set(['100.100.100.200', 'fd00:ec2::254']);
 
+/**
+ * The deprecated IPv4-compatible IPv6 form (`::a.b.c.d`, as `::7f00:1` or `::a9fe:a9fe`):
+ * ipaddr.js calls it unicast, though it carries an IPv4 address that may be loopback or
+ * link-local. No real destination uses it, so it is refused whatever it carries. (`::` and `::1`
+ * are in it too; their own ranges refuse or allow them first.)
+ */
+function isIpv4Compatible(parsed: ipaddr.IPv4 | ipaddr.IPv6): boolean {
+  if (parsed.kind() !== 'ipv6') return false;
+  const range = parsed.range();
+  if (range === 'unspecified' || range === 'loopback') return false;
+  return (parsed as ipaddr.IPv6).parts.slice(0, 6).every((part) => part === 0);
+}
+
 export function destinationAddressAllowed(
   address: string,
   options: { allowLocal: boolean },
@@ -35,6 +48,7 @@ export function destinationAddressAllowed(
   // `process` reads a mapped IPv6 form (::ffff:127.0.0.1) as the IPv4 address it carries.
   const parsed = ipaddr.process(address);
   if (METADATA_ADDRESSES.has(parsed.toString())) return false;
+  if (isIpv4Compatible(parsed)) return false;
   const range = parsed.range();
   if (range === 'loopback') return options.allowLocal;
   return ALLOWED_RANGES.has(range);

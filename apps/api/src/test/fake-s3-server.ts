@@ -6,7 +6,8 @@
 // It does not check signatures, only that the request is signed with the access key id it was
 // given (InvalidAccessKeyId otherwise, as S3 answers), and that the bucket exists (NoSuchBucket).
 // `isReadOnly` answers AccessDenied to every write; `canDelete` false only to deletes, as for a
-// key that may only write. `requests` records each request, for the tests to check.
+// key that may only write; `beforeUploadPart` lets a test act in the middle of an upload.
+// `requests` records each request, for the tests to check.
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -37,6 +38,8 @@ export type FakeS3ServerOptions = {
   accessKeyId: string;
   isReadOnly?: boolean;
   canDelete?: boolean;
+  /** Runs when an UploadPart arrives, before its body is read: a test can stop or stall there. */
+  beforeUploadPart?: (partNumber: number) => Promise<void>;
 };
 
 type MultipartUpload = { bucket: string; key: string; parts: Map<number, Buffer> };
@@ -106,6 +109,9 @@ export async function startFakeS3Server(options: FakeS3ServerOptions): Promise<F
       query: [...url.searchParams.keys()],
       host: request.headers.host ?? '',
     });
+    if (method === 'PUT' && url.searchParams.has('partNumber')) {
+      await options.beforeUploadPart?.(Number(url.searchParams.get('partNumber')));
+    }
     const body = await bodyOf(request);
 
     if (accessKeyIdOf(request) !== options.accessKeyId) {

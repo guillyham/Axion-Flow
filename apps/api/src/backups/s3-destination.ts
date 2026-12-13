@@ -12,7 +12,12 @@ import { createReadStream } from 'node:fs';
 import { Agent as HttpAgent } from 'node:http';
 import { Agent as HttpsAgent } from 'node:https';
 import type { LookupFunction } from 'node:net';
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  AbortMultipartUploadCommand,
+  DeleteObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
 import type { PinnedAddress } from '../net/public-address.js';
 import { isAbortError } from './backup-error.js';
@@ -27,7 +32,11 @@ import {
   withinDeadline,
   type DestinationNetwork,
 } from './destination-common.js';
-import type { BackupDestinationClient, S3DestinationSettings } from './destinations.js';
+import type {
+  BackupDestinationClient,
+  DestinationTestResult,
+  S3DestinationSettings,
+} from './destinations.js';
 
 const MiB = 1024 * 1024;
 /** Parts of 8 MiB keep memory low (two in flight) and are well above S3's 5 MiB minimum. */
@@ -38,6 +47,8 @@ const MAX_PART_COUNT = 9_000;
 const PARTS_IN_FLIGHT = 2;
 
 const CONNECT_TIMEOUT_MS = 15_000;
+/** How long removing the parts of a stopped upload may take, after the operation itself ended. */
+const ABANDON_TIMEOUT_MS = 10_000;
 /** A connection with no traffic this long is dead, even while the operation's deadline runs. */
 const IDLE_TIMEOUT_MS = 120_000;
 
@@ -163,6 +174,25 @@ function s3Failure(error: unknown, action: string): unknown {
   );
 }
 
+/**
+ * Removes a stopped multipart upload's parts. lib-storage's `done()` rejects at once on an abort
+ * while its own removal still runs in the background, where closing the client would cut it off;
+ * so this one waits for its answer, under a deadline of its own, and a failure changes nothing
+ * (the bucket's lifecycle rule removes what is left).
+ */
+async function abandonMultipartUpload(
+  connection: S3Connection,
+  target: { Bucket: string; Key: string },
+  uploadId: string | undefined,
+): Promise<void> {
+  if (uploadId === undefined) return;
+  await connection.client
+    .send(new AbortMultipartUploadCommand({ ...target, UploadId: uploadId }), {
+      abortSignal: AbortSignal.timeout(ABANDON_TIMEOUT_MS),
+    })
+    .catch(() => undefined);
+}
+
 async function uploadFile(
   connection: S3Connection,
   settings: S3DestinationSettings,
@@ -170,15 +200,16 @@ async function uploadFile(
   signal: AbortSignal,
 ): Promise<void> {
   const sizeBytes = await backupFileSizeOf(source.filePath);
+  // A stop while the file was read has no upload to abort yet: nothing may start after it.
+  signal.throwIfAborted();
+  const target = {
+    Bucket: settings.s3Bucket,
+    Key: s3ObjectKey(settings.s3Prefix, source.fileName),
+  };
   const body = createReadStream(source.filePath);
   const upload = new Upload({
     client: connection.client,
-    params: {
-      Bucket: settings.s3Bucket,
-      Key: s3ObjectKey(settings.s3Prefix, source.fileName),
-      Body: body,
-      ContentType: 'application/x-tar',
-    },
+    params: { ...target, Body: body, ContentType: 'application/x-tar' },
     partSize: s3PartSizeFor(sizeBytes),
     queueSize: PARTS_IN_FLIGHT,
     // A failed upload's parts are removed, so they are not stored (and paid for) forever.
@@ -189,6 +220,7 @@ async function uploadFile(
   try {
     await upload.done();
   } catch (error) {
+    await abandonMultipartUpload(connection, target, upload.uploadId);
     throw s3Failure(error, 'store the backup');
   } finally {
     signal.removeEventListener('abort', stop);
@@ -200,7 +232,7 @@ async function writeAndRemoveTestObject(
   connection: S3Connection,
   settings: S3DestinationSettings,
   signal: AbortSignal,
-): Promise<void> {
+): Promise<DestinationTestResult> {
   const key = s3ObjectKey(settings.s3Prefix, connectionTestFileName());
   try {
     await connection.client.send(
@@ -219,12 +251,23 @@ async function writeAndRemoveTestObject(
     await connection.client.send(new DeleteObjectCommand({ Bucket: settings.s3Bucket, Key: key }), {
       abortSignal: signal,
     });
+    return {};
   } catch (error) {
     // The docs suggest a key that may only write to the bucket. Such a key cannot remove the test
-    // file, but it is exactly what backups need, so the test still passes; the bucket's lifecycle
-    // rule expires the file with the old backups.
-    if ((error as { name?: unknown }).name === 'AccessDenied') return;
+    // file, but it is exactly what backups need, so the test still passes and says the file
+    // stayed; the bucket's lifecycle rule expires it with the old backups.
+    if ((error as { name?: unknown }).name === 'AccessDenied') return { testFileLeft: true };
     throw s3Failure(error, 'remove the test file');
+  }
+}
+
+/** The endpoint's host name; a saved endpoint is a checked URL, a typed one may not be. */
+function endpointHostOf(settings: S3DestinationSettings): string {
+  try {
+    return new URL(settings.s3Endpoint).hostname;
+  } catch {
+    // Not kept as the cause: the URL parser's error repeats the endpoint, login and all.
+    throw new BackupDestinationError('unexpected', 'The S3 endpoint is not a valid address');
   }
 }
 
@@ -234,21 +277,21 @@ export function s3DestinationClient(
   network: DestinationNetwork,
 ): BackupDestinationClient {
   /** Resolves and pins the endpoint's host, then runs `work` on a client connected there. */
-  async function withConnection(
+  async function withConnection<T>(
     signal: AbortSignal,
-    work: (connection: S3Connection) => Promise<void>,
-  ): Promise<void> {
+    work: (connection: S3Connection) => Promise<T>,
+  ): Promise<T> {
     if (secretAccessKey === null) {
       throw new BackupDestinationError(
         'authentication_failed',
         'No secret access key is saved for this S3 destination',
       );
     }
-    const pinned = await resolveDestinationHost(new URL(settings.s3Endpoint).hostname, network);
+    const pinned = await resolveDestinationHost(endpointHostOf(settings), network);
     signal.throwIfAborted();
     const connection = connectionTo(settings, secretAccessKey, pinned);
     try {
-      await work(connection);
+      return await work(connection);
     } finally {
       connection.close();
     }
@@ -263,13 +306,12 @@ export function s3DestinationClient(
         ),
       );
     },
-    async test(signal) {
-      await withinDeadline(signal, network.deadlines.testMs, (operationSignal) =>
+    test(signal) {
+      return withinDeadline(signal, network.deadlines.testMs, (operationSignal) =>
         withConnection(operationSignal, (connection) =>
           writeAndRemoveTestObject(connection, settings, operationSignal),
         ),
       );
-      return {};
     },
   };
 }

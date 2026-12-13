@@ -32,6 +32,8 @@ test('link-local and cloud metadata addresses are refused even with the local sw
     '::',
     '224.0.0.1',
     '255.255.255.255',
+    '::a9fe:a9fe',
+    '::7f00:1',
   ];
   for (const address of metadata) {
     expect(destinationAddressAllowed(address, { allowLocal: true })).toBe(false);

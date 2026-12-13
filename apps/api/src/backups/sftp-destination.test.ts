@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -124,6 +124,55 @@ describe('upload', () => {
     ).rejects.toMatchObject({ code: 'not_reachable' });
 
     expect(await readdir(serverRoot.path)).toEqual([`${FILE_NAME}.partial`]);
+  });
+
+  test('a retry after a rename whose answer was lost finds the backup in place and is done', async () => {
+    const server = await startServer();
+    const file = await backupFile(50_000);
+    await copyFile(file.path, join(serverRoot.path, FILE_NAME));
+    const client = clientForSettings(
+      settingsFor(server, { sftpHostKeySha256: server.hostKeySha256 }),
+      PASSWORD,
+      deps,
+    );
+
+    await client.upload(file.path, FILE_NAME, new AbortController().signal);
+
+    expect(server.seen.openedForWriting).toEqual([]);
+    expect(await readdir(serverRoot.path)).toEqual([FILE_NAME]);
+  });
+
+  test('a rename refused because the whole backup is already under its name counts as done', async () => {
+    const server = await startServer({
+      // The earlier attempt's rename lands just before this one's.
+      beforeRename: (fromPath, toPath) => copyFile(fromPath, toPath),
+    });
+    const file = await backupFile(50_000);
+    const client = clientForSettings(
+      settingsFor(server, { sftpHostKeySha256: server.hostKeySha256 }),
+      PASSWORD,
+      deps,
+    );
+
+    await client.upload(file.path, FILE_NAME, new AbortController().signal);
+
+    expect(sha256Of(await readFile(join(serverRoot.path, FILE_NAME)))).toBe(file.sha256);
+  });
+
+  test('another file under the name is never replaced: the copy is write_refused', async () => {
+    const server = await startServer();
+    const file = await backupFile(50_000);
+    await writeFile(join(serverRoot.path, FILE_NAME), "someone else's file");
+    const client = clientForSettings(
+      settingsFor(server, { sftpHostKeySha256: server.hostKeySha256 }),
+      PASSWORD,
+      deps,
+    );
+
+    await expect(
+      client.upload(file.path, FILE_NAME, new AbortController().signal),
+    ).rejects.toMatchObject({ code: 'write_refused' });
+    expect(await readFile(join(serverRoot.path, FILE_NAME), 'utf8')).toBe("someone else's file");
   });
 
   test('a changed host key fails the copy before the password is sent', async () => {

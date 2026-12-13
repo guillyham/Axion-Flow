@@ -5,7 +5,8 @@
 // FSTAT, REALPATH, RENAME and REMOVE. Its host key is made fresh for each server.
 //
 // `dropAfterBytes` cuts the connection once that many bytes were written, as a network cut would;
-// `isReadOnly` refuses every write. `seen` records what clients did, for the tests to check.
+// `isReadOnly` refuses every write; `beforeRename` lets a test change the folder just before a
+// rename. `seen` records what clients did, for the tests to check.
 import { createHash } from 'node:crypto';
 import { open, rename, stat, unlink, type FileHandle } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
@@ -37,6 +38,8 @@ export type FakeSftpServerOptions = {
   publicKey?: string;
   dropAfterBytes?: number;
   isReadOnly?: boolean;
+  /** Runs before a RENAME is carried out, with both paths inside `root`. */
+  beforeRename?: (fromPath: string, toPath: string) => Promise<void>;
 };
 
 /** A key pair for a test login or a test server, in OpenSSH form. */
@@ -161,11 +164,15 @@ function serveSftp(sftp: SFTPWrapper, state: ServeState): void {
 
   // SFTP version 3's RENAME never replaces a file that exists, as OpenSSH's server does.
   sftp.on('RENAME', (requestId, oldPath, newPath) => {
+    const source = pathInRoot(root, oldPath);
     const target = pathInRoot(root, newPath);
-    const work = stat(target).then(
-      () => Promise.reject(Object.assign(new Error('exists'), { code: 'EEXIST' })),
-      () => rename(pathInRoot(root, oldPath), target),
-    );
+    const before = state.options.beforeRename?.(source, target) ?? Promise.resolve();
+    const work = before
+      .then(() => stat(target))
+      .then(
+        () => Promise.reject(Object.assign(new Error('exists'), { code: 'EEXIST' })),
+        () => rename(source, target),
+      );
     answer(requestId, work);
   });
 

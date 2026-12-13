@@ -233,30 +233,51 @@ function sftpRequest(action: string, send: (callback: (error?: Error | null) => 
   });
 }
 
+/** The size of the file at `path` on the server; null when there is none (or no answer). */
+function remoteSizeOf(sftp: SFTPWrapper, path: string): Promise<number | null> {
+  return new Promise((resolve) => {
+    sftp.stat(path, (error, attributes) => resolve(error ? null : (attributes.size ?? null)));
+  });
+}
+
 /**
  * Renames with OpenSSH's posix-rename when the server offers it (one atomic step, as on a local
  * disk), else with SFTP's own rename, which fails when the target exists. Never removes the target
  * first: a moment with no file under the name is worse than a copy that fails.
+ *
+ * A refused rename with the whole backup already under the name is a retry of an attempt whose
+ * rename went through but whose answer was lost: that copy is done.
  */
-function renameInto(sftp: SFTPWrapper, from: string, to: string): Promise<void> {
-  return sftpRequest('rename the copied backup', (callback) => {
-    try {
-      sftp.ext_openssh_rename(from, to, callback);
-    } catch {
-      // ssh2 throws at once, before sending, when the server did not offer the extension.
-      sftp.rename(from, to, callback);
-    }
-  });
+async function renameInto(
+  sftp: SFTPWrapper,
+  move: { from: string; to: string },
+  sizeBytes: number,
+): Promise<void> {
+  try {
+    await sftpRequest('rename the copied backup', (callback) => {
+      try {
+        sftp.ext_openssh_rename(move.from, move.to, callback);
+      } catch {
+        // ssh2 throws at once, before sending, when the server did not offer the extension.
+        sftp.rename(move.from, move.to, callback);
+      }
+    });
+  } catch (error) {
+    if ((await remoteSizeOf(sftp, move.to)) === sizeBytes) return;
+    throw error;
+  }
 }
 
 async function copyFile(sftp: SFTPWrapper, filePath: string, remotePath: string): Promise<void> {
   // Read here first, so a missing local file is not taken for a lost connection.
-  await backupFileSizeOf(filePath);
+  const sizeBytes = await backupFileSizeOf(filePath);
+  // An earlier attempt whose rename went through but whose answer was lost: nothing to send.
+  if ((await remoteSizeOf(sftp, remotePath)) === sizeBytes) return;
   const partialPath = `${remotePath}.partial`;
   await sftpRequest('write the backup', (callback) =>
     sftp.fastPut(filePath, partialPath, { mode: 0o600 }, callback),
   );
-  await renameInto(sftp, partialPath, remotePath);
+  await renameInto(sftp, { from: partialPath, to: remotePath }, sizeBytes);
 }
 
 async function writeAndRemoveTestFile(sftp: SFTPWrapper, folder: string | null): Promise<void> {
