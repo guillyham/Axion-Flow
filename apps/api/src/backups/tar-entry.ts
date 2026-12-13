@@ -7,24 +7,31 @@ export type TarEntryHeader = { name: string; size: number; mtime: Date; mode: nu
 
 /**
  * Adds an entry to `pack` and resolves once it is written. A stream must give exactly
- * `header.size` bytes; its error, or the pack being destroyed, rejects.
+ * `header.size` bytes. Its error, or the pack being destroyed, rejects, and the stream is then
+ * destroyed. The stream is opened only once the entry exists, so a pack already given up on
+ * never opens a file.
  */
 export function addTarEntry(
   pack: tar.Pack,
   header: TarEntryHeader,
-  content: Buffer | Readable,
+  content: Buffer | (() => Readable),
 ): Promise<void> {
   return new Promise<void>((done, fail) => {
-    const finished = (error?: Error | null) => (error ? fail(error) : done());
-    if (Buffer.isBuffer(content)) {
-      pack.entry({ ...header, size: content.length }, content, finished);
-      return;
-    }
-    const sink = pack.entry(header, finished);
-    content.once('error', (error) => {
-      sink.destroy(error);
+    let source: Readable | null = null;
+    const finished = (error?: Error | null) => {
+      if (!error) return done();
+      source?.destroy();
       fail(error);
-    });
-    content.pipe(sink);
+    };
+    const sink = Buffer.isBuffer(content)
+      ? pack.entry({ ...header, size: content.length }, content, finished)
+      : pack.entry(header, finished);
+    // The entry's callback carries its error. Without a listener, streamx (and Readable.pipe,
+    // finding none) emits it again where nothing catches it, and the worker would stop.
+    sink.on('error', () => undefined);
+    if (Buffer.isBuffer(content)) return;
+    source = content();
+    source.on('error', (error) => sink.destroy(error));
+    source.pipe(sink);
   });
 }

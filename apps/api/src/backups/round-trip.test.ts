@@ -85,8 +85,11 @@ function hasClientTools(folder: string): boolean {
   return existsSync(pgToolPath(folder, 'pg_dump')) && existsSync(pgToolPath(folder, 'pg_restore'));
 }
 
-/** The client tools folder to use, or why the round trip cannot run here. */
-function clientTools(serverMajor: number): { folder: string } | { skipReason: string } {
+/**
+ * The client tools folder to use, or why the round trip cannot run here. The test server is asked
+ * for its version only once a folder is found, so a machine without the tools skips at once.
+ */
+async function clientTools(): Promise<{ folder: string } | { skipReason: string }> {
   const chosen = process.env.RR_TEST_PG_CLIENT_BIN_DIR;
   const serverBinaries = process.env.RR_TEST_POSTGRES_BIN_DIR;
   const folder =
@@ -95,6 +98,7 @@ function clientTools(serverMajor: number): { folder: string } | { skipReason: st
   if (!hasClientTools(folder)) return { skipReason: `no pg_dump/pg_restore in ${folder}` };
   const clientMajor = clientMajorIn(folder);
   if (clientMajor === null) return { skipReason: `pg_dump in ${folder} does not run` };
+  const serverMajor = majorOfVersionNum(await serverVersionNumAt(urlFor('postgres')));
   if (clientMajor < serverMajor)
     return {
       skipReason: `pg_dump ${clientMajor} is older than the PostgreSQL ${serverMajor} test server`,
@@ -102,8 +106,7 @@ function clientTools(serverMajor: number): { folder: string } | { skipReason: st
   return { folder };
 }
 
-const testServerVersionNum = await serverVersionNumAt(urlFor('postgres'));
-const tools = clientTools(majorOfVersionNum(testServerVersionNum));
+const tools = await clientTools();
 const skipReason = 'skipReason' in tools ? tools.skipReason : null;
 const title = 'a backup restores into a fresh install with every row and file';
 

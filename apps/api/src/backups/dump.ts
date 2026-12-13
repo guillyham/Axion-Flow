@@ -140,29 +140,45 @@ export function pgDumpArguments(): string[] {
   ];
 }
 
+/** libpq parameters a DATABASE_URL may carry in its query, and the variable each becomes. */
+const QUERY_PARAMETER_VARIABLES: Record<string, string> = {
+  host: 'PGHOST',
+  port: 'PGPORT',
+  sslmode: 'PGSSLMODE',
+  sslrootcert: 'PGSSLROOTCERT',
+  sslcert: 'PGSSLCERT',
+  sslkey: 'PGSSLKEY',
+  options: 'PGOPTIONS',
+  application_name: 'PGAPPNAME',
+};
+
 /**
- * The environment a PostgreSQL client tool connects with: `base` (for PATH and the like) without
- * any PG* variable of its own, plus the parts of `databaseUrl`.
+ * The environment a PostgreSQL client tool connects with: `base` (for PATH and the like), plus
+ * the parts of `databaseUrl` and its libpq query parameters. Of the base's own PG* variables only
+ * the TLS ones (PGSSL*) are kept, as an operator's defaults the URL may override: any other could
+ * point the dump at another server, user or database than the app's.
  */
 export function pgConnectionEnvironment(
   databaseUrl: string,
   base: NodeJS.ProcessEnv = process.env,
 ): NodeJS.ProcessEnv {
-  const environment: NodeJS.ProcessEnv = {};
+  const environment: NodeJS.ProcessEnv = { PGAPPNAME: 'axion-flow-backup' };
   for (const [name, value] of Object.entries(base)) {
-    if (!name.toUpperCase().startsWith('PG')) environment[name] = value;
+    const upper = name.toUpperCase();
+    if (!upper.startsWith('PG') || upper.startsWith('PGSSL')) environment[name] = value;
   }
   const url = new URL(databaseUrl);
   const host = url.hostname.replace(/^\[(.*)\]$/, '$1');
-  if (host) environment.PGHOST = host;
+  if (host) environment.PGHOST = decodeURIComponent(host);
   if (url.port) environment.PGPORT = url.port;
   if (url.username) environment.PGUSER = decodeURIComponent(url.username);
   if (url.password) environment.PGPASSWORD = decodeURIComponent(url.password);
   const database = decodeURIComponent(url.pathname.replace(/^\//, ''));
   if (database) environment.PGDATABASE = database;
-  const sslMode = url.searchParams.get('sslmode');
-  if (sslMode) environment.PGSSLMODE = sslMode;
-  environment.PGAPPNAME = 'axion-flow-backup';
+  for (const [parameter, value] of url.searchParams) {
+    const variable = QUERY_PARAMETER_VARIABLES[parameter];
+    if (variable) environment[variable] = value;
+  }
   return environment;
 }
 
@@ -205,11 +221,11 @@ export function streamFromProcess(
   child.stdout.pipe(output, { end: false });
 
   let failure: Error | null = null;
-  child.once('error', (error: NodeJS.ErrnoException) => {
+  child.on('error', (error: NodeJS.ErrnoException) => {
     if (error.name === 'AbortError') failure = error;
     else if (error.code === 'ENOENT')
       failure = new BackupError('pg_dump_missing', `${command} is not installed`);
-    else failure = new BackupError('dump_failed', 'pg_dump could not start', { cause: error });
+    else failure ??= new BackupError('dump_failed', 'pg_dump failed', { cause: error });
     // A process that never started has no 'close' to wait for.
     if (child.pid === undefined) output.destroy(failure);
   });

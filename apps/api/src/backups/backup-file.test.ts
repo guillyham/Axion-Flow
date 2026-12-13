@@ -1,20 +1,29 @@
 // The one file a backup is (backups design, "The backup file"): a plain tar holding the database
 // dump and the uploaded files, each encrypted with age, and an unencrypted manifest. The dump
 // here comes from a fake runner that yields known bytes; the real pg_dump is round-trip.test.ts.
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { createWriteStream } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { Readable } from 'node:stream';
+import { basename, join } from 'node:path';
+import { Readable, Writable } from 'node:stream';
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
 import { expect, test } from 'vitest';
 import {
   decryptPart,
   filesInArchive,
   tarEntriesOfFile,
+  settled,
   testBackupKey,
+  uncaughtErrors,
 } from '../test/backup-files.js';
 import { BackupError } from './backup-error.js';
-import { removePartialFiles, writeBackupFile, type BackupManifest } from './backup-file.js';
+import {
+  removePartialFiles,
+  writeBackupFile,
+  type BackupManifest,
+  type FileOpener,
+} from './backup-file.js';
 import { encryptStream } from './encrypt.js';
 import { filesArchive } from './files-archive.js';
 
@@ -52,6 +61,40 @@ function dumpFailingHalfway(): Readable {
       this.destroy(new Error('server closed the connection unexpectedly'));
     },
   });
+}
+
+/**
+ * A disk that calls `onWrite` with each file's name and the bytes written to it so far, before
+ * each write; an error it returns fails that write, as a full disk does.
+ */
+function diskWatching(onWrite: (name: string, bytesSoFar: number) => Error | void): FileOpener {
+  return async (path) => {
+    const file = createWriteStream(path, { flags: 'wx' });
+    await once(file, 'open');
+    let bytesSoFar = 0;
+    return new Writable({
+      write(chunk: Buffer, _encoding, done) {
+        bytesSoFar += chunk.length;
+        const error = onWrite(basename(path), bytesSoFar);
+        if (error) done(error);
+        else file.write(chunk, done);
+      },
+      final(done) {
+        file.end(done);
+      },
+      destroy(error, done) {
+        if (file.closed) return done(error);
+        file.once('close', () => done(error));
+        file.destroy();
+      },
+    });
+  };
+}
+
+const OUTER_PARTIAL = `${FILE_NAME}.partial`;
+
+function diskFull(): Error {
+  return Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
 }
 
 async function seedUploads(): Promise<Map<string, Buffer>> {
@@ -281,6 +324,145 @@ test('a backup never replaces one of the same name', async () => {
   await expect(writing).rejects.toMatchObject({ code: 'write_failed' });
   expect(await readdir(backups.path)).toEqual([FILE_NAME]);
   expect(await readFile(join(backups.path, FILE_NAME), 'utf8')).toBe('o backup de antes');
+});
+
+test('a disk that fills up while the outer tar is written: write_failed, nothing left, no crash', async () => {
+  const key = await testBackupKey();
+  await seedUploads();
+  const uncaught = uncaughtErrors();
+
+  const writing = writeBackupFile({
+    folder: backups.path,
+    fileName: FILE_NAME,
+    publicKey: key.publicKey,
+    parts: { database: fakeDump, files: () => filesArchive(uploads.path) },
+    manifest: details,
+    signal: new AbortController().signal,
+    openFile: diskWatching((name, bytes) =>
+      name === OUTER_PARTIAL && bytes > 40_000 ? diskFull() : undefined,
+    ),
+  });
+
+  await expect(writing).rejects.toMatchObject({
+    code: 'write_failed',
+    message: expect.stringContaining('ENOSPC'),
+  });
+  await settled();
+  expect(uncaught).toEqual([]);
+  expect(await readdir(backups.path)).toEqual([]);
+});
+
+test('a backup stopped while the outer tar is written leaves nothing and does not crash', async () => {
+  const key = await testBackupKey();
+  const controller = new AbortController();
+  const uncaught = uncaughtErrors();
+
+  const writing = writeBackupFile({
+    folder: backups.path,
+    fileName: FILE_NAME,
+    publicKey: key.publicKey,
+    parts: { database: fakeDump },
+    manifest: details,
+    signal: controller.signal,
+    openFile: diskWatching((name, bytes) => {
+      if (name === OUTER_PARTIAL && bytes > 5_000) controller.abort();
+    }),
+  });
+
+  await expect(writing).rejects.toMatchObject({ name: 'AbortError' });
+  await settled();
+  expect(uncaught).toEqual([]);
+  expect(await readdir(backups.path)).toEqual([]);
+});
+
+test('a backup stopped while the files are archived leaves nothing and does not crash', async () => {
+  const key = await testBackupKey();
+  await writeFile(join(uploads.path, '01JEXAMPLEFILECCCCCCCCCCCC'), randomBytes(3_000_000));
+  const controller = new AbortController();
+  const uncaught = uncaughtErrors();
+
+  const writing = writeBackupFile({
+    folder: backups.path,
+    fileName: FILE_NAME,
+    publicKey: key.publicKey,
+    parts: { files: () => filesArchive(uploads.path) },
+    manifest: { ...details, pgDumpVersion: null },
+    signal: controller.signal,
+    openFile: diskWatching((name, bytes) => {
+      if (name.includes('files.tar.gz.age') && bytes > 100_000) controller.abort();
+    }),
+  });
+
+  await expect(writing).rejects.toMatchObject({ name: 'AbortError' });
+  await settled();
+  expect(uncaught).toEqual([]);
+  expect(await readdir(backups.path)).toEqual([]);
+});
+
+test('a disk that fills up while a part is written: write_failed, nothing left, no crash', async () => {
+  const key = await testBackupKey();
+  const uncaught = uncaughtErrors();
+
+  const writing = writeBackupFile({
+    folder: backups.path,
+    fileName: FILE_NAME,
+    publicKey: key.publicKey,
+    parts: { database: fakeDump },
+    manifest: details,
+    signal: new AbortController().signal,
+    openFile: diskWatching((name, bytes) =>
+      name !== OUTER_PARTIAL && bytes > 10_000 ? diskFull() : undefined,
+    ),
+  });
+
+  await expect(writing).rejects.toMatchObject({ code: 'write_failed' });
+  await settled();
+  expect(uncaught).toEqual([]);
+  expect(await readdir(backups.path)).toEqual([]);
+});
+
+test('files that fail halfway fail the backup with files_failed, nothing left, no crash', async () => {
+  const key = await testBackupKey();
+  const uncaught = uncaughtErrors();
+  const filesFailingHalfway = () =>
+    new Readable({
+      read() {
+        this.push(Buffer.alloc(80_000, 4));
+        this.destroy(Object.assign(new Error('EIO: i/o error, read'), { code: 'EIO' }));
+      },
+    });
+
+  const writing = writeBackupFile({
+    folder: backups.path,
+    fileName: FILE_NAME,
+    publicKey: key.publicKey,
+    parts: { database: fakeDump, files: filesFailingHalfway },
+    manifest: details,
+    signal: new AbortController().signal,
+  });
+
+  await expect(writing).rejects.toMatchObject({ code: 'files_failed' });
+  await settled();
+  expect(uncaught).toEqual([]);
+  expect(await readdir(backups.path)).toEqual([]);
+});
+
+test("a second run of the same name never removes the first run's files", async () => {
+  const key = await testBackupKey();
+  const firstRunsPart = join(backups.path, `${FILE_NAME}.database.dump.age.partial`);
+  await writeFile(firstRunsPart, 'parte de outra execução');
+
+  const writing = writeBackupFile({
+    folder: backups.path,
+    fileName: FILE_NAME,
+    publicKey: key.publicKey,
+    parts: { database: fakeDump },
+    manifest: details,
+    signal: new AbortController().signal,
+  });
+
+  await expect(writing).rejects.toMatchObject({ code: 'write_failed' });
+  expect(await readFile(firstRunsPart, 'utf8')).toBe('parte de outra execução');
 });
 
 test('a backup with nothing to back up is refused before anything is written', async () => {

@@ -5,10 +5,11 @@
 // only once complete. Every temporary name ends in `.partial`: a run that fails removes its own,
 // and the worker removes those of a run that crashed when it starts (removePartialFiles).
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { PassThrough, Transform, type Readable } from 'node:stream';
+import { PassThrough, Transform, type Readable, type Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { BackupErrorCode } from '@rr/shared';
 import { Encrypter } from 'age-encryption';
@@ -46,6 +47,9 @@ export type BackupManifest = BackupManifestDetails & {
 };
 
 export type BackupParts = { database?: () => Readable; files?: () => Readable };
+
+/** Creates a new file and resolves once it is open; refuses one that exists already. */
+export type FileOpener = (path: string) => Promise<Writable>;
 
 type PartSpec = {
   key: keyof BackupParts;
@@ -85,15 +89,24 @@ export async function writeBackupFile(options: {
   parts: BackupParts;
   manifest: BackupManifestDetails;
   signal: AbortSignal;
+  /** How files are created; tests give a disk that fails. */
+  openFile?: FileOpener;
 }): Promise<{ sizeBytes: number; sha256: string }> {
   const { folder, fileName, publicKey, signal } = options;
+  const openFile = options.openFile ?? openNewFile;
   if (basename(fileName) !== fileName) throw new Error(`Not a file name: ${fileName}`);
   const included = PART_SPECS.filter((spec) => options.parts[spec.key]);
   if (!included.length) throw new Error('Nothing to back up: neither the database nor the files');
   assertPublicKey(publicKey);
   signal.throwIfAborted();
 
+  // Only files this run created: another run's file of the same name is never removed.
   const partialPaths: string[] = [];
+  const create = async (path: string) => {
+    const file = await openFile(path);
+    partialPaths.push(path);
+    return file;
+  };
   try {
     await mkdir(folder, { recursive: true });
     // Renaming over it would replace a good backup with this one.
@@ -102,18 +115,17 @@ export async function writeBackupFile(options: {
     const written: WrittenPart[] = [];
     for (const spec of included) {
       const path = join(folder, `${fileName}.${spec.name}${PARTIAL}`);
-      partialPaths.push(path);
-      const source = sourceOf(spec, options.parts[spec.key]!);
+      const file = await create(path);
+      const source = startSource(spec, options.parts[spec.key]!, file);
       written.push({
         name: spec.name,
         path,
-        ...(await writeEncrypted(source, publicKey, path, signal)),
+        ...(await writeEncrypted(source, publicKey, file, signal)),
       });
     }
     const manifest = manifestOf(options, written);
     const outerPath = join(folder, `${fileName}${PARTIAL}`);
-    partialPaths.push(outerPath);
-    const result = await writeOuterTar(outerPath, manifest, written, signal);
+    const result = await writeOuterTar(await create(outerPath), manifest, written, signal);
     await rename(outerPath, join(folder, fileName));
     // The backup is complete; a part that will not go away is removed at the next start.
     await removeQuietly(written.map((part) => part.path));
@@ -152,15 +164,17 @@ function assertPublicKey(publicKey: string): void {
  * The part's source with its read failures given the part's code, so a failure while writing
  * (`write_failed`) is told apart from one while reading the database or the files.
  */
-function sourceOf(spec: PartSpec, start: () => Readable): Readable {
+function startSource(spec: PartSpec, start: () => Readable, file: Writable): Readable {
   let source: Readable;
   try {
     source = start();
   } catch (error) {
+    // Closed, so the failed run can remove it (Windows cannot delete an open file).
+    file.destroy();
     throw asBackupError(error, spec.readFailure, spec.readFailureMessage);
   }
   const coded = new PassThrough();
-  source.once('error', (error) => {
+  source.on('error', (error) => {
     coded.destroy(asBackupError(error, spec.readFailure, spec.readFailureMessage));
   });
   coded.once('close', () => {
@@ -173,11 +187,11 @@ function sourceOf(spec: PartSpec, start: () => Readable): Readable {
 async function writeEncrypted(
   source: Readable,
   publicKey: string,
-  path: string,
+  file: Writable,
   signal: AbortSignal,
 ): Promise<{ sizeBytes: number; sha256: string }> {
   const digest = new SizeAndDigest();
-  await pipeline(encryptStream(source, publicKey), digest, newFile(path), { signal });
+  await pipeline(encryptStream(source, publicKey), digest, file, { signal });
   return digest.result();
 }
 
@@ -197,7 +211,7 @@ function manifestOf(
 
 /** The outer tar: the manifest first, so it can be read without going through the parts. */
 async function writeOuterTar(
-  path: string,
+  file: Writable,
   manifest: BackupManifest,
   parts: WrittenPart[],
   signal: AbortSignal,
@@ -205,15 +219,13 @@ async function writeOuterTar(
   const pack = tar.pack();
   const digest = new SizeAndDigest();
   const mtime = new Date(manifest.createdAt);
-  const writing = pipeline(pack, digest, newFile(path), { signal });
+  const writing = pipeline(pack, digest, file, { signal });
   const adding = (async () => {
     const manifestBytes = Buffer.from(JSON.stringify(manifest, null, 2) + '\n', 'utf8');
     await addTarEntry(pack, { name: 'manifest.json', size: 0, mtime, mode: 0o644 }, manifestBytes);
     for (const part of parts) {
       const { size } = await stat(part.path);
-      await addTarEntry(
-        pack,
-        { name: part.name, size, mtime, mode: 0o644 },
+      await addTarEntry(pack, { name: part.name, size, mtime, mode: 0o644 }, () =>
         createReadStream(part.path),
       );
     }
@@ -227,9 +239,12 @@ async function writeOuterTar(
   return digest.result();
 }
 
-function newFile(path: string) {
+/** The FileOpener of a real run. */
+async function openNewFile(path: string): Promise<Writable> {
   // `wx`: never over another file; `flush`: on the disk before it is renamed into place.
-  return createWriteStream(path, { flags: 'wx', mode: FILE_MODE, flush: true });
+  const file = createWriteStream(path, { flags: 'wx', mode: FILE_MODE, flush: true });
+  await once(file, 'open');
+  return file;
 }
 
 async function exists(path: string): Promise<boolean> {

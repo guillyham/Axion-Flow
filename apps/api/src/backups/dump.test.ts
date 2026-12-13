@@ -111,6 +111,43 @@ test('a URL without port or password leaves those variables out', () => {
   });
 });
 
+test('the libpq parameters of the URL reach pg_dump as their PG* variables', () => {
+  const url =
+    'postgresql://rr:x@db.internal/rr?sslmode=verify-full&sslrootcert=/run/ca.pem' +
+    '&sslcert=/run/client.pem&sslkey=/run/client.key&options=-c%20statement_timeout%3D0' +
+    '&application_name=rr-worker';
+
+  const environment = pgConnectionEnvironment(url, {});
+
+  expect(environment).toMatchObject({
+    PGSSLMODE: 'verify-full',
+    PGSSLROOTCERT: '/run/ca.pem',
+    PGSSLCERT: '/run/client.pem',
+    PGSSLKEY: '/run/client.key',
+    PGOPTIONS: '-c statement_timeout=0',
+    PGAPPNAME: 'rr-worker',
+  });
+});
+
+test('a socket folder in the query is the host, over the one before it', () => {
+  const environment = pgConnectionEnvironment(
+    'postgresql://rr@localhost/rr?host=/var/run/postgresql',
+    {},
+  );
+
+  expect(environment.PGHOST).toBe('/var/run/postgresql');
+});
+
+test("the operator's PGSSL* defaults are kept unless the URL sets them", () => {
+  const base = { PGSSLROOTCERT: '/etc/ssl/ca.pem', PGSSLMODE: 'verify-ca', PGHOST: 'other-host' };
+
+  const fromUrl = pgConnectionEnvironment('postgresql://rr@db/rr?sslmode=require', base);
+  const plain = pgConnectionEnvironment('postgresql://rr@db/rr', base);
+
+  expect(fromUrl).toMatchObject({ PGSSLROOTCERT: '/etc/ssl/ca.pem', PGSSLMODE: 'require' });
+  expect(plain).toMatchObject({ PGSSLMODE: 'verify-ca', PGHOST: 'db' });
+});
+
 test('pgDumpRunner with no pg_dump in its folder fails the stream with pg_dump_missing', async () => {
   const run = pgDumpRunner(folder.path);
 

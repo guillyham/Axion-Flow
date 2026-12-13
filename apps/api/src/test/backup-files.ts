@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import { Decrypter, generateX25519Identity, identityToRecipient } from 'age-encryption';
 import * as tar from 'tar-stream';
+import { onTestFinished } from 'vitest';
 
 /** A key pair made for one test, as Gerar chave makes it: never a real key. */
 export async function testBackupKey(): Promise<{ identity: string; publicKey: string }> {
@@ -48,4 +49,25 @@ export async function decryptPart(encrypted: Buffer, identity: string): Promise<
 /** The uploaded files inside a decrypted `files.tar.gz.age`, by name. */
 export async function filesInArchive(gzippedTar: Buffer): Promise<Map<string, Buffer>> {
   return tarEntries(gunzipSync(gzippedTar));
+}
+
+/**
+ * Errors nobody caught while the test runs: in the worker each one would stop the process. Call
+ * at the start of a test; read it after `settled()`.
+ */
+export function uncaughtErrors(): unknown[] {
+  const caught: unknown[] = [];
+  const record = (error: unknown) => caught.push(error);
+  process.on('uncaughtException', record);
+  process.on('unhandledRejection', record);
+  onTestFinished(() => {
+    process.off('uncaughtException', record);
+    process.off('unhandledRejection', record);
+  });
+  return caught;
+}
+
+/** Waits until the streams of a failed backup have finished destroying themselves. */
+export function settled(): Promise<void> {
+  return new Promise((done) => setTimeout(done, 100));
 }

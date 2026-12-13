@@ -68,7 +68,7 @@ async function addFile(pack: tar.Pack, path: string, name: string): Promise<void
       return;
     }
     // Exactly the size the header says, even if the file grew after the stat.
-    const bytes = handle.createReadStream({ start: 0, end: info.size - 1, autoClose: false });
+    const bytes = () => handle.createReadStream({ start: 0, end: info.size - 1, autoClose: false });
     await addTarEntry(pack, header, bytes);
   } finally {
     await handle.close();
