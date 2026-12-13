@@ -14,8 +14,16 @@ export type DbOptions = {
   settings?: Record<string, string | number>;
 };
 
+/**
+ * Every connection's settings before the pool's own. JIT off: Linux builds of PostgreSQL compile
+ * a query the planner thinks costly, and for this app's short queries the compiling took longer
+ * than the query (a manager's Todos os projetos, 26 ms without it, 731 ms with it; 2026-12-13,
+ * connection-settings.regression.test.ts).
+ */
+const CONNECTION_DEFAULTS = { timezone: 'UTC', jit: 'off' };
+
 export function createDb(url: string, options: DbOptions = {}): Db {
-  const settings = Object.entries({ timezone: 'UTC', ...options.settings });
+  const settings = Object.entries({ ...CONNECTION_DEFAULTS, ...options.settings });
   const pool = new Pool({
     connectionString: url,
     max: options.maxConnections ?? 8,
