@@ -19,7 +19,7 @@
 // One backup at a time across every worker (the claim's locks and the unique index), so a backup
 // never competes with another for the small server. The work is streams and child processes
 // throughout, so the worker's other loops keep their turns while a backup runs.
-import { readdir, rm } from 'node:fs/promises';
+import { lstat, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { backupRuns, companies, companyBackupSettings } from '@rr/db';
@@ -84,6 +84,8 @@ export async function runBackupPass(
   const work = backupWorkOf(options);
   const installationId = await ensureInstallationId(work.config.backupsDir);
   const schedules = await companySchedules(work);
+  // Rows of another folder's backups may name this folder's own files: none is removed for them.
+  const isAnyPaused = schedules.some((schedule) => isRestoredCopy(schedule, installationId));
   let hasExpired = false;
   for (const schedule of schedules) {
     const isPaused = isRestoredCopy(schedule, installationId);
@@ -95,7 +97,7 @@ export async function runBackupPass(
     if (work.signal.aborted) return;
     if (isRestoredCopy(schedule, installationId)) {
       if (state.isFirstPass) {
-        work.logger.warn('backups paused: the database came from another server', {
+        work.logger.warn('backups paused: the database or the backups folder came from elsewhere', {
           companyId: schedule.companyId,
         });
       }
@@ -108,7 +110,7 @@ export async function runBackupPass(
       keep: schedule.keepBackupCount,
     });
   }
-  await removeDeletedBackupFiles(work);
+  if (!isAnyPaused) await removeDeletedBackupFiles(work);
 }
 
 async function companySchedules(work: BackupWork): Promise<CompanySchedule[]> {
@@ -200,7 +202,10 @@ async function backUpWhenDue(
 
 /**
  * Removes the files of deleted backups still in the folder (the delete commands only mark them;
- * files go after commit). A name a kept backup also carries is never removed.
+ * files go after commit). A name a kept backup also carries is never removed, nor a file whose
+ * size is not the deleted backup's, nor one for a backup found to be another server's
+ * (`not_on_this_server`, ruling R21): those may be this server's own backups of the same name.
+ * Not run at all while any settings are paused (the pass above).
  */
 async function removeDeletedBackupFiles(work: BackupWork): Promise<void> {
   const folder = work.config.backupsDir;
@@ -213,12 +218,24 @@ async function removeDeletedBackupFiles(work: BackupWork): Promise<void> {
   }
   if (names.length === 0) return;
   const named = await work.db
-    .select({ fileName: backupRuns.fileName, deletedAt: backupRuns.deletedAt })
+    .select({
+      fileName: backupRuns.fileName,
+      sizeBytes: backupRuns.sizeBytes,
+      deletedAt: backupRuns.deletedAt,
+      deleteReason: backupRuns.deleteReason,
+    })
     .from(backupRuns)
     .where(and(inArray(backupRuns.fileName, names), isNotNull(backupRuns.fileName)));
   const kept = new Set(named.filter((run) => run.deletedAt === null).map((run) => run.fileName));
-  const deleted = named.filter((run) => run.deletedAt !== null && !kept.has(run.fileName));
-  for (const { fileName } of deleted) {
+  const deleted = named.filter(
+    (run) =>
+      run.deletedAt !== null &&
+      run.deleteReason !== 'not_on_this_server' &&
+      !kept.has(run.fileName),
+  );
+  for (const { fileName, sizeBytes } of deleted) {
+    const info = await lstat(join(folder, fileName!)).catch(() => null);
+    if (!info?.isFile() || info.size !== sizeBytes) continue;
     try {
       await rm(join(folder, fileName!), { force: true });
       work.logger.info('deleted backup file removed', { fileName });

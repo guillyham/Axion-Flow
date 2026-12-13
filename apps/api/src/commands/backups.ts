@@ -610,20 +610,29 @@ export const recordBackupDownload = defineCommand({
 const PRESENT_FILES_MAX = 10_000;
 
 /**
- * "Ativar backups neste servidor" (ruling R21): the database was restored or copied from another
- * server, whose id the settings record, so backups paused here. This records this server's id
- * (`installationId`, the route read it), ends the other server's backups and takes off the list
- * those whose file is not in this server's folder (`presentFileNames`, the route listed it: a
- * command touches no files; `endOtherServersBackups`). The save time moves to now, so the "!"
- * counts from here. The destinations stay as they are. Emits `backup.installation_adopted`.
- * Settings that are this server's already change nothing and emit nothing; no settings:
- * `not_found`.
+ * "Ativar backups neste servidor" (ruling R21): the settings record another backups folder's id
+ * (the database was restored or copied from another server, or this server's folder was made
+ * again), so backups paused here. This records this server's id (`installationId`, the route read
+ * it), ends the other folder's backups and takes off the list those whose file is not in this
+ * server's folder (`presentFiles`, the route listed it, with sizes: a command touches no files;
+ * `endOtherServersBackups`). The save time moves to now, so the "!" counts from here. The
+ * destinations stay as they are. Emits `backup.installation_adopted`.
+ * Settings that record no id yet are nobody's copy: the id is only recorded (and the event
+ * emitted), the backups stay as they are. Settings that are this server's already change nothing
+ * and emit nothing; no settings: `not_found`.
  */
 export const adoptBackupInstallation = defineCommand({
   name: 'backups.adopt_installation',
   input: z.strictObject({
     installationId: idInput,
-    presentFileNames: z.array(z.string().min(1).max(BACKUP_FILE_NAME_MAX)).max(PRESENT_FILES_MAX),
+    presentFiles: z
+      .array(
+        z.strictObject({
+          name: z.string().min(1).max(BACKUP_FILE_NAME_MAX),
+          sizeBytes: z.number().int().min(0),
+        }),
+      )
+      .max(PRESENT_FILES_MAX),
   }),
   async run(tx, ctx, input, io): Promise<AdoptBackupInstallationResponse> {
     await refuseUnlessAdministrator(tx, ctx.actor);
@@ -638,10 +647,17 @@ export const adoptBackupInstallation = defineCommand({
       return { runsNotOnThisServer: 0, runsInterrupted: 0 };
     }
 
-    const ended = await endOtherServersBackups(tx, ctx, io.emit, companyId, input.presentFileNames);
+    const isCopy = settings.installationId !== null;
+    const ended = isCopy
+      ? await endOtherServersBackups(tx, ctx, io.emit, companyId, input.presentFiles)
+      : { runsNotOnThisServer: 0, runsInterrupted: 0 };
     await tx
       .update(companyBackupSettings)
-      .set({ installationId: input.installationId, updatedAt: ctx.now })
+      .set({
+        installationId: input.installationId,
+        // Only a copy's wait starts again: recording the first id leaves lateness as it was.
+        updatedAt: isCopy ? ctx.now : settings.updatedAt,
+      })
       .where(eq(companyBackupSettings.companyId, companyId));
     io.emit({
       type: 'backup.installation_adopted',

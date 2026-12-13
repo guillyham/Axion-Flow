@@ -692,27 +692,33 @@ export async function giveUpWaitingCopies(
 
 /**
  * For "Ativar backups neste servidor" (`adoptBackupInstallation`, ruling R21), with the settings
- * row locked: ends the backups the server this database was copied from was making or about to
- * make (`interrupted`, one `backup.failed` each; the worker sends no alert, nobody here failed),
- * then takes off the list every backup whose file is not among `presentFileNames`, this server's
- * backups folder (`not_on_this_server`, one `backup.deleted` for each with a file, its waiting
- * copies given up). Their files are the other server's, and so are their failures: they are no
- * longer listed, counted in the space or read by the "!".
+ * row locked: ends the backups the other folder's server was making or about to make
+ * (`interrupted`, one `backup.failed` each; the worker sends no alert, nobody here failed), then
+ * takes off the list every backup that is not this server's: one is only when it was made and a
+ * file of its name and its size is in this server's folder (`presentFiles`); a name alone may be
+ * this server's own backup of the same minute. The rest are marked `not_on_this_server` (one
+ * `backup.deleted` for each with a file, its waiting copies given up): their files are the other
+ * server's, and so are their failures; they are no longer listed, counted in the space or read by
+ * the "!", and the worker never removes a file for them.
+ *
+ * The runs are locked newest first, in the order `pruneBackups` locks them, so the two can never
+ * wait on each other (the worker prunes only settings that are this server's, so they hardly
+ * meet).
  */
 export async function endOtherServersBackups(
   tx: Tx,
   ctx: CommandContext,
   emit: Emit,
   companyId: string,
-  presentFileNames: readonly string[],
+  presentFiles: readonly { name: string; sizeBytes: number }[],
 ): Promise<{ runsNotOnThisServer: number; runsInterrupted: number }> {
   const listed = await tx
     .select()
     .from(backupRuns)
     .where(and(eq(backupRuns.companyId, companyId), isNull(backupRuns.deletedAt)))
-    .orderBy(asc(backupRuns.createdAt), asc(backupRuns.id))
+    .orderBy(desc(backupRuns.createdAt), desc(backupRuns.id))
     .for('update');
-  const present = new Set(presentFileNames);
+  const sizeOf = new Map(presentFiles.map((file) => [file.name, file.sizeBytes]));
   let runsInterrupted = 0;
   let runsNotOnThisServer = 0;
   for (const run of listed) {
@@ -726,7 +732,12 @@ export async function endOtherServersBackups(
       });
       runsInterrupted += 1;
     }
-    if (run.fileName !== null && present.has(run.fileName)) continue;
+    const isHere =
+      run.status === 'succeeded' &&
+      run.fileName !== null &&
+      run.sizeBytes !== null &&
+      sizeOf.get(run.fileName) === run.sizeBytes;
+    if (isHere) continue;
 
     await tx
       .update(backupRuns)

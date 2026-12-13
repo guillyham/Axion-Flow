@@ -1,7 +1,7 @@
 // The id of this server's backups folder (ruling R21): the worker makes it once, and the settings
 // remember it, so a database restored or copied to another server can tell it is not on the
 // server whose destinations it names.
-import { stat, writeFile } from 'node:fs/promises';
+import { readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
 import { expect, test } from 'vitest';
@@ -43,4 +43,33 @@ test('a file that is no id is never replaced: reading finds none, and the worker
 
   expect(await readInstallationId(backups.path)).toBeNull();
   await expect(ensureInstallationId(backups.path)).rejects.toThrow(INSTALLATION_ID_FILE);
+});
+
+test.each(['EPERM', 'ENOTSUP', 'EXDEV'])(
+  'a folder that cannot hold links (%s) gets its id written in place, still never replaced',
+  async (code) => {
+    const noLinks = async () => {
+      throw Object.assign(new Error(`link refused (${code})`), { code });
+    };
+
+    const made = await ensureInstallationId(backups.path, { link: noLinks });
+
+    expect(made).toMatch(ULID);
+    expect(await readInstallationId(backups.path)).toBe(made);
+    expect(await ensureInstallationId(backups.path, { link: noLinks })).toBe(made);
+    const leftovers = (await readdir(backups.path)).filter((name) => name !== INSTALLATION_ID_FILE);
+    expect(leftovers).toEqual([]);
+  },
+);
+
+test('without links, two workers starting at once still agree on one id', async () => {
+  const noLinks = async () => {
+    throw Object.assign(new Error('link refused'), { code: 'EPERM' });
+  };
+
+  const ids = await Promise.all(
+    [1, 2, 3, 4].map(() => ensureInstallationId(backups.path, { link: noLinks })),
+  );
+
+  expect(new Set(ids).size).toBe(1);
 });

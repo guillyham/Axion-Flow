@@ -214,14 +214,14 @@ test('a database restored from another server: backups paused until turned on he
 }) => {
   await logIn(page, seed.backups.restoredAdmin);
   const alert = page.getByRole('banner').getByRole('button', {
-    name: 'Backups pausados: este banco veio de outro servidor!',
+    name: 'Backups pausados: o banco ou a pasta de backups veio de outro lugar!',
   });
   await alert.click();
   const tab = page.getByRole('dialog', { name: 'Configurações' }).getByRole('tabpanel', {
     name: 'Backup',
   });
   const notice = tab.locator('.backup-paused');
-  await expect(notice).toContainText('restaurado de outro servidor');
+  await expect(notice).toContainText('veio de outro lugar');
   await expect(tab.getByRole('button', { name: 'Fazer backup agora' })).toBeDisabled();
 
   await notice.getByRole('button', { name: 'Ativar backups neste servidor' }).click();

@@ -923,6 +923,12 @@ describe('a database restored or copied from another server (ruling R21)', () =>
     return run!;
   }
 
+  /** A backup's file as the route finds it in this server's folder. */
+  const fileOf = (run: { fileName: string | null; sizeBytes: number | null }) => ({
+    name: run.fileName!,
+    sizeBytes: run.sizeBytes!,
+  });
+
   test('the first save that switches backups on records this server; later saves keep it', async () => {
     const company = await newBackupCompany(db);
     await runAs(db, company.admin, saveBackupSettings, {
@@ -964,10 +970,19 @@ describe('a database restored or copied from another server (ruling R21)', () =>
       'restored_copy',
     );
     expect((await readBackupOverview(db, company.companyId, SERVER_ID)).isRestoredCopy).toBe(true);
-    // The other server itself, or one whose id is not known yet, is no restored copy.
+    // The other server itself is no restored copy.
     expect(await backupProblemOf(db, company.admin, NOW, OTHER_SERVER_ID)).toBe('failed');
-    expect(await backupProblemOf(db, company.admin, NOW, null)).toBe('failed');
-    expect((await readBackupOverview(db, company.companyId, null)).isRestoredCopy).toBe(false);
+    // A backups folder with no id yet (new, or recreated) cannot be the one recorded: paused too.
+    expect(await backupProblemOf(db, company.admin, NOW, null)).toBe('restored_copy');
+    expect((await readBackupOverview(db, company.companyId, null)).isRestoredCopy).toBe(true);
+  });
+
+  test('settings that record no server yet are nobody’s copy, whatever this server’s id', async () => {
+    const company = await newBackupCompany(db);
+    await runAs(db, company.admin, saveBackupSettings, dailySchedule);
+
+    expect(await backupProblemOf(db, company.admin, NOW, null)).not.toBe('restored_copy');
+    expect((await readBackupOverview(db, company.companyId, SERVER_ID)).isRestoredCopy).toBe(false);
   });
 
   test('Fazer backup agora waits for backups to be turned on here: backups_paused', async () => {
@@ -976,6 +991,9 @@ describe('a database restored or copied from another server (ruling R21)', () =>
     const press = runAs(db, company.admin, requestBackupRun, { installationId: SERVER_ID });
 
     expect(await refusalOf(press)).toEqual({ code: 'backups_paused', status: 409 });
+    // Nor while this server's folder has no id: the worker would never make it.
+    const unknown = runAs(db, company.admin, requestBackupRun, { installationId: null });
+    expect(await refusalOf(unknown)).toEqual({ code: 'backups_paused', status: 409 });
     expect(await eventsOf(db, company.companyId, 'backup.requested')).toEqual([]);
   });
 
@@ -1000,7 +1018,7 @@ describe('a database restored or copied from another server (ruling R21)', () =>
       db,
       company.admin,
       adoptBackupInstallation,
-      { installationId: SERVER_ID, presentFileNames: [here.fileName!] },
+      { installationId: SERVER_ID, presentFiles: [fileOf(here)] },
       adoptedAt,
     );
 
@@ -1037,6 +1055,50 @@ describe('a database restored or copied from another server (ruling R21)', () =>
     expect(failed.map((event) => event.entityId)).toEqual([running.id]);
   });
 
+  test('a file here of that name is this server’s only with the backup’s size, and only made', async () => {
+    const company = await restoredCompany();
+    const same = await insertFinishedBackup(db, company.companyId, hoursAfter(NOW, -30));
+    const otherSize = await insertFinishedBackup(db, company.companyId, hoursAfter(NOW, -6));
+    const running = await insertRunningBackup(company.companyId);
+    await db
+      .update(backupRuns)
+      .set({ fileName: 'axion-flow-backup-running.tar' })
+      .where(eq(backupRuns.id, running.id));
+
+    const result = await runAs(db, company.admin, adoptBackupInstallation, {
+      installationId: SERVER_ID,
+      presentFiles: [
+        fileOf(same),
+        { name: otherSize.fileName!, sizeBytes: otherSize.sizeBytes! + 1 },
+        { name: 'axion-flow-backup-running.tar', sizeBytes: 4096 },
+      ],
+    });
+
+    expect(result).toEqual({ runsNotOnThisServer: 2, runsInterrupted: 1 });
+    expect((await runRowOf(same.id))!.deletedAt).toBeNull();
+    expect(await runRowOf(otherSize.id)).toMatchObject({ deleteReason: 'not_on_this_server' });
+    expect(await runRowOf(running.id)).toMatchObject({ deleteReason: 'not_on_this_server' });
+  });
+
+  test('on settings that record no server yet it only records this one', async () => {
+    const company = await newBackupCompany(db);
+    await runAs(db, company.admin, saveBackupSettings, { ...dailySchedule, isEnabled: false });
+    const backup = await insertFinishedBackup(db, company.companyId, NOW);
+    const running = await insertRunningBackup(company.companyId);
+
+    const result = await runAs(db, company.admin, adoptBackupInstallation, {
+      installationId: SERVER_ID,
+      presentFiles: [],
+    });
+
+    expect(result).toEqual({ runsNotOnThisServer: 0, runsInterrupted: 0 });
+    expect((await settingsRowOf(company.companyId))!.installationId).toBe(SERVER_ID);
+    expect((await runRowOf(backup.id))!.deletedAt).toBeNull();
+    expect((await runRowOf(running.id))!.status).toBe('running');
+    const [adopted] = await eventsOf(db, company.companyId, 'backup.installation_adopted');
+    expect(adopted!.payload).toMatchObject({ previousInstallationId: null, runsInterrupted: 0 });
+  });
+
   test('after it, the list, the space and the "!" know only this server’s backups', async () => {
     const company = await restoredCompany();
     const here = await insertFinishedBackup(db, company.companyId, hoursAfter(NOW, -30));
@@ -1045,7 +1107,7 @@ describe('a database restored or copied from another server (ruling R21)', () =>
 
     await runAs(db, company.admin, adoptBackupInstallation, {
       installationId: SERVER_ID,
-      presentFileNames: [here.fileName!],
+      presentFiles: [fileOf(here)],
     });
 
     const overview = await readBackupOverview(db, company.companyId, SERVER_ID);
@@ -1062,7 +1124,7 @@ describe('a database restored or copied from another server (ruling R21)', () =>
 
     await runAs(db, company.admin, adoptBackupInstallation, {
       installationId: SERVER_ID,
-      presentFileNames: [],
+      presentFiles: [],
     });
 
     const overview = await readBackupOverview(db, company.companyId, SERVER_ID);
@@ -1081,7 +1143,7 @@ describe('a database restored or copied from another server (ruling R21)', () =>
 
     const result = await runAs(db, company.admin, adoptBackupInstallation, {
       installationId: SERVER_ID,
-      presentFileNames: [],
+      presentFiles: [],
     });
 
     expect(result).toEqual({ runsNotOnThisServer: 0, runsInterrupted: 0 });
@@ -1094,7 +1156,7 @@ describe('a database restored or copied from another server (ruling R21)', () =>
 
     const attempt = runAs(db, company.manager, adoptBackupInstallation, {
       installationId: SERVER_ID,
-      presentFileNames: [],
+      presentFiles: [],
     });
 
     expect(await refusalOf(attempt)).toEqual({ code: 'not_found', status: 404 });

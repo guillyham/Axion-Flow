@@ -129,17 +129,21 @@ test('the overview is read again every 3 s while a backup waits or runs, and not
   expect(backupOverviewRefetchMs(undefined)).toBe(false);
 });
 
-test('a database restored from another server says backups are paused, and why', async () => {
+test('a database or backups folder from elsewhere says backups are paused, and why', async () => {
   vi.mocked(api.backupOverview).mockResolvedValue(anOverview({ isRestoredCopy: true }));
   await show();
 
   const notice = container.querySelector('.backup-paused');
   expect(notice?.getAttribute('role')).toBe('alert');
-  expect(notice?.textContent).toContain('Este banco de dados foi restaurado de outro servidor');
-  expect(notice?.textContent).toContain('destinos do servidor original');
+  expect(notice?.textContent).toContain(
+    'O banco de dados ou a pasta de backups veio de outro lugar',
+  );
+  // Both ways here: a restored copy, or this server's backups folder made again or moved.
+  expect(notice?.textContent).toContain('restaurada de outro servidor');
+  expect(notice?.textContent).toContain('pasta de backups foi recriada');
   // It comes first, before anything that would seem to work.
   const text = container.textContent ?? '';
-  expect(text.indexOf('restaurado de outro servidor')).toBeLessThan(text.indexOf('Destinos'));
+  expect(text.indexOf('veio de outro lugar')).toBeLessThan(text.indexOf('Destinos'));
   expect(buttonNamed(container, 'Fazer backup agora').disabled).toBe(true);
 });
 

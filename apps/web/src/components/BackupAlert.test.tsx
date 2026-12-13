@@ -41,7 +41,7 @@ const LABELS: Record<BackupProblem, string> = {
   not_configured: 'Os backups não estão configurados!',
   overdue: 'Nenhum backup foi feito nos últimos dias!',
   failed: 'O último backup falhou!',
-  restored_copy: 'Backups pausados: este banco veio de outro servidor!',
+  restored_copy: 'Backups pausados: o banco ou a pasta de backups veio de outro lugar!',
 };
 
 test.each(backupProblems)('for %s, a "!" names the problem and opens Backup', (problem) => {

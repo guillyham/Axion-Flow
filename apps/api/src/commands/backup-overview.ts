@@ -45,15 +45,17 @@ export function clockTimeOf(timeOfDay: string): string {
 }
 
 /**
- * The settings were made on another server (ruling R21): the database was restored or copied
- * here, so backups pause until "Ativar backups neste servidor". `installationId`: this server's
- * (installation-id.ts), null while the worker has not made it, when nothing can be told.
+ * The settings run on another backups folder than this server's (ruling R21): the database was
+ * restored or copied here, or this server's backups folder was made again or moved (a new id), so
+ * backups pause until "Ativar backups neste servidor". `installationId`: this server's
+ * (installation-id.ts); null while there is none (a folder the worker has not used yet), which
+ * cannot be the one recorded either. Settings that record none yet are nobody's copy.
  */
 export function isRestoredCopy(
   settings: Pick<BackupSettingsRow, 'installationId'> | null,
   installationId: string | null,
 ): boolean {
-  if (settings?.installationId == null || installationId === null) return false;
+  if (settings?.installationId == null) return false;
   return settings.installationId !== installationId;
 }
 

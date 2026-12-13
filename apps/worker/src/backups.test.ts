@@ -250,8 +250,15 @@ async function hasSucceededRun(): Promise<boolean> {
 }
 
 /** A good backup made earlier, written straight into the table, with its file in the folder. */
-async function earlierBackup(fileName: string, createdAt: Date, sizeBytes = 4096) {
-  await writeFile(join(backups.path, fileName), 'an earlier backup');
+const EARLIER_BACKUP = 'an earlier backup';
+
+/** A backup made before, its file in the folder; the size recorded is the file's unless given. */
+async function earlierBackup(
+  fileName: string,
+  createdAt: Date,
+  sizeBytes = Buffer.byteLength(EARLIER_BACKUP),
+) {
+  await writeFile(join(backups.path, fileName), EARLIER_BACKUP);
   const [run] = await t.db
     .insert(backupRuns)
     .values({
@@ -851,12 +858,12 @@ describe('a database restored or copied from another server (ruling R21)', () =>
     expect(alerts).toEqual([]);
     expect(await backupProblemOf(t.db, company.admin, clock, ownId)).toBe('restored_copy');
 
-    const presentFileNames = await filesInBackupsFolder();
+    expect(await filesInBackupsFolder()).toEqual([]);
     await runAs(
       t.db,
       company.admin,
       adoptBackupInstallation,
-      { installationId: ownId, presentFileNames },
+      { installationId: ownId, presentFiles: [] },
       clock,
     );
     await pass();
@@ -865,6 +872,56 @@ describe('a database restored or copied from another server (ruling R21)', () =>
     expect(uploads).toEqual([{ fileName: TODAYS_FILE, destinationId }]);
     expect(await filesInBackupsFolder()).toEqual([TODAYS_FILE]);
     expect(await backupProblemOf(t.db, company.admin, clock, ownId)).toBeNull();
+  });
+
+  test('this server’s own files never go for the other server’s deleted backups of that name', async () => {
+    await saveSettings();
+    const ownId = await ensureInstallationId(backups.path);
+    await t.db
+      .update(companyBackupSettings)
+      .set({ installationId: OTHER_SERVER_ID })
+      .where(eq(companyBackupSettings.companyId, company.companyId));
+    const deletedThere = 'axion-flow-backup-2026-12-10-0230.tar';
+    const keptThere = 'axion-flow-backup-2026-12-11-0230.tar';
+    await otherServersRun({
+      status: 'succeeded',
+      finishedAt: clock,
+      fileName: deletedThere,
+      sizeBytes: 4096,
+      sha256: 'ab'.repeat(32),
+      deletedAt: clock,
+      deleteReason: 'by_hand',
+    });
+    await otherServersRun({
+      status: 'succeeded',
+      finishedAt: clock,
+      fileName: keptThere,
+      sizeBytes: 4096,
+      sha256: 'cd'.repeat(32),
+    });
+    // This server's own backups, made before the restore, under the same names.
+    await writeFile(join(backups.path, deletedThere), 'made on this server');
+    await writeFile(join(backups.path, keptThere), 'made on this server too');
+
+    await pass({}, true);
+    expect(await filesInBackupsFolder()).toEqual([deletedThere, keptThere]);
+
+    await runAs(
+      t.db,
+      company.admin,
+      adoptBackupInstallation,
+      {
+        installationId: ownId,
+        presentFiles: [
+          { name: deletedThere, sizeBytes: 19 },
+          { name: keptThere, sizeBytes: 23 },
+        ],
+      },
+      clock,
+    );
+    await pass();
+
+    expect(await filesInBackupsFolder()).toEqual(expect.arrayContaining([deletedThere, keptThere]));
   });
 
   test('a backups folder whose id file holds no id stops the pass: nothing is made', async () => {

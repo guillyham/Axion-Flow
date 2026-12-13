@@ -104,14 +104,24 @@ async function serverSpaceOf(
   }
 }
 
-/** The backup files in the folder, by name; none when the folder is not there (yet). */
-async function backupFilesIn(backupsDir: string): Promise<string[]> {
+/**
+ * The backup files in the folder, by name and size; none when the folder is not there (yet).
+ * Only plain files: a link or a folder of that name is no backup (lstat, as the download).
+ */
+async function backupFilesIn(backupsDir: string): Promise<{ name: string; sizeBytes: number }[]> {
+  let names: string[];
   try {
-    return (await readdir(backupsDir)).filter((name) => name.endsWith('.tar'));
+    names = (await readdir(backupsDir)).filter((name) => name.endsWith('.tar'));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw error;
   }
+  const files: { name: string; sizeBytes: number }[] = [];
+  for (const name of names) {
+    const info = await lstat(join(backupsDir, name)).catch(() => null);
+    if (info?.isFile()) files.push({ name, sizeBytes: info.size });
+  }
+  return files;
 }
 
 /** Whether a saved secret may go with these settings: the place it was typed for is unchanged. */
@@ -402,7 +412,7 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
       }
       const { result } = await executeCommand(db, { actor, now: now() }, adoptBackupInstallation, {
         installationId,
-        presentFileNames: await backupFilesIn(config.backupsDir),
+        presentFiles: await backupFilesIn(config.backupsDir),
       });
       return result;
     },
@@ -441,9 +451,10 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
         throw new AppError('not_found', 404);
       }
       const path = join(config.backupsDir, fileName);
-      // lstat: a link is no backup file.
+      // lstat: a link is no backup file. Nor is a file of another size: one of that name made by
+      // another server (a restored database names its backups as the first server did).
       const info = await lstat(path).catch(() => null);
-      if (!info?.isFile()) throw new AppError('not_found', 404);
+      if (!info?.isFile() || info.size !== run.sizeBytes) throw new AppError('not_found', 404);
 
       await executeCommand(db, { actor, now: now() }, recordBackupDownload, { id: run.id });
       return (

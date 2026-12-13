@@ -660,7 +660,7 @@
       "public_key_required": "Salve uma chave de criptografia antes: sem ela não há como fazer backups.",
       "secret_required": "O destino mudou: digite a senha ou a chave de novo para salvar.",
       "destination_exists": "Já existe um destino deste tipo. Edite o que já existe.",
-      "backups_paused": "Os backups estão pausados: este banco foi restaurado de outro servidor. Ative-os em Configurações › Backup.",
+      "backups_paused": "Os backups estão pausados: o banco ou a pasta de backups veio de outro lugar. Ative-os em Configurações › Backup.",
       "upload_quota_exceeded": "A empresa não tem mais espaço para arquivos. Peça a quem cuida do servidor para liberar espaço.",
       "zip_too_large": "Arquivos demais para um .zip. Busque ou marque menos anexos.",
       "questions_busy": "Muitas perguntas agora. Tente de novo em instantes.",
@@ -3290,12 +3290,12 @@
       "runPaused": "Os backups estão pausados neste servidor: ative-os no aviso acima.",
       "restoredCopy": {
         "title": "Backups pausados neste servidor",
-        "text": "Este banco de dados foi restaurado de outro servidor. Os backups estão pausados para não gravar nos destinos do servidor original: nenhum backup é feito nem copiado aqui até você ativá-los.",
+        "text": "O banco de dados ou a pasta de backups veio de outro lugar: é uma cópia restaurada de outro servidor, ou a pasta de backups foi recriada ou mudou de lugar. Os backups estão pausados para não gravar nos destinos de outro servidor: nenhum backup é feito nem copiado aqui até você ativá-los.",
         "adopt": "Ativar backups neste servidor",
         "dialog": {
           "question": "Ativar os backups neste servidor?",
           "destinations": "Os destinos continuam como estão, e os próximos backups vão para eles. Antes, confira os destinos: numa cópia de teste, aponte-os para outro lugar; numa recuperação de verdade, mantenha-os.",
-          "list": "Os backups que não estão neste servidor saem da lista. Os arquivos deles continuam no servidor original e nos destinos.",
+          "list": "Os backups cujo arquivo não está na pasta deste servidor saem da lista. Os arquivos deles continuam onde estão, no outro servidor e nos destinos.",
           "confirm": "Ativar backups",
           "failed": "Não foi possível ativar os backups: {{message}}"
         }
@@ -3436,6 +3436,7 @@
         "host_key_changed": "A chave do servidor mudou desde que foi salva.",
         "bucket_not_found": "O bucket não existe. Confira o nome e a região.",
         "write_refused": "O destino não aceitou o arquivo. Confira as permissões e o espaço lá.",
+        "conditional_write_unsupported": "Este serviço S3 não aceita gravar sem substituir (If-None-Match), que os backups usam para nunca apagar uma cópia. Use outro serviço ou fale com quem o oferece.",
         "unexpected": "Algo deu errado. Tente de novo; se continuar, veja Configurações › Erros.",
         "unknown": "Algo deu errado. Tente de novo; se continuar, veja Configurações › Erros."
       },
@@ -3443,7 +3444,7 @@
         "not_configured": "Os backups não estão configurados!",
         "overdue": "Nenhum backup foi feito nos últimos dias!",
         "failed": "O último backup falhou!",
-        "restored_copy": "Backups pausados: este banco veio de outro servidor!"
+        "restored_copy": "Backups pausados: o banco ou a pasta de backups veio de outro lugar!"
       }
     },
     "holidays": {
@@ -4907,8 +4908,8 @@
       "backupDeleted": "Apagou o backup \"{{name}}\"",
       "backupDeletedByRetention": "Apagou o backup \"{{name}}\", mais antigo que os que ficam guardados",
       "backupDownloaded": "Baixou o backup \"{{name}}\"",
-      "backupNotOnThisServer": "Tirou da lista o backup \"{{name}}\", que é do servidor de onde o banco veio",
-      "backupInstallationAdopted": "Ativou os backups neste servidor, num banco restaurado de outro servidor",
+      "backupNotOnThisServer": "Tirou da lista o backup \"{{name}}\", cujo arquivo não está na pasta deste servidor",
+      "backupInstallationAdopted": "Ativou os backups neste servidor, com o banco ou a pasta de backups vindos de outro lugar",
       "webhookCreated": "Criou o webhook \"{{name}}\"",
       "webhookEnabled": "Ativou o webhook \"{{name}}\"",
       "webhookDisabled": "Desativou o webhook \"{{name}}\"",

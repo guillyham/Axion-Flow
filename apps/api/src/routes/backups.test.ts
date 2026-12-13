@@ -117,8 +117,12 @@ const settingsBody = (overrides: Record<string, unknown> = {}) => ({
 });
 
 /** A kept backup of the company whose file really is in the folder. */
-async function keptBackup(content: Buffer): Promise<{ id: string; fileName: string }> {
-  const run = await insertFinishedBackup(db, admin.companyId, new Date());
+async function keptBackup(
+  content: Buffer,
+  at = new Date(),
+): Promise<{ id: string; fileName: string }> {
+  const run = await insertFinishedBackup(db, admin.companyId, at);
+  await db.update(backupRuns).set({ sizeBytes: content.length }).where(eq(backupRuns.id, run.id));
   await mkdir(folder.path, { recursive: true });
   await writeFile(join(folder.path, run.fileName!), content);
   return { id: run.id, fileName: run.fileName! };
@@ -239,13 +243,14 @@ describe('the overview', () => {
   });
 
   test('the volume: kept backups add up, free space is read from the folder', async () => {
-    await keptBackup(randomBytes(1000)); // Their size is the recorded one: 4096 each.
+    // Their size is the recorded one, the file's.
+    await keptBackup(randomBytes(1000), new Date(Date.now() - 86_400_000));
     await keptBackup(randomBytes(500));
 
     const res = await call(adminCookie, 'GET', '/company/backups');
 
     expect(res.body.runs).toHaveLength(2);
-    expect(res.body.serverSpace.usedBytes).toBe(8192);
+    expect(res.body.serverSpace.usedBytes).toBe(1500);
     expect(res.body.serverSpace.freeBytes).toBeGreaterThan(0);
   });
 });
@@ -600,7 +605,14 @@ describe('download and delete', () => {
       .then(() => true)
       .catch(() => false); // Windows may refuse links without privileges.
 
-    const ids = ['01NOSUCHRUN', missingFile.id, failed.id, kept.id, traversal.id];
+    // A file of that name that is not the backup's size: another server's file, not this backup.
+    const otherSize = await keptBackup(
+      Buffer.from('this backup'),
+      new Date(Date.now() - 4 * 86_400_000),
+    );
+    await writeFile(join(folder.path, otherSize.fileName), 'another file of that name');
+
+    const ids = ['01NOSUCHRUN', missingFile.id, failed.id, kept.id, traversal.id, otherSize.id];
     if (linkMade) ids.push(linked.id);
     for (const id of ids) {
       const res = await call(adminCookie, 'GET', `/company/backups/runs/${id}/download`);
@@ -728,6 +740,31 @@ describe('a database restored or copied from another server (ruling R21)', () =>
     expect(overview.body.runs.map((run: { id: string }) => run.id)).not.toContain(elsewhere.id);
     expect((await call(adminCookie, 'GET', '/auth/me')).body.backupProblem).toBeNull();
     expect((await call(adminCookie, 'POST', '/company/backups/runs')).status).toBe(202);
+  });
+
+  test('a file here is the backup’s only with its size: not another size, a folder or a link', async () => {
+    await restoredSettings();
+    const otherSize = await keptBackup(
+      Buffer.from('the first server wrote this'),
+      new Date(Date.now() - 2 * 86_400_000),
+    );
+    await writeFile(join(folder.path, otherSize.fileName), 'this server wrote another');
+    const folderNamed = await insertFinishedBackup(
+      db,
+      admin.companyId,
+      new Date(Date.now() - 86_400_000),
+    );
+    // The folder holds what earlier tests left: this name is a folder here, nothing else.
+    await rm(join(folder.path, folderNamed.fileName!), { recursive: true, force: true });
+    await mkdir(join(folder.path, folderNamed.fileName!));
+    const same = await keptBackup(Buffer.from('the same file'));
+
+    const res = await call(adminCookie, 'POST', '/company/backups/installation');
+
+    expect(res.status, res.raw).toBe(200);
+    expect(res.body).toEqual({ runsNotOnThisServer: 2, runsInterrupted: 0 });
+    const overview = await call(adminCookie, 'GET', '/company/backups');
+    expect(overview.body.runs.map((run: { id: string }) => run.id)).toEqual([same.id]);
   });
 
   test('before the worker made the folder’s id there is nothing to turn on: 409', async () => {

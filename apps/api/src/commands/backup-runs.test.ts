@@ -128,7 +128,7 @@ describe('claiming a backup to make', () => {
 
   test('a backup asked for by hand starts first, under the key saved now, leaving the slot', async () => {
     const company = await companyWithBackups();
-    const queued = await runAs(db, company.admin, requestBackupRun, {});
+    const queued = await runAs(db, company.admin, requestBackupRun, { installationId: SERVER_ID });
 
     const claimed = await runAs(db, company.system, claimBackupRun, {
       companyId: company.companyId,
@@ -191,7 +191,7 @@ describe('claiming a backup to make', () => {
   test('a backup asked for by hand runs while the schedule is off, as long as a key is saved', async () => {
     const company = await newBackupCompany(db);
     await runAs(db, company.admin, saveBackupSettings, { ...dailySchedule, isEnabled: false });
-    const queued = await runAs(db, company.admin, requestBackupRun, {});
+    const queued = await runAs(db, company.admin, requestBackupRun, { installationId: SERVER_ID });
 
     const claimed = await runAs(db, company.system, claimBackupRun, {
       companyId: company.companyId,
@@ -204,7 +204,7 @@ describe('claiming a backup to make', () => {
 
   test('with the key removed there is nothing to claim: the waiting backup failed with it', async () => {
     const company = await companyWithBackups();
-    const queued = await runAs(db, company.admin, requestBackupRun, {});
+    const queued = await runAs(db, company.admin, requestBackupRun, { installationId: SERVER_ID });
     await runAs(db, company.admin, saveBackupSettings, {
       ...dailySchedule,
       isEnabled: false,
@@ -225,7 +225,9 @@ describe('claiming a backup to make', () => {
     const company = await companyWithBackups();
     const running = await runningBackup(company);
 
-    const requested = await runAs(db, company.admin, requestBackupRun, {});
+    const requested = await runAs(db, company.admin, requestBackupRun, {
+      installationId: SERVER_ID,
+    });
 
     expect(requested).toMatchObject({ id: running.id, status: 'running' });
     const queued = await db
@@ -285,7 +287,7 @@ describe('claiming a backup to make', () => {
   test('one backup at a time: nothing starts while another is running', async () => {
     const company = await companyWithBackups();
     await runningBackup(company);
-    await runAs(db, company.admin, requestBackupRun, {});
+    await runAs(db, company.admin, requestBackupRun, { installationId: SERVER_ID });
 
     const claimed = await runAs(db, company.system, claimBackupRun, {
       companyId: company.companyId,
@@ -351,7 +353,7 @@ describe('a database restored or copied from another server (ruling R21)', () =>
 
   test('settings of another server start nothing here, scheduled or asked for', async () => {
     const company = await companyWithBackups();
-    const queued = await runAs(db, company.admin, requestBackupRun, {});
+    const queued = await runAs(db, company.admin, requestBackupRun, { installationId: SERVER_ID });
     await recordAsAnotherServers(company.companyId);
 
     const claimed = await runAs(db, company.system, claimBackupRun, {
@@ -896,7 +898,7 @@ describe('a changed key (Review Focus 4)', () => {
     await runAs(db, company.system, finishBackupRun, { id: underKeyA.id, outcome: goodOutcome });
 
     await runAs(db, company.admin, saveBackupSettings, { ...dailySchedule, publicKey: KEY_B });
-    await runAs(db, company.admin, requestBackupRun, {});
+    await runAs(db, company.admin, requestBackupRun, { installationId: SERVER_ID });
     const underKeyB = await runAs(db, company.system, claimBackupRun, {
       companyId: company.companyId,
       installationId: SERVER_ID,
