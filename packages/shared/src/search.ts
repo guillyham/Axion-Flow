@@ -15,14 +15,22 @@ export const SEARCH_WORD_MIN = 2;
 
 const TASK_NUMBER_PATTERN = /^#?\s*(\d{1,9})$/;
 
-// Words keep letters, digits and the joiners people type inside names (`.`, `_`, `/`, `'`).
-const NOT_PART_OF_A_WORD = /[^\p{L}\p{N}._/']+/gu;
+// Words keep letters, digits and the joiners people type inside names (`.`, `_`, `/`, `'`, `-`).
+// The hyphen stays so "NF-e" is searched as written; a lone "-" between words is not a word.
+const NOT_PART_OF_A_WORD = /[^\p{L}\p{N}._/'-]+/gu;
+const HYPHENS_AT_THE_ENDS = /^-+|-+$/g;
 
 export type SearchTerms = {
   /** The task number when the whole query is one (`58877` or `#58877`), else null. */
   taskNumber: number | null;
   /** The words to find, as typed, each at least `SEARCH_WORD_MIN` characters. */
   words: string[];
+  /**
+   * The whole query as one phrase (`searchPhrase`), so a title typed whole, or a phrase of it,
+   * ranks first. Absent when the words were not typed as one text (history questions); see
+   * `phraseOf`.
+   */
+  phrase?: string;
 };
 
 /** Splits what was typed into a task number and the words to look for. */
@@ -32,9 +40,30 @@ export function parseSearchQuery(query: string): SearchTerms {
   const taskNumber = numberMatch ? Number(numberMatch[1]) : null;
   const words = trimmed
     .split(/\s+/)
-    .map((word) => word.replace(NOT_PART_OF_A_WORD, ''))
+    .map((word) => word.replace(NOT_PART_OF_A_WORD, '').replace(HYPHENS_AT_THE_ENDS, ''))
     .filter((word) => [...word].length >= SEARCH_WORD_MIN);
-  return { taskNumber: taskNumber !== null && taskNumber > 0 ? taskNumber : null, words };
+  return {
+    taskNumber: taskNumber !== null && taskNumber > 0 ? taskNumber : null,
+    words,
+    phrase: searchPhrase(trimmed),
+  };
+}
+
+/**
+ * Text as a phrase is compared: folded, and only its letters and digits, one space apart.
+ * "RT NF-e - XML (Ajuste)" → "rt nf e xml ajuste", so the title typed whole matches however its
+ * punctuation was typed. The API compares titles the same way in SQL (full-text-condition.ts);
+ * both keep a-z and 0-9 only, since the stored folded title is compared in the C collation.
+ */
+export function searchPhrase(text: string): string {
+  return foldForSearch(text)
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/** The phrase of the terms: the query typed, else the words in the order given. */
+export function phraseOf(terms: SearchTerms): string {
+  return terms.phrase ?? searchPhrase(terms.words.join(' '));
 }
 
 /** One character without its case and accents: `Ç` → `c`. */

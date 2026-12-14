@@ -11,6 +11,7 @@ import {
   type AskMatch,
   type AskResponse,
   type SearchTerms,
+  searchPhrase,
 } from '@rr/shared';
 import { companyTimeZone } from '../commands/timers.js';
 import { chooseSentences, scoreSentences, type AnswerSource } from './answer-sentences.js';
@@ -104,8 +105,36 @@ function mentionsTopic(candidate: Candidate, words: string[], forms: WordForms):
   return mentionedWords(text, words, forms).length >= Math.ceil(words.length / 2);
 }
 
-/** Tasks that name the topic best first (topic-score.ts); search order breaks ties. */
-function bestNamedFirst(candidates: Candidate[], words: string[], forms: WordForms): Candidate[] {
+/**
+ * Whether the question quotes the task's whole title, as in "o que foi feito na RT NF-e - XML
+ * (Ajuste)?": the title, as a phrase (searchPhrase), sits whole inside the question and names
+ * every topic word. Task numbers and exact phrases win, so that task is the one asked about.
+ */
+function quotesTitle(
+  query: string,
+  candidate: Candidate,
+  words: string[],
+  forms: WordForms,
+): boolean {
+  const { title } = candidate.context.task;
+  const titlePhrase = searchPhrase(title);
+  if (titlePhrase === '' || !` ${searchPhrase(query)} `.includes(` ${titlePhrase} `)) return false;
+  return mentionedWords(title, words, forms).length === words.length;
+}
+
+/**
+ * A task whose whole title the question quotes first, then those that name the topic best
+ * (topic-score.ts); search order breaks ties.
+ */
+function bestNamedFirst(
+  candidates: Candidate[],
+  query: string,
+  words: string[],
+  forms: WordForms,
+): Candidate[] {
+  const quoted = new Set(
+    candidates.filter((candidate) => quotesTitle(query, candidate, words, forms)),
+  );
   const scores = new Map(
     candidates.map((candidate) => {
       const text = {
@@ -116,7 +145,11 @@ function bestNamedFirst(candidates: Candidate[], words: string[], forms: WordFor
       return [candidate, topicScore(text, words, forms)];
     }),
   );
-  return [...candidates].sort((first, second) => scores.get(second)! - scores.get(first)!);
+  return [...candidates].sort(
+    (first, second) =>
+      Number(quoted.has(second)) - Number(quoted.has(first)) ||
+      scores.get(second)! - scores.get(first)!,
+  );
 }
 
 /** Word forms over every text the answer may read: titles and passages. */
@@ -405,7 +438,7 @@ async function answerQuestion(
   const close = byNumber
     ? []
     : candidates.filter((candidate) => !named.includes(candidate) && isCloseInMeaning(candidate));
-  const ranked = byNumber ? named : bestNamedFirst(named, terms.words, forms);
+  const ranked = byNumber ? named : bestNamedFirst(named, question.query, terms.words, forms);
   const matching = [...ranked, ...close];
   const shown = matching.length ? matching : candidates.slice(0, 3);
   const ordered = question.order === 'recent' ? newestFirst(shown) : shown;

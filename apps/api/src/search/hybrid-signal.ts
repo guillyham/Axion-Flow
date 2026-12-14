@@ -1,7 +1,7 @@
 // Bounded reciprocal rank fusion. Only current, centrally visible task metadata leaves this layer.
 import { createHash } from 'node:crypto';
 import { tasks, type Db } from '@rr/db';
-import { AppError, foldForSearch } from '@rr/shared';
+import { AppError, phraseOf, searchPhrase } from '@rr/shared';
 import { inArray } from 'drizzle-orm';
 import { createFullTextSignal } from './full-text-signal.js';
 import { visibleTasksWhere, firstAssignees } from './task-search.js';
@@ -9,6 +9,22 @@ import { indexedExcerpts, plainTextExcerpt } from './indexed-excerpt.js';
 import type { MeaningSource } from './meaning-signal.js';
 import type { TaskSearchHit, TaskSearchSignal } from './task-search-signal.js';
 const WINDOW = 200;
+
+/**
+ * The rank bucket of a hit, lower first; fusion orders hits within one. Task numbers and exact
+ * phrases win: the title typed whole, then a title holding the phrase, then a passage holding it,
+ * then a title with every word, then the rest (description words, closeness in meaning).
+ */
+function bucketOf(hit: TaskSearchHit, phrase: string): number {
+  if (hit.matchedIn === 'number') return 0;
+  if (phrase !== '') {
+    const title = searchPhrase(hit.title);
+    if (title === phrase) return 1;
+    if (title.includes(phrase)) return 2;
+    if (searchPhrase(hit.excerpt?.text ?? '').includes(phrase)) return 3;
+  }
+  return hit.matchedIn === 'title' ? 4 : 5;
+}
 export function createHybridSignal(
   db: Db,
   meaning: MeaningSource,
@@ -67,8 +83,7 @@ export function createHybridSignal(
             actor,
             inArray(tasks.id, [...grouped.keys()]),
             'description',
-            [],
-            400,
+            { limit: 400 },
           )
         : [];
       const assignees = await firstAssignees(
@@ -77,18 +92,10 @@ export function createHybridSignal(
       );
       const byId = new Map(rows.map((row) => [row.id, row]));
       const scores = new Map<number, { hit: TaskSearchHit; score: number; bucket: number }>();
-      const phrase = foldForSearch(terms.words.join(' '));
+      const phrase = phraseOf(terms);
       const add = (hit: TaskSearchHit, rank: number) => {
         const previous = scores.get(hit.number);
-        const bucket =
-          hit.matchedIn === 'number'
-            ? 0
-            : foldForSearch(hit.title).includes(phrase) ||
-                foldForSearch(hit.excerpt?.text ?? '').includes(phrase)
-              ? 1
-              : hit.matchedIn === 'title'
-                ? 2
-                : 3;
+        const bucket = bucketOf(hit, phrase);
         scores.set(hit.number, {
           hit: previous?.hit ?? hit,
           score: (previous?.score ?? 0) + 1 / (60 + rank + 1),
@@ -100,7 +107,7 @@ export function createHybridSignal(
       for (const [id, candidate] of [...grouped].sort((a, b) => a[1].distance - b[1].distance)) {
         const row = byId.get(id);
         if (!row) continue;
-        const { id: _id, updatedAt: _at, ...task } = row;
+        const { id: _id, updatedAt: _at, rank: _rank, ...task } = row;
         const hit = {
           ...task,
           assignee: assignees.get(id) ?? null,
@@ -123,8 +130,7 @@ export function createHybridSignal(
               ordered.map((item) => item.hit.number),
             ),
             'description',
-            [],
-            WINDOW,
+            { limit: WINDOW },
           )
         : [];
       const byNumber = new Map(visible.map((row) => [row.number, row]));

@@ -1,8 +1,9 @@
 // How well a found task names a question's topic, to order the tasks of a relevance answer. A task
 // about the topic names it in its title; one that only mentions it in a comment is less likely to
 // be what the person is looking for. Naming every word, and the words as one phrase, count extra.
+import { foldForSearch } from '@rr/shared';
 import { isQuestionWord } from './question.js';
-import { textTokens, mentionedWords, type WordForms } from './word-forms.js';
+import { mentionedWords, type WordForms } from './word-forms.js';
 
 const TITLE_WEIGHT = 3;
 const DESCRIPTION_WEIGHT = 2;
@@ -18,11 +19,23 @@ export type ScoredText = {
 };
 
 /**
+ * The text's words in order, folded, a hyphenated word once and joined ("NF-e" → "nfe"). Its
+ * parts must not count as words of their own here: "RT NF-e - XML" read as "rt nfe nf e xml" has
+ * "nf" and "e" between "NF-e" and "XML", and the phrase would break there.
+ */
+function phraseTokens(text: string): string[] {
+  return foldForSearch(text)
+    .split(/[^\p{L}\p{N}-]+/u)
+    .map((word) => word.replaceAll('-', ''))
+    .filter(Boolean);
+}
+
+/**
  * Whether the words appear in question order, one after the other, with only words such as
  * "em", "das" or "de" between them: "o envio das notas em lote" for "envio notas lote".
  */
 function hasPhrase(text: string, words: string[], forms: WordForms): boolean {
-  const tokens = textTokens(text);
+  const tokens = phraseTokens(text);
   for (let start = 0; start < tokens.length; start++) {
     let position = start;
     let found = 0;

@@ -615,8 +615,10 @@ export {
   foldForSearch,
   highlightRanges,
   parseSearchQuery,
+  phraseOf,
   SEARCH_QUERY_MAX,
   SEARCH_WORD_MIN,
+  searchPhrase,
 } from './search.js';
 export type { HighlightRange, SearchTerms } from './search.js';
 export {
