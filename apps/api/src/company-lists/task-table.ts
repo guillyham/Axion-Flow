@@ -12,6 +12,8 @@
 // (`mostActivePageIds`). The visibility condition is `visibleTasksForScans`, titles are searched
 // through stored tsvector/trigram indexes, and Atividade reads only the last days' time
 // (`time_entries_worked_on_idx`). docs/reports/2026-12-10-tasks-list-load.md has the measurements.
+// A page's rows also count the timers still running on its tasks (running-time.ts); the sort and
+// filter by Atividade, read in PostgreSQL, count stopped time only.
 import {
   boardStages,
   clients,
@@ -53,6 +55,7 @@ import {
 import { fullTextCondition } from '../search/full-text-condition.js';
 import { alias } from 'drizzle-orm/pg-core';
 import { activityDays, secondsPerDay } from '../projects/days.js';
+import { addDaySeconds, runningTimePerTask } from './running-time.js';
 import { hasEveryWord } from '../search/name-search.js';
 import { taskFilterConditions } from '../routes/task-queries.js';
 
@@ -188,6 +191,9 @@ function groupBy<Row, Value>(
 }
 
 /** The people, tags, daily seconds and all the time worked of one page's tasks. */
+/** Not a timer still running: those count to now, in running-time.ts, as on the board. */
+const isStoppedEntry = sql`not (${timeEntries.source} = 'timer' and ${timeEntries.endedAt} is null)`;
+
 async function pageExtras(db: Db, taskIds: string[], fromDay: string) {
   if (taskIds.length === 0) {
     return {
@@ -217,7 +223,13 @@ async function pageExtras(db: Db, taskIds: string[], fromDay: string) {
         seconds: sql<number>`cast(sum(${timeEntries.durationSeconds}) as bigint)`.mapWith(Number),
       })
       .from(timeEntries)
-      .where(and(inArray(timeEntries.taskId, taskIds), gte(timeEntries.workedOn, fromDay)))
+      .where(
+        and(
+          inArray(timeEntries.taskId, taskIds),
+          gte(timeEntries.workedOn, fromDay),
+          isStoppedEntry,
+        ),
+      )
       .groupBy(timeEntries.taskId, timeEntries.workedOn),
     db
       .select({
@@ -225,7 +237,7 @@ async function pageExtras(db: Db, taskIds: string[], fromDay: string) {
         seconds: sql<number>`cast(sum(${timeEntries.durationSeconds}) as bigint)`.mapWith(Number),
       })
       .from(timeEntries)
-      .where(inArray(timeEntries.taskId, taskIds))
+      .where(and(inArray(timeEntries.taskId, taskIds), isStoppedEntry))
       .groupBy(timeEntries.taskId),
   ]);
   return {
@@ -507,22 +519,31 @@ export async function taskTable(
       countTasks(db, request, where),
     ]);
   }
-  const items = await taskTableRows(db, taskIds, days);
+  const items = await taskTableRows(db, actor.companyId, taskIds, days, now);
   return { items, total, page: request.page, pageSize: request.pageSize };
 }
 
-/** Shared table/export projection: these are the same values shown on the project page. */
+/**
+ * Shared table/export projection: these are the same values shown on the project page. Time is
+ * the stopped entries' plus each running timer's, counted to `now` (running-time.ts).
+ */
 export async function taskTableRows(
   db: Db,
+  companyId: string,
   taskIds: string[],
   days: string[],
+  now: Date,
 ): Promise<TaskTableRow[]> {
-  const [rows, extras] = await Promise.all([
+  const [rows, extras, running] = await Promise.all([
     pageRows(db, taskIds),
     pageExtras(db, taskIds, days[0]!),
+    runningTimePerTask(db, companyId, taskIds, now),
   ]);
   const items: TaskTableRow[] = rows.map((row) => {
-    const daily = extras.daily.get(row.id) ?? [];
+    const runningDays = running.get(row.id) ?? [];
+    const runningSeconds = runningDays.reduce((sum, day) => sum + day.seconds, 0);
+    const recentRunning = runningDays.filter((day) => day.workedOn >= days[0]!);
+    const daily = addDaySeconds(extras.daily.get(row.id) ?? [], recentRunning);
     return {
       number: row.number,
       title: row.title,
@@ -533,7 +554,7 @@ export async function taskTableRows(
       isUrgent: row.isUrgent,
       activitySeconds: daily.reduce((sum, day) => sum + day.seconds, 0),
       activityByDay: secondsPerDay(days, daily),
-      workedSeconds: extras.worked.get(row.id) ?? 0,
+      workedSeconds: (extras.worked.get(row.id) ?? 0) + runningSeconds,
       estimateMinutes: row.estimateMinutes,
       isOngoing: row.isOngoing,
       stageName: row.stageName,
