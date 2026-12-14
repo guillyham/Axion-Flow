@@ -1,7 +1,7 @@
 // Clonar (spec §26): a new task, with a new number, made from another one.
 //
 // The person picks the title, the board and stage, and which parts come along: assignees, files,
-// description, follow-ups (unless the target board's chain rule for the type sets the chain, as
+// description, tags (bug 2026-12-14: there was no way to bring them), follow-ups (unless the target board's chain rule for the type sets the chain, as
 // for any new task). The type and the project always do. Comments and the task log never
 // do (nor dates and urgency, which belong to the original's own schedule). Assignees, and the
 // people the follow-ups are planned for, come only as far as Atribuir tarefas reaches. The clone
@@ -26,6 +26,7 @@ import { defineCommand, type Emit } from './bus.js';
 import { chainRuleFor } from './chain-rules.js';
 import { chainStepsOf, insertChainItems, type ChainStep } from './chain.js';
 import { organizedEntryGap } from './organized-entry.js';
+import { copyTagsToNewTask } from './tags.js';
 import { assertCan, assignableAmong } from './permissions.js';
 import { materializeDescriptionImages } from './description-images.js';
 import {
@@ -142,8 +143,8 @@ async function copyAttachments(tx: Tx, emit: Emit, original: TaskRow, clone: Tas
  *
  * Original, board or stage not visible → `not_found`; a stage of another board → `validation`.
  * Emits `task.created` (with the copied chain in `after.followups` when there is one), then
- * `task.cloned` `{ fromNumber }`, one `task.assigned` per copied assignee, and one
- * `attachment.created` per copied file.
+ * `task.cloned` `{ fromNumber }`, one `task.assigned` per copied assignee, `task.tags_set` for the
+ * copied tags, and one `attachment.created` per copied file.
  */
 export const cloneTask = defineCommand({
   name: 'tasks.clone',
@@ -236,6 +237,7 @@ export const cloneTask = defineCommand({
       payload: { fromNumber: original.number },
     });
     await assign(tx, io.emit, clone.id, assigneeIds, 0, ctx.now);
+    if (input.copy.tags) await copyTagsToNewTask(tx, io.emit, original.id, clone.id, ctx.now);
     imageEvents.forEach(io.emit);
     return clone;
   },

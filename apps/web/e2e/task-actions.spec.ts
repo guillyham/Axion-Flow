@@ -201,6 +201,38 @@ test('Criar a partir desta opens the form filled from the task, linked to it', a
   await context.close();
 });
 
+// Bug 2026-12-14 (owner): the copy left the task's tags behind.
+test("Criar a partir desta brings the task's tags along", async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await logIn(page, seed.userA);
+  const tagIds: string[] = [];
+  for (const name of ['Copiar tag e2e um', 'Copiar tag e2e dois']) {
+    const res = await page.request.post('/api/v1/tags', { data: { name } });
+    expect(res.ok()).toBe(true);
+    tagIds.push(((await res.json()) as { id: string }).id);
+  }
+  const title = 'Original com tags para copiar';
+  const number = await createTask(page, title, { typeId: await typeId(page, 'Desenvolvimento') });
+  const tagged = await page.request.put(`/api/v1/tasks/${number}/tags`, { data: { tagIds } });
+  expect(tagged.ok()).toBe(true);
+  await page.goto(`/boards/${seed.boardId}`);
+
+  const menu = await openMenu(await shownCard(page, 'Backlog', number, title), number);
+  await menu.getByRole('menuitem', { name: 'Criar a partir desta' }).click();
+  const form = page.getByRole('dialog', { name: `Nova tarefa a partir da #${number}` });
+  await expect(form.getByText('Copiar tag e2e um', { exact: true })).toBeVisible();
+  await expect(form.getByText('Copiar tag e2e dois', { exact: true })).toBeVisible();
+
+  await form.getByRole('textbox', { name: 'Título da tarefa' }).fill('Cópia com as tags');
+  await form.getByRole('button', { name: 'Criar tarefa', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: /^Tarefa \d+$/ })).toBeVisible();
+  const made = (await tasksTitled(page, 'Cópia com as tags'))[0]!;
+  const copy = await getJson<{ tags: { id: string }[] }>(page, `/api/v1/tasks/${made.number}`);
+  expect(copy.tags.map((tag) => tag.id).sort()).toEqual([...tagIds].sort());
+  await context.close();
+});
+
 test('delivering asks before creating the next chained task; Agora não leaves Criar', async ({
   browser,
 }) => {

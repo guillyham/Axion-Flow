@@ -79,9 +79,10 @@ export function emptyForm(preset: NewTaskPreset): NewTaskForm {
 }
 
 /**
- * "Criar a partir desta" (§26): title, people, board, type, project and description from the
- * task; the new task goes to that board's Backlog. Its chain comes from the board's rule,
- * unless "Seguir a automação" is turned off.
+ * "Criar a partir desta" (§26): title, people, board, type, project, description and tags from
+ * the task; the new task goes to that board's Backlog. Its chain comes from the board's rule,
+ * unless "Seguir a automação" is turned off. An archived tag stays behind: no task may be given
+ * one anew (`tasks.setTags`), so saving would fail over it (bug 2026-12-14: tags were left out).
  */
 export function formFromTask(task: TaskResponse): NewTaskForm {
   return {
@@ -91,6 +92,7 @@ export function formFromTask(task: TaskResponse): NewTaskForm {
     projectId: task.projectId,
     description: task.description ?? '',
     assigneeIds: task.assignees.map((person) => person.id),
+    tagIds: task.tags.filter((tag) => !tag.isArchived).map((tag) => tag.id),
   };
 }
 

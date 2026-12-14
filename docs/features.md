@@ -55,8 +55,11 @@ non-sprint until enabled.
 ## Tasks and chained follow-ups
 
 Tasks have comments, attachments, followers, tags, priorities, estimates, links to other tasks
-and a full history (**Registro**). **Criar a partir desta** (in the task's ⋯ menu) copies a task;
-cloning one is in the API only (`POST /api/v1/tasks/{number}/clone`). **Compartilhar tarefa**,
+and a full history (**Registro**). **Criar a partir desta** (in the task's ⋯ menu) copies a task:
+the form opens with its title, description, people, type, project and tags (archived tags stay
+behind, since no task may be given one anew). Cloning one is in the API only
+(`POST /api/v1/tasks/{number}/clone`, where `copy` picks the assignees, files, description,
+follow-ups and tags). **Compartilhar tarefa**,
 in the same menu, sends it with an optional note to other people in the company: it opens in a
 tab of theirs that glows until they look at it, and their bell says who shared it. Someone who
 cannot see the task becomes a follower, after the sender confirms.

@@ -275,6 +275,7 @@ async function openFromTask() {
     projectId: portal.id,
     description: null,
     assignees: [],
+    tags: [],
   } as never);
   await act(async () => {
     root.render(
@@ -543,6 +544,7 @@ describe('with Atribuir tarefas off', () => {
       projectId: portal.id,
       description: null,
       assignees: [ana],
+      tags: [],
     } as never);
     await render(<NewTaskDialog prefillFrom={7} onClose={() => {}} onCreated={onCreated} />);
 
