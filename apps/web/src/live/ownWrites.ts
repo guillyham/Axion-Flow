@@ -5,6 +5,12 @@
 //
 // Only this browser tab remembers its writes: the same person's other tabs and devices have none,
 // so the event reloads everything there, as it does for everyone else.
+//
+// Echoes are matched by task, not by write, so a write whose answer does not bring the task back
+// (Play, pause: they may move and assign it) says so as it starts, and ends what the earlier writes
+// to that task covered (bug 2026-12-14, task 64308: a save, then Play two seconds later; the save's
+// cover took in Play's move and assignment, so the task screen kept its old column). Ending a cover
+// early only costs a reload; keeping it hides a change.
 import type { QueryFilters } from '@tanstack/react-query';
 import { keys } from '../queries.js';
 import type { LiveEvent } from './socket.js';
@@ -13,12 +19,19 @@ import type { LiveEvent } from './socket.js';
 export const OWN_WRITE_ECHO_MS = 5_000;
 
 type OwnWrite = {
+  /** The task written, for a task's write; null for a save of something else. */
+  taskNumber: number | null;
   isEchoOf: (event: LiveEvent) => boolean;
   applied: readonly QueryFilters[];
   until: number;
 };
 
 export type OwnWrites = {
+  /**
+   * A write to task `taskNumber` is on its way whose answer does not bring the task back: the echoes
+   * from now on are not covered by what earlier writes to it brought up to date.
+   */
+  writingTo(taskNumber: number): void;
   /** A write to task `taskNumber` whose answer brought `applied` up to date. */
   remember(taskNumber: number, applied: readonly QueryFilters[], now?: number): void;
   /** A save of something other than a task (its event's `entityId`) that reloaded `applied`. */
@@ -38,16 +51,19 @@ export function createOwnWrites(): OwnWrites {
 
   const remember = (taskNumber: number, applied: readonly QueryFilters[], now = Date.now()) => {
     const isEchoOf = (event: LiveEvent) => event.subject?.taskNumber === taskNumber;
-    writes.push({ isEchoOf, applied, until: now + OWN_WRITE_ECHO_MS });
+    writes.push({ taskNumber, isEchoOf, applied, until: now + OWN_WRITE_ECHO_MS });
   };
   const boardCards = (boardIds: readonly string[]) =>
     boardIds.map((boardId) => ({ queryKey: keys.boardTasks(boardId) }));
 
   return {
+    writingTo(taskNumber) {
+      writes = writes.filter((write) => write.taskNumber !== taskNumber);
+    },
     remember,
     rememberEntitySaved(entityId, applied, now = Date.now()) {
       const isEchoOf = (event: LiveEvent) => event.entityId === entityId;
-      writes.push({ isEchoOf, applied, until: now + OWN_WRITE_ECHO_MS });
+      writes.push({ taskNumber: null, isEchoOf, applied, until: now + OWN_WRITE_ECHO_MS });
     },
     rememberTaskSaved(task) {
       remember(task.number, [
