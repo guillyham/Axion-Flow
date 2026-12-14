@@ -129,6 +129,8 @@ describe('login', () => {
       setupAccountExists: false,
       isSetupAccount: false,
       sharedTabs: [],
+      // An administrator manages backups, and this company has set none up: the top bar's alert.
+      backupProblem: 'not_configured',
       profile: {
         id: expect.any(String),
         name: 'Administrador (P.O.)',
