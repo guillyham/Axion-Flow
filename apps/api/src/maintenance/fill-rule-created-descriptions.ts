@@ -8,6 +8,12 @@
 // alone too). Tasks made by hand with "Criar a partir desta" are not looked at: that form brings
 // the description along, so an empty one there was someone's choice.
 //
+// Bug 2026-12-14 (owner report, task 64307): the next task of a chain (`followups.create`) had the
+// same gap since the first release, coming out empty instead of with its main task's description.
+// Those are found too: tasks with a `followup.created` event (made in the app, never imported ones,
+// whose descriptions came from Runrun.it as they were), left empty while their main task is not,
+// and filled from the main task.
+//
 // Each fill is a command run by the system, writing `task.updated` (description from nothing to
 // the source's) so the task's Registro shows it, and `attachment.created` for each inline image,
 // which becomes the task's own copy of the file as in a new task. The task is locked and checked
@@ -16,7 +22,7 @@
 // found. Finished tasks are filled too: the text was missing from the start, not changed later.
 import { boardAutomationRuns, events, tasks, type Db } from '@rr/db';
 import { AppError, idInput } from '@rr/shared';
-import { and, asc, eq, gte, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, isNotNull, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { defineCommand, executeCommand } from '../commands/bus.js';
@@ -28,7 +34,10 @@ import {
   withoutUnopenableImages,
 } from '../commands/description-images.js';
 
-/** The day the first board rule shipped: no task a rule made before it can have the bug. */
+/**
+ * The day the first board rule shipped: no task a rule made before it can have the bug. Chain steps
+ * are older, but the first database with real ones was imported after it (2026-12-08).
+ */
 export const FIRST_AFFECTED_DAY = new Date('2026-12-03T00:00:00-03:00');
 
 export type FillSkipReason = 'being_edited' | 'no_longer_empty' | 'source_now_empty';
@@ -56,12 +65,37 @@ const descriptionEditedSince = sql`exists (
     and (${events.payload}::jsonb -> 'after') ? 'description'
 )`;
 
+/** Whether the app created this task as a chain step (`followups.create`), not the import. */
+const createdAsChainStep = sql`exists (
+  select 1 from ${events}
+  where ${events.entityType} = 'task'
+    and ${events.entityId} = ${tasks.id}
+    and ${events.type} = 'followup.created'
+)`;
+
+type FoundTask = { id: string; number: number };
+
+/** Keeps the rows the bug left empty while their source had a description. */
+function leftEmptyByTheBug(
+  rows: {
+    id: string;
+    number: number;
+    description: string | null;
+    sourceDescription: string | null;
+  }[],
+): FoundTask[] {
+  return rows
+    .filter((row) => isEmptyDescription(row.description))
+    .filter((row) => !isEmptyDescription(row.sourceDescription))
+    .map(({ id, number }) => ({ id, number }));
+}
+
 /** The tasks of the company a board rule created since `since` that the bug left empty. */
 async function findEmptyRuleCreatedTasks(
   db: Db,
   companyId: string,
   since: Date,
-): Promise<{ id: string; number: number }[]> {
+): Promise<FoundTask[]> {
   const source = alias(tasks, 'source');
   const rows = await db
     .selectDistinct({
@@ -83,15 +117,48 @@ async function findEmptyRuleCreatedTasks(
       ),
     )
     .orderBy(asc(tasks.number));
-  return rows
-    .filter((row) => isEmptyDescription(row.description))
-    .filter((row) => !isEmptyDescription(row.sourceDescription))
-    .map(({ id, number }) => ({ id, number }));
+  return leftEmptyByTheBug(rows);
+}
+
+/** The chain steps of the company created since `since` that the bug left empty. */
+async function findEmptyChainSteps(db: Db, companyId: string, since: Date): Promise<FoundTask[]> {
+  const main = alias(tasks, 'main');
+  const rows = await db
+    .select({
+      id: tasks.id,
+      number: tasks.number,
+      description: tasks.description,
+      sourceDescription: main.description,
+    })
+    .from(tasks)
+    .innerJoin(main, eq(main.id, tasks.mainTaskId))
+    .where(
+      and(
+        eq(tasks.companyId, companyId),
+        isNull(tasks.createdFromTaskId),
+        gte(tasks.createdAt, since),
+        isNotNull(main.description),
+        createdAsChainStep,
+        sql`not ${descriptionEditedSince}`,
+      ),
+    )
+    .orderBy(asc(tasks.number));
+  return leftEmptyByTheBug(rows);
+}
+
+/** Both kinds, in number order. */
+async function findEmptyCopies(db: Db, companyId: string, since: Date): Promise<FoundTask[]> {
+  const found = [
+    ...(await findEmptyRuleCreatedTasks(db, companyId, since)),
+    ...(await findEmptyChainSteps(db, companyId, since)),
+  ];
+  return found.sort((a, b) => a.number - b.number);
 }
 
 /**
- * Fills one rule-created task's empty description from its source. Input: `{ taskId }`. Only the
- * system runs it. Returns `filled`, or why the task was left as it was.
+ * Fills one task's empty description from its source: the task a board rule copied, or a chain
+ * step's main task. Input: `{ taskId }`. Only the system runs it. Returns `filled`, or why the
+ * task was left as it was.
  */
 export const fillDescriptionFromSource = defineCommand({
   name: 'tasks.fillDescriptionFromSource',
@@ -103,7 +170,8 @@ export const fillDescriptionFromSource = defineCommand({
       .from(tasks)
       .where(and(eq(tasks.id, input.taskId), eq(tasks.companyId, ctx.actor.companyId)))
       .for('update');
-    if (!task || task.createdFromTaskId === null) throw new AppError('not_found', 404);
+    const sourceId = task?.createdFromTaskId ?? task?.mainTaskId ?? null;
+    if (!task || sourceId === null) throw new AppError('not_found', 404);
     const [edited] = await tx
       .select({ edited: descriptionEditedSince })
       .from(tasks)
@@ -113,7 +181,7 @@ export const fillDescriptionFromSource = defineCommand({
     const [source] = await tx
       .select({ description: tasks.description })
       .from(tasks)
-      .where(eq(tasks.id, task.createdFromTaskId));
+      .where(eq(tasks.id, sourceId));
     const sourceDescription = await withoutUnopenableImages(
       tx,
       ctx.actor,
@@ -140,15 +208,15 @@ export const fillDescriptionFromSource = defineCommand({
 });
 
 /**
- * Finds the company's rule-created tasks left empty since `since` and, with `apply`, fills each
- * from its source, one transaction per task. Without `apply` it only reads.
+ * Finds the company's rule-created tasks and chain steps left empty since `since` and, with
+ * `apply`, fills each from its source, one transaction per task. Without `apply` it only reads.
  */
 export async function fillRuleCreatedDescriptions(
   db: Db,
   companyId: string,
   options: { since: Date; apply: boolean },
 ): Promise<FillReport> {
-  const found = await findEmptyRuleCreatedTasks(db, companyId, options.since);
+  const found = await findEmptyCopies(db, companyId, options.since);
   const report: FillReport = { found: found.map((task) => task.number), filled: [], skipped: [] };
   if (!options.apply) return report;
   for (const task of found) {

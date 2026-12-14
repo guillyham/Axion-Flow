@@ -681,7 +681,10 @@ run, then the same command with `--apply`:
 
 - Tasks that a board rule "Criar em outro quadro" created before 2026-12-10 came out without their
   source task's description. This fills each one from its source, inline images included, unless
-  someone has written (or erased) its description since. The dry run lists task numbers only;
+  someone has written (or erased) its description since. The same command fills the next tasks of
+  a chain (Tarefas encadeadas) created before 2026-12-14, which came out without their main task's
+  description, from the main task; tasks brought in by the Runrun.it import are never touched. The
+  dry run lists task numbers only;
   `--company <id>` limits it to one company, `--since <YYYY-MM-DD>` to tasks created from that day.
 
   ```bash

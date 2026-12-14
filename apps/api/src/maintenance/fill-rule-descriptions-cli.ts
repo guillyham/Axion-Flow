@@ -1,5 +1,6 @@
 // Fills the empty descriptions of tasks board rules created on another board before the fix of
-// 2026-12-10, from their source tasks (fill-rule-created-descriptions.ts). A dry run unless
+// 2026-12-10, from their source tasks, and of chain steps created before the fix of 2026-12-14, from
+// their main tasks (fill-rule-created-descriptions.ts). A dry run unless
 // `--apply` is given: it lists the task numbers it would fill, and writes nothing.
 //
 //   pnpm db:fill-rule-descriptions [--apply]                    (the `pnpm dev` database, reads .env)
@@ -57,7 +58,7 @@ async function main(): Promise<void> {
     const mode = apply ? 'Filling' : 'Dry run (add --apply to write):';
     for (const company of chosen) {
       console.log(
-        `${mode} tasks created by board rules since ${since.toISOString()} in ${company.id}`,
+        `${mode} tasks created by board rules or as chain steps since ${since.toISOString()} in ${company.id}`,
       );
       print(await fillRuleCreatedDescriptions(db, company.id, { since, apply }), apply);
     }
