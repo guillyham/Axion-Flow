@@ -128,19 +128,20 @@ test('the panel opens over a task tab and closing it leaves the tab as it was', 
   await expect(page).toHaveURL(new RegExp(`/tasks/${task.number}$`));
   await expect(panel.getByRole('tab', { name: 'Tipos' })).toHaveAttribute('aria-selected', 'true');
   await expect(panel.getByRole('tab')).toHaveText([
+    // In their categories (settingsGroups.ts): Cadastros, Pessoas, Conexões, Sistema.
     'Tipos',
     'Projetos',
     'Clientes',
     'Tags',
+    'Motivos de justificativa',
     'Equipes',
     'Usuários',
-    'Feriados',
-    'Motivos de justificativa',
     'Perfis',
+    'Feriados',
     'Integrações',
     'E-mail',
-    'Backup',
     'Importar',
+    'Backup',
     'Erros',
     'Log de atividades',
   ]);
