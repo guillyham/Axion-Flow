@@ -86,8 +86,20 @@ const rules: ChainRuleResponse[] = [
     triggerTypeId: web.id,
     triggerTypeName: web.name,
     followups: [
-      { typeId: review.id, typeName: review.name, shortName: 'REVISÃO', maxDurationMinutes: 60 },
-      { typeId: testing.id, typeName: testing.name, shortName: 'TESTE', maxDurationMinutes: null },
+      {
+        typeId: review.id,
+        typeName: review.name,
+        shortName: 'REVISÃO',
+        workKind: null,
+        maxDurationMinutes: 60,
+      },
+      {
+        typeId: testing.id,
+        typeName: testing.name,
+        shortName: 'TESTE',
+        workKind: null,
+        maxDurationMinutes: null,
+      },
     ],
   },
 ];

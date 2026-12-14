@@ -2793,7 +2793,7 @@
     "saveFailed": "Não foi possível salvar: {{message}}",
     "helpOf": "Ajuda: {{topic}}",
     "types": {
-      "hint": "Os tipos das tarefas. A sigla abre o título da tarefa seguinte, entre colchetes: [REVISÃO] 123 - …. Sem sigla, vai o nome do tipo em maiúsculas. A cor do tipo é a da sua parte na Capacidade do sprint. Em Trabalho, Teste deixa as tarefas do tipo fora das horas do sprint: aparecem somadas à parte, sem diminuir o que sobra.",
+      "hint": "Os tipos das tarefas. A sigla abre o título da tarefa seguinte, entre colchetes: [REVISÃO] 123 - …. Sem sigla, um tipo de Revisão ou Teste em Trabalho vai como [REVISÃO] ou [TESTE]; os outros, com o nome do tipo em maiúsculas. A cor do tipo é a da sua parte na Capacidade do sprint. Em Trabalho, Teste deixa as tarefas do tipo fora das horas do sprint: aparecem somadas à parte, sem diminuir o que sobra.",
       "new": "Novo tipo",
       "add": "Adicionar tipo",
       "newName": "Nome do novo tipo",

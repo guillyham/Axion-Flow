@@ -206,6 +206,7 @@ export async function readChainRules(db: Db | Tx, boardId: string): Promise<Chai
       typeId: boardChainRules.typeId,
       typeName: taskTypes.name,
       shortName: taskTypes.shortName,
+      workKind: taskTypes.workKind,
       maxDurationMinutes: boardChainRules.maxDurationMinutes,
     })
     .from(boardChainRules)
@@ -218,6 +219,7 @@ export async function readChainRules(db: Db | Tx, boardId: string): Promise<Chai
     typeId: row.typeId,
     typeName: row.typeName,
     shortName: row.shortName,
+    workKind: row.workKind,
     maxDurationMinutes: row.maxDurationMinutes,
   }));
   return groups.map(({ first, steps }) => ({

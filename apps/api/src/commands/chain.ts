@@ -8,7 +8,13 @@
 // older round's items stay offered from its own follow-ups' deliveries. A follow-up created by hand
 // before the delivery serves that delivery: it starts no round.
 import { boardStages, events, taskFollowups, tasks, taskTypes, type Db, type Tx } from '@rr/db';
-import { AppError, followupBaseTitle, newId, type NextFollowupResponse } from '@rr/shared';
+import {
+  AppError,
+  followupBaseTitle,
+  followupTag,
+  newId,
+  type NextFollowupResponse,
+} from '@rr/shared';
 import { and, asc, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import type { Emit } from './bus.js';
 
@@ -133,15 +139,18 @@ export function chainItemOfEvent(item: {
 }
 
 /**
- * A follow-up's title: `[SHORTNAME] <main number> - <main title>`, the tag in capitals. A type
- * without a short name uses its name. Cut to the 500 characters a title may have.
+ * A follow-up's title: `[TAG] <main number> - <main title>`, the tag in capitals: the type's short
+ * name, else [REVISÃO] or [TESTE] for its kind of work, else its name (`followupTag`). Cut to the
+ * 500 characters a title may have.
  */
 export function followupTitle(
-  type: { name: string; shortName: string | null },
+  type: Parameters<typeof followupTag>[0],
   main: { number: number; title: string },
 ): string {
-  const tag = (type.shortName ?? type.name).trim().toLocaleUpperCase('pt-BR');
-  return `[${tag}] ${main.number} - ${followupBaseTitle(main.title)}`.slice(0, TITLE_MAX);
+  return `[${followupTag(type)}] ${main.number} - ${followupBaseTitle(main.title)}`.slice(
+    0,
+    TITLE_MAX,
+  );
 }
 
 /**
@@ -238,6 +247,7 @@ const offeredItem = {
   createdTaskId: taskFollowups.createdTaskId,
   typeName: taskTypes.name,
   shortName: taskTypes.shortName,
+  workKind: taskTypes.workKind,
 };
 
 /** The first item of a main task's latest round. */
@@ -305,7 +315,11 @@ export async function nextFollowupAfter(
   return {
     id: next.id,
     title:
-      next.plannedTitle ?? followupTitle({ name: next.typeName, shortName: next.shortName }, main),
+      next.plannedTitle ??
+      followupTitle(
+        { name: next.typeName, shortName: next.shortName, workKind: next.workKind },
+        main,
+      ),
     typeName: next.typeName,
   };
 }

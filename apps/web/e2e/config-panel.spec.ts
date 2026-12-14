@@ -232,6 +232,27 @@ test('Tipos: create a type with a short name, edit it inline, archive and restor
   expect(await newTaskOptions(page, 'Tipo')).toContain('Design de telas e2e');
 });
 
+// Bug 2026-12-14 (owner): imported types have no Sigla, so their follow-ups were tagged with the
+// whole type name. Without a Sigla, Revisão and Teste work give [REVISÃO] and [TESTE].
+test('Tipos: a type without a Sigla is tagged by its kind of work', async ({ page }) => {
+  await logIn(page, seed.userA);
+  await postJson(page, '/api/v1/task-types', { name: 'Testar funcionalidade - médio e2e' });
+  await openBoard(page);
+  const panel = await openPanel(page);
+  const tab = await openTab(panel, 'Tipos');
+  const testType = row(tab, 'Testar funcionalidade - médio e2e');
+  await expect(testType).toContainText('[TESTAR FUNCIONALIDADE - MÉDIO E2E]');
+
+  await testType.getByRole('button', { name: 'Editar Testar funcionalidade - médio e2e' }).click();
+  await pickIn(tab, 'Tipo de trabalho de Testar funcionalidade - médio e2e', 'Teste');
+  // The blank Sigla box shows the tag the follow-ups will get.
+  await expect(
+    tab.getByRole('textbox', { name: 'Sigla de Testar funcionalidade - médio e2e' }),
+  ).toHaveAttribute('placeholder', 'TESTE');
+  await tab.getByRole('button', { name: 'Salvar Testar funcionalidade - médio e2e' }).click();
+  await expect(testType).toContainText('[TESTE]');
+});
+
 test('Clientes and Projetos: a project under a new client, edited and archived', async ({
   page,
 }) => {

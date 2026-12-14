@@ -42,11 +42,18 @@ const savedRule: ChainRuleResponse = {
   triggerTypeId: 't-web',
   triggerTypeName: 'Implementação Web',
   followups: [
-    { typeId: 't-review', typeName: 'Revisar o código', shortName: null, maxDurationMinutes: 90 },
+    {
+      typeId: 't-review',
+      typeName: 'Revisar o código',
+      shortName: null,
+      workKind: null,
+      maxDurationMinutes: 90,
+    },
     {
       typeId: 't-test',
       typeName: 'Testar funcionalidade',
       shortName: null,
+      workKind: null,
       maxDurationMinutes: null,
     },
   ],
@@ -197,6 +204,7 @@ describe('one rule at a time', () => {
         typeId: 't-test',
         typeName: 'Testar funcionalidade',
         shortName: null,
+        workKind: null,
         maxDurationMinutes: 60,
       },
     ],

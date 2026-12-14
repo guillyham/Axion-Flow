@@ -10,12 +10,14 @@ const rule: ChainRuleResponse = {
       typeId: 't-review',
       typeName: 'Revisar o código',
       shortName: 'revisão',
+      workKind: null,
       maxDurationMinutes: 60,
     },
     {
       typeId: 't-test',
       typeName: 'Testar funcionalidade',
       shortName: null,
+      workKind: null,
       maxDurationMinutes: null,
     },
   ],
@@ -36,5 +38,15 @@ describe('followupTag', () => {
   it('is the short name in capitals, or the type name in capitals without one', () => {
     expect(followupTag(rule.followups[0]!)).toBe('REVISÃO');
     expect(followupTag(rule.followups[1]!)).toBe('TESTAR FUNCIONALIDADE');
+  });
+
+  it('without a short name, is [REVISÃO] or [TESTE] for review or test work (regression)', () => {
+    const testing = { ...rule.followups[1]!, typeName: 'Testar funcionalidade - médio' };
+    expect(followupTag({ ...testing, workKind: 'test' })).toBe('TESTE');
+    expect(followupTag({ ...testing, workKind: 'review' })).toBe('REVISÃO');
+    expect(followupTag({ ...testing, workKind: 'implementation' })).toBe(
+      'TESTAR FUNCIONALIDADE - MÉDIO',
+    );
+    expect(followupTag({ ...rule.followups[0]!, workKind: 'test' })).toBe('REVISÃO');
   });
 });

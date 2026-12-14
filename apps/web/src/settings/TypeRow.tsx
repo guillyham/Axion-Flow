@@ -39,7 +39,13 @@ export function TypeRow({
             <ColorDot color={type.color} />
             <span className="settings-row__name">{type.name}</span>
             <span className="settings-row__details">
-              [{followupTag({ typeName: type.name, shortName: type.shortName })}]
+              [
+              {followupTag({
+                typeName: type.name,
+                shortName: type.shortName,
+                workKind: type.workKind,
+              })}
+              ]
             </span>
             {type.isHidden && (
               <span className="settings-row__archived">{t('settings.archived')}</span>

@@ -38,7 +38,7 @@ import {
 
 /**
  * Creates the task of one chain item. Input: `{ id }` (the item). The task is titled
- * `[SHORTNAME] <main number> - <main title>`, carries the item's type, the main task's project
+ * `[TAG] <main number> - <main title>` (`followupTitle`), carries the item's type, the main task's project
  * (none when the main task has none) and the main task's description as it stands now, with its
  * inline images as the new task's own files (bug 2026-12-14: it used to come out empty), and the
  * main task's tags as they stand now, all but archived ones (bug 2026-12-14: none came). It goes
@@ -113,7 +113,12 @@ export const createFollowup = defineCommand({
     }
 
     const [type] = await tx
-      .select({ id: taskTypes.id, name: taskTypes.name, shortName: taskTypes.shortName })
+      .select({
+        id: taskTypes.id,
+        name: taskTypes.name,
+        shortName: taskTypes.shortName,
+        workKind: taskTypes.workKind,
+      })
       .from(taskTypes)
       .where(eq(taskTypes.id, item.typeId));
     if (!type) throw new Error(`Chain item ${item.id} lost its type`);

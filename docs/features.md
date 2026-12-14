@@ -69,10 +69,12 @@ teste. A board's rule per task type defines the chain (**Configurações do quad
 Tarefas seguintes**), and every task of that type there follows it; **Seguir a automação** in Nova
 tarefa starts on and can be turned off for one task. When a task is delivered and its chain has a next
 step, the person who delivered it is asked "Criar a próxima tarefa?"; nothing is created without
-that choice. The next task's title is `[TAG] <main task number> - <main task title>`, and its
-description and tags are the main task's as they stand at that moment, inline images included
-(archived tags stay behind). Delivering
-the main task again after it was reopened starts a new round of the same steps. A next task created
+that choice. The next task's title is `[TAG] <main task number> - <main task title>`. The tag is
+the step type's Sigla (**Configurações › Tipos**); a type without one is tagged `[REVISÃO]` or
+`[TESTE]` when its Tipo de trabalho is Revisão or Teste, and by its name in capitals otherwise
+(imported types come without a Sigla). Its description and tags are the main task's as they
+stand at that moment, inline images included (archived tags stay behind). Delivering the main task
+again after it was reopened starts a new round of the same steps. A next task created
 by hand before the delivery (**Criar** in Tarefas encadeadas) is not asked for again. On a
 follow-up, a comment can be copied to the main task with its attachments.
 
