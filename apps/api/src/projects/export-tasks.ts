@@ -56,7 +56,8 @@ export async function exportProjectTasks(
     sheet.getRow(1).commit();
     const days = activityDays(now, timezone);
     for (let offset = 0; offset < taskIds.length; offset += 500) {
-      const rows = await taskTableRows(db, taskIds.slice(offset, offset + 500), days);
+      const page = taskIds.slice(offset, offset + 500);
+      const rows = await taskTableRows(db, actor.companyId, page, days, now);
       for (const task of rows) {
         const row = sheet.addRow([
           task.number,
