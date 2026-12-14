@@ -10,7 +10,8 @@
 //
 // Like Automações, it lives once above every screen: `CompanySettingsProvider` shows it and
 // `useOpenCompanySettings()` opens it. Laid out like profiles.dc.html: a left column headed
-// "Configurações da empresa" lists the sections, and the chosen one fills the rest.
+// "Configurações da empresa" lists the sections in their categories (settingsGroups.ts), and the
+// chosen one fills the rest.
 import {
   createContext,
   useCallback,
@@ -39,6 +40,7 @@ import { TagsTab } from './TagsTab.js';
 import { TeamsTab } from './TeamsTab.js';
 import { meQuery } from '../queries.js';
 import { settingsTabsFor, type SettingsTab } from './permissions.js';
+import { settingsGroupsFor } from './settingsGroups.js';
 import { TypesTab } from './TypesTab.js';
 import { UsersTab } from './UsersTab.js';
 import { HolidaysSection } from './HolidaysSection.js';
@@ -154,10 +156,12 @@ function CompanySettingsDialog({ firstTab, onClose }: { firstTab: Tab; onClose: 
 
 const tabId = (tab: Tab) => `settings-tab-${tab}`;
 const panelId = (tab: Tab) => `settings-panel-${tab}`;
+const groupTitleId = (group: string) => `settings-group-${group}`;
 
 /**
- * The sections the person's profile allows, one under the other (ARIA tabs, vertical: the arrow
- * keys, Home and End move between them and open them; left and right work too).
+ * The sections the person's profile allows, one under the other in their categories (ARIA tabs,
+ * vertical: the arrow keys, Home and End move between them across the categories and open them;
+ * left and right work too). A category's heading describes its sections (aria-describedby).
  */
 function SettingsTabs({
   tabs,
@@ -196,24 +200,32 @@ function SettingsTabs({
       aria-orientation="vertical"
       aria-label={t('settings.tabsLabel')}
     >
-      {tabs.map((tab) => (
-        <button
-          key={tab}
-          type="button"
-          role="tab"
-          id={tabId(tab)}
-          aria-controls={panelId(tab)}
-          aria-selected={tab === current}
-          tabIndex={tab === current ? 0 : -1}
-          className="settings__tab"
-          ref={(element) => {
-            if (element) buttons.current.set(tab, element);
-          }}
-          onClick={() => onChange(tab)}
-          onKeyDown={onKeyDown}
-        >
-          {t(`settings.tabs.${tab}`)}
-        </button>
+      {settingsGroupsFor(tabs).map((group) => (
+        <div key={group.id} className="settings__group">
+          <div className="settings__group-title" id={groupTitleId(group.id)}>
+            {t(`settings.groups.${group.id}`)}
+          </div>
+          {group.tabs.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              id={tabId(tab)}
+              aria-controls={panelId(tab)}
+              aria-selected={tab === current}
+              aria-describedby={groupTitleId(group.id)}
+              tabIndex={tab === current ? 0 : -1}
+              className="settings__tab"
+              ref={(element) => {
+                if (element) buttons.current.set(tab, element);
+              }}
+              onClick={() => onChange(tab)}
+              onKeyDown={onKeyDown}
+            >
+              {t(`settings.tabs.${tab}`)}
+            </button>
+          ))}
+        </div>
       ))}
     </div>
   );

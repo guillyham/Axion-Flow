@@ -10,20 +10,21 @@ import type { PermissionKey, TeamResponse } from '@rr/shared';
 import type { Me } from '../api.js';
 import { can, canAny, canOnPerson, reachOf } from '../permissions/can.js';
 
+/** In the menu's order, category by category (settingsGroups.ts). */
 export const SETTINGS_TABS = [
   'types',
   'projects',
   'clients',
   'tags',
+  'justificationReasons',
   'teams',
   'users',
-  'holidays',
-  'justificationReasons',
   'profiles',
+  'holidays',
   'integrations',
   'email',
-  'backups',
   'imports',
+  'backups',
   'errors',
   'activity',
 ] as const;
