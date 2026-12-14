@@ -23,6 +23,7 @@ import { z } from 'zod';
 import { assertBoardOpen, lockStateOf } from './board-lock.js';
 import { defineCommand } from './bus.js';
 import { followupTitle } from './chain.js';
+import { materializeDescriptionImages, withoutUnopenableImages } from './description-images.js';
 import { organizedEntryGap } from './organized-entry.js';
 import { assertCan } from './permissions.js';
 import {
@@ -36,9 +37,10 @@ import {
 
 /**
  * Creates the task of one chain item. Input: `{ id }` (the item). The task is titled
- * `[SHORTNAME] <main number> - <main title>`, carries the item's type and the main task's project
- * (none when the main task has none), goes to the end of the
- * first column of the main task's board (its Backlog, or its first open column once the Backlog
+ * `[SHORTNAME] <main number> - <main title>`, carries the item's type, the main task's project
+ * (none when the main task has none) and the main task's description as it stands now, with its
+ * inline images as the new task's own files (bug 2026-12-14: it used to come out empty). It goes
+ * to the end of the first column of the main task's board (its Backlog, or its first open column once the Backlog
  * was removed, as for any new task), with `main_task_id` set. It is assigned to the person
  * Planejamento picked for the step, if any and if they may still be assigned on that board;
  * otherwise to nobody. A deleted main task took
@@ -75,6 +77,7 @@ export const createFollowup = defineCommand({
         projectId: tasks.projectId,
         number: tasks.number,
         title: tasks.title,
+        description: tasks.description,
       })
       .from(tasks)
       .where(eq(tasks.id, seen.mainTaskId))
@@ -132,6 +135,9 @@ export const createFollowup = defineCommand({
       (await organizedEntryGap(tx, firstStage.id, entering)) ??
       (await gapInStage(tx, actor, firstStage.id, null, {}));
     const number = await takeNumber(tx, actor.companyId, undefined, ctx.now);
+    // The work to do is written on the main task. An image whose file was deleted since is left out
+    // rather than stopping the step, as for a board rule's task (board-automation-apply.ts).
+    const description = await withoutUnopenableImages(tx, actor, main.description);
 
     const task: TaskRow = {
       id: newId(),
@@ -153,7 +159,7 @@ export const createFollowup = defineCommand({
       isUrgent: false,
       isClosed: false,
       createdBy: actor.kind === 'user' ? actor.userId : null,
-      description: null,
+      description,
       createdFromTaskId: null,
       createdFromTaskNumber: null,
       mainTaskId: main.id,
@@ -170,6 +176,20 @@ export const createFollowup = defineCommand({
     await io.guard(task);
 
     await tx.insert(tasks).values(task);
+    // Each inline image becomes the step's own attachment row (same file), as in tasks.create, so
+    // deleting it on the main task leaves the step's picture in place.
+    const imageEvents: Parameters<typeof io.emit>[0][] = [];
+    const linkedDescription = await materializeDescriptionImages(
+      tx,
+      ctx,
+      task.id,
+      task.description,
+      (event) => imageEvents.push(event),
+    );
+    if (linkedDescription !== task.description) {
+      task.description = linkedDescription;
+      await tx.update(tasks).set({ description: linkedDescription }).where(eq(tasks.id, task.id));
+    }
     await tx
       .update(taskFollowups)
       .set({ createdTaskId: task.id })
@@ -203,6 +223,7 @@ export const createFollowup = defineCommand({
         payload: { taskTypeId: item.typeId, userId: item.plannedAssigneeId },
       });
     }
+    imageEvents.forEach(io.emit);
     return task;
   },
 });
