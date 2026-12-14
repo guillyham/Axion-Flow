@@ -28,7 +28,7 @@ test('long task titles collapse to one line, expand on click and retain editing'
   const toggle = heading.getByRole('button', { name: title, exact: true });
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(heading.locator('.task-title__text')).toHaveCSS('text-overflow', 'ellipsis');
-  await toggle.click();
+  await heading.locator('.task-title__text').click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   expect((await titleLayout(heading)).height).toBeGreaterThan(initial.lineHeight * 2);
   await page.screenshot({ path: 'e2e/screenshots/task-title-expanded.png' });
@@ -82,9 +82,9 @@ test('finished tasks reveal long titles without granting edit access, including 
   await toggle.press('Space');
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   expect((await titleLayout(heading)).height).toBeGreaterThan(initial.lineHeight * 2);
-  await toggle.click();
+  await heading.locator('.task-title__text').click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await toggle.dblclick();
+  await heading.locator('.task-title__text').dblclick();
   await expect(modal.getByRole('textbox', { name: 'Título da tarefa' })).toHaveCount(0);
   await expect(modal.getByText('Tarefa finalizada. Reabra para editar.')).toBeVisible();
   expect((await getJson<{ title: string }>(page, `/api/v1/tasks/${task.number}`)).title).toBe(
@@ -105,11 +105,11 @@ test('a double click on the title edits it, and a single click still only expand
   const toggle = heading.getByRole('button', { name: 'Título para clique duplo', exact: true });
   const input = page.getByRole('textbox', { name: 'Título da tarefa', exact: true });
 
-  await toggle.click();
+  await heading.locator('.task-title__text').click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(input).toHaveCount(0);
 
-  await toggle.dblclick();
+  await heading.locator('.task-title__text').dblclick();
   await expect(input).toBeFocused();
   await expect(input).toHaveValue('Título para clique duplo');
   await input.fill('Título editado com clique duplo');
@@ -119,4 +119,44 @@ test('a double click on the title edits it, and a single click still only expand
       async () => (await getJson<{ title: string }>(page, `/api/v1/tasks/${task.number}`)).title,
     )
     .toBe('Título editado com clique duplo');
+});
+
+// Bug 2026-12-14 (owner): the title of a delivered task could not be copied. The button that opens
+// and closes the title lay over its text, so a drag started on the button and selected nothing,
+// and a delivered task has no edit field to copy from instead.
+test('the title of a delivered task can be selected with the mouse and copied', async ({
+  page,
+}) => {
+  await logIn(page, seed.userA);
+  const title = 'Título entregue para copiar';
+  const task = await postTask<{ number: number }>(page, { boardId: seed.boardId, title });
+  const board = await getJson<{ stages: { id: string; timeBehaviour: string }[] }>(
+    page,
+    `/api/v1/boards/${seed.boardId}`,
+  );
+  const done = board.stages.find((stage) => stage.timeBehaviour === 'done')!;
+  await postJson(page, `/api/v1/tasks/${task.number}/move`, { stageId: done.id });
+  await page.goto(`/tasks/${task.number}`);
+  const heading = page.getByRole('heading', { level: 1, name: title, exact: true });
+  await expect(heading.getByRole('button', { name: 'Editar o título', exact: true })).toHaveCount(
+    0,
+  );
+
+  // Drag across the whole text, as a person selecting it would.
+  const text = heading.locator('.task-title__text');
+  const box = (await text.boundingBox())!;
+  await page.mouse.move(box.x + 1, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 1, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => document.getSelection()?.toString())).toBe(title);
+
+  // Ctrl+C copies what is selected.
+  await page.evaluate(() => {
+    document.addEventListener('copy', () => {
+      (window as unknown as { copied: string }).copied = document.getSelection()?.toString() ?? '';
+    });
+  });
+  await page.keyboard.press('ControlOrMeta+c');
+  expect(await page.evaluate(() => (window as unknown as { copied?: string }).copied)).toBe(title);
 });

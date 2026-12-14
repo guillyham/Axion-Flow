@@ -224,6 +224,8 @@ caused, and a chain of rules stops at 3. The API is `/api/v1/boards/:id/automati
 Only assigned people with the reopening permission and company administrators may reopen finished
 tasks. A locked board (including one locked by its team) requires choosing an open destination
 board. Delivered and aborted tasks keep their recorded clocks, without play controls.
+Their title cannot be edited until they are reopened, but it can be selected with the mouse and
+copied like any text; a click on it still shows a long title in full.
 
 ## Permission profiles and administrators
 

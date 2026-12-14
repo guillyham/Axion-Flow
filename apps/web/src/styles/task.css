@@ -403,7 +403,10 @@
 }
 
 .task-title__text {
+  /* Above the button, so a drag on it selects the text to copy (TaskTitle.tsx). */
+  position: relative;
   min-width: 0;
+  cursor: text;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
