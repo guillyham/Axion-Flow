@@ -224,7 +224,15 @@ function TaskCell({ column, task }: { column: TaskTableColumn; task: TaskTableRo
     case 'isUrgent':
       return task.isUrgent ? t('taskTable.urgent') : t('taskTable.notUrgent');
     case 'activity':
-      return <ActivityCell seconds={task.activitySeconds} byDay={task.activityByDay} />;
+      // All the time spent on the task, as its timer shows; the bars are the last 7 days (owner,
+      // 2026-12-14: delivered tasks with hours showed 00h00).
+      return (
+        <ActivityCell
+          seconds={task.workedSeconds}
+          byDay={task.activityByDay}
+          hint={t('taskTable.activityHint')}
+        />
+      );
     case 'stage':
       return task.isDelivered ? t('taskTable.delivered') : task.stageName;
     case 'assignees':

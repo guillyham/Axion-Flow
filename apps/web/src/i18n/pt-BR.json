@@ -4007,6 +4007,7 @@
     "chooseColumns": "Escolher colunas"
   },
   "taskTable": {
+    "activityHint": "Horas trabalhadas na tarefa; as barras mostram os últimos 7 dias",
     "title": "Tarefas",
     "export": {
       "selectPage": "Selecionar tarefas desta página",
