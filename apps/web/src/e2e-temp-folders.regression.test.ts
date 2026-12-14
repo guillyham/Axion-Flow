@@ -47,8 +47,10 @@ test(
 
     const { whileRunning, exitCode } = await runApiServer(tempDir);
 
-    // `single-company-files`: the uploads of its single-company installation (custom reports).
+    // `single-company-files`: the uploads of its single-company installation (custom reports);
+    // `backups`: the backup files of Configurações › Backup (since 2026-12-13), emptied on stop too.
     expect(whileRunning).toEqual([
+      'backups',
       'files',
       expect.stringMatching(/^rr-postgres-p\d+-/),
       'single-company-files',
