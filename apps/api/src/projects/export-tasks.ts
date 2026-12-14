@@ -62,7 +62,8 @@ export async function exportProjectTasks(
         const row = sheet.addRow([
           task.number,
           task.title,
-          task.activitySeconds / 86400,
+          // All the time spent on the task, as the table's Atividade shows it.
+          task.workedSeconds / 86400,
           task.stageName,
           task.assignees.map((person) => person.name).join('; '),
           task.estimateMinutes

@@ -100,12 +100,14 @@ const hiddenCardFieldsByBoard = z
   });
 
 /**
- * The columns Todos os projetos shows when the person chose none: Runrun.it's. The name always
- * shows (a row must be openable), so it is in no choice.
+ * The columns Todos os projetos shows when the person chose none: Runrun.it's, and Horas
+ * investidas beside Atividade, whose hours are only the last 7 days' (owner, 2026-12-14: projects
+ * with hours read 00h00). The name always shows (a row must be openable), so it is in no choice.
  */
 export const DEFAULT_PROJECT_LIST_COLUMNS = [
   'visibility',
   'activity',
+  'workedHours',
   'isOpen',
   'client',
   'createdAt',

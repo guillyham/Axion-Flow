@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // Todos os projetos asks for each row's totals only while it shows a total column (owner,
-// 2026-12-10: adding them up was most of the list's time at 61,000 tasks, and the default columns
-// show none). A total column chosen in the eye asks again, with them.
+// 2026-12-10: adding them up was most of the list's time at 61,000 tasks). Since 2026-12-14 the
+// default columns show one, Horas investidas (owner: projects with hours read 00h00 in Atividade),
+// within the list's budget with totals (projects-and-clients-lists.load.regression.test.ts).
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -43,8 +44,14 @@ function lastAsked() {
   return state.asked.at(-1);
 }
 
-test('with the default columns the list asks for its page without the totals', () => {
-  expect(lastAsked()).toMatchObject({ totals: 'without', sort: 'activity' });
+test('with the default columns, which show Horas investidas, the list asks for the totals', () => {
+  expect(lastAsked()).toMatchObject({ totals: 'with', sort: 'activity' });
+});
+
+test('with no total column shown it asks for its page without them', () => {
+  state.columns = ['visibility', 'activity', 'isOpen'];
+
+  expect(lastAsked()).toMatchObject({ totals: 'without' });
 });
 
 test('with a total column shown it asks for them', () => {

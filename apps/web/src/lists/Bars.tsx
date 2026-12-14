@@ -5,11 +5,22 @@ import { useTranslation } from 'react-i18next';
 import { formatPaddedHours } from '../time/durationText.js';
 import { activityHeights, progressLevel, progressPercent } from './listNumbers.js';
 
-/** Atividade: the week's bars and its hours. The hours say it all; the bars are decoration. */
-export function ActivityCell({ seconds, byDay }: { seconds: number; byDay: readonly number[] }) {
+/**
+ * Atividade: the week's bars and some hours. The hours say it all; the bars are decoration. A
+ * project's or client's hours are the week's; a task's are all its time (`hint` says which).
+ */
+export function ActivityCell({
+  seconds,
+  byDay,
+  hint,
+}: {
+  seconds: number;
+  byDay: readonly number[];
+  hint?: string;
+}) {
   const { t } = useTranslation();
   return (
-    <span className="activity" title={t('projects.activityHint')}>
+    <span className="activity" title={hint ?? t('projects.activityHint')}>
       <span className="activity__bars" aria-hidden="true">
         {activityHeights(byDay).map((height, index) => (
           <span
