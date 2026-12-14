@@ -3,7 +3,7 @@
 // project's page. A closed project's row is dimmed (it stays readable, and its link works). Aberto
 // is a switch that opens or closes the project in place (ProjectOpenSwitch.tsx). Until the projects
 // come, the headings show over placeholder rows (owner request 2026-12-10).
-import { projectSortKeys, type ProjectSortKey, type ProjectSummaryResponse } from '@rr/shared';
+import type { ProjectSortKey, ProjectSummaryResponse } from '@rr/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { PlaceholderTableRows } from '../components/LoadingPlaceholder.js';
@@ -13,8 +13,33 @@ import { SortableHeader, type SortState } from '../lists/SortableHeader.js';
 import { isTotalColumn, TotalCell } from '../lists/TotalCell.js';
 import { ProjectOpenSwitch } from './ProjectOpenSwitch.js';
 
-/** Every column the list can show, in its order; the name always shows. */
-export const PROJECT_COLUMNS = projectSortKeys;
+/**
+ * Every column the list can show, in its order; the name always shows. The API's sort keys
+ * (`projectSortKeys`) in the table's own order: Horas investidas beside Atividade, whose hours are
+ * the week's (owner, 2026-12-14). projectColumns.test.ts keeps it holding every key once.
+ */
+export const PROJECT_COLUMNS: readonly ProjectSortKey[] = [
+  'name',
+  'visibility',
+  'activity',
+  'workedHours',
+  'isOpen',
+  'client',
+  'createdAt',
+  'startsOn',
+  'closedAt',
+  'desiredDueOn',
+  'daysLate',
+  'remainingHours',
+  'totalHours',
+  'hoursProgress',
+  'notAssignedTasks',
+  'queuedTasks',
+  'workingTasks',
+  'deliveredTasks',
+  'totalTasks',
+  'tasksProgress',
+];
 /** The columns the eye offers: all but the name. */
 export const CHOOSABLE_PROJECT_COLUMNS = PROJECT_COLUMNS.filter((column) => column !== 'name');
 
