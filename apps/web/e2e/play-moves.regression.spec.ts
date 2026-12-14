@@ -135,6 +135,31 @@ test('play on a task nobody has assigns you, live on the task screen, with the t
   await other.close();
 });
 
+// Regression (owner, 2026-12-14, task 64308): the task was saved on its screen (Urgente) and,
+// within seconds, played. Play assigned the person and moved the task to Trabalhando, but the
+// screen kept showing Backlog: the save's "already up to date" covered every echo of the task for
+// five seconds, Play's move included, so the task itself was never read again (live/ownWrites.ts).
+test('play on the task screen just after a save there still shows it in Trabalhando', async ({
+  page,
+}) => {
+  await logIn(page, seed.userA);
+  const task = await newTask(page, 'Play logo depois de salvar');
+  await page.goto(`/tasks/${task.number}`);
+  const screen = page.getByRole('main').locator('.task-screen');
+  await expect(screen.getByRole('button', { name: /^Etapa atual: Backlog/ })).toBeVisible();
+  await expect(page.locator('.shell')).toHaveAttribute('data-live', 'live');
+
+  const urgent = screen.getByRole('button', { name: 'Urgente', exact: true });
+  await urgent.click();
+  await expect(urgent).toHaveAttribute('aria-pressed', 'true');
+  await screen.getByRole('button', { name: 'Iniciar trabalho nesta tarefa' }).click();
+
+  await expect(screen.getByRole('button', { name: 'Pausar esta tarefa' })).toBeVisible();
+  await expect(screen.getByRole('list', { name: 'Alocados' })).toContainText(seed.userA.name);
+  await expect(screen.getByRole('button', { name: /^Etapa atual: Trabalhando/ })).toBeVisible();
+  await postJson(page, `/api/v1/tasks/${task.number}/timer/pause`, {});
+});
+
 // Regression: Registro said "deu play em outra tarefa e o cronômetro daqui parou" without naming
 // it. Now: "pausou o trabalho na tarefa ao iniciar a #N Título", the task as a link.
 test('Registro names the task a switch started, as a link to it', async ({ page }) => {

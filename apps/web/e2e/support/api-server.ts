@@ -231,6 +231,7 @@ async function main(): Promise<void> {
     // Configurações › Backup's "Este servidor": Baixar reads the seeded backup from here.
     const backupsDir = join(temp.path, 'backups');
     await mkdir(backupsDir);
+    cleanups.push(() => removeTempDir(backupsDir));
 
     // createTestDb() reads the server's root URL from here.
     const root = new URL(postgres.url);

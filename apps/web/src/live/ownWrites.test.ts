@@ -52,6 +52,29 @@ describe('own writes', () => {
     expect(ownWrites.appliedFor(echo(), ME, SAVED_AT + OWN_WRITE_ECHO_MS + 1)).toEqual([]);
   });
 
+  // Regression (owner, 2026-12-14): the task was saved, then played within the five seconds. The
+  // save's cover took in Play's echo (its move and assignment), so the task was never read again.
+  it('a write that starts on the same task ends what the earlier one covered', () => {
+    const ownWrites = createOwnWrites();
+    ownWrites.rememberTaskSaved({ number: 7, boardId: 'b1' });
+    ownWrites.writingTo(7);
+    const time = [{ queryKey: keys.taskTime(7) }];
+    ownWrites.remember(7, time);
+
+    const moved = echo({ type: 'task.moved' });
+    expect(ownWrites.appliedFor(moved, ME)).toEqual(time);
+  });
+
+  it('one write may remember several things, and its echo skips them all', () => {
+    const ownWrites = createOwnWrites();
+    const log = [{ queryKey: keys.taskLog(7) }];
+    const time = [{ queryKey: keys.taskTime(7) }];
+    ownWrites.remember(7, log);
+    ownWrites.remember(7, time);
+
+    expect(ownWrites.appliedFor(echo(), ME)).toEqual([...log, ...time]);
+  });
+
   it('the echo of a saved thing that is not a task names what its save already reloaded', () => {
     const ownWrites = createOwnWrites();
     const reloaded = [{ queryKey: ['reports', 'custom'], exact: true }];

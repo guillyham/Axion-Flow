@@ -72,6 +72,8 @@ export function useTimerActions() {
         override ? api.startTimerAnyway(taskNumber) : api.startTimer(taskNumber),
       ),
     onMutate: (taskNumber) => {
+      // Play may move and assign the task; its echo must read the task again (live/ownWrites.ts).
+      ownWrites.writingTo(taskNumber);
       if (putsFirst) putFirstInShownPriorities(queryClient, taskNumber);
     },
     onSettled: async (answer, error, taskNumber) => {
@@ -81,7 +83,12 @@ export function useTimerActions() {
       ]);
     },
   });
-  const pause = useMutation({ mutationFn: api.pauseTimer, onSettled: refreshAfterTimer });
+  const pause = useMutation({
+    mutationFn: api.pauseTimer,
+    // Pause may move the task too (a paused column).
+    onMutate: (taskNumber) => ownWrites.writingTo(taskNumber),
+    onSettled: refreshAfterTimer,
+  });
   // Pending until the time read after it has come back (onSettled waits for it), so the change
   // stays on screen until the server's own figures replace it.
   const pending: PendingTimer[] = [];
