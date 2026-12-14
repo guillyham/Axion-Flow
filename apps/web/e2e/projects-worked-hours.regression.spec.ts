@@ -32,6 +32,11 @@ test('a project with only older hours shows them under Horas investidas', async 
   await expect(table.getByRole('columnheader', { name: /Horas investidas/ })).toBeVisible();
   const row = table.getByRole('row').filter({ hasText: project.name });
 
+  // Right after Atividade (owner, 2026-12-14), not at the end of the row.
+  const headings = (await table.getByRole('columnheader').allInnerTexts()).map((text) =>
+    text.trim(),
+  );
+  expect(headings.indexOf('Horas investidas')).toBe(headings.indexOf('Atividade') + 1);
   await expect(row.locator('.activity__hours')).toHaveText('00h00');
   await expect(row.locator('.list-number').first()).toHaveText('03h00');
 });
