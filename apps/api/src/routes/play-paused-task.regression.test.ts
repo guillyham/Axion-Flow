@@ -6,6 +6,7 @@
 // - a colleague's hours typed by hand (or imported) on the task were taken for their running timer,
 //   so the task stayed in Trabalhando for ever.
 import { eq } from 'drizzle-orm';
+import { localDate } from '@rr/shared';
 import { tasks, type Db } from '@rr/db';
 import type { FastifyInstance } from 'fastify';
 import { executeCommand } from '../commands/bus.js';
@@ -176,7 +177,9 @@ describe('a colleague’s hours without a timer', () => {
     const second = await newTask([ana.id]);
     await play(ana, first);
     await ok(admin, `/tasks/${first}/time-entries`, {
-      workedOn: t.clock.now().toISOString().slice(0, 10),
+      // The company's today, not UTC's: from 21:00 in São Paulo UTC is already tomorrow, a
+      // workday the API refuses as in the future (2026-12-13).
+      workedOn: localDate(t.clock.now(), 'America/Sao_Paulo'),
       durationSeconds: 600,
       userId: bruno.id,
     });
