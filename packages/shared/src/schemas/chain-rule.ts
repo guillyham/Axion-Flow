@@ -4,7 +4,7 @@
 // saves it).
 import { z } from 'zod';
 import { idInput } from './common.js';
-import { taskFollowupsInput } from './task.js';
+import { taskFollowupsInput, taskTypeWorkKinds } from './task.js';
 
 /** The most rules one board can have: one per task type, and a company has a few dozen. */
 export const MAX_BOARD_CHAIN_RULES = 200;
@@ -43,8 +43,10 @@ export type PutChainRulesBody = z.input<typeof putChainRulesBody>;
 export const chainRuleStepResponse = z.object({
   typeId: z.string(),
   typeName: z.string(),
-  /** The tag of the follow-up's title; null when the type has none (its name is used). */
+  /** The tag of the follow-up's title; null when the type has none (see `followupTag`). */
   shortName: z.string().nullable(),
+  /** The type's kind of work, which gives the tag when there is no short name. */
+  workKind: z.enum(taskTypeWorkKinds).nullable(),
   /** The most the follow-up should take; null is no limit. */
   maxDurationMinutes: z.number().int().nullable(),
 });

@@ -161,23 +161,57 @@ export const setTaskTags = defineCommand({
     const archived = added.find((tag) => tag.isArchived);
     if (archived) throw new AppError('invalid_tag', 422, { tagId: archived.id });
 
-    const removed = before.filter((tagId) => !after.includes(tagId));
-    if (removed.length > 0) {
-      await tx
-        .delete(taskTags)
-        .where(and(eq(taskTags.taskId, task.id), inArray(taskTags.tagId, removed)));
-    }
-    if (added.length > 0) {
-      await tx
-        .insert(taskTags)
-        .values(added.map((tag) => ({ taskId: task.id, tagId: tag.id, createdAt: ctx.now })));
-    }
-    io.emit({
-      type: 'task.tags_set',
-      entityType: 'task',
-      entityId: task.id,
-      payload: { before, after },
-    });
+    await writeTaskTags(tx, io.emit, task.id, before, after, ctx.now);
     return task;
   },
 });
+
+/**
+ * Makes `before` (the task's tag ids now) into `after` (sorted, the ids as the database spells
+ * them) and emits `task.tags_set` with both. What every change of a task's tags writes, whether a
+ * person sets them or a new task takes them from the one it is made from (`copyTagsToNewTask`).
+ */
+async function writeTaskTags(
+  tx: Tx,
+  emit: Emit,
+  taskId: string,
+  before: string[],
+  after: string[],
+  now: Date,
+): Promise<void> {
+  const removed = before.filter((tagId) => !after.includes(tagId));
+  const added = after.filter((tagId) => !before.includes(tagId));
+  if (removed.length > 0) {
+    await tx
+      .delete(taskTags)
+      .where(and(eq(taskTags.taskId, taskId), inArray(taskTags.tagId, removed)));
+  }
+  if (added.length > 0) {
+    await tx.insert(taskTags).values(added.map((tagId) => ({ taskId, tagId, createdAt: now })));
+  }
+  emit({ type: 'task.tags_set', entityType: 'task', entityId: taskId, payload: { before, after } });
+}
+
+/**
+ * Gives a task just created the tags of the task it is made from (a clone, a chain step; bug
+ * 2026-12-14: they were left behind), in the creating command's transaction, with the
+ * `task.tags_set` a person setting them writes. Archived tags stay behind, as `tasks.setTags`
+ * refuses to put one on anew. Nothing to copy writes nothing. The creating command has already
+ * asked whether the actor may create the task, so this asks nothing more.
+ */
+export async function copyTagsToNewTask(
+  tx: Tx,
+  emit: Emit,
+  fromTaskId: string,
+  newTaskId: string,
+  now: Date,
+): Promise<void> {
+  const rows = await tx
+    .select({ tagId: taskTags.tagId })
+    .from(taskTags)
+    .innerJoin(tags, eq(tags.id, taskTags.tagId))
+    .where(and(eq(taskTags.taskId, fromTaskId), eq(tags.isArchived, false)));
+  const tagIds = rows.map((row) => row.tagId).sort();
+  if (tagIds.length === 0) return;
+  await writeTaskTags(tx, emit, newTaskId, [], tagIds, now);
+}

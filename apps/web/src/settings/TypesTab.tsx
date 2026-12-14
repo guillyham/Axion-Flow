@@ -12,6 +12,7 @@ import { useQuery, type QueryFilters } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
+import { followupTag } from '../components/ruleChain.js';
 import { keys, taskTypesQuery } from '../queries.js';
 import { formatEstimateInput, parseEstimate } from '../task/estimate.js';
 import { HoursField } from '../time/HoursField.js';
@@ -28,6 +29,11 @@ const REFRESH: readonly QueryFilters[] = [
   { queryKey: keys.taskTypes },
   { predicate: (query) => query.queryKey[0] === 'board' && query.queryKey[2] === 'chain-rules' },
 ];
+
+/** The tag a follow-up gets while the short-name box is blank, shown in it as its placeholder. */
+function defaultTag(name: string, workKind: TaskTypeWorkKind | null): string {
+  return followupTag({ typeName: name, shortName: null, workKind });
+}
 
 /** What is typed in a short-name box, as the API takes it: blank is "none". */
 function shortNameOf(text: string): string | null {
@@ -124,7 +130,7 @@ function NewTypeForm() {
         <input
           className="input"
           aria-label={t('settings.types.newShortName')}
-          placeholder={name.trim().toLocaleUpperCase('pt-BR')}
+          placeholder={defaultTag(name, workKind)}
           maxLength={TASK_TYPE_SHORT_NAME_MAX}
           value={shortName}
           onChange={(event) => setShortName(event.target.value)}
@@ -207,7 +213,7 @@ function TypeEditor({ type, onDone }: { type: TaskTypeResponse; onDone: () => vo
       <input
         className="input settings-row__short-input"
         aria-label={t('settings.types.shortNameOf', { type: type.name })}
-        placeholder={name.trim().toLocaleUpperCase('pt-BR')}
+        placeholder={defaultTag(name, workKind)}
         maxLength={TASK_TYPE_SHORT_NAME_MAX}
         value={shortName}
         onChange={(event) => setShortName(event.target.value)}

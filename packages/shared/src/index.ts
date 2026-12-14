@@ -973,7 +973,7 @@ export type {
 } from './schemas/imports.js';
 export { fingerprintSource, routePattern, topStackFrame } from './error-fingerprint.js';
 export type { FingerprintParts } from './error-fingerprint.js';
-export { followupBaseTitle } from './followup-title.js';
+export { followupBaseTitle, followupTag } from './followup-title.js';
 export { sprintCapacityMinutes } from './sprint-capacity.js';
 export {
   countingWindow,

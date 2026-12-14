@@ -26,6 +26,7 @@ import { followupTitle } from './chain.js';
 import { materializeDescriptionImages, withoutUnopenableImages } from './description-images.js';
 import { organizedEntryGap } from './organized-entry.js';
 import { assertCan } from './permissions.js';
+import { copyTagsToNewTask } from './tags.js';
 import {
   assertSeesBoardOfTask,
   assign,
@@ -37,9 +38,10 @@ import {
 
 /**
  * Creates the task of one chain item. Input: `{ id }` (the item). The task is titled
- * `[SHORTNAME] <main number> - <main title>`, carries the item's type, the main task's project
+ * `[TAG] <main number> - <main title>` (`followupTitle`), carries the item's type, the main task's project
  * (none when the main task has none) and the main task's description as it stands now, with its
- * inline images as the new task's own files (bug 2026-12-14: it used to come out empty). It goes
+ * inline images as the new task's own files (bug 2026-12-14: it used to come out empty), and the
+ * main task's tags as they stand now, all but archived ones (bug 2026-12-14: none came). It goes
  * to the end of the first column of the main task's board (its Backlog, or its first open column once the Backlog
  * was removed, as for any new task), with `main_task_id` set. It is assigned to the person
  * Planejamento picked for the step, if any and if they may still be assigned on that board;
@@ -50,7 +52,8 @@ import {
  *
  * Item not visible → `not_found`; already created → `already_created` (409); the item before it
  * still to be created → `conflict` (the chain is sequential within each round). Emits `task.created` (with
- * `after.mainTaskId`) and then `followup.created` on the new task.
+ * `after.mainTaskId`) and then `followup.created` on the new task, then `task.tags_set` when the
+ * main task has tags to carry over.
  */
 export const createFollowup = defineCommand({
   name: 'followups.create',
@@ -110,7 +113,12 @@ export const createFollowup = defineCommand({
     }
 
     const [type] = await tx
-      .select({ id: taskTypes.id, name: taskTypes.name, shortName: taskTypes.shortName })
+      .select({
+        id: taskTypes.id,
+        name: taskTypes.name,
+        shortName: taskTypes.shortName,
+        workKind: taskTypes.workKind,
+      })
       .from(taskTypes)
       .where(eq(taskTypes.id, item.typeId));
     if (!type) throw new Error(`Chain item ${item.id} lost its type`);
@@ -212,6 +220,7 @@ export const createFollowup = defineCommand({
         typeId: type.id,
       },
     });
+    await copyTagsToNewTask(tx, io.emit, main.id, task.id, ctx.now);
     const assigneeIds = await stillAssignable(tx, actor, board.id, item.plannedAssigneeId);
     await assign(tx, io.emit, task.id, assigneeIds, 0, ctx.now);
     // Creating never fails over a planned person; the new task's Registro says who was left out.

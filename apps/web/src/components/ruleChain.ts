@@ -1,7 +1,11 @@
 // The chain a new task will get (spec §22, changed 2026-11-28): the board's rule for the task's
 // type decides it, and a type without a rule gets none. Per task, each step's title, hours and
 // person can be changed before it is created.
-import { followupBaseTitle, type ChainRuleResponse } from '@rr/shared';
+import {
+  followupBaseTitle,
+  followupTag as sharedFollowupTag,
+  type ChainRuleResponse,
+} from '@rr/shared';
 import { parseHoursInput } from '../time/hoursInput.js';
 
 export type RuleStep = ChainRuleResponse['followups'][number];
@@ -67,7 +71,11 @@ export function chainOfType(
   return rules.find((rule) => rule.triggerTypeId === typeId)?.followups ?? [];
 }
 
-/** The `[TAG]` of a follow-up's title, as the server writes it (A8). */
-export function followupTag(step: Pick<RuleStep, 'typeName' | 'shortName'>): string {
-  return (step.shortName ?? step.typeName).trim().toLocaleUpperCase('pt-BR');
+/** The `[TAG]` of a follow-up's title, as the server writes it (A8; @rr/shared `followupTag`). */
+export function followupTag(step: Pick<RuleStep, 'typeName' | 'shortName' | 'workKind'>): string {
+  return sharedFollowupTag({
+    name: step.typeName,
+    shortName: step.shortName,
+    workKind: step.workKind,
+  });
 }

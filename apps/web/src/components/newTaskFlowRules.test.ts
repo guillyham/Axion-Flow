@@ -29,14 +29,34 @@ const rules: ChainRuleResponse[] = [
     triggerTypeId: 'web',
     triggerTypeName: 'Implementação Web',
     followups: [
-      { typeId: 'review', typeName: 'Revisão', shortName: null, maxDurationMinutes: 60 },
-      { typeId: 'test', typeName: 'Teste', shortName: null, maxDurationMinutes: null },
+      {
+        typeId: 'review',
+        typeName: 'Revisão',
+        shortName: null,
+        workKind: null,
+        maxDurationMinutes: 60,
+      },
+      {
+        typeId: 'test',
+        typeName: 'Teste',
+        shortName: null,
+        workKind: null,
+        maxDurationMinutes: null,
+      },
     ],
   },
   {
     triggerTypeId: 'bug',
     triggerTypeName: 'Corrigir erro',
-    followups: [{ typeId: 'test', typeName: 'Teste', shortName: null, maxDurationMinutes: 30 }],
+    followups: [
+      {
+        typeId: 'test',
+        typeName: 'Teste',
+        shortName: null,
+        workKind: null,
+        maxDurationMinutes: 30,
+      },
+    ],
   },
 ];
 

@@ -55,8 +55,11 @@ non-sprint until enabled.
 ## Tasks and chained follow-ups
 
 Tasks have comments, attachments, followers, tags, priorities, estimates, links to other tasks
-and a full history (**Registro**). **Criar a partir desta** (in the task's ⋯ menu) copies a task;
-cloning one is in the API only (`POST /api/v1/tasks/{number}/clone`). **Compartilhar tarefa**,
+and a full history (**Registro**). **Criar a partir desta** (in the task's ⋯ menu) copies a task:
+the form opens with its title, description, people, type, project and tags (archived tags stay
+behind, since no task may be given one anew). Cloning one is in the API only
+(`POST /api/v1/tasks/{number}/clone`, where `copy` picks the assignees, files, description,
+follow-ups and tags). **Compartilhar tarefa**,
 in the same menu, sends it with an optional note to other people in the company: it opens in a
 tab of theirs that glows until they look at it, and their bell says who shared it. Someone who
 cannot see the task becomes a follower, after the sender confirms.
@@ -66,9 +69,12 @@ teste. A board's rule per task type defines the chain (**Configurações do quad
 Tarefas seguintes**), and every task of that type there follows it; **Seguir a automação** in Nova
 tarefa starts on and can be turned off for one task. When a task is delivered and its chain has a next
 step, the person who delivered it is asked "Criar a próxima tarefa?"; nothing is created without
-that choice. The next task's title is `[TAG] <main task number> - <main task title>`, and its
-description is the main task's as it stands at that moment, inline images included. Delivering
-the main task again after it was reopened starts a new round of the same steps. A next task created
+that choice. The next task's title is `[TAG] <main task number> - <main task title>`. The tag is
+the step type's Sigla (**Configurações › Tipos**); a type without one is tagged `[REVISÃO]` or
+`[TESTE]` when its Tipo de trabalho is Revisão or Teste, and by its name in capitals otherwise
+(imported types come without a Sigla). Its description and tags are the main task's as they
+stand at that moment, inline images included (archived tags stay behind). Delivering the main task
+again after it was reopened starts a new round of the same steps. A next task created
 by hand before the delivery (**Criar** in Tarefas encadeadas) is not asked for again. On a
 follow-up, a comment can be copied to the main task with its attachments.
 
@@ -224,6 +230,8 @@ caused, and a chain of rules stops at 3. The API is `/api/v1/boards/:id/automati
 Only assigned people with the reopening permission and company administrators may reopen finished
 tasks. A locked board (including one locked by its team) requires choosing an open destination
 board. Delivered and aborted tasks keep their recorded clocks, without play controls.
+Their title cannot be edited until they are reopened, but it can be selected with the mouse and
+copied like any text; a click on it still shows a long title in full.
 
 ## Permission profiles and administrators
 

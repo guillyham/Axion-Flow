@@ -4,7 +4,13 @@ import { canSave, createBody, emptyForm } from './newTaskForm.js';
 import { defaultFollowupTitle, parseFollowupDuration } from './ruleChain.js';
 
 const chain = [
-  { typeId: 'review', typeName: 'Review', shortName: 'REVISAR', maxDurationMinutes: 60 },
+  {
+    typeId: 'review',
+    typeName: 'Review',
+    shortName: 'REVISAR',
+    workKind: null,
+    maxDurationMinutes: 60,
+  },
 ];
 
 test('an untouched follow-up title is not sent, so the server writes it with the main task number', () => {
@@ -73,7 +79,13 @@ test('follow-up duration formatting retains the existing one-year limit', () => 
 test('the person picked for a step goes with it; a step left to nobody sends no person', () => {
   const twoSteps = [
     ...chain,
-    { typeId: 'test', typeName: 'Teste', shortName: null, maxDurationMinutes: null },
+    {
+      typeId: 'test',
+      typeName: 'Teste',
+      shortName: null,
+      workKind: null,
+      maxDurationMinutes: null,
+    },
   ];
   const form = {
     ...emptyForm({ boardId: 'board' }),

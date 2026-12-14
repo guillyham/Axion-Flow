@@ -86,8 +86,20 @@ const rules: ChainRuleResponse[] = [
     triggerTypeId: web.id,
     triggerTypeName: web.name,
     followups: [
-      { typeId: review.id, typeName: review.name, shortName: 'REVISÃO', maxDurationMinutes: 60 },
-      { typeId: testing.id, typeName: testing.name, shortName: 'TESTE', maxDurationMinutes: null },
+      {
+        typeId: review.id,
+        typeName: review.name,
+        shortName: 'REVISÃO',
+        workKind: null,
+        maxDurationMinutes: 60,
+      },
+      {
+        typeId: testing.id,
+        typeName: testing.name,
+        shortName: 'TESTE',
+        workKind: null,
+        maxDurationMinutes: null,
+      },
     ],
   },
 ];
@@ -275,6 +287,7 @@ async function openFromTask() {
     projectId: portal.id,
     description: null,
     assignees: [],
+    tags: [],
   } as never);
   await act(async () => {
     root.render(
@@ -543,6 +556,7 @@ describe('with Atribuir tarefas off', () => {
       projectId: portal.id,
       description: null,
       assignees: [ana],
+      tags: [],
     } as never);
     await render(<NewTaskDialog prefillFrom={7} onClose={() => {}} onCreated={onCreated} />);
 

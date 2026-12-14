@@ -226,11 +226,13 @@ test('the title pencil follows the title; Salvo is in the tab row: tab, window, 
   await page.request.patch(`/api/v1/tasks/${number}`, { data: { title: long } });
   await page.reload();
   const toggle = tab.getByRole('button', { name: long, exact: true });
-  await toggle.click();
+  // A click on the text opens and closes it; the text lies over the button (TaskTitle.tsx).
+  const titleText = tab.locator('h1.task-title .task-title__text');
+  await titleText.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expectPencilAfterTitle(tab);
   // Collapsed to one line with "…", the pencil stays on screen at the line's end.
-  await toggle.click();
+  await titleText.click();
   const pencil = tab.getByRole('button', { name: 'Editar o título' });
   await expect(pencil).toBeInViewport();
   const headingBox = await boxOf(tab.locator('h1.task-title'));

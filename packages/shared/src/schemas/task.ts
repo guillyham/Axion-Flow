@@ -554,8 +554,16 @@ export const cloneTaskBody = z.strictObject({
       description: z.boolean().default(false),
       /** The task's own chain, all of it still to be created on the clone. */
       followups: z.boolean().default(false),
+      /** Its tags, all but the archived ones (no task may be given one anew). */
+      tags: z.boolean().default(false),
     })
-    .default({ assignees: false, attachments: false, description: false, followups: false }),
+    .default({
+      assignees: false,
+      attachments: false,
+      description: false,
+      followups: false,
+      tags: false,
+    }),
 });
 export type CloneTaskBody = z.input<typeof cloneTaskBody>;
 

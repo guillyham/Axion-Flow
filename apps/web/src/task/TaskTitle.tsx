@@ -5,7 +5,11 @@
 // is shown in full (owner request 2026-12-09). A button cannot flow over several lines like text,
 // so the text is a plain span and the button that opens and closes it lies over the whole title,
 // named by that span; the pencil sits above it (task.css).
-import { useId, useRef, useState } from 'react';
+// The text itself sits above that button too, so it can be selected and copied, also on a
+// finished task, which has no edit field to copy from (bug 2026-12-14). A click on the text opens
+// and closes the title like the button; a drag that selects, or the double and triple clicks that
+// select a word or the whole title, do not.
+import { useId, useRef, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pencil } from '../components/icons.js';
 
@@ -45,6 +49,14 @@ export function TaskTitle({
     setDraft(title);
   };
 
+  const toggleExpanded = () => setExpandedTitle(expanded ? null : title);
+
+  /** A click on the text toggles the title, unless the person is selecting it to copy. */
+  const clickText = (event: MouseEvent) => {
+    if (event.detail > 1 || isSelectingText()) return;
+    toggleExpanded();
+  };
+
   if (draft !== null && canEdit) {
     return (
       <input
@@ -80,10 +92,16 @@ export function TaskTitle({
         aria-labelledby={textId}
         aria-expanded={expanded}
         title={t(expanded ? 'taskScreen.collapseTitle' : 'taskScreen.expandTitle')}
-        onClick={() => setExpandedTitle(expanded ? null : title)}
+        onClick={toggleExpanded}
         onDoubleClick={canEdit ? startEditing : undefined}
       />
-      <span className="task-title__text" id={textId}>
+      {/* Mouse only: the button under it is the control for the keyboard and screen readers. */}
+      <span
+        className="task-title__text"
+        id={textId}
+        onClick={clickText}
+        onDoubleClick={canEdit ? startEditing : undefined}
+      >
         {title}
       </span>
       {canEdit && (
@@ -99,4 +117,10 @@ export function TaskTitle({
       )}
     </h1>
   );
+}
+
+/** Whether some text is selected: a drag that just ended selected part of the title. */
+function isSelectingText(): boolean {
+  const selection = document.getSelection();
+  return selection !== null && !selection.isCollapsed;
 }
