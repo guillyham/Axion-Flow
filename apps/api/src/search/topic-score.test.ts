@@ -54,3 +54,16 @@ test('naming every word beats naming some, and the exact phrase beats scattered 
   );
   expect(scattered).toBeGreaterThan(0);
 });
+
+// Regression (owner report 2026-12-14): "RT NF-e - XML (Ajuste)" did not read as its own phrase.
+// "NF-e" was read as "nfe", "nf" and "e", and its parts broke the run of question words.
+test('a hyphenated word counts once in a phrase, whether the question has the hyphen or not', () => {
+  const title = { title: 'RT NF-e - XML (Ajuste)', passage: '', isComment: false };
+  const scattered = { title: 'Ajuste do XML da NF-e para o RT', passage: '', isComment: false };
+  for (const nfe of ['nf-e', 'nfe']) {
+    const question = ['rt', nfe, 'xml', 'ajuste'];
+    expect(topicScore(title, question, forms)).toBeGreaterThan(
+      topicScore(scattered, question, forms),
+    );
+  }
+});

@@ -1,5 +1,12 @@
 // What "Buscar em tudo" understands in a query: task numbers, words, accents and case.
-import { foldForSearch, highlightRanges, parseSearchQuery, SEARCH_QUERY_MAX } from './search.js';
+import {
+  foldForSearch,
+  highlightRanges,
+  parseSearchQuery,
+  phraseOf,
+  SEARCH_QUERY_MAX,
+  searchPhrase,
+} from './search.js';
 
 function highlighted(text: string, words: string[]): string[] {
   return highlightRanges(text, words).map((range) => text.slice(range.start, range.end));
@@ -7,7 +14,11 @@ function highlighted(text: string, words: string[]): string[] {
 
 describe('parseSearchQuery', () => {
   it('reads a bare number as a task number', () => {
-    expect(parseSearchQuery('58877')).toEqual({ taskNumber: 58877, words: ['58877'] });
+    expect(parseSearchQuery('58877')).toEqual({
+      taskNumber: 58877,
+      words: ['58877'],
+      phrase: '58877',
+    });
   });
 
   it('reads a number after # as a task number, with or without a space', () => {
@@ -33,6 +44,22 @@ describe('parseSearchQuery', () => {
     ]);
   });
 
+  // Regression (owner report 2026-12-14): "NF-e" was searched as "nfe", a word the title
+  // "RT NF-e - XML (Ajuste)" does not have, so typing that title did not find its task.
+  it('keeps a hyphen inside a word, and drops one that stands alone or ends a word', () => {
+    expect(parseSearchQuery('RT NF-e - XML (Ajuste) -nota-').words).toEqual([
+      'RT',
+      'NF-e',
+      'XML',
+      'Ajuste',
+      'nota',
+    ]);
+  });
+
+  it('keeps the whole query as a phrase, for ranking a title typed whole first', () => {
+    expect(parseSearchQuery('  RT NF-e - XML (Ajuste) ').phrase).toBe('rt nf e xml ajuste');
+  });
+
   it('reads at most SEARCH_QUERY_MAX characters', () => {
     const words = parseSearchQuery('ab '.repeat(SEARCH_QUERY_MAX)).words;
     expect(words.length).toBe(Math.ceil(SEARCH_QUERY_MAX / 3));
@@ -42,6 +69,16 @@ describe('parseSearchQuery', () => {
 describe('foldForSearch', () => {
   it('drops case and accents', () => {
     expect(foldForSearch('Alteração de VALOR, Ônibus')).toBe('alteracao de valor, onibus');
+  });
+});
+
+describe('searchPhrase', () => {
+  it('folds the text and keeps only its letters and digits, one space apart', () => {
+    expect(searchPhrase('Revisão do Cálculo: ICMS (2025)!')).toBe('revisao do calculo icms 2025');
+  });
+
+  it('is the words in order when the terms were not typed as one query', () => {
+    expect(phraseOf({ taskNumber: null, words: ['envio', 'NF-e'] })).toBe('envio nf e');
   });
 });
 

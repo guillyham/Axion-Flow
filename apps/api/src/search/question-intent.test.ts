@@ -49,12 +49,12 @@ test('the topic says which words were used, so a follow-up can send it back', ()
   expect(understandQuestion('mostre a #64189').topic).toBe('#64189');
 });
 
-test('short fiscal acronyms are also searched with the hyphen people write in them', () => {
+test('short fiscal acronyms are also searched with the hyphen people write in them, and without it', () => {
   expect(hyphenVariants('nfse')).toEqual(['nfs-e']);
   expect(hyphenVariants('cte')).toEqual(['ct-e']);
   expect(hyphenVariants('email')).toEqual(['e-mail']);
   expect(hyphenVariants('login')).toEqual([]);
-  expect(hyphenVariants('nfs-e')).toEqual([]);
+  expect(hyphenVariants('nfs-e')).toEqual(['nfse']);
 });
 
 test('a question says what it asks for: when, why, how, or which tasks', () => {

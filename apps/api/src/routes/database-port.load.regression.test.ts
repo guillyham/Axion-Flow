@@ -66,6 +66,12 @@ test('search and board first-page latency at exactly 60000 synthetic tasks', asy
   const result = {
     tasks: 60000,
     search: await measure(['/search/tasks?q=login%20sso&limit=20']),
+    // The worst cases for the title ranking: a word in nearly every title, and a whole title typed
+    // as it is written, which ranks its exact and phrase matches before the other title matches.
+    searchCommonWord: await measure(['/search?q=pagamentos']),
+    searchWholeTitle: await measure([
+      `/search?q=${encodeURIComponent('Implementar login SSO 970')}`,
+    ]),
     board: await measure([
       `/boards/${boardId}`,
       `/boards/${boardId}/task-counts`,
@@ -77,6 +83,11 @@ test('search and board first-page latency at exactly 60000 synthetic tasks', asy
   // collation kept the stage index from giving the order), and the column counts and the board's
   // "stages that hold tasks" read every row too. With the right indexes each reads a few pages.
   expect(result.board.p95Ms).toBeLessThan(100);
+  // Ranking a title typed whole first must read the matching titles once (titleRank): a version
+  // that read them again for each rank took 340-490 ms here for the word in nearly every title.
+  // Measured 2026-12-14 on a dev machine: 103 ms before the ranking, about 150 ms with it.
+  expect(result.searchCommonWord.p95Ms).toBeLessThan(300);
+  expect(result.searchWholeTitle.p95Ms).toBeLessThan(100);
   const engine = process.env.RR_BENCHMARK_ENGINE;
   if (engine === 'mysql' || engine === 'postgresql')
     await writeBenchmarkReport(

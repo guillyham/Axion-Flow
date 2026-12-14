@@ -113,9 +113,10 @@ export function understandQuestion(query: string, previousTopic?: string): Under
 /**
  * Brazilian fiscal acronyms are written with and without a hyphen ("NFS-e", "NFSe", "CT-e",
  * "e-mail"), and text search treats the two spellings as different words, so a short question
- * word is also searched the other way.
+ * word is also searched the other way. A word typed with its hyphen ("NF-e") is searched joined.
  */
 export function hyphenVariants(word: string): string[] {
+  if (word.includes('-')) return [word.replaceAll('-', '')];
   if (E_PREFIXED.has(word)) return [`e-${word.slice(1)}`];
   // An acronym is letters without vowels before the final "e": nfse, cte, mdfe, nfce.
   if (/^[b-df-hj-np-tv-z]{2,4}e$/.test(word)) return [`${word.slice(0, -1)}-e`];
