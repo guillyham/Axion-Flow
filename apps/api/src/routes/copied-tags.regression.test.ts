@@ -1,9 +1,10 @@
 // Bug 2026-12-14 (owner): a task made from another left the other's tags behind. A clone
-// (`POST /tasks/{number}/clone` with `copy.tags`) now carries the tags of the task it comes from,
-// in the same transaction, with the `task.tags_set` event a person setting them writes. Archived tags stay behind: no task may
+// (`POST /tasks/{number}/clone` with `copy.tags`) and the next task of a chain (Tarefas encadeadas,
+// `followups.create`) now carry the tags of the task they come from, in the same transaction, with
+// the `task.tags_set` event a person setting them writes. Archived tags stay behind: no task may
 // be given one anew. ("Criar a partir desta" copies them in the web form, newTaskForm.ts.)
-import { events, taskTypes, type Db } from '@rr/db';
-import { and, asc, eq } from 'drizzle-orm';
+import { events, taskFollowups, taskTypes, type Db } from '@rr/db';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   buildTestApp,
@@ -132,5 +133,55 @@ describe('a clone', () => {
 
     expect(await tagIdsOf(copy.number)).toEqual([]);
     expect(await tagEventsOf(copy.id)).toEqual([]);
+  });
+});
+
+describe('the next task of a chain', () => {
+  /** Creates the main task's first chain step ("Criar"), as the person does. */
+  async function createFirstStep(mainTaskId: string): Promise<{ id: string; number: number }> {
+    const [item] = await db
+      .select({ id: taskFollowups.id })
+      .from(taskFollowups)
+      .where(and(eq(taskFollowups.taskId, mainTaskId), isNull(taskFollowups.createdTaskId)));
+    return ok('POST', `/followups/${item!.id}/create`);
+  }
+
+  test('carries its main task’s tags, leaving out archived ones, with task.tags_set', async () => {
+    const main = await taggedTask('Principal com tags');
+
+    await withArchivedAntiga(async () => {
+      const step = await createFirstStep(main.id);
+
+      expect(await tagIdsOf(step.number)).toEqual([clienteTag, prioridadeTag].sort());
+      const written = await tagEventsOf(step.id);
+      expect(written).toHaveLength(1);
+      expect(written[0]!.payload).toEqual({
+        before: [],
+        after: [clienteTag, prioridadeTag].sort(),
+      });
+    });
+  });
+
+  test('takes the tags as the main task has them when the step is created', async () => {
+    const main = await taggedTask('Tags mudaram depois');
+    await ok('PUT', `/tasks/${main.number}/tags`, { tagIds: [prioridadeTag] });
+
+    const step = await createFirstStep(main.id);
+
+    expect(await tagIdsOf(step.number)).toEqual([prioridadeTag]);
+  });
+
+  test('a main task without tags makes a step without any, and no tag event', async () => {
+    const main = await ok('POST', '/tasks', {
+      boardId,
+      projectId,
+      title: 'Sem tags',
+      followups: [{ typeId: reviewTypeId }],
+    });
+
+    const step = await createFirstStep(main.id);
+
+    expect(await tagIdsOf(step.number)).toEqual([]);
+    expect(await tagEventsOf(step.id)).toEqual([]);
   });
 });
