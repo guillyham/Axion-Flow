@@ -39,17 +39,17 @@ function me(
 }
 
 describe('settingsTabsFor', () => {
-  it('gives the Administrador every tab', () => {
+  it('gives the Administrador every tab, in the menu’s categories', () => {
     expect(settingsTabsFor(me(permissionKeyList))).toEqual([
       'types',
       'projects',
       'clients',
       'tags',
+      'justificationReasons',
       'teams',
       'users',
-      'holidays',
-      'justificationReasons',
       'profiles',
+      'holidays',
       'integrations',
     ]);
   });
@@ -62,15 +62,15 @@ describe('settingsTabsFor', () => {
       'projects',
       'clients',
       'tags',
+      'justificationReasons',
       'teams',
       'users',
-      'holidays',
-      'justificationReasons',
       'profiles',
+      'holidays',
       'integrations',
       'email',
-      'backups',
       'imports',
+      'backups',
       'errors',
       'activity',
     ]);

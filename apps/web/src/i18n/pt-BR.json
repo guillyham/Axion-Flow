@@ -2739,7 +2739,13 @@
   },
   "settings": {
     "title": "Configurações da empresa",
-    "tabsLabel": "Cadastros",
+    "tabsLabel": "Seções das configurações",
+    "groups": {
+      "registers": "Cadastros",
+      "people": "Pessoas",
+      "connections": "Conexões",
+      "system": "Sistema"
+    },
     "tabs": {
       "types": "Tipos",
       "projects": "Projetos",
