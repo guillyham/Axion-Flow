@@ -81,6 +81,8 @@ test('a switch brings what it needs: Equipes needs Pessoas', async ({ page }) =>
   await expect(people).toBeDisabled();
   // Tempo trabalhado and Tags need Tarefas, so they go before it.
   const needingPeople = [
+    'Imagens das descrições',
+    'Anexos',
     'Comentários',
     'Descrições',
     'Tempo trabalhado',
@@ -125,6 +127,7 @@ test('a run shows its progress, Parar stops it, and Importar again finishes it w
   const summary = tab.getByRole('table', { name: 'Resumo' });
   await expect(summary.getByRole('rowheader', { name: /Comentários/ })).toBeVisible();
   await expect(summary.getByRole('rowheader', { name: /Pessoas/ })).toBeVisible();
+  await expect(summary.getByRole('row', { name: /Anexos/ })).toContainText('2');
   await expect(page.locator('body')).not.toContainText(FAKE_USER_TOKEN);
   await expect(page.locator('body')).not.toContainText('Bem-vindo-2026');
 });

@@ -11,6 +11,7 @@ export const RUNRUNIT_GROUPS: readonly { key: string; stages: readonly RunrunitS
   { key: 'clients', stages: ['clients', 'projects'] },
   { key: 'boards', stages: ['task-types', 'boards'] },
   { key: 'tasks', stages: ['tasks', 'time-worked', 'tags', 'task-details', 'comments'] },
+  { key: 'files', stages: ['attachments', 'description-images'] },
 ];
 
 /** How many records each stage brought in before; 0, null or absent: none. */

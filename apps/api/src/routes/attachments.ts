@@ -66,7 +66,7 @@ export async function commentAttachments(
     .select()
     .from(attachments)
     .where(inArray(attachments.commentId, commentIds))
-    .orderBy(asc(attachments.id));
+    .orderBy(asc(attachments.createdAt), asc(attachments.id));
   for (const response of await attachmentResponses(db, rows)) {
     const list = byComment.get(response.commentId!) ?? [];
     list.push(response);
@@ -228,7 +228,7 @@ export const attachmentRoutes: FastifyPluginAsyncZod<RouteDeps & { files: FileSt
             inArray(attachments.id, visibleAttachmentIds(db, actor)),
           ),
         )
-        .orderBy(desc(attachments.id));
+        .orderBy(desc(attachments.createdAt), desc(attachments.id));
       return { items: await attachmentResponses(db, rows) };
     },
   );

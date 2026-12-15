@@ -49,7 +49,19 @@
     "edited_at": null,
     "deleted_at": null,
     "quoted_comment_id": null,
-    "documents": [],
+    "documents": [
+      {
+        "id": 9002,
+        "file_name": "tela.png",
+        "file_size": 340,
+        "file_extension": "png",
+        "is_deleted": false,
+        "is_shared": false,
+        "has_approval_request": false,
+        "evaluations": [],
+        "thumbnail_file_name": null
+      }
+    ],
     "reactions": [],
     "is_automation_message": false,
     "id": 791700100,

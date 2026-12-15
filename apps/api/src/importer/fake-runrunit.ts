@@ -11,6 +11,18 @@ export function fixture<T = unknown>(name: string): T {
   return JSON.parse(readFileSync(url, 'utf8')) as T;
 }
 
+/** A file's metadata, as GET /tasks/:id/documents lists it (only the fields the importer uses). */
+export type FakeDocument = {
+  id: number;
+  file_name?: string | null;
+  file_size?: number | null;
+  file_content_type?: string | null;
+  uploaded_at?: string | null;
+  uploader_id?: string | null;
+  uploader_name?: string | null;
+  remote_id?: string | null;
+};
+
 /** The saved answer, or `fallback` when no fixture has that name. */
 function fixtureOr(name: string, fallback: unknown): unknown {
   try {
@@ -27,12 +39,22 @@ export type FakeOptions = {
   lists?: Partial<Record<string, unknown[]>>;
   /** Descriptions (GET /tasks/:id/description) instead of the fixtures, by Runrun.it task id. */
   descriptions?: Record<number, unknown>;
+  /** The files of a task (GET /tasks/:id/documents) instead of the fixtures, by task id. */
+  documents?: Record<number, FakeDocument[]>;
+  /** The files that are images in descriptions: GET /documents/:id, and no task lists them. */
+  descriptionDocuments?: FakeDocument[];
+  /** What the storage sends for a file, by document id; by default as many bytes as its size. */
+  fileContents?: Record<number, string>;
+  /** Documents whose bytes the storage no longer has (404). */
+  missingFiles?: number[];
   /** Stages (GET /boards/:id/stages) instead of the fixtures, by Runrun.it board id. */
   stages?: Record<number, unknown[]>;
   /** Answer 429 to this request (1 is the first) and to every one after it. */
   rateLimitAt?: number;
   /** Paths answered 404, as Runrun.it does for a task deleted or hidden since it was listed. */
   notFound?: string[];
+  /** Paths answered 403, as Runrun.it does for the parts of a task deleted there. */
+  forbidden?: string[];
   /** GET /reports/time_worked's lines (filtered by the period asked) and its `others`. */
   timeReport?: unknown[];
   timeReportOthers?: unknown[];
@@ -73,6 +95,35 @@ function listAnswer(resource: string, url: URL, options: FakeOptions): unknown[]
   return records.slice((page - 1) * limit, page * limit);
 }
 
+const documentsOfTask = (taskId: number, options: FakeOptions) =>
+  options.documents?.[taskId] ?? (fixtureOr(`task_${taskId}_documents`, []) as FakeDocument[]);
+
+/** Any file the fake knows, by its document id. */
+function documentOf(id: number, options: FakeOptions): FakeDocument {
+  const all = [
+    ...(options.descriptionDocuments ?? []),
+    ...Object.values(options.documents ?? {}).flat(),
+    ...documentsOfTask(64068, options),
+  ];
+  const found = all.find((document) => document.id === id);
+  if (!found) throw new Error(`The fake Runrun.it has no document ${id}`);
+  return found;
+}
+
+/** The fake storage, a host of its own like the real one. */
+const STORAGE_URL = 'https://files.objectstorage.example.oraclecloud.com/';
+
+/** The file behind a signed link. The storage must never see the credentials. */
+function storageAnswer(url: URL, headers: Headers, options: FakeOptions): Response {
+  if (headers.has('App-Key') || headers.has('User-Token')) {
+    throw new Error('The credentials were sent to the file storage');
+  }
+  const id = Number(url.pathname.slice(1));
+  if (options.missingFiles?.includes(id)) return new Response('No such file', { status: 404 });
+  const content = options.fileContents?.[id] ?? 'x'.repeat(documentOf(id, options).file_size ?? 0);
+  return new Response(content, { status: 200 });
+}
+
 function answerFor(url: URL, options: FakeOptions): unknown {
   const path = url.pathname.replace(/^\/api\/v1\.0/, '');
   const resource = path.slice(1);
@@ -94,6 +145,10 @@ function answerFor(url: URL, options: FakeOptions): unknown {
       options.descriptions?.[id] ?? fixtureOr(`task_${id}_description`, { id, description: null })
     );
   }
+  const documents = /^\/tasks\/(\d+)\/documents$/.exec(path);
+  if (documents) return documentsOfTask(Number(documents[1]), options);
+  const document = /^\/documents\/(\d+)$/.exec(path);
+  if (document) return documentOf(Number(document[1]), options);
   if (TIME_PATHS.includes(path)) return timeAnswer(path, url, options);
   throw new Error(`The fake Runrun.it has no answer for ${path}`);
 }
@@ -112,9 +167,10 @@ export function fakeRunrunitFetch(
 ): typeof globalThis.fetch {
   return async (input, init) => {
     const url = new URL(String(input));
+    const headers = new Headers(init?.headers);
+    if (url.href.startsWith(STORAGE_URL)) return storageAnswer(url, headers, options);
     const path = url.pathname.replace(/^\/api\/v1\.0/, '');
     requests.push(`${path}${url.search}`);
-    const headers = new Headers(init?.headers);
     if (headers.get('App-Key') !== FAKE_APP_KEY || headers.get('User-Token') !== FAKE_USER_TOKEN) {
       return new Response('{"error":"Invalid credentials"}', { status: 401 });
     }
@@ -123,6 +179,16 @@ export function fakeRunrunitFetch(
     }
     if (options.notFound?.includes(path)) {
       return new Response('{"error":"Not found"}', { status: 404 });
+    }
+    if (options.forbidden?.includes(path)) {
+      return new Response('{"error":"Forbidden"}', { status: 403 });
+    }
+    const download = /^\/documents\/(\d+)\/download$/.exec(path);
+    if (download) {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: `${STORAGE_URL}${download[1]}?X-Amz-Signature=synthetic` },
+      });
     }
     return new Response(JSON.stringify(answerFor(url, options)), { status: 200 });
   };

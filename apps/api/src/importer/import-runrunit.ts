@@ -5,6 +5,7 @@
 //   pnpm import:runrunit -- --only=tasks         (one entity; several: --only=tasks,comments)
 //   pnpm import:runrunit -- --refresh            (ask Runrun.it again instead of using the cache)
 //   pnpm import:runrunit -- --boards="Sprint 150..161"   (only those boards, complete)
+//   pnpm import:runrunit -- --only=attachments,description-images --dry-run   (count the files only)
 //   pnpm --filter @rr/api import:runrunit [--company <id>]   (DATABASE_URL from the environment)
 //
 // Reads RUNRUNIT_APP_KEY and RUNRUNIT_USER_TOKEN from the environment and never prints them.
@@ -15,9 +16,12 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createDb, type Db } from '@rr/db';
-import { loadConfig } from '@rr/shared';
+import { loadConfig, type Config } from '@rr/shared';
 import { parseBoardSelectors } from './board-selection.js';
 import { chooseCompany } from './choose-company.js';
+import { fileReportLines, writeLeftOutFiles } from './file-report.js';
+import type { ImportFiles } from './imported-files.js';
+import { filesOnThisServer } from './room-for-files.js';
 import { RunrunitRateLimitError } from './runrunit-client.js';
 import { ENTITY_NAMES } from './runrunit-import.js';
 import { connectToRunrunit, runRunrunitImport } from './runrunit-run.js';
@@ -31,6 +35,7 @@ function parseOptions(args: string[]) {
       only: { type: 'string' },
       boards: { type: 'string' },
       refresh: { type: 'boolean', default: false },
+      'dry-run': { type: 'boolean', default: false },
     },
   });
   return {
@@ -38,6 +43,7 @@ function parseOptions(args: string[]) {
     only: parseOnly(values.only),
     boards: parseBoardSelectors(values.boards),
     refresh: values.refresh,
+    isDryRun: values['dry-run'],
   };
 }
 
@@ -54,10 +60,14 @@ export type ImportCommandIo = {
   db: Db;
   /** RUNRUNIT_APP_KEY, RUNRUNIT_USER_TOKEN and RR_RUNRUNIT_DIR come from here. */
   env: Record<string, string | undefined>;
+  /** Where the files go, and the most the company's may take. */
+  config: Pick<Config, 'filesDir' | 'uploadsCompanyMaxBytes'>;
   print: (line: string) => void;
   /** Tests pass the fake Runrun.it; the real command uses the network. */
   fetch?: typeof globalThis.fetch;
   pauseMs?: number;
+  /** Ctrl+C: once aborted, the run stops before its next request, or halfway through a file. */
+  signal?: AbortSignal;
 };
 
 /** Why the command stopped, in a line for the person at the terminal. Never a credential. */
@@ -79,9 +89,10 @@ function failureLines(error: unknown): string[] {
 export async function importCommand(args: string[], io: ImportCommandIo): Promise<number> {
   const started = Date.now();
   let connection: ReturnType<typeof connectToRunrunit> | undefined;
+  let files: ImportFiles | undefined;
+  const dir = resolve(io.env.RR_RUNRUNIT_DIR || '.data/runrunit');
   try {
     const options = parseOptions(args);
-    const dir = resolve(io.env.RR_RUNRUNIT_DIR || '.data/runrunit');
     connection = connectToRunrunit({
       appKey: io.env.RUNRUNIT_APP_KEY ?? '',
       userToken: io.env.RUNRUNIT_USER_TOKEN ?? '',
@@ -93,19 +104,29 @@ export async function importCommand(args: string[], io: ImportCommandIo): Promis
     const companyId = await chooseCompany(io.db, options.company);
     io.print(`Importing ${(options.only ?? ENTITY_NAMES).join(', ')} from Runrun.it`);
     io.print(`Answers and progress in ${dir}${options.refresh ? ' (refreshing)' : ''}`);
+    const { isDryRun } = options;
+    files = await filesOnThisServer({ db: io.db, companyId, config: io.config, isDryRun });
     await runRunrunitImport(connection, {
       db: io.db,
       companyId,
+      files,
       only: options.only,
       boards: options.boards,
       log: io.print,
+      signal: io.signal,
     });
-    io.print('Import finished.');
+    io.print(isDryRun ? 'Dry run finished: nothing was imported.' : 'Import finished.');
     return 0;
   } catch (error) {
     for (const line of failureLines(error)) io.print(line);
     return 1;
   } finally {
+    // Also when the run stopped: how far it got.
+    if (files) {
+      for (const line of fileReportLines(files)) io.print(line);
+      const report = await writeLeftOutFiles(dir, files, new Date());
+      if (report !== null) io.print(`Left-out files listed in ${report}`);
+    }
     if (connection) {
       const minutes = Math.round((Date.now() - started) / 60_000);
       io.print(
@@ -117,12 +138,19 @@ export async function importCommand(args: string[], io: ImportCommandIo): Promis
 }
 
 async function main(): Promise<void> {
-  const db = createDb(loadConfig().databaseUrl);
+  const config = loadConfig();
+  const db = createDb(config.databaseUrl);
   let exitCode = 1;
+  // The first Ctrl+C stops the run cleanly, with no half file left; a second one ends it at once.
+  const interrupt = new AbortController();
+  process.once('SIGINT', () => interrupt.abort());
+  process.once('SIGTERM', () => interrupt.abort());
   try {
     exitCode = await importCommand(process.argv.slice(2), {
       db,
       env: process.env,
+      config,
+      signal: interrupt.signal,
       print: (line) => console.log(line),
     });
   } finally {

@@ -351,6 +351,21 @@ describe('upload and download', () => {
   });
 });
 
+// A file brought in from Runrun.it is written today with the date it has there.
+test('the list goes by the date of each file, not by when its row was written', async () => {
+  const task = await newTask({ title: 'Com arquivo antigo' });
+  const recent = await uploaded(task.number, { name: 'recente.txt', data: 'r' });
+  const old = await uploaded(task.number, { name: 'antigo.txt', data: 'a' });
+  await db
+    .update(attachments)
+    .set({ createdAt: new Date('2019-03-01T12:00:00.000Z') })
+    .where(eq(attachments.id, old.id));
+
+  const { body } = await call('member', 'GET', `/tasks/${task.number}/attachments`);
+
+  expect(body.items.map((item: any) => item.id)).toEqual([recent.id, old.id]);
+});
+
 describe('who can do what', () => {
   test('another company → 404 on upload, list and download; nothing kept', async () => {
     const task = await newTask({ title: 'Só nossa' });

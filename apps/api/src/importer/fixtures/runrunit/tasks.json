@@ -70,7 +70,7 @@
     "queue_position": 1,
     "start_date": null,
     "current_estimate_seconds": null,
-    "attachments_count": 0,
+    "attachments_count": 2,
     "tags_data": [
       {
         "name": "release",

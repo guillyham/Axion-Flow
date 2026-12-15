@@ -4,7 +4,9 @@
 // (Importar) and `POST /company/imports/stop` (Parar). The import runs in the API process, one
 // at a time, against the fake Runrun.it (importer/fake-runrunit.ts); the real API is never reached.
 import { errorGroups, errorOccurrences, events, externalRefs, users, type Db } from '@rr/db';
+import { runrunitStages } from '@rr/shared';
 import { and, eq, inArray } from 'drizzle-orm';
+import { readdir } from 'node:fs/promises';
 import type { FastifyInstance } from 'fastify';
 import {
   FAKE_APP_KEY,
@@ -206,6 +208,51 @@ describe('Importar', () => {
     const resources = new Set(requests.map((path) => path.split('?')[0]));
     expect(resources).toEqual(new Set(['/users', '/teams']));
     expect(await importedCount(admin.companyId, 'client')).toBe(0);
+  });
+
+  it('brings the files in, to the app’s own files folder, and says how many', async () => {
+    fake = {
+      descriptions: {
+        64068: { id: 64068, description: '<p><img src="/api/documents/9500/download"></p>' },
+      },
+      descriptionDocuments: [
+        { id: 9500, file_name: 'image.png', file_size: 30, uploader_id: 'bruno-lima' },
+      ],
+    };
+    await start({ stages: [...runrunitStages] });
+    const run = await ended();
+
+    expect(run.problem).toBeNull();
+    const created = new Map(run.results.map((stage: any) => [stage.stage, stage.created]));
+    expect(created.get('attachments')).toBe(2);
+    expect(created.get('description-images')).toBe(1);
+    expect(await readdir(t.filesDir)).toHaveLength(3);
+    const state = await call(adminCookie, 'GET', '/company/imports/runrunit');
+    expect(state.body.imported).toMatchObject({ attachments: 3, 'description-images': null });
+  });
+
+  it('lists the files left out in the import’s private folder', async () => {
+    fake = {
+      documents: {
+        64068: [{ id: 2, file_name: 'app.apk', file_size: 20, uploader_id: 'bruno-lima' }],
+      },
+    };
+    await start({ stages: [...runrunitStages] });
+    await ended();
+
+    const reports = (await readdir(t.config.runrunitDir)).filter((name) => name.endsWith('.csv'));
+    expect(reports).toHaveLength(1);
+  });
+
+  it('stops with no_room when the files would not fit, and says nothing is lost', async () => {
+    t.config.uploadsCompanyMaxBytes = 100;
+    await start({ stages: [...runrunitStages] });
+    const run = await ended();
+
+    expect(run.status).toBe('failed');
+    expect(run.problem).toMatchObject({ code: 'no_room' });
+    expect(await importedCount(admin.companyId, 'comment')).toBeGreaterThan(0);
+    expect(await readdir(t.filesDir)).toEqual([]);
   });
 
   it('imports only the boards named, as --boards does', async () => {

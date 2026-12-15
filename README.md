@@ -90,7 +90,7 @@ send signed events to other systems, and seven read-only MCP tools let assistant
 Code or Codex look up the tasks a bot can see.
 
 If you are coming from Runrun.it, an administrator brings people, teams, clients, projects,
-boards, tasks and comments over in **Configurações › Importar**: they type a Runrun.it
+boards, tasks, comments and attachments over in **Configurações › Importar**: they type a Runrun.it
 administrator's App Key and Token do usuário (used for that run only, never saved), switch on what
 to bring, and may give the imported people a Senha inicial they change at their first sign-in. The
 import can be stopped and resumed; `pnpm import:runrunit` does the same from the command line. A

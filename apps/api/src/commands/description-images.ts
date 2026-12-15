@@ -66,7 +66,9 @@ export async function materializeDescriptionImages(
       replacements.set(id, existing.id);
       continue;
     }
-    const copy = { ...source, id: newId(), taskId, commentId: null, createdAt: ctx.now };
+    // A copy made by a person is added now; one the importer makes keeps the image's own date.
+    const createdAt = ctx.actor.kind === 'importer' ? source.createdAt : ctx.now;
+    const copy = { ...source, id: newId(), taskId, commentId: null, createdAt };
     await tx.insert(attachments).values(copy);
     replacements.set(id, copy.id);
     emit({

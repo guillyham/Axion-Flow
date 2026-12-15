@@ -7,8 +7,8 @@ the first 429 (rate limit) answer; run it again to continue.
 
 ## What it imports
 
-- People, teams, clients, projects, task types, boards, tasks, time worked, tags, descriptions
-  and comments.
+- People, teams, clients, projects, task types, boards, tasks, time worked, tags, descriptions,
+  comments, attachments and the images inside descriptions.
 - **Time worked** (`time-worked`) is Runrun.it's total per task, in seconds, so a task shows the
   same hours in both. Each assignee gets their own number as one "Importado do Runrun.it" entry;
   what their numbers leave out of the task's total goes to the first assignee. A task with
@@ -28,8 +28,9 @@ the first 429 (rate limit) answer; run it again to continue.
   puts it back.
 - Imported tasks keep their Runrun.it number and their original dates. Missing dates and authors
   stay explicitly unknown; the import's own run time is never used as a delivery date.
-- Not imported yet: followers, checklists, attachment files,
-  subtasks, board permissions. Projects shared with "selected users" need those users chosen
+- **Anexos** (`attachments`) and **Imagens das descrições** (`description-images`): see
+  [Attachments](#attachments).
+- Not imported yet: followers, checklists, subtasks, board permissions. Projects shared with "selected users" need those users chosen
   again in the project's **Visibilidade**.
 - Imported people come without a password. In the app, an initial password can be given to them
   with the import (below); otherwise an admin sets them in **Configurações › Usuários**.
@@ -42,7 +43,7 @@ An administrator opens **Configurações › Importar › Runrun.it**:
    run only, held in the server's memory, and never saved, logged or shown again.
 2. Chooses what to import (everything at first). Switching a stage on also switches on what it
    needs, unless an earlier run imported it: teams need people, projects need clients, tasks need
-   people, projects, task types and boards, descriptions and comments need tasks.
+   people, projects, task types and boards; descriptions, comments and files need tasks.
 3. Chooses **Todos os quadros**, or **Só alguns quadros** named like `--boards` below.
 4. Optionally types a **Senha inicial** (at least 8 characters; only with Pessoas on). Every
    imported person who has no password yet gets it, and must choose their own at their first
@@ -69,7 +70,65 @@ progress outlive a container that is recreated.
 - **Slow for the per-task parts** (about two requests per task). Fill the screens first, then the
   rest: `--only=users,teams,clients,projects,task-types,boards,tasks,time-worked,tags`, then
   `--only=task-details,comments`. `--boards="Sprint 12..20"` imports only those boards, complete.
+- A task deleted in Runrun.it since it was listed (it answers 404 or 403) is skipped, not an error.
 - The importer tests use synthetic fixtures and never contact Runrun.it.
+
+## Attachments
+
+Two stages bring files in. Both run after the tasks and comments, and may be run on their own.
+
+- **Anexos** (`attachments`): the files of tasks and of their comments. The saved GET /tasks pages say
+  how many files each task has, so only tasks with some are asked about: two requests a task, then
+  one per file. A task that got its first file after its page was saved is only found with
+  `--refresh`. A file sent with a comment goes on that comment when the comment was imported, and
+  otherwise on the task.
+- **Imagens das descrições** (`description-images`): Runrun.it counts these apart, and the Descrições
+  stage leaves them out, since a description here only shows files kept here. Each comes in as a file
+  of its task and goes back to its place in the text. A description changed here
+  since the import, even by an image alone, is not touched: its images are only among the task's
+  files. It reads the saved descriptions; where there
+  are none, it asks for one per imported task.
+
+What holds for both:
+
+- **Name, type, size, author and date** are Runrun.it's. An author who left comes in as a former
+  person.
+- **The limits of an upload apply**: 10 MB for images, 5 MB for text and data files, 25 MB for
+  others.
+- **Left out, and said so**: Android installers (`.apk`: builds, usually most of the space), files over
+  the limit, empty files, files kept in another service such as Google Drive, files Runrun.it names
+  no author for, files it no longer has or sends incomplete, and the files of tasks that are not here
+  or that Runrun.it no longer shows. Every run that leaves something out, in the app too, lists it
+  in a `files-left-out-….csv` of its own in `RR_RUNRUNIT_DIR`. It names the company's files: keep it
+  private.
+- **Safe to repeat**: a file is matched by its Runrun.it document id. A stopped run continues where it
+  stopped, and keeps no half file. If the process is killed outright, `pnpm db:check` names any
+  file left without a row. A finished stage run again brings back a file deleted here meanwhile.
+- **Quiet**: no notification and no rule, and no webhook for the files. A webhook that asks for
+  `task.imported` gets one for each description an image goes back to. Each file is in the task's
+  Registro, and the task keeps its "updated" date.
+- **Space**: the run stops, keeping what came in, when the next file would go over
+  `RR_UPLOADS_COMPANY_MAX_MB`, or leave the disk of the files folder with less free than a backup
+  needs: twice the company's files, and 4 GB more. Every
+  backup kept on the server holds a copy of every file: with 14 backups kept on the same disk, 1 GB
+  of files takes about 15 GB. Lower **Manter os últimos** in Configurações › Backup first if needed.
+- The files come from Runrun.it's cloud storage through links it signs for an hour. The App-Key and
+  User-Token are never sent there.
+
+Count first. A dry run asks only for the files' metadata, downloads and imports nothing, says how
+many files and MB would come and what stays out, and writes the same list. The real run then reuses
+its answers:
+
+```powershell
+pnpm import:runrunit -- --only=attachments,description-images --dry-run
+```
+
+```powershell
+pnpm import:runrunit -- --only=attachments,description-images
+```
+
+On an installation people already work in, run these two stages and no other: the other stages bring
+Runrun.it's version of a task over what was changed here.
 
 ## From the command line
 
@@ -100,7 +159,7 @@ docker compose run --rm -e RUNRUNIT_APP_KEY -e RUNRUNIT_USER_TOKEN \
   api node --import tsx src/importer/import-runrunit.ts
 ```
 
-The same options apply (`--only=…`, `--boards=…`). Take the two tokens out of `.env` when the
+The same options apply (`--only=…`, `--boards=…`, `--dry-run`). Take the two tokens out of `.env` when the
 import is done.
 
 After importing a long history, build the search index once with `pnpm search:reindex`

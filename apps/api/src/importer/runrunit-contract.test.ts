@@ -8,6 +8,7 @@ import { describe, expect, test } from 'vitest';
 import type { ZodType } from 'zod';
 import { runrunitBoard, runrunitStage } from './boards.js';
 import { runrunitClientRecord } from './clients.js';
+import { runrunitDocument } from './imported-files.js';
 import { runrunitComment } from './comments.js';
 import { runrunitProject } from './projects.js';
 import { runrunitTaskDescription } from './task-details.js';
@@ -31,6 +32,7 @@ const contracts: { file: RegExp; schema: ZodType; isList: boolean }[] = [
     schema: runrunitTaskDescription,
     isList: false,
   },
+  { file: /^runrunit\/task_\d+_documents\.json$/, schema: runrunitDocument, isList: true },
   { file: /^runrunit\/teams\.json$/, schema: runrunitTeam, isList: true },
   { file: /^runrunit\/users\.json$/, schema: runrunitUser, isList: true },
   { file: /^task_types\.json$/, schema: runrunitTaskType, isList: true },

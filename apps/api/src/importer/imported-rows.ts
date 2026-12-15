@@ -4,7 +4,7 @@
 // The mapping is what makes a re-run an update instead of a duplicate: before creating anything,
 // an import looks up the Runrun.it id in `external_refs` (source `runrunit`, one `entity_type`
 // per kind of row).
-import { externalRefs, type Tx } from '@rr/db';
+import { externalRefs, type Db, type Tx } from '@rr/db';
 import { cleanMultilineText, cleanText, newId, type Actor } from '@rr/shared';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { CommandContext } from '../commands/bus.js';
@@ -50,7 +50,7 @@ export function importerActor(companyId: string): Actor {
  * those (Runrun.it ids are strings here: user ids are slugs, the others numbers).
  */
 export async function importedIds(
-  tx: Tx,
+  tx: Db | Tx,
   companyId: string,
   entityType: string,
   externalIds?: readonly string[],

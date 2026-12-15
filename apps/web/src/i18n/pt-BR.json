@@ -3512,7 +3512,7 @@
       "sources": {
         "runrunit": {
           "name": "Runrun.it",
-          "description": "Pessoas, equipes, clientes, projetos, tipos de tarefa, quadros, tarefas, descrições e comentários."
+          "description": "Pessoas, equipes, clientes, projetos, tipos de tarefa, quadros, tarefas, descrições, comentários e anexos."
         }
       },
       "runrunit": {
@@ -3527,7 +3527,8 @@
           "people": "Pessoas",
           "clients": "Clientes e projetos",
           "boards": "Quadros",
-          "tasks": "Tarefas"
+          "tasks": "Tarefas",
+          "files": "Arquivos"
         },
         "stages": {
           "users": "Pessoas",
@@ -3540,7 +3541,9 @@
           "time-worked": "Tempo trabalhado",
           "tags": "Tags",
           "task-details": "Descrições",
-          "comments": "Comentários"
+          "comments": "Comentários",
+          "attachments": "Anexos",
+          "description-images": "Imagens das descrições"
         },
         "stageHints": {
           "users": "Entram sem senha, a não ser que você dê uma senha inicial.",
@@ -3548,7 +3551,9 @@
           "time-worked": "O total de cada tarefa, como no Runrun.it, para quem está nela. Usa o que já foi baixado: é rápido.",
           "tags": "As tags de cada tarefa, com as cores do Runrun.it, e a tag Importada em todas as tarefas importadas. Só acrescenta: nenhuma tag sai de uma tarefa. Usa o que já foi baixado: é rápido.",
           "task-details": "Uma tarefa por vez: é a parte demorada.",
-          "comments": "Uma tarefa por vez: é a parte demorada."
+          "comments": "Uma tarefa por vez: é a parte demorada.",
+          "attachments": "Os arquivos das tarefas e dos comentários, com quem enviou e a data, dentro dos limites de tamanho de um anexo. Instaladores Android (.apk) ficam de fora. Cada arquivo ocupa espaço no servidor e em cada backup guardado.",
+          "description-images": "As imagens que estavam no meio das descrições voltam para o lugar. Uma descrição que já foi editada aqui não muda: a imagem fica só nos anexos da tarefa."
         },
         "imported_zero": "nenhum importado ainda",
         "imported_one": "{{count}} já importado",
@@ -3643,6 +3648,7 @@
           "boards_not_found": "Nenhum quadro do Runrun.it encontrado com: {{detail}}. Confira os nomes e importe de novo.",
           "source_error": "O Runrun.it respondeu com um erro ({{detail}}). O que já veio está salvo: importe de novo em alguns minutos para continuar.",
           "unreachable": "A conexão com o Runrun.it caiu. O que já veio está salvo: importe de novo para continuar.",
+          "no_room": "O servidor não tem mais espaço para arquivos, então a importação parou. O que já veio está salvo: libere espaço no servidor (ou aumente o limite de anexos da empresa) e importe de novo para continuar.",
           "failed": "A importação parou por um erro: {{detail}}. O que já veio está salvo: importe de novo para continuar."
         }
       },
