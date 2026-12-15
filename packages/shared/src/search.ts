@@ -84,8 +84,20 @@ export type HighlightRange = { start: number; end: number };
  * in the original text, sorted, and never overlap (touching or overlapping matches are merged).
  */
 export function highlightRanges(text: string, words: string[]): HighlightRange[] {
-  // Fold character by character, remembering where each folded character came from, so a match
-  // in the folded text maps back to the original even when folding changes lengths.
+  const folded = foldWithPositions(text);
+  const found = words.flatMap((word) => wordMatches(folded, word));
+  return mergeRanges(found);
+}
+
+/** Text folded for search, and for each folded character where it came from in the text. */
+export type FoldedText = { folded: string; originalIndexOf: number[] };
+
+/**
+ * Folds character by character, remembering where each folded character came from, so a match in
+ * the folded text maps back to the original even when folding changes lengths. Fold a text once
+ * and look for every word in it (`wordMatches`): folding is the costly part.
+ */
+export function foldWithPositions(text: string): FoldedText {
   let folded = '';
   const originalIndexOf: number[] = [];
   let originalIndex = 0;
@@ -96,16 +108,23 @@ export function highlightRanges(text: string, words: string[]): HighlightRange[]
     originalIndex += character.length;
   }
   originalIndexOf.push(text.length);
+  return { folded, originalIndexOf };
+}
 
-  const found: HighlightRange[] = [];
-  for (const word of words.map(foldForSearch).filter((word) => word !== '')) {
-    let at = folded.indexOf(word);
-    while (at !== -1) {
-      found.push({ start: originalIndexOf[at]!, end: originalIndexOf[at + word.length]! });
-      at = folded.indexOf(word, at + word.length);
-    }
+/** Every place the word occurs in the folded text, as ranges of the original text. */
+export function wordMatches(text: FoldedText, word: string): HighlightRange[] {
+  const foldedWord = foldForSearch(word);
+  if (foldedWord === '') return [];
+  const matches: HighlightRange[] = [];
+  let at = text.folded.indexOf(foldedWord);
+  while (at !== -1) {
+    matches.push({
+      start: text.originalIndexOf[at]!,
+      end: text.originalIndexOf[at + foldedWord.length]!,
+    });
+    at = text.folded.indexOf(foldedWord, at + foldedWord.length);
   }
-  return mergeRanges(found);
+  return matches;
 }
 
 function mergeRanges(ranges: HighlightRange[]): HighlightRange[] {
