@@ -12,6 +12,8 @@
   the board automations) load the first time they are used, the shared libraries are a
   long-cached file of their own, and nginx sends gzipped copies made at build time. Opening a
   board on a cold browser downloads about 374 KB of script instead of 845 KB (gzipped).
+- **Equipes**: a click anywhere on a team's bar folds its list away and back, with a clear arrow, and
+  the page remembers which teams are folded.
 - The task screen's details: play and Entregar are filled square buttons at the top, and **Tempo nesta
   tarefa** under the stage puts the time worked, its bar and the estimate on one line. Pressing a
   number changes it. The bar turns orange from 80% of the estimate and red past it.

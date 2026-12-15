@@ -231,7 +231,8 @@ test('at 768×1024 Configurações › Perfis keeps its switches inside the wind
   await panel.getByRole('tab', { name: 'Perfis' }).click();
 
   const lastSwitch = panel.locator('button.switch').last();
-  await lastSwitch.scrollIntoViewIfNeeded();
+  // The editor is drawn again while the profiles load, which may replace the switch meanwhile.
+  await expect(() => lastSwitch.scrollIntoViewIfNeeded({ timeout: 1000 })).toPass();
   await expectInsideTheWindow(page, lastSwitch);
 });
 

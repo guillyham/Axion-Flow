@@ -9,6 +9,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import '../i18n/index.js';
+import { isTeamFolded } from './foldedTeams.js';
 import { TeamSection } from './TeamSection.js';
 
 // The links and avatars need no router or people list to be checked here.
@@ -27,6 +28,7 @@ beforeAll(() => {
 afterEach(() => {
   act(() => root?.unmount());
   container.remove();
+  localStorage.clear();
 });
 
 const now = new Date(2026, 11, 4, 12, 0);
@@ -183,4 +185,17 @@ test('the team line sums who is working, the open tasks and the deliveries', () 
 
   const summary = container.querySelector('.team-overview__summary')?.textContent;
   expect(summary).toBe('1 com tarefa em andamento11 abertas5 entregues em 7 dias');
+});
+
+test('a team folded away is still folded the next time, for that person only', () => {
+  show();
+  act(() => container.querySelector<HTMLButtonElement>('.team-overview__toggle')!.click());
+  expect(container.querySelector('table')).toBeNull();
+  act(() => root?.unmount());
+  container.remove();
+
+  show();
+  expect(container.querySelector('table')).toBeNull();
+  expect(isTeamFolded('rafael', 'team')).toBe(true);
+  expect(isTeamFolded('ana', 'team')).toBe(false);
 });

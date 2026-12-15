@@ -297,6 +297,34 @@ test('the team name folds its list away and back', async ({ page }) => {
   await expect(section.getByRole('table')).toBeVisible();
 });
 
+test('a click anywhere on the team’s bar folds it, and the page remembers it', async ({ page }) => {
+  const section = await openEquipes(page);
+  const summary = section.locator('.team-overview__summary');
+  await expect(summary).toContainText('em andamento');
+
+  // At the far end from the name: the whole bar is the button.
+  const bar = (await section.locator('.team-overview__head').boundingBox())!;
+  await page.mouse.click(bar.x + bar.width - 6, bar.y + bar.height / 2);
+  await expect(section.getByRole('table')).toHaveCount(0);
+  await expect(summary).toBeVisible();
+
+  await page.reload();
+  await expect(section).toContainText('recolhida');
+  await expect(section.getByRole('table')).toHaveCount(0);
+  for (const theme of ['dark', 'light'] as const) {
+    await setTheme(page, theme);
+    await page.reload();
+    await expect(summary).toContainText('em andamento');
+    await expect.poll(() => lowContrast(page), { message: `contrast, ${theme}` }).toEqual([]);
+    await page.screenshot({ path: screenshot(`folded-${theme}`) });
+  }
+
+  await section.getByRole('button', { name: new RegExp(TEAM) }).click();
+  await expect(section.getByRole('table')).toBeVisible();
+  await page.reload();
+  await expect(section.getByRole('table')).toBeVisible();
+});
+
 test('Gerenciar equipes opens Configurações on Equipes; a member does not see it', async ({
   page,
 }) => {
