@@ -20,6 +20,8 @@ import { ApiError } from '../api.js';
 export type SentReport = Required<ErrorReportBody>;
 
 const REPEAT_MS = 10_000;
+/** The calls a lost connection takes down within this long are one outage, reported once. */
+const OUTAGE_MS = 60_000;
 const MAX_PER_MINUTE = 10;
 
 export type ReporterOptions = {
@@ -37,7 +39,12 @@ export type ErrorReporter = {
     thrown: unknown,
     call?: { method: string | null; statusCode: number | null },
   ): void;
+  /** Reports that the server gave no answer, once per outage. `firstCall`: what was being asked. */
+  reportLostConnection(firstCall: string, call: { method: string | null; statusCode: null }): void;
 };
+
+/** The hash a build puts in its files' names, `ClientsScreen-yLYG0DRk.js`: new with every build. */
+const BUILD_HASH = /-[\w-]{8}(?=\.(?:js|css)\b)/g;
 
 function cut(text: string, max: number): string {
   const characters = [...text];
@@ -63,6 +70,7 @@ function stackOf(thrown: unknown): string | null {
 }
 
 export function createErrorReporter(options: ReporterOptions): ErrorReporter {
+  let outageReportedAt = Number.NEGATIVE_INFINITY;
   const lastSentAt = new Map<string, number>();
   let minute = -1;
   let sentThisMinute = 0;
@@ -84,9 +92,18 @@ export function createErrorReporter(options: ReporterOptions): ErrorReporter {
     return true;
   }
 
-  return {
+  const reporter: ErrorReporter = {
+    reportLostConnection(firstCall, call) {
+      const now = options.now();
+      if (now - outageReportedAt < OUTAGE_MS) return;
+      outageReportedAt = now;
+      const lost = new Error('No answer from the server: the connection was lost');
+      lost.stack = `First call without an answer: ${firstCall}`;
+      reporter.report('api_failure', lost, call);
+    },
     report(kind, thrown, call) {
-      const message = cut(messageOf(thrown), ERROR_MESSAGE_MAX).trim() || kind;
+      const text = messageOf(thrown).replace(BUILD_HASH, '');
+      const message = cut(text, ERROR_MESSAGE_MAX).trim() || kind;
       const path = options.location().pathname;
       if (!mayGo(`${kind}\n${message}\n${path}`)) return;
       const report: SentReport = {
@@ -102,26 +119,32 @@ export function createErrorReporter(options: ReporterOptions): ErrorReporter {
       options.send(report).catch(() => undefined);
     },
   };
+  return reporter;
 }
+
+/** The failed call's method, and its status: null when no answer came. */
+export type ApiFailureCall =
+  { method: string | null; statusCode: number } | { method: string | null; statusCode: null };
 
 /**
  * The call to report when `error` is an API call that failed on the server's side (5xx) or got no
  * answer; null for anything else. A 4xx is an answer (not found, not allowed), not a failure.
  */
-export function reportOfApiFailure(
-  error: unknown,
-): { method: string | null; statusCode: number | null } | null {
+export function reportOfApiFailure(error: unknown): ApiFailureCall | null {
   if (!(error instanceof ApiError)) return null;
   if (error.code === 'network') return { method: error.call?.method ?? null, statusCode: null };
   if (error.status >= 500) return { method: error.call?.method ?? null, statusCode: error.status };
   return null;
 }
 
+/** The call by its route, `GET /tasks/:number`. */
+export function describeCall(error: ApiError): string {
+  return error.call ? `${error.call.method} ${routePattern(error.call.path)}` : 'API call';
+}
+
 /** The message an API failure is grouped by: the call's route and what came back. */
 export function apiFailureMessage(error: ApiError): string {
-  const call = error.call ? `${error.call.method} ${routePattern(error.call.path)}` : 'API call';
-  const outcome = error.code === 'network' ? 'no answer' : `HTTP ${error.status}`;
-  return `${call} failed: ${outcome}`;
+  return `${describeCall(error)} failed: HTTP ${error.status}`;
 }
 
 async function sendWithFetch(report: SentReport): Promise<void> {

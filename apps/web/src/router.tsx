@@ -29,7 +29,6 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
-  lazyRouteComponent,
   notFound,
   Outlet,
   redirect,
@@ -42,6 +41,7 @@ import { ColumnRulePromptProvider } from './components/ColumnRulePrompt.js';
 import { ReopenPromptProvider } from './components/ReopenPrompt.js';
 import { NoticeProvider } from './components/Notice.js';
 import { ClosesOnOutsideClickProvider } from './components/closesOnOutsideClick.js';
+import { lazyPart } from './components/lazyPart.js';
 import { ScreenPlaceholder } from './components/LoadingPlaceholder.js';
 import { ErrorScreen } from './errors/ErrorScreen.js';
 import { euSearchFrom } from './eu/euView.js';
@@ -59,43 +59,34 @@ import { TaskNavigationGuard } from './task/TaskNavigationGuard.js';
 // Each screen is a file of its own, fetched the first time it is opened (components/lazyPart.ts),
 // so a first visit downloads the app's frame and the screen it lands on, not every screen. What
 // a route needs before its screen comes (its address's search, its redirects) stays above.
-const LoginScreen = lazyRouteComponent(() => import('./routes/login.js'), 'LoginScreen');
-const PasswordChangeScreen = lazyRouteComponent(
+const LoginScreen = lazyPart(() => import('./routes/login.js'), 'LoginScreen');
+const PasswordChangeScreen = lazyPart(
   () => import('./routes/password-change.js'),
   'PasswordChangeScreen',
 );
-const SetupAccountScreen = lazyRouteComponent(
+const SetupAccountScreen = lazyPart(
   () => import('./setup/SetupAccountScreen.js'),
   'SetupAccountScreen',
 );
-const UnknownAddressScreen = lazyRouteComponent(
+const UnknownAddressScreen = lazyPart(
   () => import('./routes/not-found.js'),
   'UnknownAddressScreen',
 );
-const BoardsScreen = lazyRouteComponent(() => import('./routes/boards.js'), 'BoardsScreen');
-const BoardScreen = lazyRouteComponent(() => import('./routes/board.js'), 'BoardScreen');
-const TaskPage = lazyRouteComponent(() => import('./routes/task.js'), 'TaskPage');
-const EuScreen = lazyRouteComponent(() => import('./eu/EuScreen.js'), 'EuScreen');
-const PersonPage = lazyRouteComponent(() => import('./eu/PersonPage.js'), 'PersonPage');
-const TeamsScreen = lazyRouteComponent(() => import('./routes/teams.js'), 'TeamsScreen');
-const ProjectsScreen = lazyRouteComponent(
-  () => import('./projects/ProjectsScreen.js'),
-  'ProjectsScreen',
-);
-const ProjectPage = lazyRouteComponent(() => import('./projects/ProjectPage.js'), 'ProjectPage');
-const TasksScreen = lazyRouteComponent(() => import('./task-table/TasksScreen.js'), 'TasksScreen');
-const ClientsScreen = lazyRouteComponent(
-  () => import('./clients/ClientsScreen.js'),
-  'ClientsScreen',
-);
-const ClientPage = lazyRouteComponent(() => import('./clients/ClientPage.js'), 'ClientPage');
-const ApiWikiScreen = lazyRouteComponent(
-  () => import('./api-wiki/ApiWikiScreen.js'),
-  'ApiWikiScreen',
-);
+const BoardsScreen = lazyPart(() => import('./routes/boards.js'), 'BoardsScreen');
+const BoardScreen = lazyPart(() => import('./routes/board.js'), 'BoardScreen');
+const TaskPage = lazyPart(() => import('./routes/task.js'), 'TaskPage');
+const EuScreen = lazyPart(() => import('./eu/EuScreen.js'), 'EuScreen');
+const PersonPage = lazyPart(() => import('./eu/PersonPage.js'), 'PersonPage');
+const TeamsScreen = lazyPart(() => import('./routes/teams.js'), 'TeamsScreen');
+const ProjectsScreen = lazyPart(() => import('./projects/ProjectsScreen.js'), 'ProjectsScreen');
+const ProjectPage = lazyPart(() => import('./projects/ProjectPage.js'), 'ProjectPage');
+const TasksScreen = lazyPart(() => import('./task-table/TasksScreen.js'), 'TasksScreen');
+const ClientsScreen = lazyPart(() => import('./clients/ClientsScreen.js'), 'ClientsScreen');
+const ClientPage = lazyPart(() => import('./clients/ClientPage.js'), 'ClientPage');
+const ApiWikiScreen = lazyPart(() => import('./api-wiki/ApiWikiScreen.js'), 'ApiWikiScreen');
 // Every Relatórios address comes from one file: whoever opens one report usually opens another.
 const reportScreen = (name: keyof typeof import('./reports/reportRouteScreens.js')) =>
-  lazyRouteComponent(() => import('./reports/reportRouteScreens.js'), name);
+  lazyPart(() => import('./reports/reportRouteScreens.js'), name);
 
 export type RouterContext = { queryClient: QueryClient };
 

@@ -2,8 +2,9 @@
 // (owner, 2026-12-14: a cold browser waited for all 2.9 MB of the app before showing anything).
 // The big parts few people open on a given visit (the task screen with its text editor, the
 // sprint charts, the settings tabs) each come in a file of their own, fetched when first drawn;
-// until it has come, the nearest <Suspense> shows its placeholder. The screens themselves load
-// the same way through the router's lazyRouteComponent (router.tsx), which behaves like this.
+// until it has come, the nearest <Suspense> shows its placeholder. So do the screens themselves
+// (router.tsx): the router's own lazyRouteComponent also reloads for a missing file, but shows and
+// reports an error first (2026-12-15).
 //
 // After a deploy, a tab opened before it still runs the old build, whose files the new one no
 // longer has. Asking for one fails; the page then reloads once, so it runs the new build, rather

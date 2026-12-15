@@ -12,6 +12,9 @@
   the board automations) load the first time they are used, the shared libraries are a
   long-cached file of their own, and nginx sends gzipped copies made at build time. Opening a
   board on a cold browser downloads about 374 KB of script instead of 845 KB (gzipped).
+- A tab left open across an update opens its next screen again, with no error shown first.
+- **Erros**: a lost connection is one row, not one per call it took down, and the same error is the same
+  row after an update, so one marked as resolved only comes back if it happens again.
 - **Equipes**: a click anywhere on a team's bar folds its list away and back, with a clear arrow, and
   the page remembers which teams are folded.
 - The task screen's details: play and Entregar are filled square buttons at the top, and **Tempo nesta
