@@ -111,17 +111,39 @@ export function foldWithPositions(text: string): FoldedText {
   return { folded, originalIndexOf };
 }
 
-/** Every place the word occurs in the folded text, as ranges of the original text. */
+/** Whether a typed word is a number, which a text holds only where a number starts with it. */
+export function isNumberWord(word: string): boolean {
+  return /^[0-9]+$/.test(word);
+}
+
+/**
+ * Whether a number starts at `at`, zeros before it aside: at 64290 in "#64290" and in
+ * "000064290", not in "164290" (owner, 2026-12-15: searching a task's number listed tasks with
+ * those digits in the middle of another). The API asks the same in SQL (full-text-condition.ts).
+ */
+function startsANumber(folded: string, at: number): boolean {
+  let before = at - 1;
+  while (folded[before] === '0') before -= 1;
+  return !/[0-9]/.test(folded[before] ?? '');
+}
+
+/**
+ * Every place the word occurs in the folded text, as ranges of the original text. A number counts
+ * only where a number starts (`startsANumber`).
+ */
 export function wordMatches(text: FoldedText, word: string): HighlightRange[] {
   const foldedWord = foldForSearch(word);
   if (foldedWord === '') return [];
+  const isNumber = isNumberWord(foldedWord);
   const matches: HighlightRange[] = [];
   let at = text.folded.indexOf(foldedWord);
   while (at !== -1) {
-    matches.push({
-      start: text.originalIndexOf[at]!,
-      end: text.originalIndexOf[at + foldedWord.length]!,
-    });
+    if (!isNumber || startsANumber(text.folded, at)) {
+      matches.push({
+        start: text.originalIndexOf[at]!,
+        end: text.originalIndexOf[at + foldedWord.length]!,
+      });
+    }
     at = text.folded.indexOf(foldedWord, at + foldedWord.length);
   }
   return matches;

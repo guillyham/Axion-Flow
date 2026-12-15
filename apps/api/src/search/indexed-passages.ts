@@ -2,8 +2,9 @@
 // people's comments name the question's words. Passages are matched on content_folded (lower
 // case, no accents), so "correcoes" finds "correções" in a comment as it does in a title.
 import { tasks, visibleTasks, type Db } from '@rr/db';
-import { foldForSearch, type Actor } from '@rr/shared';
+import type { Actor } from '@rr/shared';
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { containsWord } from './contains-word.js';
 
 export type IndexedPassage = {
   content: string;
@@ -11,14 +12,11 @@ export type IndexedPassage = {
   comment: { authorName: string; writtenAt: Date } | null;
 };
 
-/** The LIKE pattern that finds the word anywhere in a folded passage. */
-function containsPattern(word: string): string {
-  return '%' + foldForSearch(word).replace(/[\\%_]/g, '\\$&') + '%';
-}
+const PASSAGE_TEXT = sql`c.content_folded`;
 
 /** How many of the words a passage contains, as an SQL number. Needs at least one word. */
 function matchedWordCount(words: string[]): SQL {
-  const tests = words.map((word) => sql`(c.content_folded LIKE ${containsPattern(word)})::int`);
+  const tests = words.map((word) => sql`(${containsWord(PASSAGE_TEXT, word)})::int`);
   return sql.join(tests, sql` + `);
 }
 
@@ -29,7 +27,7 @@ function matchedWordCount(words: string[]): SQL {
  * with 80,000 tasks (docs/reports/2026-12-03-scale-simulation.md, H).
  */
 function containsAnyWord(words: string[]): SQL {
-  const tests = words.map((word) => sql`c.content_folded LIKE ${containsPattern(word)}`);
+  const tests = words.map((word) => containsWord(PASSAGE_TEXT, word));
   return sql`(${sql.join(tests, sql` OR `)})`;
 }
 
