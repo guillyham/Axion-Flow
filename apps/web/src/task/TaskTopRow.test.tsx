@@ -112,7 +112,7 @@ function showTopRow(
 }
 
 const deliverButton = () =>
-  container!.querySelector<HTMLButtonElement>('button[aria-label="Entregar"]');
+  container!.querySelector<HTMLButtonElement>('button.task-top-row__deliver');
 const urgentButton = () =>
   container!.querySelector<HTMLButtonElement>('button[aria-label="Urgente"]');
 

@@ -111,7 +111,7 @@ test('Entregar, right before Urgente, moves the task to the delivery stage past 
   const deliver = deliverOf(screen);
   await expect(deliver).toHaveAttribute('title', 'Entregar: mover para Entregue');
   // Right before Urgente, and no longer in the stage stepper.
-  await expect(topRowOf(screen).locator('button[aria-label="Entregar"] + button')).toHaveAttribute(
+  await expect(topRowOf(screen).locator('.task-top-row__deliver + button')).toHaveAttribute(
     'aria-label',
     'Urgente',
   );

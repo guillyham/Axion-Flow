@@ -408,7 +408,3 @@
   font-size: var(--text-xs);
   color: var(--color-urgent);
 }
-
-.time-worked__planning-missing {
-  color: var(--color-warning);
-}

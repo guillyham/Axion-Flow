@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Tempo trabalhado's Ajustar tempo is for whoever may adjust their own hours and opens the task's
-// board, as the server asks; editing the task is another permission.
-import type { PermissionKey, TaskResponse } from '@rr/shared';
+// board, as the server asks; editing the task, its estimate included, is another permission.
+import type { PermissionKey, TaskPlanningResponse, TaskResponse } from '@rr/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -23,12 +23,17 @@ afterEach(() => {
 
 const task = { number: 7, canEdit: false, canOpenBoard: true, estimateMinutes: null };
 
-function hasAdjustButton(permissions: PermissionKey[], changes: Partial<TaskResponse> = {}) {
+function show(
+  permissions: PermissionKey[],
+  changes: Partial<TaskResponse> = {},
+  plannedFrom: TaskPlanningResponse['plannedFrom'] = null,
+): void {
   const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
   client.setQueryData(keys.me, {
     id: 'ana',
     profile: { isAdministrator: false, permissions, reaches: {} },
   } as never);
+  client.setQueryData(keys.taskPlanning(task.number), { plannedFrom } as never);
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -39,8 +44,15 @@ function hasAdjustButton(permissions: PermissionKey[], changes: Partial<TaskResp
       </QueryClientProvider>,
     ),
   );
+}
+
+function hasAdjustButton(permissions: PermissionKey[], changes: Partial<TaskResponse> = {}) {
+  show(permissions, changes);
   return container.querySelector('.time-worked__adjust') !== null;
 }
+
+const estimateText = () => container.querySelector('.time-worked__estimate')!.textContent;
+const pencil = () => container.querySelector('[aria-label="Alterar a estimativa"]');
 
 test('with Ajustar horas it shows, even on a task the person may not edit', () => {
   expect(hasAdjustButton(['time.adjust_own'])).toBe(true);
@@ -52,4 +64,18 @@ test('without Ajustar horas it does not', () => {
 
 test('a follower who cannot open the board has none: the server would not find the task', () => {
   expect(hasAdjustButton(['time.adjust_own'], { canOpenBoard: false })).toBe(false);
+});
+
+test('the estimate stands alone, with a pencil that says whose Planejamento it came from', () => {
+  show([], { canEdit: true, estimateMinutes: 300 }, { taskNumber: 64285 } as never);
+
+  expect(estimateText()).toBe('5h');
+  expect(pencil()!.getAttribute('title')).toBe('Alterar a estimativa · do Planejamento de #64285');
+});
+
+test('whoever may not edit the task sees the estimate without the pencil', () => {
+  show([], { estimateMinutes: 300 });
+
+  expect(estimateText()).toBe('5h');
+  expect(pencil()).toBeNull();
 });

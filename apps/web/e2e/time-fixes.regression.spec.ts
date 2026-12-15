@@ -75,7 +75,7 @@ test('time boxes put the colon in as digits are typed, and read pasted times', a
   });
   await page.goto(`/tasks/${task.number}`);
   const time = page.getByRole('region', { name: 'Tempo trabalhado' });
-  await time.getByRole('button', { name: 'de 30min estimadas' }).click();
+  await time.getByRole('button', { name: 'Alterar a estimativa' }).click();
   const estimate = time.getByRole('textbox', { name: 'Estimativa' });
   await estimate.fill('');
   await estimate.pressSequentially('20');
@@ -85,7 +85,7 @@ test('time boxes put the colon in as digits are typed, and read pasted times', a
   await estimate.pressSequentially('0130');
   await expect(estimate).toHaveValue('01:30');
   await time.getByRole('button', { name: 'Salvar' }).click();
-  await expect(time).toContainText('de 1h30 estimadas');
+  await expect(time.locator('.time-worked__estimate')).toHaveText('1h30');
 
   // Ajustar tempo: a time pasted into Horas fills both boxes.
   await page.getByRole('button', { name: 'Ajustar o tempo desta tarefa' }).click();

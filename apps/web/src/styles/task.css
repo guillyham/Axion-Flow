@@ -1063,36 +1063,81 @@
   gap: var(--space-7);
 }
 
-/* The timer, Entregar, Urgente, then copy link, mini window and the ⋯ menu. */
+/* The small icons on their line, then the timer, Entregar and Urgente large under them. */
 .task-top-row {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: var(--space-2);
 }
 
-.task-top-row__spacer {
-  flex: 1;
+.task-top-row__links {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
-.task-top-row__toggle {
-  width: 30px;
-  height: 30px;
+/* As wide as the column; in a wide one (a phone on its side, the details under the text) it stops
+   growing, or the buttons would spread across the screen. */
+.task-top-row__actions {
+  max-width: 420px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* A delivered task's time is no button, so it keeps to its own width. */
+.task-top-row__actions button.timer-pill {
+  flex: 1 1 auto;
+}
+
+.task-top-row__deliver {
+  height: 44px;
+  flex: 1 1 auto;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-live);
+  border-radius: var(--radius-md);
+  background: var(--color-live-tint);
+  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.task-top-row__deliver .icon {
+  color: var(--color-live);
+}
+
+.task-top-row__deliver:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--color-hover);
+}
+
+.task-top-row__deliver:disabled,
+.task-top-row__deliver[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* The prototype's URGENTE pill as its flag alone (owner request 2026-12-09), with its pressed red. */
+.task-top-row__urgent {
+  width: 44px;
+  height: 44px;
   flex: none;
   padding: 0;
   border: 1px solid var(--color-control-edge);
   border-radius: var(--radius-md);
   background: transparent;
-  color: var(--color-text-muted);
+  color: var(--color-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
-/* The prototype's URGENTE pill as its flag alone (owner request 2026-12-09), the same border and
-   pressed red; Entregar before it, the same square. */
-.task-top-row__toggle:hover:not(:disabled, [aria-disabled='true'], .task-top-row__urgent--mark) {
+.task-top-row__urgent:hover:not(.task-top-row__urgent--mark) {
   background: var(--color-hover);
-  color: var(--color-text);
 }
 
 .task-top-row__urgent[aria-pressed='true'],
@@ -1103,25 +1148,9 @@
   color: var(--color-on-urgent);
 }
 
-/* The prototype's 10 px between the timer and the first of them. */
-.timer-pill + .task-top-row__toggle {
-  margin-left: 6px;
-}
-
-/* Its check takes the colour of time that is counting toward a delivery. */
-.task-top-row__deliver .icon {
-  color: var(--color-live);
-}
-
-.task-top-row__deliver:disabled,
-.task-top-row__deliver[aria-disabled='true'] {
-  opacity: 0.35;
-  cursor: default;
-}
-
 .task-top-row__icon {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 32px;
   flex: none;
   padding: 0;
   border: 0;

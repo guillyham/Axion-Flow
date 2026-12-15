@@ -12,6 +12,9 @@
   the board automations) load the first time they are used, the shared libraries are a
   long-cached file of their own, and nginx sends gzipped copies made at build time. Opening a
   board on a cold browser downloads about 374 KB of script instead of 845 KB (gzipped).
+- The task screen's details: the timer, Entregar and Urgente are larger and on a row of their own,
+  and the estimate is the large number, with a pencil that changes it, before the time worked.
+- A task a "Criar em outro quadro" rule creates takes its source's tags, as chain steps do.
 - The IBM Plex fonts come from the app's own files instead of Google Fonts: a first visit opens no
   connection to another site, and Google no longer learns who opens the app.
 - Configurações › Backup: the app makes its own encrypted backups. Administrators make the key pair

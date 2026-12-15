@@ -303,7 +303,11 @@ test('a missing estimate still creates the task, marked, and tells who delivered
   const created = await getJson<Task>(page, `/api/v1/tasks/${createdNumber}`);
   expect(created.estimateMinutes).toBeNull();
   await page.goto(`/tasks/${createdNumber}`);
-  await expect(page.getByText('sem estimativa do planejamento')).toBeVisible();
+  await expect(page.locator('.time-worked__estimate--missing')).toHaveText('Sem estimativa');
+  await expect(page.getByRole('button', { name: 'Alterar a estimativa' })).toHaveAttribute(
+    'title',
+    'Alterar a estimativa · sem estimativa do planejamento',
+  );
   await expect
     .poll(() => notificationKinds(page, createdNumber))
     .toContain('board_automation_missing_estimate');

@@ -111,7 +111,7 @@ test('an ongoing task made in the form shows a striped “contínua” bar and n
   await page.goto(`/tasks/${task.number}`);
   const time = timeWorked(page);
   await expect(time).toContainText('0h00');
-  await expect(time.getByRole('button', { name: 'tarefa contínua' })).toBeVisible();
+  await expect(time.locator('.time-worked__estimate')).toHaveText('Contínua');
   const bar = time.getByRole('progressbar', {
     name: 'Tarefa contínua: sem estimativa para comparar',
   });
@@ -129,24 +129,24 @@ test('the estimate changes from the task screen, and Contínua there clears it',
   const task = await newTaskThroughApi(page, 'Estimativa na tarefa', { estimateMinutes: 480 });
   await page.goto(`/tasks/${task.number}`);
   const time = timeWorked(page);
-  await expect(time).toContainText('de 8h estimadas');
+  await expect(time.locator('.time-worked__estimate')).toHaveText('8h');
   await expect(time).toContainText('Restam 8h00');
   await expect(time.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
 
-  await time.getByRole('button', { name: 'de 8h estimadas' }).click();
+  await time.getByRole('button', { name: 'Alterar a estimativa' }).click();
   const estimate = time.getByRole('textbox', { name: 'Estimativa' });
   await expect(estimate).toHaveValue('8:00');
   await estimate.fill('1:30');
   await expect.poll(() => lowContrast(page), { message: 'contrast, light editor' }).toEqual([]);
   await time.screenshot({ path: screenshot('editor-light') });
   await time.getByRole('button', { name: 'Salvar' }).click();
-  await expect(time).toContainText('de 1h30 estimadas');
+  await expect(time.locator('.time-worked__estimate')).toHaveText('1h30');
   await expect(time).toContainText('Restam 1h30');
   await expect
     .poll(async () => (await getJson<Task>(page, `/api/v1/tasks/${task.number}`)).estimateMinutes)
     .toBe(90);
 
-  await time.getByRole('button', { name: 'de 1h30 estimadas' }).click();
+  await time.getByRole('button', { name: 'Alterar a estimativa' }).click();
   await time.getByRole('switch', { name: 'Contínua (ongoing)' }).check();
   await time.getByRole('button', { name: 'Salvar' }).click();
   await expect(time.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'contínua');
@@ -156,3 +156,39 @@ test('the estimate changes from the task screen, and Contínua there clears it',
     .toMatchObject({ estimateMinutes: null, isOngoing: true });
   await time.screenshot({ path: screenshot('ongoing-light') });
 });
+
+// Feedback from the people who use it (owner, 2026-12-15): the estimate was hard to find, as the time
+// worked took the most room, and the buttons at the top were small and easy to miss.
+for (const theme of ['dark', 'light'] as const) {
+  test(`the estimate is the largest number, and play, Entregar and Urgente are large (${theme})`, async ({
+    page,
+  }) => {
+    await logIn(page, seed.userA);
+    await setTheme(page, theme);
+    const task = await newTaskThroughApi(page, `Estimativa em destaque ${theme}`, {
+      estimateMinutes: 60,
+    });
+    await page.goto(`/tasks/${task.number}`);
+    const details = page.getByRole('main').locator('.task-details');
+    const fontSize = (className: string) =>
+      details
+        .locator(className)
+        .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+
+    expect(await fontSize('.time-worked__estimate')).toBeGreaterThan(
+      1.4 * (await fontSize('.time-worked__worked')),
+    );
+    for (const name of ['Iniciar trabalho nesta tarefa', 'Entregar', 'Urgente']) {
+      const box = await details.getByRole('button', { name, exact: true }).boundingBox();
+      expect(box!.height, name).toBeGreaterThanOrEqual(44);
+      expect(box!.width, name).toBeGreaterThanOrEqual(44);
+    }
+    await expect(details.getByRole('button', { name: 'Entregar', exact: true })).toHaveText(
+      'Entregar',
+    );
+    // Nothing in the column is wider than it, so no button is cut.
+    expect(await details.evaluate((column) => column.scrollWidth <= column.clientWidth)).toBe(true);
+    await expect.poll(() => lowContrast(page), { message: `contrast, ${theme}` }).toEqual([]);
+    await details.screenshot({ path: screenshot(`details-${theme}`) });
+  });
+}

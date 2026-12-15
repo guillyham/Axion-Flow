@@ -47,20 +47,7 @@
   font-size: var(--text-md);
 }
 
-/* ---------- Tempo trabalhado: the estimate as a button, and its editor ---------- */
-.time-worked__estimate {
-  padding: 0;
-  border: 0;
-  border-bottom: 1px dashed currentColor;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-}
-
-.time-worked__estimate:hover {
-  color: var(--color-text);
-}
-
+/* ---------- The estimate's editor, on the task screen ---------- */
 .estimate-editor {
   display: flex;
   flex-direction: column;
