@@ -494,6 +494,9 @@ there on purpose:
   `vendor/sha512-lowlevel` replaces tweetnacl (Unlicense) under bcrypt-pbkdf, ssh2's dependency,
   with the one SHA-512 call it uses, done by `node:crypto`. Docker builds include them and the
   install hook. Upstream code and license files are not relabeled.
+- The IBM Plex fonts (`@fontsource/ibm-plex-sans` and `-condensed`) are under the SIL Open Font
+  License, allowed for these two packages only. The web app serves the font files itself, with the
+  license text at `/licenses/ibm-plex-fonts.txt`.
 - The build uses maintained Vite 7 / Vitest 4 patch lines with SWC, PostCSS and esbuild.
 
 The public copy of the repository is made with `pnpm export:public <empty-folder>`, which copies

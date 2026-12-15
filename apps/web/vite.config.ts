@@ -15,6 +15,9 @@ export default defineConfig({
   css: { transformer: 'postcss' },
   build: {
     cssMinify: 'esbuild',
+    // Fonts stay files, however small: the Content-Security-Policy refuses one written into a style
+    // sheet (nginx.conf, font-src 'self'). Everything else keeps Vite's own limit.
+    assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
     // Screens and big parts load on first use (src/components/lazyPart.ts); the shared libraries
     // go in a long-cached file of their own (build-output.ts).
     rollupOptions: { output: { manualChunks: vendorChunk } },

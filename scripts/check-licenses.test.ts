@@ -1,6 +1,6 @@
 // Policy evaluates alternatives and combined grants rather than rejecting any GPL substring.
 import { expect, test } from 'vitest';
-import { permitsLicense } from './check-licenses.js';
+import { permitsLicense, permitsPackage } from './check-licenses.js';
 test('accepts approved license families and a permitted dual-license option', () => {
   for (const expression of [
     'MIT',
@@ -30,4 +30,12 @@ test('rejects missing, unlisted and jointly required restricted licenses', () =>
     '(MIT',
   ])
     expect(permitsLicense(expression)).toBe(false);
+});
+test('accepts the SIL Open Font License only for the two IBM Plex font packages', () => {
+  expect(permitsPackage('@fontsource/ibm-plex-sans', 'OFL-1.1')).toBe(true);
+  expect(permitsPackage('@fontsource/ibm-plex-sans-condensed', 'OFL-1.1')).toBe(true);
+
+  expect(permitsPackage('@fontsource/inter', 'OFL-1.1')).toBe(false);
+  expect(permitsPackage('@fontsource/ibm-plex-sans', 'GPL-3.0-only')).toBe(false);
+  expect(permitsPackage('react', 'MIT')).toBe(true);
 });

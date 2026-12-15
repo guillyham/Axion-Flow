@@ -13,9 +13,8 @@ const channel =
   process.env.RR_E2E_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined);
 
 // The browser finds no host but localhost (IP addresses need no lookup): a request outside fails
-// at once instead of waiting on the network. Every page links the fonts stylesheet from
-// fonts.googleapis.com (index.html), and a page's `load` waits for it, so a slow fonts host timed
-// specs out (outside-hosts.regression.spec.ts). Pages then use the fallback system font.
+// at once instead of waiting on the network, so no spec can depend on another site. The app itself
+// asks none for anything (outside-hosts.regression.spec.ts).
 const ONLY_LOCAL_HOSTS = '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost';
 
 export default defineConfig({
