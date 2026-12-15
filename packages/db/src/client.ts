@@ -10,6 +10,11 @@ export type DbOptions = {
   maxConnections?: number;
   /** How long a query waits for a connection; default 10 s. */
   connectionTimeoutMs?: number;
+  /**
+   * How long a connection stays open without queries; default 10 s, so a command-line tool ends
+   * soon after its last query. Long-running services pass `SERVICE_IDLE_TIMEOUT_MS`.
+   */
+  idleTimeoutMs?: number;
   /** PostgreSQL settings of every connection of this pool, such as `statement_timeout`. */
   settings?: Record<string, string | number>;
 };
@@ -22,12 +27,21 @@ export type DbOptions = {
  */
 const CONNECTION_DEFAULTS = { timezone: 'UTC', jit: 'off' };
 
+/**
+ * How long the API, the worker and the questions service keep a connection open without queries.
+ * With 10 s, a quiet moment closed them all, and the next page's parallel requests each opened one
+ * and ran their first queries on its empty caches: a cold page felt slow (owner, 2026-12-14;
+ * service-connections.regression.test.ts). Half an hour covers a lunch break; a connection the
+ * server or the network drops meanwhile is replaced by the pool (the `error` handler below).
+ */
+export const SERVICE_IDLE_TIMEOUT_MS = 30 * 60_000;
+
 export function createDb(url: string, options: DbOptions = {}): Db {
   const settings = Object.entries({ ...CONNECTION_DEFAULTS, ...options.settings });
   const pool = new Pool({
     connectionString: url,
     max: options.maxConnections ?? 8,
-    idleTimeoutMillis: 10000,
+    idleTimeoutMillis: options.idleTimeoutMs ?? 10000,
     connectionTimeoutMillis: options.connectionTimeoutMs ?? 10000,
     options: settings.map(([name, value]) => `-c ${name}=${value}`).join(' '),
     types: {
@@ -48,6 +62,20 @@ export function createDb(url: string, options: DbOptions = {}): Db {
   pool.on('error', () => {});
   return drizzle({ client: pool, schema });
 }
+/**
+ * Opens every connection the pool may hold, so a service's first requests find them ready rather
+ * than each opening one (SERVICE_IDLE_TIMEOUT_MS). All at once, since a pool hands a connection to
+ * one query at a time; each is given back as soon as its `select 1` answers.
+ */
+export async function openConnections(db: Db): Promise<void> {
+  const pool = db.$client;
+  const connections = await Promise.all(
+    Array.from({ length: pool.options.max ?? 1 }, () => pool.connect()),
+  );
+  await Promise.all(connections.map((connection) => connection.query('select 1')));
+  for (const connection of connections) connection.release();
+}
+
 export async function queryRows<T>(db: Db | Tx, query: SQL): Promise<T[]> {
   return (await db.execute(query)).rows as T[];
 }

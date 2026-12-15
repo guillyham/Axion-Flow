@@ -5,7 +5,7 @@
 // Reads the same environment as the API, plus RR_MODELS_DIR for the search model. The model loads
 // right after start, so the first person to ask does not wait for it.
 import { pathToFileURL } from 'node:url';
-import { createDb } from '@rr/db';
+import { createDb, SERVICE_IDLE_TIMEOUT_MS } from '@rr/db';
 import { loadConfig } from '@rr/shared';
 import { listenUntilStopped } from '../http/listen.js';
 import { createLocalEmbedder } from '../search/embedding.js';
@@ -17,7 +17,10 @@ const LIGHT_CONNECTIONS = 2;
 
 async function main(): Promise<void> {
   const config = loadConfig();
-  const db = createDb(config.databaseUrl, { maxConnections: LIGHT_CONNECTIONS });
+  const db = createDb(config.databaseUrl, {
+    maxConnections: LIGHT_CONNECTIONS,
+    idleTimeoutMs: SERVICE_IDLE_TIMEOUT_MS,
+  });
   const questionDb = createQuestionDb(config.databaseUrl);
   const embedder = createLocalEmbedder();
   const app = await buildQuestionsApp({ db, questionDb, config, embedder });

@@ -11,7 +11,7 @@
 import { pathToFileURL } from 'node:url';
 import { FileStore } from '@rr/api/src/files/store.js';
 import { createWebhookProjector } from '@rr/api/src/webhooks/project-entity.js';
-import { assertServerSupported, createDb } from '@rr/db';
+import { assertServerSupported, createDb, SERVICE_IDLE_TIMEOUT_MS } from '@rr/db';
 import { loadConfig } from '@rr/shared';
 import { parseBacklogHours } from './backlog-hours.js';
 import { runBackups } from './backups.js';
@@ -28,7 +28,7 @@ async function main(): Promise<void> {
   // Read before starting, so a mistyped setting stops the worker with its message.
   const backlogHours = parseBacklogHours(process.env.RR_SEARCH_BACKLOG_HOURS);
   const logger = jsonLogger;
-  const db = createDb(config.databaseUrl);
+  const db = createDb(config.databaseUrl, { idleTimeoutMs: SERVICE_IDLE_TIMEOUT_MS });
   const stop = new AbortController();
   const projector = createWebhookProjector({ db, config });
 

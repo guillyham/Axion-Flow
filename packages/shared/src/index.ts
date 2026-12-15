@@ -613,14 +613,16 @@ export type {
 } from './schemas/task-filters.js';
 export {
   foldForSearch,
+  foldWithPositions,
   highlightRanges,
   parseSearchQuery,
   phraseOf,
   SEARCH_QUERY_MAX,
   SEARCH_WORD_MIN,
   searchPhrase,
+  wordMatches,
 } from './search.js';
-export type { HighlightRange, SearchTerms } from './search.js';
+export type { FoldedText, HighlightRange, SearchTerms } from './search.js';
 export {
   SEARCH_GROUP_LIMIT,
   SEARCH_TASK_LIMIT,
