@@ -91,12 +91,12 @@ test('play on a card ticks, pause stops it, and the other person sees both live'
   await expect(cardA.getByRole('button', { name: `Dar play na tarefa ${number}` })).toBeVisible();
   await expect(runningForA).toHaveCount(0);
 
-  // The task keeps the time counted: its pill shows more than zero, stopped.
+  // The task keeps the time counted, stopped.
   await a.page.goto(`/tasks/${number}`);
-  const pill = a.page.getByRole('button', { name: 'Iniciar trabalho nesta tarefa' });
-  await expect(pill).toHaveAttribute('data-running', 'false');
-  await expect(pill).toHaveText(/^0:00:\d\d$/);
-  await expect(pill).not.toHaveText('0:00:00');
+  const play = a.page.getByRole('button', { name: 'Iniciar trabalho nesta tarefa' });
+  await expect(play).toHaveAttribute('data-running', 'false');
+  const counted = await a.page.request.get(`/api/v1/tasks/${number}/time`);
+  expect(((await counted.json()) as { workedSeconds: number }).workedSeconds).toBeGreaterThan(0);
 
   await a.close();
   await b.close();
@@ -109,7 +109,7 @@ test('Ajustar tempo adds time to the task, and lists it in the history with who 
   const number = await createTask(page, 'Ajuste de tempo salvo');
   await page.goto(`/tasks/${number}`);
   const screen = page.getByRole('main').locator('.task-screen');
-  const time = screen.getByRole('region', { name: 'Tempo trabalhado' });
+  const time = screen.getByRole('region', { name: 'Tempo nesta tarefa' });
   await expect(time).toContainText('0h00');
 
   await screen.getByRole('button', { name: 'Ajustar o tempo desta tarefa' }).click();

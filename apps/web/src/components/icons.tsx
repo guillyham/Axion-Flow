@@ -406,8 +406,15 @@ export const Play = () => (
   </Icon>
 );
 
-export const Pause = () => (
-  <Icon size={14}>
+/** Play as an outline, on the task screen's blue button. */
+export const PlayOutline = () => (
+  <Icon size={20}>
+    <path d="M5 3.5v9l7.5-4.5z" />
+  </Icon>
+);
+
+export const Pause = ({ size = 14 }: { size?: number }) => (
+  <Icon size={size}>
     <path d="M5.5 3.5v9M10.5 3.5v9" />
   </Icon>
 );
@@ -516,16 +523,6 @@ export const PauseFilled = () => (
 export const PlusSmall = () => (
   <Icon size={11} viewBox="0 0 12 12">
     <path d="M6 2v8M2 6h8" strokeWidth="1.6" />
-  </Icon>
-);
-
-// "Ajustar tempo" on the task screen (task.dc.html): a clock with a pencil.
-export const AdjustTime = () => (
-  <Icon size={16} viewBox="0 0 24 24">
-    <path d="M12 21a9 9 0 1 1 9-9" strokeWidth="2" />
-    <path d="M12 7v5l3 2" strokeWidth="2" />
-    <path d="M17 17l4 4" strokeWidth="2" />
-    <path d="M15.5 21.5l6-6" strokeWidth="2" />
   </Icon>
 );
 

@@ -2672,9 +2672,8 @@
     "editRightFailed": "Não foi possível mudar quem pode editar: {{message}}"
   },
   "timeWorked": {
-    "section": "Estimativa e tempo trabalhado",
-    "title": "Tempo trabalhado",
-    "adjust": "Ajustar o tempo desta tarefa",
+    "title": "Tempo nesta tarefa",
+    "adjustFrom": "Ajustar o tempo desta tarefa: {{time}}",
     "adjustShort": "Ajustar tempo",
     "noEstimate": "Sem estimativa",
     "bar": "Tempo trabalhado em relação à estimativa",
@@ -2682,6 +2681,8 @@
     "over": "Excedeu {{time}}",
     "overBar": "Estimativa excedida",
     "editEstimate": "Alterar a estimativa",
+    "editEstimateFrom": "Alterar a estimativa: {{estimate}}",
+    "setEstimate": "Estimar",
     "ongoingEstimate": "Contínua",
     "ongoing": "contínua",
     "ongoingBar": "Tarefa contínua: sem estimativa para comparar"

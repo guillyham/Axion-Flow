@@ -47,6 +47,7 @@ export function TaskDetails({
           isMoving={actions.isMoving}
           onMove={onMoveToStage}
         />
+        <TimeWorked task={task} onChange={actions.update} />
       </div>
       <TaskSummary
         task={task}
@@ -54,7 +55,6 @@ export function TaskDetails({
         onChange={actions.update}
         onMoveToBoard={actions.moveToBoard}
       />
-      <TimeWorked task={task} onChange={actions.update} />
       <ChainPanel
         task={task}
         creatingFollowupId={actions.creatingFollowupId}

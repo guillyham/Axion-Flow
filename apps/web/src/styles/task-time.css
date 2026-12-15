@@ -1,144 +1,80 @@
 /*
- * Time on the task screen (task.dc.html): the timer pill in the details column's top row, Tempo
- * trabalhado, and the Ajustar tempo dialog. Colours, type and sizes come from tokens.css only.
+ * Time on the task screen: Tempo nesta tarefa and the Ajustar tempo dialog (task.dc.html). Colours,
+ * type and sizes come from tokens.css only.
  */
 
-/* ---------- Timer pill: play or pause and the time, green while running ---------- */
-.timer-pill {
-  height: 44px;
-  padding: 0 18px 0 6px;
-  border: 0;
-  border-radius: 22px;
-  background: var(--color-pill);
-  color: var(--color-text);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-5);
-  font-size: var(--text-md);
-  font-weight: var(--weight-bold);
-}
-
-.timer-pill:hover {
-  background: var(--color-hover);
-}
-
-.timer-pill[data-running='true'] {
-  background: var(--color-live);
-  color: var(--color-on-live);
-}
-
-/* A delivered task's time: no button, so no disc before it. */
-span.timer-pill {
-  padding-left: 18px;
-}
-
-/* Play in a green disc, as the pill alone was easy to miss (owner, 2026-12-15). Running, the whole
-   pill is green. */
-.timer-pill__icon {
-  width: 32px;
-  height: 32px;
-  flex: none;
-  border-radius: var(--radius-round);
-  background: var(--color-live);
-  color: var(--color-on-live);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.timer-pill:disabled .timer-pill__icon {
-  background: transparent;
-  color: inherit;
-}
-
-.timer-pill__time {
-  font-family: var(--font-condensed);
-  font-size: 21px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---------- The estimate and the time worked ---------- */
-.time-worked {
-  padding-top: 16px;
-  border-top: 1px solid var(--color-divider);
-}
-
-/* The estimate on the left, large: it is what people look for here. The time worked, smaller, on
-   the right. Each with its own button. */
-.time-worked__figures {
+/* ---------- Tempo nesta tarefa: the time worked, the bar and the estimate on one line ---------- */
+.time-worked__head {
   display: flex;
-  justify-content: space-between;
-  gap: var(--space-6);
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-soft);
 }
 
-.time-worked__figure {
-  min-width: 0;
-}
-
-.time-worked__label {
+.time-worked__title {
   margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
-}
-
-.time-worked__value {
-  min-height: 36px;
-  margin: var(--space-1) 0 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  font-variant-numeric: tabular-nums;
-}
-
-.time-worked__estimate {
-  font-family: var(--font-condensed);
-  font-size: 30px;
-  font-weight: var(--weight-bold);
-  line-height: 36px;
-}
-
-/* "Sem estimativa" and "Contínua" are words, not a figure. */
-.time-worked__estimate--words {
-  font-family: inherit;
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
 }
 
-/* Planejamento had no hours for it, and they are still missing. */
-.time-worked__estimate--missing {
-  color: var(--color-warning);
+.time-worked__left {
+  margin: 0 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
 }
 
-.time-worked__worked {
-  font-family: var(--font-condensed);
-  font-size: 19px;
+.time-worked__left[data-over] {
+  color: var(--color-urgent);
   font-weight: var(--weight-semibold);
 }
 
-.time-worked__button {
-  width: 32px;
-  height: 32px;
-  flex: none;
-  padding: 0;
-  border: 1px solid var(--color-control-edge);
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text);
-  display: inline-flex;
+.time-worked__line {
+  margin-top: var(--space-2);
+  display: flex;
   align-items: center;
-  justify-content: center;
+  gap: var(--space-6);
 }
 
-.time-worked__button:hover,
-.time-worked__button[aria-expanded='true'] {
-  background: var(--color-hover);
+.time-worked__number {
+  flex: none;
+  color: var(--color-text);
+  font-size: 20px;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 32px;
+  white-space: nowrap;
+}
+
+/* Blue says it can be pressed, as a link does. */
+button.time-worked__number {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-link);
+}
+
+button.time-worked__number:hover,
+button.time-worked__number[aria-expanded='true'] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.time-worked__number[data-tone='over'] {
+  color: var(--color-urgent);
+}
+
+/* Planejamento had no hours for it, and they are still missing. */
+.time-worked__number[data-tone='missing'] {
+  color: var(--color-warning);
 }
 
 .time-worked__bar {
-  height: 6px;
-  margin: var(--space-5) 0 var(--space-4);
-  border-radius: 3px;
+  height: 8px;
+  min-width: 24px;
+  flex: 1;
+  border-radius: var(--radius-sm);
   background: var(--color-chain-line);
   overflow: hidden;
 }
@@ -146,25 +82,16 @@ span.timer-pill {
 .time-worked__fill {
   display: block;
   height: 100%;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background: var(--color-live);
 }
 
-.time-worked__left {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-md);
-  font-variant-numeric: tabular-nums;
+.time-worked__bar[data-standing='near'] .time-worked__fill {
+  background: var(--color-warning);
 }
 
-/* Past the estimate: the bar and the "Excedeu" line turn the urgent red. */
-.time-worked__bar[data-over] .time-worked__fill {
+.time-worked__bar[data-standing='over'] .time-worked__fill {
   background: var(--color-urgent);
-}
-
-.time-worked__left[data-over] {
-  color: var(--color-urgent);
-  font-weight: var(--weight-semibold);
 }
 
 /* ---------- Ajustar tempo ---------- */

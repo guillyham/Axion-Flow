@@ -58,15 +58,12 @@ test('play outside a saved shift stays logged and active without counting second
   await page.getByRole('button', { name: 'Iniciar trabalho nesta tarefa' }).click();
   const pause = page.getByRole('button', { name: 'Pausar esta tarefa', exact: true });
   await expect(pause).toHaveAttribute('data-running', 'true');
-  await expect(pause).toHaveText('0:00:00');
   await expect(pause).toHaveAttribute('title', /fora do turno/);
-  // Wait for several real UI ticks; the counter remains zero although play is still active.
-  await expect(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 2200));
-    await expect(pause).toHaveText('0:00:00');
-  }).toPass();
   await page.goto(`/boards/${board.id}`);
   const card = page.getByRole('article').filter({ hasText: `Outside shift ${suffix}` });
+  await expect(card.locator('.card-timer__clock')).toHaveText('0:00:00');
+  // Wait for several real UI ticks; the counter remains zero although play is still active.
+  await page.waitForTimeout(2200);
   await expect(card.locator('.card-timer__clock')).toHaveText('0:00:00');
   await page.goto('/eu');
   const row = page.getByRole('listitem').filter({ hasText: `Outside shift ${suffix}` });

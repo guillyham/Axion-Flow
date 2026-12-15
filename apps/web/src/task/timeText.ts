@@ -1,10 +1,10 @@
-// How the task screen writes time (task.dc.html): Tempo trabalhado
-// ("4h10 de 8h estimadas", the bar, "Restam 3h50" or "Excedeu 3h30") and Ajustar tempo ("+0:30", "−0:15").
+// How the task screen writes time: Tempo nesta tarefa
+// ("4h10", the bar, "8h00", "Restam 3h50" or "Excedeu 3h30") and Ajustar tempo ("+0:30", "−0:15").
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
 /**
- * The big number of Tempo trabalhado: always hours and minutes ("4h10", "0h00"). Below zero only
+ * The numbers of Tempo nesta tarefa: always hours and minutes ("4h10", "0h00"). Below zero only
  * in Ajustar tempo's preview of a refused change ("−0h30", the minus sign of "−0:15").
  */
 export function formatWorked(minutes: number): string {
@@ -17,6 +17,21 @@ export function formatWorked(minutes: number): string {
 export function workedPercent(workedMinutes: number, estimateMinutes: number | null): number {
   if (!estimateMinutes) return 0;
   return Math.min(100, Math.round((workedMinutes / estimateMinutes) * 100));
+}
+
+/** From this share of the estimate on, the bar warns that it is close. */
+const NEAR_ESTIMATE = 0.8;
+
+export type WorkedStanding = 'within' | 'near' | 'over';
+
+/** The bar's colour: whether the time worked is within, near (80% on) or past the estimate. */
+export function workedStanding(
+  workedMinutes: number,
+  estimateMinutes: number | null,
+): WorkedStanding {
+  if (!estimateMinutes) return 'within';
+  if (workedMinutes > estimateMinutes) return 'over';
+  return workedMinutes >= estimateMinutes * NEAR_ESTIMATE ? 'near' : 'within';
 }
 
 /** Where the time worked stands against the estimate: what is left, or how far past it. */

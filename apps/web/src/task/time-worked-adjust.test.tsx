@@ -48,11 +48,11 @@ function show(
 
 function hasAdjustButton(permissions: PermissionKey[], changes: Partial<TaskResponse> = {}) {
   show(permissions, changes);
-  return container.querySelector('.time-worked__adjust') !== null;
+  return container.querySelector('button.time-worked__worked') !== null;
 }
 
 const estimateText = () => container.querySelector('.time-worked__estimate')!.textContent;
-const pencil = () => container.querySelector('[aria-label="Alterar a estimativa"]');
+const editButton = () => container.querySelector('button.time-worked__estimate');
 
 test('with Ajustar horas it shows, even on a task the person may not edit', () => {
   expect(hasAdjustButton(['time.adjust_own'])).toBe(true);
@@ -66,16 +66,28 @@ test('a follower who cannot open the board has none: the server would not find t
   expect(hasAdjustButton(['time.adjust_own'], { canOpenBoard: false })).toBe(false);
 });
 
-test('the estimate stands alone, with a pencil that says whose Planejamento it came from', () => {
+test('the estimate is the button that changes it, and says whose Planejamento it came from', () => {
   show([], { canEdit: true, estimateMinutes: 300 }, { taskNumber: 64285 } as never);
 
-  expect(estimateText()).toBe('5h');
-  expect(pencil()!.getAttribute('title')).toBe('Alterar a estimativa · do Planejamento de #64285');
+  expect(estimateText()).toBe('5h00');
+  expect(editButton()!.getAttribute('title')).toBe(
+    'Alterar a estimativa · do Planejamento de #64285',
+  );
 });
 
-test('whoever may not edit the task sees the estimate without the pencil', () => {
+test('whoever may not edit the task sees the estimate as plain text', () => {
   show([], { estimateMinutes: 300 });
 
-  expect(estimateText()).toBe('5h');
-  expect(pencil()).toBeNull();
+  expect(estimateText()).toBe('5h00');
+  expect(editButton()).toBeNull();
+});
+
+test('without an estimate it offers to set one, only to whoever may', () => {
+  show([], { canEdit: true });
+  expect(estimateText()).toBe('Estimar');
+  act(() => root?.unmount());
+  container.remove();
+
+  show([]);
+  expect(estimateText()).toBe('Sem estimativa');
 });

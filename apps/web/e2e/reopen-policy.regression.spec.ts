@@ -40,7 +40,7 @@ test('an unassigned member has no Reabrir or stage controls, while their assigne
     ).toHaveCount(0);
     await member.goto(`/tasks/${mine.number}`);
     await expect(member.getByRole('button', { name: 'Reabrir', exact: true })).toBeVisible();
-    await expect(member.locator('button.timer-pill')).toHaveCount(0);
+    await expect(member.locator('.task-top-row__play')).toHaveCount(0);
     await member.getByRole('button', { name: 'Reabrir', exact: true }).click();
     const dialog = member.getByRole('dialog', { name: `Reabrir a tarefa #${mine.number}` });
     await expect(dialog.getByRole('button', { name: 'Reabrir', exact: true })).toBeEnabled();
@@ -127,7 +127,7 @@ test('delivered task clocks keep their time without a play button in the task an
   const { ana } = await people(page);
   const task = await finish(page, [ana.id], 'No play after delivery');
   await page.goto(`/tasks/${task.number}`);
-  await expect(page.locator('button.timer-pill')).toHaveCount(0);
+  await expect(page.locator('.task-top-row__play')).toHaveCount(0);
   await page.goto('/eu');
   await pickIn(page.locator('body'), 'Situação', 'Entregues');
   const row = page.getByRole('listitem').filter({ hasText: `#${task.number}` });

@@ -61,8 +61,8 @@ test('play, pause, play: the clock carries on from the task’s earlier total', 
 
   // The task screen and the Eu list count from the same total.
   await page.goto(`/tasks/${task.number}`);
-  const pill = page.getByRole('button', { name: 'Pausar esta tarefa' });
-  await expect(pill).toHaveText(/^0:03:\d\d$/);
+  await expect(page.getByRole('button', { name: 'Pausar esta tarefa' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Tempo nesta tarefa' })).toContainText('0h03');
 
   await page.goto('/eu');
   await page.getByRole('textbox', { name: 'Buscar nas suas tarefas' }).fill(task.title);

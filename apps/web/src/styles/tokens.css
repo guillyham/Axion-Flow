@@ -74,6 +74,8 @@
   --color-urgent-glow: color-mix(in srgb, var(--color-urgent) 18%, transparent);
   /* The task type's chip on the task screen: its colour on a light wash of itself. */
   --color-type-tint: color-mix(in srgb, var(--color-type) 12%, transparent);
+  /* Entregar's button on the task screen: a light wash of play's blue. */
+  --color-link-tint: color-mix(in srgb, var(--color-link) 22%, transparent);
   --color-live-ring: color-mix(in srgb, var(--color-live) 20%, transparent);
   /* Registro's tree: one colour per lane of the chain, the people's six, so they follow the theme. */
   --color-lane-1: var(--color-person-1);

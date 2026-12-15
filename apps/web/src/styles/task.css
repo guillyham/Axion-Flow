@@ -1063,93 +1063,62 @@
   gap: var(--space-7);
 }
 
-/* The small icons on their line, then the timer, Entregar and Urgente large under them. */
+/* Play and Entregar, square and filled, then the small icons at the far end. */
 .task-top-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.task-top-row__links {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-/* As wide as the column; in a wide one (a phone on its side, the details under the text) it stops
-   growing, or the buttons would spread across the screen. */
-.task-top-row__actions {
-  max-width: 420px;
   display: flex;
   align-items: center;
   gap: var(--space-4);
 }
 
-/* A delivered task's time is no button, so it keeps to its own width. */
-.task-top-row__actions button.timer-pill {
-  flex: 1 1 auto;
-}
-
+.task-top-row__play,
 .task-top-row__deliver {
-  height: 44px;
-  flex: 1 1 auto;
-  padding: 0 var(--space-5);
-  border: 1px solid var(--color-live);
+  width: 40px;
+  height: 40px;
+  flex: none;
+  padding: 0;
+  border: 0;
   border-radius: var(--radius-md);
-  background: var(--color-live-tint);
-  color: var(--color-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
-  font-size: var(--text-base);
-  font-weight: var(--weight-semibold);
 }
 
-.task-top-row__deliver .icon {
-  color: var(--color-live);
+.task-top-row__play {
+  background: var(--color-link);
+  color: var(--color-on-primary);
 }
 
+.task-top-row__play[data-running='true'] {
+  background: var(--color-live);
+  color: var(--color-on-live);
+}
+
+.task-top-row__deliver {
+  background: var(--color-link-tint);
+  color: var(--color-text);
+}
+
+.task-top-row__play:hover:not(:disabled),
 .task-top-row__deliver:hover:not(:disabled, [aria-disabled='true']) {
-  background: var(--color-hover);
+  filter: brightness(1.12);
 }
 
+.task-top-row__play:disabled,
 .task-top-row__deliver:disabled,
 .task-top-row__deliver[aria-disabled='true'] {
   opacity: 0.35;
   cursor: default;
 }
 
-/* The prototype's URGENTE pill as its flag alone (owner request 2026-12-09), with its pressed red. */
-.task-top-row__urgent {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  padding: 0;
-  border: 1px solid var(--color-control-edge);
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text);
-  display: inline-flex;
+.task-top-row__icons {
+  margin-left: auto;
+  display: flex;
   align-items: center;
-  justify-content: center;
-}
-
-.task-top-row__urgent:hover:not(.task-top-row__urgent--mark) {
-  background: var(--color-hover);
-}
-
-.task-top-row__urgent[aria-pressed='true'],
-.task-top-row__urgent--mark,
-.task-top-row__urgent[aria-pressed='true']:hover {
-  border-color: var(--color-urgent);
-  background: var(--color-urgent);
-  color: var(--color-on-urgent);
+  gap: var(--space-2);
 }
 
 .task-top-row__icon {
-  width: 36px;
+  width: 34px;
   height: 32px;
   flex: none;
   padding: 0;
@@ -1165,6 +1134,15 @@
 .task-top-row__icon:hover {
   background: var(--color-hover);
   color: var(--color-text);
+}
+
+/* The prototype's URGENTE pill as its flag alone (owner request 2026-12-09), with its pressed red. */
+.task-top-row__urgent[aria-pressed='true'],
+.task-top-row__urgent[aria-pressed='true']:hover,
+.task-top-row__urgent--mark,
+.task-top-row__urgent--mark:hover {
+  background: var(--color-urgent);
+  color: var(--color-on-urgent);
 }
 
 /* Compartilhar tarefa (⋯ menu): the share dialog's body (task/ShareTaskDialog.tsx). The people
