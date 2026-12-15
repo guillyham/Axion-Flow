@@ -24,7 +24,7 @@ import { isSameTitle, readStepTitle, tagMatchesType, titleWords } from './import
 
 /** Why a review is left to a person. */
 export const NOT_LINKED_REASONS = {
-  left_backlog: 'it is no longer open in the Backlog of this board',
+  left_backlog: 'it is no longer open in the Backlog of this board (with --review: not open on it)',
   not_imported: 'it was made here, not imported (--include-made-here looks at these too)',
   type_is_not_review: 'its title says review, but its type is not of kind Revisão',
   no_main_number: 'its title does not start with a tag and a task number',
@@ -110,8 +110,9 @@ function selectTasks(db: Db | Tx) {
     .leftJoin(taskTypes, eq(taskTypes.id, tasks.typeId));
 }
 
-const isOpenInBacklog = (task: TaskFacts) =>
-  task.stage.isFixed && task.stage.timeBehaviour !== 'done' && !task.isClosed;
+const isOpen = (task: TaskFacts) => task.stage.timeBehaviour !== 'done' && !task.isClosed;
+
+const isOpenInBacklog = (task: TaskFacts) => task.stage.isFixed && isOpen(task);
 
 /** A review by its type, or by what its title says (a wrong type is for a person to see). */
 function looksLikeReview(task: TaskFacts): boolean {
@@ -120,10 +121,7 @@ function looksLikeReview(task: TaskFacts): boolean {
 }
 
 /** The reviews open in the board's Backlog, by number: those in a chain already, and the others. */
-export async function reviewsInBacklog(
-  db: Db,
-  boardId: string,
-): Promise<{ linked: number; unlinked: { id: string; number: number }[] }> {
+export async function reviewsInBacklog(db: Db, boardId: string): Promise<ReviewsToMatch> {
   const [backlog] = await db
     .select({ id: boardStages.id })
     .from(boardStages)
@@ -132,7 +130,26 @@ export async function reviewsInBacklog(
   const rows = await selectTasks(db)
     .where(eq(tasks.stageId, backlog.id))
     .orderBy(asc(tasks.number));
-  const reviews = rows.filter((task) => isOpenInBacklog(task) && looksLikeReview(task));
+  return reviewsByLink(rows.filter((task) => isOpenInBacklog(task) && looksLikeReview(task)));
+}
+
+/** The one review with this number on the board, as `reviewsInBacklog` gives the others. */
+export async function reviewByNumber(
+  db: Db,
+  boardId: string,
+  number: number,
+): Promise<ReviewsToMatch> {
+  const rows = await selectTasks(db).where(
+    and(eq(tasks.boardId, boardId), eq(tasks.number, number)),
+  );
+  if (rows.length === 0) throw new Error(`No task #${number} on this board`);
+  return reviewsByLink(rows);
+}
+
+/** Reviews in a chain already, counted, and the others. */
+export type ReviewsToMatch = { linked: number; unlinked: { id: string; number: number }[] };
+
+function reviewsByLink(reviews: TaskFacts[]): ReviewsToMatch {
   const unlinked = reviews.filter((task) => task.mainTaskId === null);
   return {
     linked: reviews.length - unlinked.length,
@@ -147,6 +164,8 @@ export type MatchScope = {
    * rules, or beside a chain, they were tied to nothing just like the imported ones.
    */
   includesMadeHere: boolean;
+  /** Reviews somebody already started too: asked for one by one, by number (`--review`). */
+  includesStarted: boolean;
 };
 
 /** The chain this review belongs to, or why it takes a person to say. */
@@ -154,10 +173,11 @@ export async function matchReview(
   db: Db | Tx,
   boardId: string,
   reviewId: string,
-  { includesMadeHere }: MatchScope,
+  { includesMadeHere, includesStarted }: MatchScope,
 ): Promise<ChainLink | NotLinkedReason> {
   const [review] = await selectTasks(db).where(eq(tasks.id, reviewId));
-  if (!review || review.boardId !== boardId || !isOpenInBacklog(review)) return 'left_backlog';
+  if (!review || review.boardId !== boardId) return 'left_backlog';
+  if (!(includesStarted ? isOpen(review) : isOpenInBacklog(review))) return 'left_backlog';
   if (!includesMadeHere && !(await isImported(db, review.id))) return 'not_imported';
   if (review.type?.workKind !== 'review') return 'type_is_not_review';
   const title = readStepTitle(review.title);
