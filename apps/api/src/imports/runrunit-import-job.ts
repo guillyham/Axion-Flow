@@ -12,7 +12,7 @@
 // Usuários › Redefinir senha does it: they choose their own at their first login, and the events
 // hold neither the password nor its hash.
 import { externalRefs, users, type Db } from '@rr/db';
-import type { Actor } from '@rr/shared';
+import type { Actor, Config } from '@rr/shared';
 import {
   AppError,
   missingRunrunitStages,
@@ -30,7 +30,10 @@ import { executeCommand } from '../commands/bus.js';
 import { resetPassword } from '../commands/users.js';
 import { importedPeopleWithoutPassword } from '../importer/people-without-password.js';
 import { NoBoardNamedError } from '../importer/board-selection.js';
+import { writeLeftOutFiles } from '../importer/file-report.js';
+import { FILE_ENTITY_TYPE } from '../importer/imported-files.js';
 import { SOURCE, type ImportCounts } from '../importer/imported-rows.js';
+import { filesOnThisServer, NoRoomForFilesError } from '../importer/room-for-files.js';
 import { RunrunitError, RunrunitRateLimitError } from '../importer/runrunit-client.js';
 import type { ImportProgress } from '../importer/runrunit-import.js';
 import {
@@ -52,7 +55,10 @@ export type RunrunitImportOptions = {
   pauseMs?: number;
 };
 
-/** The `external_refs` entity type of each stage's records; the descriptions have none. */
+/**
+ * The `external_refs` entity type of each stage's records. The stages that add to another's
+ * records have none; the descriptions' images are counted among the files.
+ */
 const ENTITY_TYPE_OF: Record<RunrunitStage, string | null> = {
   users: 'user',
   teams: 'team',
@@ -65,10 +71,12 @@ const ENTITY_TYPE_OF: Record<RunrunitStage, string | null> = {
   tags: null,
   'task-details': null,
   comments: 'comment',
+  attachments: FILE_ENTITY_TYPE,
+  'description-images': null,
 };
 
 /** The stages read once per imported task: their time left can be estimated. */
-const PER_TASK_STAGES: readonly string[] = ['task-details', 'comments'];
+const PER_TASK_STAGES: readonly string[] = ['task-details', 'comments', 'description-images'];
 
 /** Before an answer time is measured, a guess at how long Runrun.it takes to answer. */
 const USUAL_ANSWER_SECONDS = 0.3;
@@ -114,6 +122,7 @@ function problemOf(
   if (error instanceof NoBoardNamedError) {
     return { code: 'boards_not_found', detail: error.selectors.join(', ') };
   }
+  if (error instanceof NoRoomForFilesError) return { code: 'no_room', detail: null };
   const isNetwork =
     error instanceof Error && (error.name === 'TimeoutError' || error.message === 'fetch failed');
   if (isNetwork) return { code: 'unreachable', detail: null };
@@ -193,6 +202,8 @@ export type StartRunrunitImport = {
   db: Db;
   runs: ImportRuns;
   options: RunrunitImportOptions;
+  /** Where the files go, and the most the company's may take. */
+  config: Pick<Config, 'filesDir' | 'uploadsCompanyMaxBytes'>;
   /** The administrator who pressed Importar: the initial passwords are set as them. */
   actor: Actor & { userId: string };
   body: StartRunrunitImportBody;
@@ -274,10 +285,13 @@ export async function startRunrunitImport(start: StartRunrunitImport): Promise<I
       fetched: connection.client.requestCount,
       cached: connection.source.counts.cached,
     });
+    const { config } = start;
+    const files = await filesOnThisServer({ db, companyId, config, isDryRun: false });
     try {
       await runRunrunitImport(connection, {
         db,
         companyId,
+        files,
         only: stages,
         boards: body.boards ?? undefined,
         signal: control.signal,
@@ -302,6 +316,7 @@ export async function startRunrunitImport(start: StartRunrunitImport): Promise<I
       });
     } finally {
       control.report({ requests: requests() });
+      await writeLeftOutFiles(options.dir, files, start.now());
     }
     control.report({ currentStage: null, stageProgress: null });
     return { status: 'finished' };

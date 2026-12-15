@@ -421,9 +421,9 @@ place of the list, with **← Importar** to go back. See
   only and stay in the server's memory for that run: never saved, logged or shown again, so no
   `RR_SECRETS_KEY` is needed. Importar first checks them with one small request and says plainly
   when Runrun.it refuses them.
-- **O que importar** has a switch per stage, in four groups (Pessoas, Clientes e projetos,
-  Quadros, Tarefas), all on at first. A stage needs others first (a team needs its people; a task
-  its people, project, type and board; descriptions and comments their tasks): switching it on
+- **O que importar** has a switch per stage, in five groups (Pessoas, Clientes e projetos,
+  Quadros, Tarefas, Arquivos), all on at first. A stage needs others first (a team needs its people; a task
+  its people, project, type and board; descriptions, comments and files their tasks): switching it on
   switches those on too and says so, unless an earlier run imported them, and a needed stage
   cannot be switched off. Each switch shows how many records earlier runs brought in.
 - **Quadros**: all, or only some, named as `--boards` takes them (a name, a Runrun.it number, or a

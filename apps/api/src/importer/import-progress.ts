@@ -24,6 +24,17 @@ export type ProgressStore = {
   set(entity: string, progress: EntityProgress): Promise<void>;
 };
 
+/** Progress that is forgotten when the run ends, for a dry run. */
+export function progressInMemory(): ProgressStore {
+  const entities = new Map<string, EntityProgress>();
+  return {
+    get: (entity) => entities.get(entity),
+    async set(entity, progress) {
+      entities.set(entity, progress);
+    },
+  };
+}
+
 /** The progress file of `dir`, read once; every `set` writes it again, whole. */
 export async function openProgressFile(dir: string): Promise<ProgressStore> {
   const file = join(dir, 'progress.json');

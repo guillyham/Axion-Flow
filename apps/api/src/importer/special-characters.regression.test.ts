@@ -13,6 +13,7 @@ import { importCommentsCommand } from './comments.js';
 import { fakeSource, fixture } from './fake-runrunit.js';
 import { importerActor } from './imported-rows.js';
 import { importFromRunrunit } from './runrunit-import.js';
+import { importFilesIn } from './test-import-files.js';
 
 let db: Db;
 let drop: () => Promise<void>;
@@ -47,7 +48,15 @@ async function ourId(entityType: string, externalId: string | number): Promise<s
 
 async function runImport(only: string[], options: Parameters<typeof fakeSource>[1] = {}) {
   const { source, progress } = await fakeSource(await tempDirForThisTest('runrunit'), options);
-  return importFromRunrunit({ db, source, progress, companyId, only, log: () => {} });
+  return importFromRunrunit({
+    db,
+    source,
+    progress,
+    companyId,
+    only,
+    log: () => {},
+    files: importFilesIn(await tempDirForThisTest('files')),
+  });
 }
 
 test('names, titles and descriptions from Runrun.it are cleaned like typed text', async () => {

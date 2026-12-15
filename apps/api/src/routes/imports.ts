@@ -42,7 +42,7 @@ const runAnswer = z.object({ run: currentImportResponse.shape.run.unwrap() });
 
 export const importRoutes: FastifyPluginAsyncZod<ImportRouteOptions> = async (
   app,
-  { db, now, importRuns, runrunit },
+  { db, config, now, importRuns, runrunit },
 ) => {
   // Who is asking comes first: no login → 401, not an administrator → 404, whatever the body.
   app.addHook('preValidation', async (request) => {
@@ -89,6 +89,7 @@ export const importRoutes: FastifyPluginAsyncZod<ImportRouteOptions> = async (
         db,
         runs: importRuns,
         options: runrunit,
+        config,
         actor,
         body: request.body,
         now,

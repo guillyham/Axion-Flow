@@ -120,6 +120,18 @@ test('replayed outbox events enqueue once and successful delivery uses the bot A
   expect(bodies[0]!.includes(f.hook.signingSecret)).toBe(false);
 });
 
+test('a file the Runrun.it import brings in is sent to no webhook; one a person adds is', async () => {
+  const f = await fixture();
+  const file = { ...f.event, type: 'attachment.created', entityType: 'attachment' } as StoredEvent;
+  const handler = createWebhookHandler({ db: t.db, now: t.clock.now });
+
+  await handler.handle({ ...file, actorType: 'importer' });
+  expect(await t.db.select().from(webhookDeliveries)).toHaveLength(0);
+
+  await handler.handle(file);
+  expect(await t.db.select().from(webhookDeliveries)).toHaveLength(1);
+});
+
 test('six failures spread over about a day; manual retry preserves lifetime attempts', async () => {
   const f = await fixture();
   await createWebhookHandler({ db: t.db, now: t.clock.now }).handle(f.event);

@@ -48,6 +48,7 @@ const EXTERNAL_REF_TABLES: Record<string, string> = {
   board: 'boards',
   task: 'tasks',
   comment: 'task_comments',
+  attachment: 'attachments',
 };
 
 /** The entities whose history is checked, their table, and the event that says one was deleted. */

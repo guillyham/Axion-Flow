@@ -119,6 +119,25 @@ test('an external ref to a row that is gone', async () => {
   ]);
 });
 
+test('an imported file’s external ref to a row that is gone', async () => {
+  const missing = newId();
+  await db.insert(externalRefs).values({
+    companyId,
+    source: 'runrunit',
+    entityType: 'attachment',
+    externalId: '9001',
+    internalId: missing,
+  });
+
+  expect(await check()).toEqual([
+    {
+      check: 'broken_external_ref',
+      companyId,
+      detail: `runrunit attachment 9001 → ${missing}, which does not exist`,
+    },
+  ]);
+});
+
 test('a notification naming a comment or chain item that is gone', async () => {
   const missingComment = newId();
   await db.insert(notifications).values({

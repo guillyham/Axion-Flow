@@ -90,7 +90,7 @@ function csvField(cell: CustomReportCell, kind: CustomReportColumnKind): string 
   return `"${text.replaceAll('"', '""')}"`;
 }
 
-export function customReportCsv(result: CustomReportResult): Buffer {
+export function customReportCsv(result: Pick<CustomReportResult, 'columns' | 'rows'>): Buffer {
   const header = result.columns.map((column) => csvField(column.name, 'text')).join(',');
   const lines = result.rows.map((row) =>
     row.map((cell, index) => csvField(cell, result.columns[index]!.kind)).join(','),

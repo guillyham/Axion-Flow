@@ -66,3 +66,8 @@
   `pnpm report-reader` (or its Docker form, [self-hosting.md](docs/self-hosting.md#6-spreadsheets-optional))
   after migrating: the spreadsheet user has no access to the new `report_justification_reasons`
   view until then.
+- Runrun.it import: **Anexos** (the files of tasks and comments) and **Imagens das descrições** (put
+  back where they were) are two new stages, in Configurações › Importar and in `--only`, with
+  `--dry-run` to count files and space first. Android installers (`.apk`) and files over the upload
+  limits stay out; the run stops before it fills the disk
+  ([importing-from-runrunit.md](docs/importing-from-runrunit.md#attachments)).

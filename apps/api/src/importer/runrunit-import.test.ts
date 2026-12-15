@@ -34,6 +34,7 @@ import { actorFor, createTestUser, seedCompany, type TestUser } from '../test/he
 import { fakeSource, fixture, type FakeOptions } from './fake-runrunit.js';
 import { importFromRunrunit } from './runrunit-import.js';
 import { RunrunitRateLimitError } from './runrunit-client.js';
+import { importFilesIn } from './test-import-files.js';
 
 let db: Db;
 let drop: () => Promise<void>;
@@ -41,6 +42,7 @@ let companyId: string;
 let admin: TestUser;
 // The response cache and the progress file of each test's import.
 const importDir = useTempDir('runrunit');
+const filesDir = useTempDir('files');
 let dir: string;
 
 beforeEach(async () => {
@@ -70,6 +72,7 @@ async function runImport(
     only: options.only,
     boards: options.boards,
     log: (line) => lines.push(line),
+    files: importFilesIn(filesDir.path),
   });
   return { results, requests, lines, source };
 }
@@ -1064,7 +1067,14 @@ describe('pages, resume and the 429', () => {
     const { source, progress, requests } = await fakeSource(dir, { rateLimitAt: 1 });
 
     await expect(
-      importFromRunrunit({ db, source, progress, companyId, only: ['users', 'teams'] }),
+      importFromRunrunit({
+        db,
+        source,
+        progress,
+        companyId,
+        only: ['users', 'teams'],
+        files: importFilesIn(filesDir.path),
+      }),
     ).rejects.toBeInstanceOf(RunrunitRateLimitError);
 
     expect(requests).toEqual(['/users?limit=100&page=1']);

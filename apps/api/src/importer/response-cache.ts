@@ -11,6 +11,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import type { Readable } from 'node:stream';
 import type { RunrunitClient } from './runrunit-client.js';
 
 type CachedAnswer = { path: string; fetchedAt: string; body: unknown };
@@ -29,6 +30,8 @@ export type CachedSource = {
    * older than `freshSince`), otherwise from Runrun.it, saved before it is returned.
    */
   get(path: string, freshSince: Date): Promise<unknown>;
+  /** A file's bytes, always from Runrun.it: the files folder is where they are kept. */
+  download(path: string): Promise<Readable>;
   /** How many answers came from Runrun.it and how many from the cache, so far. */
   readonly counts: { fetched: number; cached: number };
 };
@@ -63,6 +66,11 @@ export function createCachedSource(options: {
       await writeFile(`${file}.tmp`, JSON.stringify(answer));
       await rename(`${file}.tmp`, file);
       return body;
+    },
+    async download(path) {
+      const bytes = await options.client.download(path);
+      counts.fetched += 1;
+      return bytes;
     },
     counts,
   };

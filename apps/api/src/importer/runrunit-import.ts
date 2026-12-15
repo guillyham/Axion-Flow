@@ -21,17 +21,42 @@
 import { externalRefs, tasks, type Db } from '@rr/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import type { Readable } from 'node:stream';
+import { z } from 'zod';
 import { executeCommand, type CommandDef } from '../commands/bus.js';
 import { chooseBoards, type RunrunitBoardSummary } from './board-selection.js';
 import { importBoardCommand, runrunitBoard } from './boards.js';
 import { importClientsCommand } from './clients.js';
 import { importCommentsCommand, runrunitComment } from './comments.js';
-import type { Cursor, ProgressStore } from './import-progress.js';
-import { addCounts, importerActor, noCounts, SOURCE, type ImportCounts } from './imported-rows.js';
+import { progressInMemory, type Cursor, type ProgressStore } from './import-progress.js';
+import {
+  FILE_ENTITY_TYPE,
+  importFile,
+  importFileCommand,
+  leaveOut,
+  runrunitDocument,
+  type FileImportSteps,
+  type FileToImport,
+  type ImportFiles,
+  leaveOutFilesOf,
+} from './imported-files.js';
+import {
+  addCounts,
+  importedIds,
+  importerActor,
+  noCounts,
+  SOURCE,
+  type ImportCounts,
+} from './imported-rows.js';
 import { importProjectsCommand } from './projects.js';
-import { RunrunitError } from './runrunit-client.js';
+import { isGoneFromRunrunit, type RunrunitError } from './runrunit-client.js';
 import type { CachedSource } from './response-cache.js';
-import { importTaskDetailsCommand } from './task-details.js';
+import {
+  imageDocumentIds,
+  importDescriptionImagesCommand,
+  importTaskDetailsCommand,
+  runrunitTaskDescription,
+} from './task-details.js';
 import { importTaskTypesCommand } from './task-types.js';
 import { importTasksCommand } from './tasks.js';
 import { importTeamsCommand } from './teams.js';
@@ -69,6 +94,10 @@ type StepContext = {
   companyId: string;
   now: Date;
   get(path: string): Promise<unknown>;
+  download(path: string): Promise<Readable>;
+  files: ImportFiles;
+  /** Tells what came of one file, so a page of tasks with many shows them as they come. */
+  reportFile(counts: ImportCounts): void;
 };
 
 /**
@@ -234,6 +263,160 @@ const commentsStep = (scope?: Scope): PerTaskStep => ({
   },
 });
 
+/** A listed task, as far as its files go: `attachments_count` is how many GET …/documents lists. */
+const runrunitTaskWithFiles = z.object({
+  id: z.number().int().positive(),
+  attachments_count: z.number().int().nullable().optional(),
+});
+
+/** A comment with the files sent with it. */
+const runrunitCommentWithFiles = z.object({
+  id: z.number().int().positive(),
+  documents: z
+    .array(z.object({ id: z.number().int().positive() }))
+    .nullable()
+    .optional(),
+});
+
+/** Brings in those of `candidates` that were not imported yet, one at a time. */
+async function importMissingFiles(
+  step: StepContext,
+  candidates: readonly FileToImport[],
+): Promise<ImportCounts> {
+  const fileSteps: FileImportSteps = {
+    files: step.files,
+    download: step.download,
+    writeRow: (input) => run(step, importFileCommand, input),
+    isImported: async (documentId) => {
+      const ids = [String(documentId)];
+      return (await importedIds(step.db, step.companyId, FILE_ENTITY_TYPE, ids)).size > 0;
+    },
+  };
+  const documentIds = candidates.map((candidate) => String(candidate.document.id));
+  const imported = await importedIds(step.db, step.companyId, FILE_ENTITY_TYPE, documentIds);
+  let counts = noCounts();
+  for (const candidate of candidates) {
+    const ofFile = imported.has(String(candidate.document.id))
+      ? { ...noCounts(), unchanged: 1 }
+      : await importFile(fileSteps, candidate);
+    step.reportFile(ofFile);
+    counts = addCounts(counts, ofFile);
+  }
+  return counts;
+}
+
+/**
+ * The files of one task, its comments' included: each on its comment when that was imported.
+ * `expected` is how many the task list counted: fewer here means a part of them is missing.
+ */
+async function importFilesOfTask(
+  step: StepContext,
+  taskId: number,
+  expected: number,
+): Promise<ImportCounts> {
+  const path = `/tasks/${taskId}/documents`;
+  const documents = asList(await step.get(path), path).map((record) =>
+    runrunitDocument.parse(record),
+  );
+  const comments = (await allCommentsOf(step, taskId)).map((record) =>
+    runrunitCommentWithFiles.parse(record),
+  );
+  const commentOfDocument = new Map(
+    comments.flatMap((comment) =>
+      (comment.documents ?? []).map((document) => [document.id, comment.id] as const),
+    ),
+  );
+  const files = documents.map((document) => ({
+    taskId,
+    commentId: commentOfDocument.get(document.id) ?? null,
+    document,
+  }));
+  const counts = await importMissingFiles(step, files);
+  if (documents.length >= expected) return counts;
+  return addCounts(counts, leaveOutFilesOf(step.files, taskId, 'not_listed'));
+}
+
+async function filesOfTaskUnlessGone(step: StepContext, taskId: number, fileCount: number) {
+  try {
+    return await importFilesOfTask(step, taskId, fileCount);
+  } catch (error) {
+    if (!isGoneFromRunrunit(error)) throw error;
+    return leaveOutFilesOf(step.files, taskId, 'task_gone_from_source');
+  }
+}
+
+/**
+ * The files of the tasks and of their comments. Read from the GET /tasks pages (the saved answers,
+ * unless the run refreshes), which say how many files each task has: only those with some, and
+ * still here, are asked about, two requests each, and one more per file.
+ */
+const attachmentsStep = (boardId?: number): ListStep => ({
+  entity: 'attachments',
+  key: boardId === undefined ? 'attachments' : `attachments@${boardId}`,
+  kind: 'list',
+  pagePath: (page) =>
+    boardId === undefined
+      ? listPath('tasks', page, TASKS_QUERY)
+      : listPath('tasks', page, `board_id=${boardId}&${TASKS_QUERY}`),
+  async importPage(step, records) {
+    const withFiles = records
+      .map((record) => runrunitTaskWithFiles.parse(record))
+      .map((task) => ({ id: task.id, fileCount: task.attachments_count ?? 0 }))
+      .filter((task) => task.fileCount > 0);
+    const taskIds = withFiles.map((task) => String(task.id));
+    const here = await importedIds(step.db, step.companyId, 'task', taskIds);
+    let counts = noCounts();
+    for (const { id, fileCount } of withFiles) {
+      counts = addCounts(
+        counts,
+        here.has(String(id))
+          ? await filesOfTaskUnlessGone(step, id, fileCount)
+          : leaveOutFilesOf(step.files, id, 'task_not_here'),
+      );
+    }
+    return counts;
+  },
+});
+
+/** One image of a description. No list has them: each is asked for by its id. */
+async function importDescriptionImage(
+  step: StepContext,
+  taskId: number,
+  documentId: number,
+): Promise<ImportCounts> {
+  let document;
+  try {
+    document = runrunitDocument.parse(await step.get(`/documents/${documentId}`));
+  } catch (error) {
+    if (!isGoneFromRunrunit(error)) throw error;
+    return leaveOut(step.files, taskId, { id: documentId }, 'gone_from_source');
+  }
+  return importMissingFiles(step, [{ taskId, commentId: null, document }]);
+}
+
+/**
+ * The images inside the descriptions: each comes in as a file of its task and goes back to its
+ * place. From the same GET /tasks/:id/description answers as the descriptions (the saved ones,
+ * unless the run refreshes), then two requests per image.
+ */
+const descriptionImagesStep = (scope?: Scope): PerTaskStep => ({
+  ...perTaskNames('description-images', scope),
+  kind: 'per-task',
+  async importTask(step, taskId) {
+    const record = runrunitTaskDescription.parse(await step.get(`/tasks/${taskId}/description`));
+    const documentIds = imageDocumentIds(record.description);
+    let counts = noCounts();
+    if (documentIds.length === 0) return counts;
+    const ids = documentIds.map(String);
+    const imported = await importedIds(step.db, step.companyId, FILE_ENTITY_TYPE, ids);
+    for (const documentId of documentIds.filter((id) => !imported.has(String(id)))) {
+      counts = addCounts(counts, await importDescriptionImage(step, taskId, documentId));
+    }
+    if (step.files.isDryRun) return counts;
+    return addCounts(counts, await run(step, importDescriptionImagesCommand, { record }));
+  },
+});
+
 /** Every entity, in the order they depend on each other; narrowed to the scope's boards. */
 function stepsFor(scope?: Scope): Step[] {
   const tasksSteps = scope
@@ -243,6 +426,9 @@ function stepsFor(scope?: Scope): Step[] {
     ? scope.boardIds.map((boardId) => timeWorkedStep(boardId))
     : [timeWorkedStep()];
   const tagsSteps = scope ? scope.boardIds.map((boardId) => tagsStep(boardId)) : [tagsStep()];
+  const attachmentsSteps = scope
+    ? scope.boardIds.map((boardId) => attachmentsStep(boardId))
+    : [attachmentsStep()];
   return [
     recordsStep('users', 'users', importUsersCommand),
     recordsStep('teams', 'teams', importTeamsCommand),
@@ -255,12 +441,17 @@ function stepsFor(scope?: Scope): Step[] {
     ...tagsSteps,
     taskDetailsStep(scope),
     commentsStep(scope),
+    ...attachmentsSteps,
+    descriptionImagesStep(scope),
   ];
 }
 
 export const STEPS: readonly Step[] = stepsFor();
 
 export const ENTITY_NAMES = STEPS.map((step) => step.entity);
+
+/** The stages that bring files in, and the only ones a dry run knows. */
+export const FILE_ENTITY_NAMES: readonly string[] = ['attachments', 'description-images'];
 
 function asList(answer: unknown, path: string): unknown[] {
   if (!Array.isArray(answer)) throw new Error(`Runrun.it GET ${path} did not answer with a list`);
@@ -321,6 +512,8 @@ export type ImportDeps = {
   source: CachedSource;
   progress: ProgressStore;
   companyId: string;
+  /** Where the files go, and whether the run only counts them (imported-files.ts). */
+  files: ImportFiles;
   /** Which entities to import (`ENTITY_NAMES`); all of them when not given. */
   only?: readonly string[];
   /** Only these boards (board-selection.ts selectors), complete; every board when not given. */
@@ -336,6 +529,9 @@ export type ImportDeps = {
   /** Runs once a stage has finished, before the next one starts (the people's first password). */
   afterStage?: (entity: string) => Promise<void>;
 };
+
+/** What the stages of one run share. */
+type RunDeps = ImportDeps & { runStartedAt: Date };
 
 function stopIfAsked(deps: ImportDeps): void {
   if (deps.signal?.aborted) throw new ImportStoppedError();
@@ -368,7 +564,7 @@ async function beginPass(deps: ImportDeps, key: string, firstCursor: Cursor, now
   return { cursor: firstCursor, startedAt, resumed: false };
 }
 
-async function runListStep(deps: ImportDeps, step: ListStep, log: ImportLog, clock: () => Date) {
+async function runListStep(deps: RunDeps, step: ListStep, log: ImportLog, clock: () => Date) {
   const pass = await beginPass(deps, step.key, { page: 1 }, clock());
   let page = 'page' in pass.cursor ? pass.cursor.page : 1;
   if (pass.resumed) log(`[${step.key}] continuing at page ${page}`);
@@ -376,6 +572,19 @@ async function runListStep(deps: ImportDeps, step: ListStep, log: ImportLog, clo
   let previousFirst: string | undefined;
   for (;;) {
     const context = stepContext(deps, pass.startedAt, clock);
+    const before = total;
+    let ofPage = noCounts();
+    context.reportFile = (ofFile) => {
+      ofPage = addCounts(ofPage, ofFile);
+      const counts = addCounts(before, ofPage);
+      deps.onProgress?.({
+        entity: step.entity,
+        key: step.key,
+        counts,
+        tasks: null,
+        isDone: false,
+      });
+    };
     const path = step.pagePath(page);
     const records = asList(await context.get(path), path);
     // A resource that ignores `page` sends page 1 again: that is the end, not more records.
@@ -410,32 +619,29 @@ async function runListStep(deps: ImportDeps, step: ListStep, log: ImportLog, clo
 }
 
 /**
- * One task's part of a per-task step. A task Runrun.it answers 404 for was deleted or hidden after
+ * One task's part of a step. A task Runrun.it answers 404 or 403 for was deleted or hidden after
  * the task list was read: it is skipped with a note, so one such task does not stop the whole run.
  */
-async function importOneTask(
-  step: PerTaskStep,
-  context: StepContext,
+async function unlessGone(
   taskId: number,
+  importTask: () => Promise<ImportCounts>,
 ): Promise<ImportCounts> {
   try {
-    return await step.importTask(context, taskId);
+    return await importTask();
   } catch (error) {
-    if (!(error instanceof RunrunitError) || error.status !== 404) throw error;
+    if (!isGoneFromRunrunit(error)) throw error;
+    const { status } = error as RunrunitError;
     return {
       ...noCounts(),
       skipped: 1,
-      problems: [`task ${taskId}: Runrun.it answered 404 (deleted or hidden since it was listed)`],
+      problems: [
+        `task ${taskId}: Runrun.it answered ${status} (deleted or hidden since it was listed)`,
+      ],
     };
   }
 }
 
-async function runPerTaskStep(
-  deps: ImportDeps,
-  step: PerTaskStep,
-  log: ImportLog,
-  clock: () => Date,
-) {
+async function runPerTaskStep(deps: RunDeps, step: PerTaskStep, log: ImportLog, clock: () => Date) {
   const pass = await beginPass(deps, step.key, { belowTaskId: null }, clock());
   const below = 'belowTaskId' in pass.cursor ? pass.cursor.belowTaskId : null;
   const taskIds = (await importedTaskIds(deps.db, deps.companyId, step.boardIds)).filter(
@@ -453,7 +659,8 @@ async function runPerTaskStep(
   let total = noCounts();
   for (const [index, taskId] of taskIds.entries()) {
     stopIfAsked(deps);
-    const counts = await importOneTask(step, stepContext(deps, pass.startedAt, clock), taskId);
+    const context = stepContext(deps, pass.startedAt, clock);
+    const counts = await unlessGone(taskId, () => step.importTask(context, taskId));
     total = addCounts(total, counts);
     deps.onProgress?.({
       entity: step.entity,
@@ -487,8 +694,11 @@ async function runPerTaskStep(
   return total;
 }
 
-function stepContext(deps: ImportDeps, startedAt: string, clock: () => Date): StepContext {
-  const freshSince = new Date(startedAt);
+function stepContext(deps: RunDeps, startedAt: string, clock: () => Date): StepContext {
+  // With `refresh`: what this run has asked already is not asked again by a later stage (the
+  // descriptions are read by two), nor what this pass asked before it stopped.
+  const passStartedAt = new Date(startedAt);
+  const freshSince = passStartedAt < deps.runStartedAt ? passStartedAt : deps.runStartedAt;
   return {
     db: deps.db,
     companyId: deps.companyId,
@@ -497,7 +707,24 @@ function stepContext(deps: ImportDeps, startedAt: string, clock: () => Date): St
       stopIfAsked(deps);
       return deps.source.get(path, freshSince);
     },
+    download: async (path) => {
+      stopIfAsked(deps);
+      return untilStopped(await deps.source.download(path), deps.signal);
+    },
+    files: deps.files,
+    // The per-task steps report after each task.
+    reportFile: () => {},
   };
+}
+
+/** The same bytes, cut short by Parar: a big file need not end first, and no part of it is kept. */
+function untilStopped(bytes: Readable, signal: AbortSignal | undefined): Readable {
+  if (!signal) return bytes;
+  const stop = () => bytes.destroy(new ImportStoppedError());
+  if (signal.aborted) stop();
+  signal.addEventListener('abort', stop, { once: true });
+  bytes.once('close', () => signal.removeEventListener('abort', stop));
+  return bytes;
 }
 
 /** Every board in Runrun.it, page after page, through the cache like everything else. */
@@ -531,17 +758,31 @@ async function boardScope(
 }
 
 /**
+ * A dry run counts files and nothing else: the other stages would write. Its progress is its own,
+ * kept in memory, so the real run still starts from the beginning (with the answers it saved).
+ */
+function asDryRun(deps: ImportDeps): ImportDeps {
+  const only = deps.only ?? [];
+  if (only.length === 0 || only.some((entity) => !FILE_ENTITY_NAMES.includes(entity))) {
+    throw new Error(`A dry run only counts files: choose among ${FILE_ENTITY_NAMES.join(', ')}`);
+  }
+  return { ...deps, progress: progressInMemory() };
+}
+
+/**
  * Imports the chosen entities (all by default) into `companyId`, of every board or only the
  * chosen ones. Returns the counts per entity. A 429 from Runrun.it (or anything else that
  * fails) is thrown once the progress is saved.
  */
-export async function importFromRunrunit(deps: ImportDeps): Promise<Record<string, ImportCounts>> {
+export async function importFromRunrunit(asked: ImportDeps): Promise<Record<string, ImportCounts>> {
+  const deps = asked.files.isDryRun ? asDryRun(asked) : asked;
   const log = deps.log ?? (() => {});
   const clock = deps.now ?? (() => new Date());
   const unknown = (deps.only ?? []).filter((entity) => !ENTITY_NAMES.includes(entity));
   if (unknown.length > 0) {
     throw new Error(`Unknown entities: ${unknown.join(', ')}. Known: ${ENTITY_NAMES.join(', ')}`);
   }
+  const runStartedAt = clock();
   const scope = deps.boards ? await boardScope(deps, deps.boards, log, clock()) : undefined;
   const steps = stepsFor(scope).filter((step) => !deps.only || deps.only.includes(step.entity));
   const results: Record<string, ImportCounts> = {};
@@ -552,8 +793,9 @@ export async function importFromRunrunit(deps: ImportDeps): Promise<Record<strin
     deps.onProgress?.({ ...progress, counts: noCounts(), tasks: null, isDone: false });
     // The last task count the step reported, for the report of its end.
     let tasks: ImportProgress['tasks'] = null;
-    const stepDeps: ImportDeps = {
+    const stepDeps: RunDeps = {
       ...deps,
+      runStartedAt,
       onProgress: (reported) => {
         tasks = reported.tasks;
         deps.onProgress?.(reported);

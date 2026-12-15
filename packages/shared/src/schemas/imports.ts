@@ -29,13 +29,15 @@ export const runrunitStages = [
   'tags',
   'task-details',
   'comments',
+  'attachments',
+  'description-images',
 ] as const;
 export type RunrunitStage = (typeof runrunitStages)[number];
 
 /**
  * What each stage needs imported first (in this run or an earlier one): a team holds people, a
  * project belongs to a client, a task sits on a board's column in a project, with a type and its
- * people, and a task's time worked, tags, description and comments go on an imported task.
+ * people, and a task's time worked, tags, description, comments and files go on an imported task.
  */
 export const runrunitStageNeeds: Record<RunrunitStage, readonly RunrunitStage[]> = {
   users: [],
@@ -49,6 +51,8 @@ export const runrunitStageNeeds: Record<RunrunitStage, readonly RunrunitStage[]>
   tags: ['tasks'],
   'task-details': ['tasks'],
   comments: ['users', 'tasks'],
+  attachments: ['users', 'tasks'],
+  'description-images': ['users', 'tasks'],
 };
 
 /**
@@ -118,6 +122,7 @@ export type ImportRunStatus = (typeof importRunStatuses)[number];
  * - `boards_not_found`: a board selector found no board (`detail` names them).
  * - `source_error`: the source answered with another error (`detail` has the status).
  * - `unreachable`: the source could not be reached.
+ * - `no_room`: the next file would not fit the company's storage budget or the server's disk.
  * - `failed`: anything else (`detail` has the message, never a credential).
  */
 export const importProblemCodes = [
@@ -126,6 +131,7 @@ export const importProblemCodes = [
   'boards_not_found',
   'source_error',
   'unreachable',
+  'no_room',
   'failed',
 ] as const;
 export type ImportProblemCode = (typeof importProblemCodes)[number];

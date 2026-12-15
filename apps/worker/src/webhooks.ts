@@ -30,6 +30,8 @@ export function createWebhookHandler(options: { db: Db; now?: () => Date }): Eve
     name: 'webhooks',
     async handle(event) {
       if (!WEBHOOK_EVENT_TYPES.includes(event.type)) return;
+      // Old files brought in from another system are not somebody adding a file now.
+      if (event.type === 'attachment.created' && event.actorType === 'importer') return;
       const hooks = await options.db
         .select({ id: webhooks.id })
         .from(webhooks)
