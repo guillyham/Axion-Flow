@@ -192,7 +192,8 @@ a task on another board when a task enters one of its columns (optionally only f
 either on the current sprint of a family of boards (the sprint whose dates include the delivery
 day, else the highest-numbered one) or always on one board. The created task keeps the source's
 title and description (its inline images become the new task's own files, so people who see only
-the target board can open them; one whose file was deleted is left out), has nobody assigned,
+the target board can open them; one whose file was deleted is left out) and its tags (archived
+ones stay behind), has nobody assigned,
 links back ("Criada a partir de") and gets the target board's follow-up chain.
 
 When a person moves the task into the rule's column (Entregar, the board, Eu, the selection bar),
