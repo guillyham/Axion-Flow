@@ -1,5 +1,6 @@
 // Entregar in the task screen's top row, right before Urgente (owner requests 2026-12-09: first at
-// the end of the stage stepper, then "the finish task can go before" Urgente). One click moves the
+// the end of the stage stepper, then "the finish task can go before" Urgente; 2026-12-15: with its
+// word, as people missed the icon alone). One click moves the
 // task straight to the board's delivery stage; the prototype has no such button.
 import type { StageResponse, TaskResponse } from '@rr/shared';
 import { useTranslation } from 'react-i18next';
@@ -35,14 +36,14 @@ export function DeliverButton({
   return (
     <button
       type="button"
-      className="task-top-row__toggle task-top-row__deliver"
-      aria-label={t('stage.deliver')}
+      className="task-top-row__deliver"
       title={title}
       aria-disabled={delivery ? undefined : true}
       disabled={isMoving}
       onClick={() => delivery && onMove(delivery.id)}
     >
       <Deliver />
+      {t('stage.deliver')}
     </button>
   );
 }

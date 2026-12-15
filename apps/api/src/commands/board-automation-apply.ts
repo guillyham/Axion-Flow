@@ -9,6 +9,7 @@
 // `tasks.create` (so every check, the target board's chain rule and the `task.created` event are
 // the usual ones): the rule's type, the source's title, the project chosen in Planejamento or else
 // the source's (its follow-ups copy it from there), the source's description with its inline images,
+// the source's tags but archived ones (bug 2026-12-15: none came),
 // linked by "Criada a partir de", its
 // estimate and each chain step's duration taken from Planejamento. It is assigned to the person
 // Planejamento picked for it, and each chain step keeps its own person for when its task is
@@ -51,6 +52,7 @@ import { plannedStepsOf, stepOf } from './planned-estimates.js';
 import { chosenProjectId } from './planned-projects.js';
 import { plannedTitleOf } from './planned-titles.js';
 import { chainItemOfEvent, insertChainItems } from './chain.js';
+import { copyTagsToNewTask } from './tags.js';
 import { createTaskByRule, type TaskRow } from './tasks.js';
 
 /** A row of the rule with the hours, Contínua and person Planejamento has for it (null: none). */
@@ -270,6 +272,8 @@ async function createOnTarget(
     });
     created.events.forEach(emit);
     let task = created.result;
+    // Its chain's tasks copy them from it in turn (followups.ts).
+    await copyTagsToNewTask(tx, emit, evaluation.task.id, task.id, ctx.now);
     if (evaluation.isChangedOnTask) {
       const items = await insertChainItems(tx, task, chain.map(chainStep), ctx.now);
       // Steps of its own, so a rule its board gets or changes later leaves them alone.

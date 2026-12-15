@@ -61,7 +61,10 @@ function rule(): BoardAutomationBody {
 }
 
 /** A spec task delivered on its board, and the task the rule created from it on the sprint. */
-async function ruleCreatedTask(title: string, changeSteps?: string[]) {
+async function ruleCreatedTask(
+  title: string,
+  { changeSteps, tagIds }: { changeSteps?: string[]; tagIds?: string[] } = {},
+) {
   const saved = await ok('admin', 'POST', `/boards/${spec.boardId}/automations`, rule());
   const source = await ok('member', 'POST', '/tasks', {
     boardId: spec.boardId,
@@ -69,6 +72,7 @@ async function ruleCreatedTask(title: string, changeSteps?: string[]) {
     title,
     typeId: types.spec,
   });
+  if (tagIds) await ok('member', 'PUT', `/tasks/${source.number}/tags`, { tagIds });
   if (changeSteps) {
     await ok('member', 'PUT', `/tasks/${source.number}/planned-steps/${saved.id}`, {
       typeIds: changeSteps,
@@ -167,7 +171,7 @@ describe('delivering a task a board rule created on another board', () => {
   });
 
   test('offers its chain’s next step when the steps were changed on the source task', async () => {
-    const made = await ruleCreatedTask('Tela de cadastro', [types.test]);
+    const made = await ruleCreatedTask('Tela de cadastro', { changeSteps: [types.test] });
 
     const delivered = await ok('member', 'POST', `/tasks/${made.number}/move`, {
       stageId: sprint.deliveredId,
@@ -175,4 +179,28 @@ describe('delivering a task a board rule created on another board', () => {
 
     expect(delivered.nextFollowup?.typeName).toBe('Testar funcionalidade');
   });
+});
+
+// Bug 2026-12-15 (owner: "creating a chained task STILL isn't putting the tag from the original task
+// into the new one"): chain steps and clones had taken the tags since 2026-12-14, but not the task a
+// rule creates on another board, so neither did the review and the test made from it afterwards.
+test('a task a board rule creates has its source’s tags, and so do its chain’s tasks', async () => {
+  const cliente = await ok('admin', 'POST', '/tags', { name: 'Cliente' });
+  const antiga = await ok('admin', 'POST', '/tags', { name: 'Antiga' });
+
+  const made = await ruleCreatedTask('Tela com tags', { tagIds: [cliente.id, antiga.id] });
+  const untagged = await ruleCreatedTask('Tela sem tags');
+
+  const namesOf = (task: any) => task.tags.map((tag: any) => tag.name).sort();
+  expect(namesOf(made)).toEqual(['Antiga', 'Cliente']);
+  expect(namesOf(untagged)).toEqual([]);
+
+  const { nextFollowup } = await ok('member', 'POST', `/tasks/${made.number}/move`, {
+    stageId: sprint.deliveredId,
+  });
+  const review = await ok('member', 'POST', `/followups/${nextFollowup.id}/create`);
+  expect(namesOf(await ok('member', 'GET', `/tasks/${review.number}`))).toEqual([
+    'Antiga',
+    'Cliente',
+  ]);
 });

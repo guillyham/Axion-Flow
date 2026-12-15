@@ -5,10 +5,10 @@
 
 /* ---------- Timer pill: play or pause and the time, green while running ---------- */
 .timer-pill {
-  height: 40px;
-  padding: 0 16px 0 12px;
+  height: 44px;
+  padding: 0 18px 0 6px;
   border: 0;
-  border-radius: 20px;
+  border-radius: 22px;
   background: var(--color-pill);
   color: var(--color-text);
   display: inline-flex;
@@ -27,35 +27,99 @@
   color: var(--color-on-live);
 }
 
+/* A delivered task's time: no button, so no disc before it. */
+span.timer-pill {
+  padding-left: 18px;
+}
+
+/* Play in a green disc, as the pill alone was easy to miss (owner, 2026-12-15). Running, the whole
+   pill is green. */
+.timer-pill__icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: var(--radius-round);
+  background: var(--color-live);
+  color: var(--color-on-live);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.timer-pill:disabled .timer-pill__icon {
+  background: transparent;
+  color: inherit;
+}
+
 .timer-pill__time {
   font-family: var(--font-condensed);
-  font-size: 19px;
+  font-size: 21px;
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Tempo trabalhado ---------- */
+/* ---------- The estimate and the time worked ---------- */
 .time-worked {
   padding-top: 16px;
   border-top: 1px solid var(--color-divider);
 }
 
-.time-worked__head {
+/* The estimate on the left, large: it is what people look for here. The time worked, smaller, on
+   the right. Each with its own button. */
+.time-worked__figures {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
+  justify-content: space-between;
+  gap: var(--space-6);
 }
 
-.time-worked__heading {
+.time-worked__figure {
+  min-width: 0;
+}
+
+.time-worked__label {
   margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+.time-worked__value {
+  min-height: 36px;
+  margin: var(--space-1) 0 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.time-worked__estimate {
+  font-family: var(--font-condensed);
+  font-size: 30px;
+  font-weight: var(--weight-bold);
+  line-height: 36px;
+}
+
+/* "Sem estimativa" and "Contínua" are words, not a figure. */
+.time-worked__estimate--words {
+  font-family: inherit;
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
 }
 
-.time-worked__adjust {
+/* Planejamento had no hours for it, and they are still missing. */
+.time-worked__estimate--missing {
+  color: var(--color-warning);
+}
+
+.time-worked__worked {
+  font-family: var(--font-condensed);
+  font-size: 19px;
+  font-weight: var(--weight-semibold);
+}
+
+.time-worked__button {
   width: 32px;
   height: 32px;
   flex: none;
-  margin-left: auto;
   padding: 0;
   border: 1px solid var(--color-control-edge);
   border-radius: var(--radius-md);
@@ -66,27 +130,9 @@
   justify-content: center;
 }
 
-.time-worked__adjust:hover {
+.time-worked__button:hover,
+.time-worked__button[aria-expanded='true'] {
   background: var(--color-hover);
-}
-
-.time-worked__total {
-  margin: var(--space-3) 0 0;
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.time-worked__worked {
-  font-family: var(--font-condensed);
-  font-size: 26px;
-  font-weight: var(--weight-semibold);
-}
-
-.time-worked__estimate,
-.time-worked__left {
-  color: var(--color-text-muted);
 }
 
 .time-worked__bar {
@@ -106,6 +152,7 @@
 
 .time-worked__left {
   margin: 0;
+  color: var(--color-text-muted);
   font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
 }

@@ -58,7 +58,7 @@ export function TimerPill({
       disabled={!canTrack || timer.isPending}
       onClick={toggle}
     >
-      {isRunning ? <Pause /> : <Play />}
+      <span className="timer-pill__icon">{isRunning ? <Pause /> : <Play />}</span>
       <span className="timer-pill__time">{formatTimerClock(taskWorkedSeconds(time, nowMs))}</span>
     </button>
   );

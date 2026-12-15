@@ -49,7 +49,7 @@ test('a new task has no time, no tags, no followers and nobody here', async ({ p
   );
   const time = screen.getByRole('region', { name: 'Tempo trabalhado' });
   await expect(time).toContainText('0h00');
-  await expect(time).toContainText('sem estimativa');
+  await expect(time).toContainText('Sem estimativa');
   await expect(time.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
   await expect(time).not.toContainText('Restam');
   await expect(screen.getByRole('list', { name: 'Tags da tarefa' })).toHaveCount(0);

@@ -1,19 +1,21 @@
-// Tempo trabalhado in the details column (task.dc.html): the time worked in big type, "de 8h
-// estimadas", a bar against the estimate and "Restam 3h50" (past the estimate the bar turns red and
-// the line says "Excedeu 3h30"); the button on the right, for whoever may adjust their own hours
-// and opens the task's board, opens Ajustar tempo. The estimate is the task's own and can be
-// changed here (EstimateEditor). An ongoing task (Contínua) has no estimate: it shows a striped bar
-// marked "contínua" and nothing left to count.
+// The estimate and the time worked in the details column: the estimate large, with the pencil that
+// changes it (EstimateEditor), and beside it, smaller, the time worked with the button that opens
+// Ajustar tempo, for whoever may adjust their own hours and opens the task's board. Under them a bar
+// of one against the other and "Restam 3h50" (past the estimate the bar turns red and the line says
+// "Excedeu 3h30"). The prototype (task.dc.html) had the time worked large and "de 8h estimadas"
+// small after it; people look here for the estimate and did not find it (owner, 2026-12-15). An
+// ongoing task (Contínua) has no estimate: it shows a striped bar marked "contínua" and nothing
+// left to count.
 //
-// The time worked is everyone's on the task, running timers included (spec §15). A task a board
-// rule created says whose Planejamento its estimate came from ("do Planejamento de" and the source
-// task), or that Planejamento had none for it ("sem estimativa do planejamento";
-// cross-board-chain.md §2).
+// The time worked is everyone's on the task, running timers included (spec §15). On a task a board
+// rule created, the pencil's title says whose Planejamento the estimate came from; one Planejamento
+// had no hours for reads "Sem estimativa" in the warning colour (cross-board-chain.md §2).
 import type { TaskPlanningResponse, TaskResponse, UpdateTaskBody } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import type { TFunction } from 'i18next';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AdjustTime } from '../components/icons.js';
+import { AdjustTime, Pencil } from '../components/icons.js';
 import { useCan } from '../permissions/can.js';
 import { taskPlanningQuery, taskTimeQuery } from '../queries.js';
 import { taskWorkedSeconds } from '../time/timeTotals.js';
@@ -32,7 +34,6 @@ export function TimeWorked({
   onChange: (changes: UpdateTaskBody) => void;
 }) {
   const { t } = useTranslation();
-  const headingId = useId();
   const { data: taskTime } = useQuery(taskTimeQuery(task.number));
   const { data: planning } = useQuery(taskPlanningQuery(task.number));
   const plannedFrom = planning?.plannedFrom ?? null;
@@ -45,44 +46,55 @@ export function TimeWorked({
   const rights = taskRights(task);
   const mayAdjust = useCan('time.adjust_own') && task.canOpenBoard;
   const isOver = standing?.kind === 'over';
+  const isPlanningMissing =
+    plannedFrom !== null && task.estimateMinutes === null && !task.isOngoing;
+  const editTitle = [
+    t('timeWorked.editEstimate'),
+    planningSource(plannedFrom, isPlanningMissing, t),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
-    <section className="time-worked" aria-labelledby={headingId}>
-      <div className="time-worked__head">
-        <h2 className="time-worked__heading" id={headingId}>
-          {t('timeWorked.title')}
-        </h2>
-        {mayAdjust && (
-          <button
-            type="button"
-            className="time-worked__adjust"
-            aria-label={t('timeWorked.adjust')}
-            title={t('timeWorked.adjustShort')}
-            aria-haspopup="dialog"
-            onClick={() => setAdjusting(true)}
-          >
-            <AdjustTime />
-          </button>
-        )}
+    <section className="time-worked" aria-label={t('timeWorked.section')}>
+      <div className="time-worked__figures">
+        <div className="time-worked__figure">
+          <h2 className="time-worked__label">{t('estimate.label')}</h2>
+          <p className="time-worked__value">
+            <Estimate task={task} isPlanningMissing={isPlanningMissing} />
+            {rights.canEditContent && (
+              <button
+                type="button"
+                className="time-worked__button"
+                aria-label={t('timeWorked.editEstimate')}
+                title={editTitle}
+                aria-expanded={isEditingEstimate}
+                onClick={() => setEditingEstimate(!isEditingEstimate)}
+              >
+                <Pencil size={16} />
+              </button>
+            )}
+          </p>
+        </div>
+        <div className="time-worked__figure">
+          <h2 className="time-worked__label">{t('timeWorked.title')}</h2>
+          <p className="time-worked__value">
+            <span className="time-worked__worked">{formatWorked(workedMinutes)}</span>
+            {mayAdjust && (
+              <button
+                type="button"
+                className="time-worked__button time-worked__adjust"
+                aria-label={t('timeWorked.adjust')}
+                title={t('timeWorked.adjustShort')}
+                aria-haspopup="dialog"
+                onClick={() => setAdjusting(true)}
+              >
+                <AdjustTime />
+              </button>
+            )}
+          </p>
+        </div>
       </div>
-      <p className="time-worked__total">
-        <span className="time-worked__worked">{formatWorked(workedMinutes)}</span>
-        {rights.canEditContent ? (
-          <button
-            type="button"
-            className="time-worked__estimate"
-            title={t('timeWorked.editEstimate')}
-            aria-expanded={isEditingEstimate}
-            onClick={() => setEditingEstimate(!isEditingEstimate)}
-          >
-            <EstimateText task={task} plannedFrom={plannedFrom} />
-          </button>
-        ) : (
-          <span className="time-worked__estimate">
-            <EstimateText task={task} plannedFrom={plannedFrom} />
-          </span>
-        )}
-      </p>
       {rights.canEditContent && isEditingEstimate && (
         <EstimateEditor
           task={task}
@@ -113,32 +125,36 @@ export function TimeWorked({
   );
 }
 
-/**
- * "de 8h estimadas", "sem estimativa" or, for an ongoing task, "tarefa contínua"; for a task a
- * board rule created, also where the hours came from or that they were missing.
- */
-function EstimateText({
+/** "8h", or in words "Sem estimativa" and, for an ongoing task, "Contínua". */
+function Estimate({
   task,
-  plannedFrom,
+  isPlanningMissing,
 }: {
   task: Pick<TaskResponse, 'estimateMinutes' | 'isOngoing'>;
-  plannedFrom: TaskPlanningResponse['plannedFrom'];
+  isPlanningMissing: boolean;
 }) {
   const { t } = useTranslation();
-  if (task.isOngoing) return <>{t('timeWorked.ongoingEstimate')}</>;
-  if (task.estimateMinutes === null) {
-    if (plannedFrom === null) return <>{t('timeWorked.noEstimate')}</>;
-    return (
-      <span className="time-worked__planning-missing">{t('planning.missingFromPlanning')}</span>
-    );
+  if (!task.isOngoing && task.estimateMinutes !== null) {
+    return <span className="time-worked__estimate">{formatDuration(task.estimateMinutes)}</span>;
   }
-  const estimate = t('timeWorked.ofEstimate', { estimate: formatDuration(task.estimateMinutes) });
-  if (plannedFrom === null) return <>{estimate}</>;
-  const source =
-    plannedFrom.taskNumber === null
-      ? t('planning.fromHiddenPlanning')
-      : t('planning.fromPlanning', { number: plannedFrom.taskNumber });
-  return <>{`${estimate} · ${source}`}</>;
+  const missing = isPlanningMissing ? ' time-worked__estimate--missing' : '';
+  return (
+    <span className={`time-worked__estimate time-worked__estimate--words${missing}`}>
+      {t(task.isOngoing ? 'timeWorked.ongoingEstimate' : 'timeWorked.noEstimate')}
+    </span>
+  );
+}
+
+/** Where a rule-made task's hours came from, for the pencil's title; null for any other task. */
+function planningSource(
+  plannedFrom: TaskPlanningResponse['plannedFrom'],
+  isMissing: boolean,
+  t: TFunction,
+): string | null {
+  if (plannedFrom === null) return null;
+  if (isMissing) return t('planning.missingFromPlanning');
+  if (plannedFrom.taskNumber === null) return t('planning.fromHiddenPlanning');
+  return t('planning.fromPlanning', { number: plannedFrom.taskNumber });
 }
 
 /** The time worked against the estimate; red once past it. */
