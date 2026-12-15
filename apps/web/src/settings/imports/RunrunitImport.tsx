@@ -10,7 +10,6 @@
 // answers.
 import {
   PASSWORD_MIN_LENGTH,
-  runrunitStages,
   type ImportRunResponse,
   type RunrunitImportStateResponse,
   type RunrunitStage,
@@ -30,6 +29,7 @@ import {
   boardSelectorsOf,
   neededBy,
   RUNRUNIT_GROUPS,
+  startingStages,
   switchStage,
   type ImportedCounts,
 } from './runrunitChoices.js';
@@ -117,8 +117,7 @@ function RunrunitForm({
   const imported: ImportedCounts = state.imported;
   const [appKey, setAppKey] = useState('');
   const [userToken, setUserToken] = useState('');
-  // A first import brings everything, as `pnpm import:runrunit` does with no --only.
-  const [stages, setStages] = useState<RunrunitStage[]>([...runrunitStages]);
+  const [stages, setStages] = useState<RunrunitStage[]>(() => startingStages(imported));
   const [addedNote, setAddedNote] = useState<string | null>(null);
   const [isSomeBoards, setIsSomeBoards] = useState(false);
   const [boardText, setBoardText] = useState('');

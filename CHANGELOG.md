@@ -73,5 +73,6 @@
 - Runrun.it import: **Anexos** (the files of tasks and comments) and **Imagens das descrições** (put
   back where they were) are two new stages, in Configurações › Importar and in `--only`, with
   `--dry-run` to count files and space first. Android installers (`.apk`) and files over the upload
-  limits stay out; the run stops before it fills the disk
+  limits stay out; the run stops before it fills the disk. Once tasks were imported, the form opens
+  with only these two on
   ([importing-from-runrunit.md](docs/importing-from-runrunit.md#attachments)).

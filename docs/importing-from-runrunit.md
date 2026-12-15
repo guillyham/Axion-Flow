@@ -128,7 +128,8 @@ pnpm import:runrunit -- --only=attachments,description-images
 ```
 
 On an installation people already work in, run these two stages and no other: the other stages bring
-Runrun.it's version of a task over what was changed here.
+Runrun.it's version of a task over what was changed here. In the app, once tasks were imported, the
+form opens with only these two switched on.
 
 ## From the command line
 

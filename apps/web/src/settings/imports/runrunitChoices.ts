@@ -19,6 +19,17 @@ export type ImportedCounts = Partial<Record<RunrunitStage, number | null>>;
 
 const isImported = (stage: RunrunitStage, imported: ImportedCounts) => (imported[stage] ?? 0) > 0;
 
+const FILE_STAGES: readonly RunrunitStage[] = ['attachments', 'description-images'];
+
+/**
+ * The stages that start on. A first import brings everything, as `pnpm import:runrunit` does with
+ * no --only. Once tasks came in, people work on them here, and the other stages would bring
+ * Runrun.it's version over their changes: only the files start on (owner, 2026-12-15).
+ */
+export function startingStages(imported: ImportedCounts): RunrunitStage[] {
+  return isImported('tasks', imported) ? [...FILE_STAGES] : [...runrunitStages];
+}
+
 /** `stages` in the order they run. */
 const inRunOrder = (stages: Iterable<RunrunitStage>) => {
   const set = new Set(stages);
