@@ -26,6 +26,7 @@ import {
   matchReview,
   reviewsInBacklog,
   type ChainLink,
+  type MatchScope,
   type NotLinkedReason,
 } from './imported-chain-match.js';
 
@@ -49,19 +50,19 @@ export type LinkReport = {
 type LinkResult = { link: ChainLink } | { reason: NotLinkedReason | 'already_linked' };
 
 /**
- * Links one imported review to its main task's chain. Input: `{ taskId, boardId }`. Only the system
- * runs it. Returns what it linked, or why it left the review as it was.
+ * Links one review to its main task's chain. Input: `{ taskId, boardId, includesMadeHere }`. Only the
+ * system runs it. Returns what it linked, or why it left the review as it was.
  */
 export const linkImportedReview = defineCommand({
   name: 'tasks.linkImportedReview',
-  input: z.strictObject({ taskId: idInput, boardId: idInput }),
+  input: z.strictObject({ taskId: idInput, boardId: idInput, includesMadeHere: z.boolean() }),
   async run(tx, ctx, input, io): Promise<LinkResult> {
     const { actor, now } = ctx;
     if (actor.kind !== 'system') throw new AppError('forbidden', 403);
     const ofCompany = eq(tasks.companyId, actor.companyId);
 
     await holdChainRules(tx, input.boardId);
-    const seen = await matchReview(tx, input.boardId, input.taskId);
+    const seen = await matchReview(tx, input.boardId, input.taskId, input);
     const existingIds =
       typeof seen === 'string' ? [] : seen.steps.flatMap((step) => step.task?.id ?? []);
     const mainIds = typeof seen === 'string' ? [] : [seen.main.id];
@@ -80,7 +81,7 @@ export const linkImportedReview = defineCommand({
 
     // Matched again now that nothing it found can change: the first look was only to know what to
     // lock. One that names other tasks by now is left for the next run.
-    const link = await matchReview(tx, input.boardId, input.taskId);
+    const link = await matchReview(tx, input.boardId, input.taskId, input);
     if (typeof link === 'string') return { reason: link };
     const neededIds = [link.main.id, ...link.steps.flatMap((step) => step.task?.id ?? [])];
     if (neededIds.some((id) => !lockedIds.includes(id))) {
@@ -174,14 +175,14 @@ export async function findBoard(
 export async function linkImportedChains(
   db: Db,
   board: { id: string; companyId: string },
-  options: { apply: boolean },
+  options: { apply: boolean } & MatchScope,
 ): Promise<LinkReport> {
   const reviews = await reviewsInBacklog(db, board.id);
   const report: LinkReport = { links: [], needsPerson: [], alreadyLinked: reviews.linked };
   for (const review of reviews.unlinked) {
     const result = options.apply
-      ? await applyLink(db, board, review.id)
-      : await planLink(db, board, review.id);
+      ? await applyLink(db, board, review.id, options)
+      : await planLink(db, board, review.id, options);
     if ('link' in result) report.links.push(linkOfReport(result.link));
     else if (result.reason === 'already_linked') report.alreadyLinked += 1;
     else report.needsPerson.push({ number: review.number, reason: result.reason });
@@ -189,8 +190,13 @@ export async function linkImportedChains(
   return report;
 }
 
-async function planLink(db: Db, board: { id: string }, taskId: string): Promise<LinkResult> {
-  const match = await matchReview(db, board.id, taskId);
+async function planLink(
+  db: Db,
+  board: { id: string },
+  taskId: string,
+  scope: MatchScope,
+): Promise<LinkResult> {
+  const match = await matchReview(db, board.id, taskId, scope);
   return typeof match === 'string' ? { reason: match } : { link: match };
 }
 
@@ -198,9 +204,10 @@ async function applyLink(
   db: Db,
   board: { id: string; companyId: string },
   taskId: string,
+  { includesMadeHere }: MatchScope,
 ): Promise<LinkResult> {
   const context = { actor: systemActor(board.companyId), now: new Date() };
-  const input = { taskId, boardId: board.id };
+  const input = { taskId, boardId: board.id, includesMadeHere };
   return (await executeCommand(db, context, linkImportedReview, input)).result;
 }
 

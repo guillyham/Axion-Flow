@@ -25,7 +25,7 @@ import { isSameTitle, readStepTitle, tagMatchesType, titleWords } from './import
 /** Why a review is left to a person. */
 export const NOT_LINKED_REASONS = {
   left_backlog: 'it is no longer open in the Backlog of this board',
-  not_imported: 'it was made here, not imported',
+  not_imported: 'it was made here, not imported (--include-made-here looks at these too)',
   type_is_not_review: 'its title says review, but its type is not of kind Revisão',
   no_main_number: 'its title does not start with a tag and a task number',
   no_review_tag: 'the tag in its title is not a review tag',
@@ -140,15 +140,25 @@ export async function reviewsInBacklog(
   };
 }
 
+/** Which reviews a run looks at, besides the imported ones. */
+export type MatchScope = {
+  /**
+   * Reviews people made in the app by hand too (owner, 2026-12-15): before the boards had their
+   * rules, or beside a chain, they were tied to nothing just like the imported ones.
+   */
+  includesMadeHere: boolean;
+};
+
 /** The chain this review belongs to, or why it takes a person to say. */
 export async function matchReview(
   db: Db | Tx,
   boardId: string,
   reviewId: string,
+  { includesMadeHere }: MatchScope,
 ): Promise<ChainLink | NotLinkedReason> {
   const [review] = await selectTasks(db).where(eq(tasks.id, reviewId));
   if (!review || review.boardId !== boardId || !isOpenInBacklog(review)) return 'left_backlog';
-  if (!(await isImported(db, review.id))) return 'not_imported';
+  if (!includesMadeHere && !(await isImported(db, review.id))) return 'not_imported';
   if (review.type?.workKind !== 'review') return 'type_is_not_review';
   const title = readStepTitle(review.title);
   if (!title || title.mainNumber === null) return 'no_main_number';

@@ -714,7 +714,8 @@ run, then the same command with `--apply`:
 
   A review is linked only when its main task is certain: the number in its title
   (`[REVISÃO] 60754 - …`) is a delivered development task on the same board, with the same title.
-  Every other one is listed under "Needs a person" with the reason, and left as it is.
+  Every other one is listed under "Needs a person" with the reason, and left as it is. Add
+  `--include-made-here` to look at the reviews people made in the app by hand too, by the same rules.
 
 ## When it feels slow
 

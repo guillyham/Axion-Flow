@@ -1,10 +1,11 @@
 // Connects the imported reviews open in a board's Backlog to their delivered main task's Tarefas
 // encadeadas (link-imported-chains.ts). A dry run unless `--apply` is given: it lists each review,
 // its main task and the steps after it, then the reviews a person has to look at, and writes
-// nothing.
+// nothing. `--include-made-here` looks at the reviews people made in the app by hand too.
 //
-//   pnpm db:link-imported-chains --board <name or id> [--apply]   (the `pnpm dev` database, reads .env)
-//   pnpm --filter @rr/api db:link-imported-chains --board <name or id> [--apply]
+//   pnpm db:link-imported-chains --board <name or id> [--include-made-here] [--apply]
+//                                                                 (the `pnpm dev` database, reads .env)
+//   pnpm --filter @rr/api db:link-imported-chains --board <name or id> [--include-made-here] [--apply]
 //                                                                 (DATABASE_URL from the environment)
 //
 // Safe to run again: a review already linked is left alone.
@@ -44,16 +45,20 @@ async function main(): Promise<void> {
     options: {
       board: { type: 'string' },
       apply: { type: 'boolean', default: false },
+      'include-made-here': { type: 'boolean', default: false },
     },
   });
   if (!values.board) throw new Error('Say which board: --board <name or id>');
   const apply = values.apply === true;
+  const includesMadeHere = values['include-made-here'] === true;
   const db = createDb(loadConfig().databaseUrl);
   try {
     const board = await findBoard(db, values.board);
     const mode = apply ? 'Linking' : 'Dry run (add --apply to write):';
-    console.log(`${mode} imported reviews open in the Backlog of ${board.name} (${board.id})`);
-    print(await linkImportedChains(db, board, { apply }), apply);
+    console.log(
+      `${mode} ${includesMadeHere ? '' : 'imported '}reviews open in the Backlog of ${board.name} (${board.id})`,
+    );
+    print(await linkImportedChains(db, board, { apply, includesMadeHere }), apply);
   } finally {
     await db.$client.end();
   }
