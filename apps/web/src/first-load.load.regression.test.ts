@@ -131,3 +131,15 @@ test('every script and style sheet has a gzipped copy with the same content', ()
     expect(gunzipSync(gzippedCopy(file.fileName)).equals(written), file.fileName).toBe(true);
   }
 });
+
+test('the fonts are files of the build, none written into a style sheet', () => {
+  // The Content-Security-Policy allows fonts only as the app's own files (nginx.conf, font-src
+  // 'self'), and only a production build writes small files into the style sheets.
+  const styleSheets = output.filter((file) => file.fileName.endsWith('.css'));
+  const text = styleSheets
+    .map((file) => readFileSync(join(dist.path, file.fileName), 'utf8'))
+    .join('');
+
+  expect(text).toMatch(/url\(\/assets\/ibm-plex-sans-latin-400-normal-[\w-]+\.woff2\)/);
+  expect(text).not.toContain('url(data:font');
+});

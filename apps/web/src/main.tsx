@@ -9,6 +9,7 @@ import { installSlowLoadReports } from './performance/slowLoads.js';
 import './i18n/index.js';
 import { createAppQueryClient } from './queryClient.js';
 import { createAppRouter } from './router.js';
+import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/placeholders.css';

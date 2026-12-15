@@ -104,6 +104,25 @@
   color: var(--color-text-soft);
 }
 
+/* The toolbar's room while the editor loads (LazyRichTextEditor.tsx): its rows of 28px buttons, as
+   many as they wrap into at each window width. */
+.rich-toolbar-space {
+  --rows: 2;
+  height: calc(var(--rows) * 28px + (var(--rows) - 1) * var(--space-3));
+}
+
+@media (max-width: 480px) {
+  .rich-toolbar-space {
+    --rows: 3;
+  }
+}
+
+@media (max-width: 400px) {
+  .rich-toolbar-space {
+    --rows: 4;
+  }
+}
+
 .rich-toolbar__group {
   display: flex;
   align-items: center;

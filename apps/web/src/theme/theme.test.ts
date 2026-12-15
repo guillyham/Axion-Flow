@@ -77,13 +77,13 @@ describe('index.html sets the theme before first paint', () => {
     'utf8',
   );
 
-  it('loads the theme script before the first stylesheet and the app, without defer or async', () => {
+  it('loads the theme script before the app and its styles, without defer or async', () => {
     const tag = /<script src="\/theme-init\.js"><\/script>/.exec(html);
     expect(tag, '<script src="/theme-init.js"> in index.html').not.toBeNull();
-    const stylesheet = html.search(/<link[^>]*rel="stylesheet"/);
-    expect(stylesheet).toBeGreaterThan(-1);
-    expect(tag!.index).toBeLessThan(stylesheet);
     expect(tag!.index).toBeLessThan(html.indexOf('type="module"'));
+    // The build adds the app's style sheets at the end of the head, after the script. One written
+    // here would come first and hold the first paint back (2026-12-15: Google Fonts' did).
+    expect(html).not.toMatch(/<link[^>]*rel="stylesheet"/);
   });
 
   // Runs the script against a stand-in document, the way the browser does before the app.

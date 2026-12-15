@@ -128,7 +128,7 @@ describe('security headers', () => {
     expect(block).toMatch(/default\s+'';/);
   });
 
-  test('the policy allows only the app itself, its live socket and the font hosts', () => {
+  test('the policy allows only the app itself and its live socket', () => {
     const policy = contentSecurityPolicy();
     expect(policy.get('default-src')).toEqual(["'self'"]);
     expect(policy.get('script-src')).toEqual(["'self'"]);
@@ -137,18 +137,10 @@ describe('security headers', () => {
     expect(policy.get('object-src')).toEqual(["'none'"]);
     expect(policy.get('base-uri')).toEqual(["'self'"]);
     expect(policy.get('form-action')).toEqual(["'self'"]);
-    expect(policy.get('font-src')).toEqual(["'self'", 'https://fonts.gstatic.com']);
-    expect(policy.get('style-src')).toEqual([
-      "'self'",
-      "'unsafe-inline'",
-      'https://fonts.googleapis.com',
-    ]);
+    expect(policy.get('font-src')).toEqual(["'self'"]);
+    expect(policy.get('style-src')).toEqual(["'self'", "'unsafe-inline'"]);
     const hosts = [...policy.values()].flat().filter((source) => source.includes('://'));
-    expect(hosts.sort()).toEqual([
-      'https://fonts.googleapis.com',
-      'https://fonts.gstatic.com',
-      'wss://$host',
-    ]);
+    expect(hosts).toEqual(['wss://$host']);
   });
 
   test('nginx does not name its version', () => {
@@ -165,13 +157,11 @@ describe('index.html under the policy', () => {
     for (const attributes of scripts) expect(attributes).toMatch(/\ssrc="\/[^"]*"/);
   });
 
-  test('loads styles and fonts only from the app and the two font hosts', () => {
+  test('loads everything from the app itself, its fonts included', () => {
     const external = [...html.matchAll(/(?:href|src)="(https?:\/\/[^/"]+)/g)].map(
       (found) => found[1],
     );
-    for (const origin of external) {
-      expect(['https://fonts.googleapis.com', 'https://fonts.gstatic.com']).toContain(origin);
-    }
+    expect(external).toEqual([]);
   });
 });
 

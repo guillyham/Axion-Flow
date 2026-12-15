@@ -1,0 +1,12 @@
+/* IBM Plex Sans / Condensed, the Fluxo mockup's fonts, in the weights tokens.css uses. From our own
+   files (owner, 2026-12-15), not Google Fonts: a cold browser opened connections to two more sites
+   before its first page, and Google learned the address of everyone who opened the app. The
+   browser fetches only the alphabets a page shows. Until a font comes, or if it does not, the token
+   stack's system sans-serif stands in. Licence: public/licenses/ibm-plex-fonts.txt. */
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-sans/700.css';
+@import '@fontsource/ibm-plex-sans-condensed/500.css';
+@import '@fontsource/ibm-plex-sans-condensed/600.css';
+@import '@fontsource/ibm-plex-sans-condensed/700.css';

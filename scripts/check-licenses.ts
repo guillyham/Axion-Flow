@@ -13,6 +13,19 @@ const APPROVED = new Set([
   'CC0-1.0',
   'PostgreSQL',
 ]);
+/**
+ * Packages allowed under a licence that is not approved in general, by name. The SIL Open Font
+ * License covers the IBM Plex font files the web app serves itself (owner approved it for these
+ * fonts, 2026-12-15); it asks that its text travel with them (apps/web/public/licenses).
+ */
+const APPROVED_BY_NAME = new Map([
+  ['@fontsource/ibm-plex-sans', 'OFL-1.1'],
+  ['@fontsource/ibm-plex-sans-condensed', 'OFL-1.1'],
+]);
+/** Whether the package may be installed: an approved licence, or its own named exception. */
+export function permitsPackage(name: string, license: string): boolean {
+  return permitsLicense(license) || APPROVED_BY_NAME.get(name) === license;
+}
 export function permitsLicense(expression: string): boolean {
   const tokens = expression.match(/\(|\)|\b(?:AND|OR)\b|[^\s()]+/g) ?? [];
   let position = 0;
@@ -57,8 +70,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const inventory = JSON.parse(input) as Record<string, { name: string; versions: string[] }[]>;
   let refused = 0;
   for (const [license, packages] of Object.entries(inventory)) {
-    if (permitsLicense(license)) continue;
     for (const pkg of packages) {
+      if (permitsPackage(pkg.name, license)) continue;
       console.error(`${pkg.name}@${pkg.versions.join(',')}: ${license}`);
       refused++;
     }
