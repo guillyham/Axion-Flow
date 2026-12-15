@@ -287,6 +287,9 @@
   flex: 1;
 }
 
+/* The body too while it is empty: the editor puts its text in a moment after its toolbar, and the
+   form would shrink and grow back in between. */
+.new-task__description .rich-text__body:empty,
 .new-task__description .rich-text__content {
   min-height: 180px;
   max-height: 320px;

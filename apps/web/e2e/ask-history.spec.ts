@@ -13,6 +13,16 @@ async function askAssistant(page: Page, question: string) {
   await field.press('Enter');
 }
 
+/** Waits until an answer can quote `text`: the worker indexes texts in the background. */
+async function waitUntilQuoted(page: Page, question: string, text: string) {
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(`/api/v1/ask?q=${encodeURIComponent(question)}`);
+      return response.text();
+    })
+    .toContain(text);
+}
+
 test('the assistant lists matching tasks, keeps the topic for a follow-up and expands evidence', async ({
   page,
 }) => {
@@ -41,6 +51,12 @@ test('the assistant lists matching tasks, keeps the topic for a follow-up and ex
     durationSeconds: 1800,
     userId: marcio.id,
   });
+  await waitUntilQuoted(page, 'quais foram as melhorias de nfse?', 'padrão nacional');
+  await waitUntilQuoted(
+    page,
+    'quando foi implementado o login por SSO?',
+    'autentica colaboradores',
+  );
   for (const theme of ['dark', 'light']) {
     expect((await page.request.patch('/api/v1/me/preferences', { data: { theme } })).ok()).toBe(
       true,
