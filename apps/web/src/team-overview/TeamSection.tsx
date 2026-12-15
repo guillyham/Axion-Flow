@@ -1,17 +1,24 @@
 // One team of the Equipes overview, as a list (owner's direction B, docs/design/2026-12-04-equipes):
-// its name, which folds the list away and back, how many people it has, and a summary of who is
-// working and the team's open and delivered tasks; then one row per person (PersonRow.tsx) under
+// a bar with its name, how many people it has, and a summary of who is working and the team's open
+// and delivered tasks; then one row per person (PersonRow.tsx) under
 // column headings in words. Capacidade is the person's running sprints, or else the current week
 // (capacity/PersonCapacityBar.tsx). The people come first; their capacity and tasks fill in as
 // they arrive, placeholders meanwhile (overviewParts.ts).
+//
+// A click anywhere on the bar folds the list away and back, and the page remembers it
+// (foldedTeams.ts). Only the name did before, with a small arrow, and nobody could tell (owner,
+// 2026-12-15).
 import type {
   OverviewPersonCountsResponse,
   PersonCapacity,
   TeamOverviewPeopleResponse,
 } from '@rr/shared';
+import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from '../components/icons.js';
+import { meQuery } from '../queries.js';
+import { isTeamFolded, rememberTeamFolded } from './foldedTeams.js';
 import { pieceFor, piecesFor, type OverviewPart } from './overviewParts.js';
 import { teamSummary } from './overviewRules.js';
 import { PersonRow } from './PersonRow.js';
@@ -33,9 +40,14 @@ export function TeamSection({
   now: Date;
 }) {
   const { t } = useTranslation();
-  const [isOpen, setIsOpen] = useState(true);
+  const viewerId = useQuery(meQuery).data?.id ?? null;
+  const [isOpen, setIsOpen] = useState(() => viewerId === null || !isTeamFolded(viewerId, team.id));
   const listId = useId();
   const peopleCount = t('teams.members', { count: team.people.length });
+  const toggle = () => {
+    if (viewerId !== null) rememberTeamFolded(viewerId, team.id, isOpen);
+    setIsOpen(!isOpen);
+  };
 
   return (
     <section className="team-overview" aria-label={team.name}>
@@ -45,10 +57,13 @@ export function TeamSection({
             type="button"
             className="team-overview__toggle"
             aria-expanded={isOpen}
-            aria-controls={listId}
-            onClick={() => setIsOpen(!isOpen)}
+            aria-controls={isOpen ? listId : undefined}
+            title={t(isOpen ? 'teams.fold' : 'teams.unfold')}
+            onClick={toggle}
           >
-            <ChevronDown />
+            <span className="team-overview__arrow">
+              <ChevronDown size={16} />
+            </span>
             <span className="team-overview__team-name" title={team.name}>
               {team.name}
             </span>

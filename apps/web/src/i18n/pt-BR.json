@@ -2586,6 +2586,8 @@
     "leader": "líder",
     "noTaskInProgress": "Nenhuma tarefa em andamento",
     "folded": "{{people}} · recolhida",
+    "fold": "Recolher a equipe",
+    "unfold": "Mostrar a equipe",
     "columns": {
       "person": "Pessoa",
       "workingOn": "Em andamento",

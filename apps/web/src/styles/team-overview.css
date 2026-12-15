@@ -25,12 +25,30 @@
   margin-top: var(--space-8);
 }
 
-/* The team's name (folds its list), its people count, and the summary at the far right. */
+/* The bar that folds the team's list: the arrow, the name, its people count, and the summary at
+   the far right. The button's own area covers all of it. */
 .team-overview__head {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-6);
-  padding: 0 2px var(--space-4);
+  min-height: 40px;
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-5) var(--space-2) var(--space-3);
+  border-radius: var(--radius-card);
+}
+
+.team-overview__head:has(.team-overview__toggle):hover {
+  background: var(--color-hover);
+}
+
+/* Folded, the bar stands for the whole list, so it takes the list's surface. */
+.team-overview__head:has([aria-expanded='false']) {
+  margin-bottom: 0;
+  background: var(--color-card);
+  box-shadow:
+    inset 0 0 0 1px var(--color-card-edge),
+    var(--shadow-1);
 }
 
 .team-overview__heading {
@@ -56,13 +74,38 @@
   cursor: pointer;
 }
 
-.team-overview__toggle .icon {
+.team-overview__toggle::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+  content: '';
+}
+
+.team-overview__toggle:focus-visible {
+  outline: none;
+}
+
+.team-overview__toggle:focus-visible::after {
+  outline: 2px solid var(--color-focus);
+}
+
+.team-overview__arrow {
+  width: 28px;
+  height: 28px;
   flex: none;
-  color: var(--color-text-muted);
+  border: 1px solid var(--color-control-edge);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.team-overview__arrow .icon {
   transition: transform 0.15s;
 }
 
-.team-overview__toggle[aria-expanded='false'] .icon {
+.team-overview__toggle[aria-expanded='false'] .team-overview__arrow .icon {
   transform: rotate(-90deg);
 }
 
