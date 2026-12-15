@@ -1,4 +1,11 @@
-export { connectionDb, createDb, duplicateEntryKey, isDuplicateEntryError } from './client.js';
+export {
+  connectionDb,
+  createDb,
+  duplicateEntryKey,
+  isDuplicateEntryError,
+  openConnections,
+  SERVICE_IDLE_TIMEOUT_MS,
+} from './client.js';
 export type { Db, PoolClient, Tx } from './client.js';
 export { runMigrations } from './migrate.js';
 export { lastAppliedMigration } from './applied-migration.js';

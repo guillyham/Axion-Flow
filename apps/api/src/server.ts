@@ -10,7 +10,7 @@
 // after that (maintenance/replaced-permission-keys.ts). SIGTERM or SIGINT closes the app and the
 // pool (http/listen.ts).
 import { pathToFileURL } from 'node:url';
-import { createDb } from '@rr/db';
+import { createDb, openConnections, SERVICE_IDLE_TIMEOUT_MS } from '@rr/db';
 import { loadConfig } from '@rr/shared';
 import { buildApp } from './app.js';
 import { listenUntilStopped } from './http/listen.js';
@@ -20,7 +20,10 @@ import { reportReplacedKeys } from './maintenance/replaced-permission-keys.js';
 
 async function main(): Promise<void> {
   const config = loadConfig();
-  const db = createDb(config.databaseUrl);
+  // Connections kept open and opened now: the first page after a quiet moment, or after a
+  // restart, finds them ready (SERVICE_IDLE_TIMEOUT_MS).
+  const db = createDb(config.databaseUrl, { idleTimeoutMs: SERVICE_IDLE_TIMEOUT_MS });
+  await openConnections(db);
   let app;
   try {
     app = await buildApp({ db, config });
