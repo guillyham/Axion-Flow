@@ -76,7 +76,9 @@ the step type's Sigla (**Configurações › Tipos**); a type without one is tag
 stand at that moment, inline images included (archived tags stay behind). Delivering the main task
 again after it was reopened starts a new round of the same steps. A next task created
 by hand before the delivery (**Criar** in Tarefas encadeadas) is not asked for again. On a
-follow-up, a comment can be copied to the main task with its attachments.
+follow-up, a comment can be copied to the main task with its attachments. Tasks imported from
+Runrun.it come without a chain; a command connects the imported reviews of a board's Backlog to
+their main task ([self-hosting.md](self-hosting.md#repairs-after-an-update)).
 
 #### When a board's rule changes
 

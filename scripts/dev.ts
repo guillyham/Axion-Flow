@@ -22,6 +22,9 @@
 // (apps/api/src/maintenance/clean-stored-text.ts), writing the usual events; safe to run again.
 // `pnpm db:fill-rule-descriptions` fills the descriptions board rules left out before 2026-12-10
 // (apps/api/src/maintenance/fill-rule-created-descriptions.ts); a dry run unless `--apply`.
+// `pnpm db:link-imported-chains --board <name or id>` connects the imported reviews in a board's
+// Backlog to their main task's chain (apps/api/src/maintenance/link-imported-chains.ts); a dry run
+// unless `--apply`.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -259,6 +262,7 @@ const apiScripts: Record<string, string> = {
   'db-check': '../../packages/db/src/integrity-check.ts',
   'clean-text': 'src/maintenance/clean-stored-text-cli.ts',
   'fill-rule-descriptions': 'src/maintenance/fill-rule-descriptions-cli.ts',
+  'link-imported-chains': 'src/maintenance/link-imported-chains-cli.ts',
   'search-reindex': 'src/search/reindex-cli.ts',
 };
 

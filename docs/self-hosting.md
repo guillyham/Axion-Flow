@@ -698,6 +698,24 @@ run, then the same command with `--apply`:
   A task whose description is open in someone's editor at that moment is listed as `being_edited`
   and left alone: run the command again later.
 
+- Tasks imported from Runrun.it came without their chain (Tarefas encadeadas), so delivering an
+  imported review offered no test. This connects the imported reviews open in one board's Backlog to
+  their main task, as the first step of its chain, with the steps its board's Tarefas seguintes rule
+  has after the review; a test that exists already in the Backlog becomes its step. Delivering the review then
+  offers the next step as usual. It creates no task, notifies nobody and changes no stage, person,
+  date, title or time. A main task that still has steps of an older rule gets today's, unless someone
+  changed its steps by hand. A step with a limit of hours in the rule counts as planned hours in
+  Capacidade, as in any chain. `--board` takes the board's name or id:
+
+  ```bash
+  docker compose run --rm api node --import tsx src/maintenance/link-imported-chains-cli.ts --board "Sprint 161"
+  docker compose run --rm api node --import tsx src/maintenance/link-imported-chains-cli.ts --board "Sprint 161" --apply
+  ```
+
+  A review is linked only when its main task is certain: the number in its title
+  (`[REVISÃO] 60754 - …`) is a delivered development task on the same board, with the same title.
+  Every other one is listed under "Needs a person" with the reason, and left as it is.
+
 ## When it feels slow
 
 The API keeps a **lag log** (`RR_LAG_LOG_DIR`, the `rr-lag-log` volume): one JSON line for each slow

@@ -417,6 +417,10 @@ export function logSentence(entry: TaskLogEntryResponse, context: LogContext): L
       return context.mainNumber === null
         ? { key: 'followupCreatedNoMain' }
         : { key: 'followupCreated', values: { number: context.mainNumber } };
+    case 'task.chain_linked':
+      return context.mainNumber === null
+        ? { key: 'chainLinkedNoMain' }
+        : { key: 'chainLinked', values: { number: context.mainNumber } };
     case 'task.updated':
       return updated(data, context);
     case 'task.moved':

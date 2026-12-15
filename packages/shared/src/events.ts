@@ -1258,6 +1258,18 @@ export const eventPayloads = {
     items: z.array(chainItem),
   }),
   /**
+   * Entity: a task that existed already, made the task of its main task's chain item `followupId`:
+   * the repair of imported tasks (link-imported-chains.ts), whose import brought no chains. The
+   * chain did not create it, which is what `followup.created` says.
+   */
+  'task.chain_linked': z.strictObject({
+    followupId: id,
+    mainTaskId: id,
+    round: z.number().int().min(1),
+    position: z.number().int().min(0),
+    typeId: id,
+  }),
+  /**
    * Someone turned the main task's Tarefas encadeadas off or on (owner, 2026-12-10). Off, its
    * delivery neither offers nor creates the chain's tasks; the steps stay as they were.
    */

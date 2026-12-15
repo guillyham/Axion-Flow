@@ -102,6 +102,7 @@ const boardItself = (boardId: string): QueryFilters => ({
 /** Events that change other tasks too (their chain panel, links to the task, Criada a partir de). */
 const TASKS_LINKED_EVENTS = new Set([
   'task.chain_set',
+  'task.chain_linked',
   'task.chain_enabled_set',
   'task.chain_round_started',
   'task.cloned',
