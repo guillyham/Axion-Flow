@@ -1,10 +1,9 @@
-// Entregar in the task screen's top row, right before Urgente (owner requests 2026-12-09: first at
-// the end of the stage stepper, then "the finish task can go before" Urgente; 2026-12-15: with its
-// word, as people missed the icon alone). One click moves the
-// task straight to the board's delivery stage; the prototype has no such button.
+// Entregar in the task screen's top row, a check beside play (owner requests 2026-12-09, and
+// 2026-12-15 for this look, from Runrun.it). One click moves the task straight to the board's
+// delivery stage; the prototype has no such button.
 import type { StageResponse, TaskResponse } from '@rr/shared';
 import { useTranslation } from 'react-i18next';
-import { Deliver } from '../components/icons.js';
+import { Check } from '../components/icons.js';
 import { deliveryStage } from './stages.js';
 
 /**
@@ -37,13 +36,13 @@ export function DeliverButton({
     <button
       type="button"
       className="task-top-row__deliver"
+      aria-label={t('stage.deliver')}
       title={title}
       aria-disabled={delivery ? undefined : true}
       disabled={isMoving}
       onClick={() => delivery && onMove(delivery.id)}
     >
-      <Deliver />
-      {t('stage.deliver')}
+      <Check size={20} />
     </button>
   );
 }

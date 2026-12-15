@@ -17,7 +17,7 @@ import type { TaskActions } from './useTaskActions.js';
 // The ⋯ menu's "Abrir em janela" navigates; nothing here follows it.
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 // The timer asks the API for the task's time; this row's other controls are what is tested.
-vi.mock('./TimerPill.js', () => ({ TimerPill: () => null }));
+vi.mock('./PlayButton.js', () => ({ PlayButton: () => null }));
 
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
@@ -128,10 +128,10 @@ it('Entregar moves the task to the board’s first done stage that is not aborte
   expect(onMoveToStage).toHaveBeenCalledWith('Entregue');
 });
 
-it('Entregar sits in the top row right before Urgente', () => {
+it('Entregar leads the top row, and Urgente is the first of its icons', () => {
   showTopRow(taskIn('Trabalhando'), boardWith([WORKING, DELIVERED]));
 
-  expect(deliverButton()!.nextElementSibling).toBe(urgentButton());
+  expect(deliverButton()!.nextElementSibling!.firstElementChild).toBe(urgentButton());
 });
 
 it('on a board without a delivery stage Entregar shows, greyed out, and says why', () => {

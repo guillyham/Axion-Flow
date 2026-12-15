@@ -44,12 +44,10 @@ test('a new task has no time, no tags, no followers and nobody here', async ({ p
   await logIn(page, seed.userA);
   const screen = await openTab(page, await createTask(page, 'Dados pendentes vazios'));
 
-  await expect(screen.getByRole('button', { name: 'Iniciar trabalho nesta tarefa' })).toHaveText(
-    '0:00:00',
-  );
-  const time = screen.getByRole('region', { name: 'Tempo trabalhado' });
+  await expect(screen.getByRole('button', { name: 'Iniciar trabalho nesta tarefa' })).toBeVisible();
+  const time = screen.getByRole('region', { name: 'Tempo nesta tarefa' });
   await expect(time).toContainText('0h00');
-  await expect(time).toContainText('Sem estimativa');
+  await expect(time.locator('.time-worked__estimate')).toHaveText('Estimar');
   await expect(time.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
   await expect(time).not.toContainText('Restam');
   await expect(screen.getByRole('list', { name: 'Tags da tarefa' })).toHaveCount(0);

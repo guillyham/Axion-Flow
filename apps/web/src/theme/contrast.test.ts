@@ -29,6 +29,8 @@ interface Pair {
 const PAIRS: Pair[] = [
   ...TEXT.flatMap((fg) => SURFACES.map((bg) => ({ fg, bg, min: 4.5 }))),
   { fg: 'color-on-primary', bg: 'color-primary', min: 4.5 },
+  // Play, on the task screen.
+  { fg: 'color-on-primary', bg: 'color-link', min: 4.5 },
   { fg: 'color-on-urgent', bg: 'color-urgent', min: 4.5 },
   // The live-status dots in the top bar.
   ...['color-live', 'color-warning', 'color-text-off'].map((fg) => ({

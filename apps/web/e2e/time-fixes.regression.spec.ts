@@ -74,7 +74,7 @@ test('time boxes put the colon in as digits are typed, and read pasted times', a
     estimateMinutes: 30,
   });
   await page.goto(`/tasks/${task.number}`);
-  const time = page.getByRole('region', { name: 'Tempo trabalhado' });
+  const time = page.getByRole('region', { name: 'Tempo nesta tarefa' });
   await time.getByRole('button', { name: 'Alterar a estimativa' }).click();
   const estimate = time.getByRole('textbox', { name: 'Estimativa' });
   await estimate.fill('');
@@ -186,7 +186,7 @@ for (const theme of ['dark', 'light'] as const) {
     });
     await addTime(page, task.number, 510);
     await page.goto(`/tasks/${task.number}`);
-    const time = page.getByRole('region', { name: 'Tempo trabalhado' });
+    const time = page.getByRole('region', { name: 'Tempo nesta tarefa' });
     await expect(time).toContainText('8h30');
     await expect(time).toContainText('Excedeu 3h30');
     await expect(time).not.toContainText('Restam');

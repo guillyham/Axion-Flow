@@ -5,6 +5,7 @@ import {
   estimateStanding,
   parseAdjustment,
   workedPercent,
+  workedStanding,
 } from './timeText.js';
 
 describe('formatWorked', () => {
@@ -16,6 +17,19 @@ describe('formatWorked', () => {
   it('writes a total below zero with one minus sign (Ajustar tempo previews a refused day)', () => {
     expect(formatWorked(-30)).toBe('−0h30');
     expect(formatWorked(-90)).toBe('−1h30');
+  });
+});
+
+describe('workedStanding', () => {
+  it('warns from 80% of the estimate on, and is over only past it', () => {
+    expect(workedStanding(479, 600)).toBe('within');
+    expect(workedStanding(480, 600)).toBe('near');
+    expect(workedStanding(600, 600)).toBe('near');
+    expect(workedStanding(601, 600)).toBe('over');
+  });
+
+  it('never warns without an estimate', () => {
+    expect(workedStanding(600, null)).toBe('within');
   });
 });
 

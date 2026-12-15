@@ -114,7 +114,7 @@ async function type(input: HTMLInputElement, value: string) {
   });
 }
 
-/** Every stage starts on; this switches them all off, last first (a needed one is locked). */
+/** On a first import every stage starts on; this switches them all off, last first (a needed one is locked). */
 async function switchAllOff() {
   const labels = [
     'Imagens das descrições',
@@ -210,6 +210,16 @@ test('what an earlier run imported is not needed again', async () => {
 
   expect(switchFor('Pessoas').checked).toBe(false);
   expect(switchFor('Pessoas').disabled).toBe(false);
+});
+
+test('once tasks were imported, only the stages that bring files start on', async () => {
+  await show(null, { ...nothingImported, imported: { ...nothingImported.imported, tasks: 900 } });
+  await openRunrunit();
+
+  // The others would bring Runrun.it's version over what people changed here since.
+  const on = [...container.querySelectorAll('.imports-stage input[role="switch"]:checked')];
+  const names = on.map((input) => input.closest('label')?.querySelector('.toggle__text'));
+  expect(names.map((name) => name?.textContent)).toEqual(['Anexos', 'Imagens das descrições']);
 });
 
 test('Importar sends the credentials, the chosen stages and the boards named', async () => {

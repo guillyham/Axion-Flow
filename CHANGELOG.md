@@ -12,8 +12,9 @@
   the board automations) load the first time they are used, the shared libraries are a
   long-cached file of their own, and nginx sends gzipped copies made at build time. Opening a
   board on a cold browser downloads about 374 KB of script instead of 845 KB (gzipped).
-- The task screen's details: the timer, Entregar and Urgente are larger and on a row of their own,
-  and the estimate is the large number, with a pencil that changes it, before the time worked.
+- The task screen's details: play and Entregar are filled square buttons at the top, and **Tempo nesta
+  tarefa** under the stage puts the time worked, its bar and the estimate on one line. Pressing a
+  number changes it. The bar turns orange from 80% of the estimate and red past it.
 - A task a "Criar em outro quadro" rule creates takes its source's tags, as chain steps do.
 - The IBM Plex fonts come from the app's own files instead of Google Fonts: a first visit opens no
   connection to another site, and Google no longer learns who opens the app.
@@ -72,5 +73,6 @@
 - Runrun.it import: **Anexos** (the files of tasks and comments) and **Imagens das descrições** (put
   back where they were) are two new stages, in Configurações › Importar and in `--only`, with
   `--dry-run` to count files and space first. Android installers (`.apk`) and files over the upload
-  limits stay out; the run stops before it fills the disk
+  limits stay out; the run stops before it fills the disk. Once tasks were imported, the form opens
+  with only these two on
   ([importing-from-runrunit.md](docs/importing-from-runrunit.md#attachments)).

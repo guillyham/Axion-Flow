@@ -50,7 +50,7 @@ async function newTaskThroughApi(page: Page, title: string, fields: object): Pro
 }
 
 function timeWorked(page: Page): Locator {
-  return page.getByRole('region', { name: 'Tempo trabalhado' });
+  return page.getByRole('region', { name: 'Tempo nesta tarefa' });
 }
 
 test.afterAll(async ({ browser }) => {
@@ -116,7 +116,6 @@ test('an ongoing task made in the form shows a striped “contínua” bar and n
     name: 'Tarefa contínua: sem estimativa para comparar',
   });
   await expect(bar).toHaveAttribute('aria-valuetext', 'contínua');
-  await expect(bar).toContainText('contínua');
   await expect(time).not.toContainText('Restam');
   await time.screenshot({ path: screenshot('ongoing-dark') });
 });
@@ -129,7 +128,7 @@ test('the estimate changes from the task screen, and Contínua there clears it',
   const task = await newTaskThroughApi(page, 'Estimativa na tarefa', { estimateMinutes: 480 });
   await page.goto(`/tasks/${task.number}`);
   const time = timeWorked(page);
-  await expect(time.locator('.time-worked__estimate')).toHaveText('8h');
+  await expect(time.locator('.time-worked__estimate')).toHaveText('8h00');
   await expect(time).toContainText('Restam 8h00');
   await expect(time.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
 
@@ -157,38 +156,51 @@ test('the estimate changes from the task screen, and Contínua there clears it',
   await time.screenshot({ path: screenshot('ongoing-light') });
 });
 
-// Feedback from the people who use it (owner, 2026-12-15): the estimate was hard to find, as the time
-// worked took the most room, and the buttons at the top were small and easy to miss.
+// The look the owner picked (2026-12-15), from Runrun.it: play and Entregar as filled squares, and
+// the time worked, the bar and the estimate on one line right under the stage.
 for (const theme of ['dark', 'light'] as const) {
-  test(`the estimate is the largest number, and play, Entregar and Urgente are large (${theme})`, async ({
+  test(`play and Entregar lead the column, and the time is one line under the stage (${theme})`, async ({
     page,
   }) => {
     await logIn(page, seed.userA);
     await setTheme(page, theme);
-    const task = await newTaskThroughApi(page, `Estimativa em destaque ${theme}`, {
-      estimateMinutes: 60,
+    const task = await newTaskThroughApi(page, `Tempo em uma linha ${theme}`, {
+      estimateMinutes: 600,
     });
     await page.goto(`/tasks/${task.number}`);
     const details = page.getByRole('main').locator('.task-details');
-    const fontSize = (className: string) =>
-      details
-        .locator(className)
-        .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
-
-    expect(await fontSize('.time-worked__estimate')).toBeGreaterThan(
-      1.4 * (await fontSize('.time-worked__worked')),
-    );
-    for (const name of ['Iniciar trabalho nesta tarefa', 'Entregar', 'Urgente']) {
-      const box = await details.getByRole('button', { name, exact: true }).boundingBox();
-      expect(box!.height, name).toBeGreaterThanOrEqual(44);
-      expect(box!.width, name).toBeGreaterThanOrEqual(44);
+    const play = details.getByRole('button', { name: 'Iniciar trabalho nesta tarefa' });
+    const deliver = details.getByRole('button', { name: 'Entregar', exact: true });
+    for (const button of [play, deliver]) {
+      const box = await button.boundingBox();
+      expect(box).toMatchObject({ width: 40, height: 40 });
+      await expect(button).toHaveText('');
     }
-    await expect(details.getByRole('button', { name: 'Entregar', exact: true })).toHaveText(
-      'Entregar',
+
+    const time = timeWorked(page);
+    await expect(time.locator('.time-worked__worked')).toHaveText('0h00');
+    await expect(time.locator('.time-worked__estimate')).toHaveText('10h00');
+    const middles = await time.locator('.time-worked__line > *').evaluateAll((parts) =>
+      parts.map((part) => {
+        const { top, height } = part.getBoundingClientRect();
+        return Math.round(top + height / 2);
+      }),
     );
+    expect(middles).toHaveLength(3);
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(1);
+    const top = async (part: Locator) => (await part.boundingBox())!.y;
+    expect(await top(time)).toBeGreaterThan(await top(details.locator('.stage-stepper')));
+    expect(await top(time)).toBeLessThan(await top(details.locator('.task-summary')));
+
+    // Running, play is green and pauses; no clock ticks beside it (owner's choice).
+    await play.click();
+    const pause = details.getByRole('button', { name: 'Pausar esta tarefa' });
+    await expect(pause).toHaveAttribute('data-running', 'true');
+    await expect(details.locator('.task-top-row')).toHaveText('');
     // Nothing in the column is wider than it, so no button is cut.
     expect(await details.evaluate((column) => column.scrollWidth <= column.clientWidth)).toBe(true);
     await expect.poll(() => lowContrast(page), { message: `contrast, ${theme}` }).toEqual([]);
     await details.screenshot({ path: screenshot(`details-${theme}`) });
+    await pause.click();
   });
 }
