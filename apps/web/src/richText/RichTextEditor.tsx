@@ -154,7 +154,11 @@ export function RichTextEditor({
   }, [editor, boardId]);
 
   useEffect(() => {
-    if (!editor || editor.isFocused || pendingImages.current > 0) return;
+    // Not a destroyed editor: a loading boundary above can hide the editor and show it again, and
+    // its effects then run once more with the editor hiding destroyed, before useEditor makes the
+    // next one (2026-12-15: the new-task form's editor crashed and never showed once the app
+    // loaded its parts on first use; task-actions.spec "Criar a partir desta").
+    if (!editor || editor.isDestroyed || editor.isFocused || pendingImages.current > 0) return;
     if (editorHtml(editor) !== value) editor.commands.setContent(value, { emitUpdate: false });
   }, [editor, value]);
 

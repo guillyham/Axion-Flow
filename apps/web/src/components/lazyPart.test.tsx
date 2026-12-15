@@ -106,3 +106,42 @@ test('offline, the page is not reloaded: the browser would only show its offline
   expect(reload).not.toHaveBeenCalled();
   expect(container.textContent).toBe('failed');
 });
+
+test('a part preloaded before it is drawn shows at once, with no placeholder', async () => {
+  const Ready = lazyPart(() => Promise.resolve({ Ready: () => <p>ready</p> }), 'Ready');
+  await Ready.preload();
+  const seen: string[] = [];
+
+  await act(async () => {
+    root.render(
+      <Suspense fallback={<Fallback seen={seen} />}>
+        <Ready />
+      </Suspense>,
+    );
+  });
+
+  expect(container.textContent).toBe('ready');
+  expect(seen).toEqual([]);
+});
+
+function Fallback({ seen }: { seen: string[] }) {
+  seen.push('placeholder');
+  return <p>placeholder</p>;
+}
+
+test('a part whose file comes at once, as from the cache, draws without React rejecting it', async () => {
+  // The browser's case: the file is cached, so it arrives before React gives up the render, and
+  // React replays the part. A part that skipped `use()` on that replay was thrown away (2026-12-15);
+  // happy-dom does not replay as browsers do, so task-actions.spec "Criar a partir desta" is the
+  // test that showed it, and this one guards the same path here.
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const Quick = lazyPart(() => Promise.resolve({ Quick: () => <p>quick</p> }), 'Quick');
+
+  await show(<Quick />);
+
+  expect(container.textContent).toBe('quick');
+  const reactComplaints = errors.mock.calls.filter((call) =>
+    String(call[0]).includes('did not call use()'),
+  );
+  expect(reactComplaints).toEqual([]);
+});

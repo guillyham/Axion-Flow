@@ -54,6 +54,9 @@ export function lazyPart<Module extends Record<Name, AnyComponent>, Name extends
     loading ??= load().then(
       (module) => {
         loaded = module[name];
+        // Read by React's `use()`: a promise it is told has settled is read at once, with no
+        // moment of placeholder, though React never saw it pending (a part preloaded earlier).
+        Object.assign(loading!, { status: 'fulfilled', value: undefined });
       },
       (error: unknown) => {
         const now = Date.now();
@@ -72,8 +75,11 @@ export function lazyPart<Module extends Record<Name, AnyComponent>, Name extends
   };
 
   function Part(props: ComponentProps<Module[Name]>) {
-    // Until the file has come, `use` hands the wait to the nearest <Suspense>.
-    if (loaded === undefined) use(preload());
+    // On every draw, not only while the file is coming: React replays a part that waited once its
+    // file has come and expects the same `use()` again, or it throws the render away (2026-12-15:
+    // the new-task form's editor never showed; task-actions.spec "Criar a partir desta"). Until
+    // the file has come, `use` hands the wait to the nearest <Suspense>.
+    use(preload());
     return createElement(loaded!, props);
   }
   // A preload that fails says nothing: drawing the part asks again and shows the error.
