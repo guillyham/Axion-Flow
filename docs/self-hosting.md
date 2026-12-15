@@ -703,8 +703,9 @@ run, then the same command with `--apply`:
   their main task, as the first step of its chain, with the steps its board's Tarefas seguintes rule
   has after the review; a test that exists already becomes its step. Delivering the review then
   offers the next step as usual. It creates no task, notifies nobody and changes no stage, person,
-  date, title or time. The steps still to be created count as planned hours in Capacidade, as in any
-  chain. `--board` takes the board's name or id:
+  date, title or time. A main task that still has steps of an older rule gets today's, unless someone
+  changed its steps by hand. A step with a limit of hours in the rule counts as planned hours in
+  Capacidade, as in any chain. `--board` takes the board's name or id:
 
   ```bash
   docker compose run --rm api node --import tsx src/maintenance/link-imported-chains-cli.ts --board "Sprint 161"

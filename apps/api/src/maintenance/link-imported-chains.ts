@@ -8,8 +8,8 @@
 // test that exists already becomes its step too. No task is created, moved, assigned or dated, and
 // no one is notified: a step appears when someone delivers the review and says so, as always.
 //
-// Each link is one command run by the system, with `task.chain_set` on the main task (when it had
-// no steps) and `task.chain_linked` on each task linked. Not `followup.created`: the chain did not
+// Each link is one command run by the system, with `task.chain_set` on the main task (when its
+// steps change) and `task.chain_linked` on each task linked. Not `followup.created`: the chain did not
 // make these tasks, and the history and the description repair (fill-rule-created-descriptions.ts)
 // rely on that event meaning so. Safe to run again: a linked review is no longer looked at.
 import { boards, taskFollowups, tasks, type Db, type Tx } from '@rr/db';
@@ -18,8 +18,9 @@ import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { holdChainRules } from '../commands/board-lock.js';
 import { defineCommand, executeCommand, type Emit } from '../commands/bus.js';
-import { latestRoundOf } from '../commands/chain-pending-steps.js';
-import { chainItemOfEvent, insertChainItems } from '../commands/chain.js';
+import { latestRoundOf, writePendingSteps } from '../commands/chain-pending-steps.js';
+import { isPending } from '../commands/chain-rule-follow.js';
+import { chainItemOfEvent } from '../commands/chain.js';
 import { systemActor } from '../commands/companies.js';
 import {
   matchReview,
@@ -121,7 +122,10 @@ async function writeLink(
   }
 }
 
-/** The ids of the main task's chain items, in order; added first when it has none. */
+/**
+ * The ids of the main task's chain items, in order, once they are the steps of the link: added when
+ * it has none, brought in line when they are of an older rule.
+ */
 async function itemsOfLink(
   tx: Tx,
   emit: Emit,
@@ -129,20 +133,21 @@ async function itemsOfLink(
   link: ChainLink,
   now: Date,
 ): Promise<string[]> {
-  const existing = link.steps.flatMap((step) => step.itemId ?? []);
-  if (existing.length > 0) return existing;
-  const steps = link.steps.map((step) => ({
-    typeId: step.type.id,
-    maxDurationMinutes: step.maxDurationMinutes,
+  const { items } = await latestRoundOf(tx, main.id);
+  const wanted = link.steps.map(({ type, maxDurationMinutes, isOngoing }) => ({
+    typeId: type.id,
+    maxDurationMinutes,
+    isOngoing,
   }));
-  const added = await insertChainItems(tx, main, steps, now, ROUND);
+  if (isPending(items, wanted)) return items.map((item) => item.id);
+  const after = await writePendingSteps(tx, main, ROUND, items, wanted, { firstPosition: 0, now });
   emit({
     type: 'task.chain_set',
     entityType: 'task',
     entityId: main.id,
-    payload: { before: [], after: added.map(chainItemOfEvent) },
+    payload: { before: items.map(chainItemOfEvent), after: after.map(chainItemOfEvent) },
   });
-  return added.map((item) => item.id);
+  return after.map((item) => item.id);
 }
 
 /** The one board with this id or name; a name two boards have needs the id. */

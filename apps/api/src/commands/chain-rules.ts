@@ -41,7 +41,7 @@ export type StoredRule = { triggerTypeId: string; followups: ChainStep[] };
  * (see Locks above).
  */
 export async function chainRuleFor(
-  tx: Db | Tx,
+  tx: Tx,
   boardId: string,
   typeId: string | null,
 ): Promise<ChainStep[] | null> {

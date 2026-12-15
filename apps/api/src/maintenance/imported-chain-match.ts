@@ -17,7 +17,8 @@ import {
   type Tx,
 } from '@rr/db';
 import { and, asc, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
-import { chainRuleFor } from '../commands/chain-rules.js';
+import { chainRulesOfBoard } from '../commands/chain-rule-history.js';
+import { stepsUnderRule, type PendingStep } from '../commands/chain-rule-merge.js';
 import { SOURCE } from '../importer/imported-rows.js';
 import { isSameTitle, readStepTitle, tagMatchesType, titleWords } from './imported-step-title.js';
 
@@ -60,11 +61,11 @@ type TaskFacts = {
 };
 type TypeFacts = Pick<typeof taskTypes.$inferSelect, 'id' | 'name' | 'shortName' | 'workKind'>;
 
-/** A step of the main task's chain; `itemId` is null when the step is still to be added. */
+/** A step the main task's chain should have. */
 export type StepToLink = {
-  itemId: string | null;
   type: TypeFacts;
   maxDurationMinutes: number | null;
+  isOngoing: boolean;
   /** The task that exists for it: the review, or a test already made. */
   task: { id: string; number: number } | null;
 };
@@ -225,21 +226,17 @@ function problemWithMain(
 /** A task's own chain items in order, every round. */
 function chainItemsOf(db: Db | Tx, taskId: string) {
   return db
-    .select({
-      itemId: taskFollowups.id,
-      maxDurationMinutes: taskFollowups.maxDurationMinutes,
-      createdTaskId: taskFollowups.createdTaskId,
-      type: taskFacts.type,
-    })
+    .select()
     .from(taskFollowups)
-    .innerJoin(taskTypes, eq(taskTypes.id, taskFollowups.typeId))
     .where(eq(taskFollowups.taskId, taskId))
     .orderBy(asc(taskFollowups.round), asc(taskFollowups.position));
 }
 
 /**
- * The main task's steps: those it has, when a rule saved while it was open gave it some, else those
- * its board's rule gives its type.
+ * The steps the main task's chain should have: those of its board's rule for its type as it is
+ * now, keeping what somebody planned on the task, as when a rule is saved (chain-rule-follow.ts).
+ * A delivered task missed the saves since, so steps it has may be of an older rule. A task that
+ * keeps steps of its own, or whose board never had a rule for its type, has those it has.
  */
 async function stepsOfMain(
   db: Db | Tx,
@@ -247,26 +244,23 @@ async function stepsOfMain(
 ): Promise<Omit<StepToLink, 'task'>[] | NotLinkedReason> {
   const items = await chainItemsOf(db, main.id);
   if (items.some((item) => item.createdTaskId !== null)) return 'main_has_chain_tasks';
-  if (items.length > 0) {
-    return items.map(({ itemId, type, maxDurationMinutes }) => ({
-      itemId,
-      type,
-      maxDurationMinutes,
-    }));
-  }
-  if (!main.followsBoardChainRule) return 'keeps_own_steps';
-  const rule = await chainRuleFor(db, main.boardId, main.typeId);
-  if (!rule) return 'no_rule';
-  const typeIds = rule.map((step) => step.typeId);
+  const rule =
+    main.followsBoardChainRule && main.typeId !== null
+      ? (await chainRulesOfBoard(db, main.boardId)).get(main.typeId)
+      : undefined;
+  const steps: PendingStep[] = rule ? stepsUnderRule(items, rule) : items;
+  if (steps.length === 0) return main.followsBoardChainRule ? 'no_rule' : 'keeps_own_steps';
+
+  const typeIds = steps.map((step) => step.typeId);
   const types = await db
     .select(taskFacts.type)
     .from(taskTypes)
     .where(inArray(taskTypes.id, typeIds));
   const typeOf = new Map(types.map((type) => [type.id, type]));
-  return rule.map((step) => ({
-    itemId: null,
-    type: typeOf.get(step.typeId)!,
-    maxDurationMinutes: step.maxDurationMinutes,
+  return steps.map(({ typeId, maxDurationMinutes, isOngoing }) => ({
+    type: typeOf.get(typeId)!,
+    maxDurationMinutes,
+    isOngoing,
   }));
 }
 
