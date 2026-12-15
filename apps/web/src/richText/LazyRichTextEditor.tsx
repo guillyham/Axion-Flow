@@ -12,11 +12,16 @@ const RichTextEditorPart = lazyPart(() => import('./RichTextEditor.js'), 'RichTe
 
 type Props = ComponentProps<typeof RichTextEditor>;
 
-/** The editor's box, as big as the editor's, while its code comes. */
+/**
+ * The editor's box, as big as the editor's, while its code comes: its toolbar's room included, or
+ * the form would grow, and jump in the window, when the editor arrives
+ * (new-task-editor-loading.regression.spec.ts).
+ */
 function EditorPlaceholder({ className }: { className?: string }) {
   return (
     <div className={`rich-text ${className ?? ''}`} aria-busy="true">
       <LoadingStatus />
+      <div className="rich-toolbar-space" />
       <div className="rich-text__content">
         <PlaceholderBar width="wide" />
       </div>

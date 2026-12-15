@@ -47,6 +47,18 @@ async function dragEntry(page: Page, dialog: Locator, name: string, target: stri
   await page.mouse.up();
 }
 
+/**
+ * Moves the picked-up row down to the last place, said as `heard`. The row is announced as picked
+ * up a moment before it takes the arrows, so an early one does nothing and is pressed again; one
+ * too many does nothing either, as there is no place further down.
+ */
+async function moveToLastPlace(page: Page, announcement: Locator, heard: string): Promise<void> {
+  await expect(async () => {
+    await page.keyboard.press('ArrowDown');
+    await expect(announcement).toHaveText(heard, { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+}
+
 test('Organizar coluna opens with the column types, reorders by dragging and remembers it', async ({
   page,
 }) => {
@@ -74,8 +86,7 @@ test('Organizar coluna opens with the column types, reorders by dragging and rem
   await dialog.getByRole('button', { name: 'Arrastar Teste' }).focus();
   await page.keyboard.press('Space');
   await expect(announcement).toHaveText('Teste na posição 3 de 4.');
-  await page.keyboard.press('ArrowDown');
-  await expect(announcement).toHaveText('Teste na posição 4 de 4.');
+  await moveToLastPlace(page, announcement, 'Teste na posição 4 de 4.');
   await page.keyboard.press('Space');
   await expect(announcement).toHaveText('Teste solto na posição 4 de 4.');
   await expect(entryNames(dialog)).toHaveText(['Urgente', 'Revisão', 'Implementação Web', 'Teste']);
@@ -111,9 +122,13 @@ test('Esc while a row is picked up puts it back and keeps the dialog open', asyn
 
   const dialog = await openOrganize(page);
   await expect(entryNames(dialog)).toHaveText(['Urgente', 'Implementação Web']);
+  // Each key waits for what a screen reader hears: an Esc before the row is picked up is the
+  // dialog's own, and closes it.
+  const announcement = dialog.getByRole('status');
   await dialog.getByRole('button', { name: 'Arrastar Urgente' }).focus();
   await page.keyboard.press('Space');
-  await page.keyboard.press('ArrowDown');
+  await expect(announcement).toHaveText('Urgente na posição 1 de 2.');
+  await moveToLastPlace(page, announcement, 'Urgente na posição 2 de 2.');
   await page.keyboard.press('Escape');
 
   await expect(dialog).toBeVisible();
