@@ -109,6 +109,7 @@ test('the foundation catalogue has a payload schema for every event type', () =>
       'task.column_rules_bypassed',
       'task.chain_set',
       'task.chain_round_started',
+      'task.chain_linked',
       'task.chain_enabled_set',
       'followup.created',
       'comment.created',

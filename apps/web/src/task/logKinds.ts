@@ -29,6 +29,7 @@ export function logKind(entry: TaskLogEntryResponse): LogKind {
     case 'task.created':
     case 'task.cloned':
     case 'followup.created':
+    case 'task.chain_linked':
     // A board rule created a task from this one, on another board (or could not).
     case 'board_automation.ran':
       return { filter: 'stages', mark: '✦', tone: 'plain' };

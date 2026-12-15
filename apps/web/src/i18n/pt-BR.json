@@ -1054,6 +1054,8 @@
       "clonedFromHidden": "Clonada de uma tarefa que você não vê por {{name}}",
       "followupCreated": "{{name}} criou esta tarefa pela cadeia da #{{number}}",
       "followupCreatedNoMain": "{{name}} criou esta tarefa pela cadeia",
+      "chainLinked": "{{name}} ligou esta tarefa às tarefas encadeadas da #{{number}}",
+      "chainLinkedNoMain": "{{name}} ligou esta tarefa às tarefas encadeadas da tarefa principal",
       "updated": "{{name}} {{changes}}",
       "edited": "{{name}} editou a tarefa",
       "moved": "{{name}} moveu de {{from}} para {{to}}",
