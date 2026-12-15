@@ -24,17 +24,17 @@
 import { AssistantProvider } from './assistant/AssistantProvider.js';
 import { MiniWindowsProvider } from './task-windows/MiniWindowsProvider.js';
 import type { QueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   notFound,
   Outlet,
   redirect,
 } from '@tanstack/react-router';
 import { ApiError } from './api.js';
-import { SetupAccountScreen } from './setup/SetupAccountScreen.js';
 import { BoardSettingsProvider } from './board-settings/BoardSettingsDialog.js';
 import { ShortcutHelpProvider } from './shortcuts/ShortcutHelp.js';
 import { FollowupPromptProvider } from './components/FollowupPrompt.js';
@@ -42,35 +42,60 @@ import { ColumnRulePromptProvider } from './components/ColumnRulePrompt.js';
 import { ReopenPromptProvider } from './components/ReopenPrompt.js';
 import { NoticeProvider } from './components/Notice.js';
 import { ClosesOnOutsideClickProvider } from './components/closesOnOutsideClick.js';
+import { ScreenPlaceholder } from './components/LoadingPlaceholder.js';
 import { ErrorScreen } from './errors/ErrorScreen.js';
-import { EuScreen } from './eu/EuScreen.js';
 import { euSearchFrom } from './eu/euView.js';
 import { euEntrySearch } from './eu/euViewMemory.js';
-import { PersonPage } from './eu/PersonPage.js';
 import { LiveConnectionProvider } from './live/LiveConnection.js';
 import { meQuery } from './queries.js';
-import { BoardScreen } from './routes/board.js';
-import { BoardsScreen } from './routes/boards.js';
-import { LoginScreen } from './routes/login.js';
-import { PasswordChangeScreen } from './routes/password-change.js';
-import { UnknownAddressScreen } from './routes/not-found.js';
 import { listViewFrom, listViewSearch } from './projects/listSearch.js';
-import { ProjectPage, projectPageSearch } from './projects/ProjectPage.js';
-import { ProjectsScreen } from './projects/ProjectsScreen.js';
-import { ClientPage } from './clients/ClientPage.js';
+import { projectPageSearch } from './projects/projectTabs.js';
 import { clientViewFrom, clientViewSearch } from './clients/clientListView.js';
-import { ClientsScreen } from './clients/ClientsScreen.js';
-import { TasksScreen } from './task-table/TasksScreen.js';
 import { tasksViewFrom, tasksViewSearch } from './task-table/taskTableView.js';
-import { TaskPage } from './routes/task.js';
 import { CompanySettingsProvider } from './settings/CompanySettingsDialog.js';
-import { TeamsScreen } from './routes/teams.js';
-import { ReportsScreen } from './reports/ReportsScreen.js';
-import { CustomReportEditorScreen } from './reports/custom/CustomReportEditorScreen.js';
-import { CustomReportFilterScreen } from './reports/custom/CustomReportFilterScreen.js';
-import { ApiWikiScreen } from './api-wiki/ApiWikiScreen.js';
-import { taskWindowSearch } from './task/TaskWindow.js';
+import { taskWindowSearch } from './task/taskAddress.js';
 import { TaskNavigationGuard } from './task/TaskNavigationGuard.js';
+
+// Each screen is a file of its own, fetched the first time it is opened (components/lazyPart.ts),
+// so a first visit downloads the app's frame and the screen it lands on, not every screen. What
+// a route needs before its screen comes (its address's search, its redirects) stays above.
+const LoginScreen = lazyRouteComponent(() => import('./routes/login.js'), 'LoginScreen');
+const PasswordChangeScreen = lazyRouteComponent(
+  () => import('./routes/password-change.js'),
+  'PasswordChangeScreen',
+);
+const SetupAccountScreen = lazyRouteComponent(
+  () => import('./setup/SetupAccountScreen.js'),
+  'SetupAccountScreen',
+);
+const UnknownAddressScreen = lazyRouteComponent(
+  () => import('./routes/not-found.js'),
+  'UnknownAddressScreen',
+);
+const BoardsScreen = lazyRouteComponent(() => import('./routes/boards.js'), 'BoardsScreen');
+const BoardScreen = lazyRouteComponent(() => import('./routes/board.js'), 'BoardScreen');
+const TaskPage = lazyRouteComponent(() => import('./routes/task.js'), 'TaskPage');
+const EuScreen = lazyRouteComponent(() => import('./eu/EuScreen.js'), 'EuScreen');
+const PersonPage = lazyRouteComponent(() => import('./eu/PersonPage.js'), 'PersonPage');
+const TeamsScreen = lazyRouteComponent(() => import('./routes/teams.js'), 'TeamsScreen');
+const ProjectsScreen = lazyRouteComponent(
+  () => import('./projects/ProjectsScreen.js'),
+  'ProjectsScreen',
+);
+const ProjectPage = lazyRouteComponent(() => import('./projects/ProjectPage.js'), 'ProjectPage');
+const TasksScreen = lazyRouteComponent(() => import('./task-table/TasksScreen.js'), 'TasksScreen');
+const ClientsScreen = lazyRouteComponent(
+  () => import('./clients/ClientsScreen.js'),
+  'ClientsScreen',
+);
+const ClientPage = lazyRouteComponent(() => import('./clients/ClientPage.js'), 'ClientPage');
+const ApiWikiScreen = lazyRouteComponent(
+  () => import('./api-wiki/ApiWikiScreen.js'),
+  'ApiWikiScreen',
+);
+// Every Relatórios address comes from one file: whoever opens one report usually opens another.
+const reportScreen = (name: keyof typeof import('./reports/reportRouteScreens.js')) =>
+  lazyRouteComponent(() => import('./reports/reportRouteScreens.js'), name);
 
 export type RouterContext = { queryClient: QueryClient };
 
@@ -178,9 +203,13 @@ const authedRoute = createRoute({
   // default is a bare English "Not Found"): the person is signed in first, and gets the top bar.
   // The router draws it instead of the layout's component, so it brings the same providers: the
   // top bar needs them (the history assistant in its mark, the live connection, the notices).
+  // Its screen loads on first use like the others; the router does not wait for it as it does for
+  // a route's component, so its placeholder is drawn here.
   notFoundComponent: () => (
     <SignedInProviders>
-      <UnknownAddressScreen />
+      <Suspense fallback={<ScreenPlaceholder />}>
+        <UnknownAddressScreen />
+      </Suspense>
     </SignedInProviders>
   ),
 });
@@ -249,7 +278,7 @@ const personRoute = createRoute({
 const reportsRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/relatorios',
-  component: ReportsScreen,
+  component: reportScreen('ReportsListScreen'),
 });
 const apiWikiRoute = createRoute({
   getParentRoute: () => authedRoute,
@@ -259,33 +288,27 @@ const apiWikiRoute = createRoute({
 const timesheetRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/relatorios/planilhas',
-  component: () => <ReportsScreen kind="timesheet" />,
+  component: reportScreen('TimesheetReportScreen'),
 });
 const projectHoursRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/relatorios/horas-por-projeto',
-  component: () => <ReportsScreen kind="hours" />,
+  component: reportScreen('ProjectHoursReportScreen'),
 });
 const newCustomReportRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/relatorios/personalizados/novo',
-  component: () => <CustomReportEditorScreen />,
+  component: reportScreen('NewCustomReportScreen'),
 });
 const customReportRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/relatorios/personalizados/$reportId',
-  component: function CustomReportFilters() {
-    const { reportId } = customReportRoute.useParams();
-    return <CustomReportFilterScreen key={reportId} reportId={reportId} />;
-  },
+  component: reportScreen('CustomReportScreen'),
 });
 const editCustomReportRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/relatorios/personalizados/$reportId/editar',
-  component: function EditCustomReport() {
-    const { reportId } = editCustomReportRoute.useParams();
-    return <CustomReportEditorScreen key={reportId} reportId={reportId} />;
-  },
+  component: reportScreen('EditCustomReportScreen'),
 });
 
 const projectsRoute = createRoute({
@@ -369,6 +392,9 @@ export function createAppRouter(queryClient: QueryClient) {
     defaultPreload: false,
     // A screen that fails to draw shows a friendly message (and is reported), never a blank page.
     defaultErrorComponent: ErrorScreen,
+    // While a screen's file is on its way (components/lazyPart.ts): drawn only if that takes
+    // longer than the router's pendingMs (a second), so a quick load shows no flash.
+    defaultPendingComponent: ScreenPlaceholder,
   });
 }
 

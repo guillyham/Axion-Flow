@@ -31,7 +31,12 @@ export function useAddressText(
 
   useEffect(() => {
     if (text === settled.current) return;
+    // The screen being left stays drawn until the next one has loaded (components/lazyPart.ts):
+    // a text still waiting then would take the person back here, so it is dropped. One already
+    // settled when the field lost focus is not sent a second time.
+    const typedOn = window.location.pathname;
     const timer = window.setTimeout(() => {
+      if (text === settled.current || window.location.pathname !== typedOn) return;
       settled.current = text;
       latestOnSettled.current(text);
     }, SETTLE_DELAY_MS);

@@ -418,7 +418,9 @@ with that release's `initdb`, `postgres` and `pg_ctl`. The backup round trip
 neither has them.
 
 `pnpm test:load` runs the timing tests. Run it after `pnpm test`, not at the same time, or the
-timings mean nothing.
+timings mean nothing. It also builds the web app as production does and checks that what a
+board's first visit downloads stays within its budget
+(`apps/web/src/first-load.load.regression.test.ts`).
 
 `pnpm e2e` in `apps/web` runs the Playwright tests against their own server and database. On
 Windows they use the Edge you already have; elsewhere, install Playwright's Chromium first with

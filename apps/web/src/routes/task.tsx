@@ -14,13 +14,7 @@ import { waitingTabs } from '../task/sharedTabs.js';
 import { TaskScreen } from '../task/TaskScreen.js';
 import { NotFoundScreen } from './not-found.js';
 import { useMiniWindows } from '../task-windows/miniWindowsContext.js';
-
-/** The task number in the URL, or `null` when it is not a positive whole number. */
-export function parseTaskNumber(raw: string): number | null {
-  if (!/^\d+$/.test(raw)) return null;
-  const n = Number(raw);
-  return Number.isSafeInteger(n) && n > 0 ? n : null;
-}
+import { parseTaskNumber } from '../task/taskAddress.js';
 
 export function TaskPage() {
   const { number: raw } = useParams({ from: '/authed/tasks/$number' });

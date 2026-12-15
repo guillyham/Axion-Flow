@@ -18,19 +18,34 @@
 // The tabs stay mounted, so a change typed in one survives a look at another. Closing with
 // unsaved Geral or rule changes asks first.
 import { useQuery } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, useId, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  Suspense,
+  useCallback,
+  useContext,
+  useId,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BoardDetailResponse } from '@rr/shared';
 import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { ApiError } from '../api.js';
-import { AutomationsPanel } from '../automations/AutomationsPanel.js';
 import { DiscardRulesDialog } from '../automations/DiscardRulesDialog.js';
 import { Close } from '../components/icons.js';
+import { lazyPart } from '../components/lazyPart.js';
 import { TabList } from '../components/TabList.js';
 import { useModal } from '../components/useModal.js';
 import { boardQuery } from '../queries.js';
 import { boardSettingsTabs, firstTab, type BoardSettingsTab } from './boardSettingsRules.js';
-import { GeneralPanel } from './GeneralPanel.js';
+
+// The two tabs load the first time the dialog opens (components/lazyPart.ts): Automações is the
+// biggest editor in the app, and both are for the few who set boards up.
+const GeneralPanel = lazyPart(() => import('./GeneralPanel.js'), 'GeneralPanel');
+const AutomationsPanel = lazyPart(
+  () => import('../automations/AutomationsPanel.js'),
+  'AutomationsPanel',
+);
 
 type OpenBoardSettings = (boardId: string, tab: BoardSettingsTab) => void;
 
@@ -186,7 +201,7 @@ function SettingsTabs({
       className="board-settings__panel"
       hidden={tab !== which}
     >
-      {content}
+      <Suspense fallback={<LoadingPlaceholder />}>{content}</Suspense>
     </div>
   );
 

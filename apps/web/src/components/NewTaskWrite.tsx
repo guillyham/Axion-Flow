@@ -4,7 +4,7 @@
 // pasted; and the files.
 import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RichTextEditor } from '../richText/RichTextEditor.js';
+import { LazyRichTextEditor } from '../richText/LazyRichTextEditor.js';
 import type { InlineImageSource } from '../richText/InlineImageNode.js';
 import { Flag } from './icons.js';
 import { NewTaskAttachments } from './NewTaskAttachments.js';
@@ -57,7 +57,7 @@ export function NewTaskWrite({
         </button>
       </div>
       <NewTaskChips form={form} onChange={onChange} />
-      <RichTextEditor
+      <LazyRichTextEditor
         className="new-task__description"
         label={t('newTask.description')}
         placeholder={t('newTask.descriptionPlaceholder')}

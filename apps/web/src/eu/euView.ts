@@ -5,7 +5,7 @@
 // the defaults is written (lists/listView.ts); `task` is the window open over the screen.
 import { searchOfView, viewFromSearch, type ListViewSpec } from '../lists/listView.js';
 import type { SortDirection } from '../lists/SortableHeader.js';
-import { taskWindowSearch, type TaskWindowSearch } from '../task/TaskWindow.js';
+import { taskWindowSearch, type TaskWindowSearch } from '../task/taskAddress.js';
 import type { EuTab } from './EuTabs.js';
 import type { Situation, SortOrder } from './myTasks.js';
 

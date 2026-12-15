@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
 
-// `pnpm --filter @rr/web test`: unit tests only. They need no database, so the root config's
+// `pnpm --filter @rr/web test`: unit tests only, without the load tests. They need no database, so the root config's
 // PostgreSQL globalSetup is not used here.
 export default defineConfig({
   test: {
@@ -12,5 +12,7 @@ export default defineConfig({
     pool: 'threads',
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
+    // Load tests run on their own, with `pnpm test:load` from the root (LOAD_TESTS there).
+    exclude: ['src/**/*.load.*.test.{ts,tsx}', '**/node_modules/**'],
   },
 });

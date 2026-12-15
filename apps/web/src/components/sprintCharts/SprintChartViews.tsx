@@ -28,12 +28,13 @@ import {
   cycleRows,
   flowBands,
   flowRows,
+  CHART_HEIGHT,
   type ChartUnit,
+  type SprintChart,
 } from './chartRows.js';
 
 type ChartProps = { charts: BoardChartsResponse; unit: ChartUnit };
 
-export const CHART_HEIGHT = 190;
 const AXIS_TICK = { fill: 'var(--color-chart-axis)', fontSize: 11 };
 const LEGEND_STYLE = { fontSize: 12 };
 const GRID = <CartesianGrid stroke="var(--color-chart-grid)" vertical={false} />;
@@ -288,4 +289,23 @@ export function CycleTimeChart({ charts }: { charts: BoardChartsResponse }) {
       </ScatterChart>
     </ResponsiveContainer>
   );
+}
+
+/**
+ * One chart by its name. The dialog (SprintChartsDialog.tsx) loads this file, and Recharts with
+ * it, only when someone opens the charts: Recharts is a fifth of the app's size.
+ */
+export function SprintChartBody({ chart, charts, unit }: ChartProps & { chart: SprintChart }) {
+  switch (chart) {
+    case 'burndown':
+      return <BurndownChart charts={charts} unit={unit} />;
+    case 'burnup':
+      return <BurnupChart charts={charts} unit={unit} />;
+    case 'scopeChurn':
+      return <ScopeChurnChart charts={charts} unit={unit} />;
+    case 'cumulativeFlow':
+      return <CumulativeFlowChart charts={charts} unit={unit} />;
+    case 'cycleTime':
+      return <CycleTimeChart charts={charts} />;
+  }
 }

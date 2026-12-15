@@ -120,3 +120,15 @@ export function LoadingPlaceholder({ rows = 3 }: { rows?: number }) {
     </div>
   );
 }
+
+/**
+ * A whole screen still coming, before even its code is here (components/lazyPart.ts): what the
+ * router draws when a screen's file takes a while to arrive, as on a slow first visit.
+ */
+export function ScreenPlaceholder() {
+  return (
+    <div className="screen-placeholder">
+      <LoadingPlaceholder rows={PLACEHOLDER_ROWS} />
+    </div>
+  );
+}

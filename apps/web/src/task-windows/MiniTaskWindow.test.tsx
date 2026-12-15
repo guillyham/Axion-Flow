@@ -18,8 +18,8 @@ vi.mock('@tanstack/react-router', () => ({
 // The task screen itself is tested on its own; here it is a stand-in with a field and a dialog.
 const taskScreenRenders = vi.fn();
 
-vi.mock('../task/TaskScreen.js', () => ({
-  TaskScreen: ({ onDeleted }: { onDeleted: () => void }) => (
+vi.mock('../task/LazyTaskScreen.js', () => ({
+  LazyTaskScreen: ({ onDeleted }: { onDeleted: () => void }) => (
     <div ref={() => taskScreenRenders()}>
       <button type="button" onClick={onDeleted}>
         Apagar

@@ -252,11 +252,14 @@ tasks.example.com {
 `web` sends the other security headers itself (Content-Security-Policy, `X-Frame-Options`,
 `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`), throttles sign-in attempts
 per address, and never names its version. It takes the client's address from the proxy's
-`X-Forwarded-For` only when the proxy connects from loopback or a private network.
+`X-Forwarded-For` only when the proxy connects from loopback or a private network. It also sends
+the app's files under `/assets/` gzipped, from copies made when the image is built, with a
+year-long cache; the proxy passes them on as they are (Caddy does, with nothing more to set).
 
 Another proxy (nginx, a load balancer) must pass WebSocket upgrades on `/api/v1/live`, keep the
 `Host` header, set `X-Forwarded-For` to the client's address, send `Strict-Transport-Security`,
-and allow request bodies of at least **26 MB** on attachment uploads.
+allow request bodies of at least **26 MB** on attachment uploads, and leave the `Content-Encoding`
+and `Cache-Control` of `/assets/` as `web` sends them.
 
 nginx's port is plain HTTP, so Compose publishes it on `127.0.0.1` only (`WEB_BIND_ADDRESS`): the
 proxy on the same machine reaches it, nothing else does. Docker publishes ports past `ufw`, so

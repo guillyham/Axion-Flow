@@ -19,23 +19,7 @@ import { ProjectFiles } from './ProjectFiles.js';
 import { ProjectSettings } from './ProjectSettings.js';
 import { ProjectStatistics } from './ProjectStatistics.js';
 import { ProjectTasks } from './ProjectTasks.js';
-
-export const PROJECT_TABS = ['settings', 'description', 'statistics', 'tasks', 'files'] as const;
-export type ProjectTab = (typeof PROJECT_TABS)[number];
-
-/**
- * The tabs this person gets. Configurações only with the switch that lets them change projects;
- * the server checks the same switch on every change it makes.
- */
-export function projectTabsFor(mayManage: boolean): readonly ProjectTab[] {
-  return mayManage ? PROJECT_TABS : PROJECT_TABS.filter((part) => part !== 'settings');
-}
-
-/** The tab an address asks for; Estatísticas when it names none (or one that does not exist). */
-export function projectPageSearch(search: Record<string, unknown>): { tab?: ProjectTab } {
-  const tab = PROJECT_TABS.find((candidate) => candidate === search.tab);
-  return tab === undefined || tab === 'statistics' ? {} : { tab };
-}
+import { projectPageSearch, projectTabsFor, type ProjectTab } from './projectTabs.js';
 
 const ARROW_STEPS: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1 };
 

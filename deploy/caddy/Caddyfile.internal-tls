@@ -10,5 +10,8 @@
 
 https://{$RR_SITE_ADDRESS} {
 	tls internal
+	# The build files' year-long cache and their gzipped copies come from nginx (apps/web/nginx.conf)
+	# and pass through unchanged; an `encode` here would leave them so too, as they already carry
+	# Content-Encoding. Caddy's standard build has no Brotli to add for them.
 	reverse_proxy web:8080
 }

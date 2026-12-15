@@ -15,6 +15,9 @@ export const SPRINT_CHARTS = [
 ] as const;
 export type SprintChart = (typeof SPRINT_CHARTS)[number];
 
+/** How tall each chart is drawn, in pixels; its placeholder while it comes is as tall. */
+export const CHART_HEIGHT = 190;
+
 function roundToTenth(value: number): number {
   return Math.round(value * 10) / 10;
 }

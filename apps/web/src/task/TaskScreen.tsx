@@ -8,7 +8,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LoadingPlaceholder, PlaceholderText } from '../components/LoadingPlaceholder.js';
 import { ApiError, type Me } from '../api.js';
 import { NotFound } from '../errors/NotFound.js';
 import { closeTaskTab, usePreferences } from '../preferences.js';
@@ -26,6 +25,7 @@ import { useDeliveryCheck } from './useDeliveryCheck.js';
 import { useStageMove } from './useStageMove.js';
 import { useTaskActions, type TaskActions } from './useTaskActions.js';
 import { TaskEditConflict } from './TaskEditConflict.js';
+import { TaskScreenPlaceholder } from './TaskScreenPlaceholder.js';
 import { shortDate } from '../time/dateText.js';
 
 export function TaskScreen({
@@ -53,17 +53,7 @@ export function TaskScreen({
   // Once it shows, never before: a task that fails to load was not opened.
   useRecordTaskOpened(task.isSuccess && recordsOpening ? number : null);
 
-  if (task.isPending) {
-    // The task's title and parts, in placeholders while it comes.
-    return (
-      <div className="task-screen__state">
-        <h1 className="page-title">
-          <PlaceholderText width="wide" />
-        </h1>
-        <LoadingPlaceholder rows={6} />
-      </div>
-    );
-  }
+  if (task.isPending) return <TaskScreenPlaceholder />;
   // In a task window (the task tab draws its own screen, routes/task.tsx): the same panel as
   // every not-found screen, without the ways on, as the window has its own close.
   if (task.error instanceof ApiError && task.error.status === 404) {

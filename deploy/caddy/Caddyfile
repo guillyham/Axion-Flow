@@ -5,6 +5,9 @@
 	# Browsers use HTTPS only for this address from now on (one year). Add includeSubDomains only
 	# when every subdomain of this name serves HTTPS.
 	header Strict-Transport-Security "max-age=31536000"
+	# The build files' year-long cache and their gzipped copies come from nginx (apps/web/nginx.conf)
+	# and pass through unchanged; an `encode` here would leave them so too, as they already carry
+	# Content-Encoding. Caddy's standard build has no Brotli to add for them.
 	# nginx in the web container: the app and its API, WebSocket upgrades included.
 	reverse_proxy web:8080
 }
