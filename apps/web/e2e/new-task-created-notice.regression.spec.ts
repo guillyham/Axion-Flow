@@ -6,6 +6,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pickIn } from './support/pickers.js';
 import { logIn, people, postJson, seed } from './support/session.js';
+import { openTeam } from './support/teams.js';
 
 const TEAM = 'Avisos de criação e2e';
 
@@ -89,10 +90,9 @@ test('Salvar from Equipes’ + says the task was created', async ({ page }) => {
   // Equipes' + puts the task on the board last opened.
   await page.goto(`/boards/${seed.boardId}`);
   await page.goto('/equipes');
-  await page
-    .getByRole('region', { name: TEAM })
-    .getByRole('button', { name: `Nova tarefa para ${seed.userB.name}` })
-    .click();
+  const section = page.getByRole('region', { name: TEAM });
+  await openTeam(section);
+  await section.getByRole('button', { name: `Nova tarefa para ${seed.userB.name}` }).click();
 
   const number = await saveNewTask(page, newTaskForm(page), 'Aviso das equipes e2e');
 

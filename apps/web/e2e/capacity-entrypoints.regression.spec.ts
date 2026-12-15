@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { createPerson, logIn, postJson, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
+import { openTeam } from './support/teams.js';
 
 test('the company holiday action leaves room for the settings close button', async ({ page }) => {
   await logIn(page, seed.userA);
@@ -73,6 +74,7 @@ test('Equipes can open capacity even when the person has no current sprint', asy
   await postJson(page, `/api/v1/teams/${team.id}/members`, { userId: person.id });
   await page.goto('/equipes');
   const section = page.getByRole('region', { name: 'Capacity empty state', exact: true });
+  await openTeam(section);
   const row = section.getByRole('row').filter({ hasText: person.name });
   const capacity = row.getByRole('button', { name: /^Capacidade de / });
   await expect(row.locator('.capacity-bar__text')).toContainText(/livres/);

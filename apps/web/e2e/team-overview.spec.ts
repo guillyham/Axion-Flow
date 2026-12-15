@@ -17,6 +17,7 @@ import {
   postTask,
   seed,
 } from './support/session.js';
+import { openTeam } from './support/teams.js';
 
 const TEAM = 'Desenvolvimento Mobile e2e';
 /** In the team with nothing in progress anywhere: Ana works on other specs' tasks too. */
@@ -115,7 +116,7 @@ async function openEquipes(page: Page, user = seed.userA): Promise<Locator> {
   await logIn(page, user);
   await page.goto('/equipes');
   const section = page.getByRole('region', { name: TEAM });
-  await expect(section).toBeVisible();
+  await openTeam(section);
   return section;
 }
 
@@ -223,6 +224,7 @@ test("the counts come without their tasks, and a count's tasks are asked for on 
     if (isAssignedList(request.url())) asked.push(request.url());
   });
   const section = page.getByRole('region', { name: TEAM });
+  await openTeam(section);
   const count = countButton(personRow(section, WORKER.name), `Tarefas com ${WORKER.name}`);
   const hovered = page.waitForRequest((request) => isAssignedList(request.url()));
   await count.hover();
@@ -295,6 +297,19 @@ test('the team name folds its list away and back', async ({ page }) => {
   await expect(toggle).toContainText('recolhida');
   await toggle.click();
   await expect(section.getByRole('table')).toBeVisible();
+});
+
+// Owner, 2026-12-15: folded is the default, not only possible.
+test('every team starts folded', async ({ page }) => {
+  await logIn(page, seed.userA);
+  await page.goto('/equipes');
+
+  const toggles = page.locator('.team-overview__toggle');
+  await expect(page.getByRole('region', { name: TEAM })).toContainText('em andamento');
+  await expect(page.locator(".team-overview__toggle[aria-expanded='false']")).toHaveCount(
+    await toggles.count(),
+  );
+  await expect(page.locator('.team-overview__table')).toHaveCount(0);
 });
 
 test('a click anywhere on the team’s bar folds it, and the page remembers it', async ({ page }) => {

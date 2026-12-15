@@ -1,6 +1,7 @@
 // Opening a teammate from Equipes uses that person's tasks and the viewer's access rules.
 import { expect, test, type Page } from '@playwright/test';
 import { logIn, people, postJson, postTask, seed } from './support/session.js';
+import { openTeam } from './support/teams.js';
 
 async function setup(page: Page) {
   await logIn(page, seed.userA);
@@ -47,6 +48,7 @@ test('a teammate name opens their profile, filtered by viewer access on every ta
   await logIn(other, seed.userB);
   await other.goto('/equipes');
   const team = other.getByRole('region', { name: data.teamName, exact: true });
+  await openTeam(team);
   await team.getByRole('link', { name: data.ana.name, exact: true }).click();
   await expect(other).toHaveURL(new RegExp(`/pessoas/${data.ana.id}$`));
   await expect(other.getByRole('heading', { level: 1, name: data.ana.name })).toBeVisible();
@@ -81,10 +83,9 @@ test('a teammate name opens their profile, filtered by viewer access on every ta
 test('own name leads to Eu and an inaccessible person shows not found', async ({ page }) => {
   const data = await setup(page);
   await page.goto('/equipes');
-  await page
-    .getByRole('region', { name: data.teamName, exact: true })
-    .getByRole('link', { name: data.ana.name, exact: true })
-    .click();
+  const team = page.getByRole('region', { name: data.teamName, exact: true });
+  await openTeam(team);
+  await team.getByRole('link', { name: data.ana.name, exact: true }).click();
   await expect(page).toHaveURL('/eu');
   await page.goto('/pessoas/00000000-0000-4000-8000-000000000000');
   await expect(page.getByRole('heading', { name: 'Pessoa não encontrada' })).toBeVisible();

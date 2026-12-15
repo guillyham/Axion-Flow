@@ -9,7 +9,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import '../i18n/index.js';
-import { isTeamFolded } from './foldedTeams.js';
+import { isTeamOpen, rememberTeamOpen } from './openTeams.js';
 import { TeamSection } from './TeamSection.js';
 
 // The links and avatars need no router or people list to be checked here.
@@ -73,6 +73,12 @@ const team: TeamOverviewResponse['teams'][number] = {
   ],
 };
 
+/** The team as someone who opened it before finds it. */
+function showOpen(assignReach: 'own' | 'all' = 'all') {
+  rememberTeamOpen('rafael', 'team', true);
+  show(assignReach);
+}
+
 function show(assignReach: 'own' | 'all' = 'all') {
   container = document.createElement('div');
   document.body.append(container);
@@ -123,7 +129,7 @@ function rowOf(name: string): HTMLElement {
 }
 
 test('the columns are named in words, with no RR, Seguindo or Abertas para outros', () => {
-  show();
+  showOpen();
 
   const headings = [...container.querySelectorAll('thead th')].map((cell) => cell.textContent);
   expect(headings.slice(0, 5)).toEqual([
@@ -137,7 +143,7 @@ test('the columns are named in words, with no RR, Seguindo or Abertas para outro
 });
 
 test('the leader has "líder" under the name, not a badge with a star', () => {
-  show();
+  showOpen();
 
   const ana = rowOf('Ana Lima');
   expect(ana.querySelector('.team-overview__leader')?.textContent).toBe('líder');
@@ -145,7 +151,7 @@ test('the leader has "líder" under the name, not a badge with a star', () => {
 });
 
 test('a task in progress shows where it is and since when; nobody working says so', () => {
-  show();
+  showOpen();
 
   const ana = rowOf('Ana Lima');
   expect(ana.textContent).toContain('#64173');
@@ -158,7 +164,7 @@ test('a task in progress shows where it is and since when; nobody working says s
 });
 
 test('Abertas shows the late and urgent counts beside the number', () => {
-  show();
+  showOpen();
 
   const ana = rowOf('Ana Lima');
   expect(ana.textContent).toContain('2 atrasadas');
@@ -166,13 +172,13 @@ test('Abertas shows the late and urgent counts beside the number', () => {
 });
 
 test('+ Tarefa is only for whom the person may assign there', () => {
-  show('own');
+  showOpen('own');
   expect(rowOf('Rafael Moura').querySelector('.team-overview__add-button')).not.toBeNull();
   expect(rowOf('Ana Lima').querySelector('.team-overview__add-button')).toBeNull();
 });
 
 test('+ Tarefa is named for the person', () => {
-  show();
+  showOpen();
 
   const button = rowOf('Rafael Moura').querySelector(
     'button[aria-label="Nova tarefa para Rafael Moura"]',
@@ -181,21 +187,32 @@ test('+ Tarefa is named for the person', () => {
 });
 
 test('the team line sums who is working, the open tasks and the deliveries', () => {
-  show();
+  showOpen();
 
   const summary = container.querySelector('.team-overview__summary')?.textContent;
   expect(summary).toBe('1 com tarefa em andamento11 abertas5 entregues em 7 dias');
 });
 
-test('a team folded away is still folded the next time, for that person only', () => {
+// Owner, 2026-12-15: "its meant to be on by default". The page opened with every list unfolded.
+test('a team starts folded, its summary still on the bar', () => {
+  show();
+
+  expect(container.querySelector('table')).toBeNull();
+  expect(container.querySelector('.team-overview__toggle')?.getAttribute('aria-expanded')).toBe(
+    'false',
+  );
+  expect(container.querySelector('.team-overview__summary')?.textContent).toContain('11 abertas');
+});
+
+test('a team someone opened is still open the next time, for that person only', () => {
   show();
   act(() => container.querySelector<HTMLButtonElement>('.team-overview__toggle')!.click());
-  expect(container.querySelector('table')).toBeNull();
+  expect(container.querySelector('table')).not.toBeNull();
   act(() => root?.unmount());
   container.remove();
 
   show();
-  expect(container.querySelector('table')).toBeNull();
-  expect(isTeamFolded('rafael', 'team')).toBe(true);
-  expect(isTeamFolded('ana', 'team')).toBe(false);
+  expect(container.querySelector('table')).not.toBeNull();
+  expect(isTeamOpen('rafael', 'team')).toBe(true);
+  expect(isTeamOpen('ana', 'team')).toBe(false);
 });

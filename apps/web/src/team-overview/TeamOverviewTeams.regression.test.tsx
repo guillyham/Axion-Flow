@@ -14,6 +14,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import '../i18n/index.js';
+import { rememberTeamOpen } from './openTeams.js';
 import { TeamOverviewTeams } from './TeamOverviewTeams.js';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -44,6 +45,7 @@ beforeAll(() => {
 afterEach(() => {
   act(() => root?.unmount());
   container.remove();
+  localStorage.clear();
 });
 
 const people: TeamOverviewPeopleResponse = {
@@ -112,6 +114,7 @@ test('the teams and their people show while the capacity and the tasks are still
   answers.people = Promise.resolve(people);
   answers.capacity = later<TeamOverviewCapacityResponse>().promise;
   answers.tasks = later<TeamOverviewTasksResponse>().promise;
+  rememberTeamOpen('ana', 'team', true);
 
   await show();
 
@@ -134,6 +137,7 @@ test('each part fills in as it arrives', async () => {
   answers.people = Promise.resolve(people);
   answers.capacity = later<TeamOverviewCapacityResponse>().promise;
   answers.tasks = tasks.promise;
+  rememberTeamOpen('ana', 'team', true);
   await show();
 
   await act(async () => tasks.settle({ people: [tasksOf('ana', 8), tasksOf('rafael', 3)] }));
@@ -157,7 +161,8 @@ test('before the people arrive, the page already shows where the teams will be',
   await show();
 
   expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
-  expect(container.querySelectorAll('thead th').length).toBeGreaterThan(0);
+  // Bars only: teams start folded, so a list here would vanish when they arrive.
+  expect(container.querySelector('table')).toBeNull();
   expect(placeholdersIn(container)).toBeGreaterThan(0);
   expect(container.querySelector('[role="status"]')?.textContent).toBe('Carregando…');
 });

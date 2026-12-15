@@ -7,6 +7,7 @@ import { moveToTopOfColumn } from './support/board.js';
 import { pickIn } from './support/pickers.js';
 import { logIn, people, postJson, postTask, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
+import { openEquipesUnfolded } from './support/teams.js';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -355,7 +356,7 @@ test('at 450×670 a team on Equipes scrolls its wide table inside its frame, nev
   });
   await postJson(page, `/api/v1/teams/${team.id}/members`, { userId: ana.id });
 
-  await page.goto('/equipes');
+  await openEquipesUnfolded(page);
   await expect(page.locator('.team-overview__table').first()).toBeVisible();
 
   expect(await pageWidth(page)).toBeLessThanOrEqual(OWNER_WINDOW.width);

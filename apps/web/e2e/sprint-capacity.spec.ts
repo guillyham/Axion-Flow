@@ -13,6 +13,7 @@ import {
 } from './support/session.js';
 import type { BoardCapacityResponse } from '@rr/shared';
 import { openCompanySettings } from './support/settings.js';
+import { openTeam } from './support/teams.js';
 
 test('team types are editable in settings and over-allocation only warns in assignment pickers', async ({
   page,
@@ -201,6 +202,7 @@ for (const theme of ['dark', 'light'] as const)
         name: `Capacity people ${theme}`,
         exact: true,
       });
+      await openTeam(section);
       await section.getByRole('button', { name: /^Capacidade de Capacity member/ }).click();
       const personPanel = overview.getByRole('dialog', { name: 'Capacidade', exact: true });
       const sprint = personPanel.getByRole('region', { name: board.name, exact: true });

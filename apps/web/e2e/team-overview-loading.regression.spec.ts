@@ -8,6 +8,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
 import { createPerson, logIn, postJson, seed } from './support/session.js';
+import { openTeam } from './support/teams.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/team-overview-loading/${name}.png`, import.meta.url));
@@ -56,6 +57,7 @@ for (const theme of ['dark', 'light'] as const)
     await expect(page.getByRole('heading', { level: 1, name: 'Equipes' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Gerenciar equipes' })).toBeVisible();
     const section = page.getByRole('region', { name: `Carregamento ${stamp}`, exact: true });
+    await openTeam(section);
     await expect(section.getByRole('columnheader', { name: 'Capacidade' })).toBeVisible();
     for (const person of people) {
       const row = section.getByRole('row').filter({ hasText: person.name });
@@ -86,7 +88,7 @@ for (const theme of ['dark', 'light'] as const)
 test('the placeholders stand still for whoever asked for less motion', async ({ page }) => {
   await logIn(page, seed.userA);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // Before the people arrive, placeholder lists stand where the teams will be.
+  // Before the people arrive, placeholder bars stand where the teams will be.
   await holdBack(page, '/teams/overview/people');
 
   await page.goto('/equipes');

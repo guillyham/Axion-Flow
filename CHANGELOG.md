@@ -15,8 +15,8 @@
 - A tab left open across an update opens its next screen again, with no error shown first.
 - **Erros**: a lost connection is one row, not one per call it took down, and the same error is the same
   row after an update, so one marked as resolved only comes back if it happens again.
-- **Equipes**: a click anywhere on a team's bar folds its list away and back, with a clear arrow, and
-  the page remembers which teams are folded.
+- **Equipes**: every team starts folded, only its bar with the summary. A click anywhere on the bar
+  opens its list and folds it again, with a clear arrow, and the page remembers which are open.
 - The task screen's details: play and Entregar are filled square buttons at the top, and **Tempo nesta
   tarefa** under the stage puts the time worked, its bar and the estimate on one line. Pressing a
   number changes it. The bar turns orange from 80% of the estimate and red past it.

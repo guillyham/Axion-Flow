@@ -5,9 +5,8 @@
 // (capacity/PersonCapacityBar.tsx). The people come first; their capacity and tasks fill in as
 // they arrive, placeholders meanwhile (overviewParts.ts).
 //
-// A click anywhere on the bar folds the list away and back, and the page remembers it
-// (foldedTeams.ts). Only the name did before, with a small arrow, and nobody could tell (owner,
-// 2026-12-15).
+// A team starts folded, only its bar; a click anywhere on the bar opens the list and folds it
+// again, and the page remembers which are open (openTeams.ts; owner, 2026-12-15).
 import type {
   OverviewPersonCountsResponse,
   PersonCapacity,
@@ -18,7 +17,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from '../components/icons.js';
 import { meQuery } from '../queries.js';
-import { isTeamFolded, rememberTeamFolded } from './foldedTeams.js';
+import { isTeamOpen, rememberTeamOpen } from './openTeams.js';
 import { pieceFor, piecesFor, type OverviewPart } from './overviewParts.js';
 import { teamSummary } from './overviewRules.js';
 import { PersonRow } from './PersonRow.js';
@@ -41,11 +40,11 @@ export function TeamSection({
 }) {
   const { t } = useTranslation();
   const viewerId = useQuery(meQuery).data?.id ?? null;
-  const [isOpen, setIsOpen] = useState(() => viewerId === null || !isTeamFolded(viewerId, team.id));
+  const [isOpen, setIsOpen] = useState(() => viewerId !== null && isTeamOpen(viewerId, team.id));
   const listId = useId();
   const peopleCount = t('teams.members', { count: team.people.length });
   const toggle = () => {
-    if (viewerId !== null) rememberTeamFolded(viewerId, team.id, isOpen);
+    if (viewerId !== null) rememberTeamOpen(viewerId, team.id, !isOpen);
     setIsOpen(!isOpen);
   };
 
@@ -106,8 +105,8 @@ export function TeamSection({
   );
 }
 
-/** The column headings in words, the same on every team's list and on the placeholders. */
-export function TeamTableHead() {
+/** The column headings in words, the same on every team's list. */
+function TeamTableHead() {
   const { t } = useTranslation();
   return (
     <thead>
