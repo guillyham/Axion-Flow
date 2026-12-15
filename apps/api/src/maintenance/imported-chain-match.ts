@@ -42,7 +42,8 @@ export const NOT_LINKED_REASONS = {
   review_not_in_chain: "its main task's chain has no step of its type",
   step_before_review: "its main task's chain has a step before the review",
   other_review: 'another task reviews the same main task',
-  next_task_uncertain: 'a task that may be the next step exists, but not certainly or not in order',
+  next_task_uncertain:
+    'a task that may be the next step exists, but it left the Backlog or is not certainly that step',
 } as const;
 export type NotLinkedReason = keyof typeof NOT_LINKED_REASONS;
 
@@ -267,7 +268,8 @@ async function stepsOfMain(
 /**
  * The tasks that already are the steps after the review, by type id. A reason instead when another
  * task reviews the same main task, or when one may be a later step without it being certain:
- * leaving that step to be created would offer a duplicate.
+ * leaving that step to be created would offer a duplicate. Only work still in the Backlog is linked
+ * (owner, 2026-12-15), so a test somebody already started is for a person too.
  */
 async function existingLaterTasks(
   db: Db | Tx,
@@ -296,7 +298,7 @@ async function existingLaterTasks(
       isSameTitle(title.mainTitle, main.title) &&
       task.boardId === main.boardId &&
       task.mainTaskId === null &&
-      !task.stage.isAborted &&
+      isOpenInBacklog(task) &&
       (await chainItemsOf(db, task.id)).length === 0;
     if (!isCertain) return 'next_task_uncertain';
     found.set(step.type.id, { id: task.id, number: task.number });

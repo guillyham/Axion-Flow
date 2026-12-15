@@ -701,7 +701,7 @@ run, then the same command with `--apply`:
 - Tasks imported from Runrun.it came without their chain (Tarefas encadeadas), so delivering an
   imported review offered no test. This connects the imported reviews open in one board's Backlog to
   their main task, as the first step of its chain, with the steps its board's Tarefas seguintes rule
-  has after the review; a test that exists already becomes its step. Delivering the review then
+  has after the review; a test that exists already in the Backlog becomes its step. Delivering the review then
   offers the next step as usual. It creates no task, notifies nobody and changes no stage, person,
   date, title or time. A main task that still has steps of an older rule gets today's, unless someone
   changed its steps by hand. A step with a limit of hours in the rule counts as planned hours in
