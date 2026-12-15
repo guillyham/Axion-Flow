@@ -24,6 +24,7 @@ import { chainItemOfEvent } from '../commands/chain.js';
 import { systemActor } from '../commands/companies.js';
 import {
   matchReview,
+  reviewByNumber,
   reviewsInBacklog,
   type ChainLink,
   type MatchScope,
@@ -50,12 +51,18 @@ export type LinkReport = {
 type LinkResult = { link: ChainLink } | { reason: NotLinkedReason | 'already_linked' };
 
 /**
- * Links one review to its main task's chain. Input: `{ taskId, boardId, includesMadeHere }`. Only the
- * system runs it. Returns what it linked, or why it left the review as it was.
+ * Links one review to its main task's chain. Input: `{ taskId, boardId }` and which reviews count
+ * (`MatchScope`). Only the system runs it. Returns what it linked, or why it left the review as it
+ * was.
  */
 export const linkImportedReview = defineCommand({
   name: 'tasks.linkImportedReview',
-  input: z.strictObject({ taskId: idInput, boardId: idInput, includesMadeHere: z.boolean() }),
+  input: z.strictObject({
+    taskId: idInput,
+    boardId: idInput,
+    includesMadeHere: z.boolean(),
+    includesStarted: z.boolean(),
+  }),
   async run(tx, ctx, input, io): Promise<LinkResult> {
     const { actor, now } = ctx;
     if (actor.kind !== 'system') throw new AppError('forbidden', 403);
@@ -170,19 +177,25 @@ export async function findBoard(
 
 /**
  * Goes through the reviews open in the board's Backlog and, with `apply`, links each one whose main
- * task is certain, one transaction per review. Without `apply` it only reads.
+ * task is certain, one transaction per review. Without `apply` it only reads. With `reviewNumber`,
+ * only that review, in whatever open stage it is.
  */
 export async function linkImportedChains(
   db: Db,
   board: { id: string; companyId: string },
-  options: { apply: boolean } & MatchScope,
+  options: { apply: boolean; includesMadeHere: boolean; reviewNumber?: number },
 ): Promise<LinkReport> {
-  const reviews = await reviewsInBacklog(db, board.id);
+  const { includesMadeHere, reviewNumber } = options;
+  const scope = { includesMadeHere, includesStarted: reviewNumber !== undefined };
+  const reviews =
+    reviewNumber === undefined
+      ? await reviewsInBacklog(db, board.id)
+      : await reviewByNumber(db, board.id, reviewNumber);
   const report: LinkReport = { links: [], needsPerson: [], alreadyLinked: reviews.linked };
   for (const review of reviews.unlinked) {
     const result = options.apply
-      ? await applyLink(db, board, review.id, options)
-      : await planLink(db, board, review.id, options);
+      ? await applyLink(db, board, review.id, scope)
+      : await planLink(db, board, review.id, scope);
     if ('link' in result) report.links.push(linkOfReport(result.link));
     else if (result.reason === 'already_linked') report.alreadyLinked += 1;
     else report.needsPerson.push({ number: review.number, reason: result.reason });
@@ -204,10 +217,10 @@ async function applyLink(
   db: Db,
   board: { id: string; companyId: string },
   taskId: string,
-  { includesMadeHere }: MatchScope,
+  scope: MatchScope,
 ): Promise<LinkResult> {
   const context = { actor: systemActor(board.companyId), now: new Date() };
-  const input = { taskId, boardId: board.id, includesMadeHere };
+  const input = { taskId, boardId: board.id, ...scope };
   return (await executeCommand(db, context, linkImportedReview, input)).result;
 }
 

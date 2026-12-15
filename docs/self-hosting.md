@@ -716,6 +716,8 @@ run, then the same command with `--apply`:
   (`[REVISÃO] 60754 - …`) is a delivered development task on the same board, with the same title.
   Every other one is listed under "Needs a person" with the reason, and left as it is. Add
   `--include-made-here` to look at the reviews people made in the app by hand too, by the same rules.
+  `--review <number>` looks at that one review only, in whatever open stage it is, for one somebody
+  already started.
 
 ## When it feels slow
 

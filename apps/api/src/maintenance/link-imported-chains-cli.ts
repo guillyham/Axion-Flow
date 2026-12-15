@@ -1,7 +1,8 @@
 // Connects the imported reviews open in a board's Backlog to their delivered main task's Tarefas
 // encadeadas (link-imported-chains.ts). A dry run unless `--apply` is given: it lists each review,
 // its main task and the steps after it, then the reviews a person has to look at, and writes
-// nothing. `--include-made-here` looks at the reviews people made in the app by hand too.
+// nothing. `--include-made-here` looks at the reviews people made in the app by hand too;
+// `--review <number>` looks at that one only, in whatever open stage it is.
 //
 //   pnpm db:link-imported-chains --board <name or id> [--include-made-here] [--apply]
 //                                                                 (the `pnpm dev` database, reads .env)
@@ -46,19 +47,26 @@ async function main(): Promise<void> {
       board: { type: 'string' },
       apply: { type: 'boolean', default: false },
       'include-made-here': { type: 'boolean', default: false },
+      review: { type: 'string' },
     },
   });
   if (!values.board) throw new Error('Say which board: --board <name or id>');
+  if (values.review !== undefined && !/^[1-9][0-9]{0,8}$/.test(values.review)) {
+    throw new Error('Give the review by its number: --review 60755');
+  }
+  const reviewNumber = values.review === undefined ? undefined : Number(values.review);
   const apply = values.apply === true;
   const includesMadeHere = values['include-made-here'] === true;
   const db = createDb(loadConfig().databaseUrl);
   try {
     const board = await findBoard(db, values.board);
     const mode = apply ? 'Linking' : 'Dry run (add --apply to write):';
-    console.log(
-      `${mode} ${includesMadeHere ? '' : 'imported '}reviews open in the Backlog of ${board.name} (${board.id})`,
-    );
-    print(await linkImportedChains(db, board, { apply, includesMadeHere }), apply);
+    const which =
+      reviewNumber === undefined
+        ? `${includesMadeHere ? '' : 'imported '}reviews open in the Backlog`
+        : `review #${reviewNumber}`;
+    console.log(`${mode} ${which} of ${board.name} (${board.id})`);
+    print(await linkImportedChains(db, board, { apply, includesMadeHere, reviewNumber }), apply);
   } finally {
     await db.$client.end();
   }
