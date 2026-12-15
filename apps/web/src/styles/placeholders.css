@@ -86,6 +86,11 @@
   overflow: hidden;
 }
 
+/* A whole screen whose code is still coming (ScreenPlaceholder): the rows, inset from the edges. */
+.screen-placeholder {
+  padding: var(--space-8);
+}
+
 @keyframes placeholder-light {
   from {
     background-position: 150% 0;

@@ -9,5 +9,5 @@
     "declaration": false,
     "types": ["node", "vitest/globals", "vite/client"]
   },
-  "include": ["src", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "vite.config.ts", "vitest.config.ts", "build-output.ts"]
 }

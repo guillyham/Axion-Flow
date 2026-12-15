@@ -6,20 +6,18 @@
 // board's tasks have estimates.
 import type { BoardChartsResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useId, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { boardChartsQuery } from '../queries.js';
 import { Close } from './icons.js';
-import { SPRINT_CHARTS, type ChartUnit, type SprintChart } from './sprintCharts/chartRows.js';
-import { PeriodNotes } from './sprintCharts/PeriodNotes.js';
 import {
   CHART_HEIGHT,
-  BurndownChart,
-  BurnupChart,
-  CumulativeFlowChart,
-  CycleTimeChart,
-  ScopeChurnChart,
-} from './sprintCharts/SprintChartViews.js';
+  SPRINT_CHARTS,
+  type ChartUnit,
+  type SprintChart,
+} from './sprintCharts/chartRows.js';
+import { PeriodNotes } from './sprintCharts/PeriodNotes.js';
+import { lazyPart } from './lazyPart.js';
 import { useModal } from './useModal.js';
 import { BoardCapacitySummary } from '../capacity/BoardCapacitySummary.js';
 
@@ -42,21 +40,12 @@ function UnitSwitch({ unit, onChange }: { unit: ChartUnit; onChange: (unit: Char
   );
 }
 
-/** The chart itself, or what to say instead when it has nothing to draw. */
-function chartBody(chart: SprintChart, charts: BoardChartsResponse, unit: ChartUnit): ReactNode {
-  switch (chart) {
-    case 'burndown':
-      return <BurndownChart charts={charts} unit={unit} />;
-    case 'burnup':
-      return <BurnupChart charts={charts} unit={unit} />;
-    case 'scopeChurn':
-      return <ScopeChurnChart charts={charts} unit={unit} />;
-    case 'cumulativeFlow':
-      return <CumulativeFlowChart charts={charts} unit={unit} />;
-    case 'cycleTime':
-      return <CycleTimeChart charts={charts} />;
-  }
-}
+// The charts themselves come with Recharts, in a file of their own loaded on first open
+// (components/lazyPart.ts); until then the cards show their placeholders (ChartsPlaceholder).
+const SprintChartBody = lazyPart(
+  () => import('./sprintCharts/SprintChartViews.js'),
+  'SprintChartBody',
+);
 
 function CycleTimeNotes({ charts }: { charts: BoardChartsResponse }) {
   const { t } = useTranslation();
@@ -103,7 +92,7 @@ function ChartCard({
   const hasNoDeliveries = chart === 'cycleTime' && charts.cycleTimes.length === 0;
   return (
     <ChartFrame chart={chart}>
-      {!hasNoDeliveries && chartBody(chart, charts, unit)}
+      {!hasNoDeliveries && <SprintChartBody chart={chart} charts={charts} unit={unit} />}
       {chart === 'cycleTime' && <CycleTimeNotes charts={charts} />}
     </ChartFrame>
   );
@@ -143,11 +132,13 @@ function ChartsContent({ boardId, unit }: { boardId: string; unit: ChartUnit | n
   return (
     <>
       <PeriodNotes charts={charts.data} unit={shownUnit} />
-      <div className="sprint-charts__grid">
-        {SPRINT_CHARTS.map((chart) => (
-          <ChartCard key={chart} chart={chart} charts={charts.data} unit={shownUnit} />
-        ))}
-      </div>
+      <Suspense fallback={<ChartsPlaceholder />}>
+        <div className="sprint-charts__grid">
+          {SPRINT_CHARTS.map((chart) => (
+            <ChartCard key={chart} chart={chart} charts={charts.data} unit={shownUnit} />
+          ))}
+        </div>
+      </Suspense>
     </>
   );
 }
@@ -157,6 +148,10 @@ export function SprintChartsDialog({ boardId, onClose }: { boardId: string; onCl
   const modal = useModal(onClose);
   const headingId = useId();
   const charts = useQuery(boardChartsQuery(boardId));
+  // The charts' code comes while the server replays the history, not after it.
+  useEffect(() => {
+    void SprintChartBody.preload();
+  }, []);
   // Until the person picks a unit, the board's own default (hours when it has estimates).
   const [chosenUnit, setChosenUnit] = useState<ChartUnit | null>(null);
   const unit = chosenUnit ?? charts.data?.defaultUnit ?? 'tasks';

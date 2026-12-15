@@ -14,6 +14,7 @@
 // chosen one fills the rest.
 import {
   createContext,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -26,28 +27,40 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Close } from '../components/icons.js';
+import { lazyPart } from '../components/lazyPart.js';
+import { LoadingPlaceholder } from '../components/LoadingPlaceholder.js';
 import { useModal } from '../components/useModal.js';
-import { PermissionProfiles } from '../perfis/PermissionProfiles.js';
-import { IntegrationsTab } from './IntegrationsTab.js';
-import { ClientsTab } from './ClientsTab.js';
-import { EmailTab } from './EmailTab.js';
-import { ActivityLogTab } from './ActivityLogTab.js';
-import { ErrorsTab } from './ErrorsTab.js';
-import { BackupsTab } from './backups/BackupsTab.js';
-import { ImportsTab } from './imports/ImportsTab.js';
-import { ProjectsTab } from './ProjectsTab.js';
-import { TagsTab } from './TagsTab.js';
-import { TeamsTab } from './TeamsTab.js';
 import { meQuery } from '../queries.js';
 import { settingsTabsFor, type SettingsTab } from './permissions.js';
 import { settingsGroupsFor } from './settingsGroups.js';
-import { TypesTab } from './TypesTab.js';
-import { UsersTab } from './UsersTab.js';
-import { HolidaysSection } from './HolidaysSection.js';
-import { JustificationReasonsTab } from './JustificationReasonsTab.js';
 
 export type { SettingsTab };
 type Tab = SettingsTab;
+
+// Each tab is a file of its own, loaded the first time it is opened (components/lazyPart.ts):
+// together they are a sixth of the app, and Backup alone brings an encryption library as big.
+// Until a tab's file has come, the panel shows the placeholder its tabs show for their data.
+const TypesTab = lazyPart(() => import('./TypesTab.js'), 'TypesTab');
+const ProjectsTab = lazyPart(() => import('./ProjectsTab.js'), 'ProjectsTab');
+const ClientsTab = lazyPart(() => import('./ClientsTab.js'), 'ClientsTab');
+const TagsTab = lazyPart(() => import('./TagsTab.js'), 'TagsTab');
+const TeamsTab = lazyPart(() => import('./TeamsTab.js'), 'TeamsTab');
+const UsersTab = lazyPart(() => import('./UsersTab.js'), 'UsersTab');
+const HolidaysSection = lazyPart(() => import('./HolidaysSection.js'), 'HolidaysSection');
+const JustificationReasonsTab = lazyPart(
+  () => import('./JustificationReasonsTab.js'),
+  'JustificationReasonsTab',
+);
+const PermissionProfiles = lazyPart(
+  () => import('../perfis/PermissionProfiles.js'),
+  'PermissionProfiles',
+);
+const IntegrationsTab = lazyPart(() => import('./IntegrationsTab.js'), 'IntegrationsTab');
+const EmailTab = lazyPart(() => import('./EmailTab.js'), 'EmailTab');
+const BackupsTab = lazyPart(() => import('./backups/BackupsTab.js'), 'BackupsTab');
+const ImportsTab = lazyPart(() => import('./imports/ImportsTab.js'), 'ImportsTab');
+const ErrorsTab = lazyPart(() => import('./ErrorsTab.js'), 'ErrorsTab');
+const ActivityLogTab = lazyPart(() => import('./ActivityLogTab.js'), 'ActivityLogTab');
 
 const TAB_CONTENT: Record<Tab, () => ReactNode> = {
   types: () => <TypesTab />,
@@ -65,6 +78,25 @@ const TAB_CONTENT: Record<Tab, () => ReactNode> = {
   imports: () => <ImportsTab />,
   errors: () => <ErrorsTab />,
   activity: () => <ActivityLogTab />,
+};
+
+/** Each tab's part, so the panel can start loading them all as it opens. */
+const TAB_PARTS: Record<Tab, { preload: () => Promise<void> }> = {
+  types: TypesTab,
+  projects: ProjectsTab,
+  clients: ClientsTab,
+  tags: TagsTab,
+  teams: TeamsTab,
+  users: UsersTab,
+  holidays: HolidaysSection,
+  justificationReasons: JustificationReasonsTab,
+  profiles: PermissionProfiles,
+  integrations: IntegrationsTab,
+  email: EmailTab,
+  backups: BackupsTab,
+  imports: ImportsTab,
+  errors: ErrorsTab,
+  activity: ActivityLogTab,
 };
 
 /** Opens the panel, on `tab` (Tipos when not given). */
@@ -112,6 +144,12 @@ function CompanySettingsDialog({ firstTab, onClose }: { firstTab: Tab; onClose: 
   const [chosen, setTab] = useState<Tab>(firstTab);
   // A tab asked for that the person does not get opens on their first one instead.
   const tab = tabs.includes(chosen) ? chosen : tabs[0];
+  // The person's other tabs load while they look at the first, so moving to one shows it at once
+  // (and Tab from a tab reaches its content), as when the tabs were part of the panel itself.
+  // After every draw: a part's preload starts its download once and does nothing after that.
+  useEffect(() => {
+    for (const each of tabs) void TAB_PARTS[each].preload();
+  });
 
   return (
     <dialog
@@ -136,7 +174,7 @@ function CompanySettingsDialog({ firstTab, onClose }: { firstTab: Tab; onClose: 
           id={panelId(tab)}
           aria-labelledby={tabId(tab)}
         >
-          {TAB_CONTENT[tab]()}
+          <Suspense fallback={<LoadingPlaceholder />}>{TAB_CONTENT[tab]()}</Suspense>
         </div>
       )}
       {/* Last in the dialog and placed in its top-right corner, as on the other modals (user

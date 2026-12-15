@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { taskWindowSearch } from './TaskWindow.js';
+import { taskWindowSearch } from './taskAddress.js';
 
 describe('taskWindowSearch', () => {
   it('reads the task to show in the window from ?task=<number>', () => {

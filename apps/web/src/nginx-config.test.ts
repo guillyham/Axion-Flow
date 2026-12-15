@@ -228,3 +228,22 @@ describe('access log', () => {
     expect(format![1]).toContain('$uri');
   });
 });
+
+// The app comes in many build files, one per screen and big part (src/components/lazyPart.ts),
+// and a first visit on a cold browser downloads several of them.
+describe('build files', () => {
+  // Regression: `expires 1y` sent a Cache-Control header of its own beside the add_header one, so
+  // production answered with two (`max-age=31536000` and `public, immutable`).
+  test('every one of them is cached for a year and never asked for again, in one header', () => {
+    const assets = locationBlock('/assets/');
+    expect(assets.match(/add_header\s+Cache-Control\s/g)).toHaveLength(1);
+    expect(assets).toMatch(/add_header\s+Cache-Control\s+"public, max-age=31536000, immutable";/);
+    expect(assets).not.toMatch(/\bexpires\s/);
+  });
+
+  test('they go out gzipped, from the copies the build writes beside them', () => {
+    const assets = locationBlock('/assets/');
+    expect(assets).toMatch(/gzip_static\s+on;/);
+    expect(assets).toMatch(/gzip_vary\s+on;/);
+  });
+});

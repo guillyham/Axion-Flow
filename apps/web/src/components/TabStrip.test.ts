@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTaskNumber } from '../routes/task.js';
+import { parseTaskNumber } from '../task/taskAddress.js';
 import { activeTab } from './TabStrip.js';
 
 describe('activeTab', () => {

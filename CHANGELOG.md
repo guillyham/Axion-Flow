@@ -7,6 +7,11 @@
 - Reports, attachment exports, API documentation and resumable Runrun.it import.
 - Sprint capacity, team specialities and assignment suggestions.
 - Initial public-source preparation, MIT license and community contribution guidance.
+- Faster first visit: the web app is no longer one 2.9 MB file. Each screen and the big parts few
+  people open on a visit (the task screen and its editor, the sprint charts, the settings tabs,
+  the board automations) load the first time they are used, the shared libraries are a
+  long-cached file of their own, and nginx sends gzipped copies made at build time. Opening a
+  board on a cold browser downloads about 374 KB of script instead of 845 KB (gzipped).
 - Configurações › Backup: the app makes its own encrypted backups. Administrators make the key pair
   in the browser (keep `axion-flow-backup-key.txt` in the password manager: without it no backup
   opens), choose days, hour and how many to keep, and add S3-compatible and SFTP destinations. The

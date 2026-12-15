@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, type KeyboardEvent } from 'rea
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Close, OpenWindow } from '../components/icons.js';
 import { taskQuery } from '../queries.js';
-import { TaskScreen } from '../task/TaskScreen.js';
+import { LazyTaskScreen } from '../task/LazyTaskScreen.js';
 import {
   moveWithKeys,
   type MiniWindow,
@@ -72,7 +72,11 @@ export function MiniTaskWindow(props: MiniTaskWindowProps) {
   const closeAfterDelete = useCallback(() => latestOnClose.current(), []);
   const taskScreen = useMemo(
     () => (
-      <TaskScreen number={miniWindow.number} onDeleted={closeAfterDelete} recordsOpening={false} />
+      <LazyTaskScreen
+        number={miniWindow.number}
+        onDeleted={closeAfterDelete}
+        recordsOpening={false}
+      />
     ),
     [miniWindow.number, closeAfterDelete],
   );

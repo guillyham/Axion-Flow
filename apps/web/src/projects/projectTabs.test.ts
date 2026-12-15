@@ -1,6 +1,6 @@
 // Which tabs a project's page shows, and which one an address opens.
 import { describe, expect, it } from 'vitest';
-import { projectPageSearch, projectTabsFor } from './ProjectPage.js';
+import { projectPageSearch, projectTabsFor } from './projectTabs.js';
 
 describe('projectTabsFor', () => {
   it('puts Configurações first for someone who may manage projects', () => {

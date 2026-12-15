@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react-swc';
 import { defineConfig } from 'vite';
+import { gzipBuildFiles, vendorChunk } from './build-output.js';
 
 // The API the dev server forwards `/api` (REST and the live WebSocket) to. The e2e run points it
 // at the throwaway API it starts; `pnpm dev` uses the default.
@@ -10,9 +11,14 @@ const apiTarget = process.env.RR_API_URL ?? 'http://localhost:3000';
 const build = process.env.RR_BUILD ?? 'dev';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), gzipBuildFiles()],
   css: { transformer: 'postcss' },
-  build: { cssMinify: 'esbuild' },
+  build: {
+    cssMinify: 'esbuild',
+    // Screens and big parts load on first use (src/components/lazyPart.ts); the shared libraries
+    // go in a long-cached file of their own (build-output.ts).
+    rollupOptions: { output: { manualChunks: vendorChunk } },
+  },
   define: { __RR_BUILD__: JSON.stringify(build) },
   server: {
     port: 5173,

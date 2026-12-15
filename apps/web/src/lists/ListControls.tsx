@@ -66,7 +66,11 @@ export function SearchBox({
   useEffect(() => {
     const wanted = text.trim();
     if (wanted === searched.current) return;
+    // The screen being left stays drawn until the next one has loaded (components/lazyPart.ts):
+    // a search still waiting then would take the person back here, so it is dropped.
+    const typedOn = window.location.pathname;
     const timer = window.setTimeout(() => {
+      if (window.location.pathname !== typedOn) return;
       searched.current = wanted;
       onSearch(wanted);
     }, SEARCH_DELAY_MS);

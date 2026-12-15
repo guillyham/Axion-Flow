@@ -9,21 +9,12 @@
 // (task-windows/, design docs/superpowers/specs/2026-12-03-mini-task-windows-design.md).
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { parseTaskNumber } from '../routes/task.js';
 import { Close, MiniWindowIcon, TabIcon } from '../components/icons.js';
 import { useModal } from '../components/useModal.js';
 import { useMiniWindows } from '../task-windows/miniWindowsContext.js';
-import { TaskScreen } from './TaskScreen.js';
+import { LazyTaskScreen } from './LazyTaskScreen.js';
 import { scrollPositions } from '../components/pageScroll.js';
 import { rememberTaskOrigin, type TaskOrigin } from './taskOrigins.js';
-
-export type TaskWindowSearch = { task?: number };
-
-/** The board route's search: `?task=<number>` opens that task's window; anything else, none. */
-export function taskWindowSearch(search: Record<string, unknown>): TaskWindowSearch {
-  const number = parseTaskNumber(String(search.task ?? ''));
-  return number === null ? {} : { task: number };
-}
 
 /** The view under the window, without it: where closing the task's tab goes back to. */
 function viewUnderTheWindow(): TaskOrigin {
@@ -98,7 +89,7 @@ export function TaskWindow({
           <Close />
         </button>
       </div>
-      <TaskScreen number={number} />
+      <LazyTaskScreen number={number} />
     </dialog>
   );
 }
