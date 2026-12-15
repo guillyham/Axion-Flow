@@ -3,16 +3,18 @@
 // first (titleRank).
 import { tasks } from '@rr/db';
 import { and, or, sql, type SQL } from 'drizzle-orm';
-import { foldForSearch } from '@rr/shared';
+import { foldForSearch, isNumberWord } from '@rr/shared';
+import { containsWord } from './contains-word.js';
 
 /** One spelling of a word in the field: its stems, its folded word, or part of the text. */
 function hasSpelling(field: 'title' | 'description', spelling: string): SQL {
   const vector = sql`${tasks}.${sql.identifier(field + '_search')}`;
-  const folded = sql`${tasks}.${sql.identifier(field + '_folded')}`;
-  const pattern = '%' + spelling.replace(/[\\%_]/g, '\\$&') + '%';
+  const inText = containsWord(sql`${tasks}.${sql.identifier(field + '_folded')}`, spelling);
+  // A number has no stems, and its place in the text decides (containsWord).
+  if (isNumberWord(spelling)) return inText;
   return or(
     sql`${vector} @@ (plainto_tsquery('rr_portuguese', ${spelling}) || plainto_tsquery('simple', ${spelling}))`,
-    sql`${folded} LIKE ${pattern}`,
+    inText,
   )!;
 }
 

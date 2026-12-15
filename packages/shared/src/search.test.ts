@@ -114,3 +114,14 @@ describe('highlightRanges', () => {
     expect(highlightRanges('Boletos', ['valor'])).toEqual([]);
   });
 });
+
+describe('numbers in a text', () => {
+  it('are highlighted where they start, not inside a longer number', () => {
+    const text = 'Atendimento 164290, tarefa 64290 e nota 000064290';
+
+    expect(highlightRanges(text, ['64290'])).toEqual([
+      { start: 27, end: 32 },
+      { start: 44, end: 49 },
+    ]);
+  });
+});

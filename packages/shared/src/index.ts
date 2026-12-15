@@ -615,6 +615,7 @@ export {
   foldForSearch,
   foldWithPositions,
   highlightRanges,
+  isNumberWord,
   parseSearchQuery,
   phraseOf,
   SEARCH_QUERY_MAX,
