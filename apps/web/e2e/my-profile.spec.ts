@@ -66,15 +66,26 @@ async function openSection(dialog: Locator, name: string): Promise<Locator> {
   return panel;
 }
 
-test('the account menu offers Meu perfil, Reportar problema and Sair, and no Configurações', async ({
+test('the account menu offers the theme, shortcuts, Meu perfil, Reportar problema and Sair, and no Configurações', async ({
   page,
 }) => {
   await logIn(page, seed.userA);
   await page.getByRole('button', { name: 'Menu da sua conta' }).click();
+  const menu = page.getByRole('menu', { name: 'Menu da sua conta' });
 
-  await expect(
-    page.getByRole('menu', { name: 'Menu da sua conta' }).getByRole('menuitem'),
-  ).toHaveText(['Meu perfil', 'Reportar problema', 'Sair']);
+  // The theme and the "?" moved into this menu from the top bar; their buttons show icons, so
+  // they are named here as people hear them.
+  await expect(menu.getByRole('menuitem')).toHaveCount(5);
+  for (const name of [
+    /^Mudar para o tema/,
+    'Abrir atalhos de teclado',
+    'Meu perfil',
+    'Reportar problema',
+    'Sair',
+  ]) {
+    await expect(menu.getByRole('menuitem', { name })).toBeVisible();
+  }
+  await expect(menu.getByRole('menuitem', { name: 'Configurações' })).toHaveCount(0);
 });
 
 test('a person edits their profile, and it is all there after a reload', async ({ page }) => {
