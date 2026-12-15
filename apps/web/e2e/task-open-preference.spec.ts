@@ -17,6 +17,7 @@ import {
   postTask,
   seed,
 } from './support/session.js';
+import { openEquipesUnfolded } from './support/teams.js';
 
 /** Named to come last on Equipes, after the two teams below, so the page has to scroll to it. */
 const TEAM = 'Zz Abrir tarefas e2e';
@@ -162,7 +163,7 @@ const pageScroll = (page: Page) =>
   page.locator('main.page').evaluate((element) => element.scrollTop);
 
 async function openEquipesScrolledToTheTeam(page: Page): Promise<number> {
-  await page.goto('/equipes');
+  await openEquipesUnfolded(page);
   const link = equipesTaskLink(page);
   await link.scrollIntoViewIfNeeded();
   await expect(link).toBeVisible();
@@ -258,7 +259,7 @@ test.describe('Equipes', () => {
   // Owner request, 2026-12-03: the task's number before its title, as in the tabs.
   test('the task a person is working on shows its number before the title', async ({ page }) => {
     await logIn(page, seed.userA);
-    await page.goto('/equipes');
+    await openEquipesUnfolded(page);
 
     const line = equipesTaskLink(page).locator('xpath=..');
     await expect(line.getByText(`#${equipesTask}`, { exact: true })).toBeVisible();
@@ -270,13 +271,13 @@ test.describe('Equipes', () => {
   }) => {
     await logIn(page, seed.userA);
     await setPreferences(page, { openTasksIn: 'goToTab', taskTabs: [] });
-    await page.goto('/equipes');
+    await openEquipesUnfolded(page);
 
     await equipesTaskLink(page).click();
     await expectItsOneTabShown(page, equipesTask);
 
     // Already open: the second click goes to the same tab.
-    await page.goto('/equipes');
+    await openEquipesUnfolded(page);
     await equipesTaskLink(page).click();
     await expectItsOneTabShown(page, equipesTask);
   });
@@ -307,7 +308,7 @@ test.describe('Equipes', () => {
     await expectItsOneTabShown(page, equipesTask);
 
     await setPreferences(page, { theme: 'light', taskTabs: [] });
-    await page.goto('/equipes');
+    await openEquipesUnfolded(page);
     await equipesTaskLink(page).scrollIntoViewIfNeeded();
     await equipesTaskLink(page).click();
     await expectItsTabArrived(page, equipesTask);
@@ -321,7 +322,7 @@ test.describe('Equipes', () => {
   }) => {
     await logIn(page, seed.userA);
     await setPreferences(page, { openTasksIn: 'stayHere', taskTabs: [] });
-    await page.goto('/equipes');
+    await openEquipesUnfolded(page);
 
     const newTab = context.waitForEvent('page');
     await equipesTaskLink(page).click({ modifiers: ['ControlOrMeta'] });
@@ -375,7 +376,7 @@ test.describe('Equipes, Abrir em janela', () => {
     await page.keyboard.press('Escape');
 
     await setPreferences(page, { theme: 'light' });
-    await page.goto('/equipes');
+    await openEquipesUnfolded(page);
     await equipesTaskLink(page).scrollIntoViewIfNeeded();
     await equipesTaskLink(page).hover();
     await expect(equipesWindowButton(page)).toBeVisible();
@@ -385,7 +386,7 @@ test.describe('Equipes, Abrir em janela', () => {
 
   test('the button shows when it has keyboard focus', async ({ page }) => {
     await logIn(page, seed.userA);
-    await page.goto('/equipes');
+    await openEquipesUnfolded(page);
     const button = equipesWindowButton(page);
     await button.focus();
     await expect(button).toHaveCSS('opacity', '1');
@@ -471,7 +472,7 @@ test.describe('a task already open', () => {
     await setPreferences(page, { openTasksIn: 'goToTab', taskTabs: [] });
 
     // First from Equipes: the task opens in its tab.
-    await page.goto('/equipes');
+    await openEquipesUnfolded(page);
     await equipesTaskLink(page).click();
     await expectItsOneTabShown(page, equipesTask);
 
@@ -484,7 +485,7 @@ test.describe('a task already open', () => {
     await expectItsOneTabShown(page, equipesTask);
 
     // And the search on top.
-    await page.goto('/equipes');
+    await openEquipesUnfolded(page);
     await page.getByRole('combobox', { name: 'Buscar em tudo' }).fill(EQUIPES_TASK);
     await page.getByRole('option', { name: new RegExp(EQUIPES_TASK) }).click();
     await expectItsOneTabShown(page, equipesTask);
@@ -495,7 +496,7 @@ test.describe('a task already open', () => {
   }) => {
     await logIn(page, seed.userA);
     await setPreferences(page, { openTasksIn: 'stayHere', taskTabs: [] });
-    await page.goto('/equipes');
+    await openEquipesUnfolded(page);
 
     await page.getByRole('combobox', { name: 'Buscar em tudo' }).fill(EQUIPES_TASK);
     await page.getByRole('option', { name: new RegExp(EQUIPES_TASK) }).click();
@@ -519,12 +520,12 @@ test.describe('a task already open', () => {
   }) => {
     await logIn(page, seed.userA);
     await setPreferences(page, { openTasksIn: 'goToTab', taskTabs: [] });
-    await page.goto('/equipes');
+    await openEquipesUnfolded(page);
     await equipesTaskLink(page).click();
     await expectItsOneTabShown(page, equipesTask);
 
     // From Equipes.
-    await page.goto('/equipes');
+    await openEquipesUnfolded(page);
     await equipesTaskLink(page).hover();
     await equipesWindowButton(page).click();
     await expect(taskWindow(page, equipesTask).getByRole('heading', { level: 1 })).toHaveText(
@@ -582,7 +583,7 @@ test.describe('a task already open', () => {
     await expect(miniWindow()).toBeVisible();
 
     // The title on Equipes: Equipes stays, the mini window takes focus, no tab is added.
-    await page.goto('/equipes');
+    await openEquipesUnfolded(page);
     await expect(miniWindow()).toBeVisible();
     await page.getByRole('heading', { name: 'Equipes' }).click();
     await equipesTaskLink(page).click();

@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
 import { createPerson, getJson, logIn, postJson, postTask, seed } from './support/session.js';
+import { openTeam } from './support/teams.js';
 
 const screenshot = (name: string) =>
   fileURLToPath(new URL(`./screenshots/team-capacity-time-off/${name}.png`, import.meta.url));
@@ -147,6 +148,7 @@ for (const theme of ['dark', 'light'] as const)
     await page.goto('/equipes');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     const section = page.getByRole('region', { name: `Ferias na semana ${stamp}`, exact: true });
+    await openTeam(section);
     const cell = (person: Person) =>
       section.getByRole('row').filter({ hasText: person.name }).locator('.capacity-cell');
 

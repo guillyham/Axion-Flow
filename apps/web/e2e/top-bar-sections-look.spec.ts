@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { lowContrast } from './support/contrast.js';
 import { logIn, postJson, postTask, seed } from './support/session.js';
+import { openTeam } from './support/teams.js';
 
 type Theme = 'dark' | 'light';
 
@@ -129,7 +130,7 @@ test('the top bar, the strip tools and what they open, dark and light', async ({
     await compareWithRender(page, `task-tab-${theme}`, RENDERS.task[theme]);
 
     await page.goto('/equipes');
-    await expect(page.getByRole('region', { name: 'Desenvolvimento', exact: true })).toBeVisible();
+    await openTeam(page.getByRole('region', { name: 'Desenvolvimento', exact: true }));
     await shoot(page, `teams-${theme}`);
   }
 

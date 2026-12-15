@@ -13,6 +13,7 @@ import { contrastRatio } from '../src/theme/contrast.js';
 import { lowContrast } from './support/contrast.js';
 import { logIn, postJson, postTask, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
+import { openEquipesUnfolded } from './support/teams.js';
 
 type Theme = 'dark' | 'light';
 
@@ -164,7 +165,7 @@ test('every main screen in light and dark, for the side-by-side check', async ({
     await expect(page.getByRole('heading', { level: 1, name: seed.userA.name })).toBeVisible();
     await shoot(page, `${theme}-eu`);
 
-    await page.goto('/equipes');
+    await openEquipesUnfolded(page);
     await expect(page.getByRole('heading', { name: 'Equipes', level: 1 })).toBeVisible();
     await shoot(page, `${theme}-equipes`);
   }

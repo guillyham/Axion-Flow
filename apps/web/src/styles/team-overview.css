@@ -43,7 +43,8 @@
 }
 
 /* Folded, the bar stands for the whole list, so it takes the list's surface. */
-.team-overview__head:has([aria-expanded='false']) {
+.team-overview__head:has([aria-expanded='false']),
+.team-overview[aria-hidden='true'] .team-overview__head {
   margin-bottom: 0;
   background: var(--color-card);
   box-shadow:

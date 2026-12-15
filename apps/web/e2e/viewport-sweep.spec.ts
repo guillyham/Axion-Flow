@@ -20,6 +20,7 @@ import { layoutProblems } from './support/layout-problems.js';
 import { pickerField } from './support/pickers.js';
 import { getJson, logIn, people, postJson, postTask, seed } from './support/session.js';
 import { openCompanySettings } from './support/settings.js';
+import { openEquipesUnfolded } from './support/teams.js';
 
 const VIEWPORTS = [
   { width: 1920, height: 1080 },
@@ -411,6 +412,7 @@ async function walkPages(walk: Walk, page: Page): Promise<void> {
       await page.waitForTimeout(300);
     });
   }
+  await walk.open('equipes-unfolded', () => openEquipesUnfolded(page));
 }
 
 /** Eu › Automações: the list, a new rule's guided form and its Adicionar ação menu. */
