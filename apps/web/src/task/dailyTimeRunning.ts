@@ -6,9 +6,14 @@ import type { TaskDailyTimeResponse } from '@rr/shared';
 import { countedSinceSnapshot } from '../time/runningTime.js';
 
 type TimeDay = TaskDailyTimeResponse['items'][number];
+type PersonTime = TaskDailyTimeResponse['people'][number];
+type RunningTimer = TaskDailyTimeResponse['running'][number];
 
 /** The history's days as they stand at `nowMs`, running timers included. */
-export function withRunningDays(history: TaskDailyTimeResponse, nowMs: number): TimeDay[] {
+export function withRunningDays<Day extends TimeDay>(
+  history: { items: readonly Day[]; running: readonly RunningTimer[] },
+  nowMs: number,
+): Day[] {
   const countedSince = new Map<string, number>();
   for (const timer of history.running) {
     const seconds = countedSinceSnapshot(timer.runningTime, nowMs);
@@ -22,5 +27,16 @@ export function withRunningDays(history: TaskDailyTimeResponse, nowMs: number): 
       timerSeconds: day.timerSeconds + seconds,
       totalSeconds: day.totalSeconds + seconds,
     };
+  });
+}
+
+/** Each person's days as they stand at `nowMs`, their own running timer included. */
+export function withRunningPeople(
+  history: Pick<TaskDailyTimeResponse, 'people' | 'running'>,
+  nowMs: number,
+): PersonTime[] {
+  return history.people.map((person) => {
+    const running = history.running.filter((timer) => timer.userId === person.userId);
+    return { ...person, items: withRunningDays({ items: person.items, running }, nowMs) };
   });
 }

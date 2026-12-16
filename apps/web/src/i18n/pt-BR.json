@@ -2721,6 +2721,7 @@
     "apply": "Aplicar",
     "history": "Histórico de ajustes desta tarefa",
     "noHistory": "Nenhum ajuste ainda.",
+    "nothingToSubtract": "Não há tempo neste dia para subtrair.",
     "belowZero": "Seu tempo nesta tarefa ficaria abaixo de zero.",
     "forbidden": "Você não tem permissão para ajustar tempo.",
     "failed": "Não foi possível ajustar o tempo. Tente de novo."

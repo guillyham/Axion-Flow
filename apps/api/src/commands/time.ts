@@ -14,8 +14,8 @@
 // - A stopped stretch is split at each midnight of the company's time zone (§15), one row per day
 //   (timers.ts).
 // - Manual time needs `time.adjust_own` on one's own entries and an administrator for anyone
-//   else's, and can never take a person's time on a task below zero for a day (§24). Timer and
-//   imported time are changed only by adding manual time, so they stay as they were recorded.
+//   else's, and can never take a person's time on a task below zero for a day (§24); what a timer
+//   still running has counted is part of that time. Timer and imported time are changed only by adding manual time, so they stay as they were recorded.
 //
 // Locks, in the order of bus.ts: the moves' stages and tasks (2, 3), the task, then the person's
 // row (7), then their entries. The task lock also serializes personal-rule tag writes.
@@ -45,7 +45,7 @@ import { assertAdministrator, assertCan } from './permissions.js';
 import { putFirstInMyPriorities } from './task-priorities.js';
 import { assignIfNobodyIs, movePausedTask, moveToWorkingStage, tasksToPause } from './play.js';
 import { assertSeesBoardOfTask, numberInput, visibleTaskByNumber, type TaskRow } from './tasks.js';
-import { companyTimeZone, stopTimer, type TimeEntryRow } from './timers.js';
+import { companyTimeZone, countedByRunningTimer, stopTimer, type TimeEntryRow } from './timers.js';
 import { assertPastOrToday } from './time-days.js';
 
 /** The person behind the actor; tokens and our own code have no timer (`forbidden`). */
@@ -249,11 +249,14 @@ async function assertCanAdjust(tx: Tx, actor: Actor, userId: string): Promise<vo
 
 /**
  * Throws `time_below_zero` unless the person's time on the task that day stays at zero or more
- * once `deltaSeconds` is added (spec §24). `leavingOut`: an entry being changed or deleted.
+ * once `deltaSeconds` is added (spec §24), counting a timer still running up to `now`: its time
+ * could not be subtracted otherwise (bug 2026-12-16, task 64319). `leavingOut`: an entry being
+ * changed or deleted.
  */
 async function assertStaysAtOrAboveZero(
   tx: Tx,
-  entry: { taskId: string; userId: string; workedOn: string },
+  entry: Pick<TimeEntryRow, 'companyId' | 'taskId' | 'userId' | 'workedOn'>,
+  now: Date,
   deltaSeconds: number,
   leavingOut?: string,
 ): Promise<void> {
@@ -268,7 +271,10 @@ async function assertStaysAtOrAboveZero(
     .select({ seconds: sum(timeEntries.durationSeconds).mapWith(Number) })
     .from(timeEntries)
     .where(and(...conditions));
-  if ((day?.seconds ?? 0) + deltaSeconds < 0) throw new AppError('time_below_zero', 422);
+  const recordedSeconds = (day?.seconds ?? 0) + deltaSeconds;
+  if (recordedSeconds >= 0) return;
+  const runningSeconds = await countedByRunningTimer(tx, entry, now);
+  if (recordedSeconds + runningSeconds < 0) throw new AppError('time_below_zero', 422);
 }
 
 /**
@@ -328,7 +334,7 @@ export const addTimeEntry = defineCommand({
       createdAt: ctx.now,
       updatedAt: ctx.now,
     };
-    await assertStaysAtOrAboveZero(tx, entry, entry.durationSeconds);
+    await assertStaysAtOrAboveZero(tx, entry, ctx.now, entry.durationSeconds);
 
     const { runningUserId: _, ...row } = entry;
     await tx.insert(timeEntries).values(row);
@@ -399,12 +405,14 @@ export const updateTimeEntry = defineCommand({
 
     await assertStaysAtOrAboveZero(
       tx,
-      { taskId: entry.taskId, userId: entry.userId, workedOn: after.workedOn },
+      { ...entry, workedOn: after.workedOn },
+      ctx.now,
       after.durationSeconds,
       entry.id,
     );
     // The day the entry leaves must not go below zero either.
-    if (after.workedOn !== entry.workedOn) await assertStaysAtOrAboveZero(tx, entry, 0, entry.id);
+    if (after.workedOn !== entry.workedOn)
+      await assertStaysAtOrAboveZero(tx, entry, ctx.now, 0, entry.id);
 
     await tx
       .update(timeEntries)
@@ -431,7 +439,7 @@ export const deleteTimeEntry = defineCommand({
   input: z.strictObject({ id: idInput }),
   async run(tx, ctx, { id }, io): Promise<void> {
     const { entry } = await lockManualEntry(tx, ctx.actor, id);
-    await assertStaysAtOrAboveZero(tx, entry, 0, entry.id);
+    await assertStaysAtOrAboveZero(tx, entry, ctx.now, 0, entry.id);
     await tx.delete(timeEntries).where(eq(timeEntries.id, entry.id));
     io.emit({
       type: 'time_entry.deleted',

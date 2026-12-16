@@ -98,6 +98,33 @@ export async function stopTimer(
 }
 
 /**
+ * What the person's running timer on the task has counted on one day up to `now`, as stopping it
+ * now would record it; 0 without one. It only grows until the timer stops.
+ */
+export async function countedByRunningTimer(
+  tx: Tx,
+  entry: Pick<TimeEntryRow, 'companyId' | 'taskId' | 'userId' | 'workedOn'>,
+  now: Date,
+): Promise<number> {
+  const [running] = await tx
+    .select({ startedAt: timeEntries.startedAt })
+    .from(timeEntries)
+    .where(
+      and(
+        eq(timeEntries.taskId, entry.taskId),
+        eq(timeEntries.userId, entry.userId),
+        eq(timeEntries.source, 'timer'),
+        isNull(timeEntries.endedAt),
+      ),
+    );
+  if (!running?.startedAt || now <= running.startedAt) return 0;
+  const schedules = await readTimerSchedules(tx, entry.companyId, [entry.userId]);
+  return scheduledTimerPieces(running.startedAt, now, schedules.get(entry.userId)!)
+    .filter((piece) => piece.workedOn === entry.workedOn)
+    .reduce((seconds, piece) => seconds + piece.durationSeconds, 0);
+}
+
+/**
  * Stops the running timers on a task: everyone's (`userIds` omitted) or only these people's.
  * For a stage move into a paused or done stage (spec §19) and for people taken off the task.
  * The caller holds the task's row.

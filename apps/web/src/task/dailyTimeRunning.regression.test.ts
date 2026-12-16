@@ -7,7 +7,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { taskDailyTimeQuery } from '../queries.js';
 import { TIMER_RECHECK_MS } from '../time/runningTime.js';
-import { withRunningDays } from './dailyTimeRunning.js';
+import { withRunningDays, withRunningPeople } from './dailyTimeRunning.js';
 
 const countingUntilLunch: TimerProjection = {
   seconds: 600,
@@ -50,6 +50,20 @@ describe('the running day in the daily history', () => {
     const shown = withRunningDays(history, Date.parse('2026-12-02T16:00:00.000Z'));
 
     expect(shown[0]!.timerSeconds).toBe(600 + (15 * 60 - 13 * 60 - 10) * 60);
+  });
+
+  // Bug 2026-12-16, task 64319: the dialog's total after the adjustment stood still at the moment
+  // it opened, under a task total that kept moving.
+  it('moves only the day of the person whose timer runs', () => {
+    const people = ['ana', 'bruno'].map((userId) => ({
+      userId,
+      userName: userId,
+      items: [{ ...day('2026-12-02', 600), recordedSeconds: 0 }],
+    }));
+
+    const shown = withRunningPeople({ ...history, people }, Date.parse('2026-12-02T13:10:30.000Z'));
+
+    expect(shown.map((person) => person.items[0]!.totalSeconds)).toEqual([630, 600]);
   });
 
   it('with no timer running, shows the days as they came', () => {

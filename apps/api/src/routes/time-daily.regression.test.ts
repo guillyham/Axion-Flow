@@ -193,6 +193,30 @@ test('a running timer comes with its counted snapshot and the day it counts on',
   expect((await days(item.number)).running).toEqual([]);
 });
 
+// Bug 2026-12-16, task 64319: with the day's only time on a timer still running, nothing could be
+// subtracted, because the limit was the finished entries alone.
+test('time a running timer has counted can be subtracted, and no more than that', async () => {
+  at('2026-12-02T13:00:00.000Z');
+  const item = await task();
+  await post(`/tasks/${item.number}/timer/start`, {});
+  t.clock.advance(3600_000);
+  const subtract = (durationSeconds: number) =>
+    call(adminCookie, 'POST', `/tasks/${item.number}/time-entries`, {
+      workedOn: '2026-12-02',
+      durationSeconds,
+    });
+
+  const tooMuch = await subtract(-3601);
+  const enough = await subtract(-1200);
+  const overTheRest = await subtract(-2401);
+
+  expect([tooMuch.statusCode, enough.statusCode, overTheRest.statusCode]).toEqual([422, 201, 422]);
+  expect(tooMuch.json().error.code).toBe('time_below_zero');
+  expect((await days(item.number)).items[0].totalSeconds).toBe(2400);
+  await post(`/tasks/${item.number}/timer/pause`, {});
+  expect((await days(item.number)).items[0].totalSeconds).toBe(2400);
+});
+
 test('requires task visibility and a login; a task without records has an empty history', async () => {
   const privateBoard = await post('/boards', { name: 'Tempo privado' });
   const item = await task(privateBoard.id);
