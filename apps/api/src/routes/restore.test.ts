@@ -198,6 +198,11 @@ test('while it restores everyone is told so, and nobody’s login is looked up',
     expect(answer.statusCode).toBe(200);
   }, 5000);
   expect(onDatabaseReplaced).not.toHaveBeenCalled();
+  // Whoever restored may have lost their session, and still hears how it ended.
+  const ended = await api.app.inject({ url, headers: { 'x-restore-token': token } });
+  expect(ended.statusCode).toBe(200);
+  const guessed = await api.app.inject({ url, headers: { 'x-restore-token': 'outro' } });
+  expect(guessed.statusCode).toBe(404);
 });
 
 test('with the database replaced the process starts anew, and answers nothing till then', async () => {

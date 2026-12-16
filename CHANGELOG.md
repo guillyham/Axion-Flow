@@ -15,6 +15,10 @@
 - A tab left open across an update opens its next screen again, with no error shown first.
 - **Erros**: a lost connection is one row, not one per call it took down, and the same error is the same
   row after an update, so one marked as resolved only comes back if it happens again.
+- Configurações › Backup › **Restaurar backup**: choose the key file and a downloaded backup; the
+  server checks the whole file, shows what is in it beside what is here, and puts it in place of
+  the current data. What was here is backed up first, the app is closed to everyone meanwhile,
+  and either everything is replaced or nothing is. New `restore` container (the worker's image).
 - Configurações › Backup: while a backup is made, a bar shows how much is done, the step it is at
   (database, attachments, putting the file together) and how much of it is written.
 - **Ajustar tempo**: time still on a running timer can be subtracted without pausing it first, the total

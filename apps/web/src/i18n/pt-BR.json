@@ -2183,8 +2183,14 @@
       "missing": "faltam {{hours}}",
       "over": "+{{hours}} · {{percent}}%",
       "percent": "{{percent}}%",
-      "change": { "hours": "Ajustar", "justify": "Justificar" },
-      "changeDay": { "hours": "Ajustar este dia", "justify": "Justificar este dia" },
+      "change": {
+        "hours": "Ajustar",
+        "justify": "Justificar"
+      },
+      "changeDay": {
+        "hours": "Ajustar este dia",
+        "justify": "Justificar este dia"
+      },
       "justified": "Justificado: {{reason}}",
       "dayRecords": "Registros do dia",
       "dayOf": "{{worked}} de {{goal}}",
@@ -3473,6 +3479,84 @@
         "overdue": "Nenhum backup foi feito nos últimos dias!",
         "failed": "O último backup falhou!",
         "restored_copy": "Backups pausados: o banco ou a pasta de backups veio de outro lugar!"
+      },
+      "restore": {
+        "title": "Restaurar backup",
+        "help": "Coloca um backup baixado no lugar dos dados deste servidor. Você precisa do arquivo da chave privada (.txt) e do arquivo do backup (.tar). Nada muda antes da última confirmação.",
+        "stepsLabel": "Passos da restauração",
+        "steps": {
+          "key": "Chave",
+          "file": "Backup",
+          "check": "Conferência",
+          "restore": "Restauração"
+        },
+        "reading": "Lendo…",
+        "change": "Trocar",
+        "key": {
+          "title": "Arquivo da chave",
+          "pick": "Escolher a chave (.txt)",
+          "hint": "Ou solte aqui o arquivo axion-flow-backup-key.txt. A chave privada não sai deste navegador.",
+          "chosen": "Chave {{key}}"
+        },
+        "file": {
+          "title": "Arquivo do backup",
+          "pick": "Escolher o backup (.tar)",
+          "hint": "Ou solte aqui o arquivo .tar baixado na lista de backups ou tirado de um destino.",
+          "chosen": "{{name}} · {{size}} · feito em {{when}}"
+        },
+        "check": {
+          "title": "Conferência",
+          "sending": "Enviando o arquivo",
+          "checking": "Conferindo o arquivo",
+          "stayHere": "Deixe esta tela aberta. Nada muda no servidor até você confirmar.",
+          "good": "Backup de {{when}} conferido: está inteiro e pode ser restaurado.",
+          "failed": "Não foi possível enviar e conferir o backup: {{message}}"
+        },
+        "counts": {
+          "what": "O que",
+          "inBackup": "No backup",
+          "here": "Aqui agora",
+          "people": "Pessoas",
+          "clients": "Clientes",
+          "projects": "Projetos",
+          "boards": "Quadros",
+          "tasks": "Tarefas",
+          "timeEntries": "Registros de tempo",
+          "attachments": "Anexos"
+        },
+        "choose": {
+          "title": "O que restaurar",
+          "database": "Banco de dados",
+          "databaseText": "Pessoas, clientes, projetos, quadros, tarefas, tempos, comentários e configurações.",
+          "filesText": "Os anexos das tarefas e as fotos.",
+          "withoutFiles": "Sem os arquivos, os anexos que não estiverem neste servidor não vão abrir.",
+          "files": "Arquivos enviados ({{files}})"
+        },
+        "danger": {
+          "title": "Todos os dados atuais serão apagados",
+          "text": "Tudo o que está aqui agora é substituído pelo que está no backup de {{when}}. O que foi feito depois dele se perde.",
+          "closed": "O sistema fica fechado para todos durante a restauração, e depois cada pessoa entra de novo com a senha que tinha na data do backup.",
+          "safety": "Antes, é feito um backup do que está aqui agora, que abre com esta mesma chave."
+        },
+        "confirm": {
+          "label": "Digite {{word}} para confirmar",
+          "start": "Restaurar",
+          "starting": "Começando…",
+          "failed": "Não foi possível começar: {{message}}"
+        },
+        "problems": {
+          "unreadable": "O navegador não conseguiu ler este arquivo. Confira se ele ainda está no lugar e escolha de novo.",
+          "not_a_key": "Este arquivo não tem uma chave privada. Escolha o axion-flow-backup-key.txt baixado quando a chave foi gerada.",
+          "not_a_backup": "Este arquivo não é um backup do Axion Flow.",
+          "incomplete": "O arquivo está incompleto. Baixe o backup de novo e tente outra vez.",
+          "damaged": "O arquivo está danificado: uma parte não confere com o que foi gravado. Baixe o backup de novo ou use outro.",
+          "wrong_key": "Esta chave não abre este backup. Volte e escolha a chave que era usada na data dele.",
+          "newer_version": "Este backup foi feito por uma versão mais nova do Axion Flow. Atualize este servidor antes de restaurar.",
+          "unreadable_database": "O banco de dados deste backup não pôde ser lido.",
+          "several_companies": "O banco de dados deste backup não tem exatamente uma empresa, então não pode ser restaurado por aqui.",
+          "no_space": "Não há espaço em disco no servidor para restaurar este backup.",
+          "check_failed": "Não foi possível terminar a conferência. Tente de novo; se continuar, peça a quem cuida do servidor para ver o registro do programa de restauração."
+        }
       }
     },
     "holidays": {
@@ -3678,6 +3762,42 @@
     "title": "Algo deu errado nesta tela",
     "text": "O erro já foi registrado para a equipe corrigir. Tente de novo ou recarregue a página.",
     "reload": "Recarregar a página"
+  },
+  "restoring": {
+    "title": "Restaurando o backup",
+    "text": "O sistema está fechado para todos até terminar.",
+    "keepGoing": "A restauração continua no servidor mesmo se esta página for fechada.",
+    "stages": {
+      "safety_backup": "Backup do que está aqui agora",
+      "files": "Arquivos enviados",
+      "database": "Banco de dados",
+      "finishing": "Últimos ajustes"
+    },
+    "waiting": {
+      "title": "Restaurando um backup",
+      "text": "O Axion Flow volta sozinho quando terminar. Você não precisa fazer nada."
+    },
+    "succeeded": {
+      "title": "Backup restaurado",
+      "text": "Os dados são os do backup. Todos precisam entrar de novo.",
+      "filesText": "Os arquivos enviados estão de volta.",
+      "safety": "O que estava aqui antes ficou guardado no backup {{file}}, que abre com a mesma chave.",
+      "signIn": "Entrar",
+      "goOn": "Voltar ao sistema",
+      "opening": "Abrindo o sistema…"
+    },
+    "failed": {
+      "title": "O backup não foi restaurado",
+      "intact": "Os dados que estavam aqui continuam como antes.",
+      "back": "Voltar ao sistema",
+      "reasons": {
+        "safety_backup_failed": "Não foi possível fazer antes o backup do que está aqui agora.",
+        "files_failed": "Não foi possível restaurar os arquivos enviados.",
+        "database_failed": "Não foi possível restaurar o banco de dados.",
+        "finishing_failed": "Os dados do backup já estão no lugar, mas os últimos ajustes falharam. O sistema continua fechado: peça a quem cuida do servidor para reiniciar o programa de restauração, que tenta de novo ao começar.",
+        "interrupted": "O programa de restauração parou no meio."
+      }
+    }
   },
   "notFound": {
     "task": {

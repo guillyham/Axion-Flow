@@ -84,14 +84,14 @@ export function refuseWhileClosed(
   },
 ): void {
   app.addHook('onRequest', async (request, reply) => {
-    if (!options.isClosed()) return;
     const path = request.url.split('?')[0];
-    if (path === options.healthPath) return;
+    // Also once the app is open again: whoever restored is signed out, and wants to know the end.
     const isAskingState = request.method === 'GET' && path === options.statePath;
     if (isAskingState && request.headers[RESTORE_TOKEN_HEADER] !== undefined) {
       await options.answerState(request, reply);
       return reply;
     }
+    if (!options.isClosed() || path === options.healthPath) return;
     reply.header('Retry-After', '5');
     throw new AppError('restoring', 503);
   });

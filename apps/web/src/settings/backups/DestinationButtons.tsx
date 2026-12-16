@@ -2,11 +2,18 @@
 // always green (every backup stays here); S3 and SFTP, green when saved and switched on (they get a
 // copy of each backup), grey otherwise; Google Drive grey, "Em breve", not clickable (a later
 // step). A click opens that destination's settings in place of the tab (BackupsTab.tsx). Each
-// button says its state in words too, so the colour is never the only sign.
+// button says its state in words too, so the colour is never the only sign. At the right end of the
+// line, Restaurar backup (owner, 2026-12-16): an action, so it has no state.
 import type { BackupDestinationKind, BackupOverview } from '@rr/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CloudIcon, DriveIcon, RemoteServerIcon, ServerIcon } from '../../components/icons.js';
+import {
+  CloudIcon,
+  DriveIcon,
+  RemoteServerIcon,
+  Restore,
+  ServerIcon,
+} from '../../components/icons.js';
 import { destinationStateOf, type DestinationState } from './backupForm.js';
 
 /** What a destination button opens: this server's page or a destination's settings. */
@@ -17,9 +24,11 @@ type ButtonState = DestinationState | 'soon';
 export function DestinationButtons({
   overview,
   onOpen,
+  onRestore,
 }: {
   overview: BackupOverview;
   onOpen: (destination: OpenedDestination) => void;
+  onRestore: () => void;
 }) {
   const { t } = useTranslation();
   const stateOf = (kind: BackupDestinationKind) => destinationStateOf(kind, overview.destinations);
@@ -56,6 +65,21 @@ export function DestinationButtons({
         state="soon"
         stateText={t('settings.backups.destinations.states.soon')}
       />
+      {overview.canRestore && (
+        <li className="backup-destinations__restore">
+          <button
+            type="button"
+            className="backup-destination backup-destination--action"
+            data-opener="restore"
+            onClick={onRestore}
+          >
+            <span className="backup-destination__name">{t('settings.backups.restore.title')}</span>
+            <span className="backup-destination__icon" aria-hidden="true">
+              <Restore />
+            </span>
+          </button>
+        </li>
+      )}
     </ul>
   );
 }

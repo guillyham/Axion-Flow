@@ -43,7 +43,7 @@ export async function buildRestoreApp(deps: {
     answerState: async (request, reply) => {
       const token = request.headers[RESTORE_TOKEN_HEADER];
       if (typeof token !== 'string' || !actions.holdsToken(token))
-        throw new AppError('restoring', 503);
+        throw actions.isClosed() ? new AppError('restoring', 503) : new AppError('not_found', 404);
       return reply.header('Cache-Control', 'no-store').send({ state: actions.current() });
     },
   });

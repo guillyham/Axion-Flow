@@ -33,7 +33,7 @@ import type {
 // Every failure is thrown as `ApiError`, built from the API's error body
 // `{ error: { code, message, details? } }` (apps/api/src/http/errors.ts); its `message` is the
 // pt-BR text for people (errors/apiErrorText.ts), the server's English kept as `serverMessage`. A
-// `FormData` body goes as multipart (file uploads); any other body as JSON.
+// `FormData` body goes as multipart (file uploads), a `Blob` as its bytes; any other body as JSON.
 import type { ColumnKey } from './board/columnTasks.js';
 import type {
   PersonalAutomationBody,
@@ -72,7 +72,16 @@ import type {
   TimesheetFilters,
   TimesheetReport,
 } from '@rr/shared';
+import type {
+  CheckRestoreBody,
+  CurrentRestoreResponse,
+  RestoreStateResponse,
+  StartedRestoreResponse,
+  StartRestoreBody,
+  StartRestoreUploadBody,
+} from '@rr/shared';
 import { apiErrorText } from './errors/apiErrorText.js';
+import { restoring } from './restoring/restoring.js';
 import { attachmentLimitBytes } from '@rr/shared';
 import type { TaskFilterOptions, TaskFilterOptionsRequest } from '@rr/shared';
 import type { ProjectTaskExportBody } from '@rr/shared';
@@ -305,6 +314,11 @@ export function downloadName(disposition: string | null): string | null {
   return disposition?.match(/filename="([^"]+)"/)?.[1] ?? null;
 }
 
+function contentType(isJson: boolean, isBytes: boolean): Record<string, string> {
+  if (isJson) return { 'content-type': 'application/json' };
+  return isBytes ? { 'content-type': 'application/octet-stream' } : {};
+}
+
 async function request<T>(
   method: string,
   path: string,
@@ -312,7 +326,8 @@ async function request<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   let res: Response;
-  const isJson = body !== undefined && !(body instanceof FormData);
+  const isBytes = body instanceof Blob;
+  const isJson = body !== undefined && !isBytes && !(body instanceof FormData);
   // The path without its query, which can hold a search the person typed.
   const call: ApiCall = { method, path: path.split('?', 1)[0] ?? path };
   try {
@@ -320,8 +335,10 @@ async function request<T>(
       method,
       credentials: 'include',
       // The browser writes a multipart body's content type itself, with its boundary.
-      headers: isJson ? { 'content-type': 'application/json' } : {},
-      ...(body === undefined ? {} : { body: isJson ? JSON.stringify(body) : (body as FormData) }),
+      headers: contentType(isJson, isBytes),
+      ...(body === undefined
+        ? {}
+        : { body: isJson ? JSON.stringify(body) : (body as FormData | Blob) }),
       ...(options.keepalive ? { keepalive: true } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
     });
@@ -350,6 +367,8 @@ async function request<T>(
   if (!res.ok) {
     if (isErrorBody(parsed)) {
       const { code, message, details } = parsed.error;
+      // The app is closed for everyone: the whole screen says so (restoring/RestoringGate.tsx).
+      if (code === 'restoring') restoring.notice();
       throw failure(res.status, code, message, details, call);
     }
     throw failure(res.status, 'internal', `HTTP ${res.status}`, undefined, call);
@@ -1306,6 +1325,36 @@ export const api = {
   /** Testar conexão with what the form holds; answered 200 however the test went. */
   testBackupDestination: (body: TestBackupDestinationBody) =>
     request<TestBackupDestinationResponse>('POST', '/company/backups/destinations/test', body),
+  /** Restaurar backup, in the order of its steps (settings/backups/restore/). */
+  beginRestoreUpload: (body: StartRestoreUploadBody, signal: AbortSignal) =>
+    request<RestoreStateResponse>('POST', '/company/backups/restore', body, { signal }),
+  sendRestorePiece: (id: string, offset: number, piece: Blob, signal: AbortSignal) =>
+    request<RestoreStateResponse>(
+      'PUT',
+      `/company/backups/restore/${encodeURIComponent(id)}/pieces?offset=${offset}`,
+      piece,
+      { signal },
+    ),
+  checkRestore: (id: string, body: CheckRestoreBody, signal: AbortSignal) =>
+    request<RestoreStateResponse>(
+      'POST',
+      `/company/backups/restore/${encodeURIComponent(id)}/check`,
+      body,
+      { signal },
+    ),
+  currentRestore: (signal: AbortSignal) =>
+    request<CurrentRestoreResponse>('GET', '/company/backups/restore', undefined, { signal }),
+  startRestore: (id: string, body: StartRestoreBody) =>
+    request<StartedRestoreResponse>(
+      'POST',
+      `/company/backups/restore/${encodeURIComponent(id)}/start`,
+      body,
+    ),
+  /** Also as the page goes away, so the file does not stay on the server. */
+  discardRestore: (id: string) =>
+    request<void>('DELETE', `/company/backups/restore/${encodeURIComponent(id)}`, undefined, {
+      keepalive: true,
+    }),
   /** Fazer backup agora: the worker makes it; the overview shows it queued, then running. */
   requestBackupRun: () => request<BackupRunResponse>('POST', '/company/backups/runs'),
   /** Excluir: the file leaves this server only; copies at the destinations stay. */
