@@ -20,6 +20,11 @@ const page: ProjectFilePage = {
   total: 30,
   page: 1,
   pageSize: 25,
+  extensions: [
+    { extension: 'pdf', count: 18 },
+    { extension: 'txt', count: 11 },
+    { extension: 'no_extension', count: 1 },
+  ],
 };
 
 const zipDownload = vi.hoisted(() => vi.fn());
@@ -133,4 +138,29 @@ test('a refused download says why, in Portuguese', async () => {
     'Arquivos demais para um .zip.',
   );
   expect(saveDownload).not.toHaveBeenCalled();
+});
+
+const typeButton = (name: string) =>
+  [...container.querySelectorAll<HTMLButtonElement>('.file-types button')].find((button) =>
+    button.textContent!.startsWith(name),
+  )!;
+
+test('Tipo lists each file type with its count, and Baixar takes only the chosen ones', async () => {
+  zipDownload.mockResolvedValue({ blob: new Blob(['zip']), filename: 'Anexos.zip' });
+  act(() => root.render(<ProjectFiles projectId="01PROJ" />));
+  expect(typeButton('.pdf').textContent).toBe('.pdf 18');
+  expect(typeButton('Sem extensão').textContent).toBe('Sem extensão 1');
+
+  click(checkbox('Selecionar ata.pdf'));
+  click(typeButton('.pdf'));
+  click(typeButton('.txt'));
+
+  expect(typeButton('.pdf').getAttribute('aria-pressed')).toBe('true');
+  // What was checked belonged to the list before the choice.
+  expect(container.textContent).not.toContain('selecionad');
+  await act(async () => zipButton().click());
+  expect(zipDownload).toHaveBeenCalledWith('01PROJ', { search: '', extensions: 'pdf,txt' });
+
+  click(typeButton('Todos os tipos'));
+  expect(zipButton().textContent).toBe('Baixar todos (.zip)');
 });

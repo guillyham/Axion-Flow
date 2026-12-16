@@ -1,7 +1,8 @@
 // The project page's Anexos: every file of the project's tasks and their comments that the person
-// can see (GET /projects/:id/attachments), newest first, with Buscar and pages. The name downloads
-// the file; "Anexado a" opens its task. Rows can be checked, page by page, for Baixar (.zip); the
-// checks hold across pages and go when the search changes, like the Tarefas tab's.
+// can see (GET /projects/:id/attachments), newest first, with Buscar, Tipo (FileTypeFilter.tsx) and
+// pages. The name downloads the file; "Anexado a" opens its task. Rows can be checked, page by page,
+// for Baixar (.zip); the checks hold across pages and go when the search or the types change, like
+// the Tarefas tab's.
 import { QuickFilters, type ScreenFilter } from '../components/QuickFilters.js';
 import { PROJECT_FILES_PAGE_SIZE, type ProjectFileResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -16,26 +17,39 @@ import { formatFileSize } from '../task/fileSize.js';
 import { RangeAndPager, SearchBox } from '../lists/ListControls.js';
 import { formatMoment } from '../lists/listDates.js';
 import { pageCount, pageRange } from '../lists/listNumbers.js';
+import { fileFilterQuery } from './fileZip.js';
+import { FileTypeFilter } from './FileTypeFilter.js';
 import { ProjectFilesZip } from './ProjectFilesZip.js';
 
-/** The checked files: kept for one project and search, so a new search starts with none. */
+/** The checked files: kept for one project and filter, so a new search or type starts with none. */
 type Checked = { key: string; ids: ReadonlySet<string> };
 
 export function ProjectFiles({ projectId }: { projectId: string }) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
+  const [types, setTypes] = useState<readonly string[]>([]);
   const [pageNumber, setPageNumber] = useState(1);
+  const [checkedState, setChecked] = useState<Checked>({ key: '', ids: new Set() });
   const onSearch = useCallback((text: string) => {
     setSearch(text);
     setPageNumber(1);
   }, []);
+  const onTypes = (chosen: readonly string[]) => {
+    setTypes(chosen);
+    setPageNumber(1);
+    setChecked({ key: '', ids: new Set() });
+  };
+  const filter = { search, types };
   const list = useQuery(
-    projectFilesQuery(projectId, { search, page: pageNumber, pageSize: PROJECT_FILES_PAGE_SIZE }),
+    projectFilesQuery(projectId, {
+      ...fileFilterQuery(filter),
+      page: pageNumber,
+      pageSize: PROJECT_FILES_PAGE_SIZE,
+    }),
   );
   const page = list.data;
   const range = page ? pageRange(page.page, page.pageSize, page.total) : null;
-  const checkedKey = JSON.stringify({ projectId, search });
-  const [checkedState, setChecked] = useState<Checked>({ key: '', ids: new Set() });
+  const checkedKey = JSON.stringify({ projectId, search, types });
   const checked = checkedState.key === checkedKey ? checkedState.ids : new Set<string>();
   const check = (ids: string[], isChecked: boolean) => {
     const next = new Set(checked);
@@ -56,17 +70,31 @@ export function ProjectFiles({ projectId }: { projectId: string }) {
         <SearchBox label={t('projects.files.searchLabel')} initial={search} onSearch={onSearch} />
       ),
     },
+    {
+      key: 'types',
+      quick: true,
+      label: t('projects.files.types.label'),
+      active: types.length > 0,
+      // Drawn under the toolbar, on a line of its own.
+      control: null,
+    },
   ];
 
   return (
-    <ScreenFilters fields={screenFields} onClear={() => onSearch('')}>
+    <ScreenFilters
+      fields={screenFields}
+      onClear={() => {
+        onSearch('');
+        onTypes([]);
+      }}
+    >
       <div className="project-list">
         <div className="list-toolbar">
           <QuickFilters fields={screenFields} />
           <h2 className="list-toolbar__title">{t('projects.files.title')}</h2>
           <ProjectFilesZip
             projectId={projectId}
-            search={search}
+            filter={filter}
             checked={checked}
             total={page?.total ?? 0}
             onClear={() => setChecked({ key: checkedKey, ids: new Set() })}
@@ -83,6 +111,7 @@ export function ProjectFiles({ projectId }: { projectId: string }) {
               onPage={setPageNumber}
             />
           )}
+          <FileTypeFilter types={page?.extensions ?? []} chosen={types} onChange={onTypes} />
         </div>
         {list.isError && (
           <p className="error-text" role="alert">

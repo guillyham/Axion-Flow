@@ -137,6 +137,26 @@ describe('GET /projects/:id/attachments/zip', () => {
     expect(Object.keys(unzipped(res.raw))).toEqual(['ata da reunião.txt']);
   });
 
+  test('with types chosen, holds every file of those types and no other', async () => {
+    const project = await createTestProject(db, admin, 'Projeto dos Tipos');
+    const board = await created('/boards', { name: 'Tipos' });
+    const { number } = await created('/tasks', {
+      boardId: board.id,
+      projectId: project,
+      title: 'Tipos',
+    });
+    for (const name of ['tela.png', 'ajuste.sql', 'CARGA.SQL', 'nota.sql.txt', 'LEIAME']) {
+      await attach(number, name, name);
+    }
+    const namesOf = async (query: string) =>
+      Object.keys(unzipped((await zipOf(adminCookie, query, project)).raw));
+
+    expect(await namesOf('?extensions=sql')).toEqual(['CARGA.SQL', 'ajuste.sql']);
+    expect(await namesOf('?extensions=png,no_extension')).toEqual(['LEIAME', 'tela.png']);
+    expect(await namesOf('?extensions=sql&search=carga')).toEqual(['CARGA.SQL']);
+    expect((await zipOf(adminCookie, '?extensions=.sql', project)).status).toBe(400);
+  });
+
   test('with files picked, holds only those', async () => {
     const res = await zipOf(adminCookie, `?ids=${fileIds.plano},${fileIds.segredo}`);
 

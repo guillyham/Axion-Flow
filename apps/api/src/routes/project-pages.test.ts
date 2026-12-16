@@ -449,6 +449,21 @@ describe('GET /projects/:id/attachments (Anexos)', () => {
     expect(felipeSees.total).toBe(2);
     expect(found.items.map((file: any) => file.fileName)).toEqual(['ATUALIZA-SQL.sql']);
   });
+
+  // Owner, 2026-12-16: a way to keep only the .sql among the .png, .html and the rest.
+  test('keeps the chosen types, and counts every type the person can see', async () => {
+    const path = `/projects/${projectIds.build2}/attachments`;
+    const sql = await read(adminCookie, `${path}?extensions=SQL`);
+    const none = await read(adminCookie, `${path}?extensions=png`);
+    const felipeSees = await read(felipeCookie, path);
+
+    expect(sql.total).toBe(3);
+    expect(none.items).toEqual([]);
+    expect(none.total).toBe(0);
+    // The types stay on offer whatever is chosen.
+    expect(none.extensions).toEqual([{ extension: 'sql', count: 3 }]);
+    expect(felipeSees.extensions).toEqual([{ extension: 'sql', count: 2 }]);
+  });
 });
 
 describe('PATCH /projects/:id (Descrição)', () => {

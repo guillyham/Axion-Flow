@@ -5,6 +5,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Download, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
+import { lowContrast } from './support/contrast.js';
 import { logIn, people, postJson, postTask, seed } from './support/session.js';
 
 let project: { id: string; name: string };
@@ -80,6 +81,34 @@ test('Baixar downloads the checked files, or all of them with none checked', asy
     'relatorio (2).pdf': 'primeiro relatório',
   });
   await page.screenshot({ path: 'e2e/screenshots/project-files-zip.png', fullPage: true });
+});
+
+// Owner, 2026-12-16: among .png, .html and the rest, only the .sql in the .zip.
+test('Tipo keeps the chosen file types in the list and in the .zip', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const theme of ['dark', 'light'] as const) {
+    await page.request.patch('/api/v1/me/preferences', { data: { theme } });
+    await page.goto(`/projetos/${project.id}?tab=files`);
+    const panel = page.getByRole('tabpanel');
+    const types = panel.getByRole('group', { name: 'Tipo' });
+    await expect(types.getByRole('button')).toHaveText([/^\.pdf 2$/, /^\.txt 1$/]);
+
+    await types.getByRole('button', { name: '.pdf 2' }).click();
+    await expect(panel.locator('tbody tr')).toHaveCount(2);
+    await expect(types.getByRole('button', { name: '.txt 1' })).toBeVisible();
+    const download = page.waitForEvent('download');
+    await panel.getByRole('button', { name: 'Baixar 2 (.zip)' }).click();
+    expect(Object.keys(await unzipped(await download)).sort()).toEqual([
+      'relatorio (2).pdf',
+      'relatorio.pdf',
+    ]);
+    await expect.poll(() => lowContrast(page), { message: `types-${theme}` }).toEqual([]);
+    await page.screenshot({ path: `e2e/screenshots/project-file-types-${theme}.png` });
+
+    await types.getByRole('button', { name: 'Todos os tipos' }).click();
+    await expect(panel.locator('tbody tr')).toHaveCount(3);
+  }
+  await page.request.patch('/api/v1/me/preferences', { data: { theme: 'dark' } });
 });
 
 test("the header's checkbox checks the whole page for Baixar", async ({ page }) => {

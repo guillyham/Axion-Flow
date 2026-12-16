@@ -319,8 +319,9 @@ kept. Copies of one file (a comment copied to the main task, a cloned task) coun
 
 A project's **Anexos** tab downloads its files as one .zip (`GET /api/v1/projects/:id/attachments/zip`,
 a read like a single file's download, so read-only bots may use it too). With no row checked,
-**Baixar todos (.zip)** takes every file that matches the search, not only the page shown; with
-rows checked, **Baixar N (.zip)** takes those (at most 200 per download). Files the person cannot
+**Baixar todos (.zip)** takes every file that matches the search, not only the page shown. **Tipo**
+lists the project's file types with how many files each has (`.sql 21`); with one or more chosen,
+the list and **Baixar N (.zip)** keep only those (`extensions=sql,png` in the API). With rows checked, **Baixar N (.zip)** takes those (at most 200 per download). Files the person cannot
 see are left out, never refused. The archive is written while it downloads and is named after the
 project and the day (`Anexos - <projeto> - <data>.zip`). Inside it, names hold no folders or
 characters Windows refuses, and a repeated name is numbered (`relatorio.pdf`,
