@@ -1,7 +1,7 @@
-// Reading a backup that was sent to be restored: where its parts are, whether each arrived as it
-// was made, and a part's plaintext as a stream, opened with the part's one-time key. The private
-// key stays in the person's browser. Nothing decrypted is written to disk here.
-import { createHash } from 'node:crypto';
+// Reading a backup that was sent to be restored: where its parts are, and a part's plaintext as a
+// stream, opened with the part's one-time key. The private key stays in the person's browser.
+// Nothing decrypted is written to disk here. age proves each piece of a part as it opens it, the
+// last one included, so a part read to its end arrived as it was made.
 import { createReadStream } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { Readable } from 'node:stream';
@@ -30,21 +30,6 @@ function encryptedBytes(path: string, part: BackupPartPlace, signal?: AbortSigna
   if (part.sizeBytes === 0) return Readable.from([]);
   const end = part.offset + part.sizeBytes - 1;
   return createReadStream(path, { start: part.offset, end, ...(signal ? { signal } : {}) });
-}
-
-/** The part's SHA-256, in hex, to compare with the manifest's. */
-export async function sha256OfPart(
-  path: string,
-  part: BackupPartPlace,
-  onBytes: (count: number) => void = () => {},
-  signal?: AbortSignal,
-): Promise<string> {
-  const hash = createHash('sha256');
-  for await (const chunk of encryptedBytes(path, part, signal)) {
-    hash.update(chunk as Buffer);
-    onBytes((chunk as Buffer).length);
-  }
-  return hash.digest('hex');
 }
 
 /** The part's plaintext. A key that is not its own fails with `wrong_key`, changed bytes `damaged`. */

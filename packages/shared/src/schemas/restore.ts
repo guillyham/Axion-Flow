@@ -67,6 +67,8 @@ export const restoreOverview = z.object({
   includes: z.object({ database: z.boolean(), files: z.boolean() }),
   /** Null when the backup has no database. */
   inBackup: restoreCounts.nullable(),
+  /** How many uploaded files it has; null when it has none of them. */
+  filesInBackup: z.number().int().nullable(),
   here: restoreCounts,
   /** Whether what is here now is backed up first: not on an empty install. */
   makesSafetyBackup: z.boolean(),

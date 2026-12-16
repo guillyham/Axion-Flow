@@ -652,6 +652,21 @@ export const eventPayloads = {
     runsNotOnThisServer: z.number().int().min(0),
     runsInterrupted: z.number().int().min(0),
   }),
+  /**
+   * Restaurar backup (restore design, 2026-12-16) put a backup in place of the company's data:
+   * written into the restored history, which has nothing of what came after `backupCreatedAt`.
+   * The actor is the administrator who did it, or the system when the backup is of another server
+   * and has no such person; `restoredByName` says who either way. `safetyBackupFileName`: the
+   * backup made of what was here before; null when there was nothing, or nothing was erased.
+   */
+  'backup.restored': z.strictObject({
+    fileName: backupFileName,
+    backupCreatedAt: isoDateTime,
+    includesDatabase: z.boolean(),
+    includesFiles: z.boolean(),
+    restoredByName: name,
+    safetyBackupFileName: backupFileName.nullable(),
+  }),
 
   /** Never the password hash. `profileId` came with permission profiles: older rows have none. */
   'user.created': created({

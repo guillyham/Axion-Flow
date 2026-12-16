@@ -28,6 +28,11 @@ export type Config = {
    */
   questionsUrl: string | null;
   /**
+   * RR_RESTORE_URL: the restore program (apps/worker/src/restore-server.ts), which replaces the
+   * database with a backup's. Null when unset: Restaurar backup is not offered.
+   */
+  restoreUrl: string | null;
+  /**
    * Key that encrypts secrets stored in the database (the company's SMTP password), 32 bytes as
    * 64 hex characters; null when unset, and then nothing secret can be saved (the API says so).
    */
@@ -183,6 +188,10 @@ const envSchema = z.object({
     .string()
     .refine((v) => hasProtocol(v, ['http:', 'https:']), 'must be an http:// or https:// URL')
     .optional(),
+  RR_RESTORE_URL: z
+    .string()
+    .refine((v) => hasProtocol(v, ['http:', 'https:']), 'must be an http:// or https:// URL')
+    .optional(),
   RR_SECRETS_KEY: z
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, 'must be 64 hexadecimal characters (openssl rand -hex 32)')
@@ -276,6 +285,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     runrunitDir: e.RR_RUNRUNIT_DIR,
     lagLogDir: e.RR_LAG_LOG_DIR ?? null,
     questionsUrl: e.RR_QUESTIONS_URL ?? null,
+    restoreUrl: e.RR_RESTORE_URL ?? null,
     secretsKey: e.RR_SECRETS_KEY ?? null,
     previousSecretsKeys: e.RR_SECRETS_KEY_PREVIOUS ?? [],
     reportReaderDatabaseUrl: e.REPORT_READER_DATABASE_URL ?? null,

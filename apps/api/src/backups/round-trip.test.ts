@@ -8,9 +8,8 @@
 //
 // Opt-in: the bundled test PostgreSQL has no client tools. It uses RR_TEST_PG_CLIENT_BIN_DIR, or
 // else RR_TEST_POSTGRES_BIN_DIR when that folder has pg_dump and pg_restore; otherwise it skips.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createDb, runMigrations } from '@rr/db';
@@ -24,6 +23,17 @@ import {
   testBackupKey,
 } from '../test/backup-files.js';
 import { buildTestApp, createTestProject, loginAs, seedCompany } from '../test/helpers.js';
+import {
+  clientTools,
+  connect,
+  createExtensions,
+  dropDatabaseAndRoles,
+  rowCounts,
+  schemaObjects,
+  serverVersionNumAt,
+  setting,
+  urlFor,
+} from '../test/install-database.js';
 import { writeBackupFile } from './backup-file.js';
 import type { BackupManifest } from './backup-format.js';
 import {
@@ -34,78 +44,6 @@ import {
   pgToolPath,
 } from './dump.js';
 import { filesArchive } from './files-archive.js';
-
-/** Connections to the test server, as the URL's user; the caller ends them. */
-function connect(url: string) {
-  return createDb(url).$client;
-}
-
-function quoteIdentifier(name: string): string {
-  return `"${name.replace(/"/g, '""')}"`;
-}
-
-/** A URL of the test server, for this database, as this user (the superuser by default). */
-function urlFor(database: string, login?: { user: string; password: string }): string {
-  const url = new URL(process.env.RR_TEST_POSTGRES_URL!);
-  url.pathname = '/' + database;
-  if (login) {
-    url.username = login.user;
-    url.password = login.password;
-  }
-  return url.toString();
-}
-
-async function serverVersionNumAt(url: string): Promise<number> {
-  return Number(await setting(url, 'server_version_num'));
-}
-
-async function setting(
-  url: string,
-  name: 'server_version' | 'server_version_num',
-): Promise<string> {
-  const client = connect(url);
-  try {
-    const { rows } = await client.query<Record<string, string>>(`SHOW ${name}`);
-    return rows[0]![name]!;
-  } finally {
-    await client.end();
-  }
-}
-
-/** The major of the client tools in `folder`, from `pg_dump --version`; null when it cannot run. */
-function clientMajorIn(folder: string): number | null {
-  const result = spawnSync(pgToolPath(folder, 'pg_dump'), ['--version'], {
-    windowsHide: true,
-    encoding: 'utf8',
-  });
-  const major = /\(PostgreSQL\) (\d+)/.exec(result.stdout ?? '')?.[1];
-  return major ? Number(major) : null;
-}
-
-function hasClientTools(folder: string): boolean {
-  return existsSync(pgToolPath(folder, 'pg_dump')) && existsSync(pgToolPath(folder, 'pg_restore'));
-}
-
-/**
- * The client tools folder to use, or why the round trip cannot run here. The test server is asked
- * for its version only once a folder is found, so a machine without the tools skips at once.
- */
-async function clientTools(): Promise<{ folder: string } | { skipReason: string }> {
-  const chosen = process.env.RR_TEST_PG_CLIENT_BIN_DIR;
-  const serverBinaries = process.env.RR_TEST_POSTGRES_BIN_DIR;
-  const folder =
-    chosen ?? (serverBinaries && hasClientTools(serverBinaries) ? serverBinaries : undefined);
-  if (!folder) return { skipReason: 'no pg_dump/pg_restore found: set RR_TEST_PG_CLIENT_BIN_DIR' };
-  if (!hasClientTools(folder)) return { skipReason: `no pg_dump/pg_restore in ${folder}` };
-  const clientMajor = clientMajorIn(folder);
-  if (clientMajor === null) return { skipReason: `pg_dump in ${folder} does not run` };
-  const serverMajor = majorOfVersionNum(await serverVersionNumAt(urlFor('postgres')));
-  if (clientMajor < serverMajor)
-    return {
-      skipReason: `pg_dump ${clientMajor} is older than the PostgreSQL ${serverMajor} test server`,
-    };
-  return { folder };
-}
 
 const tools = await clientTools();
 const skipReason = 'skipReason' in tools ? tools.skipReason : null;
@@ -246,34 +184,6 @@ describe.skipIf(skipReason !== null)(
   },
 );
 
-async function dropDatabaseAndRoles(database: string, roleNames: string[]): Promise<void> {
-  const root = connect(urlFor('postgres'));
-  try {
-    await root.query(`DROP DATABASE IF EXISTS ${quoteIdentifier(database)} WITH (FORCE)`);
-    for (const role of roleNames) await root.query(`DROP ROLE IF EXISTS ${quoteIdentifier(role)}`);
-  } finally {
-    await root.end();
-  }
-}
-
-/**
- * What a `public`-only dump leaves out, created by the superuser before the restore, as the
- * bundled PostgreSQL's first start and the baseline do (vector only where it is installed).
- */
-async function createExtensions(url: string): Promise<void> {
-  const client = connect(url);
-  try {
-    const { rowCount } = await client.query(
-      "SELECT 1 FROM pg_available_extensions WHERE name = 'vector'",
-    );
-    if (rowCount) await client.query('CREATE EXTENSION IF NOT EXISTS vector');
-    await client.query('CREATE EXTENSION IF NOT EXISTS unaccent');
-    await client.query('CREATE EXTENSION IF NOT EXISTS pg_trgm');
-  } finally {
-    await client.end();
-  }
-}
-
 /** `pg_restore` of the decrypted dump from its standard input, as `migratorUrl`'s user. */
 async function pgRestore(
   clientFolder: string,
@@ -306,58 +216,6 @@ async function pgRestore(
     child.once('close', done);
   });
   expect({ code, errorOutput }).toEqual({ code: 0, errorOutput: '' });
-}
-
-/**
- * What the schema is made of, apart from the extensions: tables, views, indexes and sequences,
- * functions, constraints, triggers, enums, the rr_ci collation and the text search setup.
- */
-async function schemaObjects(url: string): Promise<string[]> {
-  const client = connect(url);
-  const ours = (catalog: string, column: string) =>
-    `n.nspname = 'public' AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = '${catalog}'::regclass AND d.objid = ${column} AND d.deptype = 'e')`;
-  try {
-    const { rows } = await client.query<{ object: string }>(
-      `SELECT 'relation ' || c.relkind::text || ' ' || c.relname AS object FROM pg_class c
-         JOIN pg_namespace n ON n.oid = c.relnamespace WHERE ${ours('pg_class', 'c.oid')}
-       UNION ALL SELECT 'function ' || p.proname FROM pg_proc p
-         JOIN pg_namespace n ON n.oid = p.pronamespace WHERE ${ours('pg_proc', 'p.oid')}
-       UNION ALL SELECT 'type ' || t.typname FROM pg_type t
-         JOIN pg_namespace n ON n.oid = t.typnamespace WHERE ${ours('pg_type', 't.oid')}
-       UNION ALL SELECT 'constraint ' || co.conname FROM pg_constraint co
-         JOIN pg_namespace n ON n.oid = co.connamespace WHERE n.nspname = 'public'
-       UNION ALL SELECT 'trigger ' || tgname FROM pg_trigger WHERE NOT tgisinternal
-       UNION ALL SELECT 'collation ' || co.collname FROM pg_collation co
-         JOIN pg_namespace n ON n.oid = co.collnamespace WHERE n.nspname = 'public'
-       UNION ALL SELECT 'text search ' || cfg.cfgname FROM pg_ts_config cfg
-         JOIN pg_namespace n ON n.oid = cfg.cfgnamespace WHERE ${ours('pg_ts_config', 'cfg.oid')}
-       ORDER BY 1`,
-    );
-    return rows.map((row) => row.object);
-  } finally {
-    await client.end();
-  }
-}
-
-/** Rows in every table of the `public` schema, by table name. */
-async function rowCounts(url: string): Promise<Map<string, number>> {
-  const client = connect(url);
-  try {
-    const { rows: tables } = await client.query<{ table_name: string }>(
-      `SELECT table_name FROM information_schema.tables
-        WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name`,
-    );
-    const counts = new Map<string, number>();
-    for (const { table_name } of tables) {
-      const { rows } = await client.query<{ count: string }>(
-        `SELECT count(*) AS count FROM ${quoteIdentifier(table_name)}`,
-      );
-      counts.set(table_name, Number(rows[0]!.count));
-    }
-    return counts;
-  } finally {
-    await client.end();
-  }
 }
 
 async function firstAttachmentKey(url: string): Promise<string> {

@@ -12,7 +12,7 @@ import { open } from 'node:fs/promises';
 import { beforeAll, expect, test } from 'vitest';
 import { writeBackupFile } from '../backups/backup-file.js';
 import { testBackupKey } from '../test/backup-files.js';
-import { backupLayoutOf, openPart, sha256OfPart } from './backup-reader.js';
+import { backupLayoutOf, openPart } from './backup-reader.js';
 
 const folder = useTempDir('restore-reader', { per: 'file' });
 const database = randomBytes(200_000);
@@ -64,7 +64,6 @@ test('finds the parts, whole as they were made, and opens each with its own key'
 
   expect(manifest.createdAt).toBe('2026-12-16T13:20:00.000Z');
   expect(parts.map((part) => part.name)).toEqual(['database.dump.age', 'files.tar.gz.age']);
-  for (const part of parts) expect(await sha256OfPart(path, part)).toBe(part.sha256);
   const [first, second] = parts as [BackupPartPlace, BackupPartPlace];
   const opened = await openPart(path, first, await fileKeyOf(path, first));
   expect(await buffer(opened)).toEqual(database);
@@ -82,7 +81,7 @@ test('another part’s key, or another person’s, does not open it', async () =
   await expect(fileKeyOf(path, first, stranger.identity)).rejects.toThrow();
 });
 
-test('a changed byte is noticed twice: by the sum, and while opening', async () => {
+test('a changed byte is noticed while opening', async () => {
   const path = await aBackup('mudado.tar');
   const [first] = (await backupLayoutOf(path)).parts as [BackupPartPlace];
   const fileKey = await fileKeyOf(path, first);
@@ -90,7 +89,6 @@ test('a changed byte is noticed twice: by the sum, and while opening', async () 
   await file.write(Buffer.from([1, 2, 3, 4]), 0, 4, first.offset + 100_000);
   await file.close();
 
-  expect(await sha256OfPart(path, first)).not.toBe(first.sha256);
   await expect(buffer(await openPart(path, first, fileKey))).rejects.toMatchObject({
     code: 'damaged',
   });

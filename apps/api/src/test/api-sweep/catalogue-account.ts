@@ -387,6 +387,55 @@ export const accountRoutes: RouteCase[] = [
     outcomes('200 404 404 404 403 200'),
     { invalid: 'takes no input' },
   ),
+  // The sweep has no restore program: whoever may restore is told so, everyone else as always.
+  route(
+    'GET /api/v1/company/backups/restore',
+    [api('routes/restore.test.ts')],
+    async () => ({ url: '/company/backups/restore' }),
+    outcomes('503 404 404 404 403 503'),
+    { invalid: 'takes no input' },
+  ),
+  route(
+    'POST /api/v1/company/backups/restore',
+    [api('routes/restore.test.ts')],
+    async () => ({
+      url: '/company/backups/restore',
+      payload: { fileName: 'axion-flow-backup-2026-12-16-1020.tar', sizeBytes: 1024 },
+    }),
+    outcomes('503 404 404 404 403 503'),
+  ),
+  route(
+    'PUT /api/v1/company/backups/restore/:id/pieces',
+    [api('routes/restore.test.ts')],
+    async () => ({ url: '/company/backups/restore/01SWEEPNORESTORE/pieces?offset=0' }),
+    outcomes('503 404 404 404 403 503'),
+    { invalid: 'takes no input' },
+  ),
+  route(
+    'POST /api/v1/company/backups/restore/:id/check',
+    [api('routes/restore.test.ts')],
+    async () => ({
+      url: '/company/backups/restore/01SWEEPNORESTORE/check',
+      payload: { fileKeys: [{ part: 'database.dump.age', fileKey: 'AAAAAAAAAAAAAAAAAAAAAA==' }] },
+    }),
+    outcomes('503 404 404 404 403 503'),
+  ),
+  route(
+    'POST /api/v1/company/backups/restore/:id/start',
+    [api('routes/restore.test.ts')],
+    async () => ({
+      url: '/company/backups/restore/01SWEEPNORESTORE/start',
+      payload: { includesDatabase: true, includesFiles: true, confirmation: 'RESTAURAR' },
+    }),
+    outcomes('503 404 404 404 403 503'),
+  ),
+  route(
+    'DELETE /api/v1/company/backups/restore/:id',
+    [api('routes/restore.test.ts')],
+    async () => ({ url: '/company/backups/restore/01SWEEPNORESTORE' }),
+    outcomes('503 404 404 404 403 503'),
+    { invalid: 'takes no input' },
+  ),
   route(
     'PUT /api/v1/company/backups/settings',
     [api('routes/backups.test.ts')],

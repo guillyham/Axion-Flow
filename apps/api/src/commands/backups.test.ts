@@ -746,6 +746,7 @@ describe('what the Backup tab reads', () => {
       lastRun: null,
       progress: null,
       serverSpace: null,
+      canRestore: false,
     });
   });
 

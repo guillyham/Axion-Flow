@@ -77,6 +77,11 @@ export const appErrorCodes = [
   'zip_too_large',
   'questions_busy',
   'questions_unavailable',
+  'restoring',
+  'restore_unavailable',
+  'restore_piece_misplaced',
+  'restore_no_space',
+  'backup_running',
 ] as const;
 
 export type AppErrorCode = (typeof appErrorCodes)[number];
@@ -256,6 +261,11 @@ export const appErrorStatus = {
   zip_too_large: 413,
   questions_busy: 503,
   questions_unavailable: 503,
+  restoring: 503,
+  restore_unavailable: 503,
+  restore_piece_misplaced: 409,
+  restore_no_space: 409,
+  backup_running: 409,
 } as const satisfies Record<AppErrorCode, number>;
 
 const defaultMessages: Record<AppErrorCode, string> = {
@@ -340,6 +350,11 @@ const defaultMessages: Record<AppErrorCode, string> = {
   zip_too_large: 'More files or bytes than one .zip holds: pick fewer files',
   questions_busy: 'Too many questions now; try again shortly',
   questions_unavailable: 'Questions cannot be answered now; everything else works',
+  restoring: 'A backup is being restored; the app opens again when it ends',
+  restore_unavailable: 'The restore program is not answering',
+  restore_piece_misplaced: 'This piece does not follow what has already arrived',
+  restore_no_space: 'There is not enough free space on the server for this file',
+  backup_running: 'A backup is being made now',
 };
 
 /**

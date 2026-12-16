@@ -380,6 +380,8 @@ export const backupOverviewResponse = z.object({
   lastRun: backupRunResponse.nullable(),
   progress: backupProgress.nullable(),
   serverSpace: z.object({ usedBytes: z.number().int(), freeBytes: z.number().int() }).nullable(),
+  /** Whether this server has the program that restores backups (RR_RESTORE_URL). */
+  canRestore: z.boolean(),
 });
 export type BackupOverview = z.infer<typeof backupOverviewResponse>;
 

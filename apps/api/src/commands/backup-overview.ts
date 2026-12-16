@@ -176,8 +176,8 @@ async function copiesOfRuns(db: Db | Tx, runIds: string[]): Promise<BackupCopyRo
  * Configurações › Backup in one answer. `runs`: the backups whose file is on the server (made,
  * not deleted), newest first; `lastRun`: the newest backup whatever became of it, so the tab can
  * show one waiting or running (never one found to be another server's). `serverSpace` and
- * `progress` are null here: the route reads the backup volume and fills them in, since a reader of
- * the database touches no files. `installationId`: this server's, read by the route (isRestoredCopy).
+ * `progress` are null here, and `canRestore` false: the route reads the backup volume and the
+ * configuration and fills them in, since a reader of the database touches neither. `installationId`: this server's, read by the route (isRestoredCopy).
  */
 export async function readBackupOverview(
   db: Db | Tx,
@@ -218,6 +218,7 @@ export async function readBackupOverview(
     lastRun: lastRun ? backupRunResponseOf(lastRun, copies) : null,
     progress: null,
     serverSpace: null,
+    canRestore: false,
   };
 }
 
