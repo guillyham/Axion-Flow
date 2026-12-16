@@ -56,7 +56,7 @@ export const restoring = {
 };
 
 /** The server not answering, or the proxy before it saying so: it is starting again. */
-const isAway = (status: number) => status === 502 || status === 504 || status === 503;
+const isAway = (status: number) => status >= 500;
 
 /** Asked with `fetch` itself: api.ts would report each of these as an error of the app. */
 async function statusOf(path: string, headers: Record<string, string> = {}) {
@@ -74,12 +74,19 @@ export async function askWhetherOpen(): Promise<'signed_in' | 'signed_out' | nul
   return answer.ok ? 'signed_in' : 'signed_out';
 }
 
-/** Where the restore is; `unknown` when this token follows none, null while nobody answers. */
+/**
+ * Where the restore is; `unknown` when this token follows none, `no_program` when the app answers
+ * but its restore program does not, null while nobody answers.
+ */
 export async function askRestore(
   token: string,
-): Promise<NonNullable<CurrentRestoreResponse['state']> | 'unknown' | null> {
+): Promise<NonNullable<CurrentRestoreResponse['state']> | 'unknown' | 'no_program' | null> {
   const answer = await statusOf('/company/backups/restore', { [RESTORE_TOKEN_HEADER]: token });
-  if (answer === null || isAway(answer.status)) return null;
+  if (answer === null) return null;
+  if (isAway(answer.status)) {
+    const body = (await answer.json().catch(() => null)) as { error?: { code?: string } } | null;
+    return body?.error?.code === 'restore_unavailable' ? 'no_program' : null;
+  }
   if (!answer.ok) return 'unknown';
   const { state } = (await answer.json()) as CurrentRestoreResponse;
   return state ?? 'unknown';

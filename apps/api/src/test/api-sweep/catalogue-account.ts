@@ -416,7 +416,10 @@ export const accountRoutes: RouteCase[] = [
     [api('routes/restore.test.ts')],
     async () => ({
       url: '/company/backups/restore/01SWEEPNORESTORE/check',
-      payload: { fileKeys: [{ part: 'database.dump.age', fileKey: 'AAAAAAAAAAAAAAAAAAAAAA==' }] },
+      payload: {
+        publicKey: `age1${'q'.repeat(58)}`,
+        fileKeys: [{ part: 'database.dump.age', fileKey: 'AAAAAAAAAAAAAAAAAAAAAA==' }],
+      },
     }),
     outcomes('404 404 404 404 403 404'),
   ),

@@ -203,11 +203,16 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // Before the routes: the OpenAPI document only knows routes registered after it.
   await registerOpenApi(app);
 
-  const closedApp = closeWhileRestoring(app, deps);
+  // Before the routes: a `{ websocket: true }` route only works when registered after it. And before
+  // anything that may refuse a request: it ends the connection of a refused WebSocket, which would
+  // otherwise stay open and hold up the process when it stops.
+  await app.register(websocket, { options: { maxPayload: LIVE_MAX_PAYLOAD } });
+  // One import at a time in this process; closing the app stops the one going.
+  const importRuns = new ImportRuns();
+  app.addHook('onClose', async () => importRuns.close());
+  const closedApp = closeWhileRestoring(app, deps, importRuns);
   await app.register(cookie);
   await app.register(authPlugin, routeDeps);
-  // Before the routes: a `{ websocket: true }` route only works when registered after it.
-  await app.register(websocket, { options: { maxPayload: LIVE_MAX_PAYLOAD } });
 
   await app.register(healthRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(reportRoutes, { ...routeDeps, prefix: API_PREFIX });
@@ -278,11 +283,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(slowLoadRoutes, { ...routeDeps, lagLog, prefix: API_PREFIX });
   await app.register(emailSettingsRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(backupsRoutes, { ...routeDeps, prefix: API_PREFIX });
-  await app.register(passOnRestoreRoutes, { ...routeDeps, closedApp, prefix: API_PREFIX });
+  await app.register(passOnRestoreRoutes, {
+    ...routeDeps,
+    closedApp,
+    importRuns,
+    prefix: API_PREFIX,
+  });
   await app.register(activityLogRoutes, { ...routeDeps, prefix: API_PREFIX });
-  // One import at a time in this process; closing the app stops the one going.
-  const importRuns = new ImportRuns();
-  app.addHook('onClose', async () => importRuns.close());
   await app.register(importRoutes, {
     ...routeDeps,
     importRuns,
@@ -295,13 +302,19 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 }
 
 /** While a backup is restored, refuses everything but the restore's own state (closed-app.ts). */
-function closeWhileRestoring(app: FastifyInstance, deps: AppDeps): ClosedApp {
+function closeWhileRestoring(
+  app: FastifyInstance,
+  deps: AppDeps,
+  importRuns: ImportRuns,
+): ClosedApp {
   const { restoreUrl, backupsDir } = deps.config;
   const closedApp = new ClosedApp({
     backupsDir,
     onClosed: () => {
       app.log.warn('a backup is being restored: the app is closed');
       for (const socket of app.websocketServer.clients) socket.terminate();
+      // The start refuses while one is going; this is for one begun in that very moment.
+      void importRuns.close();
     },
     ...(deps.onDatabaseReplaced ? { onReplaced: deps.onDatabaseReplaced } : {}),
   });

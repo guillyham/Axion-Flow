@@ -131,6 +131,11 @@ export class ImportRuns {
     return { ...going.view };
   }
 
+  /** Whether one is going, or about to. */
+  get isBusy(): boolean {
+    return this.#isBusy;
+  }
+
   /** Stops whatever is going and waits for it to end: the app is closing. */
   async close(): Promise<void> {
     const going = this.#going;

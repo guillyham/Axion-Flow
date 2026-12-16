@@ -26,7 +26,8 @@ export class EditedMigrationError extends Error {
 }
 
 type JournalEntry = { tag: string; when: number };
-type AppliedMigration = { hash: string; created_at: string };
+/** A row of `__drizzle_migrations`. */
+export type AppliedMigration = { hash: string; created_at: string };
 
 function sha256(text: string): string {
   return createHash('sha256').update(text).digest('hex');
@@ -54,21 +55,26 @@ async function appliedMigrations(db: Db): Promise<AppliedMigration[]> {
   );
 }
 
+/** Throws EditedMigrationError when a migration of `folder` this database applied has changed. */
+export async function assertNoEditedMigrations(db: Db, folder: string): Promise<void> {
+  const edited = editedMigrations(await appliedMigrations(db), folder);
+  if (edited.length > 0) throw new EditedMigrationError(edited);
+}
+
 /**
- * Throws EditedMigrationError when a migration of `folder` this database applied has changed.
+ * The migrations of `folder` among `applied` whose file has changed since.
  * A database that ran the retired chain recorded its 0017 at the baseline's time and never ran the
  * baseline, so the baseline is checked only on databases that started at it. The retired chain's
  * own rows are history and are not checked.
  */
-export async function assertNoEditedMigrations(db: Db, folder: string): Promise<void> {
-  const applied = await appliedMigrations(db);
-  if (applied.length === 0) return;
+export function editedMigrations(applied: readonly AppliedMigration[], folder: string): string[] {
+  if (applied.length === 0) return [];
 
   const journal = JSON.parse(readFileSync(join(folder, 'meta', '_journal.json'), 'utf8')) as {
     entries: JournalEntry[];
   };
   const [baseline, ...later] = journal.entries;
-  if (!baseline) return;
+  if (!baseline) return [];
   const startedAtBaseline = applied.every((row) => Number(row.created_at) >= baseline.when);
   const checked = startedAtBaseline ? [baseline, ...later] : later;
 
@@ -79,5 +85,5 @@ export async function assertNoEditedMigrations(db: Db, folder: string): Promise<
     const accepted = acceptedHashes(folder, entry.tag);
     if (rows.some((row) => !accepted.has(row.hash))) edited.push(entry.tag);
   }
-  if (edited.length > 0) throw new EditedMigrationError(edited);
+  return edited;
 }

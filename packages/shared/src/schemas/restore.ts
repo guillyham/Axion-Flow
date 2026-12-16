@@ -3,6 +3,7 @@
 // never gets here: the browser opens each part's header with it and sends that part's one-time key.
 import { z } from 'zod';
 import { backupPartNames } from '../backup-layout.js';
+import { AGE_PUBLIC_KEY_PATTERN } from './backups.js';
 import { idInput } from './common.js';
 
 /** How much of the file goes in one request: under the web server's 10 MB for the api. */
@@ -99,13 +100,20 @@ export const currentRestoreResponse = z.object({ state: restoreStateResponse.nul
 export type CurrentRestoreResponse = z.infer<typeof currentRestoreResponse>;
 
 export const startRestoreUploadBody = z.strictObject({
-  fileName: z.string().min(1).max(255),
+  // No control characters: the name goes into the history once the data is already replaced.
+  fileName: z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^\P{Cc}+$/u),
   sizeBytes: z.number().int().positive(),
 });
 export type StartRestoreUploadBody = z.infer<typeof startRestoreUploadBody>;
 
 /** A part's one-time key, 16 bytes in base64: it opens that part of that file and nothing else. */
 export const checkRestoreBody = z.strictObject({
+  /** The key the person chose: what is here now is backed up with it before it is replaced. */
+  publicKey: z.string().regex(AGE_PUBLIC_KEY_PATTERN),
   fileKeys: z
     .array(
       z.strictObject({

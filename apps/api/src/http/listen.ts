@@ -22,7 +22,7 @@ export async function listenUntilStopped(
     app.log.info({ signal: name }, 'stopping');
     setTimeout(() => {
       app.log.error({ graceMs: SHUTDOWN_GRACE_MS }, 'did not stop in time; exiting now');
-      process.exit(1);
+      process.exit(exitCode || 1);
     }, SHUTDOWN_GRACE_MS).unref();
     void app
       .close()

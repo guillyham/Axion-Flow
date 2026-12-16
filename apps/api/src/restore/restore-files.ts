@@ -54,7 +54,10 @@ async function isHere(path: string, size: number): Promise<boolean> {
   return info?.isFile() === true && info.size === size;
 }
 
-/** Adds the archive's files that are not here yet; on a failure takes back those it added. */
+/**
+ * Adds the archive's files that are not here yet; on a failure takes back those it added. One here
+ * cut short or damaged (another size) is made whole, and stays so whatever happens next.
+ */
 export async function restoreFiles(
   archive: Readable,
   filesDir: string,
@@ -71,11 +74,13 @@ export async function restoreFiles(
         await finished(content);
         return;
       }
+      const isNew = (await stat(path).catch(() => null)) === null;
       const partial = `${name}${PARTIAL}`;
       added.push(partial);
       await pipeline(content, createWriteStream(join(filesDir, partial), { flush: true }));
       await rename(join(filesDir, partial), path);
-      added[added.length - 1] = name;
+      added.pop();
+      if (isNew) added.push(name);
     });
   } catch (error) {
     await removeFiles(filesDir, added);

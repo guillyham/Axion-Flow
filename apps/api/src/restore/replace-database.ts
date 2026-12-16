@@ -78,6 +78,7 @@ function withoutData(complaint: string): string {
   return complaint
     .split(/\r?\n/)
     .filter((line) => !/\b(CONTEXT|DETAIL|LINE \d+|STATEMENT):/.test(line))
+    .map((line) => line.replace(/\b(invalid [^:]*:) .*/, '$1 …'))
     .join(' ')
     .trim();
 }

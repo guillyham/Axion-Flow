@@ -3,13 +3,16 @@
 // call, pieces arriving byte for byte, and the app closed to everyone while it restores.
 import { randomBytes } from 'node:crypto';
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
+import type { AddressInfo } from 'node:net';
 import { createTestDb } from '@rr/db/testing';
 import { newId, type RestoreStateResponse } from '@rr/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { WebSocket } from 'ws';
 import type { RestoreActions } from '../restore/restore-actions.js';
 import { buildRestoreApp } from '../restore/restore-app.js';
 import { storeRestore, type StoredRestore } from '../restore/restore-state.js';
+import { testBackupKey } from '../test/backup-files.js';
 import { buildTestApp, loginAs, seedCompany, testConfig, type TestApp } from '../test/helpers.js';
 
 const backups = useTempDir('restore-routes');
@@ -26,6 +29,12 @@ let received: { offset: number; piece: Buffer }[];
 let started: unknown[];
 let isClosed: boolean;
 const onDatabaseReplaced = vi.fn();
+
+/** Where the program already listens (beforeEach). */
+function programUrl(): string {
+  const { port } = program.server.address() as AddressInfo;
+  return `http://127.0.0.1:${port}`;
+}
 
 const aState = (changes: Partial<RestoreStateResponse> = {}): RestoreStateResponse => ({
   id: newId(),
@@ -128,10 +137,11 @@ test('an administrator sends the file, has it checked and restores it', async ()
   expect(received).toHaveLength(1);
   expect(received[0]!.piece.equals(piece)).toBe(true);
 
+  const { publicKey } = await testBackupKey();
   const fileKeys = [
     { part: 'database.dump.age', fileKey: randomBytes(16).toString('base64') },
   ] as const;
-  const checked = await call('POST', `/${id}/check`, { fileKeys });
+  const checked = await call('POST', `/${id}/check`, { publicKey, fileKeys });
   expect(checked.statusCode).toBe(202);
   expect(checked.json()).toMatchObject({ phase: 'checking' });
 
@@ -230,6 +240,72 @@ test('with the database replaced the process starts anew, and answers nothing ti
 
   await vi.waitFor(() => expect(onDatabaseReplaced).toHaveBeenCalledOnce(), 5000);
   expect((await api.app.inject({ url: '/api/v1/boards', ...as(admin) })).statusCode).toBe(503);
+});
+
+// Found on a local install, 2026-12-16: browsers ask for the live feed again and again while the app
+// is closed, each refusal kept its connection, and the api waited 15 s for them before starting anew.
+test('browsers asking for the live feed meanwhile do not hold the process back', async () => {
+  const address = await api.app.listen({ port: 0, host: '127.0.0.1' });
+  await close();
+  await vi.waitFor(
+    async () => expect((await fetch(`${address}/api/v1/boards`)).status).toBe(503),
+    5000,
+  );
+
+  const live = new WebSocket(`${address.replace('http', 'ws')}/api/v1/live`);
+  const status = await new Promise((done) => {
+    live.on('unexpected-response', (_request, response) => done(response.statusCode));
+    live.on('error', () => undefined);
+  });
+  expect(status).toBe(503);
+
+  const begun = performance.now();
+  await api.close();
+  expect(performance.now() - begun).toBeLessThan(2000);
+}, 20_000);
+
+test('waits for an import to end: it would go on writing into the restored data', async () => {
+  let letGo = () => {};
+  const held = new Promise<void>((done) => (letGo = done));
+  const askRunrunit = vi.fn(() => held.then(() => new Response('{}')));
+  const importing = await buildTestApp({
+    db: testDb.db,
+    backupsDir: backups.path,
+    restoreUrl: programUrl(),
+    imports: { runrunit: { fetch: askRunrunit, pauseMs: 0 } },
+  });
+  try {
+    state = aState({ phase: 'ready' });
+    const starting = importing.app.inject({
+      method: 'POST',
+      url: '/api/v1/company/imports/runrunit',
+      ...as(admin),
+      payload: {
+        appKey: 'chave',
+        userToken: 'token',
+        stages: ['users'],
+        boards: null,
+        refresh: false,
+        initialPassword: null,
+      },
+    });
+    await vi.waitFor(() => expect(askRunrunit).toHaveBeenCalled(), 3000);
+
+    const start = await importing.app.inject({
+      method: 'POST',
+      url: `${url}/${state.id}/start`,
+      ...as(admin),
+      payload: { includesDatabase: true, includesFiles: true, confirmation: 'RESTAURAR' },
+    });
+
+    expect(start.json()).toMatchObject({ error: { code: 'import_running' } });
+    expect(started).toEqual([]);
+    letGo();
+    await starting;
+  } finally {
+    letGo();
+    await importing.close();
+  }
 });
 
 test('a program that does not answer is said so, and a server without one offers nothing', async () => {

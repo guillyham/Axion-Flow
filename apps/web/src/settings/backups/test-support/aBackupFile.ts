@@ -30,7 +30,7 @@ function tarEntry(name: string, content: Uint8Array): Uint8Array {
 
 export async function aBackupFile(
   publicKey: string,
-  options: { formatVersion?: number; contentBytes?: number } = {},
+  options: { formatVersion?: number; contentBytes?: number; manifestPublicKey?: string } = {},
 ): Promise<Uint8Array<ArrayBuffer>> {
   const parts = await Promise.all(
     (['database.dump.age', 'files.tar.gz.age'] as const).map(async (name) => {
@@ -47,7 +47,7 @@ export async function aBackupFile(
     postgresServerVersion: '17.6',
     pgDumpVersion: '17.6',
     createdAt: '2026-12-13T05:30:00.000Z',
-    publicKey,
+    publicKey: options.manifestPublicKey ?? publicKey,
     includes: { database: true, files: true },
     parts: parts.map(({ name, bytes }) => ({
       name,

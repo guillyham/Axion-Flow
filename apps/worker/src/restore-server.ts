@@ -15,9 +15,10 @@ import { jsonLogger } from './outbox.js';
 import { freeBytesOnVolume } from './restore/restore-deps.js';
 import { RestoreService } from './restore/restore-service.js';
 
-/** The api and the worker look every second; the worker then has up to this to let go. */
-const CLOSE_WAIT_MS = 15_000;
+/** The api and the worker look every second; the worker then has 30 s to let go (main.ts). */
+const CLOSE_WAIT_MS = 33_000;
 const FINISH_RETRY_WAITS_MS = [5_000, 30_000];
+const FINISH_EVERY_MS = 60_000;
 /** Who is asking, and the restore's own short questions; the tools connect by themselves. */
 const CONNECTIONS = 3;
 /** A file sent and left there is thrown away after a day: it takes as much room as a backup. */
@@ -35,6 +36,7 @@ async function main(): Promise<void> {
     signal: stopping.signal,
     closeWaitMs: CLOSE_WAIT_MS,
     finishRetryWaitsMs: FINISH_RETRY_WAITS_MS,
+    finishEveryMs: FINISH_EVERY_MS,
     freeBytes: freeBytesOnVolume,
   });
   await service.recover();

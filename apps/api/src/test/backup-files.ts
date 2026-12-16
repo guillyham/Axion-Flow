@@ -63,7 +63,7 @@ export async function partKeysOf(path: string, identity: string): Promise<CheckR
       const opened = await decrypter.decryptHeader(header!);
       fileKeys.push({ part: part.name, fileKey: Buffer.from(opened).toString('base64') });
     }
-    return { fileKeys };
+    return { publicKey: await identityToRecipient(identity), fileKeys };
   } finally {
     await file.close();
   }

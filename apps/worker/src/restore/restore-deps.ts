@@ -13,8 +13,10 @@ export type RestoreDeps = {
   signal: AbortSignal;
   /** From closing the app to touching anything: the api and the worker notice and let go. */
   closeWaitMs: number;
-  /** The waits before finishing is tried again. */
+  /** The waits before finishing is tried again; past the last one the screen says it fails. */
   finishRetryWaitsMs: number[];
+  /** And from then on it is tried this often: the app is closed until it works. */
+  finishEveryMs: number;
   /** Free bytes on the volume holding `folder`; tests tell it instead. */
   freeBytes: (folder: string) => Promise<number>;
 };

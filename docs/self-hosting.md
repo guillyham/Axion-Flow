@@ -486,7 +486,7 @@ Configurações › Backup › **Restaurar backup**, for administrators. It take
 2. Choose the `.tar`. The browser opens the start of each part with the key, so a wrong key or a
    cut download is said before anything is sent.
 3. The file goes to the server in pieces (a dropped connection goes on from where it was) and all of
-   it is checked: checksums, decryption, and that the database can be read. Nothing here has
+   it is checked: that every byte decrypts as it was written, and that the database can be read. Nothing here has
    changed yet. The screen shows how many people, projects, tasks and so on the backup has beside
    what is here now, and asks what to restore: the database, the uploaded files, or both.
 4. With the database chosen, type `RESTAURAR`. **Everything here now is erased.** The app closes for
@@ -499,7 +499,12 @@ What to know before it is needed:
 - **All or nothing.** The database is replaced in one transaction: an error, a full disk or a power
   cut in the middle leaves the one that was here, and the app opens again by itself. Only a failure
   in the last step, after the new data is in place (its migrations, for one), keeps the app closed:
-  see `docker compose logs restore`, fix the cause, and `docker compose restart restore` goes on.
+  it is tried again every minute until it works, and `docker compose logs restore` says why it does
+  not.
+- **Not while a backup or an import is going.** It asks you to wait for it to end.
+- **Only restore files you trust.** A backup is a program of sorts: its SQL runs as the owner of the
+  tables. Only an administrator can send one, with a key that opens it, and a login that is a
+  PostgreSQL superuser is refused in production, so it never leaves this database.
 - **Space.** The server's backups volume needs room for the uploaded file and for the backup of what
   is here now, and PostgreSQL for a second copy of the database until the first is gone.
 - **The backup schedule, key and destinations are the restored backup's.** When it came from another

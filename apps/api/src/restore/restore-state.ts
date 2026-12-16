@@ -1,7 +1,7 @@
 // Where a restore is, in a file of the backups folder (`restore/state.json`): the database is the
 // very thing being replaced, and a restart must not lose it. The restore program writes it; the
 // api and the worker read it to know whether the app is closed. No key is ever in it.
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { RestoreStateResponse } from '@rr/shared';
 import type { BackupRunRow } from '../commands/backup-overview.js';
@@ -76,6 +76,27 @@ export async function storeRestore(
   if (stored === null) return await rm(path, { force: true });
   await writeFile(`${path}.new`, JSON.stringify(stored), { mode: 0o600, flush: true });
   await rename(`${path}.new`, path);
+  await flushFolder(folderOf(backupsDir));
+}
+
+/** The rename itself on the disk, so a power cut right after does not bring the old one back. */
+async function flushFolder(path: string): Promise<void> {
+  // Windows (development) opens no folder.
+  const folder = await open(path, 'r').catch(() => null);
+  await folder?.sync().catch(() => undefined);
+  await folder?.close();
+}
+
+/** Puts a file nobody can read out of the way, so the program can start; null when it is fine. */
+export async function setAsideUnreadable(backupsDir: string): Promise<string | null> {
+  try {
+    await readStoredRestore(backupsDir);
+    return null;
+  } catch {
+    const aside = `${statePathOf(backupsDir)}.unreadable`;
+    await rename(statePathOf(backupsDir), aside);
+    return aside;
+  }
 }
 
 export async function removeUpload(backupsDir: string): Promise<void> {

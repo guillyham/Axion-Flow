@@ -78,6 +78,13 @@ function Following({ token, onOpen }: { token: string; onOpen: () => void }) {
       onOpen();
       return true;
     }
+    if (answer === 'no_program') {
+      // Closed, it is being started again; open, the restore is over and nobody can say how.
+      const open = await askWhetherOpen();
+      if (open === 'signed_in') onOpen();
+      if (open === 'signed_out') startAgain();
+      return open !== null;
+    }
     if (answer !== null) setState(answer);
     if (answer?.phase === 'failed') return !isStillClosed(answer);
     return answer?.phase === 'succeeded';

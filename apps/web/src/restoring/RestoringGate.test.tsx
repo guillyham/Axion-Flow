@@ -93,9 +93,12 @@ test('whoever restores sees each step, and the end once the server has started a
   expect(steps[2]!.textContent).toContain('Banco de dados40%');
 
   // The server starts again: nobody answers for a moment, and the screen waits.
-  answers['/company/backups/restore'] = () => new Response('', { status: 502 });
-  await aWhile();
-  expect(container.textContent).toContain('Restaurando o backup');
+  // nginx then says 502, and Vite's proxy (pnpm dev) 500.
+  for (const status of [502, 500]) {
+    answers['/company/backups/restore'] = () => new Response('', { status });
+    await aWhile();
+    expect(container.textContent).toContain('Restaurando o backup');
+  }
 
   answers['/company/backups/restore'] = restoreIs({ phase: 'succeeded', percent: null });
   await aWhile();
@@ -138,6 +141,20 @@ test('when only the last step failed there is no way back in, and it keeps askin
   answers['/company/backups/restore'] = restoreIs({ phase: 'succeeded' });
   await aWhile();
   expect(container.textContent).toContain('Backup restaurado');
+});
+
+test('with its program gone the screen stays while the app is closed, and goes when it is open', async () => {
+  const noProgram = () =>
+    Response.json({ error: { code: 'restore_unavailable', message: 'x' } }, { status: 503 });
+  answers = { '/company/backups/restore': noProgram, '/auth/me': closed };
+
+  act(() => restoring.follow('o-token'));
+  await aWhile();
+  expect(container.textContent).toContain('Restaurando o backup');
+
+  answers['/auth/me'] = signedIn;
+  await aWhile();
+  expect(container.querySelector('dialog')).toBeNull();
 });
 
 test('a token from an earlier restore does not keep the app closed', async () => {

@@ -11,6 +11,7 @@ import {
   RESTORE_PATH,
   restoreSchemas,
 } from '../routes/restore.js';
+import type { ImportRuns } from '../imports/import-runs.js';
 import type { ClosedApp } from './closed-app.js';
 
 /** A piece written to a slow disk, and then some. Checking and restoring never hold a request. */
@@ -64,7 +65,8 @@ export const passOnRestoreRoutes: FastifyPluginAsyncZod<{
   db: Db;
   config: Config;
   closedApp: ClosedApp;
-}> = async (app, { db, config: { restoreUrl }, closedApp }) => {
+  importRuns: ImportRuns;
+}> = async (app, { db, config: { restoreUrl }, closedApp, importRuns }) => {
   prepareRestoreRoutes(app as unknown as FastifyInstance, db);
   const config = browserOnly;
   const passOn = (request: FastifyRequest, reply: FastifyReply) =>
@@ -81,9 +83,12 @@ export const passOnRestoreRoutes: FastifyPluginAsyncZod<{
   app.post(
     `${RESTORE_PATH}/:id/start`,
     { config, schema: restoreSchemas.start },
-    // Closed before anyone hears it started: nothing more may be written to what is replaced.
-    (request, reply) =>
-      passOnToRestore(request, reply, restoreUrl, () => closedApp.look()) as never,
+    (request, reply) => {
+      // It would go on writing, into the restored tables.
+      if (importRuns.isBusy) throw new AppError('import_running', 409);
+      // Closed before anyone hears it started: nothing more may be written to what is replaced.
+      return passOnToRestore(request, reply, restoreUrl, () => closedApp.look()) as never;
+    },
   );
   app.delete(`${RESTORE_PATH}/:id`, { config, schema: restoreSchemas.discard }, passOn);
 };

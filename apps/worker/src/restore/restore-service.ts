@@ -1,7 +1,7 @@
 // The restore program's one restore at a time, from the first byte of the file to the app open
 // again (restore design, 2026-12-16). Where it is goes to a file (restore/restore-state.ts) at
 // every turn, and `recover` goes on from it after a restart. The parts' one-time keys are only
-// ever in memory: after a restart the browser sends them again, or the person begins again.
+// ever in memory: after a restart the browser sends them again and has the file checked anew.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdir, open, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -17,7 +17,11 @@ import {
   type StartRestoreBody,
   type StartRestoreUploadBody,
 } from '@rr/shared';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
+import { removePartialFiles } from '@rr/api/src/backups/backup-file.js';
+import { finishBackupRun } from '@rr/api/src/commands/backup-runs.js';
+import { executeCommand } from '@rr/api/src/commands/bus.js';
+import { systemActor } from '@rr/api/src/commands/companies.js';
 import { errorLogSerializer } from '@rr/api/src/http/log.js';
 import type { RestoreActions } from '@rr/api/src/restore/restore-actions.js';
 import { filesNotIn, removeFiles } from '@rr/api/src/restore/restore-files.js';
@@ -25,12 +29,14 @@ import { RestoreRefusal } from '@rr/api/src/restore/restore-refusal.js';
 import {
   readStoredRestore,
   removeUpload,
+  setAsideUnreadable,
   storeRestore,
   uploadPathOf,
+  type RestoreRun,
   type RestoringPerson,
   type StoredRestore,
 } from '@rr/api/src/restore/restore-state.js';
-import { checkBackup, type FileKeys } from './check-backup.js';
+import { checkBackup, countsHere, isEmpty, type FileKeys } from './check-backup.js';
 import type { RestoreDeps } from './restore-deps.js';
 import { replaceEverything, RestoreFailure } from './run-restore.js';
 import { settleRestore } from './settle-restore.js';
@@ -47,7 +53,8 @@ export class RestoreService implements RestoreActions {
   #keys: FileKeys = new Map();
   /** One change of the stored file at a time, in order. */
   #writing: Promise<void> = Promise.resolve();
-  #isReceiving = false;
+  /** One request at a time: each looks at where the restore is, waits, and then changes it. */
+  #asking: Promise<unknown> = Promise.resolve();
   private readonly deps: RestoreDeps;
 
   constructor(deps: RestoreDeps) {
@@ -68,7 +75,11 @@ export class RestoreService implements RestoreActions {
     return timingSafeEqual(Buffer.from(hashOf(token)), Buffer.from(expected));
   }
 
-  async beginUpload(body: StartRestoreUploadBody): Promise<RestoreStateResponse> {
+  beginUpload(body: StartRestoreUploadBody): Promise<RestoreStateResponse> {
+    return this.#inTurn(() => this.#beginUpload(body));
+  }
+
+  async #beginUpload(body: StartRestoreUploadBody): Promise<RestoreStateResponse> {
     this.#refuseWhileBusy();
     const { backupsDir } = this.deps.config;
     const path = uploadPathOf(backupsDir);
@@ -100,23 +111,23 @@ export class RestoreService implements RestoreActions {
     return this.#stored.state;
   }
 
-  async receivePiece(id: string, offset: number, piece: Buffer): Promise<RestoreStateResponse> {
-    const { receivedBytes, sizeBytes } = this.#stateOf(id, ['uploading']);
-    const isNext = offset === receivedBytes && offset + piece.length <= sizeBytes;
-    if (!isNext || this.#isReceiving)
-      throw new AppError('restore_piece_misplaced', 409, { receivedBytes });
-    this.#isReceiving = true;
-    try {
+  receivePiece(id: string, offset: number, piece: Buffer): Promise<RestoreStateResponse> {
+    return this.#inTurn(async () => {
+      const { receivedBytes, sizeBytes } = this.#stateOf(id, ['uploading']);
+      const isNext = offset === receivedBytes && offset + piece.length <= sizeBytes;
+      if (!isNext) throw new AppError('restore_piece_misplaced', 409, { receivedBytes });
       // Counted only once whole: a piece cut short is written over by the next try.
       await writeAt(uploadPathOf(this.deps.config.backupsDir), offset, piece);
       await this.#change({ receivedBytes: offset + piece.length });
-    } finally {
-      this.#isReceiving = false;
-    }
-    return this.#stored!.state;
+      return this.#stored!.state;
+    });
   }
 
-  async check(id: string, body: CheckRestoreBody): Promise<RestoreStateResponse> {
+  check(id: string, body: CheckRestoreBody): Promise<RestoreStateResponse> {
+    return this.#inTurn(() => this.#check(id, body));
+  }
+
+  async #check(id: string, body: CheckRestoreBody): Promise<RestoreStateResponse> {
     const state = this.#stateOf(id, ['uploading', 'refused', 'ready']);
     if (state.receivedBytes !== state.sizeBytes)
       throw new AppError('restore_piece_misplaced', 409, { receivedBytes: state.receivedBytes });
@@ -124,14 +135,14 @@ export class RestoreService implements RestoreActions {
       body.fileKeys.map(({ part, fileKey }) => [part, Buffer.from(fileKey, 'base64')]),
     );
     await this.#change({ phase: 'checking', percent: 0, overview: null, refusal: null });
-    this.working = this.#checkInBackground();
+    this.working = this.#checkInBackground(body.publicKey);
     return this.#stored!.state;
   }
 
-  async #checkInBackground(): Promise<void> {
+  async #checkInBackground(publicKey: string): Promise<void> {
     const path = uploadPathOf(this.deps.config.backupsDir);
     try {
-      const overview = await checkBackup(this.deps, path, this.#keys, (percent) => {
+      const overview = await checkBackup(this.deps, path, publicKey, this.#keys, (percent) => {
         this.#stored!.state.percent = percent;
       });
       await this.#change({ phase: 'ready', percent: null, overview });
@@ -146,7 +157,11 @@ export class RestoreService implements RestoreActions {
     }
   }
 
-  async start(
+  start(id: string, person: RestoringPerson, body: StartRestoreBody): Promise<{ token: string }> {
+    return this.#inTurn(() => this.#start(id, person, body));
+  }
+
+  async #start(
     id: string,
     person: RestoringPerson,
     body: StartRestoreBody,
@@ -162,16 +177,15 @@ export class RestoreService implements RestoreActions {
       .limit(1);
     if (running) throw new AppError('backup_running', 409);
 
-    // Read again after the wait: of two people starting at once, the second finds it running.
-    const state = this.#stateOf(id, ['ready']);
-    const makesSafetyBackup = body.includesDatabase && state.overview!.makesSafetyBackup;
+    // Counted again: a file checked waits for hours, and people go on working meanwhile.
+    const makesSafetyBackup = body.includesDatabase && !isEmpty(await countsHere(this.deps));
     const stages: RestoreStage[] = [];
     if (makesSafetyBackup) stages.push('safety_backup');
     if (body.includesFiles) stages.push('files');
     if (body.includesDatabase) stages.push('database');
     stages.push('finishing');
     const token = randomBytes(32).toString('hex');
-    this.#stored!.run = {
+    const run: RestoreRun = {
       startedAt: this.deps.now().toISOString(),
       startedBy: person,
       tokenHash: hashOf(token),
@@ -181,28 +195,29 @@ export class RestoreService implements RestoreActions {
       keptRuns: [],
       transactionId: null,
     };
-    this.#stored!.isClosed = true;
-    await this.#change({ phase: 'running', stages, stage: stages[0]!, percent: null });
+    await this.#change(
+      { phase: 'running', stages, stage: stages[0]!, percent: null },
+      { isClosed: true, run },
+    );
     this.deps.logger.info('a restore started', { restoreId: id, stages });
     this.working = this.#runInBackground(makesSafetyBackup);
     return { token };
   }
 
   async #runInBackground(makesSafetyBackup: boolean): Promise<void> {
-    const run = this.#stored!.run!;
     const progress = {
       stage: (stage: RestoreStage) => this.#change({ stage, percent: null }),
       percent: (percent: number | null) => {
         this.#stored!.state.percent = percent;
       },
-      save: async (changes: Partial<typeof run>) => {
-        Object.assign(run, changes);
-        await this.#store();
+      save: async (changes: Partial<RestoreRun>) => {
+        await this.#change({}, { run: { ...this.#stored!.run!, ...changes } });
       },
       safetyBackup: (safetyBackupFileName: string) => this.#change({ safetyBackupFileName }),
     };
     try {
       await delay(this.deps.closeWaitMs, undefined, { signal: this.deps.signal });
+      const run = this.#stored!.run!;
       await replaceEverything(this.deps, run, this.#keys, progress, makesSafetyBackup);
     } catch (error) {
       await this.#afterFailure(error as Error);
@@ -218,7 +233,9 @@ export class RestoreService implements RestoreActions {
     });
     // Stopping: the next start looks at what became of it (recover).
     if (this.deps.signal.aborted) return;
-    if (await this.#wasCommitted()) return await this.#finish();
+    const wasCommitted = await this.#wasCommitted();
+    if (this.deps.signal.aborted) return;
+    if (wasCommitted) return await this.#finish();
     const failure = error instanceof RestoreFailure ? error.code : 'database_failed';
     await this.#reopen('failed', failure);
   }
@@ -227,13 +244,21 @@ export class RestoreService implements RestoreActions {
   async #wasCommitted(): Promise<boolean> {
     const transactionId = this.#stored?.run?.transactionId;
     if (!transactionId) return false;
-    for (;;) {
-      const { rows } = await this.deps.db.execute<{ status: string | null }>(
-        sql`SELECT pg_xact_status(${transactionId}::xid8) AS status`,
-      );
-      if (rows[0]?.status !== 'in progress') return rows[0]?.status === 'committed';
-      await delay(1000, undefined, { signal: this.deps.signal });
+    while (!this.deps.signal.aborted) {
+      try {
+        const { rows } = await this.deps.db.execute<{ status: string | null }>(
+          sql`SELECT pg_xact_status(${transactionId}::xid8) AS status`,
+        );
+        if (rows[0]?.status !== 'in progress') return rows[0]?.status === 'committed';
+      } catch (error) {
+        // PostgreSQL is away, perhaps the very reason: nothing can be said until it is back.
+        this.deps.logger.warn('waiting for the database to say whether it was replaced', {
+          err: errorLogSerializer(error as Error),
+        });
+      }
+      await delay(1000, undefined, { signal: this.deps.signal }).catch(() => undefined);
     }
+    return false;
   }
 
   async #finish(): Promise<void> {
@@ -245,7 +270,8 @@ export class RestoreService implements RestoreActions {
       backupCreatedAt: state.overview!.createdAt,
       safetyBackupFileName: state.safetyBackupFileName,
     };
-    for (const waitMs of [...this.deps.finishRetryWaitsMs, null]) {
+    const waits = [...this.deps.finishRetryWaitsMs];
+    while (!this.deps.signal.aborted) {
       try {
         await settleRestore(this.deps, run!, facts);
         await this.#reopen('succeeded', null);
@@ -256,23 +282,32 @@ export class RestoreService implements RestoreActions {
         this.deps.logger.error('finishing a restore failed', {
           err: errorLogSerializer(error as Error),
         });
-        if (waitMs === null) break;
-        await delay(waitMs, undefined, { signal: this.deps.signal }).catch(() => undefined);
+        const waitMs = waits.shift();
+        if (waitMs === undefined) {
+          // Only attachments were added: nothing was replaced, so nobody has to wait.
+          if (!run!.includesDatabase) return await this.#reopen('failed', 'files_failed');
+          // The backup's data is in but not ready for people: the app stays closed, says so, and
+          // it is tried until it works, also by the next start of this program.
+          await this.#change({ phase: 'failed', failure: 'finishing_failed' }).catch(() => {});
+        }
+        await delay(waitMs ?? this.deps.finishEveryMs, undefined, {
+          signal: this.deps.signal,
+        }).catch(() => undefined);
       }
     }
-    // The backup's data is in but not ready for people: the app stays closed, and the next start
-    // of this program tries again.
-    await this.#change({ phase: 'failed', failure: 'finishing_failed' });
   }
 
   async #reopen(phase: 'succeeded' | 'failed', failure: RestoreFailureCode | null): Promise<void> {
     this.#keys.clear();
     await removeUpload(this.deps.config.backupsDir);
-    this.#stored!.isClosed = false;
-    await this.#change({ phase, failure, percent: null });
+    await this.#change({ phase, failure, percent: null }, { isClosed: false });
   }
 
-  async discard(id: string): Promise<void> {
+  discard(id: string): Promise<void> {
+    return this.#inTurn(() => this.#discard(id));
+  }
+
+  async #discard(id: string): Promise<void> {
     this.#refuseWhileBusy();
     this.#stateOf(id, ['uploading', 'ready', 'refused', 'succeeded', 'failed']);
     this.#keys.clear();
@@ -292,7 +327,13 @@ export class RestoreService implements RestoreActions {
 
   /** At the program's start: goes on from where the last one was stopped. */
   async recover(): Promise<void> {
-    this.#stored = await readStoredRestore(this.deps.config.backupsDir);
+    const { backupsDir, filesDir } = this.deps.config;
+    const unreadable = await setAsideUnreadable(backupsDir);
+    if (unreadable !== null)
+      this.deps.logger.error('what was kept of the last restore cannot be read; put aside', {
+        path: unreadable,
+      });
+    this.#stored = await readStoredRestore(backupsDir);
     const stored = this.#stored;
     if (!stored) return;
     if (['uploading', 'checking', 'ready', 'refused'].includes(stored.state.phase))
@@ -304,15 +345,38 @@ export class RestoreService implements RestoreActions {
       this.working = this.#finish();
       return;
     }
+    if (this.deps.signal.aborted) return;
     this.deps.logger.warn('the program stopped during a restore; nothing was replaced', {
       restoreId: stored.state.id,
     });
-    const { filesDir } = this.deps.config;
+    await this.#endInterruptedBackup(stored.run!.startedBy.companyId);
     const halfWritten = (await filesNotIn(filesDir, new Set())).filter((name) =>
       name.includes('.'),
     );
     await removeFiles(filesDir, halfWritten);
     await this.#reopen('failed', 'interrupted');
+  }
+
+  /**
+   * The backup of what was here, cut short: while it counts as running no other can be made. The
+   * worker waits for the app to open, so nobody else's is running.
+   */
+  async #endInterruptedBackup(companyId: string): Promise<void> {
+    const running = await this.deps.db
+      .select({ id: backupRuns.id })
+      .from(backupRuns)
+      .where(and(eq(backupRuns.companyId, companyId), eq(backupRuns.status, 'running')));
+    const context = { actor: systemActor(companyId), now: this.deps.now() };
+    for (const { id } of running)
+      await executeCommand(this.deps.db, context, finishBackupRun, {
+        id,
+        outcome: {
+          status: 'failed',
+          errorCode: 'interrupted',
+          errorMessage: 'The restore it was made for was stopped',
+        },
+      });
+    await removePartialFiles(this.deps.config.backupsDir);
   }
 
   /** The keys went with the memory: the browser has the file checked again. */
@@ -335,9 +399,27 @@ export class RestoreService implements RestoreActions {
       throw new AppError('conflict', 409, undefined, 'A restore is going on');
   }
 
-  async #change(changes: Partial<RestoreStateResponse>): Promise<void> {
-    Object.assign(this.#stored!.state, changes);
-    await this.#store();
+  /** Runs `work` once those asked before it ended, however they did. */
+  #inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const turn = this.#asking.then(work);
+    this.#asking = turn.catch(() => undefined);
+    return turn;
+  }
+
+  /** Says where it is now, once that is on the disk: a full one leaves things as they were. */
+  async #change(
+    changes: Partial<RestoreStateResponse>,
+    rest: Partial<Omit<StoredRestore, 'state'>> = {},
+  ): Promise<void> {
+    const before = this.#stored!;
+    const next = { ...before, ...rest, state: { ...before.state, ...changes } };
+    this.#stored = next;
+    try {
+      await this.#store();
+    } catch (error) {
+      if (this.#stored === next) this.#stored = before;
+      throw error;
+    }
   }
 
   async #store(): Promise<void> {

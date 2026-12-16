@@ -12,9 +12,11 @@ const ASK_EVERY_MS = 1000;
 async function whereItIs(
   last: RestoreStateResponse,
   signal: AbortSignal,
-): Promise<RestoreStateResponse | null> {
+): Promise<RestoreStateResponse> {
   try {
-    return (await api.currentRestore(signal)).state;
+    const { state } = await api.currentRestore(signal);
+    // Someone else sent another file in its place.
+    return state?.id === last.id ? state : { ...last, phase: 'refused', refusal: 'check_failed' };
   } catch (error) {
     signal.throwIfAborted();
     if (!isWorthTryingAgain(error)) throw error;
@@ -48,7 +50,7 @@ export function useRestoreOnServer(backup: BackupToRestore): RestoreOnServer {
       // Left in the same breath (React mounts twice in development): nothing to ask the server.
       await Promise.resolve();
       signal.throwIfAborted();
-      const { file, fileKeys } = backup;
+      const { file, keys } = backup;
       const begun = await api.beginRestoreUpload(
         { fileName: file.name, sizeBytes: file.size },
         signal,
@@ -56,21 +58,29 @@ export function useRestoreOnServer(backup: BackupToRestore): RestoreOnServer {
       id = begun.id;
       setState(begun);
       await sendBackup({ file, state: begun, onSent: setSentBytes, signal });
-      let checked: RestoreStateResponse | null = await api.checkRestore(id, { fileKeys }, signal);
-      while (checked?.phase === 'checking') {
+      let checked = await api.checkRestore(id, keys, signal);
+      while (checked.phase === 'checking') {
         setState(checked);
         await pause(ASK_EVERY_MS, signal);
         signal.throwIfAborted();
         checked = await whereItIs(checked, signal);
+        // Its program started again and forgot the keys, which it never writes down.
+        if (checked.phase === 'uploading') checked = await api.checkRestore(id, keys, signal);
       }
       setState(checked);
     };
     run().catch((failure: unknown) => {
       if (!signal.aborted) setError(failure as Error);
     });
-    return () => {
+    const leave = () => {
       leaving.abort();
       if (id !== null && !isKept.current) api.discardRestore(id).catch(() => undefined);
+    };
+    // Closing the tab does not unmount anything.
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      leave();
     };
   }, [backup, attempt]);
 

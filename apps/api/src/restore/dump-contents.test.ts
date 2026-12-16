@@ -5,6 +5,10 @@ import { expect, test } from 'vitest';
 import { DumpCounter } from './dump-contents.js';
 
 const sql = [
+  '\\restrict abc',
+  'COPY public.__drizzle_migrations (id, hash, created_at) FROM stdin;',
+  '1\tf00d\t1796000000000',
+  '\\.',
   'SET statement_timeout = 0;',
   'COPY public.companies (id, name) FROM stdin;',
   '01C\tEmpresa',
@@ -49,4 +53,6 @@ test.each([1, 7, 100_000])('counts rows however the text is cut (%i bytes)', asy
     attachments: 0,
   });
   expect(counter.textBytes).toBe(bytes.length);
+  expect(counter.migrations).toEqual([{ hash: 'f00d', created_at: '1796000000000' }]);
+  expect(counter.isRestricted).toBe(true);
 });

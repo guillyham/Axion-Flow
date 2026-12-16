@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { createDb } from '@rr/db';
 import { tempDirForThisTest } from '@rr/db/temp-dirs-vitest';
 import { newId, type CheckRestoreBody } from '@rr/shared';
-import { beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { beforeAll, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { writeBackupFile } from '@rr/api/src/backups/backup-file.js';
 import type { BackupManifestDetails } from '@rr/api/src/backups/backup-format.js';
 import { pgDumpRunner } from '@rr/api/src/backups/dump.js';
@@ -76,6 +76,7 @@ async function aPlace(): Promise<Place> {
       signal: stopping.signal,
       closeWaitMs: 0,
       finishRetryWaitsMs: [],
+      finishEveryMs: 100,
       freeBytes: async () => 100 * 1024 ** 3,
       ...overrides,
     });
@@ -165,6 +166,15 @@ async function aBackupAndWorkSince() {
   await attach(newFile);
   const person = { id: admin.id, name: admin.name, companyId: admin.companyId };
   return { ...place, path, person, oldFile, newFile, t, headers };
+}
+
+/** A backup with two attachments this server does not have, big enough to be read in pieces. */
+async function aBackupWithFilesNotHere(place: Place): Promise<string> {
+  const names = [newId(), newId()];
+  for (const name of names) await writeFile(join(place.filesDir, name), randomBytes(300_000));
+  const path = await downloadedBackup(place);
+  for (const name of names) await rm(join(place.filesDir, name));
+  return path;
 }
 
 describe.skipIf(skipReason !== null)(
@@ -327,6 +337,7 @@ describe.skipIf(skipReason !== null)(
       };
 
       const wrong = {
+        publicKey: key.publicKey,
         fileKeys: ['database.dump.age', 'files.tar.gz.age'].map((part) => ({
           part,
           fileKey: randomBytes(16).toString('base64'),
@@ -335,6 +346,10 @@ describe.skipIf(skipReason !== null)(
       expect(await refusalOf(path, wrong)).toBe('wrong_key');
 
       const good = await partKeysOf(path, key.identity);
+      // What is here would be backed up with a key the person does not hold.
+      const another = await testBackupKey();
+      expect(await refusalOf(path, { ...good, publicKey: another.publicKey })).toBe('wrong_key');
+
       const damaged = `${path}.damaged`;
       await writeFile(damaged, await readFile(path));
       const [database] = (await backupLayoutOf(path)).parts;
@@ -354,10 +369,31 @@ describe.skipIf(skipReason !== null)(
       const newerServer = await downloadedBackup(source, { postgresServerVersion: '99.1' });
       expect(await refusalOf(newerServer)).toBe('newer_version');
 
-      // Refused, it can still be checked again with the right key.
-      const full = program({ freeBytes: async () => 600 * 1024 ** 2 }).service;
-      await sendAndCheck(full, path);
-      expect(full.current()!.phase).toBe('ready');
+      // Made by a build whose migrations are not this version's, whatever their names say.
+      const ofLast = `WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations)`;
+      const [last] = await query<{ hash: string }>(
+        install.superuserUrl,
+        `SELECT hash FROM __drizzle_migrations ${ofLast}`,
+      );
+      const setHash = (value: string) =>
+        query(install.superuserUrl, `UPDATE __drizzle_migrations SET hash = '${value}' ${ofLast}`);
+      await setHash('f00d');
+      const edited = await downloadedBackup(source);
+      await setHash(last!.hash);
+      expect(await refusalOf(edited)).toBe('newer_version');
+
+      // Room for the file, and none for what comes after it.
+      let asked = 0;
+      const full = program({ freeBytes: async () => ((asked += 1) > 1 ? 1000 : 1024 ** 3) });
+      await sendAndCheck(full.service, path);
+      expect(full.service.current()).toMatchObject({ phase: 'refused', refusal: 'no_space' });
+
+      // Refused, it can still be checked again.
+      const id = await sendAndCheck(service, path, wrong);
+      expect(service.current()!.phase).toBe('refused');
+      await service.check(id, good);
+      await service.working;
+      expect(service.current()!.phase).toBe('ready');
       expect(await rowCounts(install.superuserUrl)).toEqual(rows);
       expect(await isAppClosed(place.backupsDir)).toBe(false);
     });
@@ -377,7 +413,9 @@ describe.skipIf(skipReason !== null)(
           code: 'restore_piece_misplaced',
           details: { receivedBytes: 5 },
         });
-      await expect(service.check(id, { fileKeys: [] })).rejects.toMatchObject({ status: 409 });
+      await expect(
+        service.check(id, { publicKey: key.publicKey, fileKeys: [] }),
+      ).rejects.toMatchObject({ status: 409 });
 
       // The program started again goes on from there.
       const again = program().service;
@@ -432,12 +470,105 @@ describe.skipIf(skipReason !== null)(
         failure: 'database_failed',
       });
       await intact();
-      // The safety backup it had made stays listed.
+      // The attachments' part, after one of its files was added: that one is taken back.
+      const twoFiles = await aBackupWithFilesNotHere({ install, filesDir, backupsDir, program });
+      const damageFiles = async () => {
+        const upload = join(backupsDir, 'restore', 'upload.tar');
+        const archive = (await backupLayoutOf(upload)).parts[1]!;
+        const file = await open(upload, 'r+');
+        await file.write(Buffer.from('mudou'), 0, 5, archive.offset + archive.sizeBytes - 400);
+        await file.close();
+      };
+      const { service } = program({ closeWaitMs: 500 });
+      const withFiles = await sendAndCheck(service, twoFiles);
+      await service.start(withFiles, person, everything);
+      await damageFiles();
+      await service.working;
+      expect(service.current()).toMatchObject({ phase: 'failed', failure: 'files_failed' });
+      await intact();
+
+      // The safety backups it had made stay listed.
       const [listed] = await query<{ count: number }>(
         install.appUrl,
         `SELECT count(*)::int AS count FROM backup_runs WHERE status = 'succeeded'`,
       );
-      expect(listed).toEqual({ count: 1 });
+      expect(listed).toEqual({ count: 2 });
+    });
+
+    test('stopped during the safety backup, the next start leaves another restore possible', async () => {
+      const { install, backupsDir, program, path, person } = await aBackupAndWorkSince();
+      // No backup settings: the worker, which ends what was interrupted, never looks here.
+      await query(install.superuserUrl, 'DELETE FROM company_backup_settings');
+      const first = program();
+      const id = await sendAndCheck(first.service, path);
+      await first.service.start(id, person, everything);
+      await vi.waitFor(async () => {
+        const running = `SELECT 1 FROM backup_runs WHERE status = 'running'`;
+        expect(await query(install.superuserUrl, running)).toHaveLength(1);
+      }, 10_000);
+      first.stop();
+      await first.service.working;
+      // As a power cut leaves it, whatever the stopping program still managed to write down.
+      await query(
+        install.superuserUrl,
+        `UPDATE backup_runs SET status = 'running', finished_at = NULL, error_code = NULL,
+           error_message = NULL, lease_until = now() + interval '10 minutes'`,
+      );
+      await writeFile(join(backupsDir, 'pela-metade.tar.partial'), 'x');
+
+      const second = program().service;
+      await second.recover();
+      expect(second.current()).toMatchObject({ phase: 'failed', failure: 'interrupted' });
+      expect((await readdir(backupsDir)).filter((name) => name.endsWith('.partial'))).toEqual([]);
+      const again = await sendAndCheck(second, path);
+      await second.start(again, person, everything);
+      await second.working;
+      expect(second.current()).toMatchObject({ phase: 'succeeded' });
+    });
+
+    test('work begun after the check is backed up too', async () => {
+      const from = await aBackupAndWorkSince();
+      const { install, program } = await aPlace();
+      const { service } = program();
+      const id = await sendAndCheck(service, from.path);
+      expect(service.current()!.overview).toMatchObject({ makesSafetyBackup: false });
+      const { admin } = await withATask(install);
+
+      await service.start(id, admin, everything);
+      await service.working;
+
+      expect(service.current()).toMatchObject({ phase: 'succeeded' });
+      expect(service.current()!.safetyBackupFileName).toMatch(/\.tar$/);
+    });
+
+    test('a disk that fills up while it starts leaves it ready, and the app open', async () => {
+      const { backupsDir, program, path, person } = await aBackupAndWorkSince();
+      const { service } = program();
+      const id = await sendAndCheck(service, path);
+
+      // The name the state is written under first is taken by a folder: no write can work.
+      const taken = join(backupsDir, 'restore', 'state.json.new');
+      await mkdir(taken);
+      await expect(service.start(id, person, everything)).rejects.toThrow();
+      expect(service.isClosed()).toBe(false);
+      expect(service.current()).toMatchObject({ phase: 'ready' });
+
+      await rm(taken, { recursive: true });
+      await service.start(id, person, everything);
+      await service.working;
+      expect(service.current()).toMatchObject({ phase: 'succeeded' });
+    });
+
+    test('a state nobody can read does not keep the program from starting', async () => {
+      const { backupsDir, program } = await aPlace();
+      await mkdir(join(backupsDir, 'restore'));
+      await writeFile(join(backupsDir, 'restore', 'state.json'), '{"isClo');
+
+      const { service } = program();
+      await service.recover();
+
+      expect(service.current()).toBeNull();
+      expect(await readdir(join(backupsDir, 'restore'))).toEqual(['state.json.unreadable']);
     });
 
     test('stopped halfway, the next start finds out whether the data was replaced', async () => {
@@ -477,15 +608,17 @@ describe.skipIf(skipReason !== null)(
       );
       const fourth = program().service;
       await fourth.recover();
-      await fourth.working;
-      expect(fourth.current()).toMatchObject({ phase: 'failed', failure: 'finishing_failed' });
+      await vi.waitFor(
+        () =>
+          expect(fourth.current()).toMatchObject({ phase: 'failed', failure: 'finishing_failed' }),
+        10_000,
+      );
       expect(await isAppClosed(backupsDir)).toBe(true);
 
       await query(install.superuserUrl, 'DROP TRIGGER no_dispatch ON events');
-      const fifth = program().service;
-      await fifth.recover();
-      await fifth.working;
-      expect(fifth.current()).toMatchObject({ phase: 'succeeded', failure: null });
+      // It goes on trying by itself.
+      await fourth.working;
+      expect(fourth.current()).toMatchObject({ phase: 'succeeded', failure: null });
       expect(await isAppClosed(backupsDir)).toBe(false);
       expect(await taskTitles(install)).toEqual(['Antes do backup']);
     });

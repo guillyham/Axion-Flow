@@ -3794,7 +3794,7 @@
         "safety_backup_failed": "Não foi possível fazer antes o backup do que está aqui agora.",
         "files_failed": "Não foi possível restaurar os arquivos enviados.",
         "database_failed": "Não foi possível restaurar o banco de dados.",
-        "finishing_failed": "Os dados do backup já estão no lugar, mas os últimos ajustes falharam. O sistema continua fechado: peça a quem cuida do servidor para reiniciar o programa de restauração, que tenta de novo ao começar.",
+        "finishing_failed": "Os dados do backup já estão no lugar, mas os últimos ajustes falharam. O sistema continua fechado e o servidor segue tentando. Se demorar, peça a quem cuida do servidor para ver o registro do programa de restauração.",
         "interrupted": "O programa de restauração parou no meio."
       }
     }

@@ -32,6 +32,11 @@ export type PollingEventFeed = EventFeed & {
  * delivered. An event that commits more than this far behind is missed.
  */
 const WINDOW = 500;
+/**
+ * The most rows one poll reads; the next goes on from there. More than `WINDOW`, so there is always
+ * something new among them. A restored backup can bring a million events at once.
+ */
+const POLL_LIMIT = 4 * WINDOW;
 /** How many delivered ids are remembered. Far more than a window can hold. */
 const REMEMBERED = 5000;
 
@@ -87,7 +92,8 @@ export function createPollingEventFeed(
       .select({ id: events.id, seq: events.seq })
       .from(events)
       .where(gt(events.seq, Math.max(0, cursor - WINDOW)))
-      .orderBy(asc(events.seq));
+      .orderBy(asc(events.seq))
+      .limit(POLL_LIMIT);
     const fresh = recent.filter((row) => !delivered.has(row.id));
 
     for (let i = 0; i < fresh.length && !closed; i += WINDOW) {

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { Writable } from 'node:stream';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { migrationsFolder } from '@rr/db';
+import { editedMigrations, migrationsFolder } from '@rr/db';
 import type { BackupLayout, RestoreCounts, RestoreOverview } from '@rr/shared';
 import { sql } from 'drizzle-orm';
 import { majorOfVersionNum } from '@rr/api/src/backups/dump.js';
@@ -26,11 +26,16 @@ const DATABASE_ROOM = 2;
 export async function checkBackup(
   deps: RestoreDeps,
   path: string,
+  publicKey: string,
   fileKeys: FileKeys,
   onPercent: (percent: number) => void,
 ): Promise<RestoreOverview> {
   const { manifest, parts } = await backupLayoutOf(path);
+  // What is here is backed up with the manifest's key: it has to be one the person holds.
+  if (manifest.publicKey !== publicKey)
+    throw new RestoreRefusal('wrong_key', 'The backup names another key than the one chosen');
   const tools = manifest.includes.database ? await toolsFor(deps, manifest) : null;
+  if (tools) await refuseSuperuser(deps);
   const here = await countsHere(deps);
 
   const total = parts.reduce((sum, part) => sum + part.sizeBytes, 0);
@@ -52,7 +57,7 @@ export async function checkBackup(
   const archive = await opened('files.tar.gz.age');
   const files = archive ? await measureFiles(archive, deps.config.filesDir) : null;
 
-  const isEmptyHere = here.tasks === 0 && here.projects === 0;
+  const isEmptyHere = isEmpty(here);
   const needed =
     (files?.missingBytes ?? 0) +
     (contents ? contents.textBytes * DATABASE_ROOM : 0) +
@@ -70,6 +75,24 @@ export async function checkBackup(
     here,
     makesSafetyBackup: contents !== null && !isEmptyHere,
   };
+}
+
+/** A new install: nobody but whoever installed it, and nothing made yet. */
+export function isEmpty({ people, ...made }: RestoreCounts): boolean {
+  return people <= 1 && Object.values(made).every((count) => count === 0);
+}
+
+/**
+ * The backup's SQL runs with this program's login. As a superuser's it could leave the database
+ * and run programs on its server, so a server in use must not be set up that way.
+ */
+async function refuseSuperuser(deps: RestoreDeps): Promise<void> {
+  if (deps.config.nodeEnv !== 'production') return;
+  const { rows } = await deps.db.execute<{ is_superuser: boolean }>(
+    sql`SELECT rolsuper AS is_superuser FROM pg_roles WHERE rolname = current_user`,
+  );
+  if (rows[0]?.is_superuser)
+    throw new RestoreRefusal('check_failed', 'MIGRATOR_DATABASE_URL logs in as a superuser');
 }
 
 /** The tools to read the dump with; refused when a newer version of the app or database made it. */
@@ -122,6 +145,11 @@ async function dumpContents(
       cause: failure.reason,
     });
   }
+  if (!counter.isRestricted)
+    throw new RestoreRefusal('check_failed', "PostgreSQL's tools here are too old: update them");
+  const edited = editedMigrations(counter.migrations, migrationsFolder);
+  if (edited.length > 0)
+    throw new RestoreRefusal('newer_version', `Made by another version of ${edited.join(', ')}`);
   const { companies, ...counts } = counter.counts;
   if (companies === 0) throw new RestoreRefusal('unreadable_database', 'The dump holds no company');
   if (companies > 1) throw new RestoreRefusal('several_companies', 'The dump holds several');
@@ -129,7 +157,7 @@ async function dumpContents(
 }
 
 /** What is here now, counted as the dump's rows are. */
-async function countsHere(deps: RestoreDeps): Promise<RestoreCounts> {
+export async function countsHere(deps: RestoreDeps): Promise<RestoreCounts> {
   const { rows } = await deps.db.execute<Record<keyof RestoreCounts | 'companies', string>>(sql`
     SELECT (SELECT count(*) FROM companies) AS companies,
            (SELECT count(*) FROM users WHERE NOT is_bot) AS people,

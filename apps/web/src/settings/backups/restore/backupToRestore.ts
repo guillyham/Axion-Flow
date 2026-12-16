@@ -33,7 +33,8 @@ export async function readKeyFile(file: File): Promise<PrivateKey | null> {
 export type BackupToRestore = {
   file: File;
   manifest: ReadBackupManifest;
-  fileKeys: CheckRestoreBody['fileKeys'];
+  /** What the server is given to check it with. */
+  keys: CheckRestoreBody;
 };
 export type BackupFileProblem = 'not_a_backup' | 'incomplete' | 'newer_version' | 'wrong_key';
 
@@ -46,6 +47,7 @@ export async function readBackupFile(
     new Uint8Array(await file.slice(offset, offset + length).arrayBuffer());
   const layout = await readBackupLayout(read, file.size);
   if (!layout.ok) return { ok: false, problem: layout.code };
+  if (layout.manifest.publicKey !== key.publicKey) return { ok: false, problem: 'wrong_key' };
 
   const decrypter = new Decrypter();
   decrypter.addIdentity(key.identity);
@@ -60,5 +62,8 @@ export async function readBackupFile(
       return { ok: false, problem: 'wrong_key' };
     }
   }
-  return { ok: true, backup: { file, manifest: layout.manifest, fileKeys } };
+  return {
+    ok: true,
+    backup: { file, manifest: layout.manifest, keys: { publicKey: key.publicKey, fileKeys } },
+  };
 }

@@ -31,13 +31,12 @@ test('gives each part its one-time key, never the private key', async () => {
   const read = await readBackupFile(file, key);
 
   if (!read.ok) throw new Error(read.problem);
-  expect(read.backup.fileKeys.map(({ part }) => part)).toEqual([
-    'database.dump.age',
-    'files.tar.gz.age',
-  ]);
+  const { fileKeys } = read.backup.keys;
+  expect(read.backup.keys.publicKey).toBe(key.publicKey);
+  expect(fileKeys.map(({ part }) => part)).toEqual(['database.dump.age', 'files.tar.gz.age']);
   expect(JSON.stringify(read.backup)).not.toContain(key.identity);
-  expect(read.backup.fileKeys[0]!.fileKey).not.toBe(read.backup.fileKeys[1]!.fileKey);
-  expect(() => new Decrypter().addIdentity(read.backup.fileKeys[0]!.fileKey)).toThrow();
+  expect(fileKeys[0]!.fileKey).not.toBe(fileKeys[1]!.fileKey);
+  expect(() => new Decrypter().addIdentity(fileKeys[0]!.fileKey)).toThrow();
 });
 
 test('says what is wrong with the file: the key, a cut download, another file, a newer one', async () => {
@@ -49,6 +48,10 @@ test('says what is wrong with the file: the key, a cut download, another file, a
   };
 
   expect(await problemOf(bytes, await aTestKey())).toBe('wrong_key');
+  // Opens with this key, but says another: what is here would be backed up with that one.
+  const another = await aTestKey();
+  const lying = await aBackupFile(key.publicKey, { manifestPublicKey: another.publicKey });
+  expect(await problemOf(lying)).toBe('wrong_key');
   expect(await problemOf(bytes.slice(0, bytes.length - 1600))).toBe('incomplete');
   expect(await problemOf(new Uint8Array(4096))).toBe('not_a_backup');
   expect(await problemOf(await aBackupFile(key.publicKey, { formatVersion: 2 }))).toBe(

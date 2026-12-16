@@ -2,6 +2,7 @@
 // to its end also proves the dump is whole. Only lines are looked at, in a single pass, so a
 // database of gigabytes takes no memory.
 import { Writable } from 'node:stream';
+import type { AppliedMigration } from '@rr/db';
 import type { RestoreCounts } from '@rr/shared';
 
 const COUNTED: Record<string, keyof RestoreCounts | 'companies'> = {
@@ -15,6 +16,7 @@ const COUNTED: Record<string, keyof RestoreCounts | 'companies'> = {
   companies: 'companies',
 };
 
+const MIGRATIONS_TABLE = '__drizzle_migrations';
 const NEW_LINE = 0x0a;
 /** `COPY public.tasks (id, number, …) FROM stdin;`: longer than any of ours. */
 const COPY_LINE = /^COPY public\.("?)([a-z_]+)\1 \((.*)\) FROM stdin;$/;
@@ -32,9 +34,22 @@ export class DumpCounter extends Writable {
   };
   /** How much SQL there is: what the restored tables need is worked out from it. */
   textBytes = 0;
+  /** The migrations the dumped database had applied. */
+  readonly migrations: AppliedMigration[] = [];
+  /**
+   * Whether `pg_restore` began with `\restrict`, which keeps anything a made-up dump holds from
+   * being taken by `psql` as a command of its own (`\!` runs a program). Tools from before
+   * August 2025 do not. Only looked for at the top: the dump itself could say it further down.
+   */
+  isRestricted = false;
+  #isAtTop = true;
   /** The start of a line whose end has not come yet. */
   #rest: Buffer = Buffer.alloc(0);
-  #table: { counted: (typeof COUNTED)[string] | undefined; botColumn: number } | null = null;
+  #table: {
+    name: string;
+    columns: string[];
+    counted: (typeof COUNTED)[string] | undefined;
+  } | null = null;
 
   override _write(chunk: Buffer, _encoding: BufferEncoding, done: (error?: Error) => void): void {
     this.textBytes += chunk.length;
@@ -48,16 +63,21 @@ export class DumpCounter extends Writable {
     done();
   }
 
+  /** Comments and empty lines aside, the first line is `pg_restore`'s own. */
+  #lookForRestrict(line: string): void {
+    if (line === '' || line.startsWith('--')) return;
+    this.isRestricted = line.startsWith('\\restrict ');
+    this.#isAtTop = false;
+  }
+
   #line(bytes: Buffer, start: number, end: number): void {
     if (this.#table === null) {
+      if (this.#isAtTop) this.#lookForRestrict(bytes.toString('latin1', start, end).trim());
       if (bytes[start] !== 0x43 /* C */) return;
       const copy = COPY_LINE.exec(bytes.toString('utf8', start, end).replace(/\r$/, ''));
       if (!copy) return;
-      const columns = copy[3]!.split(', ');
-      this.#table = {
-        counted: COUNTED[copy[2]!],
-        botColumn: copy[2] === 'users' ? columns.indexOf('is_bot') : -1,
-      };
+      const name = copy[2]!;
+      this.#table = { name, columns: copy[3]!.split(', '), counted: COUNTED[name] };
       return;
     }
     // `\.` alone ends the rows; in a row's text a backslash is written twice.
@@ -66,10 +86,13 @@ export class DumpCounter extends Writable {
       this.#table = null;
       return;
     }
-    const { counted, botColumn } = this.#table;
+    const { name, columns, counted } = this.#table;
+    const valueOf = (column: string) =>
+      bytes.toString('utf8', start, end).replace(/\r$/, '').split('\t')[columns.indexOf(column)];
+    if (name === MIGRATIONS_TABLE)
+      this.migrations.push({ hash: valueOf('hash')!, created_at: valueOf('created_at')! });
     if (counted === undefined) return;
-    if (botColumn !== -1 && bytes.toString('utf8', start, end).split('\t')[botColumn] === 't')
-      return;
+    if (name === 'users' && valueOf('is_bot') === 't') return;
     this.counts[counted] += 1;
   }
 }

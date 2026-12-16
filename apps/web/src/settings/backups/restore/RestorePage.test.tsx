@@ -158,6 +158,39 @@ test('a wrong file is refused in its own step, before anything is sent', async (
   expect(api.beginRestoreUpload).not.toHaveBeenCalled();
 });
 
+test('a check whose program started again is asked for anew, not waited on for ever', async () => {
+  vi.mocked(api.checkRestore)
+    .mockResolvedValueOnce({ ...begun, phase: 'checking', percent: 10 })
+    .mockResolvedValueOnce(ready);
+  vi.spyOn(api, 'currentRestore').mockResolvedValue({ state: begun });
+
+  await choose(keyFile(), 'Arquivo do backup');
+  await choose(backup, 'Conferindo o arquivo');
+  await vi.waitFor(() => expect(container.textContent).toContain('O que restaurar'), 3000);
+
+  expect(api.checkRestore).toHaveBeenCalledTimes(2);
+});
+
+test('someone else sending another file meanwhile is an error, not their check', async () => {
+  vi.mocked(api.checkRestore).mockResolvedValue({ ...begun, phase: 'checking', percent: 10 });
+  vi.spyOn(api, 'currentRestore').mockResolvedValue({ state: { ...ready, id: '01ANOTHER' } });
+
+  await choose(keyFile(), 'Arquivo do backup');
+  await choose(backup, 'Conferindo o arquivo');
+  await vi.waitFor(
+    () => expect(container.textContent).toContain('Não foi possível terminar a conferência'),
+    3000,
+  );
+});
+
+test('closing the tab takes the file off the server too', async () => {
+  await reachTheLastWord();
+
+  window.dispatchEvent(new Event('pagehide'));
+
+  expect(api.discardRestore).toHaveBeenCalledWith('01RESTORE');
+});
+
 test('a file the server finds damaged is said so, and leaving takes it off the server', async () => {
   vi.mocked(api.checkRestore).mockResolvedValue({
     ...begun,
