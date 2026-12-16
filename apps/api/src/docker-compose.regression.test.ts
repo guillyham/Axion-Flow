@@ -79,7 +79,7 @@ const dockerfiles = {
   web: dockerfile('apps/web/Dockerfile'),
 };
 
-const APP_SERVICES = ['migrate', 'api', 'questions', 'worker', 'web'] as const;
+const APP_SERVICES = ['migrate', 'api', 'questions', 'worker', 'restore', 'web'] as const;
 const EVERY_SERVICE = ['postgres', ...APP_SERVICES] as const;
 const DIGEST = /@sha256:[0-9a-f]{64}$/;
 
@@ -191,6 +191,13 @@ describe('environment and secrets', () => {
     for (const secret of ['RR_SECRETS_KEY', 'REPORT_READER_DATABASE_URL', 'RR_FILES_DIR'])
       expect(questions, `questions: ${secret}`).not.toContain(secret);
 
+    // The restore program replaces the tables: what is encrypted stays so.
+    const restore = environmentOf('restore');
+    for (const name of ['DATABASE_URL', 'RR_FILES_DIR', 'RR_BACKUPS_DIR'])
+      expect(restore).toContain(name);
+    for (const secret of ['RR_SECRETS_KEY', 'REPORT_READER_DATABASE_URL'])
+      expect(restore, `restore: ${secret}`).not.toContain(secret);
+
     // The migrator applies the schema: no session, encryption or reporting secrets.
     const migrate = environmentOf('migrate');
     expect(migrate).toContain('DATABASE_URL');
@@ -206,7 +213,7 @@ describe('environment and secrets', () => {
     expect(migrator).toContain('src/migrate-deployment.ts');
     expect(migrator).toContain('RR_TRIAL_BOOTSTRAP: ${RR_TRIAL_BOOTSTRAP:-false}');
     expect(migrator).toContain('RR_TRIAL_ADMIN_PASSWORD: ${RR_TRIAL_ADMIN_PASSWORD:-}');
-    for (const name of ['postgres', 'api', 'questions', 'worker', 'web'])
+    for (const name of ['postgres', 'api', 'questions', 'worker', 'restore', 'web'])
       expect(environmentOf(name), name).not.toContain('RR_TRIAL_ADMIN_PASSWORD');
   });
 });
@@ -244,7 +251,7 @@ describe('network exposure', () => {
   test('the plain-HTTP web port listens on loopback unless the operator says otherwise', () => {
     expect(service('web')).toContain("- '${WEB_BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-8080}:8080'");
     expect(composeKeys).not.toMatch(/WEB_BIND_ADDRESS:-0\.0\.0\.0/);
-    for (const name of ['postgres', 'migrate', 'api', 'questions', 'worker'])
+    for (const name of ['postgres', 'migrate', 'api', 'questions', 'worker', 'restore'])
       expect(service(name), name).not.toMatch(/\n {4}ports:/);
   });
 });
@@ -258,7 +265,7 @@ describe('container hardening', () => {
   });
 
   test('the app containers leave PostgreSQL and the system room on a 6 GB VM', () => {
-    const running = ['api', 'questions', 'worker', 'web'].map(memoryLimitOf);
+    const running = ['api', 'questions', 'worker', 'restore', 'web'].map(memoryLimitOf);
     expect(running.reduce((sum, limit) => sum + limit, 0)).toBeLessThanOrEqual(3.5 * 1024);
   });
 
@@ -271,6 +278,23 @@ describe('container hardening', () => {
     expect(Number(/\n {4}cpu_shares: (\d+)\n/.exec(questions)?.[1])).toBeLessThan(1024);
     // The app starts and goes on without it.
     expect(service('api')).not.toMatch(/depends_on:[\s\S]*questions:/);
+  });
+
+  // Restaurar backup (owner, 2026-12-16): the migrator's login is for a program of its own.
+  test('backups are restored in a container of their own, the only one that may change tables', () => {
+    expect(service('api')).toMatch(/\n\s+RR_RESTORE_URL: http:\/\/restore:3000\n/);
+    const restore = service('restore');
+    expect(restore).toContain('src/restore-server.ts');
+    expect(restore).toMatch(/image: rr-worker\n\s+pull_policy: never\n/);
+    expect(restore).toContain('DATABASE_URL: ${MIGRATOR_DATABASE_URL:-${DATABASE_URL}}');
+    for (const name of ['api', 'questions', 'worker'])
+      expect(service(name), name).not.toContain('MIGRATOR_DATABASE_URL');
+    // It writes backups and files where the worker does; the api still only reads backups.
+    for (const volume of ['rr-files:/var/lib/rr/files', 'rr-backups:/var/lib/rr/backups'])
+      expect(restore).toContain(`- ${volume}\n`);
+    expect(service('api')).toContain('- rr-backups:/var/lib/rr/backups:ro\n');
+    // The app starts and goes on without it.
+    expect(service('api')).not.toMatch(/depends_on:[\s\S]*restore:/);
   });
 
   test.each(EVERY_SERVICE)('%s rotates its logs', (name) => {
@@ -455,7 +479,11 @@ describe('bundled PostgreSQL', () => {
       expect(bundledEnvironment(name), name).toContain(
         'DATABASE_URL: postgresql://rr:${RR_DB_APP_PASSWORD:?',
       );
-    for (const name of ['migrate', 'api', 'questions', 'worker'])
+    for (const name of ['migrate', 'restore'])
+      expect(bundledEnvironment(name), name).toContain(
+        'DATABASE_URL: postgresql://rr_migrator:${RR_DB_MIGRATOR_PASSWORD:?',
+      );
+    for (const name of ['migrate', 'api', 'questions', 'worker', 'restore'])
       expect(bundledEnvironment(name), name).toMatch(
         /DATABASE_URL: postgresql:\/\/[^\n@]+@db:5432\/rr\n/,
       );
@@ -465,7 +493,7 @@ describe('bundled PostgreSQL', () => {
     const migrate = bundledEnvironment('migrate');
     expect(migrate).toContain("RR_TRIAL_BOOTSTRAP: 'false'");
     expect(migrate).toContain("RR_TRIAL_ADMIN_PASSWORD: ''");
-    for (const name of ['migrate', 'api', 'questions', 'worker'])
+    for (const name of ['migrate', 'api', 'questions', 'worker', 'restore'])
       expect(bundledEnvironment(name), name).toContain('NODE_ENV: production');
     expect(bundled).not.toContain('trial-admin');
     // The database's own scripts make roles, never a person or a company.

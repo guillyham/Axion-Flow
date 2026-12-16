@@ -6,6 +6,9 @@
 // (development only: the SMTP password saved in Configurações › E-mail stays readable). Uploaded files go to `.data/files` unless RR_FILES_DIR is set. Then
 // it runs the migrations and starts the API (127.0.0.1:3000), the worker and the Vite dev server
 // (http://localhost:5173, `/api` proxied to the API).
+// With RR_BACKUPS_PG_BIN_DIR set (a folder with PostgreSQL's pg_dump, pg_restore and psql), the
+// restore program starts too (127.0.0.1:3002, RR_DEV_RESTORE_PORT), so Configurações › Backup ›
+// Restaurar backup works here as on a server.
 // Ctrl+C stops the apps, and the local PostgreSQL last only when this run started it.
 //
 // `pnpm dev:seed-admin --company "Nome" --username ana --name "Ana"` creates the first
@@ -34,6 +37,7 @@ import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { createDb, runMigrations } from '@rr/db';
 import { startLocalPostgres, tryMachineLock } from '@rr/db/testing';
+import { START_ME_AGAIN } from '../apps/api/src/restore/closed-app.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dataDir = `${root}/.data`;
@@ -66,6 +70,8 @@ async function prepareEnv(
   // The same folder `pnpm import:runrunit` uses, so Configurações › Importar continues its runs.
   env.RR_RUNRUNIT_DIR ||= `${dataDir}/runrunit`;
   env.RR_MODELS_DIR ||= `${dataDir}/models`;
+  // One folder for the worker, the restore program and the api, which run in different ones.
+  env.RR_BACKUPS_DIR ||= `${dataDir}/backups`;
   if (checkApiPort) await assertApiPortAvailable(Number(env.PORT), env.HOST);
 
   let postgres: LocalPostgres = null;
@@ -212,17 +218,33 @@ async function runDev(): Promise<void> {
     }
 
     const apiUrl = `http://${env.HOST === '0.0.0.0' ? '127.0.0.1' : env.HOST}:${env.PORT}`;
-    const start = (name: string, app: string, script: string): ChildProcess => {
-      const child = startApp(name, app, script, env);
+    const start = (
+      name: string,
+      app: string,
+      script: string,
+      appEnv: NodeJS.ProcessEnv = env,
+    ): ChildProcess => {
+      const child = startApp(name, app, script, appEnv);
       children.push(child);
       child.once('exit', (code) => {
-        if (!stopping) {
+        // As Docker does on a server: a restored database wants processes that start anew.
+        if (!stopping && code === START_ME_AGAIN) {
+          log(`starting ${name} again after a restored backup`);
+          children.splice(children.indexOf(child), 1);
+          start(name, app, script, appEnv);
+        } else if (!stopping) {
           console.error(`[dev] ${name} exited (${code}); stopping everything`);
           void stopAll(1);
         }
       });
       return child;
     };
+    if (env.RR_BACKUPS_PG_BIN_DIR) {
+      const port = env.RR_DEV_RESTORE_PORT || '3002';
+      env.RR_RESTORE_URL = `http://127.0.0.1:${port}`;
+      const restoreEnv = { ...env, PORT: port, HOST: '127.0.0.1' };
+      start('restore', 'worker', 'src/restore-server.ts', restoreEnv);
+    }
     const api = start('api', 'api', 'src/server.ts');
     // Not waited for here: the pages can open meanwhile.
     void waitHealthy(apiUrl, api).then(() => {

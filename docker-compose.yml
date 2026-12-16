@@ -138,6 +138,8 @@ services:
       # this one's time or database connections from the people working. With it down, only
       # questions fail, and searches go by words alone.
       RR_QUESTIONS_URL: http://questions:3000
+      # Restaurar backup is done by a program of its own: only that one may replace the tables.
+      RR_RESTORE_URL: http://restore:3000
     volumes:
       - rr-files:/var/lib/rr/files
       - rr-models:/var/lib/rr/models
@@ -242,6 +244,46 @@ services:
     mem_limit: 1g
     cpus: '1.0'
     pids_limit: 256
+
+  # Puts a downloaded backup in place of the data (Configurações › Backup › Restaurar backup;
+  # docs/self-hosting.md, "Restoring from the app"). The only running container with the migrator's
+  # login: the api, which checks who asks, is the only one that calls it, and nothing is published.
+  # It has no RR_SECRETS_KEY: a backup's secrets stay encrypted.
+  restore:
+    # Built by worker: the same image, for PostgreSQL's own tools.
+    image: rr-worker
+    pull_policy: never
+    command: ['node', '--import', 'tsx', 'src/restore-server.ts']
+    environment:
+      <<: *database
+      DATABASE_URL: ${MIGRATOR_DATABASE_URL:-${DATABASE_URL}}
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL, the address people open the app at}
+      RR_FILES_DIR: /var/lib/rr/files
+      RR_BACKUPS_DIR: /var/lib/rr/backups
+      HOST: 0.0.0.0
+      PORT: '3000'
+    volumes:
+      - rr-files:/var/lib/rr/files
+      - rr-backups:/var/lib/rr/backups
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    # Closing the part of a backup being written, and PostgreSQL's tools.
+    stop_grace_period: 40s
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *logging
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    mem_limit: 256m
+    cpus: '1.0'
+    pids_limit: 128
 
   web:
     build:

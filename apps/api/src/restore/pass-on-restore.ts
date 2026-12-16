@@ -26,7 +26,8 @@ export async function passOnToRestore(
   restoreUrl: string | null,
   beforeAnswering: () => Promise<void> = async () => {},
 ): Promise<FastifyReply> {
-  if (restoreUrl === null) throw new AppError('restore_unavailable', 503);
+  // A server without the program offers no restore at all (`canRestore` in the overview).
+  if (restoreUrl === null) throw new AppError('not_found', 404);
   const headers: Record<string, string> = {};
   for (const name of ['cookie', 'content-type', 'x-restore-token']) {
     const value = request.headers[name];
