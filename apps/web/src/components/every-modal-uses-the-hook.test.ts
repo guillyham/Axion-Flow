@@ -13,11 +13,17 @@ const components = readdirSync(sourceFolder, { recursive: true, encoding: 'utf8'
     code: readFileSync(`${sourceFolder}/${path}`, 'utf8').replace(/\/\/.*$/gm, ''),
   }));
 
+/** The dialogs nobody may close, and why: what useModal gives is ways to close. */
+const NEVER_CLOSED: Record<string, string> = {
+  'restoring/RestoringGate.tsx': 'the app is closed while a backup is restored',
+};
+
 test('every <dialog> is opened by useModal', () => {
   const withDialog = components.filter(({ code }) => /<dialog\b/.test(code));
   expect(withDialog.length).toBeGreaterThan(30);
   const onTheirOwn = withDialog.filter(
-    ({ code }) => !code.includes('useModal(') || code.includes('.showModal('),
+    ({ path, code }) =>
+      !(path in NEVER_CLOSED) && (!code.includes('useModal(') || code.includes('.showModal(')),
   );
   expect(onTheirOwn.map(({ path }) => path)).toEqual([]);
 });
