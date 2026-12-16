@@ -15,6 +15,8 @@ const FIXED_HEIGHT_ALLOWED: Record<string, string> = {
   'eu-adjust': 'the prototype draws a fixed-size day timeline',
   // The task window is a screen of its own over the board, not a dialog sized by its content.
   'task-window': 'full-screen task window',
+  // Restaurar backup: the whole screen while the app is closed, with nothing behind to see.
+  restoring: 'full screen while a backup is restored',
   // Personalizar cards: a drawer down the window's right edge, full height by design.
   'side-panel': 'full-height side drawer',
   // Configurações: one size for every tab, so switching tabs never resizes it (owner, 2026-12-03).
