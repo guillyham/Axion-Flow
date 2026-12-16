@@ -25,7 +25,8 @@ export const projectFilesZipRoutes: FastifyPluginAsyncZod<
         params: idParams,
         querystring: projectFileZipQuery,
         description:
-          'The files the Anexos list shows for `search` (or the `ids` among them) as one .zip, ' +
+          'The files the Anexos list shows for `search` and `extensions` (`sql,png`; ' +
+          '`no_extension` for names without one), or the `ids` among them, as one .zip, ' +
           'newest first. Files the caller cannot see are left out. Too many files or bytes → 413 ' +
           '`zip_too_large`.',
         response: {

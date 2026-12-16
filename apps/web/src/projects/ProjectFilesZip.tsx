@@ -7,19 +7,19 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
 import { Download } from '../components/icons.js';
 import { saveDownload } from '../reports/downloadTimesheet.js';
-import { tooManyPicked, zipButtonLabel, zipQuery } from './fileZip.js';
+import { tooManyPicked, zipButtonLabel, zipQuery, type FileFilter } from './fileZip.js';
 
 export function ProjectFilesZip({
   projectId,
-  search,
+  filter,
   checked,
   total,
   onClear,
 }: {
   projectId: string;
-  search: string;
+  filter: FileFilter;
   checked: ReadonlySet<string>;
-  /** How many files match the search: nothing to download when none. */
+  /** How many files match the filter: nothing to download when none. */
   total: number;
   onClear: () => void;
 }) {
@@ -35,7 +35,7 @@ export function ProjectFilesZip({
     }
     setBusy(true);
     try {
-      saveDownload(await api.projectFilesZip(projectId, zipQuery(search, checked)));
+      saveDownload(await api.projectFilesZip(projectId, zipQuery(filter, checked)));
     } catch (error) {
       setProblem((error as Error).message);
     } finally {
@@ -62,7 +62,9 @@ export function ProjectFilesZip({
         onClick={() => void download()}
       >
         <Download />
-        {busy ? t('projects.files.zip.downloading') : zipButtonLabel(t, checked.size)}
+        {busy
+          ? t('projects.files.zip.downloading')
+          : zipButtonLabel(t, checked.size, filter, total)}
       </button>
       {problem && (
         <span role="alert" className="error-text">

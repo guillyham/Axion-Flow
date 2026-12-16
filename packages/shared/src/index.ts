@@ -176,6 +176,8 @@ export {
   PROJECT_LIST_PAGE_SIZE,
   PROJECT_TASKS_PAGE_SIZE,
   projectDetailResponse,
+  NO_FILE_EXTENSION,
+  projectFileExtension,
   projectFilePage,
   projectFileQuery,
   projectFileResponse,
@@ -194,6 +196,7 @@ export {
 export type {
   BurnupPoint,
   ProjectDetailResponse,
+  ProjectFileExtension,
   ProjectFilePage,
   ProjectFileQuery,
   ProjectFileResponse,

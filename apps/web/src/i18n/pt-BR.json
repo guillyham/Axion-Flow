@@ -663,7 +663,7 @@
       "destination_exists": "Já existe um destino deste tipo. Edite o que já existe.",
       "backups_paused": "Os backups estão pausados: o banco ou a pasta de backups veio de outro lugar. Ative-os em Configurações › Backup.",
       "upload_quota_exceeded": "A empresa não tem mais espaço para arquivos. Peça a quem cuida do servidor para liberar espaço.",
-      "zip_too_large": "Arquivos demais para um .zip. Busque ou marque menos anexos.",
+      "zip_too_large": "Arquivos demais para um .zip. Busque, escolha um tipo ou marque menos anexos.",
       "questions_busy": "Muitas perguntas agora. Tente de novo em instantes.",
       "questions_unavailable": "O assistente não está respondendo agora. O resto do sistema funciona normalmente.",
       "import_running": "Já há uma importação em andamento neste servidor. Espere ela terminar.",
@@ -3972,6 +3972,11 @@
       "range": "{{first}}-{{last}} de {{total}}",
       "rangeEmpty": "0 de 0",
       "empty": "Nenhum anexo encontrado.",
+      "types": {
+        "label": "Tipo",
+        "none": "Sem extensão",
+        "clear": "Todos os tipos"
+      },
       "column": {
         "extension": "Extensão",
         "name": "Nome",
@@ -3991,7 +3996,7 @@
         "clear": "Limpar seleção",
         "checkPage": "Selecionar anexos desta página",
         "checkFile": "Selecionar {{name}}",
-        "tooLarge": "Arquivos demais para um .zip: o limite é {{files}} arquivos e {{size}} por download. Busque ou marque menos anexos.",
+        "tooLarge": "Arquivos demais para um .zip: o limite é {{files}} arquivos e {{size}} por download. Busque, escolha um tipo ou marque menos anexos.",
         "tooManyChecked": "Selecione no máximo {{count}} anexos por download, ou baixe todos sem marcar nenhum."
       }
     },

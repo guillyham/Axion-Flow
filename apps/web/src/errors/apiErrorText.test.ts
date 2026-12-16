@@ -14,7 +14,7 @@ describe('apiErrorText', () => {
     );
     expect(apiErrorText('upload_quota_exceeded', { maxBytes: 1024 })).toContain('espaço');
     expect(apiErrorText('zip_too_large', { maxFiles: 1000, maxBytes: 1024 ** 3 })).toBe(
-      'Arquivos demais para um .zip: o limite é 1000 arquivos e 1 GB por download. Busque ou marque menos anexos.',
+      'Arquivos demais para um .zip: o limite é 1000 arquivos e 1 GB por download. Busque, escolha um tipo ou marque menos anexos.',
     );
   });
   // Every refusal the server can send has its own pt-BR sentence, so no English one shows.

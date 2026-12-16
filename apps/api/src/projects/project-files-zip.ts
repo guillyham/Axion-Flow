@@ -1,7 +1,7 @@
 // Anexos › Baixar (`GET /projects/:id/attachments/zip`): the project's files as one .zip. The
 // archive is written while it is sent (yazl, deflate), opening one file at a time, so a project
 // with many large files never sits in memory. The files are the ones the Anexos list would show
-// for the same search (projectFileFilter: visibility.ts), or the picked ones among them: a picked
+// for the same search and types (projectFileFilter: visibility.ts), or the picked ones among them: a picked
 // file the person cannot see is left out, never refused. Downloads are not recorded as events,
 // like a single file's download (routes/attachments.ts).
 import { Readable } from 'node:stream';
@@ -64,7 +64,7 @@ async function zipRows(db: Db, actor: Actor, projectId: string, query: Query): P
     .innerJoin(tasks, eq(tasks.id, attachments.taskId))
     .where(
       and(
-        projectFileFilter(db, actor, projectId, query.search),
+        projectFileFilter(db, actor, projectId, query),
         query.ids ? inArray(attachments.id, query.ids) : undefined,
       ),
     )

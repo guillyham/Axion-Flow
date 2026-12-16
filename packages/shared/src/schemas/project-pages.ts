@@ -190,13 +190,40 @@ export type ProjectTaskPage = z.infer<typeof projectTaskPage>;
 
 /* ---------- The project's files ---------- */
 
+/** What `extensions` calls the files whose name has no extension; no extension holds a `_`. */
+export const NO_FILE_EXTENSION = 'no_extension';
+/** More types than a project has; the list travels in the URL (`extensions=sql,png`). */
+const FILE_EXTENSIONS_MAX = 100;
+
+/** The file types to keep, `sql,png` (any case, no dot); left out keeps every type. */
+const fileExtensionsInput = z
+  .string()
+  .transform((text) => [
+    ...new Set(
+      text
+        .split(',')
+        .map((value) => value.trim().toLowerCase())
+        .filter((value) => value !== ''),
+    ),
+  ])
+  .pipe(
+    z
+      .array(z.union([z.literal(NO_FILE_EXTENSION), z.string().regex(/^[a-z0-9]{1,10}$/)]))
+      .min(1)
+      .max(FILE_EXTENSIONS_MAX),
+  )
+  .optional();
+
 /** `GET /projects/:id/attachments`: newest first. */
 export const projectFileQuery = z.object({
   search: searchInput,
+  extensions: fileExtensionsInput,
   page: pageNumber,
   pageSize: z.coerce.number().int().min(1).max(100).default(PROJECT_FILES_PAGE_SIZE),
 });
-export type ProjectFileQuery = Partial<z.output<typeof projectFileQuery>>;
+export type ProjectFileQuery = Partial<Omit<z.output<typeof projectFileQuery>, 'extensions'>> & {
+  extensions?: string;
+};
 
 export const projectFileResponse = z.object({
   id: z.string(),
@@ -208,7 +235,20 @@ export const projectFileResponse = z.object({
 });
 export type ProjectFileResponse = z.infer<typeof projectFileResponse>;
 
-export const projectFilePage = numberedPage(projectFileResponse);
+/** One file type among the files that match the search: `sql`, or `no_extension`. */
+export const projectFileExtension = z.object({
+  extension: z.string(),
+  count: z.number().int(),
+});
+export type ProjectFileExtension = z.infer<typeof projectFileExtension>;
+
+export const projectFilePage = numberedPage(projectFileResponse).extend({
+  /**
+   * Every type among the files that match the search, the most common first. `extensions` in the
+   * query changes `items` and `total`, never this, so the types left out can still be chosen.
+   */
+  extensions: z.array(projectFileExtension),
+});
 export type ProjectFilePage = z.infer<typeof projectFilePage>;
 
 /*
@@ -222,11 +262,12 @@ export const PROJECT_FILES_ZIP_MAX_BYTES = 1024 * 1024 * 1024;
 export const PROJECT_FILES_ZIP_IDS_MAX = 200;
 
 /**
- * `GET /projects/:id/attachments/zip`: without `ids`, every file that matches `search` (not only
- * a page); with `ids`, those files (still only the ones that match and the person sees).
+ * `GET /projects/:id/attachments/zip`: without `ids`, every file that matches `search` and
+ * `extensions` (not only a page); with `ids`, those files (still only the ones that match and the person sees).
  */
 export const projectFileZipQuery = z.object({
   search: searchInput,
+  extensions: fileExtensionsInput,
   ids: z
     .string()
     .transform((text) => text.split(',').filter((value) => value !== ''))
