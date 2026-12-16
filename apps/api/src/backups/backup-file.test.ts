@@ -18,12 +18,8 @@ import {
   uncaughtErrors,
 } from '../test/backup-files.js';
 import { BackupError } from './backup-error.js';
-import {
-  removePartialFiles,
-  writeBackupFile,
-  type BackupManifest,
-  type FileOpener,
-} from './backup-file.js';
+import { removePartialFiles, writeBackupFile, type FileOpener } from './backup-file.js';
+import type { BackupManifest } from './backup-format.js';
 import { encryptStream } from './encrypt.js';
 import { filesArchive } from './files-archive.js';
 

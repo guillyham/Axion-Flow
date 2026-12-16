@@ -176,3 +176,45 @@ test('a backups folder of its own shows no such notice', async () => {
 
   expect(container.querySelector('.backup-paused')).toBeNull();
 });
+
+test('a running backup shows its bar, its step and how much of it is written', async () => {
+  const running = aRun({ status: 'running', finishedAt: null, fileName: null, sizeBytes: null });
+  const GB = 1024 ** 3;
+  const progress = {
+    stage: 'files' as const,
+    stageNumber: 2,
+    stageCount: 3,
+    writtenBytes: 1.1 * GB,
+    expectedBytes: 1.5 * GB,
+    percent: 62,
+  };
+  vi.mocked(api.backupOverview).mockResolvedValue(anOverview({ lastRun: running, progress }));
+  await show();
+
+  const bar = container.querySelector('[role="progressbar"]')!;
+  expect(bar.getAttribute('aria-valuenow')).toBe('62');
+  expect(container.querySelector('.backup-progress__text')!.textContent).toBe(
+    'Etapa 2 de 3: anexos · 1,1 GB de 1,5 GB62%',
+  );
+});
+
+test('with nothing to estimate from, the bar says work goes on, without a percentage', async () => {
+  const running = aRun({ status: 'running', finishedAt: null, fileName: null, sizeBytes: null });
+  const progress = {
+    stage: 'database' as const,
+    stageNumber: 1,
+    stageCount: 3,
+    writtenBytes: 120 * 1024 ** 2,
+    expectedBytes: null,
+    percent: null,
+  };
+  vi.mocked(api.backupOverview).mockResolvedValue(anOverview({ lastRun: running, progress }));
+  await show();
+
+  expect(container.querySelector('[role="progressbar"]')!.hasAttribute('aria-valuenow')).toBe(
+    false,
+  );
+  expect(container.querySelector('.backup-progress__text')!.textContent).toBe(
+    'Etapa 1 de 3: banco de dados · 120 MB',
+  );
+});

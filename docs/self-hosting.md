@@ -361,7 +361,9 @@ each download is recorded in the activity log.
    scheduled one, with copies only to the destinations saved by then.
 2. Add at least one destination off the server ([below](#destinations)); the volume on the server
    is a copy, not a backup of the server.
-3. Press **Fazer backup agora**, wait for it, and check the list and each destination's copy.
+3. Press **Fazer backup agora**, wait for it (a bar shows how far it has got; the percentage is an
+   estimate from the last backup and the attachments), and check the list and each destination's
+   copy.
 4. Put `.env` (above all `RR_SECRETS_KEY`) in the password manager as well, apart from the backup
    key: a restore needs the same `RR_SECRETS_KEY` if one was set. A backup with its key, or the
    database with `RR_SECRETS_KEY`, gives away everything they protect, so never keep two of them

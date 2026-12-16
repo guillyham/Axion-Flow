@@ -1,6 +1,7 @@
 // Configurações › Backup over HTTP (backups design): the schedule and key, the destinations, the
 // backups made and the commands on them.
-// - `GET /company/backups`: everything the tab shows, with the backup volume's space.
+// - `GET /company/backups`: everything the tab shows, with the backup volume's space and how far
+//   the backup being made has got.
 // - `PUT /company/backups/settings`: Salvar the schedule and the age public key.
 // - `POST /company/backups/destinations`, `PUT`/`DELETE …/destinations/:id`: S3 and SFTP places a
 //   copy goes to. A new secret is encrypted here with RR_SECRETS_KEY (bound to the destination's
@@ -49,6 +50,7 @@ import {
   clientForSettings,
   type DestinationClientSettings as ClientSettings,
 } from '../backups/destinations.js';
+import { readBackupProgress } from '../backups/backup-progress.js';
 import { readInstallationId } from '../backups/installation-id.js';
 import { executeCommand } from '../commands/bus.js';
 import type { BackupDestinationRow } from '../commands/backup-overview.js';
@@ -256,7 +258,16 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
         config.backupsDir,
         overview.runs.map((run) => run.sizeBytes),
       );
-      return { ...overview, serverSpace };
+      const progress =
+        overview.lastRun &&
+        (await readBackupProgress(
+          db,
+          actor.companyId,
+          config.backupsDir,
+          overview.lastRun,
+          overview.runs,
+        ));
+      return { ...overview, progress, serverSpace };
     },
   );
 
