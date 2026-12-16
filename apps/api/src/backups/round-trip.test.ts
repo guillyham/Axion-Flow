@@ -24,7 +24,8 @@ import {
   testBackupKey,
 } from '../test/backup-files.js';
 import { buildTestApp, createTestProject, loginAs, seedCompany } from '../test/helpers.js';
-import { writeBackupFile, type BackupManifest } from './backup-file.js';
+import { writeBackupFile } from './backup-file.js';
+import type { BackupManifest } from './backup-format.js';
 import {
   findPgDump,
   majorOfVersionNum,

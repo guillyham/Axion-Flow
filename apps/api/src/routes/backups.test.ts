@@ -5,18 +5,22 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
 import {
+  attachments,
   backupCopies,
   backupDestinations,
   backupRuns,
   companyBackupSettings,
   events,
+  tasks,
   type Db,
 } from '@rr/db';
 import { useTempDir } from '@rr/db/temp-dirs-vitest';
 import { createTestDb } from '@rr/db/testing';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
+import { writeBackupFile } from '../backups/backup-file.js';
 import { ensureInstallationId, INSTALLATION_ID_FILE } from '../backups/installation-id.js';
 import { createInitialAdmin, INITIAL_ADMIN_PASSWORD } from '../initial-admin.js';
 import { decryptSecret, encryptSecret, secretContext } from '../secrets.js';
@@ -34,6 +38,7 @@ import {
 } from '../test/fake-sftp-server.js';
 import {
   buildTestApp,
+  createTestProject,
   loginAs,
   seedCompany,
   type TestApp,
@@ -252,6 +257,140 @@ describe('the overview', () => {
     expect(res.body.runs).toHaveLength(2);
     expect(res.body.serverSpace.usedBytes).toBe(1500);
     expect(res.body.serverSpace.freeBytes).toBeGreaterThan(0);
+  });
+});
+
+// Owner, 2026-12-16: a backup of nine minutes with nothing moving looked stuck. The real writer makes
+// the file here, held halfway through each part.
+describe('how far the backup being made has got', () => {
+  const MB = 1024 * 1024;
+  const manifest = {
+    appVersion: 'test',
+    lastMigration: null,
+    postgresServerVersion: null,
+    pgDumpVersion: null,
+    createdAt: '2026-12-16T12:00:00.000Z',
+  };
+  const progressNow = async () =>
+    (await call(adminCookie, 'GET', '/company/backups')).body.progress;
+  const addRun = (values: Partial<typeof backupRuns.$inferInsert>) =>
+    db.insert(backupRuns).values({
+      companyId: admin.companyId,
+      trigger: 'manual',
+      status: 'running',
+      startedAt: new Date(),
+      leaseUntil: new Date(Date.now() + 600_000),
+      includesDatabase: true,
+      includesFiles: true,
+      publicKey: KEY_A,
+      ...values,
+    });
+
+  /** A backup whose parts are written as the test sends them. */
+  function startBackup(fileName: string) {
+    const database = new PassThrough();
+    const files = new PassThrough();
+    const done = writeBackupFile({
+      folder: folder.path,
+      fileName,
+      publicKey: KEY_A,
+      parts: { database: () => database, files: () => files },
+      manifest,
+      signal: new AbortController().signal,
+    });
+    return { database, files, done };
+  }
+
+  async function attachmentsOf(...files: { fileKey: string; sizeBytes: number }[]) {
+    const projectId = await createTestProject(db, admin, 'Anexos do backup');
+    const board = await call(adminCookie, 'POST', '/boards', { name: 'Anexos do backup' });
+    const task = await call(adminCookie, 'POST', '/tasks', {
+      boardId: board.body.id,
+      projectId,
+      title: 'Com anexos',
+    });
+    const [row] = await db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(and(eq(tasks.companyId, admin.companyId), eq(tasks.number, task.body.number)));
+    await db.insert(attachments).values(
+      files.map((file, index) => ({
+        ...file,
+        companyId: admin.companyId,
+        taskId: row!.id,
+        fileName: `anexo-${index}.bin`,
+        contentType: 'application/octet-stream',
+        uploadedBy: admin.id,
+      })),
+    );
+  }
+
+  test('no backup running: none', async () => {
+    await keptBackup(randomBytes(1000));
+
+    expect(await progressNow()).toBeNull();
+  });
+
+  test('each step in turn, the database by the last backup and the files by the attachments', async () => {
+    // Two attachments share a file, which is in the backup once.
+    await attachmentsOf(
+      { fileKey: '01JZZZZZZZZZZZZZZZZZZZZZZA', sizeBytes: 4 * MB },
+      { fileKey: '01JZZZZZZZZZZZZZZZZZZZZZZA', sizeBytes: 4 * MB },
+    );
+    const last = startBackup('axion-flow-backup-2026-12-15-0230.tar');
+    last.database.end(randomBytes(2 * MB));
+    last.files.end(randomBytes(4 * MB));
+    const lastFile = await last.done;
+    await addRun({
+      status: 'succeeded',
+      finishedAt: new Date(),
+      leaseUntil: null,
+      fileName: 'axion-flow-backup-2026-12-15-0230.tar',
+      createdAt: new Date(Date.now() - 60_000),
+      ...lastFile,
+    });
+    await addRun({});
+    expect(await progressNow()).toMatchObject({ stage: 'database', writtenBytes: 0, percent: 0 });
+
+    const going = startBackup('axion-flow-backup-2026-12-16-0230.tar');
+    going.database.write(randomBytes(MB));
+    await vi.waitFor(async () =>
+      expect((await progressNow()).writtenBytes).toBeGreaterThan(0.9 * MB),
+    );
+    const inDatabase = await progressNow();
+    expect(inDatabase).toMatchObject({ stage: 'database', stageNumber: 1, stageCount: 3 });
+    expect(inDatabase.expectedBytes / MB).toBeCloseTo(2, 2);
+
+    going.database.end(randomBytes(MB));
+    going.files.write(randomBytes(3 * MB));
+    await vi.waitFor(async () =>
+      expect((await progressNow()).writtenBytes).toBeGreaterThan(2.9 * MB),
+    );
+    const inFiles = await progressNow();
+    expect(inFiles).toMatchObject({ stage: 'files', stageNumber: 2, expectedBytes: 4 * MB });
+    expect(inFiles.percent).toBeGreaterThan(inDatabase.percent);
+    expect(inFiles.percent).toBeLessThan(90);
+
+    going.files.end(randomBytes(MB));
+    await going.done;
+  });
+
+  test('the first backup has no percentage until its database is written', async () => {
+    await addRun({});
+    const first = startBackup('axion-flow-backup-2026-12-16-0300.tar');
+    first.database.write(randomBytes(MB));
+    await vi.waitFor(async () =>
+      expect((await progressNow()).writtenBytes).toBeGreaterThan(0.9 * MB),
+    );
+    expect(await progressNow()).toMatchObject({ expectedBytes: null, percent: null });
+
+    first.database.end();
+    first.files.write(randomBytes(MB));
+    await vi.waitFor(async () => expect((await progressNow()).stage).toBe('files'));
+    expect((await progressNow()).percent).toBeGreaterThan(0);
+
+    first.files.end();
+    await first.done;
   });
 });
 

@@ -744,6 +744,7 @@ describe('what the Backup tab reads', () => {
       destinations: [],
       runs: [],
       lastRun: null,
+      progress: null,
       serverSpace: null,
     });
   });

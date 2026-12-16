@@ -352,8 +352,23 @@ export const backupRunResponse = z.object({
 export type BackupRunResponse = z.infer<typeof backupRunResponse>;
 
 /**
+ * How far the backup being made has got. `percent` (0 to 99) and `expectedBytes` (of this stage)
+ * are estimates, null while there is nothing to estimate from: the first backup's database.
+ */
+export const backupProgress = z.object({
+  stage: z.enum(['database', 'files', 'joining']),
+  stageNumber: z.number().int(),
+  stageCount: z.number().int(),
+  writtenBytes: z.number().int(),
+  expectedBytes: z.number().int().nullable(),
+  percent: z.number().int().min(0).max(99).nullable(),
+});
+export type BackupProgress = z.infer<typeof backupProgress>;
+
+/**
  * Configurações › Backup in one answer. `runs`: the backups kept on this server, newest first.
- * `lastRun`: the newest backup whatever its outcome. `serverSpace`: the backup volume, null when
+ * `lastRun`: the newest backup whatever its outcome. `progress`: how far it has got, null unless it
+ * is running. `serverSpace`: the backup volume, null when
  * it cannot be read. `isRestoredCopy`: the settings were made on another server (ruling R21), so
  * nothing runs or is copied until "Ativar backups neste servidor".
  */
@@ -363,6 +378,7 @@ export const backupOverviewResponse = z.object({
   destinations: z.array(backupDestinationResponse),
   runs: z.array(backupRunResponse),
   lastRun: backupRunResponse.nullable(),
+  progress: backupProgress.nullable(),
   serverSpace: z.object({ usedBytes: z.number().int(), freeBytes: z.number().int() }).nullable(),
 });
 export type BackupOverview = z.infer<typeof backupOverviewResponse>;

@@ -15,6 +15,8 @@
 - A tab left open across an update opens its next screen again, with no error shown first.
 - **Erros**: a lost connection is one row, not one per call it took down, and the same error is the same
   row after an update, so one marked as resolved only comes back if it happens again.
+- Configurações › Backup: while a backup is made, a bar shows how much is done, the step it is at
+  (database, attachments, putting the file together) and how much of it is written.
 - **Ajustar tempo**: time still on a running timer can be subtracted without pausing it first, the total
   after the adjustment keeps up with the timer, and a day with no time to subtract says so.
 - A project's **Anexos**: **Tipo** lists the file types with how many files each has. Choosing one or

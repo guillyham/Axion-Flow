@@ -143,6 +143,50 @@ test('the Backup tab passes AA contrast, dark and light', async ({ page }) => {
   }
 });
 
+// Owner, 2026-12-16: nine minutes with nothing moving looked stuck. No worker runs here, so the
+// running backup is the server's own answer with its progress filled in.
+test('a running backup shows how far it has got, dark and light', async ({ page }) => {
+  await logIn(page, seed.backups.admin);
+  let progress: object = {
+    stage: 'files',
+    stageNumber: 2,
+    stageCount: 3,
+    writtenBytes: 1.1 * 1024 ** 3,
+    expectedBytes: 1.5 * 1024 ** 3,
+    percent: 62,
+  };
+  await page.route('**/api/v1/company/backups', async (route) => {
+    const overview = await (await route.fetch()).json();
+    await route.fulfill({
+      json: { ...overview, lastRun: { ...overview.lastRun, status: 'running' }, progress },
+    });
+  });
+  for (const theme of ['dark', 'light'] as const) {
+    await setTheme(page, theme);
+    await page.reload();
+    const tab = await openBackupTab(page);
+    const bar = tab.getByRole('progressbar', { name: 'Andamento do backup' });
+    await expect(bar).toHaveAttribute('aria-valuenow', '62');
+    // Painted, not only said: the first version named a colour the theme does not have.
+    const painted = await bar.locator('.backup-progress__fill').evaluate((fill) => ({
+      color: getComputedStyle(fill).backgroundColor,
+      share: fill.getBoundingClientRect().width / fill.parentElement!.clientWidth,
+    }));
+    expect(painted.color).not.toBe('rgba(0, 0, 0, 0)');
+    expect(painted.share).toBeCloseTo(0.62, 2);
+    await expect(tab.locator('.backup-progress__text')).toContainText(
+      'Etapa 2 de 3: anexos · 1,1 GB de 1,5 GB',
+    );
+    await expect.poll(() => lowContrast(page), { message: `progress (${theme})` }).toEqual([]);
+    await page.screenshot({ path: screenshot(`progress-${theme}`) });
+  }
+
+  // The screen asks again by itself, and the bar follows.
+  progress = { ...progress, stage: 'joining', stageNumber: 3, percent: 90 };
+  const bar = page.getByRole('progressbar', { name: 'Andamento do backup' });
+  await expect(bar).toHaveAttribute('aria-valuenow', '90');
+});
+
 test('the backup on this server is listed; Baixar downloads it, Excluir asks first', async ({
   page,
 }) => {

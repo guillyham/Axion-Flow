@@ -3286,6 +3286,16 @@
           "running": "Fazendo backup…"
         }
       },
+      "progress": {
+        "label": "Andamento do backup",
+        "step": "Etapa {{number}} de {{count}}: {{stage}}",
+        "stages": {
+          "database": "banco de dados",
+          "files": "anexos",
+          "joining": "montando o arquivo"
+        },
+        "amount": "{{written}} de {{expected}}"
+      },
       "runStatus": {
         "succeeded": "ok",
         "failed": "falhou"

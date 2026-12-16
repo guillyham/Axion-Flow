@@ -1,6 +1,6 @@
 // The status under the settings of Configurações › Backup (owner's layout, 2026-12-13) and Fazer
 // backup agora. A backup waiting or running says so on a line of its own ("Backup na fila…",
-// "Fazendo backup…"); "Último backup: 13/12/2026 02:30 · ok · S3: ok · SFTP: falhou" is always
+// "Fazendo backup…"), with a bar of how far it has got (BackupProgressBar.tsx); "Último backup: 13/12/2026 02:30 · ok · S3: ok · SFTP: falhou" is always
 // the last FINISHED one, with its result and each copy's, and every failure's reason written out
 // in pt-BR (not only in a tooltip). The button needs a saved key (the server says
 // `public_key_required` otherwise) and waits, as "Fazendo backup…", while a backup waits or runs;
@@ -11,6 +11,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api.js';
 import { keys } from '../../queries.js';
+import { BackupProgressBar } from './BackupProgressBar.js';
 import { backupErrorText, copyTexts, runWhenText } from './backupText.js';
 
 /**
@@ -76,6 +77,7 @@ export function LastBackupStatus({ overview }: { overview: BackupOverview }) {
           </span>
         )}
       </div>
+      {overview.progress && <BackupProgressBar progress={overview.progress} />}
     </div>
   );
 }

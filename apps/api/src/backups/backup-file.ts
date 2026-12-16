@@ -15,42 +15,17 @@ import type { BackupErrorCode } from '@rr/shared';
 import { Encrypter } from 'age-encryption';
 import * as tar from 'tar-stream';
 import { asBackupError, BackupError } from './backup-error.js';
+import {
+  PARTIAL,
+  type BackupManifest,
+  type BackupManifestDetails,
+  type BackupPartName,
+} from './backup-format.js';
 import { encryptStream } from './encrypt.js';
 import { addTarEntry } from './tar-entry.js';
 
-const PARTIAL = '.partial';
 /** Backups are encrypted, but still only for the server's own user to read. */
 const FILE_MODE = 0o600;
-
-/** What the caller knows about the backup; writeBackupFile adds the key and the parts. */
-export type BackupManifestDetails = {
-  /** The release or commit the worker's image was built from (RR_APP_VERSION). */
-  appVersion: string;
-  /**
-   * The newest migration the database had applied (`0023_backups`): restore with a version whose
-   * migrations include it. Null when the database is left out or it cannot be read.
-   */
-  lastMigration: string | null;
-  /** The PostgreSQL server's release ("17.12"). */
-  postgresServerVersion: string | null;
-  /** The release of the pg_dump that made the dump; null when the database is left out. */
-  pgDumpVersion: string | null;
-  /** ISO 8601. */
-  createdAt: string;
-};
-
-export type BackupPartName = 'database.dump.age' | 'files.tar.gz.age';
-
-/** `manifest.json`: what a person restoring a backup needs to know before decrypting it. */
-export type BackupManifest = BackupManifestDetails & {
-  format: 'axion-flow-backup';
-  formatVersion: 1;
-  /** The age public key the parts are encrypted to: its private key opens them. */
-  publicKey: string;
-  includes: { database: boolean; files: boolean };
-  /** Size and SHA-256 of each encrypted part, as stored in the tar. */
-  parts: { name: BackupPartName; sizeBytes: number; sha256: string }[];
-};
 
 export type BackupParts = { database?: () => Readable; files?: () => Readable };
 
