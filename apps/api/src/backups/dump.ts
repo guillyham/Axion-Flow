@@ -29,12 +29,14 @@ const MESSAGE_DETAIL_CHARACTERS = 300;
 
 const run = promisify(execFile);
 
-function executableName(tool: 'pg_dump' | 'pg_restore'): string {
+export type PgTool = 'pg_dump' | 'pg_restore' | 'psql';
+
+function executableName(tool: PgTool): string {
   return process.platform === 'win32' ? `${tool}.exe` : tool;
 }
 
 /** The path of a client tool in a bin folder. */
-export function pgToolPath(binDir: string, tool: 'pg_dump' | 'pg_restore'): string {
+export function pgToolPath(binDir: string, tool: PgTool): string {
   return join(binDir, executableName(tool));
 }
 

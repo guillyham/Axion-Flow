@@ -176,6 +176,13 @@
       "when": 1797200563136,
       "tag": "0024_task_search_embedding_position",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797430040706,
+      "tag": "0025_backup_restored",
+      "breakpoints": true
     }
   ]
 }

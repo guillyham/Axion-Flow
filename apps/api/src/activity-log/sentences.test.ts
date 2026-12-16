@@ -314,6 +314,17 @@ const SAMPLES: Record<ActivityLogEventType, { entityId: string; payload: unknown
       runsInterrupted: 1,
     },
   },
+  'backup.restored': {
+    entityId: newId(),
+    payload: {
+      fileName: backupFileName,
+      backupCreatedAt: '2026-12-16T13:20:00.000Z',
+      includesDatabase: true,
+      includesFiles: true,
+      restoredByName: 'Ana',
+      safetyBackupFileName: backupFileName,
+    },
+  },
   'webhook.created': { entityId: newId(), payload: { after: webhook } },
   'webhook.updated': {
     entityId: newId(),

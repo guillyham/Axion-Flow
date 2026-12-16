@@ -8,6 +8,7 @@ import { errorReporter } from './errors/reporter.js';
 import { installSlowLoadReports } from './performance/slowLoads.js';
 import './i18n/index.js';
 import { createAppQueryClient } from './queryClient.js';
+import { RestoringGate } from './restoring/RestoringGate.js';
 import { createAppRouter } from './router.js';
 import './styles/fonts.css';
 import './styles/tokens.css';
@@ -46,6 +47,7 @@ import './styles/team-overview.css';
 import './styles/projects.css';
 import './styles/reports.css';
 import './styles/errors.css';
+import './styles/restoring.css';
 import './styles/activity-log.css';
 import './styles/notice.css';
 import './styles/profile.css';
@@ -67,7 +69,14 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppErrorBoundary>
       <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
+        <RestoringGate
+          onOpenAgain={() => {
+            void queryClient.invalidateQueries();
+            void router.invalidate();
+          }}
+        >
+          <RouterProvider router={router} />
+        </RestoringGate>
       </QueryClientProvider>
     </AppErrorBoundary>
   </StrictMode>,

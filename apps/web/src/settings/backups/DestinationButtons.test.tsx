@@ -33,7 +33,9 @@ function button(name: string): HTMLButtonElement {
 
 test('colours each destination by whether it is configured and on', () => {
   const onOpen = vi.fn();
-  act(() => root.render(<DestinationButtons overview={anOverview()} onOpen={onOpen} />));
+  act(() =>
+    root.render(<DestinationButtons overview={anOverview()} onOpen={onOpen} onRestore={vi.fn()} />),
+  );
 
   expect(button('Este servidor').dataset.state).toBe('on');
   expect(button('S3').dataset.state).toBe('on');
@@ -45,7 +47,9 @@ test('colours each destination by whether it is configured and on', () => {
 
 test('a destination not saved yet is grey and says so', () => {
   const overview = anOverview({ destinations: [] });
-  act(() => root.render(<DestinationButtons overview={overview} onOpen={vi.fn()} />));
+  act(() =>
+    root.render(<DestinationButtons overview={overview} onOpen={vi.fn()} onRestore={vi.fn()} />),
+  );
 
   expect(button('Este servidor').dataset.state).toBe('on');
   expect(button('S3').dataset.state).toBe('none');
@@ -59,6 +63,7 @@ test('a click opens that destination; Google Drive is not ready and does nothing
       <DestinationButtons
         overview={anOverview({ destinations: [s3Destination, sftpDestination] })}
         onOpen={onOpen}
+        onRestore={vi.fn()}
       />,
     ),
   );
@@ -71,4 +76,27 @@ test('a click opens that destination; Google Drive is not ready and does nothing
   expect(onOpen.mock.calls).toEqual([['sftp'], ['server']]);
   expect(drive.disabled).toBe(true);
   expect(drive.textContent).toContain('Em breve');
+});
+
+test('Restaurar backup is the last button, only where a restore can be made', () => {
+  const onRestore = vi.fn();
+  const show = (canRestore: boolean) =>
+    act(() =>
+      root.render(
+        <DestinationButtons
+          overview={anOverview({ canRestore })}
+          onOpen={vi.fn()}
+          onRestore={onRestore}
+        />,
+      ),
+    );
+
+  show(true);
+  const last = [...container.querySelectorAll('button')].at(-1)!;
+  expect(last.textContent).toBe('Restaurar backup');
+  act(() => last.click());
+  expect(onRestore).toHaveBeenCalledOnce();
+
+  show(false);
+  expect(container.textContent).not.toContain('Restaurar backup');
 });

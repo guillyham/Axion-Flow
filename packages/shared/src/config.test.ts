@@ -29,6 +29,7 @@ test('parses a valid env', () => {
     runrunitDir: '.data/runrunit',
     lagLogDir: null,
     questionsUrl: null,
+    restoreUrl: null,
     secretsKey: null,
     previousSecretsKeys: [],
     reportReaderDatabaseUrl: null,

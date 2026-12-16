@@ -11,9 +11,9 @@ export async function listenUntilStopped(
     /** Runs once the app is closed: database pools and the like. */
     onClosed: () => Promise<unknown>;
   },
-): Promise<void> {
+): Promise<{ stop: (reason: string, exitCode: number) => void }> {
   let stopping = false;
-  const onSignal = (name: string) => {
+  const stop = (name: string, exitCode = 0) => {
     if (stopping) {
       app.log.warn({ signal: name }, 'second stop signal; exiting now');
       process.exit(1);
@@ -22,15 +22,16 @@ export async function listenUntilStopped(
     app.log.info({ signal: name }, 'stopping');
     setTimeout(() => {
       app.log.error({ graceMs: SHUTDOWN_GRACE_MS }, 'did not stop in time; exiting now');
-      process.exit(1);
+      process.exit(exitCode || 1);
     }, SHUTDOWN_GRACE_MS).unref();
     void app
       .close()
       .then(options.onClosed)
-      .then(() => process.exit(0));
+      .then(() => process.exit(exitCode));
   };
-  process.on('SIGTERM', onSignal);
-  process.on('SIGINT', onSignal);
+  process.on('SIGTERM', (name) => stop(name));
+  process.on('SIGINT', (name) => stop(name));
 
   await app.listen({ port: options.port, host: process.env.HOST || '0.0.0.0' });
+  return { stop };
 }

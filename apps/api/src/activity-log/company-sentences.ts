@@ -35,6 +35,7 @@ type CompanyTypes =
   | 'backup.deleted'
   | 'backup.downloaded'
   | 'backup.installation_adopted'
+  | 'backup.restored'
   | 'webhook.created'
   | 'webhook.updated'
   | 'api_token.created'
@@ -198,6 +199,12 @@ export const companySentences: SentenceBuilders<CompanyTypes> = {
   'backup.downloaded': ({ fileName }) => sentence('backupDownloaded', { name: fileName }),
 
   'backup.installation_adopted': () => sentence('backupInstallationAdopted'),
+
+  'backup.restored': ({ fileName, includesDatabase, restoredByName }) =>
+    sentence(includesDatabase ? 'backupRestored' : 'backupFilesRestored', {
+      name: fileName,
+      person: restoredByName,
+    }),
 
   'webhook.created': ({ after }) => sentence('webhookCreated', { name: after.name }),
 

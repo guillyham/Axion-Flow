@@ -30,6 +30,8 @@ To run PostgreSQL in Compose too, in production, see
 - [Sign-in and sessions](#sign-in-and-sessions)
 - [Backups](#backups)
   - [Restoring a backup](#restoring-a-backup)
+    - [Restoring from the app](#restoring-from-the-app)
+    - [Restoring by hand](#restoring-by-hand)
 - [Updating](#updating)
   - [Updating to the release with permission reach](#updating-to-the-release-with-permission-reach)
   - [Repairs after an update](#repairs-after-an-update)
@@ -115,7 +117,7 @@ cd /opt/axion-flow
 Run again without arguments, it sees `.env` and offers to upgrade instead. `upgrade` runs the
 in-app backup first through the worker and stops if it fails. When backups are not set up yet it
 uses the old installed script if there is one, and otherwise asks before going on (`--skip-backup`
-skips the backup). Restoring is by hand, on purpose:
+skips the backup). Restoring is in the app, in Configurações › Backup:
 [restore](#restoring-a-backup).
 
 ## 1. What you need
@@ -464,7 +466,7 @@ administrators; the backup stays on the server.
 
 ### What runs where
 
-The worker image carries the latest PostgreSQL 17.x and 18.x clients at build time (only the
+The worker's image, which the `restore` container shares, carries the latest PostgreSQL 17.x and 18.x clients at build time (only the
 package repository's key is pinned, so a rebuild may pick a newer minor version). It uses
 `pg_dump` of the database server's own major version. It runs at low priority (`nice` and
 `ionice`), so the dump does not starve the app; the database server's own work for the dump is
@@ -472,7 +474,56 @@ not lowered. With several companies in one database, backups refuse (`multiple_c
 
 ### Restoring a backup
 
-The restore is by hand, on purpose, into a **fresh install of the same or a later version** of Axion
+Two ways. From the app, on any server where it runs, a fresh install included. By hand, when the app
+does not start or the backup is newer than the version installed there.
+
+#### Restoring from the app
+
+Configurações › Backup › **Restaurar backup**, for administrators. It takes a file made by the app
+(not the old nightly script's), by **the same or an earlier version** of Axion Flow:
+
+1. Choose `axion-flow-backup-key.txt`. The private key is read in the browser and never sent.
+2. Choose the `.tar`. The browser opens the start of each part with the key, so a wrong key or a
+   cut download is said before anything is sent.
+3. The file goes to the server in pieces (a dropped connection goes on from where it was) and all of
+   it is checked: that every byte decrypts as it was written, and that the database can be read. Nothing here has
+   changed yet. The screen shows how many people, projects, tasks and so on the backup has beside
+   what is here now, and asks what to restore: the database, the uploaded files, or both.
+4. With the database chosen, type `RESTAURAR`. **Everything here now is erased.** The app closes for
+   everyone, what was here is first made into a backup (it stays in the list, and opens with the
+   key just used), and then the data is replaced. Everyone signs in again, with the password they
+   had when the backup was made.
+
+What to know before it is needed:
+
+- **All or nothing.** The database is replaced in one transaction: an error, a full disk or a power
+  cut in the middle leaves the one that was here, and the app opens again by itself. Only a failure
+  in the last step, after the new data is in place (its migrations, for one), keeps the app closed:
+  it is tried again every minute until it works, and `docker compose logs restore` says why it does
+  not.
+- **Not while a backup or an import is going.** It asks you to wait for it to end.
+- **Only restore files you trust.** A backup is a program of sorts: its SQL runs as the owner of the
+  tables. Only an administrator can send one, with a key that opens it, and a login that is a
+  PostgreSQL superuser is refused in production, so it never leaves this database.
+- **Space.** The server's backups volume needs room for the uploaded file and for the backup of what
+  is here now, and PostgreSQL for a second copy of the database until the first is gone.
+- **The backup schedule, key and destinations are the restored backup's.** When it came from another
+  server, backups are paused until **Ativar backups neste servidor**
+  (see step 6 [by hand](#restoring-by-hand)).
+- **`RR_SECRETS_KEY` is not in a backup.** Without the one the backup's server had, the SMTP
+  password, the API credentials, the webhook secrets and the destinations' passwords have to be
+  entered again.
+- What was waiting to be sent when the backup was made (webhooks, e-mails) is not sent by the
+  restored copy. The restore itself is in Log de atividades.
+- With the uploaded files left out, attachments not on this server do not open.
+
+It is done by a program of its own, the `restore` container: the only running one with the
+migrator's login (`MIGRATOR_DATABASE_URL`), called by the `api` alone. To run without it, stop it
+and unset `RR_RESTORE_URL` for the `api` in a `docker-compose.override.yml`; the button is then gone.
+
+#### Restoring by hand
+
+Into a **fresh install of the same or a later version** of Axion
 Flow, with its database still empty. On the machine doing the restore you need `age`,
 `tar` and the PostgreSQL client tools: **`pg_restore` of the same or a newer major version than
 the `pg_dump` that wrote the dump** (`pgDumpVersion` in `manifest.json` says which). The private

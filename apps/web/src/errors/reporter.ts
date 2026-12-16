@@ -133,6 +133,8 @@ export type ApiFailureCall =
 export function reportOfApiFailure(error: unknown): ApiFailureCall | null {
   if (!(error instanceof ApiError)) return null;
   if (error.code === 'network') return { method: error.call?.method ?? null, statusCode: null };
+  // A backup is being restored: the app is closed on purpose.
+  if (error.code === 'restoring') return null;
   if (error.status >= 500) return { method: error.call?.method ?? null, statusCode: error.status };
   return null;
 }

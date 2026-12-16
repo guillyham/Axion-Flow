@@ -16,17 +16,22 @@ import { buildApp } from './app.js';
 import { listenUntilStopped } from './http/listen.js';
 import { alignRolesOfEveryCompany } from './maintenance/align-roles.js';
 import { convertProfilesOfEveryCompany } from './maintenance/convert-profiles-to-reaches.js';
+import { START_ME_AGAIN, untilAppOpens } from './restore/closed-app.js';
 import { reportReplacedKeys } from './maintenance/replaced-permission-keys.js';
 
 async function main(): Promise<void> {
   const config = loadConfig();
+  await untilAppOpens(config.backupsDir, () =>
+    console.warn('a backup is being restored: the api starts when it ends'),
+  );
   // Connections kept open and opened now: the first page after a quiet moment, or after a
   // restart, finds them ready (SERVICE_IDLE_TIMEOUT_MS).
   const db = createDb(config.databaseUrl, { idleTimeoutMs: SERVICE_IDLE_TIMEOUT_MS });
   await openConnections(db);
+  let startAgain = () => {};
   let app;
   try {
-    app = await buildApp({ db, config });
+    app = await buildApp({ db, config, onDatabaseReplaced: () => startAgain() });
     const repaired = await alignRolesOfEveryCompany(db);
     if (repaired > 0) app.log.info({ repaired }, 'roles put back in step with their profiles');
     const converted = await convertProfilesOfEveryCompany(db);
@@ -50,7 +55,11 @@ async function main(): Promise<void> {
     throw error;
   }
 
-  await listenUntilStopped(app, { port: config.port, onClosed: () => db.$client.end() });
+  const { stop } = await listenUntilStopped(app, {
+    port: config.port,
+    onClosed: () => db.$client.end(),
+  });
+  startAgain = () => stop('a backup was restored', START_ME_AGAIN);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

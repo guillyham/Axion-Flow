@@ -4,7 +4,7 @@
 // are paused here (RestoredCopyNotice.tsx); the destinations as buttons in one line
 // (DestinationButtons.tsx), the settings with the last backup's status and Fazer backup agora
 // (BackupSettingsForm.tsx), and the backups kept on this server (BackupList.tsx). A
-// destination's settings and the key step open in place of the tab, with Voltar: Configurações is
+// destination's settings, the key step and Restaurar backup open in place of the tab, with Voltar: Configurações is
 // already a modal, so nothing opens over it.
 import type { BackupDestinationKind } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -18,13 +18,17 @@ import { BackupSettingsForm } from './BackupSettingsForm.js';
 import { DestinationButtons, type OpenedDestination } from './DestinationButtons.js';
 import { DestinationEditor } from './DestinationEditor.js';
 import { KeyStep } from './KeyStep.js';
+import { RestorePage } from './restore/RestorePage.js';
 import { RestoredCopyNotice } from './RestoredCopyNotice.js';
 import { ServerDestination } from './ServerDestination.js';
 import './backups.css';
 
 /** What fills the tab: the tab itself, or a page opened in place of it. */
 type Page =
-  { kind: 'tab' } | { kind: 'key' } | { kind: 'destination'; destination: OpenedDestination };
+  | { kind: 'tab' }
+  | { kind: 'key' }
+  | { kind: 'restore' }
+  | { kind: 'destination'; destination: OpenedDestination };
 
 export function BackupsTab() {
   const { t } = useTranslation();
@@ -58,6 +62,7 @@ export function BackupsTab() {
   if (page.kind === 'key') {
     return <KeyStep settings={data.settings} onBack={backToTab} onDone={backToTab} />;
   }
+  if (page.kind === 'restore') return <RestorePage onBack={backToTab} />;
   if (page.kind === 'destination') {
     if (page.destination === 'server') {
       return <ServerDestination overview={data} onBack={backToTab} />;
@@ -87,6 +92,7 @@ export function BackupsTab() {
         <DestinationButtons
           overview={data}
           onOpen={(destination) => open({ kind: 'destination', destination }, destination)}
+          onRestore={() => open({ kind: 'restore' }, 'restore')}
         />
       </section>
       <BackupSettingsForm overview={data} onChangeKey={() => open({ kind: 'key' }, 'key')} />

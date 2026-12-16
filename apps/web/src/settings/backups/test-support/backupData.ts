@@ -95,6 +95,7 @@ export function anOverview(change: Partial<BackupOverview> = {}): BackupOverview
     lastRun: run,
     progress: null,
     serverSpace: { usedBytes: run.sizeBytes ?? 0, freeBytes: 20 * 1024 * 1024 * 1024 },
+    canRestore: true,
     ...change,
   };
 }

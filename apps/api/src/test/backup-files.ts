@@ -1,11 +1,13 @@
 // Reading a backup file the way a person restoring one does (backups design, "Restore"): unpack
 // the outer tar, decrypt each part with the private key, unpack the files part. For the backup
 // tests only; the parts they make are small, so everything is read into memory here.
-import { readFile } from 'node:fs/promises';
+import { open, readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
+import { readAgeHeader, type CheckRestoreBody } from '@rr/shared';
 import { Decrypter, generateX25519Identity, identityToRecipient } from 'age-encryption';
 import * as tar from 'tar-stream';
 import { onTestFinished } from 'vitest';
+import { backupLayoutOf } from '../restore/backup-reader.js';
 
 /** A key pair made for one test, as Gerar chave makes it: never a real key. */
 export async function testBackupKey(): Promise<{ identity: string; publicKey: string }> {
@@ -44,6 +46,27 @@ export async function decryptPart(encrypted: Buffer, identity: string): Promise<
   const decrypter = new Decrypter();
   decrypter.addIdentity(identity);
   return Buffer.from(await decrypter.decrypt(encrypted));
+}
+
+/** What the browser sends instead of the private key: each part's own one-time key. */
+export async function partKeysOf(path: string, identity: string): Promise<CheckRestoreBody> {
+  const file = await open(path, 'r');
+  try {
+    const fileKeys: CheckRestoreBody['fileKeys'] = [];
+    for (const part of (await backupLayoutOf(path)).parts) {
+      const header = await readAgeHeader(async (offset, length) => {
+        const { buffer, bytesRead } = await file.read(Buffer.alloc(length), 0, length, offset);
+        return buffer.subarray(0, bytesRead);
+      }, part);
+      const decrypter = new Decrypter();
+      decrypter.addIdentity(identity);
+      const opened = await decrypter.decryptHeader(header!);
+      fileKeys.push({ part: part.name, fileKey: Buffer.from(opened).toString('base64') });
+    }
+    return { publicKey: await identityToRecipient(identity), fileKeys };
+  } finally {
+    await file.close();
+  }
 }
 
 /** The uploaded files inside a decrypted `files.tar.gz.age`, by name. */

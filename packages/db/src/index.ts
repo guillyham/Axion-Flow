@@ -7,7 +7,8 @@ export {
   SERVICE_IDLE_TIMEOUT_MS,
 } from './client.js';
 export type { Db, PoolClient, Tx } from './client.js';
-export { runMigrations } from './migrate.js';
+export { editedMigrations, type AppliedMigration } from './edited-migrations.js';
+export { migrationsFolder, runMigrations } from './migrate.js';
 export { lastAppliedMigration } from './applied-migration.js';
 export { createCustomReportRunner } from './custom-report-runner.js';
 export { setUpReportReader } from './report-reader.js';

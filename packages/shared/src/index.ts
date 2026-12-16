@@ -1055,3 +1055,46 @@ export * from './schemas/integrations.js';
 
 export * from './schemas/ask.js';
 export * from './schemas/stage-organize.js';
+export {
+  backupManifestInput,
+  backupPartNames,
+  readAgeHeader,
+  readBackupLayout,
+} from './backup-layout.js';
+export type {
+  BackupLayout,
+  BackupPartPlace,
+  ReadBackupManifest,
+  ReadBytes,
+} from './backup-layout.js';
+export {
+  checkRestoreBody,
+  currentRestoreResponse,
+  RESTORE_CONFIRMATION,
+  RESTORE_PIECE_BYTES,
+  RESTORE_TOKEN_HEADER,
+  restoreCounts,
+  restoreFailureCodes,
+  restoreOverview,
+  restorePhases,
+  restoreRefusalCodes,
+  restoreStages,
+  restoreStateResponse,
+  startedRestoreResponse,
+  startRestoreBody,
+  startRestoreUploadBody,
+} from './schemas/restore.js';
+export type {
+  CheckRestoreBody,
+  CurrentRestoreResponse,
+  RestoreCounts,
+  RestoreFailureCode,
+  RestoreOverview,
+  RestorePhase,
+  RestoreRefusalCode,
+  RestoreStage,
+  RestoreStateResponse,
+  StartedRestoreResponse,
+  StartRestoreBody,
+  StartRestoreUploadBody,
+} from './schemas/restore.js';

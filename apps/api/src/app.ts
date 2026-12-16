@@ -4,10 +4,14 @@ import { assertServerSupported, type Db } from '@rr/db';
 import type { Config } from '@rr/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler } from 'fastify-type-provider-zod';
+import { API_PREFIX } from './api-prefix.js';
 import { authPlugin } from './auth/plugin.js';
 import { askRoutes } from './routes/ask.js';
 import { createQuestionQueue } from './questions/question-limits.js';
 import { passOnQuestionRoutes } from './questions/pass-on-question.js';
+import { ClosedApp, refuseWhileClosed } from './restore/closed-app.js';
+import { passOnRestoreRoutes, passOnToRestore } from './restore/pass-on-restore.js';
+import { RESTORE_PATH } from './routes/restore.js';
 import { createRemoteEmbedder } from './questions/remote-embedder.js';
 import { createDefaultSignal } from './search/default-signal.js';
 import { createLocalEmbedder, type Embedder } from './search/embedding.js';
@@ -114,6 +118,11 @@ export type AppDeps = {
    * Default: the real Runrun.it API, with its answers kept in `config.runrunitDir`.
    */
   imports?: { runrunit?: Omit<RunrunitImportOptions, 'dir'> };
+  /**
+   * Called once a restore has replaced the database: this process must start anew. Until it does
+   * the app stays closed.
+   */
+  onDatabaseReplaced?: () => void;
 };
 
 /** What every route plugin receives (with `now` and `guards` always set). */
@@ -121,8 +130,7 @@ export type RouteDeps = Required<
   Pick<AppDeps, 'db' | 'config' | 'now' | 'guards' | 'taskSearchSignal'>
 >;
 
-/** The native API. `/api/v1.0` is reserved for the Runrun.it-compatible layer: no route goes there. */
-export const API_PREFIX = '/api/v1';
+export { API_PREFIX };
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -195,10 +203,16 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // Before the routes: the OpenAPI document only knows routes registered after it.
   await registerOpenApi(app);
 
+  // Before the routes: a `{ websocket: true }` route only works when registered after it. And before
+  // anything that may refuse a request: it ends the connection of a refused WebSocket, which would
+  // otherwise stay open and hold up the process when it stops.
+  await app.register(websocket, { options: { maxPayload: LIVE_MAX_PAYLOAD } });
+  // One import at a time in this process; closing the app stops the one going.
+  const importRuns = new ImportRuns();
+  app.addHook('onClose', async () => importRuns.close());
+  const closedApp = closeWhileRestoring(app, deps, importRuns);
   await app.register(cookie);
   await app.register(authPlugin, routeDeps);
-  // Before the routes: a `{ websocket: true }` route only works when registered after it.
-  await app.register(websocket, { options: { maxPayload: LIVE_MAX_PAYLOAD } });
 
   await app.register(healthRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(reportRoutes, { ...routeDeps, prefix: API_PREFIX });
@@ -269,10 +283,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(slowLoadRoutes, { ...routeDeps, lagLog, prefix: API_PREFIX });
   await app.register(emailSettingsRoutes, { ...routeDeps, prefix: API_PREFIX });
   await app.register(backupsRoutes, { ...routeDeps, prefix: API_PREFIX });
+  await app.register(passOnRestoreRoutes, {
+    ...routeDeps,
+    closedApp,
+    importRuns,
+    prefix: API_PREFIX,
+  });
   await app.register(activityLogRoutes, { ...routeDeps, prefix: API_PREFIX });
-  // One import at a time in this process; closing the app stops the one going.
-  const importRuns = new ImportRuns();
-  app.addHook('onClose', async () => importRuns.close());
   await app.register(importRoutes, {
     ...routeDeps,
     importRuns,
@@ -282,6 +299,35 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(liveRoutes, { ...routeDeps, live: deps.live, prefix: API_PREFIX });
 
   return app;
+}
+
+/** While a backup is restored, refuses everything but the restore's own state (closed-app.ts). */
+function closeWhileRestoring(
+  app: FastifyInstance,
+  deps: AppDeps,
+  importRuns: ImportRuns,
+): ClosedApp {
+  const { restoreUrl, backupsDir } = deps.config;
+  const closedApp = new ClosedApp({
+    backupsDir,
+    onClosed: () => {
+      app.log.warn('a backup is being restored: the app is closed');
+      for (const socket of app.websocketServer.clients) socket.terminate();
+      // The start refuses while one is going; this is for one begun in that very moment.
+      void importRuns.close();
+    },
+    ...(deps.onDatabaseReplaced ? { onReplaced: deps.onDatabaseReplaced } : {}),
+  });
+  refuseWhileClosed(app, {
+    isClosed: () => closedApp.isClosed,
+    statePath: `${API_PREFIX}${RESTORE_PATH}`,
+    healthPath: `${API_PREFIX}/health`,
+    answerState: (request, reply) => passOnToRestore(request, reply, restoreUrl),
+  });
+  // Without a restore program nothing here is ever restored.
+  if (restoreUrl !== null) closedApp.start();
+  app.addHook('onClose', async () => closedApp.stop());
+  return closedApp;
 }
 
 /** Starts watching for lag and answers its log, or null when RR_LAG_LOG_DIR is unset. */

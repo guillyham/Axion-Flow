@@ -227,6 +227,49 @@ export const claimBackupRun = defineCommand({
 });
 
 /**
+ * Starts the backup of what is here before a restore takes its place (restore design, 2026-12-16):
+ * always whole, and encrypted with the restored backup's own key, which the person has just shown
+ * to have, whatever key is saved. Works without backup settings. Another backup running:
+ * `backup_running`. Emits `backup.started`.
+ */
+export const claimSafetyBackup = defineCommand({
+  name: 'backups.claim_safety_backup',
+  input: z.strictObject({
+    companyId: idInput,
+    publicKey: z.string().min(1).max(128),
+    leaseUntil: z.date(),
+  }),
+  async run(tx, ctx, input, io): Promise<BackupRunRow> {
+    refuseUnlessSystem(ctx.actor, input.companyId);
+    // As a claim does first, so the worker's and this one never both start.
+    await tx
+      .select({ companyId: companyBackupSettings.companyId })
+      .from(companyBackupSettings)
+      .where(eq(companyBackupSettings.companyId, input.companyId))
+      .for('update');
+    if (await hasRunningBackup(tx, input.companyId)) throw new AppError('backup_running', 409);
+    const [started] = await tx
+      .insert(backupRuns)
+      .values({
+        id: newId(),
+        companyId: input.companyId,
+        trigger: 'manual',
+        status: 'running',
+        startedAt: ctx.now,
+        leaseUntil: input.leaseUntil,
+        includesDatabase: true,
+        includesFiles: true,
+        publicKey: input.publicKey,
+        createdAt: ctx.now,
+        updatedAt: ctx.now,
+      })
+      .returning();
+    emitStarted(io.emit, started!, null);
+    return started!;
+  },
+});
+
+/**
  * Whether the settings run on this server (ruling R21). Settings that record none yet (saved
  * before the worker made its folder's id) are this server's from now on: the id is recorded,
  * before any backup starts, so every dump carries it. Settings that record another server's are a

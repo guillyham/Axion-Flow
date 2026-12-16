@@ -1,0 +1,210 @@
+/*
+ * Restaurar backup (settings/backups/restore/), in place of the Backup tab: the four steps in a
+ * line, a card for each step reached, and the last one with what is lost. Shares the Backup
+ * tab's cards, hints and progress bar (backups.css).
+ */
+.restore {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+/* ---------- The four steps ---------- */
+.restore-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.restore-steps__step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+
+.restore-steps__step[data-state='going'] {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.restore-steps__step[data-state='done'] {
+  color: var(--color-text-soft);
+}
+
+.restore-steps__mark {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--color-input-edge);
+  border-radius: var(--radius-round);
+  font-size: var(--text-sm);
+}
+
+.restore-steps__step[data-state='going'] .restore-steps__mark {
+  border-color: var(--color-text);
+}
+
+.restore-steps__step[data-state='done'] .restore-steps__mark {
+  border-color: var(--color-live);
+  background: var(--color-live);
+  color: var(--color-on-live);
+}
+
+/* ---------- Choosing a file ---------- */
+.restore-pick__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.restore-pick__group .error-text {
+  margin: 0;
+}
+
+.restore-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5) var(--space-6);
+  padding: var(--space-7);
+  border: 1px dashed var(--color-input-edge);
+  border-radius: var(--radius-md);
+}
+
+.restore-pick[data-over='true'] {
+  border-style: solid;
+  border-color: var(--color-live);
+  background: color-mix(in srgb, var(--color-live) 8%, transparent);
+}
+
+.restore-pick .backup-hint {
+  flex: 1 1 240px;
+}
+
+.restore-chosen {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--color-rich-green);
+  font-size: var(--text-md);
+}
+
+.restore-chosen__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+}
+
+/* ---------- Sending and checking ---------- */
+/* Pieces arrive faster than the backup's own bar is asked for. */
+.restore-fill {
+  transition-duration: 0.6s;
+}
+
+/* ---------- What was found, and the last word ---------- */
+.restore-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.restore-counts {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.restore-counts th,
+.restore-counts td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-divider);
+  text-align: right;
+  font-weight: var(--weight-regular);
+}
+
+.restore-counts thead th {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.restore-counts tbody th {
+  padding-left: 0;
+  color: var(--color-text-soft);
+  text-align: left;
+}
+
+.restore-counts td:nth-child(2) {
+  font-weight: var(--weight-semibold);
+}
+
+.restore-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.restore-choices legend {
+  margin-bottom: var(--space-4);
+  padding: 0;
+}
+
+.backup-check.restore-choice {
+  align-items: flex-start;
+  line-height: 20px;
+}
+
+.backup-check.restore-choice input {
+  margin-top: 2px;
+}
+
+.restore-choice__text {
+  display: block;
+  color: var(--color-text-muted);
+}
+
+.restore-danger {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-7);
+  border: 1px solid var(--color-urgent-edge);
+  border-radius: var(--radius-md);
+  background: var(--color-urgent-tint);
+  font-size: var(--text-md);
+}
+
+.restore-danger__title {
+  color: var(--color-alert-text);
+  font-size: var(--text-base);
+}
+
+.restore-danger p {
+  margin: 0;
+}
+
+.restore-confirm__word {
+  max-width: 280px;
+}
+
+/* ---------- The button at the right end of the destinations ---------- */
+.backup-destinations__restore {
+  margin-left: auto;
+}
+
+/* An action, not a place: no state of its own to show. */
+.backup-destination.backup-destination--action {
+  grid-template-areas: 'icon name';
+  height: 100%;
+}

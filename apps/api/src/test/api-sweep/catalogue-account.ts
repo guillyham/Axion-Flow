@@ -387,6 +387,58 @@ export const accountRoutes: RouteCase[] = [
     outcomes('200 404 404 404 403 200'),
     { invalid: 'takes no input' },
   ),
+  // The sweep has no restore program, so for administrators too these are not there.
+  route(
+    'GET /api/v1/company/backups/restore',
+    [api('routes/restore.test.ts')],
+    async () => ({ url: '/company/backups/restore' }),
+    outcomes('404 404 404 404 403 404'),
+    { invalid: 'takes no input' },
+  ),
+  route(
+    'POST /api/v1/company/backups/restore',
+    [api('routes/restore.test.ts')],
+    async () => ({
+      url: '/company/backups/restore',
+      payload: { fileName: 'axion-flow-backup-2026-12-16-1020.tar', sizeBytes: 1024 },
+    }),
+    outcomes('404 404 404 404 403 404'),
+  ),
+  route(
+    'PUT /api/v1/company/backups/restore/:id/pieces',
+    [api('routes/restore.test.ts')],
+    async () => ({ url: '/company/backups/restore/01SWEEPNORESTORE/pieces?offset=0' }),
+    outcomes('404 404 404 404 403 404'),
+    { invalid: 'takes no input' },
+  ),
+  route(
+    'POST /api/v1/company/backups/restore/:id/check',
+    [api('routes/restore.test.ts')],
+    async () => ({
+      url: '/company/backups/restore/01SWEEPNORESTORE/check',
+      payload: {
+        publicKey: `age1${'q'.repeat(58)}`,
+        fileKeys: [{ part: 'database.dump.age', fileKey: 'AAAAAAAAAAAAAAAAAAAAAA==' }],
+      },
+    }),
+    outcomes('404 404 404 404 403 404'),
+  ),
+  route(
+    'POST /api/v1/company/backups/restore/:id/start',
+    [api('routes/restore.test.ts')],
+    async () => ({
+      url: '/company/backups/restore/01SWEEPNORESTORE/start',
+      payload: { includesDatabase: true, includesFiles: true, confirmation: 'RESTAURAR' },
+    }),
+    outcomes('404 404 404 404 403 404'),
+  ),
+  route(
+    'DELETE /api/v1/company/backups/restore/:id',
+    [api('routes/restore.test.ts')],
+    async () => ({ url: '/company/backups/restore/01SWEEPNORESTORE' }),
+    outcomes('404 404 404 404 403 404'),
+    { invalid: 'takes no input' },
+  ),
   route(
     'PUT /api/v1/company/backups/settings',
     [api('routes/backups.test.ts')],

@@ -267,7 +267,7 @@ export const backupsRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db,
           overview.lastRun,
           overview.runs,
         ));
-      return { ...overview, progress, serverSpace };
+      return { ...overview, progress, serverSpace, canRestore: config.restoreUrl !== null };
     },
   );
 

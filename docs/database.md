@@ -1783,7 +1783,8 @@ Outras guardam o que o aplicativo precisa para funcionar e também não têm vis
   entrou na fila) e
   `updated_at`. Os passos ficam nos eventos `backup.requested`, `backup.started`,
   `backup.succeeded`, `backup.failed`, `backup.deleted` e `backup.downloaded` (quem baixou, já que
-  um backup tem todos os dados da empresa). Sem visão `report_*`: é controle do próprio
+  um backup tem todos os dados da empresa). Quando um backup é restaurado pela tela, o evento
+  `backup.restored` diz de quando ele é e o que voltou (banco, arquivos ou os dois). Sem visão `report_*`: é controle do próprio
   aplicativo, mostrado na aba Backup. Criada em `0023_backups.sql`.
 - `backup_copies`: a cópia de cada backup para cada destino, uma linha por backup e destino:
   `run_id`, `destination_id`, `status` (`pending` esperando ou entre tentativas, `succeeded`

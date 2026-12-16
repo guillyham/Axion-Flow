@@ -30,6 +30,8 @@ export const testConfig: Config = {
   lagLogDir: null,
   // The test app answers questions itself unless a test starts the questions program.
   questionsUrl: null,
+  // No restore program unless a test starts one.
+  restoreUrl: null,
   // A key for tests only (encrypts the SMTP password a test saves); never a real one.
   secretsKey: '0123456789abcdef'.repeat(4),
   previousSecretsKeys: [],
@@ -89,6 +91,8 @@ export async function buildTestApp(
     lagLogDir?: string;
     /** RR_QUESTIONS_URL; default none. */
     questionsUrl?: string;
+    /** RR_RESTORE_URL; default none. */
+    restoreUrl?: string;
     /** The reporting role's URL, so custom reports can run (REPORT_READER_DATABASE_URL). */
     reportReaderDatabaseUrl?: string;
     /** RR_SMTP_ALLOW_PRIVATE; the tests' default is true (their fake SMTP servers are local). */
@@ -97,7 +101,10 @@ export async function buildTestApp(
     uploadsCompanyMaxBytes?: number;
     /** RR_BACKUPS_DIR; default a folder no test writes to (give a temporary one to write backups). */
     backupsDir?: string;
-  } & Pick<AppDeps, 'live' | 'logStream' | 'customReportTimeoutMilliseconds' | 'imports'> = {},
+  } & Pick<
+    AppDeps,
+    'live' | 'logStream' | 'customReportTimeoutMilliseconds' | 'imports' | 'onDatabaseReplaced'
+  > = {},
 ): Promise<TestApp> {
   const own = opts.db ? null : await createTestDb();
   const db = opts.db ?? own!.db;
@@ -111,6 +118,7 @@ export async function buildTestApp(
     runrunitDir,
     lagLogDir: opts.lagLogDir ?? null,
     questionsUrl: opts.questionsUrl ?? null,
+    restoreUrl: opts.restoreUrl ?? null,
     ...(opts.secretsKey === undefined ? {} : { secretsKey: opts.secretsKey }),
     ...(opts.reportReaderDatabaseUrl === undefined
       ? {}
@@ -145,6 +153,7 @@ export async function buildTestApp(
     now: clock.now,
     guards,
     live: opts.live,
+    ...(opts.onDatabaseReplaced ? { onDatabaseReplaced: opts.onDatabaseReplaced } : {}),
     logStream: opts.logStream,
     // Never the real model: on a test server with pgvector the app searches by meaning, and the
     // local E5 model would be downloaded and run for it. Real-model tests are opt-in files of
