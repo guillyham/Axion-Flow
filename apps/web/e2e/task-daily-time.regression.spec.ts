@@ -57,6 +57,36 @@ test('daily timer and adjustment totals stay visible and refresh after applying 
   await page.screenshot({ path: 'e2e/screenshots/task-daily-time.png' });
 });
 
+// Bug 2026-12-16, task 64319: with all of the day's time on a running timer, Aplicar stayed
+// disabled for any subtraction and nothing said why.
+test('time still on a running timer can be subtracted', async ({ page }) => {
+  await logIn(page, seed.userA);
+  const { ana } = await people(page);
+  const task = await postTask<{ number: number }>(page, {
+    boardId: seed.boardId,
+    title: 'Subtrair com o play ligado e2e',
+    assigneeIds: [ana.id],
+  });
+  await page.goto(`/tasks/${task.number}`);
+  await page.getByRole('button', { name: 'Ajustar o tempo desta tarefa' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Ajustar tempo', exact: true });
+  const apply = dialog.getByRole('button', { name: 'Aplicar', exact: true });
+  await dialog.getByRole('button', { name: 'Subtrair tempo', exact: true }).click();
+  await dialog.getByLabel('Minutos', { exact: true }).fill('20');
+  await expect(dialog).toContainText('Não há tempo neste dia para subtrair.');
+  await expect(apply).toBeDisabled();
+
+  await postJson(page, `/api/v1/tasks/${task.number}/timer/start`, {});
+
+  await expect(apply).toBeEnabled();
+  await expect(dialog).not.toContainText('Não há tempo neste dia para subtrair.');
+  await apply.click();
+  const history = dialog.getByRole('region', { name: 'Histórico de ajustes desta tarefa' });
+  await expect(history).not.toContainText('Nenhum ajuste ainda.');
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await postJson(page, `/api/v1/tasks/${task.number}/timer/pause`, {});
+});
+
 test('a task without recorded time shows a clear empty daily history', async ({ page }) => {
   await logIn(page, seed.userA);
   const task = await postTask<{ number: number }>(page, {

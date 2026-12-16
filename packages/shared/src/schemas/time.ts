@@ -103,7 +103,8 @@ export const taskDailyTimeResponse = z.object({
         userName: z.string(),
         items: z.array(
           taskTimeDay.extend({
-            /** Finished entries only: the balance manual deductions may remove. */
+            /** Finished entries only. A deduction may take up to `totalSeconds`, a running timer's
+             * time included. */
             recordedSeconds: z.number().int(),
           }),
         ),

@@ -1,7 +1,8 @@
 // Ajustar tempo (task.dc.html, the dialog over the screen): + or −, hours and minutes, the new
 // total as it would be, Aplicar, and the task's history of adjustments (spec §15, §24). Aplicar
 // adds a manual entry to the selected person's workday (Pessoa, a searchable select for whoever may
-// adjust others' time), limiting deductions to its balance.
+// adjust others' time), limiting deductions to the day's time, a running timer's included; on a day
+// without any it says so.
 // The server also refuses negative balances. Horas reads hours:minutes the
 // way every time box does (time/hoursInput.ts): typing or pasting "0830" or "08:30" there fills
 // both boxes, and the second hour digit moves on to Minutos.
@@ -19,12 +20,13 @@ import { keys, meQuery, taskDailyTimeQuery, taskLogQuery } from '../queries.js';
 import { can } from '../permissions/can.js';
 import { formatHoursClock } from '../time/durationText.js';
 import { splitHoursInput } from '../time/hoursInput.js';
-import { useRefreshTime } from '../time/useTimer.js';
+import { useNow, useRefreshTime } from '../time/useTimer.js';
 import { timeAdjustments } from './adjustments.js';
 import { formatAdjustment, formatWorked, parseAdjustment } from './timeText.js';
 import { useWhenText } from './useWhenText.js';
 import { DailyTimeHistory } from './DailyTimeHistory.js';
 import { adjustmentPerson, boundedAdjustment } from './dailyAdjustment.js';
+import { withRunningPeople } from './dailyTimeRunning.js';
 
 type Sign = '+' | '-';
 
@@ -83,18 +85,20 @@ export function AdjustTimeDialog({
   const [chosenPersonId, setChosenPersonId] = useState<string | null>(null);
   const me = useQuery(meQuery).data;
   const daily = useQuery(taskDailyTimeQuery(taskNumber));
-  const people = daily.data?.people ?? [];
+  const nowMs = useNow((daily.data?.running.length ?? 0) > 0);
+  const people = daily.data ? withRunningPeople(daily.data, nowMs) : [];
   const mayAdjustOthers = me?.profile.isAdministrator === true;
   const person = me
     ? adjustmentPerson(people, me, workedOn, chosenPersonId, mayAdjustOthers)
     : null;
   const requestedChange = (parseAdjustment(sign, hours, minutes) ?? 0) * 60;
-  const change = boundedAdjustment(requestedChange, person?.recordedSeconds ?? 0);
+  const change = boundedAdjustment(requestedChange, person?.totalSeconds ?? 0);
   const newTotal = Math.max(0, (person?.totalSeconds ?? 0) + change);
   const mayAdjustPerson =
     me && person && (person.userId === me.id ? can(me, 'time.adjust_own') : mayAdjustOthers);
   const canApply =
     workedOn !== '' && workedOn <= todayDate && daily.isSuccess && change !== 0 && mayAdjustPerson;
+  const hasNothingToSubtract = daily.isSuccess && requestedChange < 0 && change === 0;
   const refreshTime = useRefreshTime();
   const queryClient = useQueryClient();
   const adjust = useMutation({
@@ -107,7 +111,7 @@ export function AdjustTimeDialog({
           const balance =
             fresh.people
               .find((each) => each.userId === person.userId)
-              ?.items.find((day) => day.workedOn === workedOn)?.recordedSeconds ?? 0;
+              ?.items.find((day) => day.workedOn === workedOn)?.totalSeconds ?? 0;
           seconds = boundedAdjustment(seconds, balance);
         }
         if (seconds === 0) return null;
@@ -250,6 +254,9 @@ export function AdjustTimeDialog({
           : t('adjustTime.dayTotal')}{' '}
         <span className="adjust-time__new-total">{formatHoursClock(newTotal)}</span>
       </p>
+      {hasNothingToSubtract && (
+        <p className="adjust-time__note">{t('adjustTime.nothingToSubtract')}</p>
+      )}
       {adjust.error && (
         <p className="adjust-time__note" id={errorId} role="alert">
           {adjustErrorText(t, adjust.error)}
