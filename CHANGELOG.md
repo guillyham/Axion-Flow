@@ -23,6 +23,8 @@
   (database, attachments, putting the file together) and how much of it is written.
 - **Ajustar tempo**: time still on a running timer can be subtracted without pausing it first, the total
   after the adjustment keeps up with the timer, and a day with no time to subtract says so.
+- The search boxes of **Eu** and of the boards also look in the tasks' descriptions and comments, not
+  only in the number and title. Eu still lists only the person's own tasks.
 - A project's **Anexos**: **Tipo** lists the file types with how many files each has. Choosing one or
   more (only the .sql, say) keeps those in the list and in **Baixar (.zip)**.
 - Selecting text with the mouse in a dialog opened from a card (**Criar a partir desta**, for one) no
