@@ -86,6 +86,11 @@ test('Agrupar tarefas lists each task once with its hours summed, in every forma
   }
 
   await page.getByRole('button', { name: 'Revisar filtros' }).click();
+  await form.getByText('Formatar coluna: Total de horas?', { exact: true }).click();
+  await consult.click();
+  await expect(shared.getByRole('cell').nth(13)).toHaveText('2h 15m 00s');
+  await page.screenshot({ path: 'e2e/screenshots/timesheet-formatted-hours.png' });
+  await page.getByRole('button', { name: 'Revisar filtros' }).click();
   await expect(groupTasks).toBeChecked();
   await page.getByRole('button', { name: 'Limpar filtros' }).click();
   await expect(groupTasks).not.toBeChecked();
@@ -101,8 +106,9 @@ for (const theme of ['light', 'dark'] as const) {
     await setTheme(page, theme);
     await page.goto('/relatorios/planilhas');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const toggle = page.locator('.reports__group-tasks');
+    const toggle = page.locator('.reports__toggle:first-child');
     const until = page.getByLabel('Até', { exact: true });
+    const formatHours = page.locator('.reports__toggle:last-child');
     const boxes = async () => ({
       toggle: (await toggle.boundingBox())!,
       until: (await until.boundingBox())!,
@@ -112,6 +118,10 @@ for (const theme of ['light', 'dark'] as const) {
     const wide = await boxes();
     expect(wide.toggle.x).toBeGreaterThan(wide.until.x + wide.until.width);
     expect(Math.abs(wide.toggle.y - wide.until.y)).toBeLessThan(2);
+    // "Formatar coluna: Total de horas?" follows it on the same line.
+    const format = (await formatHours.boundingBox())!;
+    expect(format.x).toBeGreaterThan(wide.toggle.x + wide.toggle.width);
+    expect(Math.abs(format.y - wide.toggle.y)).toBeLessThan(2);
     await page.screenshot({ path: `e2e/screenshots/timesheet-group-${theme}.png` });
 
     await toggle.getByRole('switch').click({ force: true });

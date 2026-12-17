@@ -29,11 +29,13 @@ export function ReportForm({ kind, options }: { kind: ReportKind; options: Repor
   });
   const [period, setPeriod] = useState<ReportPeriod>('last7');
   const [groupTasks, setGroupTasks] = useState(false);
+  const [formatHours, setFormatHours] = useState(false);
   const [format, setFormat] = useState<ReportFormat>('screen');
   const [report, setReport] = useState<HoursReport | null>(null);
   const [timesheet, setTimesheet] = useState<TimesheetReport | null>(null);
   const [exported, setExported] = useState(false);
   const timesheetFilters = { ...filters, groupTasks };
+  const exportChoices = { ...timesheetFilters, formatHours };
   const generate = useMutation({
     mutationFn: async ({
       page = 1,
@@ -53,14 +55,14 @@ export function ReportForm({ kind, options }: { kind: ReportKind; options: Repor
         setTimesheet(await api.timesheetReport(timesheetFilters, page, justificationPage));
         return;
       }
-      await downloadTimesheet(timesheetFilters, format, period);
+      await downloadTimesheet(exportChoices, format, period);
       setExported(true);
     },
   });
   const exportFile = useMutation({
     mutationFn: async (value: 'xlsx' | 'pdf') => {
       setExported(false);
-      await downloadTimesheet(timesheetFilters, value, period);
+      await downloadTimesheet(exportChoices, value, period);
       setExported(true);
     },
   });
@@ -78,6 +80,7 @@ export function ReportForm({ kind, options }: { kind: ReportKind; options: Repor
       ) : timesheet ? (
         <TimesheetReportView
           report={timesheet}
+          formatHours={formatHours}
           pending={generate.isPending || exportFile.isPending}
           onReview={review}
           onPage={(page, justificationPage) => generate.mutate({ page, justificationPage })}
@@ -100,6 +103,11 @@ export function ReportForm({ kind, options }: { kind: ReportKind; options: Repor
               setGroupTasks(value);
               setExported(false);
               generate.reset();
+            }}
+            formatHours={formatHours}
+            onFormatHours={(value) => {
+              setFormatHours(value);
+              setExported(false);
             }}
             timesheet={kind === 'timesheet'}
             format={format}

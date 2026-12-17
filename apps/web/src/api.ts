@@ -69,6 +69,7 @@ import type {
   ReportFilters,
   ReportOptions,
   ReportPeriod,
+  TimesheetExportChoices,
   TimesheetFilters,
   TimesheetReport,
 } from '@rr/shared';
@@ -651,11 +652,15 @@ export const api = {
       { ...filters, format, period },
       { download: true },
     ),
-  exportTimesheet: (filters: TimesheetFilters, format: 'xlsx' | 'pdf', period: ReportPeriod) =>
+  exportTimesheet: (
+    choices: TimesheetExportChoices,
+    format: 'xlsx' | 'pdf',
+    period: ReportPeriod,
+  ) =>
     request<{ blob: Blob; filename: string }>(
       'POST',
       '/reports/timesheet/export',
-      { ...filters, format, period },
+      { ...choices, format, period },
       { download: true },
     ),
   customReports: () => request<CustomReportList>('GET', '/reports/custom'),

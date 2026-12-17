@@ -9,6 +9,11 @@ export function reportDuration(seconds: number): string {
   return `${seconds < 0 ? '-' : ''}${hours}h ${minutes}m ${String(absolute % 60).padStart(2, '0')}s`;
 }
 
+/** Decimal hours, as the timesheet's lines hold them, in the same words: 2.247222 is 2h 14m 50s. */
+export function reportHours(hours: number): string {
+  return reportDuration(Math.round(hours * 3600));
+}
+
 /** `seconds` as a share of `denominator`, two decimals in pt-BR; a dash when nothing to divide by. */
 export function reportPercentage(seconds: number, denominator: number): string {
   if (denominator <= 0) return '—';
