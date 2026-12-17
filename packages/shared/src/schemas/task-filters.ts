@@ -53,8 +53,8 @@ export function dateRangeParam(range: DateRange): string {
 export const TASK_SEARCH_MAX = 200;
 
 /**
- * A search ("Buscar em <coluna>"), read as its words: each has to appear in the task's number or
- * title. A leading `#` is dropped, so `#58878` finds task 58878 as `58878` does.
+ * A search ("Buscar em <coluna>"), read as its words: each has to appear in the task's number,
+ * title, description or comments. A leading `#` is dropped, so `#58878` finds task 58878 as `58878` does.
  */
 const searchInput = z
   .string()

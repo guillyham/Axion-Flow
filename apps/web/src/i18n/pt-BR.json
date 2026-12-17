@@ -1517,7 +1517,6 @@
     "deleteLastOpen": "O quadro precisa de uma coluna aberta para as tarefas novas",
     "dragHandle": "Arrastar a coluna {{stage}}",
     "search": "Buscar em {{stage}}",
-    "noMatch": "Nenhuma tarefa encontrada",
     "open_zero": "{{stage}}, {{count}} tarefas, coluna recolhida: abrir",
     "open_one": "{{stage}}, {{count}} tarefa, coluna recolhida: abrir",
     "open_other": "{{stage}}, {{count}} tarefas, coluna recolhida: abrir",

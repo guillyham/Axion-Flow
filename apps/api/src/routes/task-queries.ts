@@ -51,6 +51,7 @@ import {
   type Cursor,
   type PageRequest,
 } from '../http/pagination.js';
+import { taskContentHas } from '../search/task-content.js';
 import {
   rankedStages,
   rankOfStage,
@@ -228,13 +229,21 @@ function containing(word: string): string {
 }
 
 /**
- * Every word in the task's number or title. The connection's collation (rr_ci,
- * packages/db/src/client.ts) ignores case and accents, so "analise" finds "Análise".
+ * Every word in the task's number, title, description or comments, whatever the case and accents:
+ * "analise" finds "Análise". The words may be in different places.
+ *
+ * The longest word first: PostgreSQL tests them in this order, and a short one ("na") is in almost
+ * every text and in no index, so it is read only for the tasks the longer ones left.
  */
 function matchingSearch(words: readonly string[]): (SQL | undefined)[] {
-  return words.map((word) => {
+  const longestFirst = [...words].sort((one, other) => other.length - one.length);
+  return longestFirst.map((word) => {
     const pattern = containing(word);
-    return or(like(tasks.title, pattern), like(sql`CAST(${tasks.number} AS TEXT)`, pattern));
+    return or(
+      like(tasks.title, pattern),
+      like(sql`CAST(${tasks.number} AS TEXT)`, pattern),
+      taskContentHas(word),
+    );
   });
 }
 

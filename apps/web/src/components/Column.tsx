@@ -12,8 +12,8 @@
 // header a placeholder until its count comes, so it never says "Nenhuma tarefa" or 0 while it
 // loads. Its count is the server's, and "Carregar mais 20 (de 1.788)" at its end loads the next ones. The search runs on
 // the server (a moment after the typing stops), over the whole column: while it has text, the
-// column lists the matches and their count; clearing it brings the paged list back. The search
-// also narrows the loaded cards while their matching page arrives.
+// column lists the matches and their count; clearing it brings the paged list back. Only the server
+// can tell what matches: the cards carry no description or comments.
 // People who may edit the board's stages drag a column by its header to reorder the columns
 // within its group, open or done (useSortableColumn.ts); its ⋯ menu also offers "Editar coluna"
 // (EditColumnDialog.tsx), moves it and offers "Apagar coluna", which asks first
@@ -29,7 +29,6 @@ import type {
 import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { COLUMN_NEXT_PAGE } from '../api.js';
-import { matchingTasks } from '../board/columnSearch.js';
 import { columnGroup } from '../board/columnOrder.js';
 import { columnDropId } from '../board/dnd.js';
 import type { Selection } from '../board/selection.js';
@@ -210,8 +209,7 @@ export function Column({
   const isDone = layout === 'done';
   const headingId = `stage-${stage.id}`;
   // The menu and the sortable list act on the cards shown, the search's matches.
-  const shownTasks = matchingTasks(tasks, search);
-  const numbers = shownTasks.map((task) => task.number);
+  const numbers = tasks.map((task) => task.number);
   const isSearching = search !== '';
   const collapse = onCollapse && (() => onCollapse(stage.id));
   const settings: ColumnSettings | undefined = mayEditStages
@@ -307,10 +305,7 @@ export function Column({
             {!loading && !isSearching && tasks.length === 0 && count === 0 && (
               <p className="column__empty">{t('board.empty')}</p>
             )}
-            {!isSearching && tasks.length > 0 && shownTasks.length === 0 && (
-              <p className="column__empty">{t('column.noMatch')}</p>
-            )}
-            {shownTasks.map((task) => (
+            {tasks.map((task) => (
               <SortableItem
                 key={task.id}
                 task={task}

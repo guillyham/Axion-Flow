@@ -3,6 +3,9 @@
 // 2026-11-28-board-paging): `GET /tasks?stageKind=…&order=newestInStage&<filters>` and
 // `GET /boards/:id/task-counts`.
 import type { FastifyInstance } from 'fastify';
+import { fakeEmbedder } from '../search/fake-embedder.js';
+import { requestTaskIndex, searchDatabase } from '../search/index-store.js';
+import { indexPendingBatch } from '../search/indexer.js';
 import {
   buildTestApp,
   createTestProject,
@@ -218,6 +221,71 @@ describe('search', () => {
     expect(numbers(plain)).toEqual([estorno]);
     const marked = await ok('member', 'GET', `/tasks?stageId=${doneId}&search=%23${estorno}`);
     expect(numbers(marked)).toEqual([estorno]);
+  });
+
+  // Owner, 2026-12-16: somebody looked for "clientid" among their tasks and found nothing.
+  describe('in the content', () => {
+    let integracao: number;
+    let conversa: number;
+    const found = async (who: Who, words: string) =>
+      numbers(
+        await ok(who, 'GET', `/tasks?boardId=${boardId}&search=${encodeURIComponent(words)}`),
+      );
+
+    beforeAll(async () => {
+      integracao = await taskIn(doneId, {
+        title: 'Integração',
+        description: '<p>Enviar o <strong>clientId</strong> na autenticação, caso 164290</p>',
+      });
+      conversa = await taskIn(doingId, { title: 'Conversa', assigneeIds: [member.id] });
+      await ok('member', 'POST', `/tasks/${conversa}/comments`, {
+        body: '<p>Falta o clientId do cliente</p>',
+      });
+      const store = searchDatabase(t.db);
+      const { rows } = await store.query<{ id: string }>('SELECT id FROM tasks');
+      for (const { id } of rows) await requestTaskIndex(store, id, 1);
+      while (await indexPendingBatch(store, fakeEmbedder())) {}
+    });
+
+    test('finds a word of the description or of a comment, ignoring accents and case', async () => {
+      expect((await found('member', 'CLIENTID')).sort()).toEqual([integracao, conversa].sort());
+      expect(await found('member', 'autenticacao')).toEqual([integracao]);
+    });
+
+    test('the words may be in different places: one in the title, one in a comment', async () => {
+      expect(await found('member', 'conversa clientid')).toEqual([conversa]);
+      expect(await found('member', 'conversa autenticação')).toEqual([]);
+    });
+
+    test('only what people read counts, not the formatting around it', async () => {
+      expect(await found('member', 'strong')).toEqual([]);
+    });
+
+    test('a number counts in the content only where one starts', async () => {
+      expect(await found('member', '164290')).toEqual([integracao]);
+      expect(await found('member', '64290')).toEqual([]);
+    });
+
+    test('keeps to the other filters, and counts what it lists', async () => {
+      const path = `/tasks?boardId=${boardId}&stageKind=done&search=clientid`;
+      expect(numbers(await ok('member', 'GET', path))).toEqual([integracao]);
+      expect(await counts('?search=clientid')).toEqual({ [doneId]: 1, [doingId]: 1 });
+    });
+
+    // Owner, 2026-12-16: Eu looks only at the person's own tasks, whoever else's has the word.
+    test('Eu’s lists find only among the person’s own tasks', async () => {
+      const eu = async (who: Who, list: string) =>
+        numbers(await ok(who, 'GET', `/tasks/rows?${list}&order=due&search=clientid`));
+
+      expect(await eu('member', `assignedTo=${member.id}`)).toEqual([conversa]);
+      expect(await eu('admin', `assignedTo=${admin.id}`)).toEqual([]);
+      expect(await eu('admin', `createdBy=${admin.id}`)).toEqual([]);
+      expect(await eu('admin', `followedBy=${admin.id}`)).toEqual([]);
+    });
+
+    test('says nothing to somebody who cannot see the tasks', async () => {
+      expect(numbers(await ok('outsider', 'GET', '/tasks?search=clientid'))).toEqual([]);
+    });
   });
 
   test('a % or _ in the search is a letter, not a wildcard', async () => {
