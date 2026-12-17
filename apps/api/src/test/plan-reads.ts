@@ -60,8 +60,12 @@ function tableRowsRead(node: PlanNode, table: string): number {
  * background while a test that just wrote thousands of events measures a request.
  */
 export function isLiveFeedRead(statement: Statement): boolean {
-  return /^select "id", "seq", "company_id", .* from "events" where "events"\."id" in /.test(
-    statement.text,
+  // Which events are new, then those events, whole.
+  return (
+    /^select "id", "seq" from "events" where "events"\."seq" > /.test(statement.text) ||
+    /^select "id", "seq", "company_id", .* from "events" where "events"\."id" in /.test(
+      statement.text,
+    )
   );
 }
 
