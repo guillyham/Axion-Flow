@@ -1,6 +1,6 @@
 import type { TimeEntryResponse } from '@rr/shared';
 import { describe, expect, it } from 'vitest';
-import { minutesByTask, weekDays } from './timeData.js';
+import { countedUpTo, minutesByTask, weekDays } from './timeData.js';
 
 function entry(id: string, workedOn: string, taskNumber: number, durationSeconds: number) {
   const response: TimeEntryResponse = {
@@ -33,6 +33,32 @@ describe('weekDays', () => {
       ['2026-11-27', 90, 2],
       ['2026-11-29', -10, 1],
     ]);
+  });
+});
+
+// Bug 2026-12-17: the day's total stood still from one shift boundary to the next.
+describe('countedUpTo', () => {
+  const running: TimeEntryResponse = {
+    ...entry('2', '2026-12-17', 7, 600),
+    source: 'timer',
+    startedAt: '2026-12-17T03:00:00.000Z',
+    runningTime: {
+      seconds: 600,
+      asOf: '2026-12-17T11:10:00.000Z',
+      countingUntil: '2026-12-17T15:00:00.000Z',
+      nextChangeAt: '2026-12-17T15:00:00.000Z',
+    },
+  };
+  const minutesAt = (instant: string) =>
+    minutesByTask(countedUpTo([entry('1', '2026-12-17', 7, 1800), running], Date.parse(instant)));
+
+  it('the running timer goes on counting after the answer, the finished time does not', () => {
+    expect(minutesAt('2026-12-17T11:10:00.000Z')).toEqual(new Map([[7, 40]]));
+    expect(minutesAt('2026-12-17T12:10:00.000Z')).toEqual(new Map([[7, 100]]));
+  });
+
+  it('stops at the end of the working window', () => {
+    expect(minutesAt('2026-12-17T15:30:00.000Z')).toEqual(new Map([[7, 40 + 230]]));
   });
 });
 

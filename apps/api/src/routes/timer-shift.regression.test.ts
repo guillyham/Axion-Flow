@@ -138,3 +138,53 @@ test.each([
     expect(Number(rows[0]!.seconds)).toBe(expected);
   },
 );
+
+// Bug 2026-12-17: timers left running overnight showed "Registrado 0h00" today in Eu, and today's
+// hours under the day they were started, until somebody paused them.
+test('a timer left running overnight counts on each day it ran, as pausing it would save', async () => {
+  at('2026-12-02T18:30:00Z'); // Wednesday 15:30: an hour left of the shift.
+  await call('POST', `/tasks/${number}/timer/start`);
+  at('2026-12-03T13:00:00Z'); // Thursday 10:00: two hours into it.
+  const listed = async (from: string, to: string) => {
+    const { items } = await call('GET', `/time-entries?from=${from}&to=${to}`);
+    return items
+      .filter((entry: { taskNumber: number }) => entry.taskNumber === number)
+      .map((entry: Record<string, unknown>) => ({
+        workedOn: entry.workedOn,
+        startedAt: entry.startedAt,
+        endedAt: entry.endedAt,
+        durationSeconds: entry.durationSeconds,
+      }));
+  };
+  const wednesday = {
+    workedOn: '2026-12-02',
+    startedAt: '2026-12-02T18:30:00.000Z',
+    endedAt: '2026-12-03T03:00:00.000Z',
+    durationSeconds: 3600,
+  };
+  const thursday = {
+    workedOn: '2026-12-03',
+    startedAt: '2026-12-03T03:00:00.000Z',
+    endedAt: null,
+    durationSeconds: 7200,
+  };
+
+  // Newest day first; a day alone, the one it was started on or not, has only its own part.
+  expect(await listed('2026-12-01', '2026-12-03')).toEqual([thursday, wednesday]);
+  expect(await listed('2026-12-03', '2026-12-03')).toEqual([thursday]);
+  expect(await listed('2026-12-02', '2026-12-02')).toEqual([wednesday]);
+  expect(await listed('2026-12-01', '2026-12-01')).toEqual([]);
+  // What ticks from here on is today's part, not the whole.
+  const { items } = await call('GET', '/time-entries?from=2026-12-02&to=2026-12-03');
+  const ofTheTask = items.filter((entry: { taskNumber: number }) => entry.taskNumber === number);
+  expect(ofTheTask.map((entry: { runningTime?: object }) => entry.runningTime)).toEqual([
+    expect.objectContaining({ seconds: 7200, countingUntil: '2026-12-03T15:00:00.000Z' }),
+    undefined,
+  ]);
+
+  await call('POST', `/tasks/${number}/timer/pause`);
+  expect(await listed('2026-12-01', '2026-12-03')).toEqual([
+    { ...thursday, endedAt: '2026-12-03T13:00:00.000Z' },
+    wednesday,
+  ]);
+});
