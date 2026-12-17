@@ -2,7 +2,7 @@
 import { reportPeriod, type ReportPeriod } from '@rr/shared';
 
 export type { ReportPeriod };
-export { reportDuration, reportPercentage } from '@rr/shared';
+export { reportDuration, reportHours, reportPercentage } from '@rr/shared';
 export const reportPeriods: ReportPeriod[] = reportPeriod.options;
 export function shiftDay(day: string, count: number): string {
   return new Date(Date.parse(day) + count * 86_400_000).toISOString().slice(0, 10);

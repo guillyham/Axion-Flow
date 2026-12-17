@@ -1,6 +1,6 @@
 export { actorKinds, actorRoles } from './actor.js';
 export { mayReopenTask } from './task-reopening.js';
-export { reportDuration, reportPercentage } from './report-text.js';
+export { reportDuration, reportHours, reportPercentage } from './report-text.js';
 export { taskReopenOptionsResponse } from './schemas/task-reopen.js';
 export type { TaskReopenOptions } from './schemas/task-reopen.js';
 export type { Actor } from './actor.js';
@@ -1045,6 +1045,7 @@ export type {
   ReportPeriod,
   ReportOptions,
   HoursReport,
+  TimesheetExportChoices,
   TimesheetFilters,
   TimesheetReport,
 } from './schemas/reports.js';

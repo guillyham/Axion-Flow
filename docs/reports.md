@@ -40,6 +40,9 @@ visibility, authorization and column mapping. There is no new migration or depen
 (the form's choice: `today`, `yesterday`, `last7`, `last30`, `thisWeek`, `lastWeek`, `thisMonth`,
 `lastMonth`, `custom`), whose name the cover lists after the filters, as the reference does.
 Both endpoints also take `groupTasks` (default `false`): see [Agrupar tarefas](#agrupar-tarefas).
+The export also takes `formatHours` (default `false`), the form's "Formatar coluna: Total de horas?":
+the PDF then writes each line's hours as `2h 14m 50s` instead of `2,247222`, as the screen does.
+Excel keeps them as numbers (`0.00`) either way, so they can be summed.
 It returns a private attachment download. Excel means modern `.xlsx`, matching the reference.
 
 The reference is `timesheet-por-cliente-2026-12-01-09h-49m-27s.xlsx` provided by the user.

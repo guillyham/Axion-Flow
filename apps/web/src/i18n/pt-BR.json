@@ -354,6 +354,8 @@
     "unavailable": "Disponível quando este cadastro for implementado.",
     "groupTasks": "Agrupar tarefas",
     "groupTasksHelp": "Lista cada tarefa uma só vez, com a soma das horas do período. Usuário, Equipe e Etapa listam todos os que a tarefa teve no período, e Data vai do primeiro ao último dia trabalhado.",
+    "formatHours": "Formatar coluna: Total de horas?",
+    "formatHoursHelp": "Mostra as horas de cada linha como 2h 14m 50s em vez de 2,247222, na tela e no PDF. No Excel elas continuam números, para poder somar.",
     "customFields": "Incluir campos customizados",
     "format": "Formato",
     "excel": "Excel (.xlsx)",

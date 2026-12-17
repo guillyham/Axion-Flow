@@ -37,10 +37,16 @@ export const reportExportBody = reportFilters.safeExtend({
 });
 /** "Agrupar tarefas" of the timesheet: one line per task with its hours summed. */
 const groupTasks = z.boolean().default(false);
-export const timesheetExportBody = reportExportBody.safeExtend({ groupTasks });
+export const timesheetExportBody = reportExportBody.safeExtend({
+  groupTasks,
+  /** "Formatar coluna: Total de horas?": the PDF's lines as 2h 14m 50s. Excel keeps numbers. */
+  formatHours: z.boolean().default(false),
+});
 export type ReportFilters = z.infer<typeof reportFilters>;
 /** The timesheet's filters: the reports' own and "Agrupar tarefas". */
 export type TimesheetFilters = ReportFilters & { groupTasks: boolean };
+/** What a timesheet file is asked for with: the filters and how its hours are written. */
+export type TimesheetExportChoices = TimesheetFilters & { formatHours: boolean };
 
 const choice = z.object({ id: z.string(), name: z.string() });
 export const reportOptionsResponse = z.object({

@@ -64,13 +64,15 @@ export const reportRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, 
       },
     },
     async (request, reply) => {
-      const { format, period, groupTasks, ...filters } = request.body;
+      const { format, period, groupTasks, formatHours, ...filters } = request.body;
       const readData = groupTasks ? reportTaskGroupsData : reportTimeData;
       const timeData = await readData(db, requireActor(request), filters, now());
       const filterLabels = withGroupingLabel(timeData.filterLabels, groupTasks);
       const data = { ...timeData, filterLabels: withPeriodLabel(filterLabels, period) };
       const bytes =
-        format === 'pdf' ? await exportTimesheetPdf(data) : await exportTimesheetXlsx(data);
+        format === 'pdf'
+          ? await exportTimesheetPdf(data, { formatHours })
+          : await exportTimesheetXlsx(data);
       return sendDownload(
         reply,
         `timesheet-por-cliente-${filters.from}-${filters.to}`,

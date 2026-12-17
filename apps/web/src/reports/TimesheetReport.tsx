@@ -2,10 +2,12 @@
 import type { TimesheetReport } from '@rr/shared';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { reportDuration } from './period.js';
+import { reportDuration, reportHours } from './period.js';
 
 type Props = {
   report: TimesheetReport;
+  /** Each line's hours as 2h 14m 50s instead of 2,247222. */
+  formatHours: boolean;
   pending: boolean;
   onReview: () => void;
   onPage: (page: number, justificationPage: number) => void;
@@ -19,12 +21,14 @@ function DetailTable({
   label,
   dateColumn,
   hoursColumn,
+  formatHours = false,
 }: {
   columns: string[];
   rows: (string | number | null)[][];
   label: string;
   dateColumn: number;
   hoursColumn?: number;
+  formatHours?: boolean;
 }) {
   const { t } = useTranslation();
   const viewport = useRef<HTMLDivElement>(null);
@@ -35,7 +39,9 @@ function DetailTable({
     if (cell === null || cell === '') return '—';
     if (column === dateColumn && typeof cell === 'string') return dateText(cell);
     if (column === hoursColumn && typeof cell === 'number')
-      return cell.toLocaleString('pt-BR', { maximumFractionDigits: 6 });
+      return formatHours
+        ? reportHours(cell)
+        : cell.toLocaleString('pt-BR', { maximumFractionDigits: 6 });
     return cell;
   };
   return (
@@ -130,7 +136,14 @@ function ReportPages({
   );
 }
 
-export function TimesheetReportView({ report, pending, onReview, onPage, onExport }: Props) {
+export function TimesheetReportView({
+  report,
+  formatHours,
+  pending,
+  onReview,
+  onPage,
+  onExport,
+}: Props) {
   const { t } = useTranslation();
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -177,6 +190,7 @@ export function TimesheetReportView({ report, pending, onReview, onPage, onExpor
           label={t('reports.timesheet')}
           dateColumn={12}
           hoursColumn={13}
+          formatHours={formatHours}
         />
         <ReportPages
           page={report.page}

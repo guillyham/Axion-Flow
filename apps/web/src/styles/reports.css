@@ -141,21 +141,26 @@
   margin-top: 30px;
   padding-top: 30px;
 }
-/* The timesheet's row also has Agrupar tarefas, beside Até; its fields keep their width. */
+/* The timesheet's row also has its two switches, beside Até; the fields narrow to make room. */
 .reports__period--groupable {
-  grid-template-columns: repeat(3, minmax(0, 304px)) minmax(max-content, 1fr);
+  grid-template-columns: repeat(3, minmax(150px, 304px)) minmax(max-content, 1fr);
   max-width: none;
 }
 /* As tall as the fields and level with them, below the line of their labels. */
-.reports__group-tasks {
+.reports__toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  align-self: end;
+}
+.reports__toggle {
   display: flex;
   align-items: center;
   gap: 8px;
-  align-self: end;
   min-height: 40px;
   font-weight: var(--weight-semibold);
 }
-.reports__group-tasks .toggle {
+.reports__toggle .toggle {
   font-size: var(--text-sm);
 }
 .reports__actions {
@@ -287,12 +292,18 @@
   text-align: right;
   white-space: nowrap;
 }
+/* No room for the switches beside the dates: they take a line of their own below. */
+@media (max-width: 1400px) {
+  .reports__period--groupable {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .reports__toggles {
+    grid-column: 1 / -1;
+  }
+}
 @media (max-width: 1000px) {
   .reports__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .reports__period--groupable {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 600px) {

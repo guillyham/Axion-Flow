@@ -32,6 +32,9 @@ type Props = {
   /** "Agrupar tarefas", offered by the timesheet only: each task once, with its hours summed. */
   groupTasks: boolean;
   onGroupTasks: (value: boolean) => void;
+  /** "Formatar coluna: Total de horas?", the timesheet's too: its hours as 2h 14m 50s. */
+  formatHours: boolean;
+  onFormatHours: (value: boolean) => void;
   format: ReportFormat;
   onFormat: (value: ReportFormat) => void;
   pending: boolean;
@@ -47,6 +50,8 @@ export function ReportFilterForm({
   timesheet,
   groupTasks,
   onGroupTasks,
+  formatHours,
+  onFormatHours,
   format,
   onFormat,
   pending,
@@ -196,11 +201,19 @@ export function ReportFilterForm({
             />
           </label>
           {timesheet && (
-            <div className="reports__group-tasks">
-              <Toggle checked={groupTasks} onChange={onGroupTasks}>
-                {t('reports.groupTasks')}
-              </Toggle>
-              <HelpTip field={t('reports.groupTasks')} text={t('reports.groupTasksHelp')} />
+            <div className="reports__toggles">
+              <div className="reports__toggle">
+                <Toggle checked={groupTasks} onChange={onGroupTasks}>
+                  {t('reports.groupTasks')}
+                </Toggle>
+                <HelpTip field={t('reports.groupTasks')} text={t('reports.groupTasksHelp')} />
+              </div>
+              <div className="reports__toggle">
+                <Toggle checked={formatHours} onChange={onFormatHours}>
+                  {t('reports.formatHours')}
+                </Toggle>
+                <HelpTip field={t('reports.formatHours')} text={t('reports.formatHoursHelp')} />
+              </div>
             </div>
           )}
         </div>
@@ -212,6 +225,7 @@ export function ReportFilterForm({
               onPeriod('last7');
               onChange({ ...periodDates('last7', options.today), tagIds: [] });
               onGroupTasks(false);
+              onFormatHours(false);
             }}
           >
             {t('reports.clear')}

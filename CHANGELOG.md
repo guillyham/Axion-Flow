@@ -23,6 +23,8 @@
   (database, attachments, putting the file together) and how much of it is written.
 - **Ajustar tempo**: time still on a running timer can be subtracted without pausing it first, the total
   after the adjustment keeps up with the timer, and a day with no time to subtract says so.
+- **Timesheet Por Cliente**: a switch, **Formatar coluna: Total de horas?**, writes each line's hours as
+  2h 14m 50s instead of 2,247222, on screen and in the PDF.
 - **Eu › Tempo** and **Ajustar registros**: a timer left running overnight counts on each day it ran,
   not all on the day it was started, and the day's total goes on while the page is open.
 - Running timers count, up to now, in every total that left them out until they were paused: the

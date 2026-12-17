@@ -295,6 +295,27 @@ test('the PDF download lists the same grouped lines', async () => {
   expect(ungrouped).not.toContain('Tarefas agrupadas');
 });
 
+test('the PDF writes the hours as asked: decimal, or in hours, minutes and seconds', async () => {
+  const written = async (choice: object) =>
+    pdfPageTexts(await exported({ groupTasks: true, format: 'pdf', ...choice })).flat();
+
+  expect(await written({})).toContain('2,5');
+  const formatted = await written({ formatHours: true });
+  expect(formatted).toContain('2h 30m 00s');
+  expect(formatted).not.toContain('2,5');
+});
+
+test('the Excel download keeps the hours as numbers either way, so they can be summed', async () => {
+  const totalOf = async (choice: object) =>
+    (await workbookOf({ groupTasks: true, ...choice }))
+      .getWorksheet('Timesheet Por Cliente')!
+      .getColumn(14)
+      .values.filter((value) => typeof value === 'number');
+
+  expect(await totalOf({ formatHours: true })).toEqual(await totalOf({}));
+  expect(await totalOf({ formatHours: true })).toContain(2.5);
+});
+
 test('with Ver horas de outros at "sua equipe", only the hours of one’s team are summed and named', async () => {
   // Davi shares Equipe Azul with Bruno, and no team with Ana.
   const davi = await createTestUser(t.db, admin, { role: 'manager', name: 'Davi Rocha' });

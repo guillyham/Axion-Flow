@@ -1,5 +1,6 @@
 // The same 18 columns as Excel, on landscape A2 pages with repeated headers and wrapped rows.
 import PDFDocument from 'pdfkit';
+import { reportHours } from '@rr/shared';
 import type { TimesheetWorkbookData } from './export-xlsx.js';
 import {
   displayDate,
@@ -17,7 +18,20 @@ const cellText = (value: ReportCell) =>
       ? value.toLocaleString('pt-BR', { maximumFractionDigits: 6 })
       : String(value ?? '');
 
-export async function exportTimesheetPdf(data: TimesheetWorkbookData): Promise<Buffer> {
+/** The line with its hours in words. */
+function withWrittenHours(row: ReportCell[]): ReportCell[] {
+  return row.map((cell, column) =>
+    column === hoursColumn && typeof cell === 'number' ? reportHours(cell) : cell,
+  );
+}
+
+const hoursColumn = timesheetColumns.indexOf('Total de horas');
+
+/** `formatHours` writes each line's hours as 2h 14m 50s instead of 2,247222. */
+export async function exportTimesheetPdf(
+  data: TimesheetWorkbookData,
+  { formatHours = false }: { formatHours?: boolean } = {},
+): Promise<Buffer> {
   const document = new PDFDocument({
     size: 'A2',
     layout: 'landscape',
@@ -91,7 +105,7 @@ export async function exportTimesheetPdf(data: TimesheetWorkbookData): Promise<B
   }
   table(
     timesheetColumns,
-    timesheetRows(data),
+    formatHours ? timesheetRows(data).map(withWrittenHours) : timesheetRows(data),
     [7, 6, 9, 8, 7, 6, 8, 5, 10, 5, 16, 4, 6, 6, 8, 7, 9, 8],
   );
   document.addPage();
