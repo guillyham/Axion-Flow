@@ -225,7 +225,11 @@ export const updateTimeEntryBody = z
   });
 export type UpdateTimeEntryBody = z.input<typeof updateTimeEntryBody>;
 
-/** `GET /time-entries`: one person's entries over a span of days (at most 62), newest first. */
+/**
+ * `GET /time-entries`: one person's entries over a span of days (at most 62), newest first. A timer
+ * still running gives one item for each day it has run, all with its `id`, as pausing it would save
+ * them: only the last has no `endedAt`, and its `runningTime` counts that day alone.
+ */
 export const timeEntryListQuery = z
   .object({ userId: idInput.optional(), from: dayInput, to: dayInput })
   .refine((query) => query.from <= query.to, { error: '`from` must not be after `to`' })

@@ -5,11 +5,13 @@ import type { CivilPeriod } from '@rr/shared';
 import { and, eq, gte, lte, sql } from 'drizzle-orm';
 
 /**
- * A lateral subquery: the time of the task of the row it is joined to, in seconds, in all and on
- * the days of `period`, read through the `time_entries` index on `task_id` for that task alone.
- * Join it with `innerJoinLateral(…, sql`true`)`; a task without time gets zeros. Joined to a
+ * A lateral subquery: the stopped time of the task of the row it is joined to, in seconds, in all
+ * and on the days of `period`, read through the `time_entries` index on `task_id` for that task
+ * alone. Join it with `innerJoinLateral(…, sql`true`)`; a task without time gets zeros. Joined to a
  * board's tasks as a whole, PostgreSQL read every time entry of the company to find a sprint's
  * (157,000 entries for 4,000 tasks: docs/reports/2026-12-10-sprint-screens-load.md).
+ * Running timers are the caller's to add (time/running-time.ts); a task nobody is assigned to
+ * cannot have one, since play assigns the person and taking them off stops it.
  */
 export function timeOfEachTask(db: Db, period: CivilPeriod) {
   const inPeriod = and(

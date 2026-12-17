@@ -25,7 +25,8 @@ import {
   workScheduleQuery,
   timeOffQuery,
 } from '../queries.js';
-import { runningTaskAsAsked, useRefreshTime, type PendingTimer } from '../time/useTimer.js';
+import { countedSinceSnapshot } from '../time/runningTime.js';
+import { runningTaskAsAsked, useNow, useRefreshTime, type PendingTimer } from '../time/useTimer.js';
 import { weekDates, type DayOffReason } from './week.js';
 import { useDayJustifications } from './justifications.js';
 
@@ -94,9 +95,27 @@ function sumMinutes(entries: readonly TimeEntryResponse[]): number {
   return entries.reduce((total, entry) => total + entry.durationSeconds, 0) / 60;
 }
 
-/** The person's entries from `from` to `to`, both days included; empty while they load. */
-function useMyEntries(from: string, to: string): readonly TimeEntryResponse[] {
-  return useQuery(timeEntriesQuery(from, to)).data ?? NO_ENTRIES;
+/** The entries with the running one counted up to `nowMs`: the answer has it up to when it was made. */
+export function countedUpTo(
+  entries: readonly TimeEntryResponse[],
+  nowMs: number,
+): readonly TimeEntryResponse[] {
+  return entries.map((entry) =>
+    entry.runningTime === undefined
+      ? entry
+      : {
+          ...entry,
+          durationSeconds: entry.durationSeconds + countedSinceSnapshot(entry.runningTime, nowMs),
+        },
+  );
+}
+
+/** The person's entries from `from` to `to`, both days included; the running one counts on. */
+function useMyEntries(from: string, to: string) {
+  const query = useQuery(timeEntriesQuery(from, to));
+  const entries = query.data ?? NO_ENTRIES;
+  const nowMs = useNow(entries.some((entry) => entry.runningTime !== undefined));
+  return { isSuccess: query.isSuccess, entries: countedUpTo(entries, nowMs) };
 }
 
 /** Time off wins over a holiday on the same day: the person was on Férias either way. */
@@ -172,12 +191,12 @@ export function useListRunningTaskNumber(timer: { pending: PendingTimer | null }
 /** The week ending on `lastDate` (`YYYY-MM-DD`): the goal and the days that have records. */
 export function useTimeWeek(lastDate: string): TimeWeek {
   const dates = weekDates(lastDate);
-  const entries = useQuery(timeEntriesQuery(dates[0] ?? lastDate, lastDate));
+  const { entries, isSuccess } = useMyEntries(dates[0] ?? lastDate, lastDate);
   const justifications = useDayJustifications(dates[0] ?? lastDate, lastDate);
   const me = useQuery(meQuery).data;
   const schedule = useQuery({ ...workScheduleQuery(me?.id ?? ''), enabled: me !== undefined });
   const timeOff = useQuery({ ...timeOffQuery(me?.id ?? ''), enabled: me !== undefined });
-  const known = entries.isSuccess && schedule.isSuccess && timeOff.isSuccess;
+  const known = isSuccess && schedule.isSuccess && timeOff.isSuccess;
   const goals = new Set(
     known
       ? schedule.data.days.filter((day) => day.workMinutes > 0).map((day) => day.workMinutes)
@@ -188,7 +207,7 @@ export function useTimeWeek(lastDate: string): TimeWeek {
     dailyGoalMinutes,
     days: weekDays(
       dates,
-      entries.data ?? NO_ENTRIES,
+      entries,
       justifications.data ?? [],
       known ? schedule.data.days : undefined,
       timeOff.data?.items ?? [],
@@ -199,7 +218,7 @@ export function useTimeWeek(lastDate: string): TimeWeek {
 
 /** Minutes already counted on each task on `date`, by task number (the Ajustar list). */
 export function useDayTaskMinutes(date: string): ReadonlyMap<number, number> {
-  return minutesByTask(useMyEntries(date, date));
+  return minutesByTask(useMyEntries(date, date).entries);
 }
 
 /**

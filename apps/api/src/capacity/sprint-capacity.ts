@@ -34,6 +34,7 @@ import { participantCalendars } from './calendars.js';
 import { readPeriodLoads, totalLoad, workingMinutesOf } from './person-load.js';
 import { plannedRuleWork } from './planned-rule-work.js';
 import { readSprintBalance } from './sprint-balance.js';
+import { readRunningDays, secondsById } from '../time/running-time.js';
 import { timeOfEachTask } from './task-time.js';
 
 export async function sprintParticipants(db: Db, boardId: string, companyId: string) {
@@ -70,7 +71,18 @@ export async function sprintParticipants(db: Db, boardId: string, companyId: str
  * use their own estimate on their current board. Both are read together so creating a follow-up
  * cannot briefly count it twice.
  */
-async function boardPool(db: Db, board: { id: string; startsOn: string; endsOn: string }) {
+async function boardPool(
+  db: Db,
+  board: { id: string; companyId: string; startsOn: string; endsOn: string },
+  now: Date,
+) {
+  // Running timers count to now, as in each person's load.
+  const running = await readRunningDays(db, board.companyId, now, eq(tasks.boardId, board.id));
+  const runningOf = secondsById(running, (day) => day.taskId);
+  const runningInSprintOf = secondsById(
+    running.filter((day) => day.workedOn >= board.startsOn && day.workedOn <= board.endsOn),
+    (day) => day.taskId,
+  );
   const time = timeOfEachTask(db, board);
   const reservations = db
     .select({
@@ -83,6 +95,7 @@ async function boardPool(db: Db, board: { id: string; startsOn: string; endsOn: 
     .as('reservations');
   const rows = await db
     .select({
+      id: tasks.id,
       estimateMinutes: tasks.estimateMinutes,
       isOpen: sql<boolean>`${boardStages.timeBehaviour} <> 'done'`,
       isAborted: boardStages.isAborted,
@@ -98,11 +111,14 @@ async function boardPool(db: Db, board: { id: string; startsOn: string; endsOn: 
   let estimatedMinutes = 0;
   let tasksWithoutEstimate = 0;
   for (const task of rows) {
+    const workedSeconds = Number(task.workedSeconds) + (runningOf.get(task.id) ?? 0);
+    const workedInSprintSeconds =
+      Number(task.workedInSprintSeconds) + (runningInSprintOf.get(task.id) ?? 0);
     estimatedMinutes += taskLoadMinutes({
       estimateMinutes: task.estimateMinutes,
       isOpen: task.isOpen,
-      workedMinutes: Number(task.workedSeconds) / 60,
-      workedInPeriodMinutes: Math.round(Number(task.workedInSprintSeconds) / 60),
+      workedMinutes: workedSeconds / 60,
+      workedInPeriodMinutes: Math.round(workedInSprintSeconds / 60),
     });
     if (!task.isAborted) estimatedMinutes += Number(task.plannedMinutes ?? 0);
     if (task.isOpen && task.estimateMinutes === null) tasksWithoutEstimate += 1;
@@ -236,7 +252,7 @@ export async function readBoardCapacity(
   const peopleIds = people.map((person) => person.id);
   const calendars = await participantCalendars(db, peopleIds, board.companyId);
   const [pool, loads] = await Promise.all([
-    boardPool(db, { id: board.id, ...sprint }),
+    boardPool(db, { id: board.id, companyId: board.companyId, ...sprint }, now),
     readPeriodLoads(db, viewer, {
       userIds: peopleIds,
       period: sprint,

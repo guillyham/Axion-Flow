@@ -16,6 +16,9 @@ import { activityDays, secondsPerDay } from '../projects/days.js';
 import { hasEveryWord } from '../search/name-search.js';
 import {
   activityBy,
+  activityColumn,
+  readRunningWork,
+  runningByGroup,
   dailyActivityOf,
   isTotalSortKey,
   NO_WORK,
@@ -27,7 +30,6 @@ import {
 } from './work-totals.js';
 
 type Query = z.output<typeof clientSummaryQuery>;
-type Activity = ReturnType<typeof activityBy>;
 
 /** How many projects each client has (every one: projects are not hidden from who sees clients). */
 function projectsPerClient(db: Db) {
@@ -56,7 +58,7 @@ function searchOf(query: Query): SQL | undefined {
 
 function sortColumn(
   key: ClientSortKey,
-  activity: Activity,
+  activitySeconds: SQL,
   totals: TotalsTable,
   projectCounts: ProjectCounts,
 ): SQL {
@@ -67,7 +69,7 @@ function sortColumn(
     case 'name':
       return sql`${clients.name}`;
     case 'activity':
-      return sql`coalesce(${activity.seconds}, 0)`;
+      return activitySeconds;
     case 'isActive':
       return sql`${clients.isActive}`;
     case 'projectCount':
@@ -83,11 +85,18 @@ export async function clientSummaries(
   now: Date,
 ): Promise<ClientSummaryPage> {
   const days = activityDays(now, timeZone);
+  const running = await readRunningWork(db, actor, now);
+  const recentRunning = running.filter((day) => day.workedOn >= days[0]!);
   const activity = activityBy(db, actor, 'client', days[0]!);
+  const activitySeconds = activityColumn(
+    activity,
+    clients.id,
+    runningByGroup(recentRunning, 'client'),
+  );
   const projectCounts = projectsPerClient(db);
   // Every client's totals only when the page is sorted by one, and then only that total's (each
   // costs a pass over all the tasks); the page's own totals are read below.
-  const totals = workTotalsBy(db, actor, 'client', {
+  const totals = workTotalsBy(db, actor, 'client', running, {
     needs: isTotalSortKey(query.sort) ? neededFor(query.sort) : undefined,
   });
   const where = and(
@@ -104,7 +113,7 @@ export async function clientSummaries(
       code: clients.code,
       isActive: clients.isActive,
       projectCount: sql<number>`coalesce(${projectCounts.projectCount}, 0)`.mapWith(Number),
-      activitySeconds: sql<number>`coalesce(${activity.seconds}, 0)`.mapWith(Number),
+      activitySeconds: sql<number>`${activitySeconds}`.mapWith(Number),
     })
     .from(clients)
     .leftJoin(projectCounts, eq(projectCounts.clientId, clients.id))
@@ -116,7 +125,7 @@ export async function clientSummaries(
   const rows = await sorted
     .where(where)
     .orderBy(
-      sql`${direction(sortColumn(query.sort, activity, totals, projectCounts))} ${sql.raw(query.direction === 'asc' ? 'NULLS FIRST' : 'NULLS LAST')}`,
+      sql`${direction(sortColumn(query.sort, activitySeconds, totals, projectCounts))} ${sql.raw(query.direction === 'asc' ? 'NULLS FIRST' : 'NULLS LAST')}`,
       asc(clients.name),
       asc(clients.id),
     )
@@ -127,8 +136,8 @@ export async function clientSummaries(
 
   const clientIds = rows.map((row) => row.id);
   const [perDay, pageTotals] = await Promise.all([
-    dailyActivityOf(db, actor, 'client', clientIds, days[0]!),
-    totalsOfGroups(db, actor, 'client', clientIds),
+    dailyActivityOf(db, actor, 'client', clientIds, days[0]!, running),
+    totalsOfGroups(db, actor, 'client', clientIds, running),
   ]);
   const items: ClientSummaryResponse[] = rows.map((row) => ({
     ...row,

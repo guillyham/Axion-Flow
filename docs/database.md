@@ -987,7 +987,8 @@ As horas registradas num dia desses ficam como estão. Vai do dia em que a pesso
 do primeiro registro, se for antes, como no histórico importado) até hoje no fuso da empresa; para
 quem não entra mais no aplicativo, até o último dia em que registrou horas. Bots de integração não
 aparecem. O dia de hoje ainda está em andamento: `missing_hours` conta o que falta até o fim dele.
-Criada em `0015_daily_hours.sql`.
+Um cronômetro em andamento conta até agora, cada dia com a
+parte dele. Criada em `0015_daily_hours.sql`, refeita em `0026_running_timer_hours.sql`.
 
 | Coluna               | O que é                                                                                      |
 | -------------------- | -------------------------------------------------------------------------------------------- |

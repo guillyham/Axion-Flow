@@ -12,8 +12,8 @@
 // (`mostActivePageIds`). The visibility condition is `visibleTasksForScans`, titles are searched
 // through stored tsvector/trigram indexes, and Atividade reads only the last days' time
 // (`time_entries_worked_on_idx`). docs/reports/2026-12-10-tasks-list-load.md has the measurements.
-// A page's rows also count the timers still running on its tasks (running-time.ts); the sort and
-// filter by Atividade, read in PostgreSQL, count stopped time only.
+// A page's rows also count the timers still running on its tasks (time/running-time.ts), and
+// so do the sorts by Atividade and by progress.
 import {
   boardStages,
   clients,
@@ -55,7 +55,13 @@ import {
 import { fullTextCondition } from '../search/full-text-condition.js';
 import { alias } from 'drizzle-orm/pg-core';
 import { activityDays, secondsPerDay } from '../projects/days.js';
-import { addDaySeconds, runningTimePerTask } from './running-time.js';
+import {
+  addDaySeconds,
+  readRunningDays,
+  runningTimePerTask,
+  secondsById,
+  secondsOfRow,
+} from '../time/running-time.js';
 import { hasEveryWord } from '../search/name-search.js';
 import { taskFilterConditions } from '../routes/task-queries.js';
 
@@ -75,7 +81,7 @@ export type TaskTableRequest = {
 
 const mainTasks = alias(tasks, 'main_task');
 
-/** All the time worked on the outer query's task, summed from `time_entries_task_duration_idx`. */
+/** The stopped time of the outer query's task, summed from `time_entries_task_duration_idx`. */
 const workedOnTask = sql`coalesce((select sum(${timeEntries.durationSeconds})
   from ${timeEntries}
   where ${timeEntries.taskId} = ${tasks.id}), 0)`;
@@ -100,6 +106,31 @@ function activityPerTask(db: Db, fromDay: string) {
 }
 
 type Activity = ReturnType<typeof activityPerTask>;
+
+/** What the orders by time read: the last days' stopped time, and the running timers by task. */
+type TimeOrder = {
+  activity: Activity;
+  /** Seconds of the running timers on the last days alone. */
+  recentRunning: ReadonlyMap<string, number>;
+  running: ReadonlyMap<string, number>;
+};
+
+async function readTimeOrder(
+  db: Db,
+  actor: Actor,
+  request: TaskTableRequest,
+  fromDay: string,
+  now: Date,
+): Promise<TimeOrder> {
+  const ordersByTime = request.sort === 'activity' || request.sort === 'progress';
+  const days = ordersByTime ? await readRunningDays(db, actor.companyId, now) : [];
+  const recentDays = days.filter((day) => day.workedOn >= fromDay);
+  return {
+    activity: activityPerTask(db, fromDay),
+    recentRunning: secondsById(recentDays, (day) => day.taskId),
+    running: secondsById(days, (day) => day.taskId),
+  };
+}
 
 /**
  * The join of each task to its activity, for the sort by Atividade, which reads every matching
@@ -146,7 +177,7 @@ function searchOf(search: string | undefined): SQL | undefined {
   return titleHasWords(words);
 }
 
-function sortColumn(key: TaskTableSortKey, activity: Activity): SQL {
+function sortColumn(key: TaskTableSortKey, time: TimeOrder): SQL {
   switch (key) {
     case 'number':
       return sql`${tasks.number}`;
@@ -157,7 +188,7 @@ function sortColumn(key: TaskTableSortKey, activity: Activity): SQL {
     case 'isUrgent':
       return sql`${tasks.isUrgent}`;
     case 'activity':
-      return sql`coalesce(${activity.seconds}, 0)`;
+      return sql`coalesce(${time.activity.seconds}, 0) + ${secondsOfRow(tasks.id, time.recentRunning)}`;
     case 'stage':
       return sql`${boardStages.name}`;
     case 'progress':
@@ -165,7 +196,8 @@ function sortColumn(key: TaskTableSortKey, activity: Activity): SQL {
       // The time is added up only for the tasks with an estimate: for the others it would be
       // divided by nothing, and adding it up is a look at each task's time entries.
       return sql`case when ${tasks.estimateMinutes} is null then null
-        else ${workedOnTask} / 60.0 / ${tasks.estimateMinutes} end`;
+        else (${workedOnTask} + ${secondsOfRow(tasks.id, time.running)})
+          / 60.0 / ${tasks.estimateMinutes} end`;
     case 'project':
       return sql`${projects.name}`;
     case 'client':
@@ -287,8 +319,8 @@ const NEVER_NULL: ReadonlySet<TaskTableSortKey> = new Set([
  * sorts them, instead of walking the index in order and reading each task's title from the table
  * until a page of them matches (60,000 rows read for a search by number).
  */
-function orderOf(request: TaskTableRequest, activity: Activity): SQL[] {
-  const column = sortColumn(request.sort, activity);
+function orderOf(request: TaskTableRequest, time: TimeOrder): SQL[] {
+  const column = sortColumn(request.sort, time);
   const direction = request.direction === 'asc' ? asc : desc;
   const isSearch = (request.search ?? '').trim() !== '';
   if (NEVER_NULL.has(request.sort) && !isSearch) return [direction(column), desc(tasks.number)];
@@ -305,7 +337,7 @@ async function sortedTaskIds(
   db: Db,
   request: TaskTableRequest,
   where: SQL | undefined,
-  activity: Activity,
+  time: TimeOrder,
   { offset, limit }: { offset: number; limit: number },
 ): Promise<string[]> {
   let query = db.select({ id: tasks.id }).from(tasks).$dynamic();
@@ -316,10 +348,11 @@ async function sortedTaskIds(
     query = query.leftJoin(projects, eq(projects.id, tasks.projectId));
   }
   if (request.sort === 'client') query = query.leftJoin(clients, eq(clients.id, projects.clientId));
-  if (request.sort === 'activity') query = query.leftJoin(activity, activityOfTask(activity));
+  if (request.sort === 'activity')
+    query = query.leftJoin(time.activity, activityOfTask(time.activity));
   const rows = await query
     .where(where)
-    .orderBy(...orderOf(request, activity))
+    .orderBy(...orderOf(request, time))
     .limit(limit)
     .offset(offset);
   return rows.map((row) => row.id);
@@ -342,6 +375,7 @@ async function activeTasks(
   request: TaskTableRequest,
   where: SQL | undefined,
   fromDay: string,
+  recentRunning: ReadonlyMap<string, number>,
 ): Promise<ActiveTask[]> {
   const worked = db
     .select({
@@ -362,7 +396,28 @@ async function activeTasks(
     .$dynamic();
   if (readsStage(request)) query = query.innerJoin(boardStages, eq(boardStages.id, tasks.stageId));
   const matching = await query.where(where);
-  return matching.map((task) => ({ ...task, seconds: Number(task.seconds) }));
+  const stopped = matching.map((task) => ({ ...task, seconds: Number(task.seconds) }));
+  return withRunningTime(db, request, where, stopped, recentRunning);
+}
+
+/** `stopped` with the last days' running timers of the tasks `where` matches added in. */
+async function withRunningTime(
+  db: Db,
+  request: TaskTableRequest,
+  where: SQL | undefined,
+  stopped: ActiveTask[],
+  recentRunning: ReadonlyMap<string, number>,
+): Promise<ActiveTask[]> {
+  if (recentRunning.size === 0) return stopped;
+  let query = db.select({ id: tasks.id, number: tasks.number }).from(tasks).$dynamic();
+  if (readsStage(request)) query = query.innerJoin(boardStages, eq(boardStages.id, tasks.stageId));
+  const withTimer = await query.where(and(where, inArray(tasks.id, [...recentRunning.keys()])));
+  const byId = new Map(stopped.map((task) => [task.id, task]));
+  for (const task of withTimer) {
+    const stoppedSeconds = byId.get(task.id)?.seconds ?? 0;
+    byId.set(task.id, { ...task, seconds: stoppedSeconds + recentRunning.get(task.id)! });
+  }
+  return [...byId.values()].filter((task) => task.seconds !== 0);
 }
 
 /**
@@ -377,7 +432,7 @@ async function mostActivePageIds(
   db: Db,
   request: TaskTableRequest,
   where: SQL | undefined,
-  activity: Activity,
+  time: TimeOrder,
   { active, total }: { active: ActiveTask[]; total: number },
 ): Promise<string[]> {
   const isDescending = request.direction === 'desc';
@@ -399,7 +454,7 @@ async function mostActivePageIds(
     );
     const byNumber: TaskTableRequest = { ...request, sort: 'number', direction: 'desc' };
     ids.push(
-      ...(await sortedTaskIds(db, byNumber, and(where, notActive), activity, {
+      ...(await sortedTaskIds(db, byNumber, and(where, notActive), time, {
         offset: middleFrom,
         limit: middleTo - middleFrom,
       })),
@@ -482,8 +537,8 @@ export async function taskTableExportIds(
   timezone: string,
   now: Date,
 ) {
-  const activity = activityPerTask(db, activityDays(now, timezone)[0]!);
-  return sortedTaskIds(db, request, matchingTasks(db, actor, request), activity, {
+  const time = await readTimeOrder(db, actor, request, activityDays(now, timezone)[0]!, now);
+  return sortedTaskIds(db, request, matchingTasks(db, actor, request), time, {
     offset: (request.page - 1) * request.pageSize,
     limit: request.pageSize,
   });
@@ -498,7 +553,7 @@ export async function taskTable(
   now: Date,
 ): Promise<TaskTablePage> {
   const days = activityDays(now, timeZone);
-  const activity = activityPerTask(db, days[0]!);
+  const time = await readTimeOrder(db, actor, request, days[0]!, now);
   const where = matchingTasks(db, actor, request);
 
   let taskIds: string[];
@@ -506,13 +561,13 @@ export async function taskTable(
   if (request.sort === 'activity') {
     let active: ActiveTask[];
     [active, total] = await Promise.all([
-      activeTasks(db, actor, request, where, days[0]!),
+      activeTasks(db, actor, request, where, days[0]!, time.recentRunning),
       countTasks(db, request, where),
     ]);
-    taskIds = await mostActivePageIds(db, request, where, activity, { active, total });
+    taskIds = await mostActivePageIds(db, request, where, time, { active, total });
   } else {
     [taskIds, total] = await Promise.all([
-      sortedTaskIds(db, request, where, activity, {
+      sortedTaskIds(db, request, where, time, {
         offset: (request.page - 1) * request.pageSize,
         limit: request.pageSize,
       }),

@@ -13,7 +13,6 @@ import {
   users,
   visibleTaskIds,
   visibleTasks,
-  visibleTimeEntryIds,
   type Db,
 } from '@rr/db';
 import {
@@ -40,7 +39,7 @@ import {
   type Actor,
   type TimeEntryResponse,
 } from '@rr/shared';
-import { and, asc, desc, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { RouteDeps } from '../app.js';
@@ -55,6 +54,7 @@ import {
   startTimer,
   updateTimeEntry,
 } from '../commands/time.js';
+import { personTimeByDay } from '../time/person-time.js';
 import type { TimeEntryRow } from '../commands/timers.js';
 import { errorResponse } from '../http/errors.js';
 import { readBoardTime, readTasksTime } from './board-time.js';
@@ -357,23 +357,9 @@ export const timeRoutes: FastifyPluginAsyncZod<RouteDeps> = async (app, { db, no
       if (userId.toUpperCase() !== viewerOf(actor)?.toUpperCase()) {
         await assertCan(db, actor, 'time.see_others', { personId: userId });
       }
-      const rows = await db
-        .select()
-        .from(timeEntries)
-        .where(
-          and(
-            eq(timeEntries.userId, userId),
-            gte(timeEntries.workedOn, from),
-            lte(timeEntries.workedOn, to),
-            inArray(timeEntries.id, visibleTimeEntryIds(db, actor)),
-          ),
-        )
-        .orderBy(
-          desc(timeEntries.workedOn),
-          asc(timeEntries.startedAt),
-          asc(timeEntries.createdAt),
-        );
-      return { items: await entryResponses(db, rows, now()) };
+      const at = now();
+      const rows = await personTimeByDay(db, actor, { userId, from, to }, at);
+      return { items: await entryResponses(db, rows, at) };
     },
   );
 

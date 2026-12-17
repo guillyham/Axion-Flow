@@ -36,6 +36,7 @@ import {
 } from '@rr/shared';
 import { and, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm';
 import { participantCalendars } from './calendars.js';
+import { readRunningDays, totalSeconds } from '../time/running-time.js';
 import { plannedPersonWork } from './planned-person-work.js';
 
 /** A task the person has in the period, its hours split into worked and still to do. */
@@ -85,8 +86,9 @@ export async function readPeriodLoads(
   const loads = new Map<string, PersonTaskLoad[]>();
   if (input.userIds.length === 0) return loads;
   const now = input.now ?? new Date();
-  const [rows, plannedSteps] = await Promise.all([
+  const [rows, running, plannedSteps] = await Promise.all([
     assignedSprintWork(db, viewer, input.userIds, input.period),
+    readRunningDays(db, viewer.companyId, now, inArray(timeEntries.userId, input.userIds)),
     plannedPersonWork(db, viewer, { userIds: input.userIds, period: input.period, now }),
   ]);
   const workingMinutes = new Map(
@@ -102,11 +104,24 @@ export async function readPeriodLoads(
     loads.set(userId, [...(loads.get(userId) ?? []), load]);
   };
   for (const row of rows) {
+    // The person's running timer on the task counts to now, as the time of the task's card does.
+    const runningOnTask = running.filter(
+      (day) => day.taskId === row.taskId && day.userId === row.userId,
+    );
+    const runningInPeriod = runningOnTask.filter(
+      ({ workedOn }) =>
+        workedOn >= input.period.startsOn &&
+        workedOn <= input.period.endsOn &&
+        workedOn >= row.sprintStartsOn! &&
+        workedOn <= row.sprintEndsOn!,
+    );
+    const workedSeconds = Number(row.workedSeconds) + totalSeconds(runningOnTask);
+    const workedInPeriodSeconds = Number(row.workedInPeriodSeconds) + totalSeconds(runningInPeriod);
     const split = sprintTaskLoad({
       estimateMinutes: row.estimateMinutes,
       isOpen: row.isOpen,
-      workedMinutes: Number(row.workedSeconds) / 60,
-      workedInPeriodMinutes: Math.round(Number(row.workedInPeriodSeconds) / 60),
+      workedMinutes: workedSeconds / 60,
+      workedInPeriodMinutes: Math.round(workedInPeriodSeconds / 60),
       share: shareOf(row.userId, {
         sprintStartsOn: row.sprintStartsOn!,
         sprintEndsOn: row.sprintEndsOn!,
@@ -169,6 +184,7 @@ async function assignedSprintWork(db: Db, viewer: Actor, userIds: string[], peri
   return db
     .select({
       userId: taskAssignees.userId,
+      taskId: tasks.id,
       number: tasks.number,
       title: tasks.title,
       typeId: tasks.typeId,

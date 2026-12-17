@@ -20,6 +20,9 @@ import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 import {
   activityBy,
+  activityColumn,
+  readRunningWork,
+  runningByGroup,
   dailyActivityOf,
   EVERY_GROUP,
   isTotalSortKey,
@@ -36,7 +39,6 @@ import { activityDays, secondsPerDay } from './days.js';
 import { projectFilterConditions } from './project-filter-conditions.js';
 
 type Query = z.output<typeof projectSummaryQuery>;
-type Activity = ReturnType<typeof activityBy>;
 
 function filterOf(query: Query): SQL | undefined {
   if (query.filter === 'open') return eq(projects.isClosed, false);
@@ -58,7 +60,7 @@ function daysLateColumn(today: string): SQL {
 /** What each sortable column sorts by. "Aberto" sorts the open ones (Sim) as the higher value. */
 function sortColumn(
   key: ProjectSortKey,
-  activity: Activity,
+  activitySeconds: SQL,
   totals: TotalsTable,
   today: string,
 ): SQL | typeof projects.name {
@@ -69,7 +71,7 @@ function sortColumn(
     case 'visibility':
       return sql`${projects.isVisibleToEveryone}`;
     case 'activity':
-      return sql`coalesce(${activity.seconds}, 0)`;
+      return activitySeconds;
     case 'isOpen':
       return sql`not ${projects.isClosed}`;
     case 'client':
@@ -101,7 +103,14 @@ export async function projectSummaries(
 ): Promise<ProjectSummaryPage> {
   const days = activityDays(now, timeZone);
   const today = days.at(-1)!;
+  const running = await readRunningWork(db, actor, now);
+  const recentRunning = running.filter((day) => day.workedOn >= days[0]!);
   const activity = activityBy(db, actor, 'project', days[0]!);
+  const activitySeconds = activityColumn(
+    activity,
+    projects.id,
+    runningByGroup(recentRunning, 'project'),
+  );
   // Read only the aggregates needed by the active filters and sorting; page totals come later.
   const sortsByTotal = isTotalSortKey(query.sort);
   const fields = query.fields;
@@ -114,19 +123,13 @@ export async function projectSummaries(
     }),
     { worked: false, assignee: false },
   );
-  const totals = workTotalsBy(db, actor, 'project', { needs });
+  const totals = workTotalsBy(db, actor, 'project', running, { needs });
   const where = and(
     inArray(projects.id, visibleProjectIds(db, actor)),
     query.clientId === undefined ? undefined : eq(projects.clientId, query.clientId),
     filterOf(query),
     searchOf(query),
-    ...projectFilterConditions(
-      fields,
-      sql`coalesce(${activity.seconds}, 0)`,
-      totals,
-      daysLateColumn(today),
-      timeZone,
-    ),
+    ...projectFilterConditions(fields, activitySeconds, totals, daysLateColumn(today), timeZone),
   );
   const direction = query.direction === 'asc' ? asc : desc;
 
@@ -142,7 +145,7 @@ export async function projectSummaries(
       startsOn: projects.startsOn,
       closedAt: projects.closedAt,
       desiredDueOn: projects.desiredDueOn,
-      activitySeconds: sql<number>`coalesce(${activity.seconds}, 0)`.mapWith(Number),
+      activitySeconds: sql<number>`${activitySeconds}`.mapWith(Number),
     })
     .from(projects)
     .innerJoin(clients, eq(clients.id, projects.clientId))
@@ -155,7 +158,7 @@ export async function projectSummaries(
   const pageRows = sorted
     .where(where)
     .orderBy(
-      sql`${direction(sortColumn(query.sort, activity, totals, today))} ${sql.raw(query.direction === 'asc' ? 'NULLS FIRST' : 'NULLS LAST')}`,
+      sql`${direction(sortColumn(query.sort, activitySeconds, totals, today))} ${sql.raw(query.direction === 'asc' ? 'NULLS FIRST' : 'NULLS LAST')}`,
       asc(projects.name),
       asc(projects.id),
     )
@@ -177,12 +180,14 @@ export async function projectSummaries(
   const [rows, [counted], perDay] = await Promise.all([
     pageRows,
     countTotals.where(where),
-    dailyActivityOf(db, actor, 'project', EVERY_GROUP, days[0]!),
+    dailyActivityOf(db, actor, 'project', EVERY_GROUP, days[0]!, running),
   ]);
 
   const projectIds = rows.map((row) => row.id);
   const pageTotals =
-    query.totals === 'with' ? await totalsOfGroups(db, actor, 'project', projectIds) : null;
+    query.totals === 'with'
+      ? await totalsOfGroups(db, actor, 'project', projectIds, running)
+      : null;
   const items: ProjectSummaryResponse[] = rows.map((row) => ({
     ...row,
     createdAt: row.createdAt.toISOString(),
