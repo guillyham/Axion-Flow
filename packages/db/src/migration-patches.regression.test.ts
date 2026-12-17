@@ -14,10 +14,9 @@ import { retiredChainFolder } from './retired-chain.js';
  * The last migration a release shipped. Installations upgrade from it in place, so it and the
  * ones before it are never edited, and later migrations may change what they created. Move it
  * to the release's last migration when a release ships. Installations are updated from main: one
- * has run backups (0023) and 0024 since 2026-12-13, so 0025 rebuilds the activity log's view
- * instead of editing 0023 (as 0023 did instead of editing 0020).
+ * has run 0025 since 2026-12-16, so 0026 rebuilds the hours views instead of editing 0015.
  */
-const LAST_RELEASED_MIGRATION = '0024_task_search_embedding_position';
+const LAST_RELEASED_MIGRATION = '0025_backup_restored';
 
 function migrationsIn(folder: string): MigrationSource[] {
   const journal = JSON.parse(readFileSync(join(folder, 'meta', '_journal.json'), 'utf8')) as {

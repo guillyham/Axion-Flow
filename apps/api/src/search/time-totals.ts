@@ -6,8 +6,14 @@
 // time, at "sua equipe" the team's. A period here is the days the time was logged.
 import { tasks, timeEntries, users, visibleTasks, type Db } from '@rr/db';
 import type { Actor, AskResponse } from '@rr/shared';
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { seenPeople, seenTimeOf } from '../commands/permissions.js';
+import {
+  readRunningDays,
+  secondsById,
+  totalSeconds,
+  type RunningDay,
+} from '../time/running-time.js';
 import type { Period } from './question-scope.js';
 
 /** Enough for "who worked most"; the total still covers everyone. */
@@ -21,6 +27,42 @@ function hoursOf(seconds: number): number {
   return Math.round((seconds / 3600) * 100) / 100;
 }
 
+type PersonSeconds = { userId: string; name: string; seconds: number };
+
+/** Each person's stopped seconds with their running timer's; one with only a timer joins them. */
+function withRunning(
+  stopped: readonly PersonSeconds[],
+  running: readonly RunningDay[],
+): PersonSeconds[] {
+  const runningOf = secondsById(running, (day) => day.userId);
+  const nameOf = new Map(
+    [...stopped, ...running.map((day) => ({ userId: day.userId, name: day.userName }))].map(
+      (person) => [person.userId, person.name],
+    ),
+  );
+  const stoppedOf = new Map(stopped.map((person) => [person.userId, person.seconds]));
+  return [...nameOf].map(([userId, name]) => ({
+    userId,
+    name,
+    seconds: (stoppedOf.get(userId) ?? 0) + (runningOf.get(userId) ?? 0),
+  }));
+}
+
+/** How many tasks have time in the answer by a running timer alone: the sum has not counted them. */
+async function countOnlyRunning(
+  db: Db,
+  running: readonly RunningDay[],
+  counted: SQL | undefined,
+): Promise<number> {
+  const taskIds = [...new Set(running.map((day) => day.taskId))];
+  if (taskIds.length === 0) return 0;
+  const alreadyCounted = await db
+    .selectDistinct({ taskId: timeEntries.taskId })
+    .from(timeEntries)
+    .where(and(inArray(timeEntries.taskId, taskIds), counted));
+  return taskIds.length - alreadyCounted.length;
+}
+
 /** The hours, and how many tasks they were looked for in: with time on them or not. */
 export async function timeTotals(
   db: Db,
@@ -28,6 +70,7 @@ export async function timeTotals(
   /** The visible tasks to add up, as a condition over `tasks`. */
   answerTasks: SQL,
   scope: TimeScope,
+  now: Date,
 ): Promise<{ totals: TimeTotals; foundCount: number }> {
   const { period } = scope;
   const seen = await seenTimeOf(db, actor);
@@ -39,10 +82,14 @@ export async function timeTotals(
       .from(tasks)
       .where(and(eq(tasks.companyId, actor.companyId), visibleTasks(db, actor), answerTasks)),
   );
-  const counted = and(
+  const ofThePeople = and(
     scope.peopleIds.length ? inArray(timeEntries.userId, scope.peopleIds) : undefined,
     // The same condition as the time reports (reports/time-scope.ts, allowedEntries).
     seenPeople(db, actor, seen, timeEntries.userId),
+  );
+  const counted = and(
+    ofThePeople,
+    isNull(timeEntries.runningUserId),
     period ? sql`${timeEntries.workedOn} between ${period.from} and ${period.to}` : undefined,
   );
   const seconds = sql<number>`coalesce(sum(${timeEntries.durationSeconds}), 0)`.mapWith(Number);
@@ -50,6 +97,7 @@ export async function timeTotals(
   const rows = await db
     .with(found)
     .select({
+      userId: users.id,
       name: users.name,
       seconds,
       taskCount: sql<number>`count(distinct ${timeEntries.taskId})`.mapWith(Number),
@@ -62,15 +110,24 @@ export async function timeTotals(
     .where(counted)
     .groupBy(sql`grouping sets ((${users.id}, ${users.name}), ())`);
   const total = rows.find((row) => row.isTotal);
-  const people = rows
-    .filter((row) => !row.isTotal)
+  // Running timers count to now, each part on its day.
+  const running = (
+    await readRunningDays(
+      db,
+      actor.companyId,
+      now,
+      and(visibleTasks(db, actor), answerTasks, ofThePeople),
+    )
+  ).filter((day) => !period || (day.workedOn >= period.from && day.workedOn <= period.to));
+  const stoppedPeople = rows.filter((row) => !row.isTotal);
+  const people = withRunning(stoppedPeople, running)
     .sort(
       (first, second) => second.seconds - first.seconds || first.name.localeCompare(second.name),
     )
     .slice(0, PEOPLE_MAX);
   const totals = {
-    hours: hoursOf(total?.seconds ?? 0),
-    taskCount: total?.taskCount ?? 0,
+    hours: hoursOf((total?.seconds ?? 0) + totalSeconds(running)),
+    taskCount: (total?.taskCount ?? 0) + (await countOnlyRunning(db, running, counted)),
     people: people.map((person) => ({ name: person.name, hours: hoursOf(person.seconds) })),
     isOwnTimeOnly: seen === 'own',
     timeReach: seen,

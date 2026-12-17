@@ -13,7 +13,15 @@ import {
   type Db,
 } from '@rr/db';
 import type { Actor, WorkTotals } from '@rr/shared';
-import { and, eq, gte, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, sql, type AnyColumn, type SQL } from 'drizzle-orm';
+import {
+  addDaySeconds,
+  readRunningDays,
+  secondsById,
+  secondsOfRow,
+  type DaySeconds,
+  type RunningDay,
+} from '../time/running-time.js';
 
 /** What a list groups by: a task's project, or its project's client. */
 export type WorkGroup = 'project' | 'client';
@@ -31,7 +39,20 @@ export type WorkNeeds = { worked: boolean; assignee: boolean };
 
 export const EVERY_NEED: WorkNeeds = { worked: true, assignee: true };
 
-/** All the time worked on the outer query's task, summed from `time_entries_task_duration_idx`. */
+/**
+ * The running timers on the tasks the actor sees, from `time/running-time.ts`: what the sums of
+ * this file, which read stopped time, leave out. Read once for a list and given to each of them.
+ */
+export function readRunningWork(db: Db, actor: Actor, now: Date): Promise<RunningDay[]> {
+  return readRunningDays(db, actor.companyId, now, visibleTasks(db, actor));
+}
+
+/** The running time by the project or client of its task. */
+export function runningByGroup(running: readonly RunningDay[], group: WorkGroup) {
+  return secondsById(running, (day) => (group === 'project' ? day.projectId : day.clientId));
+}
+
+/** The stopped time of the outer query's task, summed from `time_entries_task_duration_idx`. */
 const workedOnTask = sql`coalesce((select sum(${timeEntries.durationSeconds})
   from ${timeEntries}
   where ${timeEntries.taskId} = ${tasks.id}), 0)`;
@@ -47,8 +68,13 @@ function perTaskWork(
   actor: Actor,
   group: WorkGroup,
   needs: WorkNeeds,
+  running: readonly RunningDay[],
   onlyGroupIds: string[] | undefined,
 ) {
+  const runningOnTask = secondsOfRow(
+    tasks.id,
+    secondsById(running, (day) => day.taskId),
+  );
   const key = groupColumn(group);
   const base = db
     .select({
@@ -56,7 +82,9 @@ function perTaskWork(
       isDone: sql<number>`${boardStages.timeBehaviour} = 'done'`.as('is_done'),
       isCounting: sql<number>`${boardStages.timeBehaviour} = 'counting'`.as('is_counting'),
       estimateMinutes: sql<number | null>`${tasks.estimateMinutes}`.as('task_estimate_minutes'),
-      workedSeconds: (needs.worked ? workedOnTask : sql`0`).as('task_worked_seconds'),
+      workedSeconds: (needs.worked ? sql`${workedOnTask} + ${runningOnTask}` : sql`0`).as(
+        'task_worked_seconds',
+      ),
       hasAssignee: (needs.assignee ? hasAssignee : sql`false`).as('has_assignee'),
     })
     .from(tasks)
@@ -88,9 +116,10 @@ export function workTotalsBy(
   db: Db,
   actor: Actor,
   group: WorkGroup,
+  running: readonly RunningDay[],
   { needs = EVERY_NEED, onlyGroupIds }: { needs?: WorkNeeds; onlyGroupIds?: string[] } = {},
 ) {
-  const task = perTaskWork(db, actor, group, needs, onlyGroupIds);
+  const task = perTaskWork(db, actor, group, needs, running, onlyGroupIds);
   const isOpen = sql`not ${task.isDone}`;
   const isOpenAndAssigned = sql`${isOpen} and ${task.hasAssignee}`;
   return db
@@ -239,9 +268,10 @@ export async function totalsOfGroups(
   actor: Actor,
   group: WorkGroup,
   groupIds: string[],
+  running: readonly RunningDay[],
 ): Promise<Map<string, WorkTotals>> {
   if (groupIds.length === 0) return new Map();
-  const totals = workTotalsBy(db, actor, group, { onlyGroupIds: groupIds });
+  const totals = workTotalsBy(db, actor, group, running, { onlyGroupIds: groupIds });
   const rows = await db.select({ groupId: totals.groupId, ...totalsColumns(totals) }).from(totals);
   return new Map(rows.map(({ groupId, ...row }) => [groupId, row]));
 }
@@ -281,7 +311,7 @@ function entriesFrom(db: Db, actor: Actor, group: WorkGroup, fromDay: string) {
 }
 
 /**
- * Seconds worked per project or client from `fromDay` on, on the visible tasks, as a subquery.
+ * Stopped seconds per project or client from `fromDay` on, on the visible tasks, as a subquery.
  * The entries of tasks without a project, or hidden, add up under a null group no row joins to.
  */
 export function activityBy(db: Db, actor: Actor, group: WorkGroup, fromDay: string) {
@@ -294,6 +324,15 @@ export function activityBy(db: Db, actor: Actor, group: WorkGroup, fromDay: stri
     .from(entry)
     .groupBy(entry.groupId)
     .as('activity');
+}
+
+/** Atividade of the outer query's project or client: the last days' stopped time and running timers. */
+export function activityColumn(
+  activity: ReturnType<typeof activityBy>,
+  groupId: AnyColumn,
+  runningSeconds: ReadonlyMap<string, number>,
+): SQL {
+  return sql`(coalesce(${activity.seconds}, 0) + ${secondsOfRow(groupId, runningSeconds)})`;
 }
 
 /** Every group, for `dailyActivityOf`. */
@@ -312,8 +351,9 @@ export async function dailyActivityOf(
   group: WorkGroup,
   groupIds: string[] | typeof EVERY_GROUP,
   fromDay: string,
-): Promise<Map<string, { workedOn: string; seconds: number }[]>> {
-  const byGroup = new Map<string, { workedOn: string; seconds: number }[]>();
+  running: readonly RunningDay[],
+): Promise<Map<string, DaySeconds[]>> {
+  const byGroup = new Map<string, DaySeconds[]>();
   if (groupIds.length === 0) return byGroup;
   const entry = entriesFrom(db, actor, group, fromDay);
   const rows = await db
@@ -330,6 +370,11 @@ export async function dailyActivityOf(
     const list = byGroup.get(row.groupId) ?? [];
     list.push({ workedOn: row.workedOn, seconds: row.seconds });
     byGroup.set(row.groupId, list);
+  }
+  for (const day of running) {
+    const groupId = group === 'project' ? day.projectId : day.clientId;
+    if (groupId === null || day.workedOn < fromDay) continue;
+    byGroup.set(groupId, addDaySeconds(byGroup.get(groupId) ?? [], [day]));
   }
   return byGroup;
 }

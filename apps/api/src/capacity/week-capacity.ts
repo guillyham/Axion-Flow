@@ -36,6 +36,7 @@ import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { companyTimeZone } from '../commands/company-time-zone.js';
 import { participantCalendars } from './calendars.js';
 import { suggestions } from './sprint-capacity.js';
+import { readRunningDays, secondsById } from '../time/running-time.js';
 import { taskIsInStageOf } from './task-stage-kinds.js';
 
 /** The company's civil day (`YYYY-MM-DD`) at `now`. */
@@ -64,10 +65,17 @@ async function openTaskLoads(
   db: Db,
   viewer: Actor,
   userIds: string[],
+  now: Date,
 ): Promise<Map<string, CapacityTaskLoad[]>> {
+  // A person's running timer counts to now, as on the task's card.
+  const running = secondsById(
+    await readRunningDays(db, viewer.companyId, now, inArray(timeEntries.userId, userIds)),
+    (day) => `${day.userId} ${day.taskId}`,
+  );
   const rows = await db
     .select({
       userId: taskAssignees.userId,
+      taskId: tasks.id,
       number: tasks.number,
       title: tasks.title,
       boardName: boards.name,
@@ -102,6 +110,7 @@ async function openTaskLoads(
   for (const row of rows) {
     if (!row.estimateMinutes) continue;
     const personLoads = loads.get(row.userId) ?? [];
+    const runningSeconds = running.get(`${row.userId} ${row.taskId}`) ?? 0;
     personLoads.push({
       number: row.number,
       title: row.title,
@@ -115,7 +124,7 @@ async function openTaskLoads(
       isPlanned: false,
       ...weekTaskLoad({
         estimateMinutes: row.estimateMinutes,
-        workedMinutes: Number(row.workedSeconds) / 60,
+        workedMinutes: (Number(row.workedSeconds) + runningSeconds) / 60,
       }),
     });
     loads.set(row.userId, personLoads);
@@ -230,7 +239,7 @@ async function readWeeksWithTasks(
   const result = new Map<string, WeekWithTasks>();
   const basis = await weekBasis(db, viewer, userIds, now);
   if (basis === null) return result;
-  const loads = await openTaskLoads(db, viewer, basis.ids);
+  const loads = await openTaskLoads(db, viewer, basis.ids, now);
   for (const id of basis.ids) {
     const personLoads = loads.get(id) ?? [];
     const allocatedMinutes = personLoads.reduce((sum, task) => sum + task.allocatedMinutes, 0);

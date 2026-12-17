@@ -25,6 +25,9 @@
   after the adjustment keeps up with the timer, and a day with no time to subtract says so.
 - **Eu › Tempo** and **Ajustar registros**: a timer left running overnight counts on each day it ran,
   not all on the day it was started, and the day's total goes on while the page is open.
+- Running timers count, up to now, in every total that left them out until they were paused: the
+  project's page, the project and client lists, Capacidade, the order of the task table, the hours
+  in Perguntar, and the `report_daily_hours` and `report_sprint_capacity` views.
 - The search boxes of **Eu** and of the boards also look in the tasks' descriptions and comments, not
   only in the number and title. Eu still lists only the person's own tasks.
 - A project's **Anexos**: **Tipo** lists the file types with how many files each has. Choosing one or

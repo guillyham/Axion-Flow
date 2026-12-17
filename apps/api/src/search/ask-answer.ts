@@ -273,7 +273,7 @@ async function answerFromFilters(
   // Independent queries over the whole history: run together, the answer waits for the slower.
   const [filtered, totals] = await Promise.all([
     filteredTaskNumbers(db, answerTasks),
-    totalsFor(db, actor, question, timedTasks),
+    totalsFor(db, actor, question, timedTasks, context.now),
   ]);
   // Every listed task matches, so only those up to the page's end need reading.
   const pageEnd = page.offset + page.size + RELATED_MAX;
@@ -306,14 +306,15 @@ async function totalsFor(
   actor: Actor,
   question: ReadQuestion,
   answerTasks: SQL,
+  now: Date,
 ): Promise<AskResponse['totals']> {
   if (question.measure === 'tasks') return null;
-  return (await measuredTime(db, actor, question, answerTasks)).totals;
+  return (await measuredTime(db, actor, question, answerTasks, now)).totals;
 }
 
-function measuredTime(db: Db, actor: Actor, question: ReadQuestion, answerTasks: SQL) {
+function measuredTime(db: Db, actor: Actor, question: ReadQuestion, answerTasks: SQL, now: Date) {
   const peopleIds = question.filters.people.map((person) => person.id);
-  return timeTotals(db, actor, answerTasks, { peopleIds, period: question.filters.period });
+  return timeTotals(db, actor, answerTasks, { peopleIds, period: question.filters.period }, now);
 }
 
 /** How many tasks match and, for questions about hours, the hours: one search for both. */
@@ -322,11 +323,12 @@ async function countAndTotals(
   actor: Actor,
   question: ReadQuestion,
   answerTasks: SQL,
+  now: Date,
 ): Promise<{ matchCount: number; totals: AskResponse['totals'] }> {
   if (question.measure === 'tasks') {
     return { matchCount: await countTasks(db, answerTasks), totals: null };
   }
-  const { foundCount, totals } = await measuredTime(db, actor, question, answerTasks);
+  const { foundCount, totals } = await measuredTime(db, actor, question, answerTasks, now);
   return { matchCount: foundCount, totals };
 }
 
@@ -422,7 +424,7 @@ async function answerQuestion(
   const topic =
     terms.taskNumber === null ? { words: terms.words } : { taskNumber: terms.taskNumber };
   const topicTasks = topicTasksCondition(db, actor, topic);
-  const exact = countAndTotals(db, actor, question, topicTasks);
+  const exact = countAndTotals(db, actor, question, topicTasks, now);
   // An answer that ends early never reads them; their failure must not go unhandled.
   exact.catch(() => undefined);
   const hits = terms.taskNumber === null ? await questionCandidates(signal, actor, terms) : [];

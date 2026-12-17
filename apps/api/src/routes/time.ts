@@ -54,7 +54,7 @@ import {
   startTimer,
   updateTimeEntry,
 } from '../commands/time.js';
-import { personTimeByDay } from './person-time.js';
+import { personTimeByDay } from '../time/person-time.js';
 import type { TimeEntryRow } from '../commands/timers.js';
 import { errorResponse } from '../http/errors.js';
 import { readBoardTime, readTasksTime } from './board-time.js';

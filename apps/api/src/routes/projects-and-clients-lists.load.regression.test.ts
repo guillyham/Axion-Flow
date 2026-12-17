@@ -192,7 +192,7 @@ test.each(['admin', 'member'] as const)(
     const clientIds = busiest.items.map((client) => client.id);
 
     const read = await tableRowsReadBy(t.db, 'tasks', () =>
-      totalsOfGroups(t.db, actor, 'client', clientIds),
+      totalsOfGroups(t.db, actor, 'client', clientIds, []),
     );
 
     // Before migration 0012 the busiest page read about 16,000 tasks' rows (a member's, 31,000),
