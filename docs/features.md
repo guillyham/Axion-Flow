@@ -353,6 +353,23 @@ The screen says why in each case; a team the person cannot see at all is a 404. 
 off a team is not limited this way. Opening a board to a team stays with the board's admins (or
 the **Editar configurações do quadro** switch), on a board they already see.
 
+## Screens in tabs
+
+With **Abrir telas em abas** on (Meu perfil › Preferências; off until the person turns it on),
+every screen the person opens gets a tab on the strip, after the board tab and before the task
+tabs: Quadros, Equipes, a person, Eu, Projetos and a project, Tarefas, Clientes and a client,
+Relatórios and each report, and the API's wiki, one tab per page, in the order opened, at most 30.
+The board keeps its one tab and switcher; Configurações, Meu perfil and the board's settings stay
+windows over the screen. A tab shows the screen's name, or the person's, project's, client's or
+report's, and goes back to the screen with the filters it had in this browser tab (only the list
+of open screens is saved on the server, with the person's preferences, so changing a filter
+saves nothing). The top bar's sections go to their tab the same way. The × and the middle-click
+choice close a tab; closing the one shown goes to its neighbour, else the board. A screen the app
+opens by itself (the landing after signing in, where closing a task goes) gets no tab, so a tab
+the person closed stays closed. A tab of something deleted or no longer visible hides; report
+tabs show only while the person may open Relatórios. Turning the switch off closes the screen
+tabs and keeps the task tabs.
+
 ## Tarefas recentes
 
 The clock in the top bar, after the bell and the gear, opens **Tarefas recentes**: the last 30

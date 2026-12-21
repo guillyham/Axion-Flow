@@ -503,6 +503,14 @@ test('user.preferences_updated carries how often the description saves by itself
   expect(eventPayloads['user.preferences_updated'].parse(payload)).toEqual(payload);
 });
 
+test('user.preferences_updated carries the screen tabs and their switch', () => {
+  const payload = {
+    before: { openScreensInTabs: false, screenTabs: [] },
+    after: { openScreensInTabs: true, screenTabs: ['/equipes'] },
+  };
+  expect(eventPayloads['user.preferences_updated'].parse(payload)).toEqual(payload);
+});
+
 test('user.preferences_updated carries whether a click outside closes a modal', () => {
   const payload = {
     before: { closeModalsOnOutsideClick: false },

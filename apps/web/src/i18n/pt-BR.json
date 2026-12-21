@@ -938,7 +938,23 @@
     "openCount_other": "{{count}} tarefas abertas",
     "closeAll": "Fechar todas",
     "closeOne": "Fechar aba",
-    "openWindow": "Abrir a tarefa {{number}} em janela"
+    "openWindow": "Abrir a tarefa {{number}} em janela",
+    "closeScreen": "Fechar a aba {{name}}",
+    "screensOpen_zero": "Nenhuma tela aberta",
+    "screensOpen_one": "{{count}} tela aberta",
+    "screensOpen_other": "{{count}} telas abertas",
+    "screens": {
+      "boardList": "Quadros",
+      "teams": "Equipes",
+      "me": "Eu",
+      "projects": "Projetos",
+      "tasks": "Tarefas",
+      "clients": "Clientes",
+      "reports": "Relatórios",
+      "timesheet": "Timesheet Por Cliente",
+      "projectHours": "Horas por projeto",
+      "apiWiki": "Wiki da API"
+    }
   },
   "taskWindow": {
     "open": "Abrir em janela",
@@ -3894,6 +3910,10 @@
       "closeTab": "Fecha a aba",
       "openInBrowserTab": "Abre numa nova aba do navegador",
       "help": "Fecha a aba: o clique com o botão do meio (a rodinha) numa aba de tarefa fecha essa aba, como o X dela. Abre numa nova aba do navegador: o clique abre a tarefa numa nova aba do navegador e a aba continua aqui."
+    },
+    "screenTabs": {
+      "label": "Abrir telas em abas",
+      "help": "Ligado: cada tela que você abre (Equipes, uma pessoa, um projeto, um relatório) fica como uma aba ao lado do quadro, e um clique volta a ela como estava. Desligar fecha essas abas; as abas de tarefas ficam."
     },
     "outsideClick": {
       "label": "Fechar janelas ao clicar fora",

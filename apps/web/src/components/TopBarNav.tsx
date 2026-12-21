@@ -1,12 +1,15 @@
 // The top bar's sections on the left, as the Fluxo prototype draws them (board.dc.html, l-dark.html):
 // Quadros, Empresa ▾ (a menu of the company-wide sections), Equipes and Eu. The section of the
 // current screen reads as current. Empresa only lists sections whose screen the person may open;
-// Configurações is accessed through the separate top-bar gear.
-import { Link, useRouter, useRouterState } from '@tanstack/react-router';
+// Configurações is accessed through the separate top-bar gear. With "Abrir telas em abas" on, a
+// section whose screen is open as a tab goes to that tab, where the screen was last (screen-tabs/).
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { empresaSectionPath, empresaSectionsFor, type EmpresaSection } from '../pending/top-bar.js';
 import { useMay } from '../permissions/can.js';
+import { usePreferences } from '../preferences.js';
+import { screenTabAddress } from '../screen-tabs/screenTabAddresses.js';
 import { ChevronDown } from './icons.js';
 import { moveFocusWithArrows } from './PopoverMenu.js';
 import { useDismiss } from './useDismiss.js';
@@ -33,33 +36,44 @@ function linkClass(current: boolean): string {
 }
 
 /**
- * A link to a screen another part of the app adds (Eu, or an Empresa section once it exists):
- * it moves inside the app like any link, without a typed route here to point at.
+ * The link to a section's screen at `path`: the address its screen tab was last at, when screen
+ * tabs are on and that screen is one, else `path`. A plain click moves inside the app, reading the
+ * address again at the click (the screen's filters may have changed since the bar drew); any other
+ * click is the browser's (a new tab, a new window).
  */
-function useInAppNavigation() {
+function useSectionLink() {
   const router = useRouter();
-  return (event: MouseEvent<HTMLAnchorElement>) => {
-    const plainClick = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey;
-    if (!plainClick) return;
-    event.preventDefault();
-    router.history.push(event.currentTarget.getAttribute('href') ?? '/');
+  const { preferences } = usePreferences();
+  const addressOf = (path: string) => {
+    const isOpenAsTab = preferences.openScreensInTabs && preferences.screenTabs.includes(path);
+    return isOpenAsTab ? screenTabAddress(path) : path;
   };
+  return (path: string) => ({
+    href: addressOf(path),
+    onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+      const plainClick = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey;
+      if (!plainClick) return;
+      event.preventDefault();
+      router.history.push(addressOf(path));
+    },
+  });
 }
 
 function EmpresaItem({ section, onChosen }: { section: EmpresaSection; onChosen: () => void }) {
   const { t } = useTranslation();
-  const navigate = useInAppNavigation();
+  const sectionLink = useSectionLink();
   const path = empresaSectionPath(section);
   const label = t(`nav.empresa.${section}`);
   if (path === null) return null;
+  const link = sectionLink(path);
   return (
     <a
       role="menuitem"
       className="menu__item"
-      href={path}
+      href={link.href}
       onClick={(event) => {
         onChosen();
-        navigate(event);
+        link.onClick(event);
       }}
     >
       {label}
@@ -129,30 +143,28 @@ export function TopBarNav() {
   const { t } = useTranslation();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const section = currentSection(pathname);
-  const navigate = useInAppNavigation();
+  const sectionLink = useSectionLink();
   return (
     <nav className="topbar__nav" aria-label={t('nav.main')}>
-      <Link
-        to="/boards"
+      <a
+        {...sectionLink('/boards')}
         className={linkClass(section === 'boards')}
         aria-current={section === 'boards' ? 'page' : undefined}
       >
         {t('nav.boards')}
-      </Link>
+      </a>
       <EmpresaMenu isCurrent={section === 'empresa'} />
-      <Link
-        to="/equipes"
+      <a
+        {...sectionLink('/equipes')}
         className={linkClass(section === 'teams')}
         aria-current={section === 'teams' ? 'page' : undefined}
       >
         {t('nav.teams')}
-      </Link>
-      {/* The Eu screen is built apart; its route is added there. */}
+      </a>
       <a
-        href="/eu"
+        {...sectionLink('/eu')}
         className={linkClass(section === 'me')}
         aria-current={section === 'me' ? 'page' : undefined}
-        onClick={navigate}
       >
         {t('nav.me')}
       </a>

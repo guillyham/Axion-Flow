@@ -630,3 +630,18 @@ export const KeyIcon = ({ size = 16 }: { size?: number }) => (
     <path d="M7.6 8.4L13.5 2.5M11.2 4.8l1.6 1.6M9.6 6.4l1.2 1.2" />
   </Icon>
 );
+
+// Screen tabs (screen-tabs/ScreenTab.tsx): a building for Clientes and a client, and code
+// brackets for the API's documentation.
+export const Building = () => (
+  <Icon>
+    <rect x="3" y="2" width="10" height="12" rx="1" />
+    <path d="M6 5h1M9 5h1M6 8h1M9 8h1M7 14v-3h2v3" />
+  </Icon>
+);
+
+export const CodeBrackets = () => (
+  <Icon>
+    <path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5" />
+  </Icon>
+);

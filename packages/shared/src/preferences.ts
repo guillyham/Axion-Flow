@@ -7,8 +7,9 @@
 // colunas"), whether a click on a task goes to its tab or stays on the screen ("Ao abrir uma
 // tarefa", Meu perfil), how often the description editor saves by itself ("Salvar descrição
 // automaticamente", Meu perfil), what a middle-button click on a task tab does ("Botão do meio
-// numa aba", Meu perfil), and whether a click outside a modal closes it ("Fechar janelas ao
-// clicar fora", Meu perfil).
+// numa aba", Meu perfil), whether a click outside a modal closes it ("Fechar janelas ao
+// clicar fora", Meu perfil), and whether every screen the person opens also gets a tab on the
+// strip, with the screens open as tabs ("Abrir telas em abas", Meu perfil).
 // Changed through `PATCH /api/v1/me/preferences`, read in `GET /auth/me`.
 import { z } from 'zod';
 import { hasAnyField, idInput, NO_FIELDS_MESSAGE } from './schemas/common.js';
@@ -21,6 +22,15 @@ export type ThemeName = (typeof THEME_NAMES)[number];
 
 /** The most task tabs a person keeps open. */
 export const MAX_TASK_TABS = 30;
+
+/**
+ * The most screen tabs a person keeps open ("Abrir telas em abas", owner idea 2026-12-21): a
+ * screen tab is a page of the app other than a board or a task (Equipes, a person, a project…).
+ */
+export const MAX_SCREEN_TABS = 30;
+
+/** The longest address a screen tab keeps: a page's path, without its query string. */
+export const MAX_SCREEN_TAB_PATH_LENGTH = 200;
 
 /** The most done columns remembered as open (one per board is the usual case). */
 export const MAX_OPEN_DONE_STAGES = 50;
@@ -91,6 +101,15 @@ const themeName = z.enum(THEME_NAMES);
 const descriptionAutosaveMinutes = z.literal(DESCRIPTION_AUTOSAVE_MINUTES).nullable();
 const boardId = idInput.nullable();
 const taskNumber = z.number().int().positive().max(TASK_NUMBER_MAX);
+/**
+ * A screen tab's page, as its path within the app (`/equipes`, `/pessoas/<id>`). Only the path is
+ * stored: the filters in its query string change often and stay in the browser, so they write no
+ * event. Which paths are screens is the web app's to say (screen-tabs/screenTabs.ts).
+ */
+export const screenTabPathSchema = z
+  .string()
+  .max(MAX_SCREEN_TAB_PATH_LENGTH)
+  .regex(/^\/[^\s?#]*$/);
 const hiddenCardFields = z.array(z.enum(CARD_FIELDS)).max(CARD_FIELDS.length);
 /** Board id → the card fields hidden on that board; a board left out shows every field. */
 const hiddenCardFieldsByBoard = z
@@ -167,6 +186,10 @@ export const userPreferencesSchema = z.object({
    * a modal closes it, as its × or Esc does. Off until the person turns it on.
    */
   closeModalsOnOutsideClick: z.boolean().default(false),
+  /** "Abrir telas em abas": every screen the person opens also gets a tab. Off until turned on. */
+  openScreensInTabs: z.boolean().default(false),
+  /** The paths of the open screen tabs, in strip order. */
+  screenTabs: z.array(screenTabPathSchema).default([]),
 });
 
 export type UserPreferences = z.output<typeof userPreferencesSchema>;
@@ -188,6 +211,8 @@ export const updatePreferencesBody = z
     priorityOnPlay: z.enum(PRIORITY_ON_PLAY_CHOICES).optional(),
     tabMiddleClick: z.enum(TAB_MIDDLE_CLICK_CHOICES).optional(),
     closeModalsOnOutsideClick: z.boolean().optional(),
+    openScreensInTabs: z.boolean().optional(),
+    screenTabs: z.array(screenTabPathSchema).max(MAX_SCREEN_TABS).optional(),
   })
   .refine(hasAnyField, { error: NO_FIELDS_MESSAGE });
 
@@ -197,8 +222,8 @@ const fields = userPreferencesSchema.shape;
 
 /**
  * A stored or sent value as a valid `UserPreferences`: each field that does not parse falls back
- * to its default (so `null`, a string or a broken field never fails); task tabs and open done
- * stages lose duplicates (the first one stays) and keep at most their maximum; a board whose
+ * to its default (so `null`, a string or a broken field never fails); task tabs, screen tabs and
+ * open done stages lose duplicates (the first one stays) and keep at most their maximum; a board whose
  * cards hide nothing is dropped from the hidden card fields, so only real choices take room.
  */
 export function normalisePreferences(raw: unknown): UserPreferences {
@@ -224,6 +249,8 @@ export function normalisePreferences(raw: unknown): UserPreferences {
     priorityOnPlay: field('priorityOnPlay'),
     tabMiddleClick: field('tabMiddleClick'),
     closeModalsOnOutsideClick: field('closeModalsOnOutsideClick'),
+    openScreensInTabs: field('openScreensInTabs'),
+    screenTabs: [...new Set(field('screenTabs'))].slice(0, MAX_SCREEN_TABS),
   };
 }
 

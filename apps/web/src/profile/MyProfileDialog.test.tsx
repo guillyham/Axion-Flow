@@ -100,12 +100,13 @@ test('each preference has a one-line hint, with the longer explanation behind it
   const helpTexts = [...visiblePanel().querySelectorAll('[role="tooltip"]')].map(
     (tip) => tip.textContent,
   );
-  expect(helpTexts).toHaveLength(5);
+  expect(helpTexts).toHaveLength(6);
   expect(helpTexts[0]).toContain('Um clique numa tarefa sempre a abre numa aba.');
   expect(helpTexts[1]).toContain('Fecha a aba: o clique com o botão do meio (a rodinha)');
-  expect(helpTexts[2]).toContain('Ligado: um clique na área escurecida');
-  expect(helpTexts[3]).toContain('Fica em primeiro: o play leva a tarefa para o 1º lugar');
-  expect(helpTexts[4]).toContain('conta a partir da primeira alteração ainda não salva');
+  expect(helpTexts[2]).toContain('Ligado: cada tela que você abre');
+  expect(helpTexts[3]).toContain('Ligado: um clique na área escurecida');
+  expect(helpTexts[4]).toContain('Fica em primeiro: o play leva a tarefa para o 1º lugar');
+  expect(helpTexts[5]).toContain('conta a partir da primeira alteração ainda não salva');
 });
 
 // Owner request 2026-12-10: the middle button on a task tab closes it, or does what it did before.
@@ -159,6 +160,64 @@ test('"Fechar janelas ao clicar fora" starts off, and Salvar turns it on', async
 
   await vi.waitFor(() => expect(saved).toHaveBeenCalled());
   expect(saved.mock.calls[0]![0]).toEqual({ closeModalsOnOutsideClick: true });
+});
+
+// Owner idea 2026-12-21: every screen the person opens also gets a tab, for who turns that on.
+const screenTabsSwitch = () =>
+  [...visiblePanel().querySelectorAll<HTMLInputElement>('[role="switch"]')].find(
+    (input) => input.closest('label')?.textContent === 'Abrir telas em abas',
+  )!;
+
+test('"Abrir telas em abas" starts off, and Salvar turns it on', async () => {
+  const saved = vi.spyOn(api, 'updatePreferences').mockImplementation(async (changes) => ({
+    ...(await import('@rr/shared')).normalisePreferences(undefined),
+    ...changes,
+  }));
+  vi.spyOn(api, 'updateMyProfile').mockResolvedValue(profile);
+  act(() => tabNamed('Preferências').click());
+  expect(screenTabsSwitch().checked).toBe(false);
+
+  act(() => screenTabsSwitch().click());
+  await act(async () => {
+    container.querySelector('form')!.requestSubmit();
+  });
+
+  await vi.waitFor(() => expect(saved).toHaveBeenCalled());
+  expect(saved.mock.calls[0]![0]).toEqual({ openScreensInTabs: true });
+});
+
+test('turning "Abrir telas em abas" off closes the screen tabs', async () => {
+  const { normalisePreferences } = await import('@rr/shared');
+  const preferences = {
+    ...normalisePreferences(undefined),
+    openScreensInTabs: true,
+    screenTabs: ['/equipes', '/projetos'],
+  };
+  client.setQueryData(keys.me, { id: profile.id, name: profile.name, preferences } as Me);
+  act(() => root.unmount());
+  root = createRoot(container);
+  act(() =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <MyProfileDialog onClose={() => {}} />
+      </QueryClientProvider>,
+    ),
+  );
+  const saved = vi.spyOn(api, 'updatePreferences').mockImplementation(async (changes) => ({
+    ...preferences,
+    ...changes,
+  }));
+  vi.spyOn(api, 'updateMyProfile').mockResolvedValue(profile);
+  act(() => tabNamed('Preferências').click());
+  expect(screenTabsSwitch().checked).toBe(true);
+
+  act(() => screenTabsSwitch().click());
+  await act(async () => {
+    container.querySelector('form')!.requestSubmit();
+  });
+
+  await vi.waitFor(() => expect(saved).toHaveBeenCalled());
+  expect(saved.mock.calls[0]![0]).toEqual({ openScreensInTabs: false, screenTabs: [] });
 });
 
 // Owner request 2026-12-10: what play does in Eu › Por prioridade is the person's own setting.

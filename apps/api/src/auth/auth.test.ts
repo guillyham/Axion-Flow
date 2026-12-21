@@ -154,6 +154,8 @@ describe('login', () => {
         priorityOnPlay: 'staysFirst',
         tabMiddleClick: 'closeTab',
         closeModalsOnOutsideClick: false,
+        openScreensInTabs: false,
+        screenTabs: [],
       },
     });
   });
