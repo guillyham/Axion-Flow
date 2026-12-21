@@ -498,3 +498,21 @@ it('exports Horas por projeto as Excel and PDF, with every filter label and the 
 
   expect((await exported('xlsx', { cookie: memberCookie })).statusCode).toBe(403);
 });
+
+// The form's Usuário list keeps to the chosen Equipe (owner report 2026-12-21): each person in the
+// options names the teams they are in, the teams the viewer may see.
+it('options name, for each person, the teams they are in', async () => {
+  const team = await made('/teams', { name: 'Equipe das opções' });
+  await test.db.insert(teamMembers).values({ companyId, userId: managerId, teamId: team.id });
+
+  const response = await test.app.inject({
+    method: 'GET',
+    url: '/api/v1/reports/options',
+    headers: { cookie },
+  });
+
+  expect(response.statusCode, response.body).toBe(200);
+  const people: { id: string; teamIds: string[] }[] = response.json().users;
+  expect(people.find((person) => person.id === managerId)!.teamIds).toContain(team.id);
+  expect(people.find((person) => person.id === userId)!.teamIds).not.toContain(team.id);
+});

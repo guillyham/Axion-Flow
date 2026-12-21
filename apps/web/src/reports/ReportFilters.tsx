@@ -1,4 +1,6 @@
 // The dedicated report form preserves the reference's filter groups and cascading project choice.
+// Usuário cascades from Equipe the same way: with a team chosen it lists only that team's people,
+// and choosing a team lets go of a person outside it (owner report 2026-12-21).
 // Every choice is a searchable list (SearchPicker, SelectField; owner rule 2026-12-08).
 import type { ReportFilters, ReportOptions } from '@rr/shared';
 import type { TFunction } from 'i18next';
@@ -22,6 +24,16 @@ function formatChoices(t: TFunction): SelectChoice[] {
     { value: 'pdf', label: t('reports.pdf') },
   ];
 }
+/** Whether the person chosen (if any) is in team `teamId`; no person chosen counts as in it. */
+function isInTeam(
+  users: ReportOptions['users'],
+  userId: string | undefined,
+  teamId: string,
+): boolean {
+  if (!userId) return true;
+  return users.some((user) => user.id === userId && user.teamIds.includes(teamId));
+}
+
 type Props = {
   options: ReportOptions;
   filters: ReportFilters;
@@ -78,6 +90,9 @@ export function ReportFilterForm({
           if (value) next[key] = value;
           else delete next[key];
           if (key === 'clientId') delete next.projectId;
+          if (key === 'teamId' && value && !isInTeam(options.users, next.userId, value)) {
+            delete next.userId;
+          }
           onChange(next);
         }}
       />
@@ -154,7 +169,12 @@ export function ReportFilterForm({
         </div>
         <div className="reports__grid reports__people">
           {choice('teamId', options.teams, 'team', 'allTeams')}
-          {choice('userId', options.users, 'user', 'allUsers')}
+          {choice(
+            'userId',
+            options.users.filter((row) => !filters.teamId || row.teamIds.includes(filters.teamId)),
+            'user',
+            'allUsers',
+          )}
         </div>
         <div
           className={timesheet ? 'reports__period reports__period--groupable' : 'reports__period'}
