@@ -5,6 +5,7 @@ import {
   closeScreenTab,
   nextScreenTabAfterClose,
   openScreenTab,
+  screenTabAllowed,
   screenTabOf,
 } from './screenTabs.js';
 
@@ -102,4 +103,15 @@ test('after closing a tab, its right neighbour shows, else its left one, else no
   expect(nextScreenTabAfterClose(['/a', '/b', '/c'], '/c')).toBe('/b');
   expect(nextScreenTabAfterClose(['/a'], '/a')).toBeNull();
   expect(nextScreenTabAfterClose(['/a'], '/x')).toBeNull();
+});
+
+test('the report screens show a tab only to people who may open Relatórios', () => {
+  const reports = ['/relatorios', '/relatorios/planilhas', '/relatorios/personalizados/7'];
+  const mayNothing = () => false;
+  const mayReports = (permission: string) => permission === 'reports.custom';
+  for (const path of reports) {
+    expect(screenTabAllowed(screenTabOf(path)!, mayNothing), path).toBe(false);
+    expect(screenTabAllowed(screenTabOf(path)!, mayReports), path).toBe(true);
+  }
+  expect(screenTabAllowed(screenTabOf('/equipes')!, mayNothing)).toBe(true);
 });

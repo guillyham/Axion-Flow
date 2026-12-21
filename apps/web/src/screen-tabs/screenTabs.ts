@@ -5,7 +5,8 @@
 // This module says which pages are screens, and how the stored list of their paths changes when a
 // tab opens or closes. The board keeps its one tab, and a task its task tab; the forms that create
 // or edit a custom report are left and finished, so they are no tab either.
-import { MAX_SCREEN_TABS } from '@rr/shared';
+import { MAX_SCREEN_TABS, type PermissionKey } from '@rr/shared';
+import { empresaSectionsFor } from '../pending/top-bar.js';
 
 export type ScreenTabKind =
   | 'boardList'
@@ -54,6 +55,27 @@ export function screenTabOf(pathname: string): ScreenTab | null {
     return { kind, path, id };
   }
   return null;
+}
+
+/** The kinds of tab that show Relatórios and its reports. */
+const REPORT_KINDS: ReadonlySet<ScreenTabKind> = new Set([
+  'reports',
+  'timesheet',
+  'projectHours',
+  'customReport',
+]);
+
+/**
+ * Whether the person may see `tab`: a report screen only while Empresa offers them Relatórios
+ * (pending/top-bar.ts). A tab they may not see is hidden, not closed: it shows again if the
+ * permission comes back.
+ */
+export function screenTabAllowed(
+  tab: ScreenTab,
+  may: (permission: PermissionKey) => boolean,
+): boolean {
+  if (!REPORT_KINDS.has(tab.kind)) return true;
+  return empresaSectionsFor(may).includes('reports');
 }
 
 /**

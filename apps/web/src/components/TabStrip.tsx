@@ -18,6 +18,10 @@
 // tab, as the person chose in Meu perfil (tabMiddleClick.ts, owner request 2026-12-10).
 // A tab someone shared with the person glows gently until they open it (Compartilhar, owner request
 // 2026-12-09; task/useSharedTabs.ts); its tooltip says who shared it, with their note.
+// With "Abrir telas em abas" on (owner idea 2026-12-21), the screens the person opened (Equipes, a
+// person, a project…) have tabs too, between the board tab and the task tabs (screen-tabs/).
+// Closing a task goes back to its origin screen, or to Quadros, as the app's move: that opens no
+// screen tab, so a screen tab the person closed stays closed.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -26,15 +30,18 @@ import { useTranslation } from 'react-i18next';
 import { PlaceholderText } from '../components/LoadingPlaceholder.js';
 import type { Me } from '../api.js';
 import { closeTaskTab, nextAfterClose, usePreferences } from '../preferences.js';
-import { boardQuery, keys, myTimerQuery, taskQuery, taskTypesQuery } from '../queries.js';
-import { tabTimerState, type TimerState } from '../time/tabTimer.js';
+import { boardQuery, keys, taskQuery } from '../queries.js';
+import { ScreenTab } from '../screen-tabs/ScreenTab.js';
+import { skipScreenTabFor } from '../screen-tabs/screenTabAddresses.js';
+import { screenTabOf } from '../screen-tabs/screenTabs.js';
+import { useStripScreenTabs } from '../screen-tabs/useStripScreenTabs.js';
+import { AllTabsMenu } from './AllTabsMenu.js';
 import { BoardSwitcher } from './BoardSwitcher.js';
-import { BoardIcon, ChevronDown, Close, OpenWindow } from './icons.js';
+import { BoardIcon, ChevronDown, Close } from './icons.js';
 import { useTabArrival, type TabArrival } from './tabArrival.js';
 import { middleClickHandlers } from './tabMiddleClick.js';
-import { stripeStyle } from './TaskCardParts.js';
+import { TabLabel } from './TaskTabLabel.js';
 import { useDismiss } from './useDismiss.js';
-import { useScreenPlacement } from './useScreenPlacement.js';
 import { useTabOverflow } from './useTabOverflow.js';
 import { restoreScrollPositions } from './pageScroll.js';
 import type { SharedTabResponse, TabMiddleClickChoice } from '@rr/shared';
@@ -98,44 +105,6 @@ function BoardTab({ boardId, current }: { boardId: string; current: boolean }) {
       {/* Only the boards, as in board.dc.html; the board's settings live behind the strip's gear. */}
       {open && <BoardSwitcher currentBoardId={boardId} onClose={() => setOpen(false)} />}
     </div>
-  );
-}
-
-/** The timer's dot (tab-dark.html): green with a halo while it runs, orange once paused. */
-function TimerDot({ timer }: { timer: TimerState }) {
-  const { t } = useTranslation();
-  if (timer === 'stopped') return null;
-  const label = t(`tabs.timer.${timer}`);
-  return (
-    <span className={`timer-dot timer-dot--${timer}`} role="img" aria-label={label} title={label} />
-  );
-}
-
-/**
- * The type's colour bar, `#number` and the title (cached; one query per tab), with a space so the
- * link's name reads well. On a tab a running timer's dot takes the colour bar's place and a paused
- * one follows the title (tab-dark.html); in the list of all tabs the dot always follows the title.
- */
-function TabLabel({ number, inList = false }: { number: number; inList?: boolean }) {
-  const task = useQuery(taskQuery(number));
-  const types = useQuery(taskTypesQuery);
-  const type = types.data?.find((item) => item.id === task.data?.typeId) ?? null;
-  const myTimer = useQuery(myTimerQuery);
-  const timer = tabTimerState(myTimer.data, number);
-  const dotFirst = !inList && timer === 'running';
-  return (
-    <>
-      {dotFirst ? (
-        <TimerDot timer={timer} />
-      ) : (
-        <span className="task-tab__mark" aria-hidden="true" style={stripeStyle(type)} />
-      )}
-      <span className="task-tab__number">#{number}</span>{' '}
-      <span className="task-tab__title">
-        {task.data?.title ?? <PlaceholderText width="narrow" />}
-      </span>
-      {!dotFirst && <TimerDot timer={timer} />}
-    </>
   );
 }
 
@@ -209,123 +178,6 @@ ${sharedText}`
 }
 
 /**
- * The count button and its list of every tab. The button shows only while the tabs overflow; an
- * open list stays until it is closed, even if closing tabs from it makes the rest fit.
- */
-function AllTabsMenu({
-  overflows,
-  tabs,
-  current,
-  boardId,
-  onClose,
-  onCloseAll,
-}: {
-  overflows: boolean;
-  tabs: readonly number[];
-  current: number | null;
-  boardId: string | null;
-  onClose: (number: number) => void;
-  onCloseAll: () => void;
-}) {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const hide = useCallback((byKey: boolean) => {
-    setOpen(false);
-    if (byKey) button.current?.focus();
-  }, []);
-  const root = useDismiss(open, hide);
-  const panel = useScreenPlacement(open, button);
-  const label = t('tabs.all', { count: tabs.length });
-
-  if (!overflows && !open) return null;
-  return (
-    <div className="tabs-all" ref={root}>
-      <button
-        ref={button}
-        type="button"
-        className="tabs-all__pill"
-        aria-label={label}
-        title={t('tabs.allTitle')}
-        aria-haspopup="true"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        {tabs.length}
-      </button>
-      {open && (
-        <div
-          className="menu tabs-all__menu"
-          role="group"
-          aria-label={t('tabs.allTitle')}
-          ref={panel.list}
-          style={panel.placement}
-        >
-          <div className="tabs-all__header">
-            <span>{t('tabs.openCount', { count: tabs.length })}</span>
-            <button
-              type="button"
-              className="tabs-all__close-all"
-              onClick={() => {
-                setOpen(false);
-                onCloseAll();
-              }}
-            >
-              {t('tabs.closeAll')}
-            </button>
-          </div>
-          <ul className="tabs-all__list">
-            {tabs.map((number) => (
-              <li key={number} className="tabs-all__item">
-                <Link
-                  to="/tasks/$number"
-                  params={{ number: String(number) }}
-                  ignoreBlocker
-                  className="menu__item tabs-all__link"
-                  aria-current={number === current ? 'page' : undefined}
-                  onClick={() => setOpen(false)}
-                >
-                  <TabLabel number={number} inList />
-                </Link>
-                {/* The task window opens over the board (?task=n), so it needs a board. */}
-                {boardId && (
-                  <button
-                    type="button"
-                    className="task-tab__close"
-                    aria-label={t('tabs.openWindow', { number })}
-                    title={t('taskWindow.open')}
-                    onClick={() => {
-                      setOpen(false);
-                      void navigate({
-                        to: '/boards/$boardId',
-                        params: { boardId },
-                        search: { task: number },
-                      });
-                    }}
-                  >
-                    <OpenWindow size={14} />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="task-tab__close"
-                  aria-label={t('tabs.close', { number })}
-                  title={t('tabs.closeOne')}
-                  onClick={() => onClose(number)}
-                >
-                  <Close />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/**
  * Tells screen readers that a task opened in a tab while the screen stayed where it was. Kept out
  * of the top bar (in the page's body), so the bar's own status, the search's "Nada encontrado",
  * stays the only one there.
@@ -349,7 +201,13 @@ export function TabStrip() {
   const { boardId, taskTabs, tabMiddleClick } = preferences;
   const active = activeTab(pathname);
   const hasFirstTab = boardId !== null;
-  const { scrollerRef, overflows } = useTabOverflow(taskTabs.join(), active.task);
+  const screens = useStripScreenTabs(pathname);
+  const hasScreenTabs = screens.tabs.length > 0;
+  const hasTaskTabs = taskTabs.length > 0;
+  const { scrollerRef, overflows } = useTabOverflow(
+    `${screens.tabs.map((tab) => tab.path).join()}|${taskTabs.join()}`,
+    active.task ?? screens.current,
+  );
   const arrival = useTabArrival();
   const arrivalIdOf = (number: number) => (arrival?.number === number ? arrival.id : null);
   const shares = useSharedTabs();
@@ -364,6 +222,8 @@ export function TabStrip() {
   // Closing the task shown goes back to where it was opened from (task/taskOrigins.ts).
   const goTo = (destination: CloseDestination) => {
     if (destination.kind === 'screen') {
+      const screen = screenTabOf(new URL(destination.href, window.location.origin).pathname);
+      if (screen !== null) skipScreenTabFor(screen.path);
       void navigate({ href: destination.href });
       restoreScrollPositions(
         new URL(destination.href, window.location.origin).pathname,
@@ -378,6 +238,7 @@ export function TabStrip() {
     } else if (destination.kind === 'board') {
       void navigate({ to: '/boards/$boardId', params: { boardId: destination.boardId } });
     } else {
+      skipScreenTabFor('/boards');
       void navigate({ to: '/boards' });
     }
   };
@@ -408,10 +269,22 @@ export function TabStrip() {
   return (
     <nav className="tab-strip" aria-label={t('tabs.label')}>
       {boardId && <BoardTab boardId={boardId} current={active.board === boardId} />}
-      {hasFirstTab && taskTabs.length > 0 && (
+      {hasFirstTab && (hasScreenTabs || hasTaskTabs) && (
         <span className="tab-strip__separator" aria-hidden="true" />
       )}
       <div className="tab-strip__tabs" ref={scrollerRef}>
+        {screens.tabs.map((tab) => (
+          <ScreenTab
+            key={tab.path}
+            tab={tab}
+            current={screens.current === tab.path}
+            middleClick={tabMiddleClick}
+            onClose={screens.close}
+          />
+        ))}
+        {hasScreenTabs && hasTaskTabs && (
+          <span className="tab-strip__separator" aria-hidden="true" />
+        )}
         {taskTabs.map((number) => (
           <TaskTab
             key={number}
@@ -424,13 +297,16 @@ export function TabStrip() {
           />
         ))}
       </div>
-      {taskTabs.length > 0 && (
+      {(hasScreenTabs || hasTaskTabs) && (
         <AllTabsMenu
           overflows={overflows}
           tabs={taskTabs}
           current={active.task}
+          screenTabs={screens.tabs}
+          currentScreen={screens.current}
           boardId={boardId}
           onClose={(closing) => void close(closing)}
+          onCloseScreen={screens.close}
           onCloseAll={() => void closeAll()}
         />
       )}

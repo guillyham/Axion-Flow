@@ -41,10 +41,10 @@ function tabsOverflow(scroller: HTMLElement): boolean {
 }
 
 /**
- * `tabsKey` changes when tabs are opened or closed; `currentTask` when another tab becomes the
- * current one. Put `scrollerRef` on the tabs' scroller.
+ * `tabsKey` changes when tabs are opened or closed; `currentTab` when another tab becomes the
+ * current one (a task's number, a screen tab's path). Put `scrollerRef` on the tabs' scroller.
  */
-export function useTabOverflow(tabsKey: string, currentTask: number | null) {
+export function useTabOverflow(tabsKey: string, currentTab: number | string | null) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [overflows, setOverflows] = useState(false);
 
@@ -65,7 +65,7 @@ export function useTabOverflow(tabsKey: string, currentTask: number | null) {
     return () => observer.disconnect();
     // `overflows` is here so that the current tab is revealed again once the button has taken
     // its room.
-  }, [tabsKey, currentTask, overflows]);
+  }, [tabsKey, currentTab, overflows]);
 
   return { scrollerRef, overflows };
 }

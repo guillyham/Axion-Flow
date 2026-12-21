@@ -933,7 +933,23 @@
     "openCount_other": "{{count}} tarefas abertas",
     "closeAll": "Fechar todas",
     "closeOne": "Fechar aba",
-    "openWindow": "Abrir a tarefa {{number}} em janela"
+    "openWindow": "Abrir a tarefa {{number}} em janela",
+    "closeScreen": "Fechar a aba {{name}}",
+    "screensOpen_zero": "Nenhuma tela aberta",
+    "screensOpen_one": "{{count}} tela aberta",
+    "screensOpen_other": "{{count}} telas abertas",
+    "screens": {
+      "boardList": "Quadros",
+      "teams": "Equipes",
+      "me": "Eu",
+      "projects": "Projetos",
+      "tasks": "Tarefas",
+      "clients": "Clientes",
+      "reports": "Relatórios",
+      "timesheet": "Timesheet Por Cliente",
+      "projectHours": "Horas por projeto",
+      "apiWiki": "Wiki da API"
+    }
   },
   "taskWindow": {
     "open": "Abrir em janela",

@@ -358,6 +358,24 @@ button {
   text-decoration: none;
 }
 
+/* A screen tab (screen-tabs/ScreenTab.tsx): a task tab's face, as wide as its name needs up to a
+   task tab's width, with the screen's icon where a task tab has its type's colour bar. */
+.screen-tab {
+  width: auto;
+  max-width: 220px;
+}
+
+.screen-tab__icon {
+  flex: none;
+  display: flex;
+  color: var(--color-text-muted);
+}
+
+.screen-tab__icon .icon {
+  width: 14px;
+  height: 14px;
+}
+
 .task-tab__mark {
   flex: none;
   width: 3px;
