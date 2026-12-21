@@ -167,6 +167,41 @@ test.describe('Eu', () => {
     await expect(delivered).toContainText(today);
   });
 
+  // Owner, 2026-12-21: the open tasks ran off the right edge, with an ENTREGA column the owner
+  // only wants where delivered tasks show.
+  test('"Abertas" has no ENTREGA column; "Entregues" and "Todas" do', async ({ page }) => {
+    await logIn(page, seed.userA);
+    const { ana } = await people(page);
+    const task = await newTask(page, {
+      title: 'Eu: coluna ENTREGA',
+      assigneeIds: [ana.id],
+      desiredDueAt: '2026-11-20T15:00:00.000Z',
+    });
+    await page.goto('/eu');
+    const forMe = euList(page, 'Tarefas para mim');
+    const headings = page.locator('.eu-list__head');
+    await searchEu(page, task.title);
+    const row = forMe.locator('.eu-row', { hasText: task.title });
+
+    await expect(row).toBeVisible();
+    await expect(headings).not.toContainText('ENTREGA');
+    await expect(row.locator('.eu-due')).toHaveCount(0);
+    // The ✓ at the end of the row is inside the list, not past its right edge.
+    const deliver = forMe.getByRole('button', { name: `Entregar a tarefa ${task.number}` });
+    const listBox = (await forMe.boundingBox())!;
+    const deliverBox = (await deliver.boundingBox())!;
+    expect(deliverBox.x + deliverBox.width).toBeLessThanOrEqual(listBox.x + listBox.width);
+
+    await pickIn(page.locator('body'), 'Situação', 'Todas');
+    await expect(headings).toContainText('ENTREGA');
+    await expect(row.locator('.eu-due')).toBeVisible();
+
+    await deliver.click();
+    await pickIn(page.locator('body'), 'Situação', 'Entregues');
+    await expect(headings).toContainText('ENTREGA');
+    await expect(row.locator('.eu-due')).toContainText('entregue');
+  });
+
   test('Tempo: the week, the day records and the Ajustar dialog', async ({ page }) => {
     await logIn(page, seed.userA);
     const { ana } = await people(page);

@@ -34,6 +34,7 @@ import {
   dueOf,
   isDelivered,
   runsOneWayOnly,
+  showsDueColumn,
   sortTasks,
   usualSortDirection,
   type EuListTab,
@@ -222,6 +223,7 @@ export function TaskListView({
         sortable={sortable}
         isLoading={page.isLoading}
         playStaysFirst={playStaysFirst}
+        showsDueColumn={showsDueColumn(situation)}
         onReorder={(dragged) => saveMyPriorities(dragged, leadingTaskNumber)}
       />
       {page.isError && (
