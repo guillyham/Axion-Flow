@@ -102,3 +102,8 @@
   limits stay out; the run stops before it fills the disk. Once tasks were imported, the form opens
   with only these two on
   ([importing-from-runrunit.md](docs/importing-from-runrunit.md#attachments)).
+- **Abrir telas em abas** (Meu perfil › Preferências, off until turned on): every screen opened
+  (Equipes, a person, Projetos, a project, Clientes, Relatórios and its reports, Eu, Quadros)
+  gets its own tab between the board tab and the task tabs, so moving between screens is one
+  click. A tab goes back to its screen with the filters it had; the tabs follow the person to
+  another machine, and turning the switch off closes them.
