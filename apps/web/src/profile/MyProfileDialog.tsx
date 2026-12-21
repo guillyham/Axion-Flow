@@ -14,7 +14,7 @@
 // Cargo, Na empresa desde, Telefone and Data de nascimento were taken out (2026-11-29: "all these
 // are useless"); Google/Microsoft/Apple sign-in and WhatsApp stay off entirely (user decision
 // 2026-11-29). Redefinir senha needs the current password; there is no "forgot password" here.
-import type { MyProfileResponse } from '@rr/shared';
+import type { MyProfileResponse, UserPreferences } from '@rr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +35,7 @@ import { TaskOpeningField } from './TaskOpeningField.js';
 import { OutsideClickField } from './OutsideClickField.js';
 import { PriorityOnPlayField } from './PriorityOnPlayField.js';
 import { TabMiddleClickField } from './TabMiddleClickField.js';
+import { ScreenTabsField } from './ScreenTabsField.js';
 import { profileChanges, profileDraftOf, type ProfileDraft } from './profileForm.js';
 
 const SECTIONS = ['profile', 'preferences', 'password', 'api'] as const;
@@ -107,6 +108,15 @@ function useSaveProfile(saved: MyProfileResponse) {
   });
 }
 
+/** What saving "Abrir telas em abas" changes: turning it off also closes the screen tabs. */
+function screenTabsChanges(
+  isOn: boolean,
+  wasOn: boolean,
+): Partial<Pick<UserPreferences, 'openScreensInTabs' | 'screenTabs'>> {
+  if (isOn === wasOn) return {};
+  return isOn ? { openScreensInTabs: true } : { openScreensInTabs: false, screenTabs: [] };
+}
+
 function ProfileForm({ saved, onDone }: { saved: MyProfileResponse; onDone: () => void }) {
   const { t } = useTranslation();
   const [section, setSection] = useState<Section>('profile');
@@ -116,6 +126,9 @@ function ProfileForm({ saved, onDone }: { saved: MyProfileResponse; onDone: () =
   const [openTasksIn, setOpenTasksIn] = useState(preferences.preferences.openTasksIn);
   const [priorityOnPlay, setPriorityOnPlay] = useState(preferences.preferences.priorityOnPlay);
   const [tabMiddleClick, setTabMiddleClick] = useState(preferences.preferences.tabMiddleClick);
+  const [openScreensInTabs, setOpenScreensInTabs] = useState(
+    preferences.preferences.openScreensInTabs,
+  );
   const [closeModalsOnOutsideClick, setCloseModalsOnOutsideClick] = useState(
     preferences.preferences.closeModalsOnOutsideClick,
   );
@@ -133,6 +146,7 @@ function ProfileForm({ saved, onDone }: { saved: MyProfileResponse; onDone: () =
     ...(openTasksIn === preferences.preferences.openTasksIn ? {} : { openTasksIn }),
     ...(priorityOnPlay === preferences.preferences.priorityOnPlay ? {} : { priorityOnPlay }),
     ...(tabMiddleClick === preferences.preferences.tabMiddleClick ? {} : { tabMiddleClick }),
+    ...screenTabsChanges(openScreensInTabs, preferences.preferences.openScreensInTabs),
     ...(closeModalsOnOutsideClick === preferences.preferences.closeModalsOnOutsideClick
       ? {}
       : { closeModalsOnOutsideClick }),
@@ -200,6 +214,7 @@ function ProfileForm({ saved, onDone }: { saved: MyProfileResponse; onDone: () =
               <ProfileFields draft={draft} companyTimeZone={saved.companyTimeZone} onChange={set} />
               <TaskOpeningField value={openTasksIn} onChange={setOpenTasksIn} />
               <TabMiddleClickField value={tabMiddleClick} onChange={setTabMiddleClick} />
+              <ScreenTabsField value={openScreensInTabs} onChange={setOpenScreensInTabs} />
               <OutsideClickField
                 value={closeModalsOnOutsideClick}
                 onChange={setCloseModalsOnOutsideClick}

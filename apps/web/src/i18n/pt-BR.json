@@ -3906,6 +3906,10 @@
       "openInBrowserTab": "Abre numa nova aba do navegador",
       "help": "Fecha a aba: o clique com o botão do meio (a rodinha) numa aba de tarefa fecha essa aba, como o X dela. Abre numa nova aba do navegador: o clique abre a tarefa numa nova aba do navegador e a aba continua aqui."
     },
+    "screenTabs": {
+      "label": "Abrir telas em abas",
+      "help": "Ligado: cada tela que você abre (Equipes, uma pessoa, um projeto, um relatório) fica como uma aba ao lado do quadro, e um clique volta a ela como estava. Desligar fecha essas abas; as abas de tarefas ficam."
+    },
     "outsideClick": {
       "label": "Fechar janelas ao clicar fora",
       "help": "Ligado: um clique na área escurecida em volta de uma janela fecha essa janela, como o X ou a tecla Esc. Com texto digitado e ainda não salvo, o clique não fecha a janela, ou ela pergunta antes."
