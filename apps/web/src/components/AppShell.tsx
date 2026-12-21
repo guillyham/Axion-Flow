@@ -8,7 +8,8 @@
 // The account menu opens Meu perfil and Reportar problema for everyone (apps/web/src/profile/,
 // apps/web/src/errors/); Configurações left it for the gear (user request 2026-11-29). The theme
 // button and "?" (keyboard shortcuts) sit at the end of the menu's name row, where the owner moved
-// them from the bar to make room for the clock (2026-12-11).
+// them from the bar to make room for the clock (2026-12-11). With "Abrir telas em abas" on, the
+// screens the person opens join the strip as tabs too (screen-tabs/).
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -21,6 +22,7 @@ import { useLiveConnection } from '../live/LiveConnection.js';
 import type { LiveStatus } from '../live/socket.js';
 import { NotificationsBell } from '../notifications/NotificationsBell.js';
 import { RecentTasksButton } from '../recent/RecentTasksButton.js';
+import { useScreenTabRecorder } from '../screen-tabs/useScreenTabRecorder.js';
 import { MyProfileDialog } from '../profile/MyProfileDialog.js';
 import { useOpenCompanySettings } from '../settings/CompanySettingsDialog.js';
 import { canManageCompanySettings } from '../settings/permissions.js';
@@ -220,6 +222,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const { t } = useTranslation();
   const { status: live } = useLiveConnection();
   useSavedTheme();
+  useScreenTabRecorder();
   return (
     // data-live: the connection's state for tests (the bar shows it only once it is lost).
     <div className="shell" data-live={live}>
