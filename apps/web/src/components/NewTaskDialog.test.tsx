@@ -340,7 +340,7 @@ test('"Criar a partir desta" says in the header which task it starts from', asyn
 
 // The owner cloned a task with a tag and found no × to take the tag off (2026-12-21).
 test('a tag that comes filled in has a × that takes it off the new task (regression)', async () => {
-  const tag = { id: 'tag-rafael', name: 'rafael couto', color: null, isArchived: false };
+  const tag = { id: 'tag-review', name: 'revisão final', color: null, isArchived: false };
   vi.mocked(api.tags).mockResolvedValue([tag] as never);
   vi.mocked(api.task).mockResolvedValue({
     number: 7,
@@ -360,9 +360,9 @@ test('a tag that comes filled in has a × that takes it off the new task (regres
     );
   });
   await settle();
-  expect(container.querySelector('.new-task-chip--tag')!.textContent).toBe('rafael couto');
+  expect(container.querySelector('.new-task-chip--tag')!.textContent).toBe('revisão final');
 
-  await click(byLabel('Remover a etiqueta rafael couto'));
+  await click(byLabel('Remover a etiqueta revisão final'));
 
   expect(container.querySelector('.new-task-chip--tag')).toBeNull();
 });

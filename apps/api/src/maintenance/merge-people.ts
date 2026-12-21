@@ -1,6 +1,6 @@
 // Merges a duplicate person into the person who stays (owner, 2026-12-21). The Runrun.it import
-// made one person per Runrun.it account, and some people had two: "Pedro Pichioli Neto" (an old
-// account, imported as a former person) and "Pichioli" (the one in use). Merging moves everything
+// made one person per Runrun.it account, and some people had two: "Ana Souza Lima" (an old
+// account, imported as a former person) and "Ana Lima" (the one in use). Merging moves everything
 // that points at the duplicate (tasks it created, comments, files, memberships…) to the person
 // who stays, then deletes the duplicate, in one command with one `user.merged` event.
 //

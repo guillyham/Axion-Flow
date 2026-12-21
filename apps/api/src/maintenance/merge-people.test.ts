@@ -1,5 +1,5 @@
 // Merging a duplicate person into the one who stays (owner, 2026-12-21: the Runrun.it import made
-// "Pedro Pichioli Neto" from an old account of the same person as "Pichioli"). Everything the
+// "Ana Souza Lima" from an old account of the same person as "Ana Lima"). Everything the
 // duplicate did or was part of moves to the person who stays; where both were already in the same
 // place, one row is kept; the duplicate is removed, with a `user.merged` event in its history.
 import {
@@ -43,10 +43,10 @@ beforeEach(async () => {
     company: { id: companyId },
     admin,
   } = await seedCompany(db));
-  kept = await createTestUser(db, admin, { name: 'Pichioli', username: 'pedro' });
+  kept = await createTestUser(db, admin, { name: 'Ana Lima', username: 'ana' });
   duplicate = await createTestUser(db, admin, {
-    name: 'Pedro Pichioli Neto',
-    username: 'pedro.pichioli',
+    name: 'Ana Souza Lima',
+    username: 'ana.lima',
     isActive: false,
   });
 });
@@ -121,7 +121,7 @@ test('the duplicate is removed, and its Runrun.it account now points at the pers
     companyId,
     source: 'runrunit',
     entityType: 'user',
-    externalId: 'pedro-pichioli',
+    externalId: 'ana-lima',
     internalId: duplicate.id,
   });
 
@@ -131,7 +131,7 @@ test('the duplicate is removed, and its Runrun.it account now points at the pers
   const [reference] = await db
     .select()
     .from(externalRefs)
-    .where(eq(externalRefs.externalId, 'pedro-pichioli'));
+    .where(eq(externalRefs.externalId, 'ana-lima'));
   expect(reference!.internalId).toBe(kept.id);
 });
 
@@ -145,7 +145,7 @@ test('the history says who was merged into whom, and what moved', async () => {
     .from(events)
     .where(and(eq(events.type, 'user.merged'), eq(events.entityId, duplicate.id)));
   expect(event!.payload).toEqual({
-    before: { username: 'pedro.pichioli', name: 'Pedro Pichioli Neto' },
+    before: { username: 'ana.lima', name: 'Ana Souza Lima' },
     keptId: kept.id,
     moved: { 'board_members.user_id': 1 },
     alreadyThere: { 'board_members.user_id': 1 },
