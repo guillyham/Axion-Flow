@@ -132,6 +132,8 @@ describe('preferences', () => {
         priorityOnPlay: 'staysFirst',
         tabMiddleClick: 'closeTab',
         closeModalsOnOutsideClick: false,
+        openScreensInTabs: false,
+        screenTabs: [],
       },
       photoUrl: null,
       setupAccountExists: false,
@@ -158,6 +160,8 @@ describe('preferences', () => {
       priorityOnPlay: 'staysFirst',
       tabMiddleClick: 'closeTab',
       closeModalsOnOutsideClick: false,
+      openScreensInTabs: false,
+      screenTabs: [],
     });
     expect((await me(cookie)).preferences.theme).toBe('light');
 
@@ -207,6 +211,8 @@ describe('preferences', () => {
       priorityOnPlay: 'staysFirst',
       tabMiddleClick: 'closeTab',
       closeModalsOnOutsideClick: false,
+      openScreensInTabs: false,
+      screenTabs: [],
     });
     expect((await me(cookie)).preferences).toEqual(res.body);
 
@@ -315,6 +321,36 @@ describe('preferences', () => {
     const refused = await call(cookie, 'PATCH', '/me/preferences', {
       closeModalsOnOutsideClick: 'sim',
     });
+    expect(refused.status).toBe(400);
+  });
+
+  // Owner idea 2026-12-21: every screen the person opens also gets a tab, once they turn it on.
+  test('saves the screen tabs and their switch, for that person alone', async () => {
+    const { user, cookie } = await newManager();
+    const colleague = await newManager();
+    const screenTabs = ['/equipes', `/pessoas/${colleague.user.id}`];
+
+    const res = await call(cookie, 'PATCH', '/me/preferences', {
+      openScreensInTabs: true,
+      screenTabs,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ openScreensInTabs: true, screenTabs });
+    expect((await me(cookie)).preferences).toMatchObject({ openScreensInTabs: true, screenTabs });
+    expect((await me(colleague.cookie)).preferences).toMatchObject({
+      openScreensInTabs: false,
+      screenTabs: [],
+    });
+    const [row] = await db
+      .select()
+      .from(events)
+      .where(and(eq(events.entityId, user.id), eq(events.type, 'user.preferences_updated')));
+    expect(row?.payload).toEqual({
+      before: { openScreensInTabs: false, screenTabs: [] },
+      after: { openScreensInTabs: true, screenTabs },
+    });
+    const refused = await call(cookie, 'PATCH', '/me/preferences', { screenTabs: ['equipes'] });
     expect(refused.status).toBe(400);
   });
 
@@ -479,6 +515,8 @@ describe('preferences', () => {
       priorityOnPlay: 'staysFirst',
       tabMiddleClick: 'closeTab',
       closeModalsOnOutsideClick: false,
+      openScreensInTabs: false,
+      screenTabs: [],
     };
     expect(normalisePreferences(null)).toEqual(defaults);
     expect(normalisePreferences('x')).toEqual(defaults);
@@ -528,6 +566,8 @@ describe('preferences', () => {
       priorityOnPlay: 'staysFirst',
       tabMiddleClick: 'closeTab',
       closeModalsOnOutsideClick: false,
+      openScreensInTabs: false,
+      screenTabs: [],
     });
     // Task numbers that never existed are dropped too.
     await call(cookie, 'PATCH', '/me/preferences', { taskTabs: [999_999, kept.task.number] });

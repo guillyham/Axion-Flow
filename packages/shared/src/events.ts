@@ -38,7 +38,9 @@ import {
   FORMER_TASK_OPENING_PLACES,
   MAX_CARD_FIELD_BOARDS,
   MAX_OPEN_DONE_STAGES,
+  MAX_SCREEN_TABS,
   MAX_TASK_TABS,
+  screenTabPathSchema,
   TASK_OPENING_CHOICES,
   PRIORITY_ON_PLAY_CHOICES,
   TAB_MIDDLE_CLICK_CHOICES,
@@ -764,8 +766,9 @@ export const eventPayloads = {
    * and Todos os clientes, null for the list's own, whether a click on a task goes to its tab, and
    * how often the description saves by itself, null for only on Concluir, and what play does to
    * the person's own order on Eu, Fica em primeiro or Volta ao lugar, and what a middle-button
-   * click on a task tab does, Fecha a aba or Abre numa nova aba do navegador, and whether a click
-   * outside a modal closes it). Entity: the user.
+   * click on a task tab does, Fecha a aba or Abre numa nova aba do navegador, whether a click
+   * outside a modal closes it, and whether screens open as tabs, with the screen tabs' paths).
+   * Entity: the user.
    */
   'user.preferences_updated': updated({
     theme: z.enum(THEME_NAMES),
@@ -785,6 +788,8 @@ export const eventPayloads = {
     priorityOnPlay: z.enum(PRIORITY_ON_PLAY_CHOICES),
     tabMiddleClick: z.enum(TAB_MIDDLE_CLICK_CHOICES),
     closeModalsOnOutsideClick: z.boolean(),
+    openScreensInTabs: z.boolean(),
+    screenTabs: z.array(screenTabPathSchema).max(MAX_SCREEN_TABS),
   }),
   /** A board starred in the board switcher (★), listed first there. Entity: the user. */
   'user.board_favourited': created({ boardId: id }),

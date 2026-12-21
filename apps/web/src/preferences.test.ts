@@ -103,6 +103,8 @@ const me: Me = {
     priorityOnPlay: 'staysFirst',
     tabMiddleClick: 'closeTab',
     closeModalsOnOutsideClick: false,
+    openScreensInTabs: false,
+    screenTabs: [],
   },
 };
 
@@ -153,6 +155,8 @@ describe('createPreferencesSaver', () => {
       priorityOnPlay: 'staysFirst',
       tabMiddleClick: 'closeTab',
       closeModalsOnOutsideClick: false,
+      openScreensInTabs: false,
+      screenTabs: [],
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -209,6 +213,8 @@ describe('createPreferencesSaver', () => {
       priorityOnPlay: 'staysFirst',
       tabMiddleClick: 'closeTab',
       closeModalsOnOutsideClick: false,
+      openScreensInTabs: false,
+      screenTabs: [],
     };
     fetchMock.mockImplementation(async (url: string) =>
       url.endsWith('/me/preferences')
