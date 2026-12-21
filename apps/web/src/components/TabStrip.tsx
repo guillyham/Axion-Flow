@@ -32,8 +32,7 @@ import type { Me } from '../api.js';
 import { closeTaskTab, nextAfterClose, usePreferences } from '../preferences.js';
 import { boardQuery, keys, taskQuery } from '../queries.js';
 import { ScreenTab } from '../screen-tabs/ScreenTab.js';
-import { skipScreenTabFor } from '../screen-tabs/screenTabAddresses.js';
-import { screenTabOf } from '../screen-tabs/screenTabs.js';
+import { NO_SCREEN_TAB } from '../screen-tabs/screenTabAddresses.js';
 import { useStripScreenTabs } from '../screen-tabs/useStripScreenTabs.js';
 import { AllTabsMenu } from './AllTabsMenu.js';
 import { BoardSwitcher } from './BoardSwitcher.js';
@@ -222,9 +221,7 @@ export function TabStrip() {
   // Closing the task shown goes back to where it was opened from (task/taskOrigins.ts).
   const goTo = (destination: CloseDestination) => {
     if (destination.kind === 'screen') {
-      const screen = screenTabOf(new URL(destination.href, window.location.origin).pathname);
-      if (screen !== null) skipScreenTabFor(screen.path);
-      void navigate({ href: destination.href });
+      void navigate({ href: destination.href, state: NO_SCREEN_TAB });
       restoreScrollPositions(
         new URL(destination.href, window.location.origin).pathname,
         destination.scroll,
@@ -238,8 +235,7 @@ export function TabStrip() {
     } else if (destination.kind === 'board') {
       void navigate({ to: '/boards/$boardId', params: { boardId: destination.boardId } });
     } else {
-      skipScreenTabFor('/boards');
-      void navigate({ to: '/boards' });
+      void navigate({ to: '/boards', state: NO_SCREEN_TAB });
     }
   };
 

@@ -1,15 +1,30 @@
 // Where each screen tab was last (screen-tabs/screenTabs.ts). Only a tab's path is stored on the
 // server; its filters, in the query string, change often and would write an event each time, so
 // the full address is kept here, for this browser tab (sessionStorage, like the board's place in
-// board/boardScroll.ts). Clicking the tab goes back to that address: the screen comes back with
-// its filters. On another machine a tab opens at its screen's own address.
+// board/boardScroll.ts), with how far the screen was scrolled when the person left it. Clicking
+// the tab goes back to that address and that scroll. On another machine a tab opens at its
+// screen's own address, at its top.
 // The task window over a screen (`?task=`) is left out, so a tab never reopens a window closed long
 // ago; Eu remembers its own view (eu/euViewMemory), so its tab always goes to plain `/eu`.
-// Also the skip mark: the app's own moves (the landing after sign-in, where closing a tab goes) mark
-// the page they go to, and its arrival opens no screen tab (screen-tabs/useScreenTabRecorder.ts).
+// Also the mark of the app's own moves (the landing after sign-in, where closing a tab goes): it
+// rides in the history entry they make (`NO_SCREEN_TAB`), and an arrival carrying it opens no
+// screen tab (screen-tabs/useScreenTabRecorder.ts). In the entry, it cannot be used up by an
+// effect that runs twice, nor outlive a move that was redirected elsewhere.
 import { readSessionStorage, writeSessionStorage } from '../browserStorage.js';
+import { isScrollPositions, type ScrollPositions } from '../components/pageScroll.js';
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    /** The app, not the person, went here: the screen opens no tab of its own. */
+    noScreenTab?: boolean;
+  }
+}
+
+/** The history state of a move the app makes by itself: it opens no screen tab. */
+export const NO_SCREEN_TAB = { noScreenTab: true } as const;
 
 const STORAGE_KEY = 'rr.screenTabAddresses';
+const SCROLL_STORAGE_KEY = 'rr.screenTabScroll';
 
 /** The search keys that open something over the screen rather than filter it. */
 const KEYS_LEFT_OUT = new Set(['task']);
@@ -53,14 +68,30 @@ export function screenTabAddress(path: string): string {
   return readAddresses()[path] ?? path;
 }
 
-const skipped = new Set<string>();
+type StoredScrolls = Record<string, ScrollPositions>;
 
-/** The next arrival at `path` opens no screen tab: the app, not the person, is going there. */
-export function skipScreenTabFor(path: string): void {
-  skipped.add(path);
+function readScrolls(): StoredScrolls {
+  const raw = readSessionStorage(SCROLL_STORAGE_KEY);
+  if (raw === null) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter((entry): entry is [string, ScrollPositions] =>
+        isScrollPositions(entry[1]),
+      ),
+    );
+  } catch {
+    return {};
+  }
 }
 
-/** Whether the arrival at `path` was marked to open no tab; the mark is used up. */
-export function takeScreenTabSkip(path: string): boolean {
-  return skipped.delete(path);
+/** Remembers how far the screen at `path` was scrolled as the person left it. */
+export function rememberScreenTabScroll(path: string, positions: ScrollPositions): void {
+  writeSessionStorage(SCROLL_STORAGE_KEY, JSON.stringify({ ...readScrolls(), [path]: positions }));
+}
+
+/** How far the screen at `path` was scrolled when the person last left it; {} for its top. */
+export function screenTabScroll(path: string): ScrollPositions {
+  return readScrolls()[path] ?? {};
 }

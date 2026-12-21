@@ -55,7 +55,7 @@ import { tasksViewFrom, tasksViewSearch } from './task-table/taskTableView.js';
 import { CompanySettingsProvider } from './settings/CompanySettingsDialog.js';
 import { taskWindowSearch } from './task/taskAddress.js';
 import { TaskNavigationGuard } from './task/TaskNavigationGuard.js';
-import { skipScreenTabFor } from './screen-tabs/screenTabAddresses.js';
+import { NO_SCREEN_TAB } from './screen-tabs/screenTabAddresses.js';
 
 // Each screen is a file of its own, fetched the first time it is opened (components/lazyPart.ts),
 // so a first visit downloads the app's frame and the screen it lands on, not every screen. What
@@ -213,8 +213,7 @@ const indexRoute = createRoute({
     const boardId = context.me.preferences.boardId;
     if (boardId) throw redirect({ to: '/boards/$boardId', params: { boardId } });
     // The landing is the app's move, not the person's: it opens no Quadros tab.
-    skipScreenTabFor('/boards');
-    throw redirect({ to: '/boards' });
+    throw redirect({ to: '/boards', state: NO_SCREEN_TAB });
   },
 });
 

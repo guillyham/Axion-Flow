@@ -1,21 +1,26 @@
 // The screen tabs the strip shows (components/TabStrip.tsx) and how one closes. Shown only while
-// "Abrir telas em abas" is on, without the ones the person may not see (screenTabAllowed).
-// Closing the tab shown goes to its right neighbour, else its left one, at the address each was
-// last at; with none left, to the board tab, else to Quadros, which is then the app's move and
-// opens no tab of its own (skipScreenTabFor): the last screen tab closed stays closed.
+// "Abrir telas em abas" is on, without the ones the person may not see (screenTabAllowed) and
+// those whose page is gone (goneScreenTabs). Closing the tab shown goes to its right neighbour,
+// else its left one, where each was left; with none left, to the board tab, else to Quadros,
+// which is then the app's move and opens no tab of its own (NO_SCREEN_TAB): the last screen tab
+// closed stays closed.
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { useSyncExternalStore } from 'react';
 import type { Me } from '../api.js';
 import { useMay } from '../permissions/can.js';
 import { usePreferences } from '../preferences.js';
 import { keys } from '../queries.js';
-import { screenTabAddress, skipScreenTabFor } from './screenTabAddresses.js';
+import { NO_SCREEN_TAB } from './screenTabAddresses.js';
+import { goToScreenTab } from './goToScreenTab.js';
 import {
   closeScreenTab,
   goneScreenTabs,
+  goneScreenTabsVersion,
   nextScreenTabAfterClose,
   screenTabAllowed,
   screenTabOf,
+  subscribeToGoneScreenTabs,
   type ScreenTab,
 } from './screenTabs.js';
 
@@ -29,12 +34,12 @@ export function useStripScreenTabs(pathname: string): {
   const may = useMay();
   const { preferences, update } = usePreferences();
   const { boardId, openScreensInTabs, screenTabs } = preferences;
+  // Drawn again when a tab is found gone, so it stops counting at once.
+  useSyncExternalStore(subscribeToGoneScreenTabs, goneScreenTabsVersion);
 
-  const tabs = openScreensInTabs
-    ? screenTabs
-        .map(screenTabOf)
-        .filter((tab): tab is ScreenTab => tab !== null && screenTabAllowed(tab, may))
-    : [];
+  const isShown = (tab: ScreenTab | null): tab is ScreenTab =>
+    tab !== null && screenTabAllowed(tab, may) && !goneScreenTabs.has(tab.path);
+  const tabs = openScreensInTabs ? screenTabs.map(screenTabOf).filter(isShown) : [];
   const current = screenTabOf(pathname)?.path ?? null;
 
   const goToAnother = (closing: string) => {
@@ -43,12 +48,11 @@ export function useStripScreenTabs(pathname: string): {
       closing,
     );
     if (next !== null) {
-      void navigate({ href: screenTabAddress(next) });
+      goToScreenTab(navigate, next);
     } else if (boardId !== null) {
       void navigate({ to: '/boards/$boardId', params: { boardId } });
     } else if (pathname !== '/boards') {
-      skipScreenTabFor('/boards');
-      void navigate({ to: '/boards' });
+      void navigate({ to: '/boards', state: NO_SCREEN_TAB });
     }
   };
 

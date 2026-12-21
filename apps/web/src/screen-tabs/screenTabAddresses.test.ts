@@ -1,17 +1,16 @@
 // @vitest-environment happy-dom
-// Where each screen tab was last, so clicking it brings the screen back with its filters, and the
-// mark that keeps the app's own moves from opening a screen tab (screenTabAddresses.ts).
+// Where each screen tab was last, so clicking it brings the screen back with its filters and its
+// scroll (screenTabAddresses.ts).
 import { afterEach, expect, test } from 'vitest';
 import {
   rememberScreenTabAddress,
+  rememberScreenTabScroll,
   screenTabAddress,
-  skipScreenTabFor,
-  takeScreenTabSkip,
+  screenTabScroll,
 } from './screenTabAddresses.js';
 
 afterEach(() => {
   sessionStorage.clear();
-  takeScreenTabSkip('/boards');
 });
 
 test('a screen tab goes back to the address it was last at', () => {
@@ -42,9 +41,10 @@ test('a broken memory reads as nothing remembered', () => {
   expect(screenTabAddress('/projetos')).toBe('/projetos');
 });
 
-test('a skip mark holds for the next arrival only', () => {
-  skipScreenTabFor('/boards');
-  expect(takeScreenTabSkip('/boards')).toBe(true);
-  expect(takeScreenTabSkip('/boards')).toBe(false);
-  expect(takeScreenTabSkip('/equipes')).toBe(false);
+test('a screen tab comes back scrolled where its screen was left', () => {
+  rememberScreenTabScroll('/projetos', { page: { top: 640, left: 0 } });
+  expect(screenTabScroll('/projetos')).toEqual({ page: { top: 640, left: 0 } });
+  expect(screenTabScroll('/equipes')).toEqual({});
+  sessionStorage.setItem('rr.screenTabScroll', JSON.stringify({ '/projetos': { page: 'x' } }));
+  expect(screenTabScroll('/projetos')).toEqual({});
 });

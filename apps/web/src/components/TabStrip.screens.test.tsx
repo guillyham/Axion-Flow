@@ -10,11 +10,19 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { api, ApiError, type Me } from '../api.js';
 import '../i18n/index.js';
 import { keys } from '../queries.js';
-import { rememberScreenTabAddress, takeScreenTabSkip } from '../screen-tabs/screenTabAddresses.js';
-import { goneScreenTabs } from '../screen-tabs/screenTabs.js';
+import {
+  rememberScreenTabAddress,
+  rememberScreenTabScroll,
+} from '../screen-tabs/screenTabAddresses.js';
+import { restoreScrollPositions } from './pageScroll.js';
 import { TabStrip } from './TabStrip.js';
 
 const router = vi.hoisted(() => ({ pathname: '/equipes', navigate: vi.fn() }));
+
+vi.mock('./pageScroll.js', async () => ({
+  ...(await vi.importActual<object>('./pageScroll.js')),
+  restoreScrollPositions: vi.fn(),
+}));
 
 vi.mock('../api.js', async () => {
   const actual = await vi.importActual<typeof import('../api.js')>('../api.js');
@@ -97,8 +105,6 @@ afterEach(() => {
   client.clear();
   container.remove();
   sessionStorage.clear();
-  goneScreenTabs.clear();
-  takeScreenTabSkip('/boards');
   vi.resetAllMocks();
 });
 
@@ -161,11 +167,19 @@ test('a tab of one person is named after them', async () => {
   expect(api.user).toHaveBeenCalledWith('p1');
 });
 
-test('a tab whose page is gone is hidden', async () => {
+test('a tab whose page is gone is hidden, and is no neighbour to go to', async () => {
   vi.mocked(api.project).mockRejectedValue(new ApiError(404, 'not_found', 'Not found'));
-  await show(meWith({ screenTabs: ['/equipes', '/projetos/x1'] }));
+  await show(meWith({ boardId: 'b1', screenTabs: ['/equipes', '/projetos/gone'] }));
   expect(container.querySelectorAll('.screen-tab')).toHaveLength(1);
-  expect(goneScreenTabs.has('/projetos/x1')).toBe(true);
+
+  await closeTab('Equipes');
+  expect(router.navigate).toHaveBeenCalledWith({
+    to: '/boards/$boardId',
+    params: { boardId: 'b1' },
+  });
+  expect(storedScreenTabs()).toEqual([]);
+  // With only the board tab left, no separator after it.
+  expect(container.querySelector('.tab-strip__separator')).toBeNull();
 });
 
 test('report tabs show only to people who may open Relatórios', async () => {
@@ -184,6 +198,13 @@ test('a screen tab goes back to the address its screen was last at', async () =>
   expect(link.getAttribute('href')).toBe('/projetos?search=%22site%22');
   await act(async () => link.click());
   expect(router.navigate).toHaveBeenCalledWith({ href: '/projetos?search=%22site%22' });
+});
+
+test('a screen tab puts its screen back where it was scrolled', async () => {
+  rememberScreenTabScroll('/projetos', { page: { top: 640, left: 0 } });
+  await show(meWith({ screenTabs: ['/equipes', '/projetos'] }));
+  await act(async () => screenTab('Projetos')!.querySelector('a')!.click());
+  expect(restoreScrollPositions).toHaveBeenCalledWith('/projetos', { page: { top: 640, left: 0 } });
 });
 
 test('closing a tab not shown removes it and stays on the screen', async () => {
@@ -214,8 +235,7 @@ test('closing the only tab shown goes to the board, or to Quadros without a tab 
   router.navigate = vi.fn();
   await show(meWith({ screenTabs: ['/equipes'] }));
   await closeTab('Equipes');
-  expect(router.navigate).toHaveBeenCalledWith({ to: '/boards' });
-  expect(takeScreenTabSkip('/boards')).toBe(true);
+  expect(router.navigate).toHaveBeenCalledWith({ to: '/boards', state: { noScreenTab: true } });
 });
 
 test('closing the last screen tab does not bring it back', async () => {
@@ -224,7 +244,6 @@ test('closing the last screen tab does not bring it back', async () => {
   await closeTab('Quadros');
   expect(storedScreenTabs()).toEqual([]);
   expect(router.navigate).not.toHaveBeenCalled();
-  expect(takeScreenTabSkip('/boards')).toBe(false);
 });
 
 test('a middle-button click closes a screen tab when the person chose so', async () => {

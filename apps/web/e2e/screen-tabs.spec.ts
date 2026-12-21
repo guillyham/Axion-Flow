@@ -168,3 +168,21 @@ test('when the tabs no longer fit, the list of every tab shows the screen tabs f
   await expect(page).toHaveURL(/\/tarefas/);
   await expect(list).toHaveCount(0);
 });
+
+test('the app going to Quadros by itself opens no Quadros tab', async ({ page }) => {
+  await setPreferences(page, { boardId: null, openScreensInTabs: true, screenTabs: [] });
+  await page.goto('/equipes');
+  await expect(screenTabNames(page)).toHaveText(['Equipes']);
+
+  // Closing the last screen tab, with no board tab, lands on Quadros without a tab for it.
+  await strip(page).getByRole('button', { name: 'Fechar a aba Equipes' }).click();
+  await expect(page).toHaveURL(/\/boards$/);
+  await expect(page.getByRole('heading', { name: 'Quadros' })).toBeVisible();
+  await expect(screenTabNames(page)).toHaveCount(0);
+
+  // Nor does the landing on the app's own address.
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/boards$/);
+  await expect(page.getByRole('heading', { name: 'Quadros' })).toBeVisible();
+  await expect(screenTabNames(page)).toHaveCount(0);
+});

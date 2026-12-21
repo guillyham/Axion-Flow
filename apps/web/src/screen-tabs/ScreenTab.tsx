@@ -1,9 +1,9 @@
 // A screen tab (screen-tabs/screenTabs.ts) as the strip draws it, beside the task tabs and with
 // their look (TabStrip.tsx), and as a line in the list of every tab (components/AllTabsMenu.tsx):
 // the screen's icon and name, the person's, project's, client's or report's name for a page of
-// one thing. Clicking it goes back to the address the screen was last at (screenTabAddresses.ts).
-// A page that answers 404 (deleted, or no longer visible to the person) hides its tab and is noted
-// in `goneScreenTabs`, so the next save of the list leaves it out.
+// one thing. Clicking it goes back to the screen as it was left, filters and scroll
+// (goToScreenTab.ts). A page that answers 404 (deleted, or no longer visible to the person) hides
+// its tab and is noted as gone, so the next save of the list leaves it out.
 import type { TabMiddleClickChoice } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -25,9 +25,10 @@ import { PlaceholderText } from '../components/LoadingPlaceholder.js';
 import { middleClickHandlers } from '../components/tabMiddleClick.js';
 import { clientQuery, projectQuery, userQuery } from '../queries.js';
 import { customReportQuery } from '../reports/custom/queries.js';
+import { goToScreenTab } from './goToScreenTab.js';
 import { screenTabAddress } from './screenTabAddresses.js';
 import {
-  goneScreenTabs,
+  markScreenTabGone,
   type ScreenTab as ScreenTabData,
   type ScreenTabKind,
 } from './screenTabs.js';
@@ -74,7 +75,7 @@ export function useScreenTabName(tab: ScreenTabData): { name: string | null; isG
   const thing = useThingQuery(tab);
   const isGone = thing?.error instanceof ApiError && thing.error.status === 404;
   useEffect(() => {
-    if (isGone) goneScreenTabs.add(tab.path);
+    if (isGone) markScreenTabGone(tab.path);
   }, [isGone, tab.path]);
   if (thing === null) return { name: t(`tabs.screens.${tab.kind}`), isGone: false };
   return { name: thing.data?.name ?? null, isGone };
@@ -114,7 +115,7 @@ function ScreenTabLink({
         event.preventDefault();
         onFollowed?.();
         // Read again at the click: the screen's filters may have changed since this drew.
-        void navigate({ href: screenTabAddress(tab.path) });
+        goToScreenTab(navigate, tab.path);
       }}
     >
       <span className="screen-tab__icon" aria-hidden="true">

@@ -78,12 +78,36 @@ export function screenTabAllowed(
   return empresaSectionsFor(may).includes('reports');
 }
 
+const gone = new Set<string>();
+const goneListeners = new Set<() => void>();
+let goneVersion = 0;
+
 /**
  * The paths of tabs whose page answered that it is not there (404: deleted, or no longer visible
- * to the person) during this visit. Their tab hides at once; they are left out of the stored list
- * the next time it is saved for another reason, so hiding writes nothing of its own.
+ * to the person) during this visit. Their tab hides at once, and is no neighbour to go to; they
+ * are left out of the stored list the next time it is saved for another reason, so hiding writes
+ * nothing of its own. Read by the strip through `subscribeToGoneScreenTabs`.
  */
-export const goneScreenTabs = new Set<string>();
+export const goneScreenTabs: ReadonlySet<string> = gone;
+
+/** Notes that the page at `path` answered 404. */
+export function markScreenTabGone(path: string): void {
+  if (gone.has(path)) return;
+  gone.add(path);
+  goneVersion += 1;
+  for (const listener of goneListeners) listener();
+}
+
+/** For `useSyncExternalStore`: calls `listener` when a tab is found gone; returns the unsubscribe. */
+export function subscribeToGoneScreenTabs(listener: () => void): () => void {
+  goneListeners.add(listener);
+  return () => goneListeners.delete(listener);
+}
+
+/** For `useSyncExternalStore`: changes each time a tab is found gone. */
+export function goneScreenTabsVersion(): number {
+  return goneVersion;
+}
 
 /**
  * `path` added at the end when not open yet. At `MAX_SCREEN_TABS` the leftmost tab that is not

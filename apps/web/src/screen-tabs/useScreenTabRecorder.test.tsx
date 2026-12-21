@@ -1,24 +1,45 @@
 // @vitest-environment happy-dom
 // With "Abrir telas em abas" on, a screen the person opens joins the screen tabs; changing its
-// filters writes nothing; the app's own moves (a skip mark) open no tab (useScreenTabRecorder.ts).
-// Requests are mocked.
+// filters writes nothing; the app's own moves (marked in the history entry) open no tab; leaving
+// a screen remembers its scroll (useScreenTabRecorder.ts). Rendered in StrictMode, as the app is,
+// so effects run twice. Requests are mocked.
 import type { UserPreferences } from '@rr/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act } from 'react';
+import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { api, type Me } from '../api.js';
 import { keys } from '../queries.js';
-import { skipScreenTabFor, takeScreenTabSkip } from './screenTabAddresses.js';
+import { screenTabScroll } from './screenTabAddresses.js';
 import { useScreenTabRecorder } from './useScreenTabRecorder.js';
 
-const router = vi.hoisted(() => ({ pathname: '/boards', searchStr: '' }));
+const router = vi.hoisted(() => ({
+  pathname: '/boards',
+  searchStr: '',
+  state: {} as Record<string, unknown>,
+  beforeNavigate: [] as ((event: unknown) => void)[],
+}));
+
+vi.mock('../components/pageScroll.js', async () => ({
+  ...(await vi.importActual<object>('../components/pageScroll.js')),
+  scrollPositions: () => ({ page: { top: 480, left: 0 } }),
+}));
 
 vi.mock('../api.js', () => ({ api: { me: vi.fn(), updatePreferences: vi.fn() } }));
 
 vi.mock('@tanstack/react-router', () => ({
+  useRouter: () => ({
+    subscribe: (_event: string, listener: (event: unknown) => void) => {
+      router.beforeNavigate.push(listener);
+      return () => {
+        router.beforeNavigate = router.beforeNavigate.filter((other) => other !== listener);
+      };
+    },
+  }),
   useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
-    select({ location: { pathname: router.pathname, searchStr: router.searchStr } }),
+    select({
+      location: { pathname: router.pathname, searchStr: router.searchStr, state: router.state },
+    }),
 }));
 
 let container: HTMLDivElement;
@@ -41,15 +62,18 @@ function meWith(preferences: Partial<UserPreferences>): Me {
 
 const preferences = () => client.getQueryData<Me>(keys.me)!.preferences;
 
-async function visit(href: string) {
+async function visit(href: string, state: Record<string, unknown> = {}) {
   const [pathname, search = ''] = href.split('?');
   router.pathname = pathname!;
   router.searchStr = search === '' ? '' : `?${search}`;
+  router.state = state;
   await act(async () => {
     root.render(
-      <QueryClientProvider client={client}>
-        <Recorder />
-      </QueryClientProvider>,
+      <StrictMode>
+        <QueryClientProvider client={client}>
+          <Recorder />
+        </QueryClientProvider>
+      </StrictMode>,
     );
   });
 }
@@ -68,7 +92,7 @@ afterEach(() => {
   client.clear();
   container.remove();
   sessionStorage.clear();
-  takeScreenTabSkip('/boards');
+  router.beforeNavigate = [];
   vi.resetAllMocks();
 });
 
@@ -99,9 +123,25 @@ test('changing filters on an open tab saves nothing', async () => {
 
 test('a screen the app went to by itself opens no tab', async () => {
   client.setQueryData(keys.me, meWith({ openScreensInTabs: true }));
-  skipScreenTabFor('/boards');
-  await visit('/boards');
+  await visit('/boards', { noScreenTab: true });
   expect(preferences().screenTabs).toEqual([]);
+  // The person's own visit later still opens it.
+  await visit('/equipes');
+  await visit('/boards');
+  expect(preferences().screenTabs).toEqual(['/equipes', '/boards']);
+});
+
+test('leaving a screen remembers how far it was scrolled, for its tab', async () => {
+  client.setQueryData(keys.me, meWith({ openScreensInTabs: true }));
+  await visit('/projetos');
+  for (const listener of router.beforeNavigate) {
+    listener({ pathChanged: true, fromLocation: { pathname: '/projetos' } });
+  }
+  expect(screenTabScroll('/projetos')).toEqual({ page: { top: 480, left: 0 } });
+  for (const listener of router.beforeNavigate) {
+    listener({ pathChanged: true, fromLocation: { pathname: '/tasks/3' } });
+  }
+  expect(screenTabScroll('/tasks/3')).toEqual({});
 });
 
 test('turning screen tabs on while on a screen opens its tab', async () => {
