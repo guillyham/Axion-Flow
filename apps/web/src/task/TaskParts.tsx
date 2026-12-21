@@ -11,6 +11,8 @@
 // stay as they are.
 // The screen's title block comes in as `header` and sits with the tab row in one block that stays
 // at the top while only the open part scrolls (owner request 2026-12-09; task.css, mini-windows.css).
+// In the task's tab, the open part and its scroll come back after a visit to another tab
+// (taskTabPlace.ts).
 import type { TaskResponse } from '@rr/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
@@ -20,6 +22,7 @@ import { usePreferences } from '../preferences.js';
 import { taskAttachmentsQuery, taskCommentsQuery, taskLogQuery } from '../queries.js';
 import { Attachments } from './Attachments.js';
 import { Comments } from './Comments.js';
+import { useTaskTabPlace, type TaskPart } from './taskTabPlace.js';
 import { taskRights } from './taskRights.js';
 import {
   Description,
@@ -34,8 +37,8 @@ import { TaskLog } from './TaskLog.js';
 import { useDescriptionEdit } from './useDescriptionEdit.js';
 import { useTopHeight } from './useTopHeight.js';
 
-const PARTS = ['description', 'comments', 'attachments', 'log'] as const;
-type Part = (typeof PARTS)[number];
+const PARTS: readonly TaskPart[] = ['description', 'comments', 'attachments', 'log'];
+type Part = TaskPart;
 const ARROW_STEPS: Partial<Record<string, number>> = { ArrowRight: 1, ArrowLeft: -1 };
 
 /** How many comments, files and log entries the task has; undefined until loaded. */
@@ -59,6 +62,7 @@ export function TaskParts({
   onSaveDescription,
   onReopen,
   unsavedEdits,
+  isTab = false,
 }: {
   /** The title block above the tabs (TaskScreen). */
   header: ReactNode;
@@ -77,9 +81,13 @@ export function TaskParts({
   onReopen: (() => void) | null;
   /** Descrição's changes not saved yet, for the question before a delivery (useDeliveryCheck). */
   unsavedEdits?: RefObject<UnsavedEdits | null>;
+  /** Shown in the task's tab, which keeps the person's place (taskTabPlace.ts). */
+  isTab?: boolean;
 }) {
   const { t } = useTranslation();
-  const [current, setCurrent] = useState<Part>('description');
+  const panel = useRef<HTMLDivElement>(null);
+  const place = useTaskTabPlace(task.number, isTab, panel);
+  const [current, setCurrent] = useState<Part>(place.firstPart);
   const rights = taskRights(task);
   const { descriptionAutosaveMinutes } = usePreferences().preferences;
   const editing = useDescriptionEdit(
@@ -104,6 +112,7 @@ export function TaskParts({
   // Leaving Descrição ends editing (the editor saves as it goes), so it opens for reading again.
   const open = (part: Part) => {
     setCurrent(part);
+    place.rememberPart(part);
     if (part !== 'description') setIsEditingDescription(false);
   };
 
@@ -169,6 +178,8 @@ export function TaskParts({
       </div>
       <div
         className="task-parts__panel"
+        ref={panel}
+        onScroll={() => place.rememberScroll(current)}
         role="tabpanel"
         id={panelId(current)}
         aria-labelledby={tabId(current)}

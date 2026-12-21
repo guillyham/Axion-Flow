@@ -36,6 +36,7 @@ import { stripeStyle } from './TaskCardParts.js';
 import { useDismiss } from './useDismiss.js';
 import { useScreenPlacement } from './useScreenPlacement.js';
 import { useTabOverflow } from './useTabOverflow.js';
+import { forgetTaskTabPlace } from '../task/taskTabPlace.js';
 import { restoreScrollPositions } from './pageScroll.js';
 import type { SharedTabResponse, TabMiddleClickChoice } from '@rr/shared';
 import { sharedTabTitle } from '../task/sharedTabs.js';
@@ -391,6 +392,7 @@ export function TabStrip() {
     update({ taskTabs: tabsLeft });
     const origin = taskOriginOf(number);
     forgetTaskOrigin(number);
+    forgetTaskTabPlace(number);
     if (active.task !== number) return;
     const nextTab = nextAfterClose(tabs, number);
     goTo(whereToGoAfterClosing({ origin, tabsLeft, nextTab, boardId }));
@@ -400,7 +402,10 @@ export function TabStrip() {
     await markOpened(taskTabs);
     update({ taskTabs: [] });
     const origin = active.task === null ? null : taskOriginOf(active.task);
-    for (const number of taskTabs) forgetTaskOrigin(number);
+    for (const number of taskTabs) {
+      forgetTaskOrigin(number);
+      forgetTaskTabPlace(number);
+    }
     if (active.task === null) return;
     goTo(whereToGoAfterClosing({ origin, tabsLeft: [], nextTab: null, boardId }));
   };

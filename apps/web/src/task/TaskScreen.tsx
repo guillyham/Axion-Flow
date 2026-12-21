@@ -33,6 +33,7 @@ export function TaskScreen({
   onDeleted,
   onMoveToMini,
   recordsOpening = true,
+  isTab = false,
 }: {
   number: number;
   /**
@@ -44,6 +45,8 @@ export function TaskScreen({
   onMoveToMini?: () => void;
   /** After Apagar. Default: the task's tab closes and its board shows; a mini window just closes. */
   onDeleted?: () => void;
+  /** Shown in the task's tab, which keeps the person's place in it (taskTabPlace.ts). */
+  isTab?: boolean;
 }) {
   const { t } = useTranslation();
   const task = useQuery(taskQuery(number));
@@ -79,6 +82,7 @@ export function TaskScreen({
       task={task.data}
       onDeleted={onDeleted}
       onMoveToMini={onMoveToMini}
+      isTab={isTab}
     />
   );
 }
@@ -87,10 +91,12 @@ function LoadedTaskScreen({
   task,
   onDeleted,
   onMoveToMini,
+  isTab,
 }: {
   task: TaskResponse;
   onDeleted: (() => void) | undefined;
   onMoveToMini: (() => void) | undefined;
+  isTab: boolean;
 }) {
   // Someone who only follows the task cannot open its board: nothing of the board is asked for.
   const board = useQuery({ ...boardQuery(task.boardId), enabled: task.canOpenBoard });
@@ -126,6 +132,7 @@ function LoadedTaskScreen({
             }
             onReopen={stageMove.reopen}
             unsavedEdits={unsavedEdits}
+            isTab={isTab}
           />
         ) : (
           <div className="task-screen__top">{header}</div>
