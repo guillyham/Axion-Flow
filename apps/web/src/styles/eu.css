@@ -255,6 +255,11 @@
   background: var(--color-surface);
 }
 
+/* "Abertas" has no ENTREGA column (eu/myTasks.ts, showsDueColumn): its 112px go to the title. */
+.eu-list[data-without-due] {
+  --eu-columns: 52px 1fr 176px 168px 156px 96px 44px;
+}
+
 .eu-list__head {
   display: grid;
   grid-template-columns: var(--eu-columns);

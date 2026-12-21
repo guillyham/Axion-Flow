@@ -11,6 +11,15 @@ export type EuListTab = 'mine' | 'created' | 'follow';
 export type Situation = 'open' | 'delivered' | 'all';
 export type SortOrder = 'priority' | 'stage' | 'due' | 'recent' | 'news';
 
+/**
+ * Whether the list has its ENTREGA column. "Abertas" leaves it out (owner, 2026-12-21): the list
+ * ran off the right edge of the screen, and the owner reads ENTREGA as the day a task was
+ * delivered, so it only earns its room where delivered tasks show ("Entregues", "Todas").
+ */
+export function showsDueColumn(situation: Situation): boolean {
+  return situation !== 'open';
+}
+
 /** The order each sub-tab starts with (eu.dc.html: "Por prioridade", "Mais recentes", …). */
 export const DEFAULT_SORT: Record<EuListTab, SortOrder> = {
   mine: 'priority',

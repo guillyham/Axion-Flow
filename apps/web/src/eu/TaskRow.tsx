@@ -47,10 +47,12 @@ export type TaskRowProps = {
   rowStyle?: CSSProperties;
   /** "Fica em primeiro" (`priorityOnPlay`): play put the running task first for good. */
   playStaysFirst?: boolean;
+  /** Whether the list has its ENTREGA column ("Abertas" leaves it out: myTasks.ts). */
+  showsDue?: boolean;
 };
 
 export function TaskRow(props: TaskRowProps) {
-  const { task, type, path, isRunning, rowRef, rowStyle } = props;
+  const { task, type, path, isRunning, rowRef, rowStyle, showsDue = true } = props;
   const { t } = useTranslation();
   // One line with "…" (eu.css): the name span is what cuts the title.
   const titleHint = useCutTitleHint<HTMLAnchorElement>(task.title, (link) =>
@@ -102,7 +104,7 @@ export function TaskRow(props: TaskRowProps) {
           </span>
         )}
       </div>
-      <DueCell due={props.due} deliveredDay={props.deliveredDay} />
+      {showsDue && <DueCell due={props.due} deliveredDay={props.deliveredDay} />}
       <CountsCell counts={props.counts} />
       <button
         type="button"

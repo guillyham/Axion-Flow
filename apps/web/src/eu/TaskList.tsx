@@ -29,7 +29,7 @@ import { useRowMoves } from './useRowMoves.js';
 
 export type RowData = Omit<
   TaskRowProps,
-  'position' | 'ranked' | 'handle' | 'rowRef' | 'rowStyle' | 'playStaysFirst'
+  'position' | 'ranked' | 'handle' | 'rowRef' | 'rowStyle' | 'playStaysFirst' | 'showsDue'
 >;
 
 export function TaskList({
@@ -40,6 +40,7 @@ export function TaskList({
   sortable,
   isLoading = false,
   playStaysFirst = false,
+  showsDueColumn = true,
   onReorder,
 }: {
   label: string;
@@ -53,6 +54,8 @@ export function TaskList({
   isLoading?: boolean;
   /** "Fica em primeiro" (`priorityOnPlay`): play puts a task first for good; the hint says so. */
   playStaysFirst?: boolean;
+  /** ENTREGA, the due or delivered day: "Abertas" leaves it out (myTasks.ts, showsDueColumn). */
+  showsDueColumn?: boolean;
   onReorder: (taskNumbers: number[]) => void;
 }) {
   const { t } = useTranslation();
@@ -82,6 +85,7 @@ export function TaskList({
       className="eu-list"
       data-remember-scroll="eu-list"
       aria-busy={isLoading || undefined}
+      data-without-due={showsDueColumn ? undefined : ''}
     >
       <div className="eu-list__head" aria-hidden="true">
         <span className="eu-list__head-number">{t('eu.column.number')}</span>
@@ -89,14 +93,21 @@ export function TaskList({
         <span>{t('eu.column.time')}</span>
         <span>{t('eu.column.estimate')}</span>
         <span>{t('eu.column.stage')}</span>
-        <span>{t('eu.column.due')}</span>
+        {showsDueColumn && <span>{t('eu.column.due')}</span>}
         <span />
         <span />
       </div>
-      {isLoading && <TaskListPlaceholders />}
+      {isLoading && <TaskListPlaceholders showsDue={showsDueColumn} />}
       {!isLoading && rows.length === 0 && <p className="eu-list__empty">{t('eu.empty')}</p>}
       {groups !== null ? (
-        groups.map((group) => <StageGroupRows key={group.stageId} group={group} ranked={ranked} />)
+        groups.map((group) => (
+          <StageGroupRows
+            key={group.stageId}
+            group={group}
+            ranked={ranked}
+            showsDue={showsDueColumn}
+          />
+        ))
       ) : sortable ? (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={numbers} strategy={verticalListSortingStrategy}>
@@ -106,13 +117,20 @@ export function TaskList({
                 row={row}
                 position={index + 1}
                 playStaysFirst={playStaysFirst}
+                showsDue={showsDueColumn}
               />
             ))}
           </SortableContext>
         </DndContext>
       ) : (
         rows.map((row, index) => (
-          <TaskRow key={row.task.number} {...row} position={index + 1} ranked={ranked} />
+          <TaskRow
+            key={row.task.number}
+            {...row}
+            position={index + 1}
+            ranked={ranked}
+            showsDue={showsDueColumn}
+          />
         ))
       )}
       <p className="eu-list__hint">{t(listHintKey(groups !== null, playStaysFirst))}</p>
@@ -126,7 +144,15 @@ function listHintKey(isByStage: boolean, playStaysFirst: boolean): string {
 }
 
 /** One stage's heading and its rows: a list of its own, named by the heading. */
-function StageGroupRows({ group, ranked }: { group: StageGroup<RowData>; ranked: boolean }) {
+function StageGroupRows({
+  group,
+  ranked,
+  showsDue,
+}: {
+  group: StageGroup<RowData>;
+  ranked: boolean;
+  showsDue: boolean;
+}) {
   const headingId = useId();
   return (
     <div role="listitem" className="eu-group">
@@ -145,7 +171,13 @@ function StageGroupRows({ group, ranked }: { group: StageGroup<RowData>; ranked:
       </div>
       <div role="list" aria-labelledby={headingId}>
         {group.rows.map((row, index) => (
-          <TaskRow key={row.task.number} {...row} position={index + 1} ranked={ranked} />
+          <TaskRow
+            key={row.task.number}
+            {...row}
+            position={index + 1}
+            ranked={ranked}
+            showsDue={showsDue}
+          />
         ))}
       </div>
     </div>
@@ -156,10 +188,12 @@ function SortableRow({
   row,
   position,
   playStaysFirst,
+  showsDue,
 }: {
   row: RowData;
   position: number;
   playStaysFirst: boolean;
+  showsDue: boolean;
 }) {
   // The running task is first only while its play runs, so it is not dragged: its own place is
   // kept for when it is paused (owner, 2026-12-09; myPriorities.ts, orderAfterDrag).
@@ -170,6 +204,7 @@ function SortableRow({
       position={position}
       ranked
       playStaysFirst={playStaysFirst}
+      showsDue={showsDue}
       rowRef={sortable.setNodeRef}
       rowStyle={{
         transform: CSS.Translate.toString(sortable.transform),
