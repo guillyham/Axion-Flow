@@ -312,14 +312,20 @@ const projectsRoute = createRoute({
 const projectRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/projetos/$projectId',
-  validateSearch: projectPageSearch,
+  validateSearch: (search: Record<string, unknown>) => ({
+    ...projectPageSearch(search),
+    ...taskWindowSearch(search),
+  }),
   component: ProjectPage,
 });
 
 const tasksRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: '/tarefas',
-  validateSearch: (search: Record<string, unknown>) => tasksViewSearch(tasksViewFrom(search)),
+  validateSearch: (search: Record<string, unknown>) => ({
+    ...tasksViewSearch(tasksViewFrom(search)),
+    ...taskWindowSearch(search),
+  }),
   component: TasksScreen,
 });
 

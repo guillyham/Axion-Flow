@@ -844,3 +844,31 @@
   width: 36px;
   text-align: center;
 }
+
+/* A task's title, then "Abrir em janela" (OpenInWindowButton), as on the Eu rows. */
+.task-table__title-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.task-table__open-window {
+  flex: none;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.task-table__open-window:hover,
+.task-table__open-window:focus-visible {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
