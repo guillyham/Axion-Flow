@@ -4987,7 +4987,6 @@
       "passwordReset": "Redefiniu a senha de {{person}}",
       "passwordSet": "Definiu a senha de {{person}}",
       "userDeleted": "Apagou o usuário {{name}}",
-      "userMerged": "Juntou o usuário duplicado {{name}} a {{person}}",
       "profileCreated": "Criou o perfil de permissão \"{{name}}\"",
       "profileRenamed": "Renomeou o perfil de permissão \"{{from}}\" para \"{{to}}\"",
       "profileRenamedAndGrantsChanged": "Renomeou o perfil de permissão \"{{from}}\" para \"{{to}}\" e alterou as permissões dele",

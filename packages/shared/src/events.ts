@@ -756,7 +756,9 @@ export const eventPayloads = {
    * A duplicate person merged into the one who stays (pnpm db:merge-people): everything that
    * pointed at the duplicate now points at `keptId`, and the duplicate is deleted. Entity: the
    * duplicate, whose name `before` keeps for the history. `moved`: rows moved, by `table.column`;
-   * `alreadyThere`: rows dropped because the person who stays already had the same one.
+   * `alreadyThere`: rows dropped because the person who stays already had the same one. Not a row
+   * of the Log de atividades: listing it there would change the log's partial index on `events`
+   * (a migration that rebuilds it), for a rare maintenance step.
    */
   'user.merged': z.strictObject({
     before: z.strictObject({ username: importedUserFields.username, name }),
