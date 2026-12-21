@@ -17,6 +17,7 @@
     "db:clean-text": "tsx scripts/dev.ts clean-text",
     "db:fill-rule-descriptions": "tsx scripts/dev.ts fill-rule-descriptions",
     "db:link-imported-chains": "tsx scripts/dev.ts link-imported-chains",
+    "db:merge-people": "tsx scripts/dev.ts merge-people",
     "smoke": "tsx scripts/smoke.ts",
     "report-reader": "pnpm --filter @rr/db report-reader",
     "test": "vitest run",

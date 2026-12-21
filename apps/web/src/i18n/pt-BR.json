@@ -598,6 +598,11 @@
     "helpLabel": "Ajuda: {{field}}"
   },
   "apiError": {
+    "merge_same_person": "Não dá para juntar uma pessoa com ela mesma.",
+    "merge_person_not_found": "As duas pessoas precisam existir na mesma empresa.",
+    "merge_duplicate_active": "A pessoa duplicada ainda está ativa; desative-a antes de juntar.",
+    "merge_duplicate_running": "A pessoa duplicada tem um timer rodando; pare-o antes de juntar.",
+    "merge_duplicate_has_credentials": "A pessoa duplicada tem credenciais de API ou é um bot; não pode ser juntada.",
     "reason": {
       "board_admin_only": "Só quem administra o quadro pode tornar alguém administrador dele.",
       "follower_only": "Quem segue a tarefa pode lê-la e comentar. Para editar, peça a quem a criou.",
@@ -4982,6 +4987,7 @@
       "passwordReset": "Redefiniu a senha de {{person}}",
       "passwordSet": "Definiu a senha de {{person}}",
       "userDeleted": "Apagou o usuário {{name}}",
+      "userMerged": "Juntou o usuário duplicado {{name}} a {{person}}",
       "profileCreated": "Criou o perfil de permissão \"{{name}}\"",
       "profileRenamed": "Renomeou o perfil de permissão \"{{from}}\" para \"{{to}}\"",
       "profileRenamedAndGrantsChanged": "Renomeou o perfil de permissão \"{{from}}\" para \"{{to}}\" e alterou as permissões dele",

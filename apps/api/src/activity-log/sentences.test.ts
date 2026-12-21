@@ -115,6 +115,15 @@ const SAMPLES: Record<ActivityLogEventType, { entityId: string; payload: unknown
   'user.password_reset': { entityId: userId, payload: {} },
   'user.password_set': { entityId: userId, payload: {} },
   'user.deleted': { entityId: userId, payload: { before: { username: 'admin', name: 'Admin' } } },
+  'user.merged': {
+    entityId: newId(),
+    payload: {
+      before: { username: 'pedro.pichioli', name: 'Pedro Pichioli Neto' },
+      keptId: userId,
+      moved: { 'task_comments.author_id': 59 },
+      alreadyThere: {},
+    },
+  },
   'permission_profile.created': {
     entityId: profileId,
     payload: { after: { ...profile, builtInRole: null } },

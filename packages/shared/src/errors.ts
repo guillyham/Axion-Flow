@@ -30,6 +30,11 @@ export const appErrorCodes = [
   'cannot_deactivate_self',
   'not_setup_account',
   'setup_account_in_use',
+  'merge_same_person',
+  'merge_person_not_found',
+  'merge_duplicate_active',
+  'merge_duplicate_running',
+  'merge_duplicate_has_credentials',
   'cannot_add_self_to_team',
   'team_opens_unadministered_work',
   'team_widens_own_reach',
@@ -116,7 +121,11 @@ export type AppErrorCode = (typeof appErrorCodes)[number];
  * deactivating them), cannot_deactivate_self 422 (Configurações › Usuários: nobody deactivates
  * their own account), not_setup_account 422 (deleting anyone but install.sh's `admin`: people are
  * deactivated), setup_account_in_use 409 (that `admin` has rows of its own beyond its sign-ins and
- * schedule, so deleting it would break them), cannot_add_self_to_team 403 (putting oneself in a team: only an
+ * schedule, so deleting it would break them), merge_same_person 422, merge_person_not_found 404,
+ * merge_duplicate_active 422, merge_duplicate_running 422 and merge_duplicate_has_credentials 422
+ * (pnpm db:merge-people: a person merged into themselves, either one not in the company, a
+ * duplicate still active, with a timer running, or with API credentials or a bot's identity),
+ * cannot_add_self_to_team 403 (putting oneself in a team: only an
  * Administrador may), team_opens_unadministered_work 403 (putting a person in a team that opens a
  * board the actor is not board admin of, or a project while the actor does not manage projects),
  * team_widens_own_reach 403 (putting a person in one of the actor's own teams while a switch of
@@ -214,6 +223,11 @@ export const appErrorStatus = {
   cannot_deactivate_self: 422,
   not_setup_account: 422,
   setup_account_in_use: 409,
+  merge_same_person: 422,
+  merge_person_not_found: 404,
+  merge_duplicate_active: 422,
+  merge_duplicate_running: 422,
+  merge_duplicate_has_credentials: 422,
   cannot_add_self_to_team: 403,
   team_opens_unadministered_work: 403,
   team_widens_own_reach: 403,
@@ -300,6 +314,12 @@ const defaultMessages: Record<AppErrorCode, string> = {
   cannot_deactivate_self: 'You cannot deactivate your own account',
   not_setup_account: 'Only the installation account is deleted; deactivate people instead',
   setup_account_in_use: 'The installation account has work of its own; deactivate it instead',
+  merge_same_person: 'A person cannot be merged into themselves',
+  merge_person_not_found: 'Both people must exist in the same company',
+  merge_duplicate_active: 'The duplicate is still active; deactivate it first',
+  merge_duplicate_running: 'The duplicate has a timer running; stop it first',
+  merge_duplicate_has_credentials:
+    'The duplicate has API credentials or is a bot; it cannot be merged',
   cannot_add_self_to_team: 'Only an Administrador can add themself to a team',
   team_opens_unadministered_work:
     'Adding people to this team needs being admin of all its boards and managing projects',

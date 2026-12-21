@@ -98,7 +98,7 @@ const NAMED_IN_PAYLOAD: Partial<Record<NameKind, string>> = {
  * a board's other events name its stages and rules, a person's their holidays.
  */
 const NAMING_EVENTS: Record<NameKind, readonly EventType[]> = {
-  person: ['user.created', 'user.updated', 'user.imported', 'user.deleted'],
+  person: ['user.created', 'user.updated', 'user.imported', 'user.deleted', 'user.merged'],
   team: ['team.created', 'team.updated', 'team.imported', 'team.deleted'],
   board: ['board.created', 'board.updated', 'board.imported', 'board.deleted'],
   stage: [

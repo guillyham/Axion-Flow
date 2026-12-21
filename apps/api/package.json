@@ -12,6 +12,7 @@
     "db:clean-text": "tsx src/maintenance/clean-stored-text-cli.ts",
     "db:fill-rule-descriptions": "tsx src/maintenance/fill-rule-descriptions-cli.ts",
     "db:link-imported-chains": "tsx src/maintenance/link-imported-chains-cli.ts",
+    "db:merge-people": "tsx src/maintenance/merge-people-cli.ts",
     "start": "tsx src/server.ts",
     "start:questions": "tsx src/questions/server.ts"
   },
