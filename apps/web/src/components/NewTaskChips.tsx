@@ -1,9 +1,11 @@
 // The new-task form's chips (docs/design/new-task/new-task.html), on the line under the title: the
 // tags and Seguidor. Tipo and Projeto are on the header's line (NewTaskFields.tsx).
+// Each tag chip has the task screen's small × (TaskTags.tsx) that takes the tag off, so a tag that
+// came filled in from "Criar a partir desta" can go without opening the picker (owner, 2026-12-21).
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { tagsQuery } from '../queries.js';
-import { Tag } from './icons.js';
+import { Close, Tag } from './icons.js';
 import type { NewTaskForm } from './newTaskForm.js';
 import { NewTaskFollowers } from './NewTaskFollowers.js';
 import { TagPicker } from './TagPicker.js';
@@ -36,6 +38,15 @@ function TagChips({ form, onChange }: { form: NewTaskForm; onChange: FormChange 
             <Tag />
           </span>
           {tag.name}
+          <button
+            type="button"
+            className="tag-chip__remove"
+            aria-label={t('taskTags.remove', { name: tag.name })}
+            title={t('taskTags.remove', { name: tag.name })}
+            onClick={() => onChange({ tagIds: form.tagIds.filter((id) => id !== tag.id) })}
+          >
+            <Close size={8} />
+          </button>
         </span>
       ))}
       <TagPicker

@@ -11,6 +11,7 @@ import { AppShell } from '../components/AppShell.js';
 import { closeTaskTab, openTaskTab, usePreferences } from '../preferences.js';
 import { keys, meQuery, taskQuery } from '../queries.js';
 import { waitingTabs } from '../task/sharedTabs.js';
+import { forgetTaskTabPlace } from '../task/taskTabPlace.js';
 import { TaskScreen } from '../task/TaskScreen.js';
 import { NotFoundScreen } from './not-found.js';
 import { useMiniWindows } from '../task-windows/miniWindowsContext.js';
@@ -53,6 +54,7 @@ export function TaskPage() {
   // "Mover para mini janela": the task leaves its tab for a mini window over the last board.
   const moveToMiniWindow = (taskNumber: number) => {
     miniWindows.openMiniWindow(taskNumber);
+    forgetTaskTabPlace(taskNumber);
     update({ taskTabs: closeTaskTab(currentTabs(), taskNumber) });
     if (preferences.boardId) {
       void navigate({ to: '/boards/$boardId', params: { boardId: preferences.boardId } });
@@ -70,6 +72,7 @@ export function TaskPage() {
       <main className="page task-page">
         <TaskScreen
           number={number}
+          isTab
           onMoveToMini={miniWindows.isAvailable ? () => moveToMiniWindow(number) : undefined}
         />
       </main>

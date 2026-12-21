@@ -1,10 +1,12 @@
 // Report choices include archived clients, projects and boards because historical work still counts.
+// Each person carries the visible teams they are in, so the form lists only an Equipe's people.
 import {
   boards,
   clients,
   companies,
   projects,
   tags,
+  teamMembers,
   teams,
   users,
   visibleBoardIds,
@@ -27,45 +29,50 @@ import { seenPeople, seenTimeOf } from '../commands/permissions.js';
 export async function reportOptions(db: Db, actor: Actor, now: Date): Promise<ReportOptions> {
   const [company] = await db.select().from(companies).where(eq(companies.id, actor.companyId));
   const seen = await seenTimeOf(db, actor);
-  const [clientRows, projectRows, boardRows, teamRows, userRows, tagRows] = await Promise.all([
-    db
-      .select({ id: clients.id, name: clients.name })
-      .from(clients)
-      .where(inArray(clients.id, visibleClientIds(db, actor)))
-      .orderBy(asc(clients.name)),
-    db
-      .select({ id: projects.id, name: projects.name, clientId: projects.clientId })
-      .from(projects)
-      .where(inArray(projects.id, visibleProjectIds(db, actor)))
-      .orderBy(asc(projects.name)),
-    db
-      .select({ id: boards.id, name: boards.name })
-      .from(boards)
-      .where(inArray(boards.id, visibleBoardIds(db, actor)))
-      .orderBy(asc(boards.name)),
-    db
-      .select({ id: teams.id, name: teams.name })
-      .from(teams)
-      .where(inArray(teams.id, visibleTeamIds(db, actor)))
-      .orderBy(asc(teams.name)),
-    db
-      .select({ id: users.id, name: users.name })
-      .from(users)
-      .where(
-        seen === 'own'
-          ? eq(users.id, actor.userId ?? '')
-          : and(
-              inArray(users.id, visibleUserIds(db, actor)),
-              seenPeople(db, actor, seen, users.id),
-            ),
-      )
-      .orderBy(asc(users.name)),
-    db
-      .select({ id: tags.id, name: tags.name })
-      .from(tags)
-      .where(eq(tags.companyId, actor.companyId))
-      .orderBy(asc(tags.name)),
-  ]);
+  const [clientRows, projectRows, boardRows, teamRows, userRows, tagRows, memberRows] =
+    await Promise.all([
+      db
+        .select({ id: clients.id, name: clients.name })
+        .from(clients)
+        .where(inArray(clients.id, visibleClientIds(db, actor)))
+        .orderBy(asc(clients.name)),
+      db
+        .select({ id: projects.id, name: projects.name, clientId: projects.clientId })
+        .from(projects)
+        .where(inArray(projects.id, visibleProjectIds(db, actor)))
+        .orderBy(asc(projects.name)),
+      db
+        .select({ id: boards.id, name: boards.name })
+        .from(boards)
+        .where(inArray(boards.id, visibleBoardIds(db, actor)))
+        .orderBy(asc(boards.name)),
+      db
+        .select({ id: teams.id, name: teams.name })
+        .from(teams)
+        .where(inArray(teams.id, visibleTeamIds(db, actor)))
+        .orderBy(asc(teams.name)),
+      db
+        .select({ id: users.id, name: users.name })
+        .from(users)
+        .where(
+          seen === 'own'
+            ? eq(users.id, actor.userId ?? '')
+            : and(
+                inArray(users.id, visibleUserIds(db, actor)),
+                seenPeople(db, actor, seen, users.id),
+              ),
+        )
+        .orderBy(asc(users.name)),
+      db
+        .select({ id: tags.id, name: tags.name })
+        .from(tags)
+        .where(eq(tags.companyId, actor.companyId))
+        .orderBy(asc(tags.name)),
+      db
+        .select({ teamId: teamMembers.teamId, userId: teamMembers.userId })
+        .from(teamMembers)
+        .where(inArray(teamMembers.teamId, visibleTeamIds(db, actor))),
+    ]);
   return {
     today: localDate(now, company!.timezone),
     timezone: company!.timezone,
@@ -73,9 +80,14 @@ export async function reportOptions(db: Db, actor: Actor, now: Date): Promise<Re
     projects: projectRows,
     boards: boardRows,
     teams: teamRows,
-    users: userRows,
+    users: userRows.map((user) => ({ ...user, teamIds: teamIdsOf(user.id, memberRows) })),
     tags: tagRows,
   };
+}
+
+/** The teams `userId` is in, among the memberships read. */
+function teamIdsOf(userId: string, memberships: { teamId: string; userId: string }[]): string[] {
+  return memberships.filter((row) => row.userId === userId).map((row) => row.teamId);
 }
 
 export function reportFilterLabels(filters: ReportFilters, options: ReportOptions): string[] {

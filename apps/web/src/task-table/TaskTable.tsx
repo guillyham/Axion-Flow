@@ -1,7 +1,8 @@
 // The task table of Empresa › Tarefas and of a project's Tarefas tab: one row per task, the
 // columns each place asks for, sortable where the API sorts. The ID and the title open the task; a
 // delivered task's row is dimmed. Until the tasks come, the headings show over placeholder rows
-// (owner request 2026-12-10).
+// (owner request 2026-12-10). On a screen with a task window, "Abrir em janela" follows the title
+// and opens the task over the list, as in Eu and Equipes (owner request 2026-12-21).
 import type { TaskTableRow, TaskTableSortKey } from '@rr/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +11,7 @@ import { PlaceholderTableRows } from '../components/LoadingPlaceholder.js';
 import { ActivityCell, ProgressCell } from '../lists/Bars.js';
 import { SortableHeader, type SortState } from '../lists/SortableHeader.js';
 import { Avatar } from '../task/Avatar.js';
+import { OpenInWindowButton } from '../task/OpenInWindowButton.js';
 import { useEffect, useRef } from 'react';
 
 export type TaskTableSelection = {
@@ -201,9 +203,12 @@ function TaskCell({ column, task }: { column: TaskTableColumn; task: TaskTableRo
       );
     case 'title':
       return (
-        <Link {...linkToTask(task.number)} className="list-table__link">
-          {task.title}
-        </Link>
+        <span className="task-table__title-cell">
+          <Link {...linkToTask(task.number)} className="list-table__link task-table__title-link">
+            {task.title}
+          </Link>
+          <OpenInWindowButton number={task.number} className="task-table__open-window" />
+        </span>
       );
     case 'mainTaskNumber':
       return task.mainTask ? (

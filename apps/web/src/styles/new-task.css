@@ -254,6 +254,7 @@
 }
 
 .new-task-chip--tag {
+  position: relative;
   cursor: default;
 }
 

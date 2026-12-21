@@ -8,6 +8,7 @@ import { Placeholder } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
 import { StarterKit } from '@tiptap/starter-kit';
 import { ChecklistItem } from './checklistShortcut.js';
+import { ListIndentMemory } from './listIndentMemory.js';
 import { ListTypeShortcut } from './listTypeShortcut.js';
 import { MarkdownPaste } from './markdownPaste.js';
 import { TaskLink } from './TaskLinkNode.js';
@@ -51,6 +52,7 @@ export function richTextExtensions({
       a11y: { checkboxLabel: (node) => checklistItemLabel(node.textContent) },
     }),
     ListTypeShortcut,
+    ListIndentMemory,
     Placeholder.configure({ placeholder }),
     TaskLink,
     TaskLinkPicking,

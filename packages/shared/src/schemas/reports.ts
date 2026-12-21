@@ -56,7 +56,8 @@ export const reportOptionsResponse = z.object({
   projects: z.array(choice.extend({ clientId: z.string() })),
   boards: z.array(choice),
   teams: z.array(choice),
-  users: z.array(choice),
+  /** Each person with the teams they are in (of `teams`), so the form's Usuário keeps to an Equipe. */
+  users: z.array(choice.extend({ teamIds: z.array(z.string()) })),
   tags: z.array(choice),
 });
 export type ReportOptions = z.infer<typeof reportOptionsResponse>;

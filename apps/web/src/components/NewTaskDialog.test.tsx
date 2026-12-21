@@ -338,6 +338,35 @@ test('"Criar a partir desta" says in the header which task it starts from', asyn
   ]);
 });
 
+// The owner cloned a task with a tag and found no × to take the tag off (2026-12-21).
+test('a tag that comes filled in has a × that takes it off the new task (regression)', async () => {
+  const tag = { id: 'tag-rafael', name: 'rafael couto', color: null, isArchived: false };
+  vi.mocked(api.tags).mockResolvedValue([tag] as never);
+  vi.mocked(api.task).mockResolvedValue({
+    number: 7,
+    boardId: SPRINT,
+    title: 'Cadastro de descontos',
+    typeId: web.id,
+    projectId: portal.id,
+    description: null,
+    assignees: [],
+    tags: [tag],
+  } as never);
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <NewTaskDialog prefillFrom={7} onClose={() => {}} onCreated={onCreated} />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+  expect(container.querySelector('.new-task-chip--tag')!.textContent).toBe('rafael couto');
+
+  await click(byLabel('Remover a etiqueta rafael couto'));
+
+  expect(container.querySelector('.new-task-chip--tag')).toBeNull();
+});
+
 // The owner cloned a task and the cursor waited at the end of its long title (2026-12-11).
 test('a title that comes filled in gets the cursor at its start, with nothing selected (regression)', async () => {
   await openFromTask();
