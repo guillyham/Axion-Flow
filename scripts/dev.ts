@@ -28,6 +28,9 @@
 // `pnpm db:link-imported-chains --board <name or id>` connects the imported reviews in a board's
 // Backlog to their main task's chain (apps/api/src/maintenance/link-imported-chains.ts); a dry run
 // unless `--apply`.
+// `pnpm db:merge-people --duplicate <username or id> --into <username or id>` merges a duplicate
+// person into the one who stays (apps/api/src/maintenance/merge-people.ts); a dry run unless
+// `--apply`.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -285,6 +288,7 @@ const apiScripts: Record<string, string> = {
   'clean-text': 'src/maintenance/clean-stored-text-cli.ts',
   'fill-rule-descriptions': 'src/maintenance/fill-rule-descriptions-cli.ts',
   'link-imported-chains': 'src/maintenance/link-imported-chains-cli.ts',
+  'merge-people': 'src/maintenance/merge-people-cli.ts',
   'search-reindex': 'src/search/reindex-cli.ts',
 };
 

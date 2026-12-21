@@ -28,7 +28,7 @@ export const ACTIVITY_LOG_ACTIONS = {
     'user.password_reset',
     'user.password_set',
   ],
-  userDeleted: ['user.deleted'],
+  userDeleted: ['user.deleted', 'user.merged'],
   profileCreated: ['permission_profile.created'],
   profileChanged: ['permission_profile.updated'],
   profileDeleted: ['permission_profile.deleted'],

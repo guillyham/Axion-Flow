@@ -8,6 +8,7 @@ type PeopleTypes =
   | 'user.password_reset'
   | 'user.password_set'
   | 'user.deleted'
+  | 'user.merged'
   | 'permission_profile.created'
   | 'permission_profile.updated'
   | 'permission_profile.deleted'
@@ -53,6 +54,10 @@ export const peopleSentences: SentenceBuilders<PeopleTypes> = {
     sentence('passwordSet', { person: context.name('person', context.entityId) }),
 
   'user.deleted': ({ before }) => sentence('userDeleted', { name: before.name }),
+
+  // pnpm db:merge-people: the duplicate's name, and who it became.
+  'user.merged': ({ before, keptId }, context) =>
+    sentence('userMerged', { name: before.name, person: context.name('person', keptId) }),
 
   'permission_profile.created': ({ after }) => sentence('profileCreated', { name: after.name }),
 

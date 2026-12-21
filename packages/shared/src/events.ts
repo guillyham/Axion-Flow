@@ -752,6 +752,18 @@ export const eventPayloads = {
   'user.deleted': z.strictObject({
     before: z.strictObject({ username: importedUserFields.username, name }),
   }),
+  /**
+   * A duplicate person merged into the one who stays (pnpm db:merge-people): everything that
+   * pointed at the duplicate now points at `keptId`, and the duplicate is deleted. Entity: the
+   * duplicate, whose name `before` keeps for the history. `moved`: rows moved, by `table.column`;
+   * `alreadyThere`: rows dropped because the person who stays already had the same one.
+   */
+  'user.merged': z.strictObject({
+    before: z.strictObject({ username: importedUserFields.username, name }),
+    keptId: id,
+    moved: z.record(z.string(), z.number().int().nonnegative()),
+    alreadyThere: z.record(z.string(), z.number().int().nonnegative()),
+  }),
   /** Meu perfil › Redefinir senha: the person changed their own password. Never the password or its hash. */
   'user.password_changed': z.strictObject({}),
   /** One private API pair was issued. Never include either credential, hash or ciphertext. */
